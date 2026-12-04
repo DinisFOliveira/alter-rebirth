@@ -25,6 +25,7 @@ const defaultCoreIds = (habits) =>
 const makeProgram = (startDay, coreIds) => ({
   startDay,
   judgeFrom: dayKey(),
+  planCore: true,
   coreIds,
   coreHistory: [{ from: startDay, ids: coreIds }],
 });
@@ -84,11 +85,17 @@ function migrate(saved) {
 
   // There is no onboarding any more: a state saved before finishing it gets a run straight away.
   let program = saved.program
-    ? { ...makeProgram(saved.program.startDay, saved.program.coreIds), ...saved.program }
+    ? { ...makeProgram(saved.program.startDay, saved.program.coreIds), planCore: false, ...saved.program }
     : makeProgram(dayKey(), defaultCoreIds(habits));
   // The hard level rules (penalties, strikes) only judge days from when they arrived.
   if (!program.judgeFrom) program = { ...program, judgeFrom: dayKey() };
   delete program.hardMode;
+  // One time: the year plan's habits become the core habits (from today; past days keep their old core).
+  if (!program.planCore) {
+    const planCore = defaultCoreIds(habits);
+    if (planCore.length) program = withCore(program, planCore);
+    program = { ...program, planCore: true };
+  }
 
   return { ...state, habits, program, presetsVersion: PRESETS_VERSION };
 }
