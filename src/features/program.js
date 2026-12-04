@@ -2,7 +2,7 @@
 // A day is "perfect" when every core habit was completed that day.
 
 import { addDays, dayKey, daysBetween, parseDay } from './dates';
-import { PHASE_INFO, cycleFor, phaseFor } from './plan';
+import { PHASE_INFO, phaseFor } from './plan';
 
 /** Bonus XP for perfect days in a cycle. */
 export const MILESTONES = [
@@ -19,21 +19,36 @@ export function coreHabitIds(state) {
   return core.length ? core : state.habits.map((h) => h.id);
 }
 
+/**
+ * The core habits that applied on a past day. Changing your core habits only counts from the
+ * day you change them, so old days are never judged again with new rules.
+ */
+export function coreIdsOn(state, day) {
+  const history = state.program?.coreHistory || [];
+  let ids = null;
+  for (const entry of history) if (entry.from <= day) ids = entry.ids;
+  return ids || state.program?.coreIds || [];
+}
+
+/** True when every core habit for that day was done. */
+export function isPerfectDay(state, day) {
+  const core = day >= dayKey() ? coreHabitIds(state) : coreIdsOn(state, day);
+  const done = state.completions[day] || [];
+  return core.length > 0 && core.every((id) => done.includes(id));
+}
+
 /** Perfect and missed days in [from, to). */
-function countDays(state, core, from, to) {
+function countDays(state, from, to) {
   let successes = 0;
   let missed = 0;
   const start = parseDay(from);
   const n = Math.max(0, daysBetween(from, to));
   for (let i = 0; i < n; i += 1) {
-    const done = state.completions[dayKey(addDays(start, i))] || [];
-    if (core.length && core.every((id) => done.includes(id))) successes += 1;
+    if (isPerfectDay(state, dayKey(addDays(start, i)))) successes += 1;
     else missed += 1;
   }
   return { successes, missed };
 }
-
-const bonusFor = (successes) => MILESTONES.filter((m) => successes >= m.day).reduce((sum, m) => sum + m.xp, 0);
 
 /** Everything the UI needs about the current cycle. */
 export function programStatus(state, today = dayKey()) {
@@ -43,19 +58,10 @@ export function programStatus(state, today = dayKey()) {
   const cycle = phase.cycle;
 
   const from = tracked > cycle.start ? tracked : cycle.start;
-  const counts = countDays(state, core, from, today);
+  const counts = countDays(state, from, today);
   const doneToday = state.completions[today] || [];
-  const todayDone = core.length > 0 && core.every((id) => doneToday.includes(id));
+  const todayDone = isPerfectDay(state, today);
   const successes = counts.successes + (todayDone ? 1 : 0);
-
-  // Bonus XP from earlier cycles is kept.
-  let pastBonus = 0;
-  let c = cycleFor(state.plan, state.plan.firstStart);
-  while (c.start < cycle.start) {
-    const f = tracked > c.start ? tracked : c.start;
-    if (f < c.next) pastBonus += bonusFor(countDays(state, core, f, c.next).successes);
-    c = cycleFor(state.plan, c.next);
-  }
 
   return {
     cycle,
@@ -71,7 +77,5 @@ export function programStatus(state, today = dayKey()) {
     todayCoreDone: core.filter((id) => doneToday.includes(id)).length,
     coreCount: core.length,
     coreIds: core,
-    bonusXp: pastBonus + bonusFor(successes),
-    penaltyXp: 0,
   };
 }

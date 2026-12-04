@@ -5,7 +5,8 @@ import { Ionicons } from '@expo/vector-icons';
 import HabitLibrary from '../HabitLibrary';
 import { Button, Card, IconButton, ProgressBar, PromptModal, Title, showActions } from '../components';
 import { colors } from '../theme';
-import { addDays, computeXp, dayKey, habitStreak, levelInfo, useStore } from '../store';
+import { RULES, progression } from '../progression';
+import { addDays, dayKey, habitStreak, useStore } from '../store';
 import { STATS, STAT_KEYS } from '../alter';
 import PlanCard from '../PlanCard';
 import { programStatus } from '../program';
@@ -29,7 +30,7 @@ function greeting() {
 }
 
 export default function TodayScreen() {
-  const { state, toggleHabit, addHabit, updateHabit, deleteHabit } = useStore();
+  const { state, toggleHabit, addHabit, updateHabit, deleteHabit, toggleCore } = useStore();
   const [adding, setAdding] = useState(false);
   const [browsing, setBrowsing] = useState(false);
   const [editing, setEditing] = useState(null);
@@ -41,7 +42,8 @@ export default function TodayScreen() {
   const doneToday = state.completions[today] || [];
   const doneCount = state.habits.filter((h) => doneToday.includes(h.id)).length;
   const total = state.habits.length;
-  const lv = levelInfo(computeXp(state));
+  const prog = progression(state);
+  const lv = prog;
   const run = programStatus(state);
   const coreSet = new Set(run.coreIds);
   // The habit picked in last night's Review as today's focus.
@@ -61,13 +63,25 @@ export default function TodayScreen() {
       { text: 'Delete', style: 'destructive', onPress: () => deleteHabit(habit.id) },
     ]);
 
+  const coreAction = (habit) => {
+    if (!coreSet.has(habit.id)) return { label: 'Make it a core habit', onPress: () => toggleCore(habit.id) };
+    // Keep at least one core habit, or no day could ever be perfect.
+    if (coreSet.size > 1) return { label: 'Remove from core habits', onPress: () => toggleCore(habit.id) };
+    return null;
+  };
+
   const openMenu = (habit) =>
-    showActions(habit.name, [
-      { label: 'Edit habit', onPress: () => setEditing(habit) },
-      { label: 'Delete habit', destructive: true, onPress: () => confirmDelete(habit) },
-    ]);
+    showActions(
+      habit.name,
+      [
+        coreAction(habit),
+        { label: 'Edit habit', onPress: () => setEditing(habit) },
+        { label: 'Delete habit', destructive: true, onPress: () => confirmDelete(habit) },
+      ].filter(Boolean)
+    );
 
   const onA11yAction = (habit, e) => {
+    if (e.nativeEvent.actionName === 'core') coreAction(habit)?.onPress();
     if (e.nativeEvent.actionName === 'edit') setEditing(habit);
     if (e.nativeEvent.actionName === 'delete') confirmDelete(habit);
   };
@@ -94,6 +108,12 @@ export default function TodayScreen() {
           </View>
           <Text style={styles.xpText}>
             {lv.into} / {lv.need} XP to level {lv.level + 1}
+          </Text>
+          <Text style={styles.xpText}>
+            {prog.todayPerfect
+              ? `🔥 Perfect day · earning ×${prog.multiplier.toFixed(2)} XP`
+              : `Finish your ${run.coreCount} core habits for ×${prog.multiplier.toFixed(2)} XP`}
+            {prog.strikes ? `  ·  ${'❌'.repeat(prog.strikes)} ${prog.strikes}/${RULES.strikesToRelapse} strikes` : ''}
           </Text>
         </View>
       </Card>
@@ -141,6 +161,7 @@ export default function TodayScreen() {
               aria-checked={done}
               accessibilityHint={done ? 'Double-tap to mark as not done' : 'Double-tap to mark as done'}
               accessibilityActions={[
+                ...(coreAction(h) ? [{ name: 'core', label: coreAction(h).label }] : []),
                 { name: 'edit', label: 'Edit habit' },
                 { name: 'delete', label: 'Delete habit' },
               ]}

@@ -1,11 +1,14 @@
-import React from 'react';
-import { StyleSheet, Text, View } from 'react-native';
+import React, { useState } from 'react';
+import { Pressable, StyleSheet, Text, View } from 'react-native';
 import Svg, { Circle } from 'react-native-svg';
 import { Card } from './components';
 import { PHASE_INFO, shortDate } from './plan';
 import { MILESTONES, programStatus } from './program';
+import { RULES, progression } from './progression';
 import { useStore } from './store';
-import { colors } from './theme';
+import { colors, MIN_TAP } from './theme';
+
+const EVENT_ICON = { miss: '❌', relapse: '💀', heal: '💚', milestone: '🏆' };
 
 function Ring({ value, color, size = 120, stroke = 10, children, ...a11y }) {
   const r = (size - stroke) / 2;
@@ -35,7 +38,9 @@ function Ring({ value, color, size = 120, stroke = 10, children, ...a11y }) {
 /** The year cycle (build, cut, maintain) shown on the Alter screen. */
 export default function ProgramCard() {
   const { state } = useStore();
+  const [showRules, setShowRules] = useState(false);
   const run = programStatus(state);
+  const prog = progression(state);
   const nextMilestone = MILESTONES.find((m) => run.successes < m.day);
 
   return (
@@ -99,19 +104,40 @@ export default function ProgramCard() {
       </View>
 
       <View style={styles.statsRow}>
-        <View style={styles.stat}>
+        <View style={styles.stat} accessible accessibilityLabel={`${run.successes} perfect days this cycle`}>
           <Text style={[styles.statValue, { color: colors.accent2 }]}>{run.successes}</Text>
           <Text style={styles.statLabel}>perfect days</Text>
         </View>
-        <View style={styles.stat}>
-          <Text style={[styles.statValue, { color: run.missed ? colors.danger : colors.muted }]}>{run.missed}</Text>
-          <Text style={styles.statLabel}>missed</Text>
+        <View
+          style={styles.stat}
+          accessible
+          accessibilityLabel={`${prog.streak} day streak, XP times ${prog.multiplier.toFixed(2)} on a perfect day`}
+        >
+          <Text style={[styles.statValue, { color: colors.fire }]}>🔥 {prog.streak}</Text>
+          <Text style={styles.statLabel}>×{prog.multiplier.toFixed(2)} XP</Text>
         </View>
-        <View style={styles.stat}>
-          <Text style={[styles.statValue, { color: '#FFC845' }]}>+{run.bonusXp}</Text>
-          <Text style={styles.statLabel}>bonus XP</Text>
+        <View
+          style={styles.stat}
+          accessible
+          accessibilityLabel={`${prog.strikes} of ${RULES.strikesToRelapse} strikes`}
+        >
+          <Text style={styles.statValue}>
+            {Array.from({ length: RULES.strikesToRelapse }, (_, i) => (i < prog.strikes ? '❌' : '⚪')).join('')}
+          </Text>
+          <Text style={styles.statLabel}>strikes</Text>
         </View>
       </View>
+
+      {prog.strikes === RULES.strikesToRelapse - 1 ? (
+        <View style={styles.danger}>
+          <Text style={styles.dangerText}>
+            ⚠️ One more missed day and {state.alterName} drops a level.
+            {prog.healIn ? ` ${prog.healIn} perfect days in a row heal a strike.` : ''}
+          </Text>
+        </View>
+      ) : prog.strikes > 0 ? (
+        <Text style={styles.timelineNote}>{prog.healIn} perfect days in a row heal a strike</Text>
+      ) : null}
 
       <View style={styles.milestones}>
         {MILESTONES.map((m) => {
@@ -135,6 +161,51 @@ export default function ProgramCard() {
         <Text style={styles.timelineNote}>
           {nextMilestone.day - run.successes} more perfect days for +{nextMilestone.xp} XP
         </Text>
+      ) : null}
+
+      {prog.events.length ? (
+        <View style={{ marginTop: 14 }}>
+          <Text style={styles.subTitle}>Recent</Text>
+          {prog.events.slice(0, 5).map((e, i) => (
+            <View key={`${e.day}-${e.type}-${i}`} style={styles.event}>
+              <Text style={styles.eventText}>
+                {EVENT_ICON[e.type]} {shortDate(e.day)} · {e.text}
+              </Text>
+              {e.xp ? (
+                <Text style={[styles.eventXp, { color: e.xp > 0 ? '#FFC845' : colors.danger }]}>
+                  {e.xp > 0 ? '+' : ''}
+                  {e.xp} XP
+                </Text>
+              ) : null}
+            </View>
+          ))}
+        </View>
+      ) : null}
+
+      <Pressable
+        onPress={() => setShowRules((v) => !v)}
+        accessibilityRole="button"
+        aria-expanded={showRules}
+        style={styles.rulesButton}
+      >
+        <Text style={styles.rulesButtonText}>{showRules ? 'Hide the rules' : 'How levels work'}</Text>
+      </Pressable>
+      {showRules ? (
+        <View style={styles.rules}>
+          {[
+            `A perfect day means every core habit is done (${run.coreCount} right now). Pick core habits from a habit's ⋯ menu.`,
+            `Perfect days in a row multiply that day's XP: +${Math.round(RULES.streakBonus * 100)}% per day, up to ×${RULES.maxMultiplier}.`,
+            `A missed day costs ${RULES.missPenalty} XP, ${RULES.missPenalty * 2} for the second in a row, ${RULES.missPenalty * 3} for the third… It also resets your streak and gives you a strike.`,
+            `${RULES.strikesToRelapse} strikes = relapse: ${state.alterName} falls back to the start of the previous level, and can lose its evolution.`,
+            `${RULES.healAfter} perfect days in a row heal one strike.`,
+            'Each level needs more XP than the last. Today is only judged once it ends.',
+          ].map((t) => (
+            <Text key={t} style={styles.rule}>
+              • {t}
+            </Text>
+          ))}
+          {prog.lost ? <Text style={[styles.rule, { color: colors.danger }]}>XP lost so far: {prog.lost}</Text> : null}
+        </View>
       ) : null}
     </Card>
   );
@@ -165,4 +236,14 @@ const styles = StyleSheet.create({
   milestoneOn: { backgroundColor: '#2A2410' },
   mDay: { color: colors.muted, fontWeight: '800', fontSize: 13 },
   mXp: { color: colors.muted, fontSize: 11, marginTop: 2 },
+  danger: { marginTop: 12, backgroundColor: '#2A1218', borderRadius: 12, padding: 12, borderWidth: 1, borderColor: colors.danger },
+  dangerText: { color: colors.text, fontSize: 13, lineHeight: 19, fontWeight: '600' },
+  subTitle: { color: colors.muted, fontSize: 12, fontWeight: '800', letterSpacing: 1.2, marginBottom: 6 },
+  event: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', paddingVertical: 4, gap: 8 },
+  eventText: { color: colors.text, fontSize: 13, flex: 1 },
+  eventXp: { fontSize: 13, fontWeight: '800' },
+  rulesButton: { alignSelf: 'center', minHeight: MIN_TAP, justifyContent: 'center', paddingHorizontal: 16, marginTop: 6, marginBottom: -8 },
+  rulesButtonText: { color: colors.accentText, fontSize: 14, fontWeight: '700' },
+  rules: { marginTop: 8, gap: 6 },
+  rule: { color: colors.muted, fontSize: 13, lineHeight: 19 },
 });

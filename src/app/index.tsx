@@ -1,6 +1,6 @@
 import { Ionicons } from '@expo/vector-icons';
 import { StatusBar } from 'expo-status-bar';
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import { Pressable, StyleSheet, Text, View } from 'react-native';
 import { SafeAreaView, useSafeAreaInsets } from 'react-native-safe-area-context';
 
@@ -60,9 +60,14 @@ export default function Home() {
     setTab(k);
     setVisited((v) => (v.includes(k) ? v : [...v, k]));
   };
+  const stage = state ? stageIndexFor(levelInfo(computeXp(state)).level) : 0;
+  const seen = state?.seenStage ?? 0;
+  // A relapse can cost an evolution; lower the "seen" stage so evolving again is celebrated again.
+  useEffect(() => {
+    if (state && stage < seen) markStageSeen(stage);
+  }, [state, stage, seen, markStageSeen]);
   if (!state) return <View style={{ flex: 1, backgroundColor: colors.bg }} />;
-  const stage = stageIndexFor(levelInfo(computeXp(state)).level);
-  const evolved = stage > (state.seenStage ?? 0);
+  const evolved = stage > seen;
   return (
     <SafeAreaView style={{ flex: 1, backgroundColor: colors.bg }} edges={['top']}>
       <StatusBar style="light" />

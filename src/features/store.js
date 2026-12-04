@@ -1,10 +1,9 @@
 import React, { createContext, useContext, useEffect, useState } from 'react';
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import { addDays, dayKey } from './dates';
-import { programStatus } from './program';
+import { levelInfo, progression } from './progression';
 import { DEFAULT_CORE, HABIT_GROUPS, PLAN_HABITS, PRESETS_VERSION, nameKey } from './habitPresets';
 import { DEFAULT_PLAN, EMPTY_BODY, cycleFor, dayTargets } from './plan';
-import { REVIEW_XP, isReviewed } from './review';
 
 export { addDays, dayKey };
 
@@ -19,6 +18,24 @@ const makeHabit = ([name, emoji, stat]) => ({ id: uid(), name, emoji, stat, xp: 
 const defaultCoreIds = (habits) =>
   habits.filter((h) => DEFAULT_CORE.some((n) => nameKey(n) === nameKey(h.name))).map((h) => h.id);
 
+/**
+ * The run: startDay (perfect days count from here), judgeFrom (penalties count from here) and the
+ * core habits, with a history so changing them never re-judges old days.
+ */
+const makeProgram = (startDay, coreIds) => ({
+  startDay,
+  judgeFrom: dayKey(),
+  coreIds,
+  coreHistory: [{ from: startDay, ids: coreIds }],
+});
+
+/** New core habits from today on; today's earlier change (if any) is replaced. */
+function withCore(program, coreIds) {
+  const today = dayKey();
+  const history = (program.coreHistory || []).filter((e) => e.from < today);
+  return { ...program, coreIds, coreHistory: [...history, { from: today, ids: coreIds }] };
+}
+
 /** A fresh install: this is a personal app, so it starts set up with every library habit and the plan. */
 function makeDefaultState() {
   const habits = HABIT_GROUPS.flatMap((g) => g.habits).map(makeHabit);
@@ -29,7 +46,7 @@ function makeDefaultState() {
     journal: {}, // daily reviews: { 'YYYY-MM-DD': entry } (see review.js)
     alterName: 'Your Alter',
     seenStage: 0, // highest evolution stage the user has already been shown
-    program: { startDay: dayKey(), coreIds: defaultCoreIds(habits) },
+    program: makeProgram(dayKey(), defaultCoreIds(habits)),
     xpBank: 0, // bonus XP carried over from older versions of the app
     presetsVersion: PRESETS_VERSION,
     plan: { ...DEFAULT_PLAN },
@@ -66,9 +83,12 @@ function migrate(saved) {
   }
 
   // There is no onboarding any more: a state saved before finishing it gets a run straight away.
-  const program = saved.program
-    ? { startDay: saved.program.startDay, coreIds: saved.program.coreIds }
-    : { startDay: dayKey(), coreIds: defaultCoreIds(habits) };
+  let program = saved.program
+    ? { ...makeProgram(saved.program.startDay, saved.program.coreIds), ...saved.program }
+    : makeProgram(dayKey(), defaultCoreIds(habits));
+  // The hard level rules (penalties, strikes) only judge days from when they arrived.
+  if (!program.judgeFrom) program = { ...program, judgeFrom: dayKey() };
+  delete program.hardMode;
 
   return { ...state, habits, program, presetsVersion: PRESETS_VERSION };
 }
@@ -83,35 +103,12 @@ function autoComplete(s, habitName, day) {
 
 // ---------- Derived values ----------
 
+/** Current XP after streak multipliers, missed-day penalties and relapses (see progression.js). */
 export function computeXp(state) {
-  const xpById = Object.fromEntries(state.habits.map((h) => [h.id, h.xp]));
-  let xp = 0;
-  for (const ids of Object.values(state.completions)) {
-    for (const id of ids) xp += xpById[id] ?? DEFAULT_HABIT_XP;
-  }
-  for (const entry of Object.values(state.journal)) {
-    if (isReviewed(entry)) xp += REVIEW_XP;
-  }
-  const run = programStatus(state);
-  if (run) xp += run.bonusXp - run.penaltyXp;
-  xp += state.xpBank || 0;
-  return Math.max(0, xp);
+  return progression(state).xp;
 }
 
-const RANKS = ['Beginner', 'Apprentice', 'Committed', 'Disciplined', 'Focused', 'Relentless', 'Unstoppable', 'Master', 'Legend'];
-
-export function levelInfo(xp) {
-  let level = 1;
-  let need = 100;
-  let into = xp;
-  while (into >= need) {
-    into -= need;
-    level += 1;
-    need = 100 + (level - 1) * 50;
-  }
-  const rank = RANKS[Math.min(Math.floor((level - 1) / 2), RANKS.length - 1)];
-  return { level, into, need, rank };
-}
+export { levelInfo };
 
 /** Consecutive days the habit was done, ending today (or yesterday if today isn't done yet). */
 export function habitStreak(state, habitId) {
@@ -189,9 +186,21 @@ export function StoreProvider({ children }) {
     markStageSeen(seenStage) {
       update(() => ({ seenStage }));
     },
+    /** Add or remove a core habit. The change applies from today; past days keep their old core. */
+    toggleCore(habitId) {
+      update((s) => {
+        const current = s.program.coreIds || [];
+        const coreIds = current.includes(habitId) ? current.filter((id) => id !== habitId) : [...current, habitId];
+        return { program: withCore(s.program, coreIds) };
+      });
+    },
     deleteHabit(habitId) {
-      // Past completions are kept so earned XP is not lost.
-      update((s) => ({ habits: s.habits.filter((h) => h.id !== habitId) }));
+      // Past completions are kept so earned XP is not lost; a deleted core habit leaves the core from today.
+      update((s) => {
+        const coreIds = (s.program.coreIds || []).filter((id) => id !== habitId);
+        const program = coreIds.length !== (s.program.coreIds || []).length ? withCore(s.program, coreIds) : s.program;
+        return { habits: s.habits.filter((h) => h.id !== habitId), program };
+      });
     },
     addQuit(name) {
       update((s) => ({ quits: [...s.quits, { id: uid(), name, startedAt: Date.now(), bestMs: 0, resets: 0 }] }));
