@@ -10,6 +10,8 @@
  * - 3 strikes = relapse: your alter drops back to the start of the previous level (and can lose
  *   its evolution). Strikes go back to 0.
  * - 7 perfect days in a row heal one strike.
+ * - A minimum day (see wellbeing.js) with the minimum done is not a miss: no penalty, no strike,
+ *   the streak pauses.
  * - Milestones (7, 30, 100, 200 perfect days in a cycle) give bonus XP.
  * Days are judged from program.judgeFrom (the day these rules arrived) and never today,
  * which is still open.
@@ -18,6 +20,7 @@ import { addDays, dayKey, daysBetween, parseDay } from './dates';
 import { cycleFor } from './plan';
 import { MILESTONES, isPerfectDay } from './program';
 import { REVIEW_XP, isReviewed } from './review';
+import { isRestDay } from './wellbeing';
 
 export const RULES = {
   strikesToRelapse: 3,
@@ -105,6 +108,8 @@ export function progression(state, today = dayKey()) {
           healRun = 0;
           events.push({ day: d, type: 'heal', xp: 0, text: `${RULES.healAfter} perfect days healed a strike` });
         }
+      } else if (isRestDay(state, d)) {
+        events.push({ day: d, type: 'rest', xp: 0, text: 'Minimum day · no strike' });
       } else {
         streak = 0;
         healRun = 0;
@@ -128,6 +133,7 @@ export function progression(state, today = dayKey()) {
   }
 
   const todayPerfect = startDay <= today && isPerfectDay(state, today);
+  const todayRest = !todayPerfect && isRestDay(state, today);
   return {
     xp,
     ...levelInfo(xp),
@@ -135,6 +141,7 @@ export function progression(state, today = dayKey()) {
     // What finishing today's core habits is worth (or is already giving).
     multiplier: multiplierFor(streak + 1),
     todayPerfect,
+    todayRest,
     strikes,
     healIn: strikes > 0 ? RULES.healAfter - healRun : null,
     lost,

@@ -6,8 +6,9 @@ import { SafeAreaView, useSafeAreaInsets } from 'react-native-safe-area-context'
 
 import { stageIndexFor } from '../features/alter';
 import EvolutionModal from '../features/EvolutionModal';
-import { nextInbody } from '../features/plan';
+import NightMode from '../features/NightMode';
 import { syncReminders } from '../features/reminders';
+import { reminderKey } from '../features/remindersConfig';
 import AlterScreen from '../features/screens/AlterScreen';
 import ReviewScreen from '../features/screens/ReviewScreen';
 import StatsScreen from '../features/screens/StatsScreen';
@@ -68,12 +69,12 @@ export default function Home() {
   useEffect(() => {
     if (state && stage < seen) markStageSeen(stage);
   }, [state, stage, seen, markStageSeen]);
-  // Reminders are rescheduled on launch and when the next InBody date moves.
-  const reminderKey = state?.reminders?.on ? nextInbody(state).due : null;
+  // Reminders are rescheduled on launch and whenever they should change (settings, today's progress).
+  const remindKey = state ? reminderKey(state) : null;
   useEffect(() => {
-    if (reminderKey && state) syncReminders(state.reminders, state).catch(() => {});
+    if (remindKey && state) syncReminders(state);
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [reminderKey]);
+  }, [remindKey]);
   if (!state) return <View style={{ flex: 1, backgroundColor: colors.bg }} />;
   const evolved = stage > seen;
   return (
@@ -93,6 +94,7 @@ export default function Home() {
         );
       })}
       <TabBar active={tab} onChange={openTab} />
+      <NightMode />
       <EvolutionModal
         visible={evolved}
         stage={stage}

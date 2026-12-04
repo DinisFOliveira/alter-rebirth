@@ -8,7 +8,7 @@ import { RULES, progression } from './progression';
 import { useStore } from './store';
 import { colors, MIN_TAP } from './theme';
 
-const EVENT_ICON = { miss: '❌', relapse: '💀', heal: '💚', milestone: '🏆' };
+const EVENT_ICON = { miss: '❌', relapse: '💀', heal: '💚', milestone: '🏆', rest: '🌧️' };
 
 function Ring({ value, color, size = 120, stroke = 10, children, ...a11y }) {
   const r = (size - stroke) / 2;

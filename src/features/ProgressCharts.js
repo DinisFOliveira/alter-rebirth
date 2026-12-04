@@ -6,6 +6,7 @@ import { PHASE_INFO, dayTargets, phaseFor, shortDate, trendStatus, weekAverage }
 import { fmt, fmtKg, fmtRate } from './planUi';
 import { coreIdsOn, isPerfectDay } from './program';
 import { colors } from './theme';
+import { isRestDay } from './wellbeing';
 
 const DAYS = 42;
 const sign = (n) => `${n > 0 ? "+" : ""}${n.toFixed(2)}`;
@@ -138,6 +139,7 @@ function dayStatus(state, d, today) {
   const start = state.program?.startDay || today;
   if (d < start) return 'before';
   if (isPerfectDay(state, d)) return 'perfect';
+  if (isRestDay(state, d)) return 'rest';
   if (d === today) return 'open';
   const core = coreIdsOn(state, d);
   const done = (state.completions[d] || []).filter((id) => core.includes(id)).length;
@@ -146,6 +148,7 @@ function dayStatus(state, d, today) {
 
 const CELL = {
   perfect: { bg: '#1D6B55', mark: '✓', label: 'perfect day' },
+  rest: { bg: '#1E3350', mark: '~', label: 'minimum day' },
   partial: { bg: '#4A3A1A', mark: '–', label: 'some core habits, missed' },
   missed: { bg: '#4A1B26', mark: '✕', label: 'missed' },
   open: { bg: colors.cardAlt, mark: '•', label: 'today, still open' },
@@ -161,16 +164,17 @@ export function PerfectCalendar({ state }) {
   const weeks = Array.from({ length: CAL_WEEKS }, (_, w) =>
     Array.from({ length: 7 }, (_, i) => dayKey(addDays(monday, w * 7 + i)))
   );
-  const counts = { perfect: 0, missed: 0 };
+  const counts = { perfect: 0, missed: 0, rest: 0 };
   weeks.flat().forEach((d) => {
     const s = dayStatus(state, d, today);
     if (s === 'perfect') counts.perfect += 1;
+    if (s === 'rest') counts.rest += 1;
     if (s === 'missed' || s === 'partial') counts.missed += 1;
   });
   return (
     <View>
       <Text style={styles.muted}>
-        {counts.perfect} perfect · {counts.missed} missed in the last {CAL_WEEKS} weeks
+        {counts.perfect} perfect · {counts.missed} missed{counts.rest ? ` · ${counts.rest} minimum` : ''} in the last {CAL_WEEKS} weeks
       </Text>
       <View style={styles.calRow}>
         {WEEKDAYS.map((w, i) => (
@@ -199,11 +203,11 @@ export function PerfectCalendar({ state }) {
         </View>
       ))}
       <View style={styles.legend}>
-        {['perfect', 'partial', 'missed'].map((k) => (
+        {['perfect', 'rest', 'partial', 'missed'].map((k) => (
           <View key={k} style={styles.legendItem}>
             <View style={[styles.swatch, { backgroundColor: CELL[k].bg }]} />
             <Text style={styles.legendText}>
-              {CELL[k].mark} {k === 'partial' ? 'partly done' : k}
+              {CELL[k].mark} {k === 'partial' ? 'partly done' : k === 'rest' ? 'minimum' : k}
             </Text>
           </View>
         ))}

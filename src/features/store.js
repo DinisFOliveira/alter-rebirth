@@ -5,6 +5,9 @@ import { levelInfo, progression } from './progression';
 import { DEFAULT_CORE, HABIT_GROUPS, PLAN_HABITS, PRESETS_VERSION, nameKey } from './habitPresets';
 import { DEFAULT_PLAN, EMPTY_BODY, cycleFor, dayTargets } from './plan';
 import { EMPTY_TRAINING, makeSession } from './training';
+import { SLEEP_GOAL_MIN, sleepMinutes } from './sleep';
+
+const SLEEP_HABIT = 'Sleep 7+ hours';
 
 export { addDays, dayKey };
 
@@ -55,6 +58,11 @@ function makeDefaultState() {
     body: { ...EMPTY_BODY }, // weights: { day: kg }, food: { day: { kcal, protein } }, inbody: [{ day, fatPct, weight }]
     training: { ...EMPTY_TRAINING }, // workouts, see training.js
     reminders: { on: false, times: {}, off: {} }, // see reminders.js
+    sleep: {}, // { wakeDay: { bed, wake } }, see sleep.js
+    lateNights: {}, // { day: 'HH:MM' } the app was open between 01:00 and 05:00
+    bedTaps: {}, // { wakeDay: 'HH:MM' } tapped "Going to sleep" in night mode
+    badDays: {}, // { day: true } minimum days, see wellbeing.js
+    lastBackupAt: null,
   };
 }
 
@@ -330,6 +338,39 @@ export function StoreProvider({ children }) {
         delete sessions[day];
         return { training: { ...s.training, sessions } };
       });
+    },
+    // ----- Sleep -----
+
+    /** Last night's sleep, saved on the day you woke up. 7 h or more ticks "Sleep 7+ hours". */
+    logSleep(day, entry) {
+      update((s) => {
+        const next = { ...s, sleep: { ...s.sleep, [day]: entry } };
+        const enough = sleepMinutes(entry) >= SLEEP_GOAL_MIN;
+        return { sleep: next.sleep, completions: enough ? autoComplete(next, SLEEP_HABIT, day) : s.completions };
+      });
+    },
+    /** Remembers the latest time the app was open in the small hours (automatic). */
+    noteLateNight(day, hhmm) {
+      update((s) => (s.lateNights?.[day] && s.lateNights[day] >= hhmm ? {} : { lateNights: { ...s.lateNights, [day]: hhmm } }));
+    },
+    tapBedtime(wakeDay, hhmm) {
+      update((s) => ({ bedTaps: { ...s.bedTaps, [wakeDay]: hhmm } }));
+    },
+    /** Turn a minimum day on or off. */
+    setBadDay(day, on) {
+      update((s) => {
+        const badDays = { ...s.badDays };
+        if (on) badDays[day] = true;
+        else delete badDays[day];
+        return { badDays };
+      });
+    },
+    markBackedUp() {
+      update(() => ({ lastBackupAt: Date.now() }));
+    },
+    /** Replaces everything with a backup's state (brought up to date like any saved state). */
+    restoreBackup(saved) {
+      setState(migrate(saved));
     },
     setReminders(reminders) {
       update(() => ({ reminders }));

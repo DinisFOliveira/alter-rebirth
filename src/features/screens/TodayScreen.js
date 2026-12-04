@@ -1,5 +1,5 @@
 import React, { useState } from 'react';
-import { Alert, Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
+import { Alert, Platform, Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
 import * as Haptics from 'expo-haptics';
 import { Ionicons } from '@expo/vector-icons';
 import HabitLibrary from '../HabitLibrary';
@@ -10,6 +10,9 @@ import { addDays, dayKey, habitStreak, useStore } from '../store';
 import { STATS, STAT_KEYS } from '../alter';
 import PlanCard from '../PlanCard';
 import { programStatus } from '../program';
+import SleepCard from '../SleepCard';
+import SupportSheet from '../SupportSheet';
+import { BAD_DAY_EVERY, LOW_MOOD_DAYS, badDayAvailable, lowMoodDays, minimumIds } from '../wellbeing';
 
 const HABIT_EMOJIS = [
   '💪', '🏋️', '🏃', '🤸', '💧', '🥗', '💊', '😴', '📚', '🗣️', '🧘', '☀️',
@@ -22,6 +25,17 @@ const STAT_CHOICES = STAT_KEYS.map((k) => ({
   color: STATS[k].color,
 }));
 
+/** Alert on the phone, confirm() in the browser (where Alert does nothing). */
+function ask(title, text, okLabel, onOk) {
+  if (Platform.OS === 'web') {
+    if (window.confirm(`${title}
+
+${text}`)) onOk?.();
+    return;
+  }
+  Alert.alert(title, text, onOk ? [{ text: 'Cancel', style: 'cancel' }, { text: okLabel, onPress: onOk }] : undefined);
+}
+
 function greeting() {
   const h = new Date().getHours();
   if (h < 12) return 'Good morning';
@@ -30,7 +44,8 @@ function greeting() {
 }
 
 export default function TodayScreen() {
-  const { state, toggleHabit, addHabit, updateHabit, deleteHabit, toggleCore } = useStore();
+  const { state, toggleHabit, addHabit, updateHabit, deleteHabit, toggleCore, setBadDay } = useStore();
+  const [support, setSupport] = useState(false);
   const [adding, setAdding] = useState(false);
   const [browsing, setBrowsing] = useState(false);
   const [editing, setEditing] = useState(null);
@@ -88,7 +103,28 @@ export default function TodayScreen() {
 
   // Core habits first, so what decides the day is always at the top.
   const habits = [...state.habits].sort((a, b) => Number(coreSet.has(b.id)) - Number(coreSet.has(a.id)));
-  const missingCore = state.habits.filter((h) => coreSet.has(h.id) && !doneToday.includes(h.id));
+  // On a minimum day only the minimum habits decide the day.
+  const badToday = !!state.badDays?.[today];
+  const dayIds = new Set(badToday ? minimumIds(state) : run.coreIds);
+  const missingCore = state.habits.filter((h) => dayIds.has(h.id) && !doneToday.includes(h.id));
+  const lowMood = lowMoodDays(state, today);
+
+  const askMinimum = () => {
+    const avail = badDayAvailable(state, today);
+    if (!avail.ok) {
+      ask(
+        'Minimum day used this week',
+        `You can take the next one in ${avail.inDays} day${avail.inDays === 1 ? '' : 's'}. Today, even one habit is a win: start with the easiest.`
+      );
+      return;
+    }
+    ask(
+      'Switch to a minimum day?',
+      `Only weighing in and logging your food count today. Do those two and the day is not a miss: no strike, no XP lost. Your streak and multiplier just pause. One minimum day every ${BAD_DAY_EVERY} days.`,
+      'Switch',
+      () => setBadDay(today, true)
+    );
+  };
   const hour = new Date().getHours();
   const hoursLeft = 24 - hour;
 
@@ -104,13 +140,42 @@ export default function TodayScreen() {
             ⏳ {hoursLeft <= 1 ? 'Less than an hour' : `${hoursLeft} hours`} left to save today
           </Text>
           <Text style={styles.warningText}>
-            Still to do: {missingCore.map((h) => h.name).join(', ')}. Miss it and you lose {prog.missCost} XP
+            Still to do: {missingCore.map((h) => h.name).join(', ')}.{badToday ? ' That is all today asks.' : ''} Miss it and you lose {prog.missCost} XP
             {prog.missRelapses
               ? ` and take strike ${RULES.strikesToRelapse}/${RULES.strikesToRelapse}: ${state.alterName} drops a level.`
               : ` and take strike ${prog.strikes + 1}/${RULES.strikesToRelapse}.`}
           </Text>
         </View>
       ) : null}
+
+      {badToday ? (
+        <View style={styles.minimum} accessibilityRole="summary">
+          <View style={{ flex: 1 }}>
+            <Text style={styles.minimumTitle}>🌧️ Minimum day</Text>
+            <Text style={styles.minimumText}>
+              {prog.todayRest
+                ? 'Done. Today is safe: no strike. Rest, eat, sleep early.'
+                : 'Just weigh in and log your food. Everything else is a bonus.'}
+            </Text>
+          </View>
+          <Pressable onPress={() => setBadDay(today, false)} accessibilityRole="button" accessibilityLabel="Undo minimum day" style={styles.undo}>
+            <Text style={styles.link}>Undo</Text>
+          </Pressable>
+        </View>
+      ) : null}
+
+      {lowMood >= LOW_MOOD_DAYS ? (
+        <Card style={{ borderColor: '#5CA8FF' }}>
+          <Text style={styles.cardTitle}>💙 {lowMood} heavy days in a row</Text>
+          <Text style={styles.lowText}>
+            Your reviews say it has been rough lately. That happens, and it passes faster when you talk to someone: a friend,
+            family, or a support line.
+          </Text>
+          <Button label="Talk to someone" outline color="#5CA8FF" onPress={() => setSupport(true)} style={{ marginTop: 12 }} />
+        </Card>
+      ) : null}
+
+      <SleepCard onMinimumDay={!badToday && !prog.todayPerfect ? askMinimum : undefined} />
 
       <PlanCard />
 
@@ -132,6 +197,10 @@ export default function TodayScreen() {
           <Text style={styles.xpText}>
             {prog.todayPerfect
               ? `🔥 Perfect day · earning ×${prog.multiplier.toFixed(2)} XP`
+              : prog.todayRest
+              ? '🌧️ Minimum day done · no strike today'
+              : badToday
+              ? '🌧️ Minimum day: weigh in and log food to keep today safe'
               : `Finish your ${run.coreCount} core habits for ×${prog.multiplier.toFixed(2)} XP`}
             {prog.strikes ? `  ·  ${'❌'.repeat(prog.strikes)} ${prog.strikes}/${RULES.strikesToRelapse} strikes` : ''}
           </Text>
@@ -211,6 +280,16 @@ export default function TodayScreen() {
       {state.habits.length === 0 ? <Text style={styles.empty}>No habits yet. Add some below.</Text> : null}
 
       <Button label="+ Add habits" onPress={() => setBrowsing(true)} style={{ marginTop: 8 }} />
+
+      {!badToday && !prog.todayPerfect ? (
+        <Pressable onPress={askMinimum} accessibilityRole="button" style={styles.rough}>
+          <Text style={styles.roughText}>🌧️ Rough day? Switch to the minimum</Text>
+        </Pressable>
+      ) : null}
+      <Pressable onPress={() => setSupport(true)} accessibilityRole="button" style={styles.rough}>
+        <Text style={styles.roughText}>💙 Need to talk to someone?</Text>
+      </Pressable>
+      <SupportSheet visible={support} onClose={() => setSupport(false)} />
 
       <HabitLibrary
         visible={browsing}
@@ -299,4 +378,13 @@ const styles = StyleSheet.create({
   },
   habitNameDone: { color: colors.muted, textDecorationLine: 'line-through' },
   habitMeta: { color: colors.muted, fontSize: 13, marginTop: 3 },
-  empty: { color: colors.muted, textAlign: 'center', marginVertical: 20 },});
+  empty: { color: colors.muted, textAlign: 'center', marginVertical: 20 },
+  minimum: { flexDirection: 'row', alignItems: 'center', gap: 10, backgroundColor: '#14213A', borderRadius: 14, padding: 14, marginBottom: 14, borderWidth: 1, borderColor: '#2D4A78' },
+  minimumTitle: { color: colors.text, fontSize: 15, fontWeight: '800' },
+  minimumText: { color: colors.text, fontSize: 13, lineHeight: 19, marginTop: 3 },
+  undo: { minHeight: 44, minWidth: 44, justifyContent: 'center', alignItems: 'center' },
+  link: { color: colors.accentText, fontSize: 15, fontWeight: '600' },
+  lowText: { color: colors.text, fontSize: 14, lineHeight: 20, marginTop: 6 },
+  rough: { minHeight: 44, justifyContent: 'center', alignItems: 'center', marginTop: 4 },
+  roughText: { color: colors.muted, fontSize: 14, fontWeight: '600' },
+});

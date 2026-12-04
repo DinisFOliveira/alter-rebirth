@@ -1,7 +1,8 @@
 import React from 'react';
 import { Alert, Linking, Pressable, StyleSheet, Switch, Text, View } from 'react-native';
 import { Card } from './components';
-import { REMINDERS, ensurePermission, shiftTime, supported, syncReminders, timeOf } from './reminders';
+import { REMINDERS, ensurePermission, shiftTime, supported, timeOf } from './reminders';
+import { nightStart } from './sleep';
 import { useStore } from './store';
 import { colors, MIN_TAP } from './theme';
 
@@ -23,10 +24,8 @@ export default function RemindersCard() {
   const { state, setReminders } = useStore();
   const settings = state.reminders;
 
-  const apply = (next) => {
-    setReminders(next);
-    syncReminders(next, state).catch(() => {});
-  };
+  // The app reschedules the reminders whenever the settings change (see index.tsx).
+  const apply = (next) => setReminders(next);
 
   const toggleAll = async (on) => {
     if (on) {
@@ -58,7 +57,7 @@ export default function RemindersCard() {
         <View style={{ flex: 1 }}>
           <Text style={styles.title}>Reminders</Text>
           <Text style={styles.muted}>
-            {supported ? 'A nudge at the right moment, every day.' : 'Reminders work on the iPhone, not in the browser.'}
+            {supported ? "Only when they matter: a reminder is skipped once you've done it." : 'Reminders work on the iPhone, not in the browser.'}
           </Text>
         </View>
         <Switch
@@ -68,6 +67,19 @@ export default function RemindersCard() {
           trackColor={{ true: colors.accent }}
           accessibilityLabel="Daily reminders"
         />
+      </View>
+
+      <View style={[styles.item, { marginTop: 8 }]}>
+        <Switch
+          value={!settings.nightOff}
+          onValueChange={(v) => apply({ ...settings, nightOff: !v })}
+          trackColor={{ true: colors.accent }}
+          accessibilityLabel="Night mode"
+        />
+        <View style={{ flex: 1 }}>
+          <Text style={styles.label}>Night mode</Text>
+          <Text style={styles.muted}>From {nightStart(state)} the app becomes a calm sleep screen.</Text>
+        </View>
       </View>
 
       {settings.on ? (

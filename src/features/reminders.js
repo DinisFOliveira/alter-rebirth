@@ -1,20 +1,17 @@
 /**
- * Local reminders for the plan (they work in Expo Go: no push server needed).
- * Saved as state.reminders = { on, times: { key: 'HH:MM' }, off: { key: true } }.
- * Every change cancels everything and schedules again, so the phone always matches the settings.
+ * Local reminders (they work in Expo Go: no push server needed).
+ * Each reminder is scheduled for each of the next DAYS_AHEAD days, so today's can be dropped as soon
+ * as you've done it (see remindersConfig.js). Every sync cancels everything and schedules again.
  */
 import { Platform } from 'react-native';
 import * as Notifications from 'expo-notifications';
+import { addDays, dayKey } from './dates';
 import { nextInbody } from './plan';
-import { dayKey } from './dates';
+import { DAYS_AHEAD, REMINDERS, reminderBody, shouldRemind, timeOf } from './remindersConfig';
 
-export const REMINDERS = [
-  { key: 'weigh', label: 'Weigh in', time: '07:30', title: '⚖️ Weigh in', body: 'Before you eat or drink, after the toilet. Log it on Today.' },
-  { key: 'train', label: 'Train', time: '17:30', title: '🏋️ Gym time', body: '4 sessions a week. Open Train: last time\'s numbers are waiting to be beaten.' },
-  { key: 'food', label: 'Log food', time: '21:00', title: '📝 Log your food', body: 'Calories and protein for today. 30 seconds, and the plan stays accurate.' },
-  { key: 'review', label: 'Review the day', time: '22:00', title: '🌙 Review your day', body: 'Check your core habits before midnight, or it counts as a missed day.' },
-  { key: 'bed', label: 'Wind down', time: '23:15', title: '😴 Phone down soon', body: 'Sleep is when the bulk turns into muscle. Aim for 7–9 hours.' },
-];
+export { REMINDERS, timeOf } from './remindersConfig';
+export { shiftTime } from './clock';
+
 const INBODY_HOUR = 9;
 
 export const supported = Platform.OS === 'ios' || Platform.OS === 'android';
@@ -31,15 +28,6 @@ if (supported) {
   });
 }
 
-export const timeOf = (settings, key) => settings.times?.[key] || REMINDERS.find((r) => r.key === key).time;
-
-/** Moves a 'HH:MM' time by some minutes, wrapping round midnight. */
-export function shiftTime(hhmm, minutes) {
-  const [h, m] = hhmm.split(':').map(Number);
-  const total = (((h * 60 + m + minutes) % 1440) + 1440) % 1440;
-  return `${String(Math.floor(total / 60)).padStart(2, '0')}:${String(total % 60).padStart(2, '0')}`;
-}
-
 /** Asks for permission if needed. Returns true when reminders can be shown. */
 export async function ensurePermission() {
   if (!supported) return false;
@@ -50,29 +38,48 @@ export async function ensurePermission() {
   return asked.granted;
 }
 
-/** Replaces every scheduled reminder with the ones in `settings`. */
-export async function syncReminders(settings, state) {
-  if (!supported) return;
+const at = (day, hhmm) => {
+  const [y, m, d] = day.split('-').map(Number);
+  const [h, min] = hhmm.split(':').map(Number);
+  return new Date(y, m - 1, d, h, min);
+};
+
+async function schedule(state) {
+  const settings = state.reminders || {};
   await Notifications.cancelAllScheduledNotificationsAsync();
   if (!settings.on) return;
-  for (const r of REMINDERS) {
-    if (settings.off?.[r.key]) continue;
-    const [hour, minute] = timeOf(settings, r.key).split(':').map(Number);
-    await Notifications.scheduleNotificationAsync({
-      content: { title: r.title, body: r.body },
-      trigger: { type: Notifications.SchedulableTriggerInputTypes.DAILY, hour, minute },
-    });
+  const now = new Date();
+  const today = dayKey(now);
+  for (let i = 0; i < DAYS_AHEAD; i += 1) {
+    const day = dayKey(addDays(now, i));
+    for (const r of REMINDERS) {
+      if (settings.off?.[r.key]) continue;
+      const date = at(day, timeOf(settings, r.key));
+      if (date <= now || !shouldRemind(r.key, state, day, today)) continue;
+      await Notifications.scheduleNotificationAsync({
+        content: { title: r.title, body: reminderBody(r, state, day, today) },
+        trigger: { type: Notifications.SchedulableTriggerInputTypes.DATE, date },
+      });
+    }
   }
   // The next InBody scan, on its due morning.
   if (!settings.off?.inbody) {
-    const due = nextInbody(state, dayKey()).due;
-    const [y, m, d] = due.split('-').map(Number);
-    const date = new Date(y, m - 1, d, INBODY_HOUR, 0);
-    if (date.getTime() > Date.now()) {
+    const date = at(nextInbody(state, today).due, `${INBODY_HOUR}:00`);
+    if (date > now) {
       await Notifications.scheduleNotificationAsync({
         content: { title: '📏 InBody day', body: 'Scan in the morning, fasted, then add the result in your year plan.' },
         trigger: { type: Notifications.SchedulableTriggerInputTypes.DATE, date },
       });
     }
   }
+}
+
+// Syncs run one after another, so two quick changes can't interleave their cancel/schedule steps.
+let queue = Promise.resolve();
+
+/** Replaces every scheduled reminder with the ones `state` calls for. */
+export function syncReminders(state) {
+  if (!supported) return Promise.resolve();
+  queue = queue.then(() => schedule(state)).catch(() => {});
+  return queue;
 }

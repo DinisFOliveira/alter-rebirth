@@ -5,6 +5,7 @@ import { FoodWeek, PerfectCalendar, WeightChart } from '../ProgressCharts';
 import { progression } from '../progression';
 import QuitSection from '../QuitSection';
 import RemindersCard from '../RemindersCard';
+import BackupCard from '../BackupCard';
 import { colors } from '../theme';
 import { habitStreak, useStore } from '../store';
 import { isReviewed } from '../review';
@@ -93,6 +94,8 @@ export default function StatsScreen() {
       ) : null}
 
       <RemindersCard />
+
+      <BackupCard />
 
       <QuitSection />
 

@@ -1,0 +1,91 @@
+import React, { useState } from 'react';
+import { Alert, Platform, StyleSheet, Text, View } from 'react-native';
+import { Button, Card } from './components';
+import { pickBackup, shareBackup } from './backup';
+import { useStore } from './store';
+import { colors } from './theme';
+
+const DAY = 24 * 60 * 60 * 1000;
+
+/** Over two weeks since the last backup (or never)? */
+const isStale = (ts) => !ts || Date.now() - ts > 14 * DAY;
+
+function age(ts) {
+  if (!ts) return null;
+  const days = Math.floor((Date.now() - ts) / DAY);
+  if (days <= 0) return 'today';
+  if (days === 1) return 'yesterday';
+  return `${days} days ago`;
+}
+
+/** Save everything to a file you keep, and bring it back on a new phone. */
+export default function BackupCard() {
+  const { state, markBackedUp, restoreBackup } = useStore();
+  const [busy, setBusy] = useState(false);
+  const last = age(state.lastBackupAt);
+  const stale = isStale(state.lastBackupAt);
+
+  const notify = (title, text) => (Platform.OS === 'web' ? window.alert(`${title}\n\n${text}`) : Alert.alert(title, text));
+
+  const save = async () => {
+    setBusy(true);
+    try {
+      await shareBackup(state);
+      markBackedUp();
+    } catch (e) {
+      notify('Backup failed', String(e?.message || e));
+    } finally {
+      setBusy(false);
+    }
+  };
+
+  const restore = async () => {
+    let picked;
+    try {
+      picked = await pickBackup();
+    } catch (e) {
+      notify('Could not open the file', String(e?.message || e));
+      return;
+    }
+    if (!picked) return;
+    if (picked.error) {
+      notify('Not a backup', picked.error);
+      return;
+    }
+    const when = picked.exportedAt ? new Date(picked.exportedAt).toLocaleDateString() : 'an unknown date';
+    const text = `Everything in the app now will be replaced by the backup from ${when}.`;
+    if (Platform.OS === 'web') {
+      if (window.confirm(`Restore this backup?\n\n${text}`)) restoreBackup(picked.state);
+      return;
+    }
+    Alert.alert('Restore this backup?', text, [
+      { text: 'Cancel', style: 'cancel' },
+      { text: 'Restore', style: 'destructive', onPress: () => restoreBackup(picked.state) },
+    ]);
+  };
+
+  return (
+    <Card>
+      <Text style={styles.title}>Backup</Text>
+      <Text style={styles.muted}>
+        Your data lives only on this phone. Save a file to Files or iCloud Drive so a lost phone never costs you your
+        progress.
+      </Text>
+      <Text style={[styles.last, stale && { color: colors.fire }]}>
+        {last ? `Last backup: ${last}` : 'No backup yet'}
+        {stale ? ' · worth saving one' : ''}
+      </Text>
+      <View style={styles.row}>
+        <Button label={busy ? 'Saving…' : 'Save a backup'} onPress={save} disabled={busy} style={{ flex: 1 }} />
+        <Button label="Restore" outline color={colors.accentText} onPress={restore} style={{ flex: 1 }} />
+      </View>
+    </Card>
+  );
+}
+
+const styles = StyleSheet.create({
+  title: { color: colors.text, fontSize: 17, fontWeight: '700' },
+  muted: { color: colors.muted, fontSize: 13, lineHeight: 18, marginTop: 4 },
+  last: { color: colors.text, fontSize: 14, fontWeight: '600', marginTop: 10 },
+  row: { flexDirection: 'row', gap: 10, marginTop: 12 },
+});

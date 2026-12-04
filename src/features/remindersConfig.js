@@ -1,0 +1,90 @@
+/**
+ * Which reminders to send and when (pure logic, no notifications here; see reminders.js).
+ * Reminders are scheduled one by one for the next days, so today's can be skipped once it's done.
+ * state.reminders = { on, times: { key: 'HH:MM' }, off: { key: true } }
+ */
+import { addDays, dayKey, parseDay } from './dates';
+import { nextInbody } from './plan';
+import { coreHabitIds, isPerfectDay } from './program';
+import { isReviewed } from './review';
+import { SESSIONS_PER_WEEK, weekStart, weekVolume } from './training';
+import { isRestDay, minimumDone, minimumIds } from './wellbeing';
+
+export const REMINDERS = [
+  { key: 'weigh', label: 'Weigh in', time: '07:30', title: '⚖️ Weigh in', body: 'Before you eat or drink, after the toilet. Log it on Today.' },
+  { key: 'train', label: 'Train (your usual days)', time: '17:30', title: '🏋️ Gym time', body: "Open Train: last time's numbers are waiting to be beaten." },
+  { key: 'food', label: 'Log food', time: '21:00', title: '📝 Log your food', body: 'Calories and protein for today. 30 seconds, and the plan stays accurate.' },
+  { key: 'review', label: 'Review the day', time: '22:00', title: '🌙 Review your day', body: 'Mood, sleep, wins: 30 seconds.' },
+  { key: 'core', label: 'Core check (only if missing)', time: '23:00', title: '⏳ One hour left', body: 'Check your core habits before midnight.' },
+  { key: 'bed', label: 'Wind down', time: '23:15', title: '😴 Phone down soon', body: 'Sleep is when the bulk turns into muscle. Aim for 7–9 hours.' },
+];
+
+/** How many days ahead reminders are scheduled (iOS keeps at most 64). */
+export const DAYS_AHEAD = 8;
+
+export const timeOf = (settings, key) => settings.times?.[key] || REMINDERS.find((r) => r.key === key).time;
+
+const trainedOn = (state, day) => !!state.training?.sessions?.[day]?.exercises?.some((e) => e.sets.length);
+
+/** Weekdays (0 = Sunday) you trained on at least twice in the last 4 weeks; null if there's no pattern yet. */
+export function usualTrainingDays(state, today = dayKey()) {
+  const counts = [0, 0, 0, 0, 0, 0, 0];
+  for (let i = 1; i <= 28; i += 1) {
+    const d = addDays(parseDay(today), -i);
+    if (trainedOn(state, dayKey(d))) counts[d.getDay()] += 1;
+  }
+  const days = new Set(counts.map((c, i) => (c >= 2 ? i : -1)).filter((i) => i >= 0));
+  return days.size ? days : null;
+}
+
+/** Should this reminder go out on `day`? Today's is skipped once it's done. */
+export function shouldRemind(key, state, day, today = dayKey()) {
+  const isToday = day === today;
+  switch (key) {
+    case 'weigh':
+      return !(isToday && state.body.weights[today] != null);
+    case 'food':
+      return !(isToday && state.body.food[today]?.kcal != null);
+    case 'review':
+      return !(isToday && isReviewed(state.journal[today]));
+    case 'core':
+      return !(isToday && (isPerfectDay(state, today) || isRestDay(state, today)));
+    case 'train': {
+      if (isToday && trainedOn(state, today)) return false;
+      // This week's sessions are done: no more gym reminders until Monday.
+      const week = weekVolume(state.training, today);
+      if (week.sessions >= SESSIONS_PER_WEEK && weekStart(day) === week.from) return false;
+      const usual = usualTrainingDays(state, today);
+      return !usual || usual.has(parseDay(day).getDay());
+    }
+    default:
+      return true;
+  }
+}
+
+/** The text for a reminder; today's core check names what's still missing. */
+export function reminderBody(r, state, day, today = dayKey()) {
+  if (r.key === 'core' && day === today) {
+    const done = state.completions[today] || [];
+    const ids = state.badDays?.[today] ? minimumIds(state) : coreHabitIds(state);
+    const missing = state.habits.filter((h) => ids.includes(h.id) && !done.includes(h.id)).map((h) => h.name);
+    if (missing.length) return `Still to do: ${missing.join(', ')}. Miss it and it's a strike.`;
+  }
+  return r.body;
+}
+
+/** Changes whenever the scheduled reminders should change (settings, today's progress, the day). */
+export function reminderKey(state, today = dayKey()) {
+  const s = state.reminders || {};
+  if (!s.on) return 'off';
+  return JSON.stringify([
+    today,
+    s,
+    REMINDERS.map((r) => shouldRemind(r.key, state, today, today)),
+    reminderBody(REMINDERS.find((r) => r.key === 'core'), state, today, today),
+    weekVolume(state.training, today).sessions,
+    usualTrainingDays(state, today) ? [...usualTrainingDays(state, today)] : null,
+    nextInbody(state, today).due,
+    !!state.badDays?.[today] && minimumDone(state, today),
+  ]);
+}

@@ -5,6 +5,9 @@ import { Button, Card, ProgressBar, Title } from '../components';
 import { colors, MIN_TAP, textOn } from '../theme';
 import { dayKey, useStore } from '../store';
 import { programStatus } from '../program';
+import { sleepBucket, sleepMinutes } from '../sleep';
+import SupportSheet from '../SupportSheet';
+import { LOW_MOOD } from '../wellbeing';
 import {
   ENERGY,
   ENERGY_LABELS,
@@ -22,7 +25,7 @@ import {
 const EMPTY = {
   mood: 0,
   energy: 0,
-  sleep: null,
+  sleep: undefined, // undefined = not chosen yet, so the morning sleep log fills it in
   time: [],
   wins: [],
   improve: '',
@@ -129,6 +132,10 @@ export default function ReviewScreen() {
   const saved = state.journal[today];
   const [draft, setDraft] = useState(() => ({ ...EMPTY, ...(saved?.reviewed ? saved : { mood: saved?.mood ?? 0 }) }));
   const [justSaved, setJustSaved] = useState(false);
+  const [support, setSupport] = useState(false);
+  // The sleep you logged this morning fills in the sleep question.
+  const loggedSleep = sleepBucket(sleepMinutes(state.sleep?.[today]));
+  const sleepValue = draft.sleep === undefined ? loggedSleep : draft.sleep;
   const [now, setNow] = useState(() => new Date());
 
   // Keep the "time left today" fresh.
@@ -163,7 +170,7 @@ export default function ReviewScreen() {
   const canSave = draft.mood > 0;
   const onSave = () => {
     if (!canSave) return;
-    saveJournal(today, { ...saved, ...draft, reviewed: true });
+    saveJournal(today, { ...saved, ...draft, sleep: sleepValue ?? null, reviewed: true });
     Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success).catch(() => {});
     setJustSaved(true);
   };
@@ -206,11 +213,16 @@ export default function ReviewScreen() {
 
       <Card>
         <Rating title="How was your mood?" emojis={MOODS} labels={MOOD_LABELS} value={draft.mood} onChange={set('mood')} />
+        {draft.mood > 0 && draft.mood <= LOW_MOOD ? (
+          <Pressable onPress={() => setSupport(true)} accessibilityRole="button" style={styles.supportLink}>
+            <Text style={styles.supportText}>💙 Heavy day? Talking to someone helps</Text>
+          </Pressable>
+        ) : null}
         <Rating title="Your energy" emojis={ENERGY} labels={ENERGY_LABELS} value={draft.energy} onChange={set('energy')} />
       </Card>
 
       <Card>
-        <Chips title="Sleep last night" options={SLEEP} value={draft.sleep} onChange={set('sleep')} color="#5CA8FF" />
+        <Chips title="Sleep last night" options={SLEEP} value={sleepValue} onChange={set('sleep')} color="#5CA8FF" />
         <Chips
           title="Where did your time go?"
           sub="Pick everything that took a big part of your day."
@@ -297,11 +309,14 @@ export default function ReviewScreen() {
           </Card>
         );
       })}
+      <SupportSheet visible={support} onClose={() => setSupport(false)} />
     </ScrollView>
   );
 }
 
 const styles = StyleSheet.create({
+  supportLink: { minHeight: MIN_TAP, justifyContent: 'center', marginTop: -4, marginBottom: 6 },
+  supportText: { color: '#5CA8FF', fontSize: 14, fontWeight: '600' },
   rowBetween: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center' },
   cardTitle: { color: colors.text, fontSize: 17, fontWeight: '700' },
   timeLeft: { color: colors.fire, fontSize: 14, fontWeight: '700' },
