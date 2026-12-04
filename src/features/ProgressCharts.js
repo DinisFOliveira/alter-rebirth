@@ -1,0 +1,277 @@
+import React, { useState } from 'react';
+import { StyleSheet, Text, View } from 'react-native';
+import Svg, { Circle, Line, Polyline, Text as SvgText } from 'react-native-svg';
+import { addDays, dayKey, parseDay } from './dates';
+import { PHASE_INFO, dayTargets, phaseFor, shortDate, trendStatus, weekAverage } from './plan';
+import { fmt, fmtKg, fmtRate } from './planUi';
+import { coreIdsOn, isPerfectDay } from './program';
+import { colors } from './theme';
+
+const DAYS = 42;
+const sign = (n) => `${n > 0 ? "+" : ""}${n.toFixed(2)}`;
+const H = 150;
+const PAD = { l: 34, r: 8, t: 10, b: 20 };
+
+/** Weigh-ins (dots) and the 7-day average (line) over the last six weeks. */
+export function WeightChart({ state }) {
+  const [width, setWidth] = useState(0);
+  const today = dayKey();
+  const from = dayKey(addDays(new Date(), -(DAYS - 1)));
+  const days = Array.from({ length: DAYS }, (_, i) => dayKey(addDays(parseDay(from), i)));
+  const weights = days.map((d) => state.body.weights[d] ?? null);
+  const avg = days.map((d) => {
+    const a = weekAverage(state.body, d);
+    return a && a.count >= 3 ? a.kg : null;
+  });
+  const logged = weights.filter((w) => w != null);
+  const trend = trendStatus(state, today);
+  const info = PHASE_INFO[phaseFor(state.plan, today).key];
+  const nowAvg = weekAverage(state.body, today);
+
+  const header = (
+    <View style={styles.headRow}>
+      <View>
+        <Text style={styles.big}>{nowAvg ? `${fmtKg(nowAvg.kg)} kg` : '–'}</Text>
+        <Text style={styles.muted}>7-day average</Text>
+      </View>
+      <View style={{ alignItems: 'flex-end' }}>
+        <Text style={styles.trend}>
+          {trend.rate == null ? 'Trend: need more weigh-ins' : fmtRate(trend.rate)}
+          {trend.status === 'ok' ? ' ✓' : trend.status === 'low' ? ' ↓ too slow' : trend.status === 'high' ? ' ↑ too fast' : ''}
+        </Text>
+        <Text style={styles.muted}>
+          {info.name} target {sign(trend.range[0])} to {sign(trend.range[1])} kg/week
+        </Text>
+      </View>
+    </View>
+  );
+
+  if (logged.length < 2) {
+    return (
+      <View>
+        {header}
+        <Text style={[styles.muted, { marginTop: 12 }]}>
+          Weigh in every morning (fasted, after the toilet) on the Today card. The chart starts after 2 weigh-ins.
+        </Text>
+      </View>
+    );
+  }
+
+  const vals = [...logged, ...avg.filter((v) => v != null)];
+  const lo = Math.floor(Math.min(...vals) - 0.3);
+  const hi = Math.ceil(Math.max(...vals) + 0.3);
+  const plotW = Math.max(0, width - PAD.l - PAD.r);
+  const plotH = H - PAD.t - PAD.b;
+  const x = (i) => PAD.l + (i / (DAYS - 1)) * plotW;
+  const y = (kg) => PAD.t + (1 - (kg - lo) / (hi - lo || 1)) * plotH;
+  const ticks = [lo, (lo + hi) / 2, hi];
+
+  // The average line breaks where there is no average, so gaps aren't drawn as data.
+  const segments = [];
+  let seg = [];
+  avg.forEach((v, i) => {
+    if (v == null) {
+      if (seg.length > 1) segments.push(seg);
+      seg = [];
+    } else seg.push(`${x(i)},${y(v)}`);
+  });
+  if (seg.length > 1) segments.push(seg);
+
+  const lastIdx = weights.map((w, i) => (w != null ? i : -1)).filter((i) => i >= 0);
+  const recent = lastIdx.slice(-5).reverse();
+
+  return (
+    <View>
+      {header}
+      <View
+        style={{ height: H, marginTop: 12 }}
+        onLayout={(e) => setWidth(e.nativeEvent.layout.width)}
+        accessible
+        accessibilityLabel={`Weight chart, last 6 weeks: ${logged.length} weigh-ins between ${fmtKg(Math.min(...logged))} and ${fmtKg(Math.max(...logged))} kilograms`}
+      >
+        {width > 0 ? (
+          <Svg width={width} height={H}>
+            {ticks.map((t) => (
+              <React.Fragment key={t}>
+                <Line x1={PAD.l} x2={width - PAD.r} y1={y(t)} y2={y(t)} stroke={colors.border} strokeWidth={1} />
+                <SvgText x={PAD.l - 6} y={y(t) + 4} fontSize={10} fill={colors.muted} textAnchor="end">
+                  {t.toFixed(t % 1 ? 1 : 0)}
+                </SvgText>
+              </React.Fragment>
+            ))}
+            {[0, Math.floor((DAYS - 1) / 2), DAYS - 1].map((i) => (
+              <SvgText key={i} x={x(i)} y={H - 4} fontSize={10} fill={colors.muted} textAnchor={i === 0 ? 'start' : i === DAYS - 1 ? 'end' : 'middle'}>
+                {i === DAYS - 1 ? 'Today' : shortDate(days[i])}
+              </SvgText>
+            ))}
+            {weights.map((w, i) =>
+              w == null ? null : <Circle key={days[i]} cx={x(i)} cy={y(w)} r={3.5} fill={colors.muted} stroke={colors.card} strokeWidth={2} />
+            )}
+            {segments.map((pts) => (
+              <Polyline key={pts[0]} points={pts.join(' ')} fill="none" stroke={info.color} strokeWidth={2} strokeLinejoin="round" strokeLinecap="round" />
+            ))}
+          </Svg>
+        ) : null}
+      </View>
+      <View style={styles.legend}>
+        <View style={styles.legendItem}>
+          <View style={[styles.dot, { backgroundColor: colors.muted }]} />
+          <Text style={styles.legendText}>Weigh-in</Text>
+        </View>
+        <View style={styles.legendItem}>
+          <View style={[styles.lineKey, { backgroundColor: info.color }]} />
+          <Text style={styles.legendText}>7-day average</Text>
+        </View>
+      </View>
+      <Text style={[styles.muted, { marginTop: 6 }]}>
+        Recent: {recent.map((i) => `${shortDate(days[i])} ${fmtKg(weights[i])}`).join(' · ')}
+      </Text>
+    </View>
+  );
+}
+
+const CAL_WEEKS = 6;
+const WEEKDAYS = ['M', 'T', 'W', 'T', 'F', 'S', 'S'];
+
+function dayStatus(state, d, today) {
+  if (d > today) return 'future';
+  const start = state.program?.startDay || today;
+  if (d < start) return 'before';
+  if (isPerfectDay(state, d)) return 'perfect';
+  if (d === today) return 'open';
+  const core = coreIdsOn(state, d);
+  const done = (state.completions[d] || []).filter((id) => core.includes(id)).length;
+  return done > 0 ? 'partial' : 'missed';
+}
+
+const CELL = {
+  perfect: { bg: '#1D6B55', mark: '✓', label: 'perfect day' },
+  partial: { bg: '#4A3A1A', mark: '–', label: 'some core habits, missed' },
+  missed: { bg: '#4A1B26', mark: '✕', label: 'missed' },
+  open: { bg: colors.cardAlt, mark: '•', label: 'today, still open' },
+  before: { bg: 'transparent', mark: '', label: 'before tracking' },
+  future: { bg: 'transparent', mark: '', label: 'not yet' },
+};
+
+/** The last six weeks, Monday first: was every core habit done? */
+export function PerfectCalendar({ state }) {
+  const today = dayKey();
+  const t = parseDay(today);
+  const monday = addDays(t, -((t.getDay() + 6) % 7) - 7 * (CAL_WEEKS - 1));
+  const weeks = Array.from({ length: CAL_WEEKS }, (_, w) =>
+    Array.from({ length: 7 }, (_, i) => dayKey(addDays(monday, w * 7 + i)))
+  );
+  const counts = { perfect: 0, missed: 0 };
+  weeks.flat().forEach((d) => {
+    const s = dayStatus(state, d, today);
+    if (s === 'perfect') counts.perfect += 1;
+    if (s === 'missed' || s === 'partial') counts.missed += 1;
+  });
+  return (
+    <View>
+      <Text style={styles.muted}>
+        {counts.perfect} perfect · {counts.missed} missed in the last {CAL_WEEKS} weeks
+      </Text>
+      <View style={styles.calRow}>
+        {WEEKDAYS.map((w, i) => (
+          <Text key={`${w}${i}`} style={styles.calHead}>
+            {w}
+          </Text>
+        ))}
+      </View>
+      {weeks.map((week) => (
+        <View key={week[0]} style={styles.calRow}>
+          {week.map((d) => {
+            const s = dayStatus(state, d, today);
+            const c = CELL[s];
+            return (
+              <View
+                key={d}
+                style={[styles.cell, { backgroundColor: c.bg }, d === today && styles.cellToday]}
+                accessible
+                accessibilityLabel={`${shortDate(d)}: ${c.label}`}
+              >
+                <Text style={styles.cellDate}>{parseDay(d).getDate()}</Text>
+                <Text style={styles.cellMark}>{c.mark}</Text>
+              </View>
+            );
+          })}
+        </View>
+      ))}
+      <View style={styles.legend}>
+        {['perfect', 'partial', 'missed'].map((k) => (
+          <View key={k} style={styles.legendItem}>
+            <View style={[styles.swatch, { backgroundColor: CELL[k].bg }]} />
+            <Text style={styles.legendText}>
+              {CELL[k].mark} {k === 'partial' ? 'partly done' : k}
+            </Text>
+          </View>
+        ))}
+      </View>
+    </View>
+  );
+}
+
+/** Food over the last 7 finished days, against each day's target. */
+export function FoodWeek({ state }) {
+  const rows = Array.from({ length: 7 }, (_, i) => dayKey(addDays(new Date(), i - 7)));
+  const logged = rows.filter((d) => state.body.food[d]?.kcal > 0);
+  if (!logged.length) {
+    return <Text style={styles.muted}>Log what you eat on the Today card (you can go back a week). This fills in after one day.</Text>;
+  }
+  let eaten = 0;
+  let target = 0;
+  let proteinHit = 0;
+  for (const d of logged) {
+    const t = dayTargets(state, d);
+    eaten += state.body.food[d].kcal;
+    target += t.kcal;
+  }
+  for (const d of rows) {
+    const p = state.body.food[d]?.protein;
+    if (p != null && p >= dayTargets(state, d).protein) proteinHit += 1;
+  }
+  const avgEaten = eaten / logged.length;
+  const avgTarget = target / logged.length;
+  const diff = avgEaten - avgTarget;
+  const firstDay = rows[0];
+  return (
+    <View style={{ gap: 10 }}>
+      <View style={styles.headRow}>
+        <View>
+          <Text style={styles.big}>{fmt(avgEaten)}</Text>
+          <Text style={styles.muted}>avg kcal eaten</Text>
+        </View>
+        <View style={{ alignItems: 'flex-end' }}>
+          <Text style={[styles.trend, Math.abs(diff) <= 150 && { color: colors.accent2 }]}>
+            {Math.abs(diff) <= 150 ? 'On target ✓' : `${diff > 0 ? '+' : ''}${fmt(diff)} vs target`}
+          </Text>
+          <Text style={styles.muted}>target avg {fmt(avgTarget)}</Text>
+        </View>
+      </View>
+      <Text style={styles.muted}>
+        {logged.length}/7 days logged · protein hit {proteinHit}/7 days · since {shortDate(firstDay)}
+        {logged.length < 5 ? '. Log every day: the plan measures your real maintenance from it.' : ''}
+      </Text>
+    </View>
+  );
+}
+
+const styles = StyleSheet.create({
+  headRow: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'flex-end' },
+  big: { color: colors.text, fontSize: 26, fontWeight: '800' },
+  trend: { color: colors.text, fontSize: 14, fontWeight: '700' },
+  muted: { color: colors.muted, fontSize: 12, lineHeight: 17, marginTop: 2 },
+  legend: { flexDirection: 'row', flexWrap: 'wrap', gap: 14, marginTop: 10 },
+  legendItem: { flexDirection: 'row', alignItems: 'center', gap: 6 },
+  legendText: { color: colors.muted, fontSize: 12 },
+  dot: { width: 8, height: 8, borderRadius: 4 },
+  lineKey: { width: 16, height: 2, borderRadius: 1 },
+  swatch: { width: 12, height: 12, borderRadius: 3 },
+  calRow: { flexDirection: 'row', gap: 4, marginTop: 4 },
+  calHead: { flex: 1, textAlign: 'center', color: colors.muted, fontSize: 11, fontWeight: '700', marginTop: 8 },
+  cell: { flex: 1, aspectRatio: 1, borderRadius: 8, alignItems: 'center', justifyContent: 'center' },
+  cellToday: { borderWidth: 1.5, borderColor: colors.accentText },
+  cellDate: { color: colors.muted, fontSize: 10, position: 'absolute', top: 3, left: 5 },
+  cellMark: { color: colors.text, fontSize: 13, fontWeight: '800', marginTop: 6 },
+});

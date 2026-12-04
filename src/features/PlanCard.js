@@ -2,7 +2,7 @@ import React, { useState } from 'react';
 import { Pressable, StyleSheet, Text, View } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
 import { Card, ProgressBar } from './components';
-import { daysBetween } from './dates';
+import { addDays, daysBetween } from './dates';
 import PlanSheet from './PlanSheet';
 import { PHASE_INFO, cutRecommendation, dayTargets, nextInbody, shortDate } from './plan';
 import { NumberField, fmt, fmtRate } from './planUi';
@@ -13,10 +13,14 @@ import { colors, MIN_TAP } from './theme';
 export default function PlanCard() {
   const { state, logWeight, logFood } = useStore();
   const [open, setOpen] = useState(false);
+  // Days back from today (0 = today): forgot to log yesterday? Fix it here, up to a week back.
+  const [back, setBack] = useState(0);
   const today = dayKey();
-  const t = dayTargets(state, today);
-  const food = state.body.food[today] || {};
-  const weight = state.body.weights[today];
+  const day = back ? dayKey(addDays(new Date(), -back)) : today;
+  const dayLabel = back === 0 ? 'Today' : back === 1 ? 'Yesterday' : shortDate(day);
+  const t = dayTargets(state, day);
+  const food = state.body.food[day] || {};
+  const weight = state.body.weights[day];
   const inbody = nextInbody(state, today);
   const mondayChange = t.changes.find((c) => c.day === today);
   const rec = t.phase.key === 'build' ? cutRecommendation(state, today) : null;
@@ -56,6 +60,35 @@ export default function PlanCard() {
         ))}
       </View>
 
+      <View style={styles.dayRow}>
+        <Pressable
+          onPress={() => setBack((b) => Math.min(6, b + 1))}
+          disabled={back >= 6}
+          accessibilityRole="button"
+          accessibilityLabel="Log an earlier day"
+          style={[styles.dayArrow, back >= 6 && { opacity: 0.3 }]}
+        >
+          <Ionicons name="chevron-back" size={20} color={colors.accentText} />
+        </Pressable>
+        <Text style={styles.dayText} accessibilityLiveRegion="polite">
+          Logging: {dayLabel}
+        </Text>
+        <Pressable
+          onPress={() => setBack((b) => Math.max(0, b - 1))}
+          disabled={back === 0}
+          accessibilityRole="button"
+          accessibilityLabel="Log a later day"
+          style={[styles.dayArrow, back === 0 && { opacity: 0.3 }]}
+        >
+          <Ionicons name="chevron-forward" size={20} color={colors.accentText} />
+        </Pressable>
+      </View>
+      {back ? (
+        <Text style={[styles.noteMuted, { marginTop: 2, marginBottom: 6 }]}>
+          {`Target that day: ${fmt(t.kcal)} kcal, ${t.protein} g protein. Past days fix your numbers but don't tick habits.`}
+        </Text>
+      ) : null}
+
       <View style={styles.fields}>
         <NumberField
           label="Weight"
@@ -64,7 +97,7 @@ export default function PlanCard() {
           decimals={1}
           min={30}
           max={250}
-          onCommit={(kg) => logWeight(today, kg)}
+          onCommit={(kg) => logWeight(day, kg)}
         />
         <NumberField
           label="Eaten"
@@ -72,7 +105,7 @@ export default function PlanCard() {
           value={food.kcal}
           min={0}
           max={10000}
-          onCommit={(kcal) => logFood(today, { kcal, protein: food.protein })}
+          onCommit={(kcal) => logFood(day, { kcal, protein: food.protein })}
         />
         <NumberField
           label="Protein"
@@ -80,7 +113,7 @@ export default function PlanCard() {
           value={food.protein}
           min={0}
           max={600}
-          onCommit={(protein) => logFood(today, { kcal: food.kcal, protein })}
+          onCommit={(protein) => logFood(day, { kcal: food.kcal, protein })}
         />
       </View>
 
@@ -106,14 +139,14 @@ export default function PlanCard() {
         </View>
       ) : null}
 
-      {mondayChange ? (
+      {back ? null : mondayChange ? (
         <Text style={styles.note}>
           📅 Monday check-in: {mondayChange.step > 0 ? '+' : ''}
           {mondayChange.step} kcal (trend {fmtRate(mondayChange.rate)})
         </Text>
       ) : null}
-      {inbody.due <= today ? <Text style={styles.note}>📏 InBody due{inbody.last ? '' : ': add your first result in the plan'}</Text> : null}
-      {rec && today >= rec.best ? (
+      {!back && inbody.due <= today ? <Text style={styles.note}>📏 InBody due{inbody.last ? '' : ': add your first result in the plan'}</Text> : null}
+      {back ? null : rec && today >= rec.best ? (
         <Text style={[styles.note, { color: PHASE_INFO.cut.color }]}>✂️ The plan says start the cut now. Open the plan to start it.</Text>
       ) : rec ? (
         <Text style={styles.noteMuted}>Cut planned for {rec.enough ? `${shortDate(rec.from)}–${shortDate(rec.to)}` : shortDate(rec.best)}</Text>
@@ -135,7 +168,10 @@ const styles = StyleSheet.create({
   macro: { flex: 1, backgroundColor: colors.cardAlt, borderRadius: 12, paddingVertical: 8, alignItems: 'center' },
   macroValue: { fontSize: 17, fontWeight: '800' },
   macroLabel: { color: colors.muted, fontSize: 12, marginTop: 1 },
-  fields: { flexDirection: 'row', gap: 8, marginTop: 14 },
+  fields: { flexDirection: 'row', gap: 8, marginTop: 8 },
+  dayRow: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', marginTop: 10 },
+  dayArrow: { width: MIN_TAP, height: MIN_TAP, alignItems: 'center', justifyContent: 'center' },
+  dayText: { color: colors.text, fontSize: 14, fontWeight: '700' },
   barLabel: { color: colors.text, fontSize: 13, fontWeight: '600', marginBottom: 4 },
   note: { color: colors.text, fontSize: 13, marginTop: 12, lineHeight: 19 },
   noteMuted: { color: colors.muted, fontSize: 12, marginTop: 12 },

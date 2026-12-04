@@ -6,18 +6,20 @@ import { SafeAreaView, useSafeAreaInsets } from 'react-native-safe-area-context'
 
 import { stageIndexFor } from '../features/alter';
 import EvolutionModal from '../features/EvolutionModal';
+import { nextInbody } from '../features/plan';
+import { syncReminders } from '../features/reminders';
 import AlterScreen from '../features/screens/AlterScreen';
 import ReviewScreen from '../features/screens/ReviewScreen';
-import QuitScreen from '../features/screens/QuitScreen';
 import StatsScreen from '../features/screens/StatsScreen';
 import TodayScreen from '../features/screens/TodayScreen';
+import TrainScreen from '../features/screens/TrainScreen';
 import { computeXp, levelInfo, useStore } from '../features/store';
 import { colors } from '../features/theme';
 
 const TABS = [
-  { key: 'alter', label: 'Alter', icon: 'sparkles', Screen: AlterScreen },
   { key: 'today', label: 'Today', icon: 'checkmark-done', Screen: TodayScreen },
-  { key: 'quit', label: 'Quit', icon: 'hourglass', Screen: QuitScreen },
+  { key: 'train', label: 'Train', icon: 'barbell', Screen: TrainScreen },
+  { key: 'alter', label: 'Alter', icon: 'sparkles', Screen: AlterScreen },
   { key: 'review', label: 'Review', icon: 'moon', Screen: ReviewScreen },
   { key: 'stats', label: 'Progress', icon: 'stats-chart', Screen: StatsScreen },
 ] as const;
@@ -53,9 +55,9 @@ function TabBar({ active, onChange }: { active: TabKey; onChange: (k: TabKey) =>
 
 export default function Home() {
   const { state, markStageSeen } = useStore();
-  const [tab, setTab] = useState<TabKey>('alter');
+  const [tab, setTab] = useState<TabKey>('today');
   // Tabs stay loaded once visited, so drafts and scroll positions survive switching.
-  const [visited, setVisited] = useState<TabKey[]>(['alter']);
+  const [visited, setVisited] = useState<TabKey[]>(['today']);
   const openTab = (k: TabKey) => {
     setTab(k);
     setVisited((v) => (v.includes(k) ? v : [...v, k]));
@@ -66,6 +68,12 @@ export default function Home() {
   useEffect(() => {
     if (state && stage < seen) markStageSeen(stage);
   }, [state, stage, seen, markStageSeen]);
+  // Reminders are rescheduled on launch and when the next InBody date moves.
+  const reminderKey = state?.reminders?.on ? nextInbody(state).due : null;
+  useEffect(() => {
+    if (reminderKey && state) syncReminders(state.reminders, state).catch(() => {});
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [reminderKey]);
   if (!state) return <View style={{ flex: 1, backgroundColor: colors.bg }} />;
   const evolved = stage > seen;
   return (

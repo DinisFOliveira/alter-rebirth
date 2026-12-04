@@ -5,8 +5,9 @@
  */
 export const PRESETS_VERSION = 2;
 
-/** Habits the app ticks for you when you log the matching numbers on the Today plan card. */
+/** Habits the app ticks for you: logging numbers on the Today plan card, or finishing a workout on Train. */
 export const PLAN_HABITS = {
+  gym: 'Gym for 1 hour',
   weighIn: 'Weigh in (fasted)',
   logFood: 'Log my food',
   protein: 'Hit my protein',

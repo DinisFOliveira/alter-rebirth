@@ -1,0 +1,199 @@
+/**
+ * Training from the year plan: 4 days a week, upper/lower, 10–20 hard sets per muscle a week,
+ * 1–3 reps in reserve, and progressive overload (beat last time).
+ *
+ * Saved as state.training = { sessions: { 'YYYY-MM-DD': session } }, one session per day:
+ * session = { template, finished, exercises: [{ name, sets: [{ kg, reps }] }] }.
+ */
+import { addDays, dayKey, daysBetween, parseDay } from './dates';
+
+export const MUSCLES = {
+  chest: { label: 'Chest', target: 10 },
+  back: { label: 'Back', target: 10 },
+  shoulders: { label: 'Shoulders', target: 10 },
+  arms: { label: 'Arms', target: 10 },
+  quads: { label: 'Quads', target: 10 },
+  hams: { label: 'Hamstrings & glutes', target: 10 },
+  calves: { label: 'Calves', target: 6 },
+  core: { label: 'Core', target: 6 },
+};
+export const WEEKLY_MAX = 20;
+
+// muscle, rep range, weight step in kg, rest in seconds
+const E = (muscle, low, high, step, rest) => ({ muscle, reps: [low, high], step, rest });
+export const EXERCISES = {
+  'Bench press': E('chest', 6, 10, 2.5, 180),
+  'Incline dumbbell press': E('chest', 8, 12, 2, 150),
+  'Chest fly': E('chest', 10, 15, 2.5, 90),
+  'Barbell row': E('back', 6, 10, 2.5, 150),
+  'Lat pulldown': E('back', 8, 12, 2.5, 120),
+  'Pull-up': E('back', 6, 10, 2.5, 150),
+  'Seated cable row': E('back', 8, 12, 2.5, 120),
+  'Overhead press': E('shoulders', 6, 10, 2.5, 150),
+  'Dumbbell shoulder press': E('shoulders', 8, 12, 2, 120),
+  'Lateral raise': E('shoulders', 12, 20, 1, 60),
+  'Biceps curl': E('arms', 10, 15, 1, 75),
+  'Hammer curl': E('arms', 10, 15, 2, 75),
+  'Triceps pushdown': E('arms', 10, 15, 2.5, 75),
+  'Overhead triceps extension': E('arms', 10, 15, 2.5, 75),
+  Squat: E('quads', 6, 10, 2.5, 180),
+  'Leg press': E('quads', 10, 15, 5, 150),
+  'Bulgarian split squat': E('quads', 8, 12, 2, 120),
+  'Leg extension': E('quads', 10, 15, 2.5, 90),
+  'Romanian deadlift': E('hams', 6, 10, 2.5, 180),
+  'Hip thrust': E('hams', 8, 12, 5, 120),
+  'Leg curl': E('hams', 10, 15, 2.5, 90),
+  'Calf raise': E('calves', 10, 15, 5, 60),
+  'Cable crunch': E('core', 10, 15, 2.5, 60),
+  'Hanging leg raise': E('core', 10, 15, 0, 60),
+};
+
+const OTHER = E('other', 8, 12, 2.5, 120);
+export const exerciseInfo = (name) => EXERCISES[name] || OTHER;
+
+// [exercise, planned sets]
+export const TEMPLATES = [
+  {
+    key: 'upperA',
+    name: 'Upper A',
+    exercises: [['Bench press', 4], ['Barbell row', 4], ['Overhead press', 3], ['Lat pulldown', 3], ['Lateral raise', 3], ['Biceps curl', 3], ['Triceps pushdown', 3]],
+  },
+  {
+    key: 'lowerA',
+    name: 'Lower A',
+    exercises: [['Squat', 4], ['Romanian deadlift', 4], ['Leg press', 3], ['Leg curl', 3], ['Calf raise', 4], ['Cable crunch', 3]],
+  },
+  {
+    key: 'upperB',
+    name: 'Upper B',
+    exercises: [['Incline dumbbell press', 3], ['Pull-up', 3], ['Seated cable row', 3], ['Dumbbell shoulder press', 3], ['Chest fly', 3], ['Lateral raise', 3], ['Hammer curl', 3], ['Overhead triceps extension', 3]],
+  },
+  {
+    key: 'lowerB',
+    name: 'Lower B',
+    exercises: [['Leg press', 3], ['Hip thrust', 3], ['Bulgarian split squat', 3], ['Leg extension', 3], ['Leg curl', 3], ['Calf raise', 4], ['Hanging leg raise', 3]],
+  },
+];
+export const SESSIONS_PER_WEEK = 4;
+export const templateFor = (key) => TEMPLATES.find((t) => t.key === key);
+
+export const EMPTY_TRAINING = { sessions: {} };
+
+/** A new session for a template, every exercise with no sets yet. */
+export function makeSession(templateKey) {
+  const t = templateFor(templateKey);
+  return {
+    template: templateKey,
+    finished: false,
+    exercises: (t ? t.exercises : []).map(([name, planned]) => ({ name, planned, sets: [] })),
+  };
+}
+
+const sessionDays = (training) => Object.keys(training?.sessions || {}).sort();
+const hasSets = (session) => session.exercises.some((e) => e.sets.length > 0);
+
+/** The next template in the rotation after your last session before `day`. */
+export function nextTemplate(training, day = dayKey()) {
+  const last = sessionDays(training)
+    .filter((d) => d < day && hasSets(training.sessions[d]))
+    .pop();
+  const i = last ? TEMPLATES.findIndex((t) => t.key === training.sessions[last].template) : -1;
+  return TEMPLATES[(i + 1) % TEMPLATES.length].key;
+}
+
+/** Your sets for an exercise the last time you did it before `day`. */
+export function lastTime(training, name, day = dayKey()) {
+  const days = sessionDays(training).filter((d) => d < day).reverse();
+  for (const d of days) {
+    const ex = training.sessions[d].exercises.find((e) => e.name === name && e.sets.length);
+    if (ex) return { day: d, sets: ex.sets };
+  }
+  return null;
+}
+
+/** Estimated one-rep max (Epley). */
+export const e1rm = (kg, reps) => (reps > 0 ? kg * (1 + reps / 30) : 0);
+
+/** Best estimated 1RM for an exercise before `day`. */
+export function bestE1rm(training, name, day = dayKey()) {
+  let best = 0;
+  for (const d of sessionDays(training)) {
+    if (d >= day) continue;
+    for (const ex of training.sessions[d].exercises) {
+      if (ex.name !== name) continue;
+      for (const s of ex.sets) best = Math.max(best, e1rm(s.kg, s.reps));
+    }
+  }
+  return best;
+}
+
+/** Progressive overload: what to aim for today, from last time. */
+export function suggestion(name, last) {
+  const info = exerciseInfo(name);
+  const [low, high] = info.reps;
+  if (!last) return { text: `Find a weight you can lift ${low}–${high} times with 1–3 reps left.`, kg: null };
+  const topKg = Math.max(...last.sets.map((s) => s.kg));
+  const top = last.sets.filter((s) => s.kg === topKg);
+  if (info.step > 0 && top.every((s) => s.reps >= high)) {
+    const kg = Math.round((topKg + info.step) * 10) / 10;
+    return { text: `You hit ${high} reps on every set: go up to ${kg} kg.`, kg, up: true };
+  }
+  const best = Math.max(...top.map((s) => s.reps));
+  return { text: `Beat ${topKg} kg × ${best}: one more rep on at least one set.`, kg: topKg };
+}
+
+/** Monday of the week that `day` is in. */
+export function weekStart(day = dayKey()) {
+  const d = parseDay(day);
+  return dayKey(addDays(d, -((d.getDay() + 6) % 7)));
+}
+
+/** Hard sets per muscle in the week of `day`, and how many sessions had sets. */
+export function weekVolume(training, day = dayKey()) {
+  const from = weekStart(day);
+  const to = dayKey(addDays(parseDay(from), 7));
+  const sets = Object.fromEntries(Object.keys(MUSCLES).map((m) => [m, 0]));
+  let sessions = 0;
+  for (const d of sessionDays(training)) {
+    if (d < from || d >= to) continue;
+    const s = training.sessions[d];
+    if (hasSets(s)) sessions += 1;
+    for (const ex of s.exercises) {
+      const m = exerciseInfo(ex.name).muscle;
+      if (m in sets) sets[m] += ex.sets.length;
+    }
+  }
+  return { sets, sessions, from };
+}
+
+/** Totals for a session: sets, volume (kg × reps) and new personal records. */
+export function sessionSummary(training, day) {
+  const s = training.sessions[day];
+  let sets = 0;
+  let volume = 0;
+  const prs = [];
+  for (const ex of s.exercises) {
+    sets += ex.sets.length;
+    for (const set of ex.sets) volume += set.kg * set.reps;
+    const before = bestE1rm(training, ex.name, day);
+    const now = Math.max(0, ...ex.sets.map((set) => e1rm(set.kg, set.reps)));
+    if (before > 0 && now > before) prs.push(ex.name);
+  }
+  return { sets, volume: Math.round(volume), prs, name: templateFor(s.template)?.name || 'Workout' };
+}
+
+/** Recent sessions with sets, newest first. */
+export function recentSessions(training, limit = 8) {
+  return sessionDays(training)
+    .filter((d) => hasSets(training.sessions[d]))
+    .reverse()
+    .slice(0, limit);
+}
+
+/** Days since the last session with sets (null if never). */
+export function daysSinceTraining(training, day = dayKey()) {
+  const last = sessionDays(training)
+    .filter((d) => d < day && hasSets(training.sessions[d]))
+    .pop();
+  return last ? daysBetween(last, day) : null;
+}

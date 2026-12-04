@@ -86,11 +86,31 @@ export default function TodayScreen() {
     if (e.nativeEvent.actionName === 'delete') confirmDelete(habit);
   };
 
+  // Core habits first, so what decides the day is always at the top.
+  const habits = [...state.habits].sort((a, b) => Number(coreSet.has(b.id)) - Number(coreSet.has(a.id)));
+  const missingCore = state.habits.filter((h) => coreSet.has(h.id) && !doneToday.includes(h.id));
+  const hour = new Date().getHours();
+  const hoursLeft = 24 - hour;
+
   const dateLabel = new Date().toLocaleDateString(undefined, { weekday: 'long', month: 'long', day: 'numeric' });
 
   return (
     <ScrollView contentContainerStyle={styles.container}>
       <Title sub={dateLabel}>{greeting()}</Title>
+
+      {hour >= 17 && missingCore.length ? (
+        <View style={[styles.warning, hoursLeft <= 3 && styles.warningHot]} accessibilityRole="alert">
+          <Text style={styles.warningTitle}>
+            ⏳ {hoursLeft <= 1 ? 'Less than an hour' : `${hoursLeft} hours`} left to save today
+          </Text>
+          <Text style={styles.warningText}>
+            Still to do: {missingCore.map((h) => h.name).join(', ')}. Miss it and you lose {prog.missCost} XP
+            {prog.missRelapses
+              ? ` and take strike ${RULES.strikesToRelapse}/${RULES.strikesToRelapse}: ${state.alterName} drops a level.`
+              : ` and take strike ${prog.strikes + 1}/${RULES.strikesToRelapse}.`}
+          </Text>
+        </View>
+      ) : null}
 
       <PlanCard />
 
@@ -137,7 +157,7 @@ export default function TodayScreen() {
           🎯 Last night you chose to focus on <Text style={{ color: colors.text, fontWeight: '700' }}>{focusHabit.name}</Text>
         </Text>
       ) : null}
-      {state.habits.map((h) => {
+      {habits.map((h) => {
         const done = doneToday.includes(h.id);
         const streak = habitStreak(state, h.id);
         const core = coreSet.has(h.id);
@@ -232,6 +252,10 @@ export default function TodayScreen() {
 }
 
 const styles = StyleSheet.create({
+  warning: { backgroundColor: '#2A2010', borderRadius: 14, padding: 14, marginBottom: 14, borderWidth: 1, borderColor: colors.fire },
+  warningHot: { backgroundColor: '#2A1218', borderColor: colors.danger },
+  warningTitle: { color: colors.text, fontSize: 15, fontWeight: '800' },
+  warningText: { color: colors.text, fontSize: 13, lineHeight: 19, marginTop: 4 },
   container: { padding: 20, paddingBottom: 40 },
   rowBetween: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center' },
   levelLabel: { color: 'rgba(255,255,255,0.8)', fontWeight: '700', letterSpacing: 1.5, fontSize: 13 },

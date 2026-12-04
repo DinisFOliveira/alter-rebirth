@@ -1,9 +1,9 @@
 import React, { useEffect, useState } from 'react';
-import { Alert, ScrollView, StyleSheet, Text, View } from 'react-native';
+import { Alert, StyleSheet, Text, View } from 'react-native';
 import * as Haptics from 'expo-haptics';
-import { Button, Card, IconButton, ProgressBar, PromptModal, Title, showActions } from '../components';
-import { colors } from '../theme';
-import { useStore } from '../store';
+import { Button, Card, IconButton, ProgressBar, PromptModal, showActions } from './components';
+import { colors } from './theme';
+import { useStore } from './store';
 
 const DAY = 24 * 60 * 60 * 1000;
 const MILESTONES = [
@@ -100,7 +100,8 @@ function QuitCard({ quit, now, onReset, onMenu }) {
   );
 }
 
-export default function QuitScreen() {
+/** Quit trackers (live timers since your last slip), shown on the Progress tab. */
+export default function QuitSection() {
   const { state, addQuit, resetQuit, deleteQuit } = useStore();
   const [now, setNow] = useState(() => Date.now());
   const [adding, setAdding] = useState(false);
@@ -130,8 +131,11 @@ export default function QuitScreen() {
     ]);
 
   return (
-    <ScrollView contentContainerStyle={{ padding: 20, paddingBottom: 40 }}>
-      <Title sub="Break bad habits, one day at a time">Quit</Title>
+    <View style={{ marginTop: 10 }}>
+      <Text style={styles.section} accessibilityRole="header">
+        Quit
+      </Text>
+      <Text style={[styles.meta, { marginBottom: 12 }]}>Break bad habits, one day at a time.</Text>
 
       {state.quits.length === 0 ? (
         <Card>
@@ -153,7 +157,7 @@ export default function QuitScreen() {
         />
       ))}
 
-      <Button label="+ Quit something new" onPress={() => setAdding(true)} style={{ marginTop: 8 }} />
+      <Button label="+ Quit something new" outline color={colors.accentText} onPress={() => setAdding(true)} />
 
       <PromptModal
         visible={adding}
@@ -162,11 +166,12 @@ export default function QuitScreen() {
         onSubmit={(name) => addQuit(name)}
         onClose={() => setAdding(false)}
       />
-    </ScrollView>
+    </View>
   );
 }
 
 const styles = StyleSheet.create({
+  section: { color: colors.text, fontSize: 22, fontWeight: '800' },
   rowBetween: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center' },
   quitName: { color: colors.text, fontSize: 20, fontWeight: '800' },
   free: { color: colors.muted, marginTop: 2, marginBottom: 12 },

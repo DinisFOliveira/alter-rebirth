@@ -4,6 +4,7 @@ import { addDays, dayKey } from './dates';
 import { levelInfo, progression } from './progression';
 import { DEFAULT_CORE, HABIT_GROUPS, PLAN_HABITS, PRESETS_VERSION, nameKey } from './habitPresets';
 import { DEFAULT_PLAN, EMPTY_BODY, cycleFor, dayTargets } from './plan';
+import { EMPTY_TRAINING, makeSession } from './training';
 
 export { addDays, dayKey };
 
@@ -52,6 +53,8 @@ function makeDefaultState() {
     presetsVersion: PRESETS_VERSION,
     plan: { ...DEFAULT_PLAN },
     body: { ...EMPTY_BODY }, // weights: { day: kg }, food: { day: { kcal, protein } }, inbody: [{ day, fatPct, weight }]
+    training: { ...EMPTY_TRAINING }, // workouts, see training.js
+    reminders: { on: false, times: {}, off: {} }, // see reminders.js
   };
 }
 
@@ -69,6 +72,8 @@ function migrate(saved) {
     ...saved,
     plan: { ...DEFAULT_PLAN, ...saved.plan },
     body: { ...EMPTY_BODY, ...saved.body },
+    training: { ...EMPTY_TRAINING, ...saved.training },
+    reminders: { on: false, times: {}, off: {}, ...saved.reminders },
   };
   let habits = saved.habits.map((h) => (h.stat ? h : { ...h, stat: STAT_BY_EMOJI[h.emoji] || 'discipline' }));
 
@@ -100,8 +105,12 @@ function migrate(saved) {
   return { ...state, habits, program, presetsVersion: PRESETS_VERSION };
 }
 
-/** Mark a habit (found by name) done on a day, if it exists and isn't done yet. */
+/**
+ * Mark a habit (found by name) done on a day, if it exists and isn't done yet.
+ * Only today: logging a past day fixes your numbers but never rewrites a judged day.
+ */
 function autoComplete(s, habitName, day) {
+  if (day !== dayKey()) return s.completions;
   const habit = s.habits.find((h) => nameKey(h.name) === nameKey(habitName));
   const list = s.completions[day] || [];
   if (!habit || list.includes(habit.id)) return s.completions;
@@ -162,6 +171,11 @@ export function StoreProvider({ children }) {
   }, [state]);
 
   const update = (fn) => setState((s) => ({ ...s, ...fn(s) }));
+  const updateSession = (day, fn) =>
+    update((s) => {
+      const w = s.training.sessions[day];
+      return w ? { training: { ...s.training, sessions: { ...s.training.sessions, [day]: fn(w) } } } : {};
+    });
 
   const actions = {
     toggleHabit(habitId, day = dayKey()) {
@@ -273,6 +287,52 @@ export function StoreProvider({ children }) {
         delete cutStarts[cycleFor(s.plan, day).key];
         return { plan: { ...s.plan, cutStarts } };
       });
+    },
+    // ----- Training -----
+
+    /** Start (or switch, while nothing is logged) the session for a day. */
+    startWorkout(day, templateKey) {
+      update((s) => ({ training: { ...s.training, sessions: { ...s.training.sessions, [day]: makeSession(templateKey) } } }));
+    },
+    addSet(day, exIndex, set) {
+      updateSession(day, (w) => ({
+        ...w,
+        exercises: w.exercises.map((e, i) => (i === exIndex ? { ...e, sets: [...e.sets, set] } : e)),
+      }));
+    },
+    removeSet(day, exIndex, setIndex) {
+      updateSession(day, (w) => ({
+        ...w,
+        exercises: w.exercises.map((e, i) => (i === exIndex ? { ...e, sets: e.sets.filter((_, j) => j !== setIndex) } : e)),
+      }));
+    },
+    addExercise(day, name) {
+      updateSession(day, (w) => ({ ...w, exercises: [...w.exercises, { name, planned: 3, sets: [] }] }));
+    },
+    removeExercise(day, exIndex) {
+      updateSession(day, (w) => ({ ...w, exercises: w.exercises.filter((_, i) => i !== exIndex) }));
+    },
+    /** Finishing today's workout ticks "Gym for 1 hour". */
+    finishWorkout(day) {
+      update((s) => {
+        const w = s.training.sessions[day];
+        if (!w) return {};
+        const training = { ...s.training, sessions: { ...s.training.sessions, [day]: { ...w, finished: true } } };
+        return { training, completions: autoComplete(s, PLAN_HABITS.gym, day) };
+      });
+    },
+    reopenWorkout(day) {
+      updateSession(day, (w) => ({ ...w, finished: false }));
+    },
+    deleteWorkout(day) {
+      update((s) => {
+        const sessions = { ...s.training.sessions };
+        delete sessions[day];
+        return { training: { ...s.training, sessions } };
+      });
+    },
+    setReminders(reminders) {
+      update(() => ({ reminders }));
     },
     resetAll() {
       setState(makeDefaultState());

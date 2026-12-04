@@ -138,6 +138,9 @@ export function progression(state, today = dayKey()) {
     strikes,
     healIn: strikes > 0 ? RULES.healAfter - healRun : null,
     lost,
+    // What missing today would cost: the penalty, and whether it's the strike that relapses.
+    missCost: RULES.missPenalty * (missesInRow + 1),
+    missRelapses: strikes + 1 >= RULES.strikesToRelapse,
     events: events.slice(-8).reverse(),
     judgeFrom,
   };

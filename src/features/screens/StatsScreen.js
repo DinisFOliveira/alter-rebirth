@@ -1,13 +1,18 @@
 import React from 'react';
 import { Alert, ScrollView, StyleSheet, Text, View } from 'react-native';
 import { Button, Card, ProgressBar, Title } from '../components';
+import { FoodWeek, PerfectCalendar, WeightChart } from '../ProgressCharts';
+import { progression } from '../progression';
+import QuitSection from '../QuitSection';
+import RemindersCard from '../RemindersCard';
 import { colors } from '../theme';
-import { activeStreak, addDays, computeXp, dayKey, habitStreak, levelInfo, useStore } from '../store';
-import { MOODS, isReviewed } from '../review';
+import { habitStreak, useStore } from '../store';
+import { isReviewed } from '../review';
+import { recentSessions } from '../training';
 
 function Stat({ value, label, color = colors.text }) {
   return (
-    <View style={styles.stat}>
+    <View style={styles.stat} accessible accessibilityLabel={`${value} ${label}`}>
       <Text style={[styles.statValue, { color }]}>{value}</Text>
       <Text style={styles.statLabel}>{label}</Text>
     </View>
@@ -16,25 +21,17 @@ function Stat({ value, label, color = colors.text }) {
 
 export default function StatsScreen() {
   const { state, resetAll } = useStore();
-  const xp = computeXp(state);
-  const lv = levelInfo(xp);
-  const totalDone = Object.values(state.completions).reduce((n, ids) => n + ids.length, 0);
+  const prog = progression(state);
   const journalCount = Object.values(state.journal).filter(isReviewed).length;
-
-  const week = Array.from({ length: 7 }, (_, i) => {
-    const d = addDays(new Date(), i - 6);
-    const k = dayKey(d);
-    return {
-      key: k,
-      label: d.toLocaleDateString(undefined, { weekday: 'narrow' }),
-      count: (state.completions[k] || []).length,
-      mood: state.journal[k]?.mood || 0,
-    };
-  });
-  const maxCount = Math.max(1, state.habits.length, ...week.map((w) => w.count));
+  const workouts = recentSessions(state.training, 10000).length;
+  const streaks = state.habits
+    .map((h) => ({ h, s: habitStreak(state, h.id) }))
+    .filter((x) => x.s > 0)
+    .sort((a, b) => b.s - a.s)
+    .slice(0, 8);
 
   const confirmReset = () =>
-    Alert.alert('Erase everything?', 'All habits, timers, reviews and XP will be deleted. This cannot be undone.', [
+    Alert.alert('Erase everything?', 'All habits, logs, workouts, timers, reviews and XP will be deleted. This cannot be undone.', [
       { text: 'Cancel', style: 'cancel' },
       { text: 'Erase', style: 'destructive', onPress: resetAll },
     ]);
@@ -45,56 +42,61 @@ export default function StatsScreen() {
 
       <Card>
         <Text style={styles.cardTitle}>
-          Level {lv.level} · {lv.rank}
+          Level {prog.level} · {prog.rank}
         </Text>
         <View style={{ marginVertical: 10 }}>
-          <ProgressBar value={lv.into / lv.need} />
+          <ProgressBar value={prog.into / prog.need} />
         </View>
         <Text style={styles.muted}>
-          {xp} total XP · {lv.need - lv.into} XP to next level
+          {prog.xp} total XP · {prog.need - prog.into} XP to next level
+          {prog.lost ? ` · ${prog.lost} XP lost to missed days` : ''}
         </Text>
       </Card>
 
       <View style={styles.statRow}>
-        <Stat value={`🔥 ${activeStreak(state)}`} label="day streak" color={colors.fire} />
-        <Stat value={totalDone} label="habits done" color={colors.accent2} />
+        <Stat value={`🔥 ${prog.streak}`} label="perfect streak" color={colors.fire} />
+        <Stat value={workouts} label="workouts" color={colors.accent2} />
         <Stat value={journalCount} label="day reviews" color={colors.accentText} />
       </View>
 
       <Card>
-        <Text style={styles.cardTitle}>Last 7 days</Text>
-        <View style={styles.chart}>
-          {week.map((w) => (
-            <View key={w.key} style={styles.barCol}>
-              <Text style={styles.barValue}>{w.count || ''}</Text>
-              <View style={styles.barTrack}>
-                <View style={[styles.bar, { height: `${(w.count / maxCount) * 100}%` }]} />
-              </View>
-              <Text style={styles.barMood}>{w.mood ? MOODS[w.mood - 1] : '·'}</Text>
-              <Text style={styles.barLabel}>{w.label}</Text>
-            </View>
-          ))}
+        <Text style={styles.cardTitle}>Weight</Text>
+        <View style={{ marginTop: 10 }}>
+          <WeightChart state={state} />
         </View>
-        <Text style={[styles.muted, { marginTop: 8, fontSize: 12 }]}>Bars show habits completed; emoji shows your mood.</Text>
       </Card>
 
       <Card>
-        <Text style={[styles.cardTitle, { marginBottom: 8 }]}>Habit streaks</Text>
-        {state.habits.map((h) => {
-          const s = habitStreak(state, h.id);
-          return (
+        <Text style={styles.cardTitle}>Food, last 7 days</Text>
+        <View style={{ marginTop: 10 }}>
+          <FoodWeek state={state} />
+        </View>
+      </Card>
+
+      <Card>
+        <Text style={styles.cardTitle}>Perfect days</Text>
+        <PerfectCalendar state={state} />
+      </Card>
+
+      {streaks.length ? (
+        <Card>
+          <Text style={[styles.cardTitle, { marginBottom: 8 }]}>Top habit streaks</Text>
+          {streaks.map(({ h, s }) => (
             <View key={h.id} style={styles.streakRow}>
               <Text style={styles.streakName}>
                 {h.emoji}  {h.name}
               </Text>
-              <Text style={[styles.streakValue, s > 0 && { color: colors.fire }]}>{s > 0 ? `🔥 ${s}` : '—'}</Text>
+              <Text style={[styles.streakValue, { color: colors.fire }]}>🔥 {s}</Text>
             </View>
-          );
-        })}
-        {state.habits.length === 0 ? <Text style={styles.muted}>No habits yet.</Text> : null}
-      </Card>
+          ))}
+        </Card>
+      ) : null}
 
-      <Button label="Erase all data" outline color={colors.danger} onPress={confirmReset} style={{ marginTop: 10 }} />
+      <RemindersCard />
+
+      <QuitSection />
+
+      <Button label="Erase all data" outline color={colors.danger} onPress={confirmReset} style={{ marginTop: 24 }} />
     </ScrollView>
   );
 }
@@ -114,20 +116,6 @@ const styles = StyleSheet.create({
   },
   statValue: { fontSize: 22, fontWeight: '800' },
   statLabel: { color: colors.muted, fontSize: 12, marginTop: 4, textAlign: 'center' },
-  chart: { flexDirection: 'row', justifyContent: 'space-between', marginTop: 14 },
-  barCol: { alignItems: 'center', flex: 1 },
-  barValue: { color: colors.muted, fontSize: 11, height: 16 },
-  barTrack: {
-    width: 22,
-    height: 110,
-    borderRadius: 8,
-    backgroundColor: colors.cardAlt,
-    justifyContent: 'flex-end',
-    overflow: 'hidden',
-  },
-  bar: { width: '100%', backgroundColor: colors.accent2, borderRadius: 8 },
-  barMood: { fontSize: 16, marginTop: 6, color: colors.muted },
-  barLabel: { color: colors.muted, fontSize: 12, marginTop: 2 },
   streakRow: {
     flexDirection: 'row',
     justifyContent: 'space-between',
@@ -136,5 +124,5 @@ const styles = StyleSheet.create({
     borderBottomColor: colors.border,
   },
   streakName: { color: colors.text, fontSize: 15, flex: 1 },
-  streakValue: { color: colors.muted, fontWeight: '700' },
+  streakValue: { fontWeight: '700' },
 });
