@@ -4,14 +4,14 @@ import Svg, { Circle } from 'react-native-svg';
 import { Button, Card } from './components';
 import { HARD_MODE_LIVES, MILESTONES, PROGRAM_DAYS, programStatus } from './program';
 import { useStore } from './store';
-import { colors } from './theme';
+import { colors, MIN_TAP } from './theme';
 
-function Ring({ value, color, size = 120, stroke = 10, children }) {
+function Ring({ value, color, size = 120, stroke = 10, children, ...a11y }) {
   const r = (size - stroke) / 2;
   const c = 2 * Math.PI * r;
   const pct = Math.max(0, Math.min(1, value));
   return (
-    <View style={{ width: size, height: size, alignItems: 'center', justifyContent: 'center' }}>
+    <View style={{ width: size, height: size, alignItems: 'center', justifyContent: 'center' }} {...a11y}>
       <Svg width={size} height={size} style={StyleSheet.absoluteFill}>
         <Circle cx={size / 2} cy={size / 2} r={r} stroke={colors.cardAlt} strokeWidth={stroke} fill="none" />
         <Circle
@@ -97,10 +97,22 @@ export default function ProgramCard() {
       </View>
 
       <View style={styles.main}>
-        <Ring value={run.day / PROGRAM_DAYS} color={run.phase.color}>
-          <Text style={styles.dayLabel}>DAY</Text>
-          <Text style={styles.day}>{run.day}</Text>
-          <Text style={styles.of}>of {PROGRAM_DAYS}</Text>
+        <Ring
+          value={run.day / PROGRAM_DAYS}
+          color={run.phase.color}
+          accessible
+          accessibilityLabel={`Day ${run.day} of ${PROGRAM_DAYS}`}
+        >
+          {/* The ring has a fixed size, so these labels grow only a little with larger text. */}
+          <Text style={styles.dayLabel} maxFontSizeMultiplier={1.2}>
+            DAY
+          </Text>
+          <Text style={styles.day} maxFontSizeMultiplier={1.2}>
+            {run.day}
+          </Text>
+          <Text style={styles.of} maxFontSizeMultiplier={1.2}>
+            of {PROGRAM_DAYS}
+          </Text>
         </Ring>
         <View style={{ flex: 1 }}>
           <Text style={[styles.phase, { color: run.phase.color }]}>{run.phase.name} phase</Text>
@@ -147,7 +159,13 @@ export default function ProgramCard() {
         })}
       </View>
 
-      <Pressable onPress={confirmRestart} hitSlop={8} style={{ alignSelf: 'center', marginTop: 12 }}>
+      <Pressable
+        onPress={confirmRestart}
+        accessibilityRole="button"
+        accessibilityLabel="Restart run"
+        accessibilityHint="Goes back to Day 1. Asks first."
+        style={({ pressed }) => [styles.restartButton, { opacity: pressed ? 0.6 : 1 }]}
+      >
         <Text style={styles.restart}>Restart run</Text>
       </Pressable>
     </Card>
@@ -178,5 +196,15 @@ const styles = StyleSheet.create({
   milestoneOn: { backgroundColor: '#2A2410' },
   mDay: { color: colors.muted, fontWeight: '800', fontSize: 13 },
   mXp: { color: colors.muted, fontSize: 11, marginTop: 2 },
-  restart: { color: colors.muted, fontSize: 13, textDecorationLine: 'underline' },
+  restart: { color: colors.muted, fontSize: 14, textDecorationLine: 'underline' },
+  restartButton: {
+    alignSelf: 'center',
+    minHeight: MIN_TAP,
+    minWidth: 120,
+    paddingHorizontal: 16,
+    marginTop: 4,
+    marginBottom: -8,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
 });

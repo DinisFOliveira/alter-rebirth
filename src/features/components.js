@@ -1,5 +1,8 @@
+import { Ionicons } from '@expo/vector-icons';
 import React, { useState } from 'react';
 import {
+  ActionSheetIOS,
+  Alert,
   KeyboardAvoidingView,
   Modal,
   Platform,
@@ -9,7 +12,47 @@ import {
   TextInput,
   View,
 } from 'react-native';
-import { colors, radius } from './theme';
+import { colors, MIN_TAP, radius, textOn } from './theme';
+
+/**
+ * Native action menu: an iOS action sheet, or an alert elsewhere.
+ * options: [{ label, destructive?, onPress }]
+ */
+export function showActions(title, options) {
+  if (Platform.OS === 'ios') {
+    const labels = [...options.map((o) => o.label), 'Cancel'];
+    const destructive = options.findIndex((o) => o.destructive);
+    ActionSheetIOS.showActionSheetWithOptions(
+      {
+        title,
+        options: labels,
+        cancelButtonIndex: labels.length - 1,
+        destructiveButtonIndex: destructive >= 0 ? destructive : undefined,
+      },
+      (i) => options[i]?.onPress?.()
+    );
+    return;
+  }
+  Alert.alert(title, undefined, [
+    ...options.map((o) => ({ text: o.label, style: o.destructive ? 'destructive' : 'default', onPress: o.onPress })),
+    { text: 'Cancel', style: 'cancel' },
+  ]);
+}
+
+/** A 44-point icon-only button with a VoiceOver label. */
+export function IconButton({ icon, label, onPress, color = colors.muted, size = 22 }) {
+  return (
+    <Pressable
+      onPress={onPress}
+      accessibilityRole="button"
+      accessibilityLabel={label}
+      hitSlop={4}
+      style={({ pressed }) => [styles.iconButton, { opacity: pressed ? 0.6 : 1 }]}
+    >
+      <Ionicons name={icon} size={size} color={color} />
+    </Pressable>
+  );
+}
 
 export function Card({ style, children }) {
   return <View style={[styles.card, style]}>{children}</View>;
@@ -33,32 +76,72 @@ export function Title({ children, sub }) {
   );
 }
 
-export function Button({ label, onPress, color = colors.accent, outline = false, style }) {
+export function Button({ label, onPress, color = colors.accent, outline = false, disabled = false, accessibilityHint, style }) {
+  const textColor = outline ? color : disabled ? colors.muted : textOn(color);
   return (
     <Pressable
-      onPress={onPress}
+      onPress={disabled ? undefined : onPress}
+      disabled={disabled}
+      accessibilityRole="button"
+      accessibilityLabel={label}
+      accessibilityHint={accessibilityHint}
+      aria-disabled={disabled}
       style={({ pressed }) => [
         styles.button,
-        outline ? { borderWidth: 1.5, borderColor: color } : { backgroundColor: color },
+        outline
+          ? { borderWidth: 1.5, borderColor: color }
+          : { backgroundColor: disabled ? colors.cardAlt : color },
         { opacity: pressed ? 0.7 : 1 },
         style,
       ]}
     >
-      <Text style={[styles.buttonText, outline && { color }]}>{label}</Text>
+      <Text style={[styles.buttonText, { color: textColor }]}>{label}</Text>
     </Pressable>
   );
 }
 
-/** Bottom-sheet style prompt with a text field and optional emoji picker. */
-export function PromptModal({ visible, title, placeholder, emojis, choices, choiceLabel, submitLabel = 'Add', onSubmit, onClose }) {
-  const [text, setText] = useState('');
-  const [emoji, setEmoji] = useState(emojis ? emojis[0] : null);
-  const [choice, setChoice] = useState(choices ? choices[0].key : null);
+/**
+ * Bottom-sheet style prompt with a text field and optional emoji picker.
+ * Pass `initial` ({ text, emoji, choice }) to edit an existing item.
+ */
+export function PromptModal({
+  visible,
+  title,
+  placeholder,
+  emojis,
+  choices,
+  choiceLabel,
+  submitLabel = 'Add',
+  initial,
+  onSubmit,
+  onClose,
+}) {
+  return (
+    <Modal visible={visible} transparent animationType="slide" onRequestClose={onClose}>
+      {/* Mounted only while open, so each opening starts fresh from `initial`. */}
+      {visible ? (
+        <PromptSheet
+          title={title}
+          placeholder={placeholder}
+          emojis={emojis}
+          choices={choices}
+          choiceLabel={choiceLabel}
+          submitLabel={submitLabel}
+          initial={initial}
+          onSubmit={onSubmit}
+          onClose={onClose}
+        />
+      ) : null}
+    </Modal>
+  );
+}
 
-  const close = () => {
-    setText('');
-    onClose();
-  };
+function PromptSheet({ title, placeholder, emojis, choices, choiceLabel, submitLabel, initial, onSubmit, onClose }) {
+  const [text, setText] = useState(initial?.text ?? '');
+  const [emoji, setEmoji] = useState(initial?.emoji ?? (emojis ? emojis[0] : null));
+  const [choice, setChoice] = useState(initial?.choice ?? (choices ? choices[0].key : null));
+
+  const close = () => onClose();
   const submit = () => {
     if (!text.trim()) return;
     onSubmit(text.trim(), emoji, choice);
@@ -66,25 +149,39 @@ export function PromptModal({ visible, title, placeholder, emojis, choices, choi
   };
 
   return (
-    <Modal visible={visible} transparent animationType="slide" onRequestClose={close}>
       <KeyboardAvoidingView behavior={Platform.OS === 'ios' ? 'padding' : undefined} style={styles.backdrop}>
-        <Pressable style={{ flex: 1 }} onPress={close} />
-        <View style={styles.sheet}>
-          <Text style={styles.sheetTitle}>{title}</Text>
+        <Pressable
+          style={{ flex: 1 }}
+          onPress={close}
+          accessibilityRole="button"
+          accessibilityLabel="Close"
+        />
+        <View style={styles.sheet} accessibilityViewIsModal>
+          <Text style={styles.sheetTitle} accessibilityRole="header">
+            {title}
+          </Text>
           <TextInput
             value={text}
             onChangeText={setText}
             placeholder={placeholder}
             placeholderTextColor={colors.muted}
             style={styles.input}
+            accessibilityLabel={title}
             autoFocus
             returnKeyType="done"
             onSubmitEditing={submit}
           />
           {emojis ? (
-            <View style={styles.emojiRow}>
+            <View style={styles.emojiRow} accessibilityRole="radiogroup" accessibilityLabel="Icon">
               {emojis.map((e) => (
-                <Pressable key={e} onPress={() => setEmoji(e)} style={[styles.emoji, emoji === e && styles.emojiOn]}>
+                <Pressable
+                  key={e}
+                  onPress={() => setEmoji(e)}
+                  accessibilityRole="radio"
+                  accessibilityLabel={`Icon ${e}`}
+                  aria-selected={emoji === e}
+                  style={[styles.emoji, emoji === e && styles.emojiOn]}
+                >
                   <Text style={{ fontSize: 22 }}>{e}</Text>
                 </Pressable>
               ))}
@@ -93,16 +190,23 @@ export function PromptModal({ visible, title, placeholder, emojis, choices, choi
           {choices ? (
             <>
               {choiceLabel ? <Text style={styles.choiceLabel}>{choiceLabel}</Text> : null}
-              <View style={styles.emojiRow}>
-                {choices.map((c) => (
-                  <Pressable
-                    key={c.key}
-                    onPress={() => setChoice(c.key)}
-                    style={[styles.chip, choice === c.key && { backgroundColor: c.color || colors.accent }]}
-                  >
-                    <Text style={styles.chipText}>{c.label}</Text>
-                  </Pressable>
-                ))}
+              <View style={styles.emojiRow} accessibilityRole="radiogroup" accessibilityLabel={choiceLabel}>
+                {choices.map((c) => {
+                  const on = choice === c.key;
+                  const bg = c.color || colors.accent;
+                  return (
+                    <Pressable
+                      key={c.key}
+                      onPress={() => setChoice(c.key)}
+                      accessibilityRole="radio"
+                      accessibilityLabel={c.a11yLabel || c.label}
+                      aria-selected={on}
+                      style={[styles.chip, on && { backgroundColor: bg }]}
+                    >
+                      <Text style={[styles.chipText, on && { color: textOn(bg) }]}>{c.label}</Text>
+                    </Pressable>
+                  );
+                })}
               </View>
             </>
           ) : null}
@@ -112,7 +216,6 @@ export function PromptModal({ visible, title, placeholder, emojis, choices, choi
           </View>
         </View>
       </KeyboardAvoidingView>
-    </Modal>
   );
 }
 
@@ -126,10 +229,11 @@ const styles = StyleSheet.create({
     marginBottom: 14,
   },
   track: { backgroundColor: colors.cardAlt, overflow: 'hidden' },
+  iconButton: { width: MIN_TAP, height: MIN_TAP, alignItems: 'center', justifyContent: 'center' },
   title: { color: colors.text, fontSize: 32, fontWeight: '800', letterSpacing: -0.5 },
   sub: { color: colors.muted, fontSize: 15, marginTop: 4 },
   button: { paddingVertical: 14, borderRadius: 14, alignItems: 'center' },
-  buttonText: { color: '#fff', fontWeight: '700', fontSize: 16 },
+  buttonText: { fontWeight: '700', fontSize: 16 },
   backdrop: { flex: 1, backgroundColor: 'rgba(0,0,0,0.6)' },
   sheet: {
     backgroundColor: colors.card,
@@ -148,9 +252,22 @@ const styles = StyleSheet.create({
     marginBottom: 14,
   },
   emojiRow: { flexDirection: 'row', flexWrap: 'wrap', gap: 8, marginBottom: 12 },
-  emoji: { padding: 8, borderRadius: 12, backgroundColor: colors.cardAlt },
+  emoji: {
+    minWidth: MIN_TAP,
+    minHeight: MIN_TAP,
+    alignItems: 'center',
+    justifyContent: 'center',
+    borderRadius: 12,
+    backgroundColor: colors.cardAlt,
+  },
   emojiOn: { backgroundColor: colors.accent },
   choiceLabel: { color: colors.muted, fontSize: 13, fontWeight: '700', marginBottom: 8 },
-  chip: { paddingVertical: 8, paddingHorizontal: 12, borderRadius: 12, backgroundColor: colors.cardAlt },
+  chip: {
+    minHeight: MIN_TAP,
+    justifyContent: 'center',
+    paddingHorizontal: 14,
+    borderRadius: 12,
+    backgroundColor: colors.cardAlt,
+  },
   chipText: { color: colors.text, fontWeight: '600', fontSize: 14 },
 });

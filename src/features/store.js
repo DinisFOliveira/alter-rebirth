@@ -134,6 +134,9 @@ export function StoreProvider({ children }) {
     addHabit(name, emoji, stat = 'discipline') {
       update((s) => ({ habits: [...s.habits, { id: uid(), name, emoji, stat, xp: DEFAULT_HABIT_XP }] }));
     },
+    updateHabit(habitId, changes) {
+      update((s) => ({ habits: s.habits.map((h) => (h.id === habitId ? { ...h, ...changes } : h)) }));
+    },
     setAlterName(alterName) {
       update(() => ({ alterName }));
     },

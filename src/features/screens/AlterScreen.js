@@ -23,7 +23,13 @@ export default function AlterScreen() {
   return (
     <ScrollView contentContainerStyle={{ padding: 20, paddingBottom: 40 }}>
       <View style={styles.hero}>
-        <Pressable onPress={() => setRenaming(true)} style={styles.nameRow} hitSlop={10}>
+        <Pressable
+          onPress={() => setRenaming(true)}
+          style={styles.nameRow}
+          hitSlop={10}
+          accessibilityRole="button"
+          accessibilityLabel={`${state.alterName}. Rename your alter`}
+        >
           <Text style={styles.name}>{state.alterName}</Text>
           <Ionicons name="pencil" size={16} color={colors.muted} />
         </Pressable>

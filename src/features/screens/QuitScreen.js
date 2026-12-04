@@ -1,7 +1,7 @@
 import React, { useEffect, useState } from 'react';
-import { Alert, Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
+import { Alert, ScrollView, StyleSheet, Text, View } from 'react-native';
 import * as Haptics from 'expo-haptics';
-import { Button, Card, ProgressBar, PromptModal, Title } from '../components';
+import { Button, Card, IconButton, ProgressBar, PromptModal, Title, showActions } from '../components';
 import { colors } from '../theme';
 import { useStore } from '../store';
 
@@ -34,7 +34,7 @@ function shortDuration(ms) {
   return `${m}m`;
 }
 
-function QuitCard({ quit, now, onReset, onDelete }) {
+function QuitCard({ quit, now, onReset, onMenu }) {
   const elapsed = now - quit.startedAt;
   const { d, h, m, s } = splitDuration(elapsed);
   const next = MILESTONES.find((x) => x.days * DAY > elapsed);
@@ -43,11 +43,19 @@ function QuitCard({ quit, now, onReset, onDelete }) {
   const reached = MILESTONES.filter((x) => x.days * DAY <= elapsed);
 
   return (
-    <Pressable onLongPress={onDelete}>
       <Card>
-        <Text style={styles.quitName}>{quit.name}</Text>
+        <View style={styles.header}>
+          <Text style={[styles.quitName, { flex: 1 }]} accessibilityRole="header">
+            {quit.name}
+          </Text>
+          <IconButton icon="ellipsis-horizontal" label={`More options for ${quit.name}`} onPress={onMenu} />
+        </View>
         <Text style={styles.free}>free for</Text>
-        <View style={styles.timeRow}>
+        <View
+          style={styles.timeRow}
+          accessible
+          accessibilityLabel={`${d} days, ${h} hours, ${m} minutes`}
+        >
           {[
             [d, 'days'],
             [h, 'hrs'],
@@ -55,8 +63,12 @@ function QuitCard({ quit, now, onReset, onDelete }) {
             [s, 'sec'],
           ].map(([v, l]) => (
             <View key={l} style={styles.timeBox}>
-              <Text style={styles.timeValue}>{String(v).padStart(2, '0')}</Text>
-              <Text style={styles.timeLabel}>{l}</Text>
+              <Text style={styles.timeValue} maxFontSizeMultiplier={1.4} numberOfLines={1} adjustsFontSizeToFit>
+                {String(v).padStart(2, '0')}
+              </Text>
+              <Text style={styles.timeLabel} maxFontSizeMultiplier={1.4}>
+                {l}
+              </Text>
             </View>
           ))}
         </View>
@@ -85,7 +97,6 @@ function QuitCard({ quit, now, onReset, onDelete }) {
         </View>
         <Button label="I slipped — reset" outline color={colors.danger} onPress={onReset} style={{ marginTop: 14 }} />
       </Card>
-    </Pressable>
   );
 }
 
@@ -133,10 +144,15 @@ export default function QuitScreen() {
       ) : null}
 
       {state.quits.map((q) => (
-        <QuitCard key={q.id} quit={q} now={now} onReset={() => confirmReset(q)} onDelete={() => confirmDelete(q)} />
+        <QuitCard
+          key={q.id}
+          quit={q}
+          now={now}
+          onReset={() => confirmReset(q)}
+          onMenu={() => showActions(q.name, [{ label: 'Delete tracker', destructive: true, onPress: () => confirmDelete(q) }])}
+        />
       ))}
 
-      {state.quits.length ? <Text style={styles.hint}>Tip: long-press a tracker to delete it.</Text> : null}
       <Button label="+ Quit something new" onPress={() => setAdding(true)} style={{ marginTop: 8 }} />
 
       <PromptModal
@@ -163,5 +179,5 @@ const styles = StyleSheet.create({
   badge: { backgroundColor: '#2A2010', borderRadius: 10, paddingHorizontal: 10, paddingVertical: 5 },
   badgeText: { color: colors.fire, fontSize: 12, fontWeight: '700' },
   emptyTitle: { color: colors.text, fontSize: 17, fontWeight: '700', marginBottom: 6 },
-  hint: { color: colors.muted, fontSize: 12, textAlign: 'center', marginVertical: 6 },
+  header: { flexDirection: 'row', alignItems: 'center', marginRight: -10, marginTop: -8 },
 });

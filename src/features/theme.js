@@ -5,10 +5,34 @@ export const colors = {
   border: '#26263A',
   text: '#F2F2F7',
   muted: '#8E8EA0',
-  accent: '#7C5CFF',
+  // Fill for buttons and highlights: white text on it passes 4.5:1.
+  accent: '#7252F5',
+  // Purple for text and small icons on dark backgrounds (6.7:1 on cards).
+  accentText: '#A48EFF',
   accent2: '#2BD9A6',
   fire: '#FF9F43',
   danger: '#FF5C7A',
 };
 
 export const radius = 18;
+
+/** Minimum touch target, in points (Apple HIG). */
+export const MIN_TAP = 44;
+
+function luminance(hex) {
+  const h = hex.replace('#', '');
+  if (h.length !== 6) return 0;
+  const [r, g, b] = [0, 2, 4].map((i) => {
+    const v = parseInt(h.slice(i, i + 2), 16) / 255;
+    return v <= 0.03928 ? v / 12.92 : ((v + 0.055) / 1.055) ** 2.4;
+  });
+  return 0.2126 * r + 0.7152 * g + 0.0722 * b;
+}
+
+/** Text color with the best contrast on a solid background color. */
+export function textOn(bg) {
+  const l = luminance(bg);
+  const onWhite = 1.05 / (l + 0.05);
+  const onDark = (l + 0.05) / (luminance(colors.bg) + 0.05);
+  return onWhite >= onDark ? '#FFFFFF' : colors.bg;
+}

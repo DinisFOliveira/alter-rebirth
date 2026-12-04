@@ -6,6 +6,7 @@ import { colors } from '../theme';
 import { JOURNAL_XP, dayKey, useStore } from '../store';
 
 export const MOODS = ['😞', '😕', '😐', '🙂', '😄'];
+export const MOOD_LABELS = ['very low', 'low', 'okay', 'good', 'great'];
 const PROMPTS = [
   'What went well today?',
   'What is one thing you are grateful for?',
@@ -49,10 +50,19 @@ export default function JournalScreen() {
 
       <Card>
         <Text style={styles.label}>How do you feel today?</Text>
-        <View style={styles.moodRow}>
+        <View style={styles.moodRow} accessibilityRole="radiogroup" accessibilityLabel="How do you feel today?">
           {MOODS.map((m, i) => (
-            <Pressable key={m} onPress={() => setMood(i + 1)} style={[styles.mood, mood === i + 1 && styles.moodOn]}>
-              <Text style={{ fontSize: 30 }}>{m}</Text>
+            <Pressable
+              key={m}
+              onPress={() => setMood(i + 1)}
+              accessibilityRole="radio"
+              accessibilityLabel={`Mood: ${MOOD_LABELS[i]}`}
+              aria-selected={mood === i + 1}
+              style={[styles.mood, mood === i + 1 && styles.moodOn]}
+            >
+              <Text style={{ fontSize: 30 }} maxFontSizeMultiplier={1.2}>
+                {m}
+              </Text>
             </Pressable>
           ))}
         </View>
@@ -63,6 +73,7 @@ export default function JournalScreen() {
           onChangeText={setText}
           placeholder="Write freely..."
           placeholderTextColor={colors.muted}
+          accessibilityLabel={prompt}
           multiline
           style={styles.input}
         />
@@ -77,7 +88,9 @@ export default function JournalScreen() {
             <Text style={styles.date}>
               {new Date(`${k}T12:00:00`).toLocaleDateString(undefined, { weekday: 'short', month: 'short', day: 'numeric' })}
             </Text>
-            <Text style={{ fontSize: 22 }}>{e.mood ? MOODS[e.mood - 1] : ''}</Text>
+            <Text style={{ fontSize: 22 }} accessibilityLabel={e.mood ? `Mood: ${MOOD_LABELS[e.mood - 1]}` : undefined}>
+              {e.mood ? MOODS[e.mood - 1] : ''}
+            </Text>
           </View>
           {e.text?.trim() ? <Text style={styles.entry}>{e.text.trim()}</Text> : null}
         </Card>

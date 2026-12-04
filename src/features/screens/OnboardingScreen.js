@@ -26,7 +26,12 @@ const STEPS = 5;
 
 function Dots({ step }) {
   return (
-    <View style={styles.dots}>
+    <View
+      style={styles.dots}
+      accessible
+      accessibilityRole="progressbar"
+      accessibilityLabel={`Step ${step + 1} of ${STEPS}`}
+    >
       {Array.from({ length: STEPS }, (_, i) => (
         <View key={i} style={[styles.dot, i <= step && styles.dotOn]} />
       ))}
@@ -87,7 +92,7 @@ export default function OnboardingScreen() {
             ['trending-up', 'Level up, train your attributes and watch your alter evolve.'],
           ].map(([icon, text]) => (
             <View key={icon} style={styles.bullet}>
-              <Ionicons name={icon} size={20} color={colors.accent} />
+              <Ionicons name={icon} size={20} color={colors.accentText} />
               <Text style={styles.bulletText}>{text}</Text>
             </View>
           ))}
@@ -104,7 +109,14 @@ export default function OnboardingScreen() {
           {AREAS.map((a) => {
             const on = areas.includes(a.key);
             return (
-              <Pressable key={a.key} onPress={() => toggleArea(a.key)} style={[styles.area, on && styles.areaOn]}>
+              <Pressable
+                key={a.key}
+                onPress={() => toggleArea(a.key)}
+                accessibilityRole="checkbox"
+                accessibilityLabel={a.label}
+                aria-checked={on}
+                style={[styles.area, on && styles.areaOn]}
+              >
                 <Text style={{ fontSize: 28 }}>{a.emoji}</Text>
                 <Text style={[styles.areaLabel, on && { color: '#fff' }]}>{a.label}</Text>
               </Pressable>
@@ -116,7 +128,7 @@ export default function OnboardingScreen() {
     footer = areas.length ? (
       <Button label="Continue" onPress={goHabits} />
     ) : (
-      <Button label="Pick at least one" color={colors.cardAlt} onPress={() => {}} />
+      <Button label="Pick at least one" disabled />
     );
   } else if (step === 2) {
     body = (
@@ -128,7 +140,14 @@ export default function OnboardingScreen() {
         {suggested.map(([habitName, emoji, stat]) => {
           const on = picked.includes(habitName);
           return (
-            <Pressable key={habitName} onPress={() => toggleHabit(habitName)} style={[styles.habit, on && styles.habitOn]}>
+            <Pressable
+              key={habitName}
+              onPress={() => toggleHabit(habitName)}
+              accessibilityRole="checkbox"
+              accessibilityLabel={`${habitName}, trains ${STATS[stat].label}`}
+              aria-checked={on}
+              style={[styles.habit, on && styles.habitOn]}
+            >
               <Text style={{ fontSize: 24 }}>{emoji}</Text>
               <View style={{ flex: 1 }}>
                 <Text style={styles.habitName}>{habitName}</Text>
@@ -146,7 +165,7 @@ export default function OnboardingScreen() {
     footer = picked.length ? (
       <Button label="Continue" onPress={() => setStep(3)} />
     ) : (
-      <Button label="Pick at least one" color={colors.cardAlt} onPress={() => {}} />
+      <Button label="Pick at least one" disabled />
     );
   } else if (step === 3) {
     body = (
@@ -162,6 +181,7 @@ export default function OnboardingScreen() {
           placeholder="e.g. Phoenix"
           placeholderTextColor={colors.muted}
           style={styles.input}
+          accessibilityLabel="Alter ego name"
           maxLength={24}
           returnKeyType="done"
         />
@@ -173,6 +193,7 @@ export default function OnboardingScreen() {
             </Text>
           </View>
           <Switch
+            accessibilityLabel="Hard Mode"
             value={hardMode}
             onValueChange={(v) => {
               tap();
@@ -215,7 +236,12 @@ export default function OnboardingScreen() {
     <KeyboardAvoidingView style={{ flex: 1, backgroundColor: colors.bg }} behavior={Platform.OS === 'ios' ? 'padding' : undefined}>
       <View style={styles.top}>
         {step > 0 ? (
-          <Pressable onPress={() => setStep(step - 1)} hitSlop={12}>
+          <Pressable
+            onPress={() => setStep(step - 1)}
+            hitSlop={12}
+            accessibilityRole="button"
+            accessibilityLabel="Back"
+          >
             <Ionicons name="chevron-back" size={26} color={colors.text} />
           </Pressable>
         ) : (

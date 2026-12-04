@@ -2,14 +2,19 @@ import React, { useState } from 'react';
 import { Alert, Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
 import * as Haptics from 'expo-haptics';
 import { Ionicons } from '@expo/vector-icons';
-import { Button, Card, ProgressBar, PromptModal, Title } from '../components';
+import { Button, Card, IconButton, ProgressBar, PromptModal, Title, showActions } from '../components';
 import { colors } from '../theme';
 import { computeXp, dayKey, habitStreak, levelInfo, useStore } from '../store';
 import { STATS, STAT_KEYS } from '../alter';
 import { PROGRAM_DAYS, programStatus } from '../program';
 
 const HABIT_EMOJIS = ['💪', '📚', '🧘', '💧', '🏃', '🥗', '😴', '📵', '✍️', '🧹', '🙏', '🎯'];
-const STAT_CHOICES = STAT_KEYS.map((k) => ({ key: k, label: `${STATS[k].icon} ${STATS[k].label}`, color: STATS[k].color }));
+const STAT_CHOICES = STAT_KEYS.map((k) => ({
+  key: k,
+  label: `${STATS[k].icon} ${STATS[k].label}`,
+  a11yLabel: STATS[k].label,
+  color: STATS[k].color,
+}));
 
 function greeting() {
   const h = new Date().getHours();
@@ -19,8 +24,12 @@ function greeting() {
 }
 
 export default function TodayScreen() {
-  const { state, toggleHabit, addHabit, deleteHabit } = useStore();
+  const { state, toggleHabit, addHabit, updateHabit, deleteHabit } = useStore();
   const [adding, setAdding] = useState(false);
+  const [editing, setEditing] = useState(null);
+  const editInitial = editing
+    ? { text: editing.name, emoji: editing.emoji, choice: editing.stat || 'discipline' }
+    : undefined;
 
   const today = dayKey();
   const doneToday = state.completions[today] || [];
@@ -38,11 +47,22 @@ export default function TodayScreen() {
     toggleHabit(id);
   };
 
-  const onLongPress = (habit) =>
+  const confirmDelete = (habit) =>
     Alert.alert('Delete habit?', `"${habit.name}" will be removed. XP you already earned is kept.`, [
       { text: 'Cancel', style: 'cancel' },
       { text: 'Delete', style: 'destructive', onPress: () => deleteHabit(habit.id) },
     ]);
+
+  const openMenu = (habit) =>
+    showActions(habit.name, [
+      { label: 'Edit habit', onPress: () => setEditing(habit) },
+      { label: 'Delete habit', destructive: true, onPress: () => confirmDelete(habit) },
+    ]);
+
+  const onA11yAction = (habit, e) => {
+    if (e.nativeEvent.actionName === 'edit') setEditing(habit);
+    if (e.nativeEvent.actionName === 'delete') confirmDelete(habit);
+  };
 
   const dateLabel = new Date().toLocaleDateString(undefined, { weekday: 'long', month: 'long', day: 'numeric' });
 
@@ -96,33 +116,53 @@ export default function TodayScreen() {
       {state.habits.map((h) => {
         const done = doneToday.includes(h.id);
         const streak = habitStreak(state, h.id);
+        const core = coreSet.has(h.id);
+        const statLabel = STATS[h.stat || 'discipline'].label;
+        const a11yLabel = [
+          h.name,
+          core ? 'core habit' : null,
+          streak > 0 ? `${streak} day streak` : null,
+          `plus ${h.xp} XP, ${statLabel}`,
+        ]
+          .filter(Boolean)
+          .join(', ');
         return (
-          <Pressable
-            key={h.id}
-            onPress={() => onToggle(h.id)}
-            onLongPress={() => onLongPress(h)}
-            style={({ pressed }) => [styles.habit, done && styles.habitDone, { opacity: pressed ? 0.8 : 1 }]}
-          >
-            <Text style={styles.habitEmoji}>{h.emoji}</Text>
-            <View style={{ flex: 1 }}>
-              <View style={styles.nameRow}>
-                <Text style={[styles.habitName, done && styles.habitNameDone]}>{h.name}</Text>
-                {coreSet.has(h.id) ? <Text style={styles.core}>CORE</Text> : null}
+          <View key={h.id} style={[styles.habit, done && styles.habitDone]}>
+            <Pressable
+              onPress={() => onToggle(h.id)}
+              onLongPress={() => openMenu(h)}
+              accessibilityRole="checkbox"
+              accessibilityLabel={a11yLabel}
+              aria-checked={done}
+              accessibilityHint={done ? 'Double-tap to mark as not done' : 'Double-tap to mark as done'}
+              accessibilityActions={[
+                { name: 'edit', label: 'Edit habit' },
+                { name: 'delete', label: 'Delete habit' },
+              ]}
+              onAccessibilityAction={(e) => onA11yAction(h, e)}
+              style={({ pressed }) => [styles.habitMain, { opacity: pressed ? 0.8 : 1 }]}
+            >
+              <Text style={styles.habitEmoji}>{h.emoji}</Text>
+              <View style={{ flex: 1 }}>
+                <View style={styles.nameRow}>
+                  <Text style={[styles.habitName, done && styles.habitNameDone]}>{h.name}</Text>
+                  {core ? <Text style={styles.core}>CORE</Text> : null}
+                </View>
+                <Text style={styles.habitMeta}>
+                  {streak > 0 ? `🔥 ${streak} day${streak === 1 ? '' : 's'}  ·  ` : ''}+{h.xp} XP  ·  {statLabel}
+                </Text>
               </View>
-              <Text style={styles.habitMeta}>
-                {streak > 0 ? `🔥 ${streak} day${streak === 1 ? '' : 's'}  ·  ` : ''}+{h.xp} XP  ·  {STATS[h.stat || 'discipline'].label}
-              </Text>
-            </View>
-            <Ionicons
-              name={done ? 'checkmark-circle' : 'ellipse-outline'}
-              size={30}
-              color={done ? colors.accent2 : colors.muted}
-            />
-          </Pressable>
+              <Ionicons
+                name={done ? 'checkmark-circle' : 'ellipse-outline'}
+                size={30}
+                color={done ? colors.accent2 : colors.muted}
+              />
+            </Pressable>
+            <IconButton icon="ellipsis-horizontal" label={`More options for ${h.name}`} onPress={() => openMenu(h)} />
+          </View>
         );
       })}
       {state.habits.length === 0 ? <Text style={styles.empty}>No habits yet. Add your first one below.</Text> : null}
-      <Text style={styles.hint}>Tip: long-press a habit to delete it.</Text>
 
       <Button label="+ Add habit" onPress={() => setAdding(true)} style={{ marginTop: 8 }} />
 
@@ -135,6 +175,21 @@ export default function TodayScreen() {
         choiceLabel="Which attribute does it train?"
         onSubmit={(name, emoji, stat) => addHabit(name, emoji, stat)}
         onClose={() => setAdding(false)}
+      />
+
+      <PromptModal
+        visible={!!editing}
+        title="Edit habit"
+        placeholder="Habit name"
+        emojis={HABIT_EMOJIS}
+        choices={STAT_CHOICES}
+        choiceLabel="Which attribute does it train?"
+        submitLabel="Save"
+        initial={editInitial}
+        onSubmit={(name, emoji, stat) => {
+          if (editing) updateHabit(editing.id, { name, emoji, stat });
+        }}
+        onClose={() => setEditing(null)}
       />
     </ScrollView>
   );
@@ -155,25 +210,26 @@ const styles = StyleSheet.create({
   habit: {
     flexDirection: 'row',
     alignItems: 'center',
-    gap: 14,
     backgroundColor: colors.card,
     borderRadius: 16,
-    padding: 14,
+    paddingLeft: 14,
+    paddingRight: 4,
     marginBottom: 10,
     borderWidth: 1,
     borderColor: colors.border,
   },
+  habitMain: { flex: 1, flexDirection: 'row', alignItems: 'center', gap: 14, paddingVertical: 14 },
   habitDone: { borderColor: colors.accent2, backgroundColor: '#12241F' },
   habitEmoji: { fontSize: 26 },
   habitName: { color: colors.text, fontSize: 16, fontWeight: '600', flexShrink: 1 },
   nameRow: { flexDirection: 'row', alignItems: 'center', gap: 8 },
   core: {
-    color: colors.accent,
-    fontSize: 10,
+    color: colors.accentText,
+    fontSize: 11,
     fontWeight: '800',
     letterSpacing: 1,
     borderWidth: 1,
-    borderColor: colors.accent,
+    borderColor: colors.accentText,
     borderRadius: 6,
     paddingHorizontal: 5,
     paddingVertical: 1,
@@ -184,6 +240,4 @@ const styles = StyleSheet.create({
   runText: { color: colors.text, fontSize: 15, fontWeight: '600', marginTop: 4 },
   habitNameDone: { color: colors.muted, textDecorationLine: 'line-through' },
   habitMeta: { color: colors.muted, fontSize: 13, marginTop: 3 },
-  empty: { color: colors.muted, textAlign: 'center', marginVertical: 20 },
-  hint: { color: colors.muted, fontSize: 12, textAlign: 'center', marginVertical: 6 },
-});
+  empty: { color: colors.muted, textAlign: 'center', marginVertical: 20 },});

@@ -28,14 +28,23 @@ type TabKey = (typeof TABS)[number]['key'];
 function TabBar({ active, onChange }: { active: TabKey; onChange: (k: TabKey) => void }) {
   const insets = useSafeAreaInsets();
   return (
-    <View style={[styles.tabBar, { paddingBottom: Math.max(insets.bottom, 10) }]}>
-      {TABS.map((t) => {
+    <View style={[styles.tabBar, { paddingBottom: Math.max(insets.bottom, 10) }]} accessibilityRole="tablist">
+      {TABS.map((t, i) => {
         const on = t.key === active;
         const icon = (on ? t.icon : `${t.icon}-outline`) as keyof typeof Ionicons.glyphMap;
         return (
-          <Pressable key={t.key} onPress={() => onChange(t.key)} style={styles.tab}>
-            <Ionicons name={icon} size={24} color={on ? colors.accent : colors.muted} />
-            <Text style={[styles.tabLabel, on && { color: colors.accent }]}>{t.label}</Text>
+          <Pressable
+            key={t.key}
+            onPress={() => onChange(t.key)}
+            accessibilityRole="tab"
+            accessibilityLabel={`${t.label}, tab ${i + 1} of ${TABS.length}`}
+            aria-selected={on}
+            style={styles.tab}
+          >
+            <Ionicons name={icon} size={24} color={on ? colors.accentText : colors.muted} />
+            <Text style={[styles.tabLabel, on && { color: colors.accentText }]} maxFontSizeMultiplier={1.3}>
+              {t.label}
+            </Text>
           </Pressable>
         );
       })}
@@ -46,6 +55,12 @@ function TabBar({ active, onChange }: { active: TabKey; onChange: (k: TabKey) =>
 export default function Home() {
   const { state, markStageSeen } = useStore();
   const [tab, setTab] = useState<TabKey>('alter');
+  // Tabs stay loaded once visited, so drafts and scroll positions survive switching.
+  const [visited, setVisited] = useState<TabKey[]>(['alter']);
+  const openTab = (k: TabKey) => {
+    setTab(k);
+    setVisited((v) => (v.includes(k) ? v : [...v, k]));
+  };
   if (!state) return <View style={{ flex: 1, backgroundColor: colors.bg }} />;
   if (!state.onboarded) {
     return (
@@ -55,23 +70,32 @@ export default function Home() {
       </SafeAreaView>
     );
   }
-  const { Screen } = TABS.find((t) => t.key === tab)!;
   const stage = stageIndexFor(levelInfo(computeXp(state)).level);
   const evolved = stage > (state.seenStage ?? 0);
   return (
     <SafeAreaView style={{ flex: 1, backgroundColor: colors.bg }} edges={['top']}>
       <StatusBar style="light" />
-      <View style={{ flex: 1 }}>
-        <Screen />
-      </View>
-      <TabBar active={tab} onChange={setTab} />
+      {TABS.filter((t) => visited.includes(t.key)).map(({ key, Screen }) => {
+        const on = key === tab;
+        return (
+          <View
+            key={key}
+            style={on ? styles.page : styles.hidden}
+            accessibilityElementsHidden={!on}
+            importantForAccessibility={on ? 'auto' : 'no-hide-descendants'}
+          >
+            <Screen />
+          </View>
+        );
+      })}
+      <TabBar active={tab} onChange={openTab} />
       <EvolutionModal
         visible={evolved}
         stage={stage}
         name={state.alterName}
         onClose={() => {
           markStageSeen(stage);
-          setTab('alter');
+          openTab('alter');
         }}
       />
     </SafeAreaView>
@@ -86,6 +110,8 @@ const styles = StyleSheet.create({
     borderTopColor: colors.border,
     paddingTop: 10,
   },
-  tab: { flex: 1, alignItems: 'center', gap: 3 },
+  page: { flex: 1 },
+  hidden: { display: 'none' },
+  tab: { flex: 1, alignItems: 'center', gap: 3, minHeight: 44 },
   tabLabel: { color: colors.muted, fontSize: 11, fontWeight: '600' },
 });

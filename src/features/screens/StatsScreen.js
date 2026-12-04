@@ -58,7 +58,7 @@ export default function StatsScreen() {
       <View style={styles.statRow}>
         <Stat value={`🔥 ${activeStreak(state)}`} label="day streak" color={colors.fire} />
         <Stat value={totalDone} label="habits done" color={colors.accent2} />
-        <Stat value={journalCount} label="journal entries" color={colors.accent} />
+        <Stat value={journalCount} label="journal entries" color={colors.accentText} />
       </View>
 
       <Card>
