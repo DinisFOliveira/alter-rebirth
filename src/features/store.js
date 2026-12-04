@@ -6,6 +6,7 @@ import { DEFAULT_CORE, HABIT_GROUPS, HABIT_PARTS, PLAN_HABITS, PRESETS_VERSION, 
 import { DEFAULT_PLAN, EMPTY_BODY, cycleFor, dayTargets } from './plan';
 import { EMPTY_TRAINING, makeSession } from './training';
 import { SLEEP_GOAL_MIN, sleepMinutes } from './sleep';
+import { EMPTY_MONEY } from './money';
 
 const SLEEP_HABIT = 'Sleep 7+ hours';
 
@@ -83,6 +84,7 @@ function makeDefaultState() {
     focus: {}, // { day: focus blocks finished }
     timer: null, // { mode: 'focus' | 'break', startedAt, endsAt } while a focus timer runs
     vacations: [], // [{ from, to }], see wellbeing.js
+    money: { ...EMPTY_MONEY }, // spends, budget, subscriptions, goals, wish list: see money.js
   };
 }
 
@@ -103,6 +105,7 @@ function migrate(saved) {
     training: { ...EMPTY_TRAINING, ...saved.training },
     reminders: { on: false, times: {}, off: {}, ...saved.reminders },
     prefs: { coreOnly: false, ...saved.prefs },
+    money: { ...EMPTY_MONEY, ...saved.money },
   };
   let habits = saved.habits.map((h) => (h.stat ? h : { ...h, stat: STAT_BY_EMOJI[h.emoji] || 'discipline' }));
 
@@ -420,6 +423,54 @@ export function StoreProvider({ children }) {
     },
     setPref(key, value) {
       update((s) => ({ prefs: { ...s.prefs, [key]: value } }));
+    },
+
+    // --- Money (no XP: see money.js)
+    /** budget or income, in € a month (null clears it). */
+    setMoney(key, value) {
+      update((s) => ({ money: { ...s.money, [key]: value } }));
+    },
+    addSpend(day, amount, cat) {
+      const id = uid();
+      update((s) => ({ money: { ...s.money, log: [...s.money.log, { id, day, amount, cat }] } }));
+      return id;
+    },
+    deleteSpend(id) {
+      update((s) => ({ money: { ...s.money, log: s.money.log.filter((e) => e.id !== id) } }));
+    },
+    addSub({ name, amount, dayOfMonth }, today = dayKey()) {
+      update((s) => ({ money: { ...s.money, subs: [...s.money.subs, { id: uid(), name, amount, dayOfMonth, since: today }] } }));
+    },
+    deleteSub(id) {
+      update((s) => ({ money: { ...s.money, subs: s.money.subs.filter((x) => x.id !== id) } }));
+    },
+    addGoal({ name, target, by }) {
+      update((s) => ({ money: { ...s.money, goals: [...s.money.goals, { id: uid(), name, target, saved: 0, by: by || null }] } }));
+    },
+    /** Puts money in (or takes it out of, with a negative amount) a goal. */
+    addToGoal(id, amount) {
+      update((s) => ({
+        money: { ...s.money, goals: s.money.goals.map((g) => (g.id === id ? { ...g, saved: Math.max(0, Math.round((g.saved + amount) * 100) / 100) } : g)) },
+      }));
+    },
+    deleteGoal(id) {
+      update((s) => ({ money: { ...s.money, goals: s.money.goals.filter((g) => g.id !== id) } }));
+    },
+    addWish({ name, price }, today = dayKey()) {
+      update((s) => ({ money: { ...s.money, wishes: [...s.money.wishes, { id: uid(), name, price, added: today, done: null, doneDay: null }] } }));
+    },
+    /** Bought (logged as a spend that day) or skipped (counted as money kept). */
+    resolveWish(id, done, day = dayKey()) {
+      update((s) => {
+        const wish = s.money.wishes.find((w) => w.id === id);
+        if (!wish) return {};
+        const wishes = s.money.wishes.map((w) => (w.id === id ? { ...w, done, doneDay: day } : w));
+        const log = done === 'bought' ? [...s.money.log, { id: uid(), day, amount: wish.price, cat: 'other', wish: id }] : s.money.log;
+        return { money: { ...s.money, wishes, log } };
+      });
+    },
+    deleteWish(id) {
+      update((s) => ({ money: { ...s.money, wishes: s.money.wishes.filter((w) => w.id !== id) } }));
     },
     /** An InBody result; one per day, a new one on the same day replaces it. */
     addInbody({ day, fatPct, weight }) {

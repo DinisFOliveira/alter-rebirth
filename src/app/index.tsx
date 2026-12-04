@@ -12,6 +12,7 @@ import NightMode from '../features/NightMode';
 import { syncReminders } from '../features/reminders';
 import { reminderKey } from '../features/remindersConfig';
 import AlterScreen from '../features/screens/AlterScreen';
+import MoneyScreen from '../features/screens/MoneyScreen';
 import ReviewScreen from '../features/screens/ReviewScreen';
 import StatsScreen from '../features/screens/StatsScreen';
 import TodayScreen from '../features/screens/TodayScreen';
@@ -24,6 +25,7 @@ const TABS = [
   { key: 'train', label: 'Train', icon: 'barbell', Screen: TrainScreen },
   { key: 'alter', label: 'Alter', icon: 'sparkles', Screen: AlterScreen },
   { key: 'review', label: 'Review', icon: 'moon', Screen: ReviewScreen },
+  { key: 'money', label: 'Money', icon: 'wallet', Screen: MoneyScreen },
   { key: 'stats', label: 'Progress', icon: 'stats-chart', Screen: StatsScreen },
 ] as const;
 

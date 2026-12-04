@@ -135,6 +135,7 @@ export function PromptModal({
   choiceLabel,
   submitLabel = 'Add',
   initial,
+  keyboardType,
   onSubmit,
   onClose,
 }) {
@@ -150,6 +151,7 @@ export function PromptModal({
           choiceLabel={choiceLabel}
           submitLabel={submitLabel}
           initial={initial}
+          keyboardType={keyboardType}
           onSubmit={onSubmit}
           onClose={onClose}
         />
@@ -158,7 +160,7 @@ export function PromptModal({
   );
 }
 
-function PromptSheet({ title, placeholder, emojis, choices, choiceLabel, submitLabel, initial, onSubmit, onClose }) {
+function PromptSheet({ title, placeholder, emojis, choices, choiceLabel, submitLabel, initial, keyboardType, onSubmit, onClose }) {
   const [text, setText] = useState(initial?.text ?? '');
   const [emoji, setEmoji] = useState(initial?.emoji ?? (emojis ? emojis[0] : null));
   const [choice, setChoice] = useState(initial?.choice ?? (choices ? choices[0].key : null));
@@ -189,6 +191,7 @@ function PromptSheet({ title, placeholder, emojis, choices, choiceLabel, submitL
             placeholderTextColor={colors.muted}
             style={styles.input}
             accessibilityLabel={title}
+            keyboardType={keyboardType}
             autoFocus
             returnKeyType="done"
             onSubmitEditing={submit}

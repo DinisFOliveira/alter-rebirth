@@ -8,6 +8,7 @@ import * as Notifications from 'expo-notifications';
 import { addDays, dayKey } from './dates';
 import { nextInbody } from './plan';
 import { haircutStatus, nextQuitMilestone } from './life';
+import { chargesOn, eur } from './money';
 import { DAYS_AHEAD, REMINDERS, reminderBody, shouldRemind, timeOf } from './remindersConfig';
 
 export { REMINDERS, timeOf } from './remindersConfig';
@@ -85,6 +86,22 @@ async function schedule(state) {
           trigger: { type: Notifications.SchedulableTriggerInputTypes.DATE, date: new Date(m.at) },
         });
       }
+    }
+  }
+  // Subscriptions: a heads-up the evening before each charge.
+  if (!settings.off?.bills) {
+    for (let i = 0; i < DAYS_AHEAD; i += 1) {
+      const charges = chargesOn(state, dayKey(addDays(now, i + 1)));
+      const date = at(dayKey(addDays(now, i)), '19:00');
+      if (!charges.length || !later(date)) continue;
+      const total = charges.reduce((n, c) => n + c.amount, 0);
+      await Notifications.scheduleNotificationAsync({
+        content: {
+          title: `🔁 ${eur(total)} charged tomorrow`,
+          body: `${charges.map((c) => `${c.name} ${eur(c.amount)}`).join(', ')}. Still using ${charges.length === 1 ? 'it' : 'them'}?`,
+        },
+        trigger: { type: Notifications.SchedulableTriggerInputTypes.DATE, date },
+      });
     }
   }
   // A haircut every 4 weeks, on the morning it's due.

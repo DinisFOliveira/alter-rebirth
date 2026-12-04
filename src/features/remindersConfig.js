@@ -46,6 +46,7 @@ export const EXTRA_REMINDERS = [
   { key: 'quit', label: 'Quit milestones' },
   { key: 'haircut', label: 'Haircut due (10:00)' },
   { key: 'timer', label: 'Focus timer done' },
+  { key: 'bills', label: 'Subscription charges (19:00, the day before)' },
 ];
 
 /** Should this reminder go out on `day`? Today's is skipped once it's done. */
@@ -112,6 +113,7 @@ export function reminderKey(state, today = dayKey()) {
     (state.quits || []).map((q) => q.startedAt),
     haircutStatus(state, today)?.dueOn ?? null,
     state.timer?.endsAt ?? null,
+    (state.money?.subs || []).map((s) => [s.name, s.amount, s.dayOfMonth]),
     (state.vacations || []).length,
     !!state.badDays?.[today] && minimumDone(state, today),
   ]);
