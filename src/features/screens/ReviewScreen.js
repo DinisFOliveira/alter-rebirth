@@ -1,5 +1,5 @@
 import React, { useEffect, useState } from 'react';
-import { Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
+import { Pressable, ScrollView, StyleSheet, Text, TextInput, View } from 'react-native';
 import * as Haptics from 'expo-haptics';
 import { Button, Card, ProgressBar, Title } from '../components';
 import { colors, MIN_TAP, textOn } from '../theme';
@@ -8,14 +8,10 @@ import { PROGRAM_DAYS, programStatus } from '../program';
 import {
   ENERGY,
   ENERGY_LABELS,
-  FOCUS,
-  FOCUS_LABELS,
   MOOD_LABELS,
   MOODS,
   REVIEW_XP,
-  SCREEN,
   SLEEP,
-  STRUGGLES,
   TIME,
   WINS,
   dayProgress,
@@ -23,7 +19,35 @@ import {
   labelFor,
 } from '../review';
 
-const EMPTY = { mood: 0, energy: 0, focus: 0, sleep: null, screen: null, time: [], wins: [], struggles: [], focusHabit: null };
+const EMPTY = {
+  mood: 0,
+  energy: 0,
+  sleep: null,
+  time: [],
+  wins: [],
+  improve: '',
+  upset: '',
+  focusHabit: null,
+};
+
+/** An optional free-text answer. */
+function Note({ title, placeholder, value, onChange }) {
+  return (
+    <View style={styles.block}>
+      <Text style={styles.label}>{title}</Text>
+      <TextInput
+        value={value}
+        onChangeText={onChange}
+        placeholder={placeholder}
+        placeholderTextColor={colors.muted}
+        accessibilityLabel={title}
+        multiline
+        maxLength={500}
+        style={styles.note}
+      />
+    </View>
+  );
+}
 
 /** A row of 5 emoji buttons for a 1–5 rating. */
 function Rating({ title, emojis, labels, value, onChange }) {
@@ -151,7 +175,12 @@ export default function ReviewScreen() {
     .slice(0, 7);
 
   return (
-    <ScrollView contentContainerStyle={{ padding: 20, paddingBottom: 40 }}>
+    <ScrollView
+      contentContainerStyle={{ padding: 20, paddingBottom: 40 }}
+      keyboardShouldPersistTaps="handled"
+      keyboardDismissMode="interactive"
+      automaticallyAdjustKeyboardInsets
+    >
       <Title sub="Look back on your day in one minute">Review</Title>
 
       <Card>
@@ -183,12 +212,10 @@ export default function ReviewScreen() {
       <Card>
         <Rating title="How was your mood?" emojis={MOODS} labels={MOOD_LABELS} value={draft.mood} onChange={set('mood')} />
         <Rating title="Your energy" emojis={ENERGY} labels={ENERGY_LABELS} value={draft.energy} onChange={set('energy')} />
-        <Rating title="Your focus" emojis={FOCUS} labels={FOCUS_LABELS} value={draft.focus} onChange={set('focus')} />
       </Card>
 
       <Card>
         <Chips title="Sleep last night" options={SLEEP} value={draft.sleep} onChange={set('sleep')} color="#5CA8FF" />
-        <Chips title="Screen time today" options={SCREEN} value={draft.screen} onChange={set('screen')} color={colors.fire} />
         <Chips
           title="Where did your time go?"
           sub="Pick everything that took a big part of your day."
@@ -202,14 +229,22 @@ export default function ReviewScreen() {
 
       <Card>
         <Chips title="Today's wins" options={WINS} value={draft.wins} onChange={set('wins')} multiple color={colors.accent2} />
-        <Chips
-          title="What got in the way?"
-          options={STRUGGLES}
-          value={draft.struggles}
-          onChange={set('struggles')}
-          multiple
-          color={colors.danger}
+      </Card>
+
+      <Card>
+        <Note
+          title="What do I need to improve?"
+          placeholder="e.g. Go to bed before midnight"
+          value={draft.improve}
+          onChange={set('improve')}
         />
+        <Note
+          title="What did I miss, or what upset me a little?"
+          placeholder="e.g. Skipped my workout and felt bad about it"
+          value={draft.upset}
+          onChange={set('upset')}
+        />
+        <Text style={styles.noteHint}>Optional. Only you can see this.</Text>
       </Card>
 
       {state.habits.length ? (
@@ -240,7 +275,6 @@ export default function ReviewScreen() {
         const bits = [
           e.energy ? `${ENERGY[e.energy - 1]} ${ENERGY_LABELS[e.energy - 1]}` : null,
           e.sleep ? `😴 ${labelFor(SLEEP, e.sleep)}` : null,
-          e.screen ? `📱 ${labelFor(SCREEN, e.screen)}` : null,
           e.wins?.length ? `🏆 ${e.wins.length} win${e.wins.length === 1 ? '' : 's'}` : null,
         ].filter(Boolean);
         return (
@@ -253,6 +287,18 @@ export default function ReviewScreen() {
             </View>
             {bits.length ? <Text style={styles.pastBits}>{bits.join('   ')}</Text> : null}
             {e.text?.trim() ? <Text style={styles.pastText}>{e.text.trim()}</Text> : null}
+            {e.improve?.trim() ? (
+              <Text style={styles.pastText}>
+                <Text style={styles.pastNoteLabel}>Improve: </Text>
+                {e.improve.trim()}
+              </Text>
+            ) : null}
+            {e.upset?.trim() ? (
+              <Text style={styles.pastText}>
+                <Text style={styles.pastNoteLabel}>Missed / upset: </Text>
+                {e.upset.trim()}
+              </Text>
+            ) : null}
           </Card>
         );
       })}
@@ -300,4 +346,16 @@ const styles = StyleSheet.create({
   date: { color: colors.text, fontWeight: '700' },
   pastBits: { color: colors.muted, marginTop: 8, lineHeight: 21 },
   pastText: { color: colors.muted, marginTop: 8, lineHeight: 21, fontStyle: 'italic' },
+  pastNoteLabel: { color: colors.text, fontWeight: '700', fontStyle: 'normal' },
+  note: {
+    backgroundColor: colors.cardAlt,
+    color: colors.text,
+    borderRadius: 14,
+    padding: 14,
+    paddingTop: 14,
+    fontSize: 16,
+    minHeight: 90,
+    textAlignVertical: 'top',
+  },
+  noteHint: { color: colors.muted, fontSize: 12, marginTop: -4 },
 });

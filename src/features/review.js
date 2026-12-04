@@ -3,8 +3,8 @@
  * Entries live in state.journal['YYYY-MM-DD'] so older journal entries keep counting.
  *
  * Entry shape:
- * { reviewed: true, mood, energy, focus: 1-5, sleep, screen: option key,
- *   time: [], wins: [], struggles: [] (option keys), focusHabit: habit id }
+ * { reviewed: true, mood, energy: 1-5, sleep: option key, time: [], wins: [] (option keys),
+ *   improve, upset: optional text, focusHabit: habit id }
  */
 
 export const REVIEW_XP = 15;
@@ -15,9 +15,6 @@ export const MOOD_LABELS = ['very low', 'low', 'okay', 'good', 'great'];
 export const ENERGY = ['😩', '🥱', '🙂', '💪', '⚡'];
 export const ENERGY_LABELS = ['drained', 'tired', 'normal', 'energized', 'on fire'];
 
-export const FOCUS = ['🌀', '😶', '🙂', '🎯', '🔥'];
-export const FOCUS_LABELS = ['scattered', 'distracted', 'okay', 'focused', 'locked in'];
-
 export const SLEEP = [
   { key: 'lt5', label: '< 5h' },
   { key: '5-6', label: '5–6h' },
@@ -25,14 +22,6 @@ export const SLEEP = [
   { key: '7-8', label: '7–8h' },
   { key: '8-9', label: '8–9h' },
   { key: '9+', label: '9h +' },
-];
-
-export const SCREEN = [
-  { key: 'lt1', label: '< 1h' },
-  { key: '1-2', label: '1–2h' },
-  { key: '2-4', label: '2–4h' },
-  { key: '4-6', label: '4–6h' },
-  { key: '6+', label: '6h +' },
 ];
 
 export const TIME = [
@@ -58,16 +47,6 @@ export const WINS = [
   { key: 'offline', label: '📵 Stayed off my phone' },
   { key: 'helped', label: '🤗 Helped someone' },
   { key: 'grateful', label: '🙏 Felt grateful' },
-];
-
-export const STRUGGLES = [
-  { key: 'procrastinated', label: '⏳ Procrastinated' },
-  { key: 'phone', label: '📱 Too much phone' },
-  { key: 'sleep', label: '😴 Poor sleep' },
-  { key: 'stress', label: '😣 Stress' },
-  { key: 'energy', label: '😩 Low energy' },
-  { key: 'food', label: '🍟 Bad food' },
-  { key: 'none', label: '✨ Nothing, great day' },
 ];
 
 /** True when a day's entry earns review XP: a saved review, or an old journal entry with text. */
