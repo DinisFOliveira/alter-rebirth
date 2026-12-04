@@ -11,15 +11,15 @@ import { colors } from '../theme';
 
 // Focus areas and the habits each one suggests: [name, emoji, stat].
 const AREAS = [
-  { key: 'fitness', label: 'Fitness', emoji: '💪', habits: [['Workout 30 min', '💪', 'body'], ['Walk 10,000 steps', '🏃', 'body']] },
-  { key: 'sleep', label: 'Sleep', emoji: '😴', habits: [['In bed by 11 pm', '😴', 'body'], ['No screens 1h before bed', '📵', 'discipline']] },
+  { key: 'fitness', label: 'Fitness', emoji: '💪', habits: [['Workout 30 min', '💪', 'body'], ['Walk 10,000 steps', '🚶', 'body'], ['Stretch 5 min', '🤸', 'body']] },
+  { key: 'sleep', label: 'Sleep', emoji: '😴', habits: [['In bed by 11 pm', '😴', 'body'], ['No screens 1h before bed', '📵', 'discipline'], ['Morning sunlight', '☀️', 'spirit']] },
   { key: 'water', label: 'Hydration', emoji: '💧', habits: [['Drink 2L of water', '💧', 'body']] },
-  { key: 'food', label: 'Nutrition', emoji: '🥗', habits: [['Eat a healthy meal', '🥗', 'body'], ['No junk food', '🚫', 'discipline']] },
-  { key: 'learn', label: 'Learning', emoji: '📚', habits: [['Read 10 pages', '📚', 'mind'], ['Learn a skill for 15 min', '🎯', 'mind']] },
+  { key: 'food', label: 'Nutrition', emoji: '🥗', habits: [['Eat a healthy meal', '🥗', 'body'], ['No junk food', '🚫', 'discipline'], ['Take vitamins', '💊', 'body']] },
+  { key: 'learn', label: 'Learning', emoji: '📚', habits: [['Read 10 pages', '📚', 'mind'], ['Learn a language 30 min', '🗣️', 'mind']] },
   { key: 'mindset', label: 'Mindset', emoji: '🧘', habits: [['Meditate 10 min', '🧘', 'spirit'], ['Write 3 things you are grateful for', '🙏', 'spirit']] },
   { key: 'screen', label: 'Screen time', emoji: '📵', habits: [['No phone first hour', '📵', 'discipline'], ['Social media under 30 min', '⏳', 'discipline']] },
-  { key: 'focus', label: 'Productivity', emoji: '✍️', habits: [['Plan tomorrow tonight', '✍️', 'mind'], ['1 hour of deep work', '🎯', 'mind']] },
-  { key: 'care', label: 'Self-care', emoji: '🚿', habits: [['Cold shower', '🚿', 'discipline'], ['Make your bed', '🧹', 'discipline']] },
+  { key: 'focus', label: 'Productivity', emoji: '✍️', habits: [['Do my #1 priority', '⭐', 'discipline'], ['Plan tomorrow tonight', '📋', 'mind'], ['1 hour of deep work', '🎯', 'mind']] },
+  { key: 'care', label: 'Self-care', emoji: '🚿', habits: [['Cold shower', '🚿', 'discipline'], ['Brush & floss your teeth', '🪥', 'body'], ['Morning skincare', '🧴', 'discipline'], ['Make your bed', '🧹', 'discipline']] },
 ];
 
 const STEPS = 5;

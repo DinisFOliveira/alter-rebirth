@@ -134,6 +134,16 @@ export function StoreProvider({ children }) {
     addHabit(name, emoji, stat = 'discipline') {
       update((s) => ({ habits: [...s.habits, { id: uid(), name, emoji, stat, xp: DEFAULT_HABIT_XP }] }));
     },
+    /** Add several habits at once ([{ name, emoji, stat }]), skipping names that already exist. */
+    addHabits(list) {
+      update((s) => {
+        const have = new Set(s.habits.map((h) => h.name.trim().toLowerCase()));
+        const fresh = list
+          .filter((h) => !have.has(h.name.trim().toLowerCase()))
+          .map((h) => ({ id: uid(), name: h.name, emoji: h.emoji, stat: h.stat || 'discipline', xp: DEFAULT_HABIT_XP }));
+        return { habits: [...s.habits, ...fresh] };
+      });
+    },
     updateHabit(habitId, changes) {
       update((s) => ({ habits: s.habits.map((h) => (h.id === habitId ? { ...h, ...changes } : h)) }));
     },

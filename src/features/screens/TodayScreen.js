@@ -2,13 +2,17 @@ import React, { useState } from 'react';
 import { Alert, Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
 import * as Haptics from 'expo-haptics';
 import { Ionicons } from '@expo/vector-icons';
+import HabitLibrary from '../HabitLibrary';
 import { Button, Card, IconButton, ProgressBar, PromptModal, Title, showActions } from '../components';
 import { colors } from '../theme';
 import { addDays, computeXp, dayKey, habitStreak, levelInfo, useStore } from '../store';
 import { STATS, STAT_KEYS } from '../alter';
 import { PROGRAM_DAYS, programStatus } from '../program';
 
-const HABIT_EMOJIS = ['💪', '📚', '🧘', '💧', '🏃', '🥗', '😴', '📵', '✍️', '🧹', '🙏', '🎯'];
+const HABIT_EMOJIS = [
+  '💪', '🏋️', '🏃', '🤸', '💧', '🥗', '💊', '😴', '📚', '🗣️', '🧘', '☀️',
+  '✍️', '📋', '🎯', '📵', '🧹', '🚿', '🧴', '🪥', '🙏', '⭐',
+];
 const STAT_CHOICES = STAT_KEYS.map((k) => ({
   key: k,
   label: `${STATS[k].icon} ${STATS[k].label}`,
@@ -26,6 +30,7 @@ function greeting() {
 export default function TodayScreen() {
   const { state, toggleHabit, addHabit, updateHabit, deleteHabit } = useStore();
   const [adding, setAdding] = useState(false);
+  const [browsing, setBrowsing] = useState(false);
   const [editing, setEditing] = useState(null);
   const editInitial = editing
     ? { text: editing.name, emoji: editing.emoji, choice: editing.stat || 'discipline' }
@@ -171,9 +176,19 @@ export default function TodayScreen() {
           </View>
         );
       })}
-      {state.habits.length === 0 ? <Text style={styles.empty}>No habits yet. Add your first one below.</Text> : null}
+      {state.habits.length === 0 ? <Text style={styles.empty}>No habits yet. Add some below.</Text> : null}
 
-      <Button label="+ Add habit" onPress={() => setAdding(true)} style={{ marginTop: 8 }} />
+      <Button label="+ Add habits" onPress={() => setBrowsing(true)} style={{ marginTop: 8 }} />
+
+      <HabitLibrary
+        visible={browsing}
+        onClose={() => setBrowsing(false)}
+        onCustom={() => {
+          // Close the library first; iOS can't present a second sheet on top of it.
+          setBrowsing(false);
+          setTimeout(() => setAdding(true), 450);
+        }}
+      />
 
       <PromptModal
         visible={adding}
