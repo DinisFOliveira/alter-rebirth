@@ -7,6 +7,7 @@ import { fmt, fmtKg, fmtRate } from './planUi';
 import { coreIdsOn, isPerfectDay } from './program';
 import { colors } from './theme';
 import { isRestDay } from './wellbeing';
+import { useNow } from './now';
 
 const DAYS = 42;
 const sign = (n) => `${n > 0 ? "+" : ""}${n.toFixed(2)}`;
@@ -16,8 +17,9 @@ const PAD = { l: 34, r: 8, t: 10, b: 20 };
 /** Weigh-ins (dots) and the 7-day average (line) over the last six weeks. */
 export function WeightChart({ state }) {
   const [width, setWidth] = useState(0);
-  const today = dayKey();
-  const from = dayKey(addDays(new Date(), -(DAYS - 1)));
+  const now = useNow();
+  const today = dayKey(now);
+  const from = dayKey(addDays(now, -(DAYS - 1)));
   const days = Array.from({ length: DAYS }, (_, i) => dayKey(addDays(parseDay(from), i)));
   const weights = days.map((d) => state.body.weights[d] ?? null);
   const avg = days.map((d) => {
@@ -158,7 +160,7 @@ const CELL = {
 
 /** The last six weeks, Monday first: was every core habit done? */
 export function PerfectCalendar({ state }) {
-  const today = dayKey();
+  const today = dayKey(useNow());
   const t = parseDay(today);
   const monday = addDays(t, -((t.getDay() + 6) % 7) - 7 * (CAL_WEEKS - 1));
   const weeks = Array.from({ length: CAL_WEEKS }, (_, w) =>
@@ -218,7 +220,8 @@ export function PerfectCalendar({ state }) {
 
 /** Food over the last 7 finished days, against each day's target. */
 export function FoodWeek({ state }) {
-  const rows = Array.from({ length: 7 }, (_, i) => dayKey(addDays(new Date(), i - 7)));
+  const now = useNow();
+  const rows = Array.from({ length: 7 }, (_, i) => dayKey(addDays(now, i - 7)));
   const logged = rows.filter((d) => state.body.food[d]?.kcal > 0);
   if (!logged.length) {
     return <Text style={styles.muted}>Log what you eat on the Today card (you can go back a week). This fills in after one day.</Text>;

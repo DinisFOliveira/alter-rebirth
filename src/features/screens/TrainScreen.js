@@ -4,6 +4,7 @@ import * as Haptics from 'expo-haptics';
 import { Button, Card, IconButton, ProgressBar, PromptModal, Title, showActions } from '../components';
 import { shortDate } from '../plan';
 import { parseNumber, fmt } from '../planUi';
+import { useNow } from '../now';
 import { dayKey, useStore } from '../store';
 import { colors, MIN_TAP, textOn } from '../theme';
 import {
@@ -172,7 +173,7 @@ function ExerciseBlock({ ex, day, training, finished, onAddSet, onRemoveSet, onR
 export default function TrainScreen() {
   const store = useStore();
   const { state } = store;
-  const today = dayKey();
+  const today = dayKey(useNow());
   const training = state.training;
   const session = training.sessions[today];
   const week = weekVolume(training, today);

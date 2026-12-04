@@ -1,11 +1,12 @@
 import React, { useEffect, useState } from 'react';
-import { AppState, Pressable, StyleSheet, Text, View } from 'react-native';
+import { Pressable, StyleSheet, Text, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { Button } from './components';
 import { addDays, dayKey } from './dates';
 import { inRange, nowHHMM } from './clock';
 import { LATE_FROM, LATE_TO, inNight } from './sleep';
 import SupportSheet from './SupportSheet';
+import { useNow } from './now';
 import { useStore } from './store';
 import { colors } from './theme';
 
@@ -14,23 +15,6 @@ const SNOOZE_MIN = 10;
 
 /** The day you'll wake up on: today after midnight, tomorrow before it. */
 const wakeDayOf = (d) => (d.getHours() < 12 ? dayKey(d) : dayKey(addDays(d, 1)));
-
-/** A clock that ticks every minute and when the app comes back to the front. */
-function useNow() {
-  const [now, setNow] = useState(() => new Date());
-  useEffect(() => {
-    const tick = () => setNow(new Date());
-    const id = setInterval(tick, MINUTE);
-    const sub = AppState.addEventListener('change', (s) => {
-      if (s === 'active') tick();
-    });
-    return () => {
-      clearInterval(id);
-      sub.remove();
-    };
-  }, []);
-  return now;
-}
 
 /**
  * After the wind-down time, the app turns into a calm "time to sleep" screen.

@@ -5,6 +5,7 @@ import { Button, Card, ProgressBar, Title } from '../components';
 import { colors, MIN_TAP, textOn } from '../theme';
 import { dayKey, useStore } from '../store';
 import { programStatus } from '../program';
+import { useNow } from '../now';
 import { sleepBucket, sleepMinutes } from '../sleep';
 import SupportSheet from '../SupportSheet';
 import { LOW_MOOD } from '../wellbeing';
@@ -128,7 +129,8 @@ function Fact({ value, label, color = colors.text }) {
 
 export default function ReviewScreen() {
   const { state, saveJournal } = useStore();
-  const today = dayKey();
+  const now = useNow();
+  const today = dayKey(now);
   const saved = state.journal[today];
   const [draft, setDraft] = useState(() => ({ ...EMPTY, ...(saved?.reviewed ? saved : { mood: saved?.mood ?? 0 }) }));
   const [justSaved, setJustSaved] = useState(false);
@@ -136,13 +138,6 @@ export default function ReviewScreen() {
   // The sleep you logged this morning fills in the sleep question.
   const loggedSleep = sleepBucket(sleepMinutes(state.sleep?.[today]));
   const sleepValue = draft.sleep === undefined ? loggedSleep : draft.sleep;
-  const [now, setNow] = useState(() => new Date());
-
-  // Keep the "time left today" fresh.
-  useEffect(() => {
-    const t = setInterval(() => setNow(new Date()), 60 * 1000);
-    return () => clearInterval(t);
-  }, []);
 
   useEffect(() => {
     if (!justSaved) return undefined;
@@ -157,7 +152,7 @@ export default function ReviewScreen() {
   const doneIds = state.completions[today] || [];
   const habitsDone = state.habits.filter((h) => doneIds.includes(h.id));
   const xpToday = habitsDone.reduce((n, h) => n + (h.xp || 0), 0) + (done ? REVIEW_XP : 0);
-  const run = programStatus(state);
+  const run = programStatus(state, today);
   const time = dayProgress(now);
   const hour = now.getHours();
   const timeHint =

@@ -6,6 +6,7 @@ import { addDays, daysBetween } from './dates';
 import PlanSheet from './PlanSheet';
 import { PHASE_INFO, cutRecommendation, dayTargets, nextInbody, shortDate } from './plan';
 import { NumberField, fmt, fmtRate } from './planUi';
+import { useNow } from './now';
 import { dayKey, useStore } from './store';
 import { colors, MIN_TAP } from './theme';
 
@@ -15,8 +16,9 @@ export default function PlanCard() {
   const [open, setOpen] = useState(false);
   // Days back from today (0 = today): forgot to log yesterday? Fix it here, up to a week back.
   const [back, setBack] = useState(0);
-  const today = dayKey();
-  const day = back ? dayKey(addDays(new Date(), -back)) : today;
+  const now = useNow();
+  const today = dayKey(now);
+  const day = back ? dayKey(addDays(now, -back)) : today;
   const dayLabel = back === 0 ? 'Today' : back === 1 ? 'Yesterday' : shortDate(day);
   const t = dayTargets(state, day);
   const food = state.body.food[day] || {};

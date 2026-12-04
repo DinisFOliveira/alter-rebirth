@@ -6,6 +6,8 @@ import { SafeAreaView, useSafeAreaInsets } from 'react-native-safe-area-context'
 
 import { stageIndexFor } from '../features/alter';
 import EvolutionModal from '../features/EvolutionModal';
+import { dayKey } from '../features/dates';
+import { useNow } from '../features/now';
 import NightMode from '../features/NightMode';
 import { syncReminders } from '../features/reminders';
 import { reminderKey } from '../features/remindersConfig';
@@ -70,7 +72,9 @@ export default function Home() {
     if (state && stage < seen) markStageSeen(stage);
   }, [state, stage, seen, markStageSeen]);
   // Reminders are rescheduled on launch and whenever they should change (settings, today's progress).
-  const remindKey = state ? reminderKey(state) : null;
+  // The day is part of the key, so reminders are rescheduled after midnight too.
+  const today = dayKey(useNow());
+  const remindKey = state ? reminderKey(state, today) : null;
   useEffect(() => {
     if (remindKey && state) syncReminders(state);
     // eslint-disable-next-line react-hooks/exhaustive-deps

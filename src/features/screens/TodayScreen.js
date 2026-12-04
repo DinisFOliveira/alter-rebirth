@@ -10,6 +10,7 @@ import { addDays, dayKey, habitStreak, useStore } from '../store';
 import { STATS, STAT_KEYS } from '../alter';
 import PlanCard from '../PlanCard';
 import { programStatus } from '../program';
+import { useNow } from '../now';
 import SleepCard from '../SleepCard';
 import SupportSheet from '../SupportSheet';
 import { BAD_DAY_EVERY, LOW_MOOD_DAYS, badDayAvailable, lowMoodDays, minimumIds } from '../wellbeing';
@@ -36,8 +37,8 @@ ${text}`)) onOk?.();
   Alert.alert(title, text, onOk ? [{ text: 'Cancel', style: 'cancel' }, { text: okLabel, onPress: onOk }] : undefined);
 }
 
-function greeting() {
-  const h = new Date().getHours();
+function greeting(h) {
+  if (h < 5) return 'Good night';
   if (h < 12) return 'Good morning';
   if (h < 18) return 'Good afternoon';
   return 'Good evening';
@@ -53,16 +54,17 @@ export default function TodayScreen() {
     ? { text: editing.name, emoji: editing.emoji, choice: editing.stat || 'discipline' }
     : undefined;
 
-  const today = dayKey();
+  const now = useNow();
+  const today = dayKey(now);
   const doneToday = state.completions[today] || [];
   const doneCount = state.habits.filter((h) => doneToday.includes(h.id)).length;
   const total = state.habits.length;
-  const prog = progression(state);
+  const prog = progression(state, today);
   const lv = prog;
-  const run = programStatus(state);
+  const run = programStatus(state, today);
   const coreSet = new Set(run.coreIds);
   // The habit picked in last night's Review as today's focus.
-  const focusId = state.journal[dayKey(addDays(new Date(), -1))]?.focusHabit;
+  const focusId = state.journal[dayKey(addDays(now, -1))]?.focusHabit;
   const focusHabit = state.habits.find((h) => h.id === focusId);
 
   const onToggle = (id) => {
@@ -125,14 +127,14 @@ export default function TodayScreen() {
       () => setBadDay(today, true)
     );
   };
-  const hour = new Date().getHours();
+  const hour = now.getHours();
   const hoursLeft = 24 - hour;
 
-  const dateLabel = new Date().toLocaleDateString(undefined, { weekday: 'long', month: 'long', day: 'numeric' });
+  const dateLabel = now.toLocaleDateString(undefined, { weekday: 'long', month: 'long', day: 'numeric' });
 
   return (
     <ScrollView contentContainerStyle={styles.container}>
-      <Title sub={dateLabel}>{greeting()}</Title>
+      <Title sub={dateLabel}>{greeting(hour)}</Title>
 
       {hour >= 17 && missingCore.length ? (
         <View style={[styles.warning, hoursLeft <= 3 && styles.warningHot]} accessibilityRole="alert">
@@ -228,7 +230,7 @@ export default function TodayScreen() {
       ) : null}
       {habits.map((h) => {
         const done = doneToday.includes(h.id);
-        const streak = habitStreak(state, h.id);
+        const streak = habitStreak(state, h.id, now);
         const core = coreSet.has(h.id);
         const statLabel = STATS[h.stat || 'discipline'].label;
         const a11yLabel = [

@@ -135,9 +135,9 @@ export function computeXp(state) {
 export { levelInfo };
 
 /** Consecutive days the habit was done, ending today (or yesterday if today isn't done yet). */
-export function habitStreak(state, habitId) {
+export function habitStreak(state, habitId, now = new Date()) {
   const done = (k) => (state.completions[k] || []).includes(habitId);
-  let d = new Date();
+  let d = new Date(now);
   if (!done(dayKey(d))) d = addDays(d, -1);
   let n = 0;
   while (done(dayKey(d))) {

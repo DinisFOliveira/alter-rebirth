@@ -4,6 +4,7 @@ import { Button, Card } from './components';
 import { fmtDuration, minutesBetween, shiftTime } from './clock';
 import { dayKey } from './dates';
 import { guessSleep, lateNight, nightStart, sleepMinutes, sleepVerdict } from './sleep';
+import { useNow } from './now';
 import { useStore } from './store';
 import { colors, MIN_TAP } from './theme';
 
@@ -35,13 +36,14 @@ function TimeStepper({ label, value, onChange }) {
  */
 export default function SleepCard({ onMinimumDay }) {
   const { state, logSleep } = useStore();
-  const today = dayKey();
+  const now = useNow();
+  const today = dayKey(now);
   const saved = state.sleep?.[today];
   const [edit, setEdit] = useState(null); // { bed, wake } once you touch the steppers
   const [changing, setChanging] = useState(false);
   const [hidden, setHidden] = useState(false);
 
-  const hour = new Date().getHours();
+  const hour = now.getHours();
   if (hidden || hour < 4 || hour >= 14) return null;
 
   const late = lateNight(state, today);
@@ -92,7 +94,7 @@ export default function SleepCard({ onMinimumDay }) {
     );
   }
 
-  const values = edit || guessSleep(state, today);
+  const values = edit || guessSleep(state, today, now);
   const mins = minutesBetween(values.bed, values.wake);
   const set = (key) => (v) => setEdit({ ...values, [key]: v });
   const save = () => {
