@@ -50,7 +50,7 @@ export default function FoodQuick({ day, isToday, targets }) {
   };
   const copy = () => {
     setUndo({ day, before: { kcal: null, protein: null }, doneBefore, label: isToday ? 'Copied yesterday' : 'Copied the day before' });
-    logFood(day, { kcal: prevFood.kcal, protein: prevFood.protein });
+    if (prevFood) logFood(day, { kcal: prevFood.kcal ?? null, protein: prevFood.protein ?? null });
   };
 
   return (
