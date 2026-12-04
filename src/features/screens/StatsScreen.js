@@ -3,7 +3,7 @@ import { Alert, ScrollView, StyleSheet, Text, View } from 'react-native';
 import { Button, Card, ProgressBar, Title } from '../components';
 import { colors } from '../theme';
 import { activeStreak, addDays, computeXp, dayKey, habitStreak, levelInfo, useStore } from '../store';
-import { MOODS } from './JournalScreen';
+import { MOODS, isReviewed } from '../review';
 
 function Stat({ value, label, color = colors.text }) {
   return (
@@ -19,7 +19,7 @@ export default function StatsScreen() {
   const xp = computeXp(state);
   const lv = levelInfo(xp);
   const totalDone = Object.values(state.completions).reduce((n, ids) => n + ids.length, 0);
-  const journalCount = Object.values(state.journal).filter((e) => e.text?.trim()).length;
+  const journalCount = Object.values(state.journal).filter(isReviewed).length;
 
   const week = Array.from({ length: 7 }, (_, i) => {
     const d = addDays(new Date(), i - 6);
@@ -34,7 +34,7 @@ export default function StatsScreen() {
   const maxCount = Math.max(1, state.habits.length, ...week.map((w) => w.count));
 
   const confirmReset = () =>
-    Alert.alert('Erase everything?', 'All habits, timers, journal entries and XP will be deleted. This cannot be undone.', [
+    Alert.alert('Erase everything?', 'All habits, timers, reviews and XP will be deleted. This cannot be undone.', [
       { text: 'Cancel', style: 'cancel' },
       { text: 'Erase', style: 'destructive', onPress: resetAll },
     ]);
@@ -58,7 +58,7 @@ export default function StatsScreen() {
       <View style={styles.statRow}>
         <Stat value={`🔥 ${activeStreak(state)}`} label="day streak" color={colors.fire} />
         <Stat value={totalDone} label="habits done" color={colors.accent2} />
-        <Stat value={journalCount} label="journal entries" color={colors.accentText} />
+        <Stat value={journalCount} label="day reviews" color={colors.accentText} />
       </View>
 
       <Card>

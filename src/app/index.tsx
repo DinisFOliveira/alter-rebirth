@@ -7,7 +7,7 @@ import { SafeAreaView, useSafeAreaInsets } from 'react-native-safe-area-context'
 import { stageIndexFor } from '../features/alter';
 import EvolutionModal from '../features/EvolutionModal';
 import AlterScreen from '../features/screens/AlterScreen';
-import JournalScreen from '../features/screens/JournalScreen';
+import ReviewScreen from '../features/screens/ReviewScreen';
 import OnboardingScreen from '../features/screens/OnboardingScreen';
 import QuitScreen from '../features/screens/QuitScreen';
 import StatsScreen from '../features/screens/StatsScreen';
@@ -19,7 +19,7 @@ const TABS = [
   { key: 'alter', label: 'Alter', icon: 'sparkles', Screen: AlterScreen },
   { key: 'today', label: 'Today', icon: 'checkmark-done', Screen: TodayScreen },
   { key: 'quit', label: 'Quit', icon: 'hourglass', Screen: QuitScreen },
-  { key: 'journal', label: 'Journal', icon: 'book', Screen: JournalScreen },
+  { key: 'review', label: 'Review', icon: 'moon', Screen: ReviewScreen },
   { key: 'stats', label: 'Progress', icon: 'stats-chart', Screen: StatsScreen },
 ] as const;
 

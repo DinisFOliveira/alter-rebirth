@@ -2,11 +2,11 @@ import React, { createContext, useContext, useEffect, useState } from 'react';
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import { addDays, dayKey } from './dates';
 import { coreHabitIds, programStatus } from './program';
+import { REVIEW_XP, isReviewed } from './review';
 
 export { addDays, dayKey };
 
 const STORAGE_KEY = 'alter-rebirth-state-v2';
-export const JOURNAL_XP = 15;
 const DEFAULT_HABIT_XP = 10;
 
 const uid = () => Date.now().toString(36) + Math.random().toString(36).slice(2, 7);
@@ -23,7 +23,7 @@ function makeDefaultState() {
     ],
     completions: {}, // { 'YYYY-MM-DD': [habitId, ...] }
     quits: [], // [{ id, name, startedAt, bestMs, resets }]
-    journal: {}, // { 'YYYY-MM-DD': { mood: 1-5, text } }
+    journal: {}, // daily reviews: { 'YYYY-MM-DD': entry } (see review.js)
     alterName: 'Your Alter',
     seenStage: 0, // highest evolution stage the user has already been shown
     onboarded: false,
@@ -54,7 +54,7 @@ export function computeXp(state) {
     for (const id of ids) xp += xpById[id] ?? DEFAULT_HABIT_XP;
   }
   for (const entry of Object.values(state.journal)) {
-    if (entry.text && entry.text.trim()) xp += JOURNAL_XP;
+    if (isReviewed(entry)) xp += REVIEW_XP;
   }
   const run = programStatus(state);
   if (run) xp += run.bonusXp - run.penaltyXp;

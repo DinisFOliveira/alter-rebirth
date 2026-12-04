@@ -67,7 +67,7 @@ export default function AlterScreen() {
       <Card>
         <Text style={[styles.cardTitle, { marginBottom: 4 }]}>Attributes</Text>
         <Text style={[styles.muted, { marginBottom: 12, fontSize: 13 }]}>
-          Every habit trains one attribute. Journaling builds Spirit; every day free from a vice builds Discipline.
+          Every habit trains one attribute. Daily reviews build Spirit; every day free from a vice builds Discipline.
         </Text>
         {STAT_KEYS.map((k) => (
           <View key={k} style={{ marginBottom: 12 }}>

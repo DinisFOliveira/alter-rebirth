@@ -1,3 +1,5 @@
+import { isReviewed } from './review';
+
 // Alter ego: evolution stages (by level) and the four stats habits feed.
 
 export const STAGES = [
@@ -58,7 +60,7 @@ const DAY = 24 * 60 * 60 * 1000;
 
 /**
  * Stat points: +1 per habit completion (to that habit's stat),
- * +1 Spirit per journal entry, +1 Discipline per full day free on a quit tracker.
+ * +1 Spirit per daily review, +1 Discipline per full day free on a quit tracker.
  */
 export function computeStats(state, now = Date.now()) {
   const statById = Object.fromEntries(state.habits.map((h) => [h.id, h.stat || 'discipline']));
@@ -70,7 +72,7 @@ export function computeStats(state, now = Date.now()) {
     }
   }
   for (const entry of Object.values(state.journal)) {
-    if (entry.text && entry.text.trim()) points.spirit += 1;
+    if (isReviewed(entry)) points.spirit += 1;
   }
   for (const q of state.quits) {
     points.discipline += Math.floor((now - q.startedAt) / DAY);

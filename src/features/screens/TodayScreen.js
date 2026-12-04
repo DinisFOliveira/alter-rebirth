@@ -4,7 +4,7 @@ import * as Haptics from 'expo-haptics';
 import { Ionicons } from '@expo/vector-icons';
 import { Button, Card, IconButton, ProgressBar, PromptModal, Title, showActions } from '../components';
 import { colors } from '../theme';
-import { computeXp, dayKey, habitStreak, levelInfo, useStore } from '../store';
+import { addDays, computeXp, dayKey, habitStreak, levelInfo, useStore } from '../store';
 import { STATS, STAT_KEYS } from '../alter';
 import { PROGRAM_DAYS, programStatus } from '../program';
 
@@ -39,6 +39,9 @@ export default function TodayScreen() {
   const run = programStatus(state);
   const activeRun = run && !run.failed && !run.completed ? run : null;
   const coreSet = new Set(activeRun ? activeRun.coreIds : []);
+  // The habit picked in last night's Review as today's focus.
+  const focusId = state.journal[dayKey(addDays(new Date(), -1))]?.focusHabit;
+  const focusHabit = state.habits.find((h) => h.id === focusId);
 
   const onToggle = (id) => {
     Haptics.impactAsync(
@@ -113,6 +116,11 @@ export default function TodayScreen() {
       </Card>
 
       <Text style={styles.section}>Habits</Text>
+      {focusHabit ? (
+        <Text style={styles.focusNote}>
+          🎯 Last night you chose to focus on <Text style={{ color: colors.text, fontWeight: '700' }}>{focusHabit.name}</Text>
+        </Text>
+      ) : null}
       {state.habits.map((h) => {
         const done = doneToday.includes(h.id);
         const streak = habitStreak(state, h.id);
@@ -121,13 +129,14 @@ export default function TodayScreen() {
         const a11yLabel = [
           h.name,
           core ? 'core habit' : null,
+          h.id === focusId ? "today's focus" : null,
           streak > 0 ? `${streak} day streak` : null,
           `plus ${h.xp} XP, ${statLabel}`,
         ]
           .filter(Boolean)
           .join(', ');
         return (
-          <View key={h.id} style={[styles.habit, done && styles.habitDone]}>
+          <View key={h.id} style={[styles.habit, h.id === focusId && styles.habitFocus, done && styles.habitDone]}>
             <Pressable
               onPress={() => onToggle(h.id)}
               onLongPress={() => openMenu(h)}
@@ -220,6 +229,8 @@ const styles = StyleSheet.create({
   },
   habitMain: { flex: 1, flexDirection: 'row', alignItems: 'center', gap: 14, paddingVertical: 14 },
   habitDone: { borderColor: colors.accent2, backgroundColor: '#12241F' },
+  habitFocus: { borderColor: '#FFC845', borderWidth: 1.5 },
+  focusNote: { color: colors.muted, fontSize: 14, marginBottom: 10, lineHeight: 20 },
   habitEmoji: { fontSize: 26 },
   habitName: { color: colors.text, fontSize: 16, fontWeight: '600', flexShrink: 1 },
   nameRow: { flexDirection: 'row', alignItems: 'center', gap: 8 },
