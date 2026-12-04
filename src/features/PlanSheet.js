@@ -1,0 +1,330 @@
+import React, { useState } from 'react';
+import { Alert, Modal, Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
+import { Button, Card, IconButton } from './components';
+import { daysBetween, parseDay } from './dates';
+import { NumberField, fmt, fmtKg, fmtRate } from './planUi';
+import {
+  PHASE_INFO,
+  cutRecommendation,
+  dayTargets,
+  inbodyFor,
+  nextInbody,
+  shortDate,
+  trendStatus,
+  weekAverage,
+} from './plan';
+import { addDays, dayKey, useStore } from './store';
+import { colors, MIN_TAP } from './theme';
+
+function Row({ label, value, color = colors.text }) {
+  return (
+    <View style={styles.row} accessible accessibilityLabel={`${label}: ${value}`}>
+      <Text style={styles.rowLabel}>{label}</Text>
+      <Text style={[styles.rowValue, { color }]}>{value}</Text>
+    </View>
+  );
+}
+
+const TREND_TEXT = {
+  ok: ['On track', colors.accent2],
+  high: ['Too fast', colors.fire],
+  low: ['Too slow', colors.fire],
+  unknown: ['Not enough weigh-ins yet', colors.muted],
+};
+
+/** The whole year plan: targets, maintenance, weight trend, InBody and when to cut. */
+export default function PlanSheet({ visible, onClose }) {
+  return (
+    <Modal visible={visible} animationType="slide" presentationStyle="pageSheet" onRequestClose={onClose}>
+      {visible ? <PlanBody onClose={onClose} /> : null}
+    </Modal>
+  );
+}
+
+function PlanBody({ onClose }) {
+  const { state, addInbody, deleteInbody, startCut, undoCut } = useStore();
+  const today = dayKey();
+  const t = dayTargets(state, today);
+  const phase = t.phase;
+  const m = t.maintenance;
+  const trend = trendStatus(state, today);
+  const thisWeek = weekAverage(state.body, today);
+  const lastWeek = weekAverage(state.body, dayKey(addDays(new Date(), -7)));
+  const rec = cutRecommendation(state, today);
+  const measurements = inbodyFor(state, phase.cycle);
+  const ib = nextInbody(state, today);
+  const [fatPct, setFatPct] = useState(null);
+  const [ibWeight, setIbWeight] = useState(state.body.weights[today] ?? null);
+  const startedCut = state.plan.cutStarts?.[phase.cycle.key];
+
+  const recentWeights = Object.entries(state.body.weights)
+    .sort(([a], [b]) => (a < b ? 1 : -1))
+    .slice(0, 7);
+
+  const confirmStartCut = () =>
+    Alert.alert(
+      'Start the cut today?',
+      `Calories drop to maintenance − 360 and protein goes up to ${PHASE_INFO.cut.proteinPerKg} g/kg. Maintenance stays frozen for 14 days.`,
+      [
+        { text: 'Cancel', style: 'cancel' },
+        { text: 'Start the cut', onPress: () => startCut(today) },
+      ]
+    );
+
+  const confirmDelete = (day) =>
+    Alert.alert('Delete this InBody result?', shortDate(day), [
+      { text: 'Cancel', style: 'cancel' },
+      { text: 'Delete', style: 'destructive', onPress: () => deleteInbody(day) },
+    ]);
+
+  const saveInbody = () => {
+    if (fatPct == null || ibWeight == null) return;
+    addInbody({ day: today, fatPct, weight: ibWeight });
+    setFatPct(null);
+  };
+
+  let maintenanceText;
+  if (m.source === 'measured') {
+    maintenanceText = `Measured from the last 28 days: you ate ${fmt(m.avgKcal)} kcal a day on average and your weight moved ${fmtRate(m.rate)}.`;
+  } else if (m.source === 'frozen') {
+    maintenanceText = `Frozen until ${shortDate(m.frozenUntil)}. The first 14 days of a phase move water and glycogen, not fat.`;
+  } else {
+    maintenanceText =
+      'Starting estimate (basal ~1,570 kcal × 1.55). It is replaced by your measured maintenance after 4 weeks of logged food and weigh-ins.';
+  }
+
+  return (
+    <View style={styles.screen}>
+      <View style={styles.header}>
+        <View style={styles.headerSide} />
+        <Text style={styles.headerTitle} accessibilityRole="header">
+          Year plan
+        </Text>
+        <Pressable onPress={onClose} style={[styles.headerSide, styles.done]} accessibilityRole="button" hitSlop={8}>
+          <Text style={styles.doneText}>Done</Text>
+        </Pressable>
+      </View>
+
+      <ScrollView contentContainerStyle={styles.body} keyboardShouldPersistTaps="handled" automaticallyAdjustKeyboardInsets>
+        {/* Cycle */}
+        <Text style={styles.section}>CYCLE {phase.cycle.key}</Text>
+        <Card>
+          {['build', 'cut', 'maintain'].map((k) => {
+            const info = PHASE_INFO[k];
+            const on = k === phase.key;
+            const dates =
+              k === 'build'
+                ? `${shortDate(phase.cycle.start)} → ${startedCut ? shortDate(dayKey(addDays(parseDay(startedCut), -1))) : 'the cut'}`
+                : k === 'cut'
+                  ? `${startedCut ? shortDate(startedCut) : rec.enough ? `${shortDate(rec.from)}–${shortDate(rec.to)}` : `≈ ${shortDate(rec.best)}`} → 31 May`
+                  : '1 Jun → 31 Aug';
+            return (
+              <View key={k} style={[styles.phaseRow, on && { borderColor: info.color, backgroundColor: colors.cardAlt }]}>
+                <View style={[styles.dot, { backgroundColor: info.color }]} />
+                <View style={{ flex: 1 }}>
+                  <Text style={[styles.phaseName, { color: info.color }]}>
+                    {info.name}
+                    {on ? '  · now' : ''}
+                  </Text>
+                  <Text style={styles.phaseMeta}>
+                    {dates} · {info.adjust > 0 ? '+' : ''}
+                    {info.adjust || '±0'} kcal · {info.proteinPerKg} g/kg protein
+                  </Text>
+                </View>
+              </View>
+            );
+          })}
+        </Card>
+
+        {/* Targets */}
+        <Text style={styles.section}>TODAY</Text>
+        <Card>
+          <Row label="Calories" value={`${fmt(t.kcal)} kcal`} color={t.info.color} />
+          <Row label="Protein" value={`${t.protein} g  (${t.info.proteinPerKg} × ${fmtKg(t.weight)} kg)`} />
+          <Row label="Fat" value={`${t.fat} g  (≥ 25% of kcal)`} />
+          <Row label="Carbs" value={`${t.carbs} g  (the rest)`} />
+          <View style={styles.divider} />
+          <Row label="Maintenance" value={`${fmt(m.value)} kcal`} />
+          <Text style={styles.small}>{maintenanceText}</Text>
+          {t.changes.length ? (
+            <>
+              <View style={styles.divider} />
+              <Text style={styles.label}>Monday adjustments this phase</Text>
+              {t.changes.map((c) => (
+                <Text key={c.day} style={styles.small}>
+                  {shortDate(c.day)}: {c.step > 0 ? '+' : ''}
+                  {c.step} kcal (trend {fmtRate(c.rate)})
+                </Text>
+              ))}
+            </>
+          ) : (
+            <Text style={[styles.small, { marginTop: 8 }]}>
+              Calories only change on Mondays, by up to 150 kcal, when your 2-week trend is outside {fmtRate(t.info.range[0])} to{' '}
+              {fmtRate(t.info.range[1])}.
+            </Text>
+          )}
+        </Card>
+
+        {/* Weight */}
+        <Text style={styles.section}>WEIGHT</Text>
+        <Card>
+          <Row label="This week (avg)" value={thisWeek ? `${fmtKg(thisWeek.kg)} kg · ${thisWeek.count} weigh-in${thisWeek.count === 1 ? '' : 's'}` : '–'} />
+          <Row
+            label="Last week (avg)"
+            value={lastWeek ? `${fmtKg(lastWeek.kg)} kg${thisWeek ? `  (${fmtRate(thisWeek.kg - lastWeek.kg)})` : ''}` : '–'}
+          />
+          <Row label="2-week trend" value={trend.rate == null ? '–' : fmtRate(trend.rate)} color={TREND_TEXT[trend.status][1]} />
+          <Text style={[styles.small, { color: TREND_TEXT[trend.status][1] }]}>
+            {TREND_TEXT[trend.status][0]} · aim {fmtRate(trend.range[0])} to {fmtRate(trend.range[1])}
+          </Text>
+          {recentWeights.length ? (
+            <View style={styles.weights}>
+              {recentWeights.map(([k, kg]) => (
+                <View key={k} style={styles.weightChip}>
+                  <Text style={styles.weightDay}>{shortDate(k)}</Text>
+                  <Text style={styles.weightKg}>{fmtKg(kg)}</Text>
+                </View>
+              ))}
+            </View>
+          ) : (
+            <Text style={[styles.small, { marginTop: 8 }]}>Log your fasted weight every morning on the Today tab.</Text>
+          )}
+        </Card>
+
+        {/* InBody */}
+        <Text style={styles.section}>INBODY</Text>
+        <Card>
+          <Text style={styles.small}>
+            Every 2 weeks, same machine, same time, fasted.{' '}
+            {ib.last ? `Next one: ${ib.due <= today ? 'due now' : shortDate(ib.due)}.` : 'Add your first result.'}
+          </Text>
+          {measurements.map((x) => (
+            <View key={x.day} style={styles.ibRow}>
+              <Text style={styles.ibText}>
+                {shortDate(x.day)} · {fmtKg(x.weight)} kg · {x.fatPct}% · {fmtKg((x.weight * x.fatPct) / 100)} kg fat
+              </Text>
+              <IconButton icon="trash-outline" label={`Delete InBody result from ${shortDate(x.day)}`} onPress={() => confirmDelete(x.day)} />
+            </View>
+          ))}
+          <View style={[styles.fields, { marginTop: 10 }]}>
+            <NumberField label="Body fat" unit="%" value={fatPct} decimals={1} min={3} max={60} onCommit={setFatPct} />
+            <NumberField label="Weight" unit="kg" value={ibWeight} decimals={1} min={30} max={250} onCommit={setIbWeight} />
+          </View>
+          <Button
+            label="Save today's InBody"
+            disabled={fatPct == null || ibWeight == null}
+            onPress={saveInbody}
+            style={{ marginTop: 10 }}
+          />
+          <Text style={[styles.small, { marginTop: 8 }]}>
+            Started at {state.plan.startFatPct}% · target at the end of the cut ≈ {state.plan.targetFatPct}% (for information only).
+          </Text>
+        </Card>
+
+        {/* Cut */}
+        <Text style={styles.section}>WHEN TO CUT</Text>
+        <Card>
+          {phase.key === 'build' ? (
+            <>
+              {rec.enough ? (
+                <>
+                  <Row label="Start the cut" value={`${shortDate(rec.from)} – ${shortDate(rec.to)}`} color={PHASE_INFO.cut.color} />
+                  <Row label="Best guess" value={shortDate(rec.best)} />
+                  <Text style={styles.small}>
+                    {`You're gaining about ${fmtRate(rec.f)} of fat. The cut loses about 0.29 kg of fat a week, so starting then clears it by 31 May.`}
+                  </Text>
+                </>
+              ) : (
+                <>
+                  <Row label="Start the cut" value={`${shortDate(rec.best)} (calendar)`} color={PHASE_INFO.cut.color} />
+                  <Text style={styles.small}>
+                    Not enough InBody data yet: {rec.count}/4 results over {Math.floor(rec.spanDays / 7)}/6 weeks. Until then the
+                    plan uses the calendar date.
+                  </Text>
+                </>
+              )}
+              <Text style={[styles.small, { marginTop: 6 }]}>
+                {`Allowed: ${shortDate(rec.window.earliest)} – ${shortDate(rec.window.latest)}. If you haven't started by ${shortDate(rec.window.latest)}, the cut starts automatically.`}
+              </Text>
+              {today >= rec.window.earliest ? (
+                <Button
+                  label="Start the cut today"
+                  color={PHASE_INFO.cut.color}
+                  outline={today < rec.best}
+                  onPress={confirmStartCut}
+                  style={{ marginTop: 12 }}
+                />
+              ) : null}
+            </>
+          ) : phase.key === 'cut' ? (
+            <>
+              <Row label="Cut started" value={shortDate(phase.since)} color={PHASE_INFO.cut.color} />
+              <Row label="Ends" value="31 May" />
+              <Row label="Weeks left" value={String(Math.ceil(daysBetween(today, phase.cycle.end) / 7))} />
+              {startedCut && daysBetween(startedCut, today) < 7 ? (
+                <Pressable onPress={() => undoCut(today)} accessibilityRole="button" style={styles.undo}>
+                  <Text style={styles.undoText}>Started by mistake? Go back to building</Text>
+                </Pressable>
+              ) : null}
+            </>
+          ) : (
+            <Text style={styles.small}>The cut is done. Maintain until 31 August; the next build starts on 1 September.</Text>
+          )}
+        </Card>
+
+        <Text style={styles.section}>STARTING POINT</Text>
+        <Card>
+          <Text style={styles.small}>
+            {state.plan.age} years · {state.plan.heightCm} cm · {state.plan.startWeight} kg · {state.plan.startFatPct}% fat (InBody) · plan
+            started {shortDate(state.plan.firstStart)}
+          </Text>
+        </Card>
+      </ScrollView>
+    </View>
+  );
+}
+
+const styles = StyleSheet.create({
+  screen: { flex: 1, backgroundColor: colors.bg },
+  header: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    paddingHorizontal: 12,
+    paddingVertical: 6,
+    borderBottomWidth: StyleSheet.hairlineWidth,
+    borderBottomColor: colors.border,
+  },
+  headerSide: { width: 70, minHeight: MIN_TAP, justifyContent: 'center' },
+  headerTitle: { flex: 1, textAlign: 'center', color: colors.text, fontSize: 17, fontWeight: '700' },
+  done: { alignItems: 'flex-end' },
+  doneText: { color: colors.accentText, fontSize: 17, fontWeight: '700' },
+  body: { padding: 20, paddingBottom: 48 },
+  section: { color: colors.muted, fontSize: 13, fontWeight: '700', letterSpacing: 1.2, marginTop: 8, marginBottom: 8 },
+  phaseRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 12,
+    padding: 10,
+    borderRadius: 12,
+    borderWidth: 1,
+    borderColor: 'transparent',
+  },
+  dot: { width: 10, height: 10, borderRadius: 5 },
+  phaseName: { fontSize: 16, fontWeight: '800' },
+  phaseMeta: { color: colors.muted, fontSize: 12, marginTop: 2, lineHeight: 17 },
+  row: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'baseline', paddingVertical: 5, gap: 12 },
+  rowLabel: { color: colors.muted, fontSize: 14 },
+  rowValue: { fontSize: 15, fontWeight: '700', flexShrink: 1, textAlign: 'right' },
+  divider: { height: StyleSheet.hairlineWidth, backgroundColor: colors.border, marginVertical: 10 },
+  label: { color: colors.text, fontSize: 14, fontWeight: '700', marginBottom: 4 },
+  small: { color: colors.muted, fontSize: 13, lineHeight: 19 },
+  weights: { flexDirection: 'row', flexWrap: 'wrap', gap: 6, marginTop: 10 },
+  weightChip: { backgroundColor: colors.cardAlt, borderRadius: 10, paddingVertical: 6, paddingHorizontal: 10, alignItems: 'center' },
+  weightDay: { color: colors.muted, fontSize: 11 },
+  weightKg: { color: colors.text, fontSize: 15, fontWeight: '700' },
+  ibRow: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', marginTop: 6 },
+  ibText: { color: colors.text, fontSize: 14, flex: 1 },
+  fields: { flexDirection: 'row', gap: 8 },
+  undo: { minHeight: MIN_TAP, justifyContent: 'center', alignSelf: 'center', marginTop: 4 },
+  undoText: { color: colors.muted, fontSize: 13, textDecorationLine: 'underline' },
+});

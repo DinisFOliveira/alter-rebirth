@@ -1,0 +1,334 @@
+/**
+ * The yearly body plan: build, cut, maintain.
+ *
+ * Every cycle starts on 1 September (the first one on plan.firstStart), the cut always ends on
+ * 31 May and maintenance runs 1 June to 31 August. The cut start moves with the fat gained while
+ * building, measured with InBody. All the maths the plan describes lives here, so the screens
+ * only show results.
+ */
+import { addDays, dayKey, daysBetween, parseDay } from './dates';
+
+export const KCAL_PER_KG = 7700;
+/** Fat lost per week in the cut: 0.325 kg/week, about 90% of it fat. */
+export const CUT_FAT_PER_WEEK = 0.29;
+export const MAX_WEEKLY_CHANGE = 150;
+const FREEZE_DAYS = 14;
+
+export const PHASE_INFO = {
+  build: {
+    key: 'build',
+    name: 'Build',
+    color: '#5CA8FF',
+    adjust: 500,
+    proteinPerKg: 2.2,
+    range: [0.4, 0.5],
+    desc: 'Eat in a surplus and train hard to add muscle.',
+  },
+  cut: {
+    key: 'cut',
+    name: 'Cut',
+    color: '#FF7A59',
+    adjust: -360,
+    proteinPerKg: 2.3,
+    range: [-0.4, -0.25],
+    desc: 'Lose the fat from the build and keep your strength. Keep taking creatine.',
+  },
+  maintain: {
+    key: 'maintain',
+    name: 'Maintain',
+    color: '#2BD9A6',
+    adjust: 0,
+    proteinPerKg: 2.0,
+    range: [-0.1, 0.1],
+    desc: 'Hold your shape through the summer at maintenance calories.',
+  },
+};
+
+export const DEFAULT_PLAN = {
+  firstStart: '2026-12-01',
+  startWeight: 61,
+  startFatPct: 15,
+  heightCm: 170,
+  age: 22,
+  maintenance: 2400, // basal ~1570 kcal × 1.55, until measured
+  targetFatPct: 11, // for information only
+  cutStarts: {}, // { [cycleKey]: 'YYYY-MM-DD' } once the cut has been started
+};
+
+export const EMPTY_BODY = { weights: {}, food: {}, inbody: [] };
+
+// ---------- Small helpers ----------
+
+const ymd = (y, m, d) => dayKey(new Date(y, m - 1, d));
+const shift = (key, n) => dayKey(addDays(parseDay(key), n));
+const minKey = (a, b) => (a < b ? a : b);
+const maxKey = (a, b) => (a > b ? a : b);
+const round10 = (n) => Math.round(n / 10) * 10;
+
+/** Least-squares slope of points [{ x, y }], or null. */
+function slope(points) {
+  if (points.length < 2) return null;
+  const mx = points.reduce((s, p) => s + p.x, 0) / points.length;
+  const my = points.reduce((s, p) => s + p.y, 0) / points.length;
+  let num = 0;
+  let den = 0;
+  for (const p of points) {
+    num += (p.x - mx) * (p.y - my);
+    den += (p.x - mx) ** 2;
+  }
+  return den ? num / den : null;
+}
+
+function quantile(sorted, q) {
+  const i = (sorted.length - 1) * q;
+  const lo = Math.floor(i);
+  const hi = Math.ceil(i);
+  return sorted[lo] + (sorted[hi] - sorted[lo]) * (i - lo);
+}
+
+/** The Monday closest to a day (Thursday rounds back, Friday forward). */
+export function nearestMonday(key) {
+  const dow = parseDay(key).getDay(); // 0 = Sunday
+  let offset = (1 - dow + 7) % 7;
+  if (offset > 3) offset -= 7;
+  return shift(key, offset);
+}
+
+export const isMonday = (key) => parseDay(key).getDay() === 1;
+
+/** Short date like "29 Mar". */
+export function shortDate(key) {
+  return parseDay(key).toLocaleDateString('en-GB', { day: 'numeric', month: 'short' });
+}
+
+// ---------- Cycle and phase ----------
+
+/** The cycle a day belongs to: start (I), end (E = 1 June, the day after the cut), next start. */
+export function cycleFor(plan, day = dayKey()) {
+  const first = plan.firstStart;
+  let start = first;
+  let nextYear = parseDay(first).getMonth() >= 8 ? parseDay(first).getFullYear() + 1 : parseDay(first).getFullYear();
+  let next = ymd(nextYear, 9, 1);
+  while (day >= next) {
+    start = next;
+    nextYear += 1;
+    next = ymd(nextYear, 9, 1);
+  }
+  const s = parseDay(start);
+  const endYear = s.getMonth() >= 5 ? s.getFullYear() + 1 : s.getFullYear();
+  return {
+    key: `${s.getFullYear()}/${String(endYear).slice(2)}`,
+    start,
+    end: ymd(endYear, 6, 1),
+    next,
+    calendarCut: ymd(endYear, 3, 1),
+  };
+}
+
+/** Allowed cut start dates: 8 weeks either side of 1 March, and at least 4 weeks of cut. */
+export function cutWindow(cycle) {
+  return {
+    earliest: shift(cycle.calendarCut, -56),
+    latest: minKey(shift(cycle.calendarCut, 56), shift(cycle.end, -28)),
+  };
+}
+
+/** Which phase a day is in, and since when. */
+export function phaseFor(plan, day = dayKey()) {
+  const cycle = cycleFor(plan, day);
+  if (day >= cycle.end) return { key: 'maintain', cycle, since: cycle.end, until: shift(cycle.next, -1) };
+  const started = plan.cutStarts?.[cycle.key];
+  const { latest } = cutWindow(cycle);
+  // The cut starts when you start it, and on the latest allowed date at the latest.
+  const cutStart = started ? minKey(started, latest) : latest;
+  if (day >= cutStart) {
+    return { key: 'cut', cycle, since: cutStart, until: shift(cycle.end, -1), autoStarted: !started };
+  }
+  return { key: 'build', cycle, since: maxKey(cycle.start, plan.firstStart), until: null };
+}
+
+// ---------- Weight and food ----------
+
+/** Weigh-ins in [from, to) as points with x in days from `from`. */
+function weightPoints(body, from, to) {
+  return Object.entries(body.weights)
+    .filter(([k]) => k >= from && k < to)
+    .map(([k, kg]) => ({ x: daysBetween(from, k), y: kg }));
+}
+
+/** Weight trend in kg/week over [from, to), or null without enough weigh-ins. */
+export function weightRate(body, from, to, minPoints = 6) {
+  const pts = weightPoints(body, from, to);
+  const days = daysBetween(from, to);
+  // Needs weigh-ins in both halves of the window, so one odd day can't decide it.
+  const half = days / 2;
+  if (pts.length < minPoints || !pts.some((p) => p.x < half) || !pts.some((p) => p.x >= half)) return null;
+  const s = slope(pts);
+  return s == null ? null : s * 7;
+}
+
+/** Average weight over the 7 days ending on `day`. */
+export function weekAverage(body, day) {
+  const from = shift(day, -6);
+  const vals = Object.entries(body.weights)
+    .filter(([k]) => k >= from && k <= day)
+    .map(([, kg]) => kg);
+  return vals.length ? { kg: vals.reduce((a, b) => a + b, 0) / vals.length, count: vals.length } : null;
+}
+
+/** The weigh-in closest to a day (within a week), else the plan's start weight. */
+export function weightNear(state, day) {
+  let best = null;
+  for (const [k, kg] of Object.entries(state.body.weights)) {
+    const d = Math.abs(daysBetween(k, day));
+    if (d <= 7 && (!best || d < best.d)) best = { d, kg };
+  }
+  return best ? best.kg : state.plan.startWeight;
+}
+
+/**
+ * Maintenance measured from the 28 days before `day`: average eaten minus the weight trend.
+ * Needs at least 21 days of food and 14 weigh-ins; otherwise null.
+ */
+export function measuredMaintenance(state, day) {
+  const from = shift(day, -28);
+  const kcals = Object.entries(state.body.food)
+    .filter(([k, f]) => k >= from && k < day && f.kcal > 0)
+    .map(([, f]) => f.kcal);
+  const rate = weightRate(state.body, from, day, 14);
+  if (kcals.length < 21 || rate == null) return null;
+  const avgKcal = kcals.reduce((a, b) => a + b, 0) / kcals.length;
+  return { value: round10(avgKcal - (rate * KCAL_PER_KG) / 7), avgKcal: Math.round(avgKcal), rate, foodDays: kcals.length };
+}
+
+/** Maintenance to use on a day: measured when possible, frozen for the first 14 days of a phase. */
+export function maintenanceOn(state, day) {
+  const phase = phaseFor(state.plan, day);
+  const frozenUntil = shift(phase.since, FREEZE_DAYS);
+  const frozen = day < frozenUntil;
+  const measured = measuredMaintenance(state, frozen ? phase.since : day);
+  if (measured) return { ...measured, source: frozen ? 'frozen' : 'measured', frozenUntil };
+  return { value: state.plan.maintenance, source: 'estimate', frozenUntil, frozen };
+}
+
+/** Protein, fat and carbs in grams for a calorie target. */
+export function macrosFor(kcal, proteinPerKg, weight) {
+  const protein = Math.round(proteinPerKg * weight);
+  const fat = Math.round(Math.max((kcal * 0.25) / 9, 0.8 * weight));
+  const carbs = Math.max(0, Math.round((kcal - protein * 4 - fat * 9) / 4));
+  return { protein, fat, carbs };
+}
+
+/**
+ * Today's targets. Calories start at maintenance + the phase adjustment and only change on
+ * Mondays, by at most 150 kcal, when the 2-week weight trend is outside the phase's range.
+ */
+export function dayTargets(state, day = dayKey()) {
+  const phase = phaseFor(state.plan, day);
+  const info = PHASE_INFO[phase.key];
+  const start = maintenanceOn(state, phase.since);
+  let kcal = round10(start.value + info.adjust);
+  const changes = [];
+
+  // Mondays at least 14 days into the phase, so the 2-week trend is all inside it.
+  let m = nearestMonday(shift(phase.since, FREEZE_DAYS));
+  if (m < shift(phase.since, FREEZE_DAYS)) m = shift(m, 7);
+  for (; m <= day; m = shift(m, 7)) {
+    const check = mondayCheck(state, m, kcal, info);
+    if (check.step) {
+      kcal += check.step;
+      changes.push({ day: m, step: check.step, rate: check.rate });
+    }
+  }
+
+  const weight = weightNear(state, phase.since);
+  return {
+    phase,
+    info,
+    kcal,
+    ...macrosFor(kcal, info.proteinPerKg, weight),
+    weight,
+    maintenance: maintenanceOn(state, day),
+    changes,
+  };
+}
+
+/** What the Monday check-in on `monday` decides, given the calorie target before it. */
+function mondayCheck(state, monday, kcal, info) {
+  const rate = weightRate(state.body, shift(monday, -14), monday);
+  if (rate == null) return { step: 0, rate: null };
+  const [lo, hi] = info.range;
+  const dir = rate > hi ? -1 : rate < lo ? 1 : 0;
+  if (!dir) return { step: 0, rate };
+  const desired = round10(maintenanceOn(state, monday).value + info.adjust);
+  const diff = desired - kcal;
+  const step = Math.sign(diff) === dir ? dir * Math.min(MAX_WEEKLY_CHANGE, Math.abs(diff)) : dir * MAX_WEEKLY_CHANGE;
+  return { step, rate };
+}
+
+/** The 2-week trend right now, compared with the phase's range. */
+export function trendStatus(state, day = dayKey()) {
+  const info = PHASE_INFO[phaseFor(state.plan, day).key];
+  const rate = weightRate(state.body, shift(day, -13), shift(day, 1));
+  if (rate == null) return { rate: null, status: 'unknown', range: info.range };
+  const [lo, hi] = info.range;
+  return { rate, status: rate > hi ? 'high' : rate < lo ? 'low' : 'ok', range: info.range };
+}
+
+// ---------- InBody and the cut start ----------
+
+export function inbodyFor(state, cycle) {
+  return (state.body.inbody || [])
+    .filter((m) => m.day >= cycle.start && m.day < cycle.end)
+    .sort((a, b) => (a.day < b.day ? -1 : 1));
+}
+
+export function nextInbody(state, day = dayKey()) {
+  const all = [...(state.body.inbody || [])].sort((a, b) => (a.day < b.day ? -1 : 1));
+  if (!all.length) return { due: day, last: null };
+  const last = all[all.length - 1];
+  return { due: shift(last.day, 14), last };
+}
+
+/**
+ * When to start the cut so that all the fat gained in the build is gone by 31 May:
+ * f·(S − I) = l·(E − S)  →  S = (E·l + f·I) / (l + f).
+ * f is the fat trend from InBody (median of pairwise slopes, so one bad reading counts little);
+ * the range uses its spread. Needs 4 readings over 6 weeks, otherwise it's 1 March.
+ */
+export function cutRecommendation(state, day = dayKey()) {
+  const cycle = cycleFor(state.plan, day);
+  const win = cutWindow(cycle);
+  const tomorrow = shift(day, 1);
+  const meas = inbodyFor(state, cycle);
+  const spanDays = meas.length > 1 ? daysBetween(meas[0].day, meas[meas.length - 1].day) : 0;
+
+  const settle = (key) => {
+    let d = nearestMonday(key);
+    if (Math.abs(daysBetween(cycle.calendarCut, d)) < 7) d = cycle.calendarCut;
+    d = maxKey(win.earliest, minKey(win.latest, d));
+    return maxKey(d, tomorrow);
+  };
+  const total = daysBetween(cycle.start, cycle.end);
+  const dateFor = (f) => {
+    const sDays = f > 0 ? (total * CUT_FAT_PER_WEEK) / (CUT_FAT_PER_WEEK + f) : total;
+    return settle(shift(cycle.start, Math.round(sDays)));
+  };
+
+  const base = { cycle, window: win, count: meas.length, spanDays };
+  if (meas.length < 4 || spanDays < 42) return { ...base, enough: false, best: settle(cycle.calendarCut) };
+
+  const pts = meas.map((m) => ({ x: daysBetween(cycle.start, m.day) / 7, y: (m.weight * m.fatPct) / 100 }));
+  const slopes = [];
+  for (let i = 0; i < pts.length; i += 1) {
+    for (let j = i + 1; j < pts.length; j += 1) {
+      if (pts[j].x !== pts[i].x) slopes.push((pts[j].y - pts[i].y) / (pts[j].x - pts[i].x));
+    }
+  }
+  slopes.sort((a, b) => a - b);
+  const f = quantile(slopes, 0.5);
+  const fLow = quantile(slopes, 0.25);
+  const fHigh = quantile(slopes, 0.75);
+  // More fat (higher f) means an earlier cut.
+  return { ...base, enough: true, f, fLow, fHigh, best: dateFor(f), from: dateFor(fHigh), to: dateFor(fLow) };
+}

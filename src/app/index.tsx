@@ -8,7 +8,6 @@ import { stageIndexFor } from '../features/alter';
 import EvolutionModal from '../features/EvolutionModal';
 import AlterScreen from '../features/screens/AlterScreen';
 import ReviewScreen from '../features/screens/ReviewScreen';
-import OnboardingScreen from '../features/screens/OnboardingScreen';
 import QuitScreen from '../features/screens/QuitScreen';
 import StatsScreen from '../features/screens/StatsScreen';
 import TodayScreen from '../features/screens/TodayScreen';
@@ -62,14 +61,6 @@ export default function Home() {
     setVisited((v) => (v.includes(k) ? v : [...v, k]));
   };
   if (!state) return <View style={{ flex: 1, backgroundColor: colors.bg }} />;
-  if (!state.onboarded) {
-    return (
-      <SafeAreaView style={{ flex: 1, backgroundColor: colors.bg }}>
-        <StatusBar style="light" />
-        <OnboardingScreen />
-      </SafeAreaView>
-    );
-  }
   const stage = stageIndexFor(levelInfo(computeXp(state)).level);
   const evolved = stage > (state.seenStage ?? 0);
   return (

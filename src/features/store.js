@@ -1,8 +1,9 @@
 import React, { createContext, useContext, useEffect, useState } from 'react';
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import { addDays, dayKey } from './dates';
-import { coreHabitIds, programStatus } from './program';
-import { HABIT_GROUPS, nameKey } from './habitPresets';
+import { programStatus } from './program';
+import { DEFAULT_CORE, HABIT_GROUPS, PLAN_HABITS, PRESETS_VERSION, nameKey } from './habitPresets';
+import { DEFAULT_PLAN, EMPTY_BODY, cycleFor, dayTargets } from './plan';
 import { REVIEW_XP, isReviewed } from './review';
 
 export { addDays, dayKey };
@@ -12,24 +13,27 @@ const DEFAULT_HABIT_XP = 10;
 
 const uid = () => Date.now().toString(36) + Math.random().toString(36).slice(2, 7);
 
+const makeHabit = ([name, emoji, stat]) => ({ id: uid(), name, emoji, stat, xp: DEFAULT_HABIT_XP });
+
+/** Core habit ids for the default core habits that exist in a list. */
+const defaultCoreIds = (habits) =>
+  habits.filter((h) => DEFAULT_CORE.some((n) => nameKey(n) === nameKey(h.name))).map((h) => h.id);
+
+/** A fresh install: this is a personal app, so it starts set up with every library habit and the plan. */
 function makeDefaultState() {
-  const habit = (name, emoji, stat) => ({ id: uid(), name, emoji, stat, xp: DEFAULT_HABIT_XP });
+  const habits = HABIT_GROUPS.flatMap((g) => g.habits).map(makeHabit);
   return {
-    habits: [
-      habit('Drink 2L of water', '💧', 'body'),
-      habit('Workout', '💪', 'body'),
-      habit('Read 10 pages', '📚', 'mind'),
-      habit('Meditate 10 min', '🧘', 'spirit'),
-      habit('No phone first hour', '📵', 'discipline'),
-    ],
+    habits,
     completions: {}, // { 'YYYY-MM-DD': [habitId, ...] }
     quits: [], // [{ id, name, startedAt, bestMs, resets }]
     journal: {}, // daily reviews: { 'YYYY-MM-DD': entry } (see review.js)
     alterName: 'Your Alter',
     seenStage: 0, // highest evolution stage the user has already been shown
-    onboarded: false,
-    program: null, // { startDay: 'YYYY-MM-DD', coreIds: [habitId], hardMode: bool }
-    xpBank: 0, // bonus minus penalties carried over from finished/restarted runs
+    program: { startDay: dayKey(), coreIds: defaultCoreIds(habits) },
+    xpBank: 0, // bonus XP carried over from older versions of the app
+    presetsVersion: PRESETS_VERSION,
+    plan: { ...DEFAULT_PLAN },
+    body: { ...EMPTY_BODY }, // weights: { day: kg }, food: { day: { kcal, protein } }, inbody: [{ day, fatPct, weight }]
   };
 }
 
@@ -39,19 +43,42 @@ const STAT_BY_EMOJI = {
   '📚': 'mind', '✍️': 'mind', '🎯': 'mind',
   '🧘': 'spirit', '🙏': 'spirit',
 };
-function migrate(state) {
-  let habits = state.habits.map((h) => (h.stat ? h : { ...h, stat: STAT_BY_EMOJI[h.emoji] || 'discipline' }));
-  let presetsAdded = state.presetsAdded;
-  // One time, for people who set up before the habit library: add every library habit they don't have yet.
-  if (state.onboarded && !presetsAdded) {
+
+/** Bring a saved state up to date. */
+function migrate(saved) {
+  const state = {
+    ...makeDefaultState(),
+    ...saved,
+    plan: { ...DEFAULT_PLAN, ...saved.plan },
+    body: { ...EMPTY_BODY, ...saved.body },
+  };
+  let habits = saved.habits.map((h) => (h.stat ? h : { ...h, stat: STAT_BY_EMOJI[h.emoji] || 'discipline' }));
+
+  // Library groups newer than the saved state are added once, skipping names already there.
+  const version = saved.presetsVersion ?? (saved.presetsAdded ? 1 : 0);
+  if (version < PRESETS_VERSION) {
     const have = new Set(habits.map((h) => nameKey(h.name)));
-    const fresh = HABIT_GROUPS.flatMap((g) => g.habits)
+    const fresh = HABIT_GROUPS.filter((g) => g.since > version)
+      .flatMap((g) => g.habits)
       .filter(([name]) => !have.has(nameKey(name)))
-      .map(([name, emoji, stat]) => ({ id: uid(), name, emoji, stat, xp: DEFAULT_HABIT_XP }));
+      .map(makeHabit);
     habits = [...habits, ...fresh];
-    presetsAdded = true;
   }
-  return { ...state, habits, presetsAdded };
+
+  // There is no onboarding any more: a state saved before finishing it gets a run straight away.
+  const program = saved.program
+    ? { startDay: saved.program.startDay, coreIds: saved.program.coreIds }
+    : { startDay: dayKey(), coreIds: defaultCoreIds(habits) };
+
+  return { ...state, habits, program, presetsVersion: PRESETS_VERSION };
+}
+
+/** Mark a habit (found by name) done on a day, if it exists and isn't done yet. */
+function autoComplete(s, habitName, day) {
+  const habit = s.habits.find((h) => nameKey(h.name) === nameKey(habitName));
+  const list = s.completions[day] || [];
+  if (!habit || list.includes(habit.id)) return s.completions;
+  return { ...s.completions, [day]: [...list, habit.id] };
 }
 
 // ---------- Derived values ----------
@@ -122,7 +149,7 @@ export function StoreProvider({ children }) {
 
   useEffect(() => {
     AsyncStorage.getItem(STORAGE_KEY)
-      .then((raw) => setState(raw ? migrate({ ...makeDefaultState(), ...JSON.parse(raw) }) : makeDefaultState()))
+      .then((raw) => setState(raw ? migrate(JSON.parse(raw)) : makeDefaultState()))
       .catch(() => setState(makeDefaultState()));
   }, []);
 
@@ -184,45 +211,51 @@ export function StoreProvider({ children }) {
     saveJournal(day, entry) {
       update((s) => ({ journal: { ...s.journal, [day]: entry } }));
     },
-    /**
-     * Finish the onboarding survey: install the chosen habits and start the 66-day run.
-     * New users get exactly the chosen habits; users with history keep theirs and gain the new ones.
-     */
-    completeOnboarding({ alterName, habits: chosen, hardMode }) {
+    // ----- Year plan logs -----
+
+    /** Morning weight in kg (null clears it). Logging it ticks "Weigh in (fasted)". */
+    logWeight(day, kg) {
       update((s) => {
-        const hasHistory = Object.values(s.completions).some((ids) => ids.length > 0);
-        const fresh = chosen.map((h) => ({ id: uid(), ...h, xp: DEFAULT_HABIT_XP }));
-        let habits = fresh;
-        if (hasHistory) {
-          const have = new Set(s.habits.map((h) => h.name.toLowerCase()));
-          habits = [...s.habits, ...fresh.filter((h) => !have.has(h.name.toLowerCase()))];
-        }
-        const chosenNames = new Set(chosen.map((h) => h.name.toLowerCase()));
-        return {
-          habits,
-          alterName: alterName || s.alterName,
-          onboarded: true,
-          presetsAdded: true, // new users pick from the library themselves
-          program: {
-            startDay: dayKey(),
-            coreIds: habits.filter((h) => chosenNames.has(h.name.toLowerCase())).map((h) => h.id),
-            hardMode: !!hardMode,
-          },
-        };
+        const weights = { ...s.body.weights };
+        if (kg == null) delete weights[day];
+        else weights[day] = kg;
+        const next = { ...s, body: { ...s.body, weights } };
+        return { body: next.body, completions: kg == null ? s.completions : autoComplete(next, PLAN_HABITS.weighIn, day) };
       });
     },
-    /** Start a new 66-day run (after finishing, failing, or by choice). Earned bonus XP is kept. */
-    restartProgram(hardMode) {
+    /** Calories and protein eaten on a day. Ticks "Log my food", and "Hit my protein" once it's reached. */
+    logFood(day, { kcal, protein }) {
       update((s) => {
-        const run = programStatus(s);
-        return {
-          xpBank: (s.xpBank || 0) + (run ? run.bonusXp - run.penaltyXp : 0),
-          program: {
-            startDay: dayKey(),
-            coreIds: s.program ? coreHabitIds(s) : s.habits.map((h) => h.id),
-            hardMode: hardMode ?? !!s.program?.hardMode,
-          },
-        };
+        const food = { ...s.body.food };
+        if (kcal == null && protein == null) delete food[day];
+        else food[day] = { kcal: kcal ?? null, protein: protein ?? null };
+        const next = { ...s, body: { ...s.body, food } };
+        if (kcal != null) next.completions = autoComplete(next, PLAN_HABITS.logFood, day);
+        if (protein != null && protein >= dayTargets(next, day).protein) {
+          next.completions = autoComplete(next, PLAN_HABITS.protein, day);
+        }
+        return { body: next.body, completions: next.completions };
+      });
+    },
+    /** An InBody result; one per day, a new one on the same day replaces it. */
+    addInbody({ day, fatPct, weight }) {
+      update((s) => ({
+        body: { ...s.body, inbody: [...(s.body.inbody || []).filter((m) => m.day !== day), { day, fatPct, weight }] },
+      }));
+    },
+    deleteInbody(day) {
+      update((s) => ({ body: { ...s.body, inbody: (s.body.inbody || []).filter((m) => m.day !== day) } }));
+    },
+    /** Start this cycle's cut on a day (normally today). */
+    startCut(day = dayKey()) {
+      update((s) => ({ plan: { ...s.plan, cutStarts: { ...s.plan.cutStarts, [cycleFor(s.plan, day).key]: day } } }));
+    },
+    /** Undo a cut started by mistake: back to building. */
+    undoCut(day = dayKey()) {
+      update((s) => {
+        const cutStarts = { ...s.plan.cutStarts };
+        delete cutStarts[cycleFor(s.plan, day).key];
+        return { plan: { ...s.plan, cutStarts } };
       });
     },
     resetAll() {

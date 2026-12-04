@@ -1,10 +1,35 @@
 /**
  * Ready-made habits people can add in one tap, grouped by area.
- * Each habit is [name, emoji, stat].
+ * Each habit is [name, emoji, stat]. `since` is the preset version that added the group:
+ * existing users get a group added once when the version goes up (see store.js migrate).
  */
+export const PRESETS_VERSION = 2;
+
+/** Habits the app ticks for you when you log the matching numbers on the Today plan card. */
+export const PLAN_HABITS = {
+  weighIn: 'Weigh in (fasted)',
+  logFood: 'Log my food',
+  protein: 'Hit my protein',
+};
+
+/** Core habits for a fresh install: a day is "perfect" when all of these are done. */
+export const DEFAULT_CORE = [PLAN_HABITS.weighIn, PLAN_HABITS.logFood, PLAN_HABITS.protein, 'Take creatine'];
+
 export const HABIT_GROUPS = [
   {
+    key: 'plan',
+    title: 'Year plan',
+    emoji: '⚖️',
+    since: 2,
+    habits: [
+      [PLAN_HABITS.weighIn, '⚖️', 'discipline'],
+      [PLAN_HABITS.logFood, '📝', 'discipline'],
+      [PLAN_HABITS.protein, '🥩', 'body'],
+    ],
+  },
+  {
     key: 'body',
+    since: 1,
     title: 'Body',
     emoji: '💪',
     habits: [
@@ -20,6 +45,7 @@ export const HABIT_GROUPS = [
   },
   {
     key: 'mind',
+    since: 1,
     title: 'Mind & spirit',
     emoji: '🧘',
     habits: [
@@ -33,6 +59,7 @@ export const HABIT_GROUPS = [
   },
   {
     key: 'care',
+    since: 1,
     title: 'Self-care',
     emoji: '🚿',
     habits: [
@@ -46,6 +73,7 @@ export const HABIT_GROUPS = [
   },
   {
     key: 'routine',
+    since: 1,
     title: 'Routine',
     emoji: '📋',
     habits: [

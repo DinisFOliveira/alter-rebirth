@@ -1,0 +1,65 @@
+import React, { useState } from 'react';
+import { StyleSheet, Text, TextInput, View } from 'react-native';
+import { colors, MIN_TAP } from './theme';
+
+export const fmt = (n) => Math.round(n).toLocaleString('en-GB');
+export const fmtKg = (n) => (Math.round(n * 10) / 10).toFixed(1);
+export const fmtRate = (r) => `${r > 0 ? '+' : ''}${r.toFixed(2)} kg/week`;
+
+/** Parses "61,4" or "61.4"; '' means cleared (null); anything invalid is undefined. */
+export function parseNumber(text, min, max) {
+  const t = text.trim().replace(',', '.');
+  if (!t) return null;
+  const n = Number(t);
+  return Number.isFinite(n) && n >= min && n <= max ? n : undefined;
+}
+
+/** A small numeric field that saves when you leave it. */
+export function NumberField({ label, unit, value, onCommit, min, max, decimals = 0 }) {
+  const saved = value != null ? String(value) : '';
+  // While you type, the field shows your draft; otherwise it always shows the saved value.
+  const [draft, setDraft] = useState(null);
+  const commit = () => {
+    const n = draft == null ? undefined : parseNumber(draft, min, max);
+    setDraft(null);
+    if (n === undefined) return;
+    const rounded = n == null ? null : Math.round(n * 10 ** decimals) / 10 ** decimals;
+    if (rounded !== (value ?? null)) onCommit(rounded);
+  };
+  return (
+    <View style={styles.field}>
+      <Text style={styles.fieldLabel}>{label}</Text>
+      <View style={styles.inputWrap}>
+        <TextInput
+          value={draft ?? saved}
+          onChangeText={setDraft}
+          onFocus={() => setDraft(saved)}
+          onBlur={commit}
+          keyboardType="decimal-pad"
+          returnKeyType="done"
+          placeholder="–"
+          placeholderTextColor={colors.muted}
+          accessibilityLabel={`${label} in ${unit}`}
+          style={styles.input}
+          maxLength={6}
+        />
+        <Text style={styles.unit}>{unit}</Text>
+      </View>
+    </View>
+  );
+}
+
+const styles = StyleSheet.create({
+  field: { flex: 1 },
+  fieldLabel: { color: colors.muted, fontSize: 12, fontWeight: '700', marginBottom: 4 },
+  inputWrap: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    backgroundColor: colors.cardAlt,
+    borderRadius: 12,
+    paddingHorizontal: 10,
+    minHeight: MIN_TAP,
+  },
+  input: { flex: 1, color: colors.text, fontSize: 17, fontWeight: '700', paddingVertical: 8, minWidth: 0 },
+  unit: { color: colors.muted, fontSize: 12, fontWeight: '600' },
+});

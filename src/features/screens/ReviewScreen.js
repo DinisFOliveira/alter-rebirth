@@ -4,7 +4,7 @@ import * as Haptics from 'expo-haptics';
 import { Button, Card, ProgressBar, Title } from '../components';
 import { colors, MIN_TAP, textOn } from '../theme';
 import { dayKey, useStore } from '../store';
-import { PROGRAM_DAYS, programStatus } from '../program';
+import { programStatus } from '../program';
 import {
   ENERGY,
   ENERGY_LABELS,
@@ -151,7 +151,6 @@ export default function ReviewScreen() {
   const habitsDone = state.habits.filter((h) => doneIds.includes(h.id));
   const xpToday = habitsDone.reduce((n, h) => n + (h.xp || 0), 0) + (done ? REVIEW_XP : 0);
   const run = programStatus(state);
-  const activeRun = run && !run.failed && !run.completed ? run : null;
   const time = dayProgress(now);
   const hour = now.getHours();
   const timeHint =
@@ -197,15 +196,11 @@ export default function ReviewScreen() {
         <View style={styles.facts}>
           <Fact value={`${habitsDone.length}/${state.habits.length}`} label="habits done" color={colors.accent2} />
           <Fact value={`+${xpToday}`} label="XP today" color="#FFC845" />
-          {activeRun ? (
-            <Fact
-              value={activeRun.todayDone ? '✅' : `${activeRun.todayCoreDone}/${activeRun.coreCount}`}
-              label={`Day ${activeRun.day}/${PROGRAM_DAYS}`}
-              color={activeRun.phase.color}
-            />
-          ) : (
-            <Fact value={state.quits.length} label="vices tracked" />
-          )}
+          <Fact
+            value={run.todayDone ? '✅' : `${run.todayCoreDone}/${run.coreCount}`}
+            label={`${run.phase.name} · day ${run.phaseDay}`}
+            color={run.phase.color}
+          />
         </View>
       </Card>
 

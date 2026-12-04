@@ -7,7 +7,8 @@ import { Button, Card, IconButton, ProgressBar, PromptModal, Title, showActions 
 import { colors } from '../theme';
 import { addDays, computeXp, dayKey, habitStreak, levelInfo, useStore } from '../store';
 import { STATS, STAT_KEYS } from '../alter';
-import { PROGRAM_DAYS, programStatus } from '../program';
+import PlanCard from '../PlanCard';
+import { programStatus } from '../program';
 
 const HABIT_EMOJIS = [
   '💪', '🏋️', '🏃', '🤸', '💧', '🥗', '💊', '😴', '📚', '🗣️', '🧘', '☀️',
@@ -42,8 +43,7 @@ export default function TodayScreen() {
   const total = state.habits.length;
   const lv = levelInfo(computeXp(state));
   const run = programStatus(state);
-  const activeRun = run && !run.failed && !run.completed ? run : null;
-  const coreSet = new Set(activeRun ? activeRun.coreIds : []);
+  const coreSet = new Set(run.coreIds);
   // The habit picked in last night's Review as today's focus.
   const focusId = state.journal[dayKey(addDays(new Date(), -1))]?.focusHabit;
   const focusHabit = state.habits.find((h) => h.id === focusId);
@@ -78,16 +78,7 @@ export default function TodayScreen() {
     <ScrollView contentContainerStyle={styles.container}>
       <Title sub={dateLabel}>{greeting()}</Title>
 
-      {activeRun ? (
-        <View style={[styles.runBanner, { borderColor: activeRun.phase.color }]}>
-          <Text style={[styles.runDay, { color: activeRun.phase.color }]}>
-            DAY {activeRun.day} / {PROGRAM_DAYS}
-          </Text>
-          <Text style={styles.runText}>
-            {activeRun.phase.name} phase · {activeRun.todayDone ? 'today counts ✅' : `${activeRun.todayCoreDone}/${activeRun.coreCount} core done`}
-          </Text>
-        </View>
-      ) : null}
+      <PlanCard />
 
       <Card style={{ backgroundColor: colors.accent, borderColor: colors.accent }}>
         <View style={styles.rowBetween}>
@@ -261,9 +252,6 @@ const styles = StyleSheet.create({
     paddingVertical: 1,
     overflow: 'hidden',
   },
-  runBanner: { borderWidth: 1.5, borderRadius: 16, padding: 14, marginBottom: 14, backgroundColor: colors.card },
-  runDay: { fontSize: 13, fontWeight: '800', letterSpacing: 1.5 },
-  runText: { color: colors.text, fontSize: 15, fontWeight: '600', marginTop: 4 },
   habitNameDone: { color: colors.muted, textDecorationLine: 'line-through' },
   habitMeta: { color: colors.muted, fontSize: 13, marginTop: 3 },
   empty: { color: colors.muted, textAlign: 'center', marginVertical: 20 },});
