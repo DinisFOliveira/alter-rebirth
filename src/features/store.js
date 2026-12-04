@@ -2,6 +2,7 @@ import React, { createContext, useContext, useEffect, useState } from 'react';
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import { addDays, dayKey } from './dates';
 import { coreHabitIds, programStatus } from './program';
+import { HABIT_GROUPS, nameKey } from './habitPresets';
 import { REVIEW_XP, isReviewed } from './review';
 
 export { addDays, dayKey };
@@ -39,10 +40,18 @@ const STAT_BY_EMOJI = {
   '🧘': 'spirit', '🙏': 'spirit',
 };
 function migrate(state) {
-  return {
-    ...state,
-    habits: state.habits.map((h) => (h.stat ? h : { ...h, stat: STAT_BY_EMOJI[h.emoji] || 'discipline' })),
-  };
+  let habits = state.habits.map((h) => (h.stat ? h : { ...h, stat: STAT_BY_EMOJI[h.emoji] || 'discipline' }));
+  let presetsAdded = state.presetsAdded;
+  // One time, for people who set up before the habit library: add every library habit they don't have yet.
+  if (state.onboarded && !presetsAdded) {
+    const have = new Set(habits.map((h) => nameKey(h.name)));
+    const fresh = HABIT_GROUPS.flatMap((g) => g.habits)
+      .filter(([name]) => !have.has(nameKey(name)))
+      .map(([name, emoji, stat]) => ({ id: uid(), name, emoji, stat, xp: DEFAULT_HABIT_XP }));
+    habits = [...habits, ...fresh];
+    presetsAdded = true;
+  }
+  return { ...state, habits, presetsAdded };
 }
 
 // ---------- Derived values ----------
@@ -193,6 +202,7 @@ export function StoreProvider({ children }) {
           habits,
           alterName: alterName || s.alterName,
           onboarded: true,
+          presetsAdded: true, // new users pick from the library themselves
           program: {
             startDay: dayKey(),
             coreIds: habits.filter((h) => chosenNames.has(h.name.toLowerCase())).map((h) => h.id),
