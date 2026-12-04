@@ -1,5 +1,6 @@
 import React, { useState } from 'react';
 import { StyleSheet, Text, TextInput, View } from 'react-native';
+import { KEYBOARD_DONE } from './components';
 import { colors, MIN_TAP } from './theme';
 
 export const fmt = (n) => Math.round(n).toLocaleString('en-GB');
@@ -37,6 +38,7 @@ export function NumberField({ label, unit, value, onCommit, min, max, decimals =
           onBlur={commit}
           keyboardType="decimal-pad"
           returnKeyType="done"
+          inputAccessoryViewID={KEYBOARD_DONE}
           placeholder="–"
           placeholderTextColor={colors.muted}
           accessibilityLabel={`${label} in ${unit}`}

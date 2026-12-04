@@ -8,7 +8,7 @@ import { colors } from './theme';
 const DAY = 24 * 60 * 60 * 1000;
 
 /** Over two weeks since the last backup (or never)? */
-const isStale = (ts) => !ts || Date.now() - ts > 14 * DAY;
+export const isStale = (ts) => !ts || Date.now() - ts > 14 * DAY;
 
 function age(ts) {
   if (!ts) return null;

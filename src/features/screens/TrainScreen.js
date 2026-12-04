@@ -1,7 +1,7 @@
 import React, { useEffect, useState } from 'react';
 import { Alert, Pressable, ScrollView, StyleSheet, Text, TextInput, View } from 'react-native';
 import * as Haptics from 'expo-haptics';
-import { Button, Card, IconButton, ProgressBar, PromptModal, Title, showActions } from '../components';
+import { Button, Card, IconButton, KEYBOARD_DONE, KeyboardDoneBar, ProgressBar, PromptModal, Title, showActions } from '../components';
 import { shortDate } from '../plan';
 import { parseNumber, fmt } from '../planUi';
 import { useNow } from '../now';
@@ -22,6 +22,7 @@ import {
   sessionSummary,
   suggestion,
   templateFor,
+  warmupSets,
   weekVolume,
 } from '../training';
 
@@ -67,6 +68,16 @@ function ExerciseBlock({ ex, day, training, finished, onAddSet, onRemoveSet, onR
   const [reps, setReps] = useState('');
   const kgText = kgDraft ?? (defaultKg != null ? String(defaultKg) : '');
   const done = ex.sets.length >= ex.planned;
+  const lastSet = ex.sets.length ? ex.sets[ex.sets.length - 1] : null;
+  // Warm-ups follow the weight in the field, so they change if you type a different one.
+  const workKg = parseNumber(kgText || '', 0, 500);
+  const warmups = ex.sets.length === 0 && !finished ? warmupSets(ex.name, workKg) : [];
+
+  const logSet = (set) => {
+    const pr = best > 0 && e1rm(set.kg, set.reps) > best;
+    Haptics.notificationAsync(pr ? Haptics.NotificationFeedbackType.Success : Haptics.NotificationFeedbackType.Warning).catch(() => {});
+    onAddSet(set, info.rest);
+  };
 
   const add = () => {
     const kg = parseNumber(kgText || '0', 0, 500);
@@ -75,10 +86,7 @@ function ExerciseBlock({ ex, day, training, finished, onAddSet, onRemoveSet, onR
       Alert.alert('Weight and reps', 'Enter the weight (0 for bodyweight) and the reps you did.');
       return;
     }
-    const set = { kg: Math.round(kg * 10) / 10, reps: Math.round(r) };
-    const pr = best > 0 && e1rm(set.kg, set.reps) > best;
-    Haptics.notificationAsync(pr ? Haptics.NotificationFeedbackType.Success : Haptics.NotificationFeedbackType.Warning).catch(() => {});
-    onAddSet(set, info.rest);
+    logSet({ kg: Math.round(kg * 10) / 10, reps: Math.round(r) });
     setReps('');
     setKgDraft(null);
   };
@@ -102,6 +110,12 @@ function ExerciseBlock({ ex, day, training, finished, onAddSet, onRemoveSet, onR
         {last ? `Last (${shortDate(last.day)}): ${last.sets.map(fmtSet).join(', ')}` : 'First time logging this one'}
       </Text>
       {!finished ? <Text style={[styles.tip, tip.up && { color: colors.accent2 }]}>{tip.up ? '⬆️ ' : '🎯 '}{tip.text}</Text> : null}
+      {warmups.length ? (
+        <Text style={styles.warmup}>
+          🔥 Warm up first: {warmups.map((w) => `${w.kg} × ${w.reps}`).join(' · ')}
+          <Text style={styles.warmupNote}>  (don&apos;t log these)</Text>
+        </Text>
+      ) : null}
 
       {ex.sets.length ? (
         <View style={styles.sets}>
@@ -133,6 +147,7 @@ function ExerciseBlock({ ex, day, training, finished, onAddSet, onRemoveSet, onR
               value={kgText}
               onChangeText={setKgDraft}
               keyboardType="decimal-pad"
+              inputAccessoryViewID={KEYBOARD_DONE}
               placeholder="–"
               placeholderTextColor={colors.muted}
               accessibilityLabel={`Weight for ${ex.name} in kilograms`}
@@ -146,6 +161,7 @@ function ExerciseBlock({ ex, day, training, finished, onAddSet, onRemoveSet, onR
               value={reps}
               onChangeText={setReps}
               keyboardType="number-pad"
+              inputAccessoryViewID={KEYBOARD_DONE}
               placeholder="–"
               placeholderTextColor={colors.muted}
               accessibilityLabel={`Reps for ${ex.name}`}
@@ -165,6 +181,16 @@ function ExerciseBlock({ ex, day, training, finished, onAddSet, onRemoveSet, onR
             <Text style={styles.addSetText}>+ Set</Text>
           </Pressable>
         </View>
+      ) : null}
+      {!finished && lastSet && !done ? (
+        <Pressable
+          onPress={() => logSet(lastSet)}
+          accessibilityRole="button"
+          accessibilityLabel={`Repeat the last set: ${fmtSet(lastSet)}`}
+          style={({ pressed }) => [styles.repeat, { opacity: pressed ? 0.6 : 1 }]}
+        >
+          <Text style={styles.repeatText}>↻ Same again: {fmtSet(lastSet)}</Text>
+        </Pressable>
       ) : null}
     </View>
   );
@@ -227,7 +253,12 @@ export default function TrainScreen() {
     ].filter(Boolean));
 
   return (
-    <ScrollView contentContainerStyle={{ padding: 20, paddingBottom: 40 }} keyboardShouldPersistTaps="handled">
+    <ScrollView
+      contentContainerStyle={{ padding: 20, paddingBottom: 40 }}
+      keyboardShouldPersistTaps="handled"
+      keyboardDismissMode="on-drag"
+      automaticallyAdjustKeyboardInsets
+    >
       <Title sub={`This week: ${week.sessions}/${SESSIONS_PER_WEEK} sessions · upper/lower`}>Train</Title>
 
       {!session && sinceLast != null && sinceLast >= 3 ? (
@@ -393,6 +424,7 @@ export default function TrainScreen() {
         ))}
       </Card>
 
+      <KeyboardDoneBar />
       <PromptModal
         visible={addingExercise}
         title="Add an exercise"
@@ -432,6 +464,10 @@ const styles = StyleSheet.create({
   exMeta: { color: colors.muted, fontSize: 12, marginTop: 2 },
   last: { color: colors.muted, fontSize: 13, marginTop: 6 },
   tip: { color: colors.accentText, fontSize: 13, marginTop: 4, lineHeight: 18 },
+  warmup: { color: colors.fire, fontSize: 13, marginTop: 4, lineHeight: 18 },
+  warmupNote: { color: colors.muted },
+  repeat: { minHeight: MIN_TAP, justifyContent: 'center', alignItems: 'center', marginTop: 8, borderRadius: 12, borderWidth: 1, borderColor: colors.border },
+  repeatText: { color: colors.accentText, fontSize: 15, fontWeight: '700' },
   sets: { flexDirection: 'row', flexWrap: 'wrap', gap: 6, marginTop: 10 },
   setChip: { backgroundColor: colors.cardAlt, borderRadius: 10, paddingHorizontal: 10, minHeight: 34, justifyContent: 'center' },
   prChip: { backgroundColor: '#2A2410' },

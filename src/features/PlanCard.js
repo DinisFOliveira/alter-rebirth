@@ -3,6 +3,8 @@ import { Pressable, StyleSheet, Text, View } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
 import { Card, ProgressBar } from './components';
 import { addDays, daysBetween } from './dates';
+import FoodQuick from './FoodQuick';
+import { bulkShortfall } from './food';
 import PlanSheet from './PlanSheet';
 import { PHASE_INFO, cutRecommendation, dayTargets, nextInbody, shortDate } from './plan';
 import { NumberField, fmt, fmtRate } from './planUi';
@@ -27,6 +29,8 @@ export default function PlanCard() {
   const mondayChange = t.changes.find((c) => c.day === today);
   const rec = t.phase.key === 'build' ? cutRecommendation(state, today) : null;
   const phaseDay = Math.max(1, daysBetween(t.phase.since, today) + 1);
+  // From 18:00 in the bulk: far behind on calories? Say so while there's still time to eat.
+  const short = !back && now.getHours() >= 18 ? bulkShortfall(state, today) : null;
 
   return (
     <Card style={{ borderColor: t.info.color }}>
@@ -139,6 +143,14 @@ export default function PlanCard() {
             </View>
           ) : null}
         </View>
+      ) : null}
+
+      <FoodQuick day={day} isToday={!back} targets={t} />
+
+      {short != null ? (
+        <Text style={[styles.note, { color: colors.fire }]}>
+          {`🍽️ About ${fmt(Math.round(short / 50) * 50)} kcal still to eat today. In the bulk, missed food is missed muscle: a shake with whole milk, oats and whey is ~800 kcal.`}
+        </Text>
       ) : null}
 
       {back ? null : mondayChange ? (

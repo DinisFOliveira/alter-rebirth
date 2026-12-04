@@ -1,10 +1,10 @@
 import React, { useState } from 'react';
-import { Alert, Platform, Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
+import { Alert, LayoutAnimation, Platform, Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
 import * as Haptics from 'expo-haptics';
 import { Ionicons } from '@expo/vector-icons';
 import HabitLibrary from '../HabitLibrary';
-import { Button, Card, IconButton, ProgressBar, PromptModal, Title, showActions } from '../components';
-import { colors } from '../theme';
+import { Button, Card, IconButton, KeyboardDoneBar, ProgressBar, PromptModal, Title, showActions } from '../components';
+import { colors, MIN_TAP } from '../theme';
 import { RULES, progression } from '../progression';
 import { addDays, dayKey, habitStreak, useStore } from '../store';
 import { STATS, STAT_KEYS } from '../alter';
@@ -45,7 +45,9 @@ function greeting(h) {
 }
 
 export default function TodayScreen() {
-  const { state, toggleHabit, addHabit, updateHabit, deleteHabit, toggleCore, setBadDay } = useStore();
+  const { state, toggleHabit, addHabit, updateHabit, deleteHabit, toggleCore, setBadDay, setPref } = useStore();
+  const [othersOpen, setOthersOpen] = useState(false);
+  const coreOnly = !!state.prefs?.coreOnly;
   const [support, setSupport] = useState(false);
   const [adding, setAdding] = useState(false);
   const [browsing, setBrowsing] = useState(false);
@@ -71,6 +73,8 @@ export default function TodayScreen() {
     Haptics.impactAsync(
       doneToday.includes(id) ? Haptics.ImpactFeedbackStyle.Light : Haptics.ImpactFeedbackStyle.Medium
     ).catch(() => {});
+    // Done habits slide to the end of their list.
+    LayoutAnimation.configureNext(LayoutAnimation.Presets.easeInEaseOut);
     toggleHabit(id);
   };
 
@@ -103,11 +107,17 @@ export default function TodayScreen() {
     if (e.nativeEvent.actionName === 'delete') confirmDelete(habit);
   };
 
-  // Core habits first, so what decides the day is always at the top.
-  const habits = [...state.habits].sort((a, b) => Number(coreSet.has(b.id)) - Number(coreSet.has(a.id)));
   // On a minimum day only the minimum habits decide the day.
   const badToday = !!state.badDays?.[today];
   const dayIds = new Set(badToday ? minimumIds(state) : run.coreIds);
+  // What decides the day (plus last night's focus) is always shown; the rest sits in a folded list.
+  // In each list, done habits go to the end.
+  const undoneFirst = (list) => [...list.filter((h) => !doneToday.includes(h.id)), ...list.filter((h) => doneToday.includes(h.id))];
+  const isMain = (h) => coreSet.has(h.id) || dayIds.has(h.id) || h.id === focusId;
+  const mainHabits = undoneFirst(state.habits.filter(isMain));
+  const otherHabits = undoneFirst(state.habits.filter((h) => !isMain(h)));
+  const otherDone = otherHabits.filter((h) => doneToday.includes(h.id)).length;
+  const mainDone = mainHabits.length - mainHabits.filter((h) => !doneToday.includes(h.id)).length;
   const missingCore = state.habits.filter((h) => dayIds.has(h.id) && !doneToday.includes(h.id));
   const lowMood = lowMoodDays(state, today);
 
@@ -130,10 +140,67 @@ export default function TodayScreen() {
   const hour = now.getHours();
   const hoursLeft = 24 - hour;
 
+  const renderHabit = (h) => {
+    const done = doneToday.includes(h.id);
+    const streak = habitStreak(state, h.id, now);
+    const core = coreSet.has(h.id);
+    const statLabel = STATS[h.stat || 'discipline'].label;
+    const a11yLabel = [
+      h.name,
+      core ? 'core habit' : null,
+      h.id === focusId ? "today's focus" : null,
+      streak > 0 ? `${streak} day streak` : null,
+      `plus ${h.xp} XP, ${statLabel}`,
+    ]
+      .filter(Boolean)
+      .join(', ');
+    return (
+      <View key={h.id} style={[styles.habit, h.id === focusId && styles.habitFocus, done && styles.habitDone]}>
+        <Pressable
+          onPress={() => onToggle(h.id)}
+          onLongPress={() => openMenu(h)}
+          accessibilityRole="checkbox"
+          accessibilityLabel={a11yLabel}
+          aria-checked={done}
+          accessibilityHint={done ? 'Double-tap to mark as not done' : 'Double-tap to mark as done'}
+          accessibilityActions={[
+            ...(coreAction(h) ? [{ name: 'core', label: coreAction(h).label }] : []),
+            { name: 'edit', label: 'Edit habit' },
+            { name: 'delete', label: 'Delete habit' },
+          ]}
+          onAccessibilityAction={(e) => onA11yAction(h, e)}
+          style={({ pressed }) => [styles.habitMain, { opacity: pressed ? 0.8 : 1 }]}
+        >
+          <Text style={styles.habitEmoji}>{h.emoji}</Text>
+          <View style={{ flex: 1 }}>
+            <View style={styles.nameRow}>
+              <Text style={[styles.habitName, done && styles.habitNameDone]}>{h.name}</Text>
+              {core ? <Text style={styles.core}>CORE</Text> : null}
+            </View>
+            <Text style={styles.habitMeta}>
+              {streak > 0 ? `🔥 ${streak} day${streak === 1 ? '' : 's'}  ·  ` : ''}+{h.xp} XP  ·  {statLabel}
+            </Text>
+          </View>
+          <Ionicons
+            name={done ? 'checkmark-circle' : 'ellipse-outline'}
+            size={30}
+            color={done ? colors.accent2 : colors.muted}
+          />
+        </Pressable>
+        <IconButton icon="ellipsis-horizontal" label={`More options for ${h.name}`} onPress={() => openMenu(h)} />
+      </View>
+    );
+  };
+
   const dateLabel = now.toLocaleDateString(undefined, { weekday: 'long', month: 'long', day: 'numeric' });
 
   return (
-    <ScrollView contentContainerStyle={styles.container}>
+    <ScrollView
+      contentContainerStyle={styles.container}
+      keyboardShouldPersistTaps="handled"
+      keyboardDismissMode="on-drag"
+      automaticallyAdjustKeyboardInsets
+    >
       <Title sub={dateLabel}>{greeting(hour)}</Title>
 
       {hour >= 17 && missingCore.length ? (
@@ -209,6 +276,7 @@ export default function TodayScreen() {
         </View>
       </Card>
 
+      {coreOnly ? null : (
       <Card>
         <View style={styles.rowBetween}>
           <Text style={styles.cardTitle}>{"Today's progress"}</Text>
@@ -221,64 +289,55 @@ export default function TodayScreen() {
         </View>
         {total > 0 && doneCount === total ? <Text style={styles.perfect}>Perfect day! Every habit done 🎉</Text> : null}
       </Card>
+      )}
 
-      <Text style={styles.section}>Habits</Text>
+      <View style={styles.sectionRow}>
+        <Text style={styles.section}>
+          {badToday ? 'TODAY ASKS' : 'CORE HABITS'} · {mainDone}/{mainHabits.length}
+        </Text>
+        <Pressable
+          onPress={() => {
+            LayoutAnimation.configureNext(LayoutAnimation.Presets.easeInEaseOut);
+            setPref('coreOnly', !coreOnly);
+          }}
+          accessibilityRole="switch"
+          aria-checked={coreOnly}
+          accessibilityLabel="Show core habits only"
+          style={[styles.modeChip, coreOnly && styles.modeChipOn]}
+        >
+          <Text style={[styles.modeText, coreOnly && { color: colors.text }]}>🎯 Core only</Text>
+        </Pressable>
+      </View>
       {focusHabit ? (
         <Text style={styles.focusNote}>
           🎯 Last night you chose to focus on <Text style={{ color: colors.text, fontWeight: '700' }}>{focusHabit.name}</Text>
         </Text>
       ) : null}
-      {habits.map((h) => {
-        const done = doneToday.includes(h.id);
-        const streak = habitStreak(state, h.id, now);
-        const core = coreSet.has(h.id);
-        const statLabel = STATS[h.stat || 'discipline'].label;
-        const a11yLabel = [
-          h.name,
-          core ? 'core habit' : null,
-          h.id === focusId ? "today's focus" : null,
-          streak > 0 ? `${streak} day streak` : null,
-          `plus ${h.xp} XP, ${statLabel}`,
-        ]
-          .filter(Boolean)
-          .join(', ');
-        return (
-          <View key={h.id} style={[styles.habit, h.id === focusId && styles.habitFocus, done && styles.habitDone]}>
-            <Pressable
-              onPress={() => onToggle(h.id)}
-              onLongPress={() => openMenu(h)}
-              accessibilityRole="checkbox"
-              accessibilityLabel={a11yLabel}
-              aria-checked={done}
-              accessibilityHint={done ? 'Double-tap to mark as not done' : 'Double-tap to mark as done'}
-              accessibilityActions={[
-                ...(coreAction(h) ? [{ name: 'core', label: coreAction(h).label }] : []),
-                { name: 'edit', label: 'Edit habit' },
-                { name: 'delete', label: 'Delete habit' },
-              ]}
-              onAccessibilityAction={(e) => onA11yAction(h, e)}
-              style={({ pressed }) => [styles.habitMain, { opacity: pressed ? 0.8 : 1 }]}
-            >
-              <Text style={styles.habitEmoji}>{h.emoji}</Text>
-              <View style={{ flex: 1 }}>
-                <View style={styles.nameRow}>
-                  <Text style={[styles.habitName, done && styles.habitNameDone]}>{h.name}</Text>
-                  {core ? <Text style={styles.core}>CORE</Text> : null}
-                </View>
-                <Text style={styles.habitMeta}>
-                  {streak > 0 ? `🔥 ${streak} day${streak === 1 ? '' : 's'}  ·  ` : ''}+{h.xp} XP  ·  {statLabel}
-                </Text>
-              </View>
-              <Ionicons
-                name={done ? 'checkmark-circle' : 'ellipse-outline'}
-                size={30}
-                color={done ? colors.accent2 : colors.muted}
-              />
-            </Pressable>
-            <IconButton icon="ellipsis-horizontal" label={`More options for ${h.name}`} onPress={() => openMenu(h)} />
-          </View>
-        );
-      })}
+      {mainHabits.map((h) => renderHabit(h))}
+
+      {otherHabits.length && !coreOnly ? (
+        <Pressable
+          onPress={() => {
+            LayoutAnimation.configureNext(LayoutAnimation.Presets.easeInEaseOut);
+            setOthersOpen((o) => !o);
+          }}
+          accessibilityRole="button"
+          aria-expanded={othersOpen}
+          accessibilityLabel={`Other habits, ${otherDone} of ${otherHabits.length} done`}
+          style={styles.othersHead}
+        >
+          <Text style={styles.section}>
+            OTHER HABITS · {otherDone}/{otherHabits.length}
+          </Text>
+          <Ionicons name={othersOpen ? 'chevron-up' : 'chevron-down'} size={18} color={colors.muted} />
+        </Pressable>
+      ) : null}
+      {othersOpen && !coreOnly ? otherHabits.map((h) => renderHabit(h)) : null}
+      {coreOnly && otherHabits.length ? (
+        <Text style={styles.hiddenNote}>
+          {otherHabits.length} other habit{otherHabits.length === 1 ? '' : 's'} hidden ({otherDone} done)
+        </Text>
+      ) : null}
       {state.habits.length === 0 ? <Text style={styles.empty}>No habits yet. Add some below.</Text> : null}
 
       <Button label="+ Add habits" onPress={() => setBrowsing(true)} style={{ marginTop: 8 }} />
@@ -292,6 +351,7 @@ export default function TodayScreen() {
         <Text style={styles.roughText}>💙 Need to talk to someone?</Text>
       </Pressable>
       <SupportSheet visible={support} onClose={() => setSupport(false)} />
+      <KeyboardDoneBar />
 
       <HabitLibrary
         visible={browsing}
@@ -347,7 +407,13 @@ const styles = StyleSheet.create({
   cardTitle: { color: colors.text, fontSize: 17, fontWeight: '700' },
   count: { color: colors.accent2, fontSize: 17, fontWeight: '800' },
   perfect: { color: colors.accent2, marginTop: 10, fontWeight: '600' },
-  section: { color: colors.muted, fontSize: 13, fontWeight: '700', letterSpacing: 1.2, marginTop: 8, marginBottom: 10 },
+  section: { color: colors.muted, fontSize: 13, fontWeight: '700', letterSpacing: 1.2 },
+  sectionRow: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', marginTop: 4, marginBottom: 6 },
+  modeChip: { minHeight: MIN_TAP, justifyContent: 'center', paddingHorizontal: 12, borderRadius: 12 },
+  modeChipOn: { backgroundColor: colors.accent },
+  modeText: { color: colors.muted, fontSize: 13, fontWeight: '700' },
+  othersHead: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', minHeight: MIN_TAP, marginTop: 6, marginBottom: 4 },
+  hiddenNote: { color: colors.muted, fontSize: 13, textAlign: 'center', marginVertical: 8 },
   habit: {
     flexDirection: 'row',
     alignItems: 'center',

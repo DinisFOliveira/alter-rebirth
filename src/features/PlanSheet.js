@@ -1,10 +1,14 @@
 import React, { useState } from 'react';
 import { Alert, Modal, Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
-import { Button, Card, IconButton } from './components';
+import { Button, Card, IconButton, KeyboardDoneBar } from './components';
+import { useNow } from './now';
+import PlanFields from './PlanFields';
 import { daysBetween, parseDay } from './dates';
 import { NumberField, fmt, fmtKg, fmtRate } from './planUi';
 import {
+  ACTIVITY,
   PHASE_INFO,
+  basalKcal,
   cutRecommendation,
   dayTargets,
   inbodyFor,
@@ -43,13 +47,14 @@ export default function PlanSheet({ visible, onClose }) {
 
 function PlanBody({ onClose }) {
   const { state, addInbody, deleteInbody, startCut, undoCut } = useStore();
-  const today = dayKey();
+  const now = useNow();
+  const today = dayKey(now);
   const t = dayTargets(state, today);
   const phase = t.phase;
   const m = t.maintenance;
   const trend = trendStatus(state, today);
   const thisWeek = weekAverage(state.body, today);
-  const lastWeek = weekAverage(state.body, dayKey(addDays(new Date(), -7)));
+  const lastWeek = weekAverage(state.body, dayKey(addDays(now, -7)));
   const rec = cutRecommendation(state, today);
   const measurements = inbodyFor(state, phase.cycle);
   const ib = nextInbody(state, today);
@@ -89,8 +94,7 @@ function PlanBody({ onClose }) {
   } else if (m.source === 'frozen') {
     maintenanceText = `Frozen until ${shortDate(m.frozenUntil)}. The first 14 days of a phase move water and glycogen, not fat.`;
   } else {
-    maintenanceText =
-      'Starting estimate (basal ~1,570 kcal × 1.55). It is replaced by your measured maintenance after 4 weeks of logged food and weigh-ins.';
+    maintenanceText = `Your starting estimate (basal ~${fmt(basalKcal(state.plan))} kcal × ${ACTIVITY}; change it under Starting point). It is replaced by your measured maintenance after 4 weeks of logged food and weigh-ins.`;
   }
 
   return (
@@ -274,12 +278,11 @@ function PlanBody({ onClose }) {
 
         <Text style={styles.section}>STARTING POINT</Text>
         <Card>
-          <Text style={styles.small}>
-            {state.plan.age} years · {state.plan.heightCm} cm · {state.plan.startWeight} kg · {state.plan.startFatPct}% fat (InBody) · plan
-            started {shortDate(state.plan.firstStart)}
-          </Text>
+          <Text style={[styles.small, { marginBottom: 10 }]}>Plan started {shortDate(state.plan.firstStart)}. Fix a number here if it was wrong.</Text>
+          <PlanFields />
         </Card>
       </ScrollView>
+      <KeyboardDoneBar />
     </View>
   );
 }

@@ -50,12 +50,23 @@ export const DEFAULT_PLAN = {
   startFatPct: 15,
   heightCm: 170,
   age: 22,
-  maintenance: 2400, // basal ~1570 kcal × 1.55, until measured
+  maintenance: 2400, // basal ~1570 kcal × 1.55 (see estimatedMaintenance), until measured
   targetFatPct: 11, // for information only
   cutStarts: {}, // { [cycleKey]: 'YYYY-MM-DD' } once the cut has been started
 };
 
 export const EMPTY_BODY = { weights: {}, food: {}, inbody: [] };
+
+/** Activity factor for 4 gym days a week. */
+export const ACTIVITY = 1.55;
+
+/** Basal calories (Mifflin–St Jeor) from the plan's starting numbers. */
+export function basalKcal(plan) {
+  return Math.round(10 * plan.startWeight + 6.25 * plan.heightCm - 5 * plan.age + 5);
+}
+
+/** Maintenance estimate from the starting numbers, rounded to 10 kcal. */
+export const estimatedMaintenance = (plan) => Math.round((basalKcal(plan) * ACTIVITY) / 10) * 10;
 
 // ---------- Small helpers ----------
 

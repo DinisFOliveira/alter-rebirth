@@ -4,6 +4,7 @@
  * state.reminders = { on, times: { key: 'HH:MM' }, off: { key: true } }
  */
 import { addDays, dayKey, parseDay } from './dates';
+import { bulkShortfall } from './food';
 import { nextInbody } from './plan';
 import { coreHabitIds, isPerfectDay } from './program';
 import { isReviewed } from './review';
@@ -13,6 +14,7 @@ import { isRestDay, minimumDone, minimumIds } from './wellbeing';
 export const REMINDERS = [
   { key: 'weigh', label: 'Weigh in', time: '07:30', title: '⚖️ Weigh in', body: 'Before you eat or drink, after the toilet. Log it on Today.' },
   { key: 'train', label: 'Train (your usual days)', time: '17:30', title: '🏋️ Gym time', body: "Open Train: last time's numbers are waiting to be beaten." },
+  { key: 'eat', label: 'Eat more (bulk, only if far behind)', time: '20:00', title: '🍽️ Calories to go', body: 'You are well short of today in the bulk.' },
   { key: 'food', label: 'Log food', time: '21:00', title: '📝 Log your food', body: 'Calories and protein for today. 30 seconds, and the plan stays accurate.' },
   { key: 'review', label: 'Review the day', time: '22:00', title: '🌙 Review your day', body: 'Mood, sleep, wins: 30 seconds.' },
   { key: 'core', label: 'Core check (only if missing)', time: '23:00', title: '⏳ One hour left', body: 'Check your core habits before midnight.' },
@@ -47,6 +49,9 @@ export function shouldRemind(key, state, day, today = dayKey()) {
       return !(isToday && state.body.food[today]?.kcal != null);
     case 'review':
       return !(isToday && isReviewed(state.journal[today]));
+    case 'eat':
+      // Only today, and only once your logged food shows you're far behind: no guessing for other days.
+      return isToday && bulkShortfall(state, today) != null;
     case 'core':
       return !(isToday && (isPerfectDay(state, today) || isRestDay(state, today)));
     case 'train': {
@@ -64,6 +69,12 @@ export function shouldRemind(key, state, day, today = dayKey()) {
 
 /** The text for a reminder; today's core check names what's still missing. */
 export function reminderBody(r, state, day, today = dayKey()) {
+  if (r.key === 'eat') {
+    const short = bulkShortfall(state, today);
+    if (short != null) {
+      return `About ${Math.round(short / 50) * 50} kcal still to eat today. Easy wins: a big shake with milk, oats and whey, or a bowl of rice.`;
+    }
+  }
   if (r.key === 'core' && day === today) {
     const done = state.completions[today] || [];
     const ids = state.badDays?.[today] ? minimumIds(state) : coreHabitIds(state);
@@ -82,6 +93,7 @@ export function reminderKey(state, today = dayKey()) {
     s,
     REMINDERS.map((r) => shouldRemind(r.key, state, today, today)),
     reminderBody(REMINDERS.find((r) => r.key === 'core'), state, today, today),
+    reminderBody(REMINDERS.find((r) => r.key === 'eat'), state, today, today),
     weekVolume(state.training, today).sessions,
     usualTrainingDays(state, today) ? [...usualTrainingDays(state, today)] : null,
     nextInbody(state, today).due,

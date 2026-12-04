@@ -3,6 +3,8 @@ import React, { useState } from 'react';
 import {
   ActionSheetIOS,
   Alert,
+  InputAccessoryView,
+  Keyboard,
   KeyboardAvoidingView,
   Modal,
   Platform,
@@ -67,12 +69,32 @@ export function ProgressBar({ value, color = colors.accent, height = 10 }) {
   );
 }
 
-export function Title({ children, sub }) {
+export function Title({ children, sub, right }) {
   return (
-    <View style={{ marginBottom: 18 }}>
-      <Text style={styles.title}>{children}</Text>
-      {sub ? <Text style={styles.sub}>{sub}</Text> : null}
+    <View style={styles.titleRow}>
+      <View style={{ flex: 1 }}>
+        <Text style={styles.title}>{children}</Text>
+        {sub ? <Text style={styles.sub}>{sub}</Text> : null}
+      </View>
+      {right}
     </View>
+  );
+}
+
+/** Give number fields inputAccessoryViewID={KEYBOARD_DONE}: the iPhone number pad has no key to close it. */
+export const KEYBOARD_DONE = 'keyboard-done';
+
+/** A "Done" bar above the iPhone keyboard. Render one per screen or sheet (it does nothing elsewhere). */
+export function KeyboardDoneBar() {
+  if (Platform.OS !== 'ios') return null;
+  return (
+    <InputAccessoryView nativeID={KEYBOARD_DONE}>
+      <View style={styles.doneBar}>
+        <Pressable onPress={() => Keyboard.dismiss()} accessibilityRole="button" accessibilityLabel="Close the keyboard" style={styles.doneKey}>
+          <Text style={styles.doneKeyText}>Done</Text>
+        </Pressable>
+      </View>
+    </InputAccessoryView>
   );
 }
 
@@ -230,6 +252,10 @@ const styles = StyleSheet.create({
   },
   track: { backgroundColor: colors.cardAlt, overflow: 'hidden' },
   iconButton: { width: MIN_TAP, height: MIN_TAP, alignItems: 'center', justifyContent: 'center' },
+  titleRow: { flexDirection: 'row', alignItems: 'flex-start', marginBottom: 18 },
+  doneBar: { flexDirection: 'row', justifyContent: 'flex-end', backgroundColor: colors.cardAlt, borderTopWidth: StyleSheet.hairlineWidth, borderTopColor: colors.border },
+  doneKey: { minHeight: MIN_TAP, paddingHorizontal: 18, justifyContent: 'center' },
+  doneKeyText: { color: colors.accentText, fontSize: 17, fontWeight: '700' },
   title: { color: colors.text, fontSize: 32, fontWeight: '800', letterSpacing: -0.5 },
   sub: { color: colors.muted, fontSize: 15, marginTop: 4 },
   button: { paddingVertical: 14, borderRadius: 14, alignItems: 'center' },

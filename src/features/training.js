@@ -142,6 +142,26 @@ export function suggestion(name, last) {
   return { text: `Beat ${topKg} kg × ${best}: one more rep on at least one set.`, kg: topKg };
 }
 
+const BARBELL = new Set(['Bench press', 'Barbell row', 'Overhead press', 'Squat', 'Romanian deadlift']);
+const BAR_KG = 20;
+
+/**
+ * Warm-up sets before the first working set of a big lift (long rest): 40%, 60% and 80% of the
+ * working weight for 10, 5 and 3 reps, rounded to the nearest 2.5 kg, never under the empty bar.
+ * Empty for small lifts and light weights.
+ */
+export function warmupSets(name, workKg) {
+  const info = exerciseInfo(name);
+  if (!(workKg >= 30) || info.rest < 150) return [];
+  const min = BARBELL.has(name) ? BAR_KG : 2.5;
+  const sets = [];
+  for (const [pct, reps] of [[0.4, 10], [0.6, 5], [0.8, 3]]) {
+    const kg = Math.max(min, Math.round((workKg * pct) / 2.5) * 2.5);
+    if (kg < workKg && !sets.some((s) => s.kg === kg)) sets.push({ kg, reps });
+  }
+  return sets;
+}
+
 /** Monday of the week that `day` is in. */
 export function weekStart(day = dayKey()) {
   const d = parseDay(day);

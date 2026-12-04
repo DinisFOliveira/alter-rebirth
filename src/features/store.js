@@ -63,6 +63,8 @@ function makeDefaultState() {
     bedTaps: {}, // { wakeDay: 'HH:MM' } tapped "Going to sleep" in night mode
     badDays: {}, // { day: true } minimum days, see wellbeing.js
     lastBackupAt: null,
+    meals: [], // favourite meals: [{ id, name, kcal, protein }]
+    prefs: { coreOnly: false }, // Today shows only the core habits
   };
 }
 
@@ -82,6 +84,7 @@ function migrate(saved) {
     body: { ...EMPTY_BODY, ...saved.body },
     training: { ...EMPTY_TRAINING, ...saved.training },
     reminders: { on: false, times: {}, off: {}, ...saved.reminders },
+    prefs: { coreOnly: false, ...saved.prefs },
   };
   let habits = saved.habits.map((h) => (h.stat ? h : { ...h, stat: STAT_BY_EMOJI[h.emoji] || 'discipline' }));
 
@@ -123,6 +126,22 @@ function autoComplete(s, habitName, day) {
   const list = s.completions[day] || [];
   if (!habit || list.includes(habit.id)) return s.completions;
   return { ...s.completions, [day]: [...list, habit.id] };
+}
+
+/**
+ * A day's food set to { kcal, protein } (both null clears it). Ticks "Log my food", and
+ * "Hit my protein" once it's reached (today only, see autoComplete).
+ */
+function withFood(s, day, { kcal, protein }) {
+  const food = { ...s.body.food };
+  if (kcal == null && protein == null) delete food[day];
+  else food[day] = { kcal: kcal ?? null, protein: protein ?? null };
+  const next = { ...s, body: { ...s.body, food } };
+  if (kcal != null) next.completions = autoComplete(next, PLAN_HABITS.logFood, day);
+  if (protein != null && protein >= dayTargets(next, day).protein) {
+    next.completions = autoComplete(next, PLAN_HABITS.protein, day);
+  }
+  return { body: next.body, completions: next.completions };
 }
 
 // ---------- Derived values ----------
@@ -262,18 +281,46 @@ export function StoreProvider({ children }) {
       });
     },
     /** Calories and protein eaten on a day. Ticks "Log my food", and "Hit my protein" once it's reached. */
-    logFood(day, { kcal, protein }) {
+    logFood(day, food) {
+      update((s) => withFood(s, day, food));
+    },
+    /** Adds a meal or a snack ({ kcal, protein }) to what's already logged that day. */
+    addFood(day, { kcal, protein }) {
+      update((s) => {
+        const was = s.body.food[day] || {};
+        return withFood(s, day, { kcal: (was.kcal || 0) + (kcal || 0), protein: (was.protein || 0) + (protein || 0) });
+      });
+    },
+    /**
+     * Undo a quick add: the day's food goes back to `before`, and "Log my food" / "Hit my protein"
+     * go back to how they were (`doneBefore`: the day's completed ids at the time).
+     */
+    restoreFood(day, before, doneBefore) {
       update((s) => {
         const food = { ...s.body.food };
-        if (kcal == null && protein == null) delete food[day];
-        else food[day] = { kcal: kcal ?? null, protein: protein ?? null };
-        const next = { ...s, body: { ...s.body, food } };
-        if (kcal != null) next.completions = autoComplete(next, PLAN_HABITS.logFood, day);
-        if (protein != null && protein >= dayTargets(next, day).protein) {
-          next.completions = autoComplete(next, PLAN_HABITS.protein, day);
-        }
-        return { body: next.body, completions: next.completions };
+        if (before.kcal == null && before.protein == null) delete food[day];
+        else food[day] = { kcal: before.kcal ?? null, protein: before.protein ?? null };
+        const foodIds = s.habits
+          .filter((h) => [PLAN_HABITS.logFood, PLAN_HABITS.protein].some((n) => nameKey(n) === nameKey(h.name)))
+          .map((h) => h.id);
+        const list = (s.completions[day] || []).filter((id) => !foodIds.includes(id) || doneBefore.includes(id));
+        return { body: { ...s.body, food }, completions: { ...s.completions, [day]: list } };
       });
+    },
+    // ----- Favourite meals -----
+
+    saveMeal({ name, kcal, protein }) {
+      update((s) => ({ meals: [...(s.meals || []), { id: uid(), name, kcal, protein }] }));
+    },
+    deleteMeal(mealId) {
+      update((s) => ({ meals: (s.meals || []).filter((m) => m.id !== mealId) }));
+    },
+    /** The plan's starting numbers (weight, fat, height, age, maintenance, target fat). */
+    updatePlan(changes) {
+      update((s) => ({ plan: { ...s.plan, ...changes } }));
+    },
+    setPref(key, value) {
+      update((s) => ({ prefs: { ...s.prefs, [key]: value } }));
     },
     /** An InBody result; one per day, a new one on the same day replaces it. */
     addInbody({ day, fatPct, weight }) {

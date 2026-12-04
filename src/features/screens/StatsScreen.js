@@ -1,12 +1,12 @@
-import React from 'react';
-import { Alert, ScrollView, StyleSheet, Text, View } from 'react-native';
-import { Button, Card, ProgressBar, Title } from '../components';
+import React, { useState } from 'react';
+import { Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
+import { Card, IconButton, ProgressBar, Title } from '../components';
 import { FoodWeek, PerfectCalendar, WeightChart } from '../ProgressCharts';
 import { progression } from '../progression';
 import QuitSection from '../QuitSection';
-import RemindersCard from '../RemindersCard';
-import BackupCard from '../BackupCard';
-import { colors } from '../theme';
+import { isStale } from '../BackupCard';
+import SettingsSheet from '../SettingsSheet';
+import { colors, MIN_TAP } from '../theme';
 import { habitStreak, useStore } from '../store';
 import { isReviewed } from '../review';
 import { recentSessions } from '../training';
@@ -21,7 +21,8 @@ function Stat({ value, label, color = colors.text }) {
 }
 
 export default function StatsScreen() {
-  const { state, resetAll } = useStore();
+  const { state } = useStore();
+  const [settings, setSettings] = useState(false);
   const prog = progression(state);
   const journalCount = Object.values(state.journal).filter(isReviewed).length;
   const workouts = recentSessions(state.training, 10000).length;
@@ -31,15 +32,20 @@ export default function StatsScreen() {
     .sort((a, b) => b.s - a.s)
     .slice(0, 8);
 
-  const confirmReset = () =>
-    Alert.alert('Erase everything?', 'All habits, logs, workouts, timers, reviews and XP will be deleted. This cannot be undone.', [
-      { text: 'Cancel', style: 'cancel' },
-      { text: 'Erase', style: 'destructive', onPress: resetAll },
-    ]);
-
   return (
     <ScrollView contentContainerStyle={{ padding: 20, paddingBottom: 40 }}>
-      <Title sub="Your growth, in numbers">Progress</Title>
+      <Title
+        sub="Your growth, in numbers"
+        right={<IconButton icon="settings-outline" label="Settings" size={26} color={colors.accentText} onPress={() => setSettings(true)} />}
+      >
+        Progress
+      </Title>
+
+      {isStale(state.lastBackupAt) ? (
+        <Pressable onPress={() => setSettings(true)} accessibilityRole="button" style={styles.backup}>
+          <Text style={styles.backupText}>💾 {state.lastBackupAt ? 'No backup in over 2 weeks.' : 'No backup yet.'} Save one in Settings</Text>
+        </Pressable>
+      ) : null}
 
       <Card>
         <Text style={styles.cardTitle}>
@@ -93,13 +99,12 @@ export default function StatsScreen() {
         </Card>
       ) : null}
 
-      <RemindersCard />
-
-      <BackupCard />
-
       <QuitSection />
 
-      <Button label="Erase all data" outline color={colors.danger} onPress={confirmReset} style={{ marginTop: 24 }} />
+      <Pressable onPress={() => setSettings(true)} accessibilityRole="button" style={styles.settingsLink}>
+        <Text style={styles.settingsText}>⚙️ Settings: reminders, plan, meals, backup</Text>
+      </Pressable>
+      <SettingsSheet visible={settings} onClose={() => setSettings(false)} />
     </ScrollView>
   );
 }
@@ -107,6 +112,10 @@ export default function StatsScreen() {
 const styles = StyleSheet.create({
   cardTitle: { color: colors.text, fontSize: 17, fontWeight: '700' },
   muted: { color: colors.muted, fontSize: 14 },
+  backup: { minHeight: MIN_TAP, justifyContent: 'center', backgroundColor: '#2A2010', borderRadius: 14, paddingHorizontal: 14, marginBottom: 14, borderWidth: 1, borderColor: colors.fire },
+  backupText: { color: colors.text, fontSize: 14, fontWeight: '600' },
+  settingsLink: { minHeight: MIN_TAP, justifyContent: 'center', alignItems: 'center', marginTop: 10 },
+  settingsText: { color: colors.muted, fontSize: 14, fontWeight: '600' },
   statRow: { flexDirection: 'row', gap: 10, marginBottom: 14 },
   stat: {
     flex: 1,
