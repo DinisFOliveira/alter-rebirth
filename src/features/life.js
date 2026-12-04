@@ -1,0 +1,95 @@
+/**
+ * The rest of life (pure logic): a weekly social challenge, the haircut rhythm, the focus timer and
+ * what a workout costs.
+ */
+import { addDays, dayKey, daysBetween, parseDay } from './dates';
+import { weekStart } from './training';
+
+/** Social challenges from easiest to hardest. One a week; trying counts as much as succeeding. */
+export const SOCIAL_LADDER = [
+  { key: 'smile', text: 'Say good morning to someone you usually ignore (neighbour, doorman, barista).' },
+  { key: 'thanks', text: 'Thank a cashier or waiter by looking them in the eye and asking how their day is going.' },
+  { key: 'directions', text: 'Ask a stranger for directions or a recommendation, even if you know the answer.' },
+  { key: 'compliment', text: 'Give a stranger a genuine compliment (shoes, dog, jacket).' },
+  { key: 'gym', text: 'Ask someone at the gym how many sets they have left, or for a spot.' },
+  { key: 'message', text: 'Message a friend you haven’t talked to in a while and suggest meeting up.' },
+  { key: 'call', text: 'Call (don’t text) a friend or family member just to talk.' },
+  { key: 'small-talk', text: 'Start a 2-minute conversation with someone in a queue or a class.' },
+  { key: 'invite', text: 'Invite someone to do something: coffee, a walk, the gym.' },
+  { key: 'event', text: 'Go to an event or group activity where you know almost no one.' },
+  { key: 'opinion', text: 'Share your honest opinion in a group conversation instead of agreeing.' },
+  { key: 'ask-out', text: 'Ask for what you want: a number, a date, a favour. A no is still a win.' },
+];
+
+/** This week's challenge, and how you did if it's already logged. */
+export function socialThisWeek(state, today) {
+  const log = state.social?.log || [];
+  const monday = weekStart(today);
+  const done = log.find((e) => e.day >= monday && e.day <= today) || null;
+  // Every attempt moves you up the ladder; the last rung repeats.
+  const before = log.filter((e) => e.day < monday).length;
+  const challenge = done
+    ? SOCIAL_LADDER.find((c) => c.key === done.key) || SOCIAL_LADDER[0]
+    : SOCIAL_LADDER[Math.min(before, SOCIAL_LADDER.length - 1)];
+  return { challenge, done, step: Math.min(before, SOCIAL_LADDER.length - 1) + 1, of: SOCIAL_LADDER.length };
+}
+
+export const HAIRCUT_EVERY = 28;
+
+/** Days since the last haircut and whether one is due (null until you log one). */
+export function haircutStatus(state, today) {
+  if (!state.haircut) return null;
+  const since = daysBetween(state.haircut, today);
+  return { since, due: since >= HAIRCUT_EVERY, dueOn: dayKey(addDays(parseDay(state.haircut), HAIRCUT_EVERY)) };
+}
+
+export const FOCUS_MIN = 25;
+export const BREAK_MIN = 5;
+
+/** Gym cost per workout this month: the monthly fee over the workouts so far (null without a fee). */
+export function costPerWorkout(state, today) {
+  const fee = state.prefs?.gymMonthly;
+  if (!(fee > 0)) return null;
+  const month = today.slice(0, 7);
+  const workouts = Object.entries(state.training?.sessions || {}).filter(
+    ([d, s]) => d.startsWith(month) && d <= today && s.exercises.some((e) => e.sets.length)
+  ).length;
+  return { fee, workouts, each: workouts ? fee / workouts : null };
+}
+
+const DAY = 24 * 60 * 60 * 1000;
+
+/** Money a quit has saved since its last slip (null without a daily cost). */
+export function moneySaved(quit, nowMs) {
+  if (!(quit.perDay > 0)) return null;
+  return Math.floor((nowMs - quit.startedAt) / DAY) * quit.perDay;
+}
+
+/** Quit-timer milestones, in days. */
+export const QUIT_MILESTONES = [
+  { days: 1, label: '1 day' },
+  { days: 3, label: '3 days' },
+  { days: 7, label: '1 week' },
+  { days: 14, label: '2 weeks' },
+  { days: 30, label: '1 month' },
+  { days: 90, label: '3 months' },
+  { days: 180, label: '6 months' },
+  { days: 365, label: '1 year' },
+];
+
+/** The next milestone of a quit after `nowMs`: { label, at } or null. */
+export function nextQuitMilestone(quit, nowMs) {
+  const m = QUIT_MILESTONES.find((x) => quit.startedAt + x.days * DAY > nowMs);
+  return m ? { label: m.label, at: quit.startedAt + m.days * DAY } : null;
+}
+
+/** "12d 4h", "5h 20m" or "18m". */
+export function shortClean(ms) {
+  const s = Math.max(0, Math.floor(ms / 1000));
+  const d = Math.floor(s / 86400);
+  const h = Math.floor((s % 86400) / 3600);
+  const m = Math.floor((s % 3600) / 60);
+  if (d > 0) return `${d}d ${h}h`;
+  if (h > 0) return `${h}h ${m}m`;
+  return `${m}m`;
+}

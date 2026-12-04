@@ -15,7 +15,10 @@ const SPARKS = [
 ];
 
 /** The alter ego figure. Gains eyes, sparks, wings and a halo as `stage` (0-4) rises. */
-export default function AlterAvatar({ stage = 0, size = 220, animated = true }) {
+export default function AlterAvatar({ stage = 0, size = 220, animated = true, mood = 'calm' }) {
+  // Tired: eyes half shut. Proud or on fire: bright golden eyes.
+  const tired = stage > 0 && mood === 'tired';
+  const bright = mood === 'proud' || mood === 'fire';
   const s = STAGES[Math.max(0, Math.min(stage, STAGES.length - 1))];
   const [breathe] = useState(() => new Animated.Value(0));
 
@@ -94,15 +97,15 @@ export default function AlterAvatar({ stage = 0, size = 220, animated = true }) 
           <Circle cx="100" cy="76" r="22" fill="url(#body)" fillOpacity={stage === 0 ? 0.55 : 1} />
 
           {/* Eyes: closed when dormant, glowing once awakened */}
-          {stage === 0 ? (
+          {stage === 0 || tired ? (
             <>
               <Path d="M89 78 Q93 81 97 78" stroke="#1A1A24" strokeWidth={2} fill="none" strokeLinecap="round" />
               <Path d="M103 78 Q107 81 111 78" stroke="#1A1A24" strokeWidth={2} fill="none" strokeLinecap="round" />
             </>
           ) : (
             <>
-              <Ellipse cx="93" cy="77" rx="3.5" ry="2.5" fill="#FFFFFF" />
-              <Ellipse cx="107" cy="77" rx="3.5" ry="2.5" fill="#FFFFFF" />
+              <Ellipse cx="93" cy="77" rx={bright ? 4.5 : 3.5} ry={bright ? 3.5 : 2.5} fill={bright ? '#FFE08A' : '#FFFFFF'} />
+              <Ellipse cx="107" cy="77" rx={bright ? 4.5 : 3.5} ry={bright ? 3.5 : 2.5} fill={bright ? '#FFE08A' : '#FFFFFF'} />
             </>
           )}
 

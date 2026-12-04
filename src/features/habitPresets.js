@@ -3,7 +3,19 @@
  * Each habit is [name, emoji, stat]. `since` is the preset version that added the group:
  * existing users get a group added once when the version goes up (see store.js migrate).
  */
-export const PRESETS_VERSION = 2;
+export const PRESETS_VERSION = 3;
+
+/**
+ * Habits done in parts (morning and night): each part is one tap, and the habit counts as done
+ * once every part is done.
+ */
+export const HABIT_PARTS = {
+  skincare: [
+    { key: 'am', label: '☀️ AM' },
+    { key: 'pm', label: '🌙 PM' },
+  ],
+};
+export const SKINCARE = 'Skincare';
 
 /** Habits the app ticks for you: logging numbers on the Today plan card, or finishing a workout on Train. */
 export const PLAN_HABITS = {
@@ -64,8 +76,7 @@ export const HABIT_GROUPS = [
     title: 'Self-care',
     emoji: '🚿',
     habits: [
-      ['Morning skincare', '🧴', 'discipline'],
-      ['Night skincare', '🌙', 'discipline'],
+      ['Skincare', '🧴', 'discipline'],
       ['Brush your teeth', '🪥', 'body'],
       ['Floss your teeth', '🦷', 'body'],
       ['Shower', '🚿', 'body'],

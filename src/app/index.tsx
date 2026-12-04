@@ -57,7 +57,7 @@ function TabBar({ active, onChange }: { active: TabKey; onChange: (k: TabKey) =>
 }
 
 export default function Home() {
-  const { state, markStageSeen } = useStore();
+  const { state, markStageSeen, finishTimer } = useStore();
   const [tab, setTab] = useState<TabKey>('today');
   // Tabs stay loaded once visited, so drafts and scroll positions survive switching.
   const [visited, setVisited] = useState<TabKey[]>(['today']);
@@ -73,7 +73,14 @@ export default function Home() {
   }, [state, stage, seen, markStageSeen]);
   // Reminders are rescheduled on launch and whenever they should change (settings, today's progress).
   // The day is part of the key, so reminders are rescheduled after midnight too.
-  const today = dayKey(useNow());
+  const now = useNow();
+  const today = dayKey(now);
+  // A focus timer that ended while the app was closed or on another screen is counted here.
+  const timerOver = !!state?.timer && now.getTime() >= state.timer.endsAt;
+  useEffect(() => {
+    if (timerOver) finishTimer();
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [timerOver]);
   const remindKey = state ? reminderKey(state, today) : null;
   useEffect(() => {
     if (remindKey && state) syncReminders(state);

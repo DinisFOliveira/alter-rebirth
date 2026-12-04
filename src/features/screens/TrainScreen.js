@@ -5,6 +5,8 @@ import { Button, Card, IconButton, KEYBOARD_DONE, KeyboardDoneBar, ProgressBar, 
 import { shortDate } from '../plan';
 import { parseNumber, fmt } from '../planUi';
 import { useNow } from '../now';
+import { PR_XP, WORKOUT_XP } from '../progression';
+import { costPerWorkout } from '../life';
 import { dayKey, useStore } from '../store';
 import { colors, MIN_TAP, textOn } from '../theme';
 import {
@@ -15,9 +17,12 @@ import {
   bestE1rm,
   daysSinceTraining,
   e1rm,
+  STALL_TIPS,
   exerciseInfo,
+  isStalled,
   lastTime,
   nextTemplate,
+  prsOn,
   recentSessions,
   sessionSummary,
   suggestion,
@@ -61,6 +66,7 @@ function ExerciseBlock({ ex, day, training, finished, onAddSet, onRemoveSet, onR
   const info = exerciseInfo(ex.name);
   const last = lastTime(training, ex.name, day);
   const tip = suggestion(ex.name, last);
+  const stalled = isStalled(training, ex.name, day);
   const best = bestE1rm(training, ex.name, day);
   const lastKg = ex.sets.length ? ex.sets[ex.sets.length - 1].kg : null;
   const defaultKg = lastKg ?? tip.kg;
@@ -110,6 +116,16 @@ function ExerciseBlock({ ex, day, training, finished, onAddSet, onRemoveSet, onR
         {last ? `Last (${shortDate(last.day)}): ${last.sets.map(fmtSet).join(', ')}` : 'First time logging this one'}
       </Text>
       {!finished ? <Text style={[styles.tip, tip.up && { color: colors.accent2 }]}>{tip.up ? '⬆️ ' : '🎯 '}{tip.text}</Text> : null}
+      {!finished && stalled ? (
+        <View style={styles.stall}>
+          <Text style={styles.stallTitle}>⚠️ No progress here in 3 sessions</Text>
+          {STALL_TIPS.map((t) => (
+            <Text key={t} style={styles.stallText}>
+              • {t}
+            </Text>
+          ))}
+        </View>
+      ) : null}
       {warmups.length ? (
         <Text style={styles.warmup}>
           🔥 Warm up first: {warmups.map((w) => `${w.kg} × ${w.reps}`).join(' · ')}
@@ -212,6 +228,8 @@ export default function TrainScreen() {
   const sinceLast = daysSinceTraining(training, today);
   const recent = recentSessions(training).filter((d) => d !== today || session?.finished);
   const loggedSets = session ? session.exercises.reduce((n, e) => n + e.sets.length, 0) : 0;
+  const prsToday = session ? prsOn(training, today) : [];
+  const cost = costPerWorkout(state, today);
 
   const start = () => {
     Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Medium).catch(() => {});
@@ -220,7 +238,7 @@ export default function TrainScreen() {
   };
 
   const finish = () =>
-    Alert.alert('Finish the workout?', `${loggedSets} sets logged. This ticks "Gym for 1 hour".`, [
+    Alert.alert('Finish the workout?', `${loggedSets} sets logged. This ticks "Gym for 1 hour" and gives +${WORKOUT_XP + PR_XP * prsToday.length} XP.`, [
       { text: 'Keep going', style: 'cancel' },
       {
         text: 'Finish',
@@ -311,6 +329,12 @@ export default function TrainScreen() {
             <IconButton icon="ellipsis-horizontal" label="Workout options" onPress={sessionMenu} />
           </View>
 
+          {prsToday.length ? (
+            <Text style={styles.alterPr} accessibilityLiveRegion="polite">
+              🏆 {state.alterName}: &quot;{prsToday.length === 1 ? `New record on ${prsToday[0]}! I felt that.` : `${prsToday.length} records today. We are getting strong.`}&quot;
+            </Text>
+          ) : null}
+
           {rest && !session.finished ? (
             <RestTimer key={rest.since} since={rest.since} target={rest.target} onDismiss={() => setRest(null)} />
           ) : null}
@@ -351,6 +375,10 @@ export default function TrainScreen() {
       <Card>
         <Text style={styles.cardTitle}>Sets this week</Text>
         <Text style={styles.muted}>The plan: 10–20 hard sets per muscle a week. Since Monday {shortDate(week.from)}.</Text>
+        <Text style={styles.muted}>
+          {`Every finished workout gives +${WORKOUT_XP} XP, and +${PR_XP} more for each record.`}
+          {cost ? (cost.each ? ` Gym this month: €${cost.each.toFixed(2)} per workout (${cost.workouts} so far).` : ` Gym: €${cost.fee}/month, first workout of the month makes it count.`) : ''}
+        </Text>
         <View style={{ gap: 10, marginTop: 12 }}>
           {Object.entries(MUSCLES).map(([key, m]) => {
             const n = week.sets[key];
@@ -464,6 +492,10 @@ const styles = StyleSheet.create({
   exMeta: { color: colors.muted, fontSize: 12, marginTop: 2 },
   last: { color: colors.muted, fontSize: 13, marginTop: 6 },
   tip: { color: colors.accentText, fontSize: 13, marginTop: 4, lineHeight: 18 },
+  stall: { backgroundColor: '#2A2010', borderRadius: 10, padding: 10, marginTop: 6 },
+  stallTitle: { color: colors.fire, fontSize: 13, fontWeight: '700' },
+  stallText: { color: colors.text, fontSize: 12, lineHeight: 18, marginTop: 2 },
+  alterPr: { color: '#FFC845', fontSize: 14, fontWeight: '600', marginTop: 10, lineHeight: 20 },
   warmup: { color: colors.fire, fontSize: 13, marginTop: 4, lineHeight: 18 },
   warmupNote: { color: colors.muted },
   repeat: { minHeight: MIN_TAP, justifyContent: 'center', alignItems: 'center', marginTop: 8, borderRadius: 12, borderWidth: 1, borderColor: colors.border },

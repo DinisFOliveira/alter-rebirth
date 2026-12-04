@@ -13,6 +13,8 @@ import {
   dayTargets,
   inbodyFor,
   nextInbody,
+  nextPhaseChange,
+  projectWeight,
   shortDate,
   trendStatus,
   weekAverage,
@@ -61,6 +63,7 @@ function PlanBody({ onClose }) {
   const [fatPct, setFatPct] = useState(null);
   const [ibWeight, setIbWeight] = useState(state.body.weights[today] ?? null);
   const startedCut = state.plan.cutStarts?.[phase.cycle.key];
+  const change = nextPhaseChange(state, today);
 
   const recentWeights = Object.entries(state.body.weights)
     .sort(([a], [b]) => (a < b ? 1 : -1))
@@ -181,6 +184,9 @@ function PlanBody({ onClose }) {
           <Text style={[styles.small, { color: TREND_TEXT[trend.status][1] }]}>
             {TREND_TEXT[trend.status][0]} · aim {fmtRate(trend.range[0])} to {fmtRate(trend.range[1])}
           </Text>
+          {projectWeight(state, today, change.day) != null ? (
+            <Row label={`At this rate on ${shortDate(change.day)}`} value={`≈ ${fmtKg(projectWeight(state, today, change.day))} kg`} />
+          ) : null}
           {recentWeights.length ? (
             <View style={styles.weights}>
               {recentWeights.map(([k, kg]) => (

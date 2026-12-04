@@ -31,7 +31,10 @@ export function NowProvider({ children }) {
   return <NowContext.Provider value={now}>{children}</NowContext.Provider>;
 }
 
-/** The current time, refreshed every minute. */
+/**
+ * The current time, refreshed every minute.
+ * @returns {Date}
+ */
 export function useNow() {
   const now = useContext(NowContext);
   if (!now) throw new Error('useNow must be used inside NowProvider');

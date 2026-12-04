@@ -5,10 +5,11 @@ import { Card } from './components';
 import { PHASE_INFO, shortDate } from './plan';
 import { MILESTONES, programStatus } from './program';
 import { RULES, progression } from './progression';
-import { useStore } from './store';
+import { useNow } from './now';
+import { dayKey, useStore } from './store';
 import { colors, MIN_TAP } from './theme';
 
-const EVENT_ICON = { miss: '❌', relapse: '💀', heal: '💚', milestone: '🏆', rest: '🌧️' };
+const EVENT_ICON = { miss: '❌', relapse: '💀', heal: '💚', milestone: '🏆', rest: '🌧️', workout: '🏋️', comeback: '💪', redeem: '🔁' };
 
 function Ring({ value, color, size = 120, stroke = 10, children, ...a11y }) {
   const r = (size - stroke) / 2;
@@ -39,8 +40,9 @@ function Ring({ value, color, size = 120, stroke = 10, children, ...a11y }) {
 export default function ProgramCard() {
   const { state } = useStore();
   const [showRules, setShowRules] = useState(false);
-  const run = programStatus(state);
-  const prog = progression(state);
+  const today = dayKey(useNow());
+  const run = programStatus(state, today);
+  const prog = progression(state, today);
   const nextMilestone = MILESTONES.find((m) => run.successes < m.day);
 
   return (

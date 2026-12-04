@@ -1,8 +1,8 @@
 import React, { createContext, useContext, useEffect, useState } from 'react';
 import AsyncStorage from '@react-native-async-storage/async-storage';
-import { addDays, dayKey } from './dates';
+import { addDays, dayKey, parseDay } from './dates';
 import { levelInfo, progression } from './progression';
-import { DEFAULT_CORE, HABIT_GROUPS, PLAN_HABITS, PRESETS_VERSION, nameKey } from './habitPresets';
+import { DEFAULT_CORE, HABIT_GROUPS, HABIT_PARTS, PLAN_HABITS, PRESETS_VERSION, SKINCARE, nameKey } from './habitPresets';
 import { DEFAULT_PLAN, EMPTY_BODY, cycleFor, dayTargets } from './plan';
 import { EMPTY_TRAINING, makeSession } from './training';
 import { SLEEP_GOAL_MIN, sleepMinutes } from './sleep';
@@ -16,7 +16,19 @@ const DEFAULT_HABIT_XP = 10;
 
 const uid = () => Date.now().toString(36) + Math.random().toString(36).slice(2, 7);
 
-const makeHabit = ([name, emoji, stat]) => ({ id: uid(), name, emoji, stat, xp: DEFAULT_HABIT_XP });
+const makeHabit = ([name, emoji, stat]) => ({
+  id: uid(),
+  name,
+  emoji,
+  stat,
+  xp: DEFAULT_HABIT_XP,
+  ...(nameKey(name) === nameKey(SKINCARE) ? { parts: 'skincare' } : {}),
+});
+
+/** The parts of a habit done in parts (see HABIT_PARTS), or null. */
+export const habitParts = (habit) => (habit.parts ? HABIT_PARTS[habit.parts] || null : null);
+
+const SLEEP_OPTIONS_7 = ['7-8', '8-9', '9+'];
 
 /** Core habit ids for the default core habits that exist in a list. */
 const defaultCoreIds = (habits) =>
@@ -64,7 +76,13 @@ function makeDefaultState() {
     badDays: {}, // { day: true } minimum days, see wellbeing.js
     lastBackupAt: null,
     meals: [], // favourite meals: [{ id, name, kcal, protein }]
-    prefs: { coreOnly: false }, // Today shows only the core habits
+    prefs: { coreOnly: false }, // Today shows only the core habits; gymMonthly (€), weekSeen
+    parts: {}, // { day: { habitId: ['am', 'pm'] } } for habits done in parts
+    social: { log: [] }, // social challenges: [{ day, key, ok }]
+    haircut: null, // day of the last haircut
+    focus: {}, // { day: focus blocks finished }
+    timer: null, // { mode: 'focus' | 'break', startedAt, endsAt } while a focus timer runs
+    vacations: [], // [{ from, to }], see wellbeing.js
   };
 }
 
@@ -113,7 +131,18 @@ function migrate(saved) {
     program = { ...program, planCore: true };
   }
 
-  return { ...state, habits, program, presetsVersion: PRESETS_VERSION };
+  // One time (presets v3): morning and night skincare become one Skincare habit done in two parts.
+  // The morning habit keeps its id (and history); the night one leaves the list.
+  if (version < 3) {
+    const am = habits.find((h) => nameKey(h.name) === 'morning skincare');
+    const pm = habits.find((h) => nameKey(h.name) === 'night skincare');
+    if (am && pm) {
+      habits = habits.filter((h) => h.id !== pm.id).map((h) => (h.id === am.id ? { ...h, name: SKINCARE, parts: 'skincare' } : h));
+      if ((program.coreIds || []).includes(pm.id)) program = withCore(program, program.coreIds.filter((id) => id !== pm.id));
+    }
+  }
+
+  return { ...state, habits, program, presetsVersion: PRESETS_VERSION, social: { log: [], ...saved.social } };
 }
 
 /**
@@ -208,8 +237,30 @@ export function StoreProvider({ children }) {
     toggleHabit(habitId, day = dayKey()) {
       update((s) => {
         const list = s.completions[day] || [];
-        const next = list.includes(habitId) ? list.filter((id) => id !== habitId) : [...list, habitId];
-        return { completions: { ...s.completions, [day]: next } };
+        const undo = list.includes(habitId);
+        const next = undo ? list.filter((id) => id !== habitId) : [...list, habitId];
+        // A habit done in parts: ticking it ticks every part, unticking clears them.
+        const habit = s.habits.find((h) => h.id === habitId);
+        const parts = habit && habitParts(habit);
+        const dayParts = { ...(s.parts?.[day] || {}) };
+        if (parts) dayParts[habitId] = undo ? [] : parts.map((p) => p.key);
+        return { completions: { ...s.completions, [day]: next }, parts: parts ? { ...s.parts, [day]: dayParts } : s.parts };
+      });
+    },
+    /** One part of a habit done in parts (e.g. the morning skincare). Every part done = habit done. */
+    togglePart(habitId, part, day = dayKey()) {
+      update((s) => {
+        const habit = s.habits.find((h) => h.id === habitId);
+        const parts = habit && habitParts(habit);
+        if (!parts) return {};
+        const was = s.parts?.[day]?.[habitId] || [];
+        const now = was.includes(part) ? was.filter((p) => p !== part) : [...was, part];
+        const all = parts.every((p) => now.includes(p.key));
+        const list = (s.completions[day] || []).filter((id) => id !== habitId);
+        return {
+          parts: { ...s.parts, [day]: { ...(s.parts?.[day] || {}), [habitId]: now } },
+          completions: { ...s.completions, [day]: all ? [...list, habitId] : list },
+        };
       });
     },
     addHabit(name, emoji, stat = 'discipline') {
@@ -265,8 +316,56 @@ export function StoreProvider({ children }) {
     deleteQuit(quitId) {
       update((s) => ({ quits: s.quits.filter((q) => q.id !== quitId) }));
     },
+    /** Saving a review that says you slept 7 h or more ticks "Sleep 7+ hours" (today only). */
     saveJournal(day, entry) {
-      update((s) => ({ journal: { ...s.journal, [day]: entry } }));
+      update((s) => {
+        const next = { ...s, journal: { ...s.journal, [day]: entry } };
+        const slept = entry.reviewed && SLEEP_OPTIONS_7.includes(entry.sleep);
+        return { journal: next.journal, completions: slept ? autoComplete(next, SLEEP_HABIT, day) : s.completions };
+      });
+    },
+    /** What a quit habit cost you per day (in €), for the money saved. */
+    setQuitCost(quitId, perDay) {
+      update((s) => ({ quits: s.quits.map((q) => (q.id === quitId ? { ...q, perDay } : q)) }));
+    },
+    // ----- Lote 4: social challenges, haircut, focus timer, vacation -----
+
+    /** This week's social challenge, done (ok) or tried and it went badly (still counts). */
+    logSocial(day, key, ok) {
+      update((s) => ({ social: { ...s.social, log: [...(s.social?.log || []), { day, key, ok }] } }));
+    },
+    undoSocial(day) {
+      update((s) => ({ social: { ...s.social, log: (s.social?.log || []).filter((e) => e.day !== day) } }));
+    },
+    setHaircut(day) {
+      update(() => ({ haircut: day }));
+    },
+    startTimer(mode, minutes) {
+      const now = Date.now();
+      update(() => ({ timer: { mode, startedAt: now, endsAt: now + minutes * 60 * 1000 } }));
+    },
+    stopTimer() {
+      update(() => ({ timer: null }));
+    },
+    /** A finished timer: a focus block counts for the day it ended on. */
+    finishTimer() {
+      update((s) => {
+        if (!s.timer) return {};
+        if (s.timer.mode !== 'focus') return { timer: null };
+        const day = dayKey(new Date(s.timer.endsAt));
+        return { timer: null, focus: { ...s.focus, [day]: (s.focus?.[day] || 0) + 1 } };
+      });
+    },
+    startVacation(day = dayKey()) {
+      update((s) => ({ vacations: [...(s.vacations || []).filter((v) => v.to), { from: day, to: null }] }));
+    },
+    /** Ends the vacation: yesterday was its last day, so today is judged again. A vacation started today is just removed. */
+    endVacation(day = dayKey()) {
+      update((s) => ({
+        vacations: (s.vacations || [])
+          .filter((v) => v.to || v.from < day)
+          .map((v) => (v.to ? v : { ...v, to: dayKey(addDays(parseDay(day), -1)) })),
+      }));
     },
     // ----- Year plan logs -----
 

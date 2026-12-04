@@ -1,4 +1,4 @@
-import React, { useState } from 'react';
+import React, { useEffect, useState } from 'react';
 import { Alert, LayoutAnimation, Platform, Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
 import * as Haptics from 'expo-haptics';
 import { Ionicons } from '@expo/vector-icons';
@@ -6,7 +6,9 @@ import HabitLibrary from '../HabitLibrary';
 import { Button, Card, IconButton, KeyboardDoneBar, ProgressBar, PromptModal, Title, showActions } from '../components';
 import { colors, MIN_TAP } from '../theme';
 import { RULES, progression } from '../progression';
-import { addDays, dayKey, habitStreak, useStore } from '../store';
+import { addDays, dayKey, habitParts, habitStreak, useStore } from '../store';
+import FocusSheet from '../FocusSheet';
+import { AlterNote, FocusLink, HaircutNote, NeverMissTwice, SocialCard, VacationBanner, WeekSummaryCard } from '../TodayExtras';
 import { STATS, STAT_KEYS } from '../alter';
 import PlanCard from '../PlanCard';
 import { programStatus } from '../program';
@@ -45,7 +47,14 @@ function greeting(h) {
 }
 
 export default function TodayScreen() {
-  const { state, toggleHabit, addHabit, updateHabit, deleteHabit, toggleCore, setBadDay, setPref } = useStore();
+  const { state, toggleHabit, togglePart, addHabit, updateHabit, deleteHabit, toggleCore, setBadDay, setPref } = useStore();
+  const [toast, setToast] = useState(null); // { text }
+  const [focusOpen, setFocusOpen] = useState(false);
+  useEffect(() => {
+    if (!toast) return undefined;
+    const t = setTimeout(() => setToast(null), 2200);
+    return () => clearTimeout(t);
+  }, [toast]);
   const [othersOpen, setOthersOpen] = useState(false);
   const coreOnly = !!state.prefs?.coreOnly;
   const [support, setSupport] = useState(false);
@@ -69,10 +78,26 @@ export default function TodayScreen() {
   const focusId = state.journal[dayKey(addDays(now, -1))]?.focusHabit;
   const focusHabit = state.habits.find((h) => h.id === focusId);
 
+  /** What ticking a habit earns, shown for a moment: "+10 XP", or with the perfect-day multiplier. */
+  const xpToast = (habit) => {
+    const after = [...doneToday, habit.id];
+    const perfectAfter = !prog.todayVacation && run.coreIds.length > 0 && run.coreIds.every((id) => after.includes(id));
+    const mult = prog.multiplier;
+    if (perfectAfter && !prog.todayPerfect) {
+      setToast({ text: `🔥 Perfect day! All of today's XP ×${mult.toFixed(2)}` });
+    } else if (perfectAfter) {
+      setToast({ text: `+${habit.xp} × ${mult.toFixed(2)} = +${Math.round(habit.xp * mult)} XP` });
+    } else {
+      setToast({ text: `+${habit.xp} XP` });
+    }
+  };
+
   const onToggle = (id) => {
     Haptics.impactAsync(
       doneToday.includes(id) ? Haptics.ImpactFeedbackStyle.Light : Haptics.ImpactFeedbackStyle.Medium
     ).catch(() => {});
+    const habit = state.habits.find((h) => h.id === id);
+    if (habit && !doneToday.includes(id)) xpToast(habit);
     // Done habits slide to the end of their list.
     LayoutAnimation.configureNext(LayoutAnimation.Presets.easeInEaseOut);
     toggleHabit(id);
@@ -145,6 +170,7 @@ export default function TodayScreen() {
     const streak = habitStreak(state, h.id, now);
     const core = coreSet.has(h.id);
     const statLabel = STATS[h.stat || 'discipline'].label;
+    const parts = habitParts(h);
     const a11yLabel = [
       h.name,
       core ? 'core habit' : null,
@@ -181,12 +207,38 @@ export default function TodayScreen() {
               {streak > 0 ? `🔥 ${streak} day${streak === 1 ? '' : 's'}  ·  ` : ''}+{h.xp} XP  ·  {statLabel}
             </Text>
           </View>
-          <Ionicons
-            name={done ? 'checkmark-circle' : 'ellipse-outline'}
-            size={30}
-            color={done ? colors.accent2 : colors.muted}
-          />
+          {parts ? null : (
+            <Ionicons
+              name={done ? 'checkmark-circle' : 'ellipse-outline'}
+              size={30}
+              color={done ? colors.accent2 : colors.muted}
+            />
+          )}
         </Pressable>
+        {parts
+          ? parts.map((p) => {
+              const on = (state.parts?.[today]?.[h.id] || []).includes(p.key) || done;
+              return (
+                <Pressable
+                  key={p.key}
+                  onPress={() => {
+                    Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light).catch(() => {});
+                    // The last part completes the habit.
+                    const partsDone = state.parts?.[today]?.[h.id] || [];
+                    if (!on && parts.every((x) => x.key === p.key || partsDone.includes(x.key))) xpToast(h);
+                    LayoutAnimation.configureNext(LayoutAnimation.Presets.easeInEaseOut);
+                    togglePart(h.id, p.key, today);
+                  }}
+                  accessibilityRole="checkbox"
+                  aria-checked={on}
+                  accessibilityLabel={`${h.name}, ${p.label}`}
+                  style={[styles.part, on && styles.partOn]}
+                >
+                  <Text style={[styles.partText, on && { color: colors.bg }]}>{p.label}</Text>
+                </Pressable>
+              );
+            })
+          : null}
         <IconButton icon="ellipsis-horizontal" label={`More options for ${h.name}`} onPress={() => openMenu(h)} />
       </View>
     );
@@ -195,6 +247,7 @@ export default function TodayScreen() {
   const dateLabel = now.toLocaleDateString(undefined, { weekday: 'long', month: 'long', day: 'numeric' });
 
   return (
+    <View style={{ flex: 1 }}>
     <ScrollView
       contentContainerStyle={styles.container}
       keyboardShouldPersistTaps="handled"
@@ -202,8 +255,13 @@ export default function TodayScreen() {
       automaticallyAdjustKeyboardInsets
     >
       <Title sub={dateLabel}>{greeting(hour)}</Title>
+      <AlterNote today={today} now={now} prog={prog} />
 
-      {hour >= 17 && missingCore.length ? (
+      <VacationBanner prog={prog} />
+      <NeverMissTwice prog={prog} />
+      <WeekSummaryCard today={today} now={now} />
+
+      {hour >= 17 && missingCore.length && !prog.todayVacation ? (
         <View style={[styles.warning, hoursLeft <= 3 && styles.warningHot]} accessibilityRole="alert">
           <Text style={styles.warningTitle}>
             ⏳ {hoursLeft <= 1 ? 'Less than an hour' : `${hoursLeft} hours`} left to save today
@@ -264,7 +322,9 @@ export default function TodayScreen() {
             {lv.into} / {lv.need} XP to level {lv.level + 1}
           </Text>
           <Text style={styles.xpText}>
-            {prog.todayPerfect
+            {prog.todayVacation
+              ? '🏖️ Vacation: habits give plain XP, nothing is lost'
+              : prog.todayPerfect
               ? `🔥 Perfect day · earning ×${prog.multiplier.toFixed(2)} XP`
               : prog.todayRest
               ? '🌧️ Minimum day done · no strike today'
@@ -340,9 +400,14 @@ export default function TodayScreen() {
       ) : null}
       {state.habits.length === 0 ? <Text style={styles.empty}>No habits yet. Add some below.</Text> : null}
 
-      <Button label="+ Add habits" onPress={() => setBrowsing(true)} style={{ marginTop: 8 }} />
+      <Button label="+ Add habits" onPress={() => setBrowsing(true)} style={{ marginTop: 8, marginBottom: 14 }} />
 
-      {!badToday && !prog.todayPerfect ? (
+      <HaircutNote today={today} />
+      <SocialCard today={today} />
+      <FocusLink now={now} onOpen={() => setFocusOpen(true)} />
+      <FocusSheet visible={focusOpen} onClose={() => setFocusOpen(false)} />
+
+      {!badToday && !prog.todayPerfect && !prog.todayVacation ? (
         <Pressable onPress={askMinimum} accessibilityRole="button" style={styles.rough}>
           <Text style={styles.roughText}>🌧️ Rough day? Switch to the minimum</Text>
         </Pressable>
@@ -389,10 +454,21 @@ export default function TodayScreen() {
         onClose={() => setEditing(null)}
       />
     </ScrollView>
+    {toast ? (
+      <View pointerEvents="none" style={styles.toast} accessibilityLiveRegion="polite">
+        <Text style={styles.toastText}>{toast.text}</Text>
+      </View>
+    ) : null}
+    </View>
   );
 }
 
 const styles = StyleSheet.create({
+  toast: { position: 'absolute', bottom: 16, alignSelf: 'center', backgroundColor: colors.cardAlt, borderRadius: 20, paddingHorizontal: 16, paddingVertical: 10, borderWidth: 1, borderColor: '#FFC845' },
+  toastText: { color: '#FFC845', fontSize: 15, fontWeight: '800' },
+  part: { minHeight: MIN_TAP, minWidth: 54, justifyContent: 'center', alignItems: 'center', borderRadius: 12, backgroundColor: colors.cardAlt, marginLeft: 6, paddingHorizontal: 6 },
+  partOn: { backgroundColor: colors.accent2 },
+  partText: { color: colors.text, fontSize: 12, fontWeight: '700' },
   warning: { backgroundColor: '#2A2010', borderRadius: 14, padding: 14, marginBottom: 14, borderWidth: 1, borderColor: colors.fire },
   warningHot: { backgroundColor: '#2A1218', borderColor: colors.danger },
   warningTitle: { color: colors.text, fontSize: 15, fontWeight: '800' },

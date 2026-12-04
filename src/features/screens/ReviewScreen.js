@@ -7,6 +7,11 @@ import { dayKey, useStore } from '../store';
 import { programStatus } from '../program';
 import { useNow } from '../now';
 import { sleepBucket, sleepMinutes } from '../sleep';
+import { fmtDuration } from '../clock';
+import { weekWins } from '../insights';
+import { dayTargets } from '../plan';
+import { fmt } from '../planUi';
+import { prsOn, templateFor } from '../training';
 import SupportSheet from '../SupportSheet';
 import { LOW_MOOD } from '../wellbeing';
 import {
@@ -135,6 +140,9 @@ export default function ReviewScreen() {
   const [draft, setDraft] = useState(() => ({ ...EMPTY, ...(saved?.reviewed ? saved : { mood: saved?.mood ?? 0 }) }));
   const [justSaved, setJustSaved] = useState(false);
   const [support, setSupport] = useState(false);
+  // The 30-second review is mood + energy (+ sleep, already filled in). The rest is optional.
+  const hasExtras = !!(saved?.time?.length || saved?.wins?.length || saved?.improve || saved?.upset || saved?.focusHabit);
+  const [more, setMore] = useState(hasExtras);
   // The sleep you logged this morning fills in the sleep question.
   const loggedSleep = sleepBucket(sleepMinutes(state.sleep?.[today]));
   const sleepValue = draft.sleep === undefined ? loggedSleep : draft.sleep;
@@ -153,6 +161,19 @@ export default function ReviewScreen() {
   const habitsDone = state.habits.filter((h) => doneIds.includes(h.id));
   const xpToday = habitsDone.reduce((n, h) => n + (h.xp || 0), 0) + (done ? REVIEW_XP : 0);
   const run = programStatus(state, today);
+  // Food, training and sleep, already summed up from the rest of the app.
+  const food = state.body.food[today];
+  const target = dayTargets(state, today);
+  const session = state.training.sessions[today];
+  const sessionSets = session ? session.exercises.reduce((n, e) => n + e.sets.length, 0) : 0;
+  const prs = session ? prsOn(state.training, today) : [];
+  const slept = sleepMinutes(state.sleep?.[today]);
+  const summary = [
+    food ? `🍽️ ${fmt(food.kcal || 0)} / ${fmt(target.kcal)} kcal · ${food.protein ?? 0} / ${target.protein} g protein` : '🍽️ Food not logged yet',
+    sessionSets ? `🏋️ ${templateFor(session.template)?.name || 'Workout'} · ${sessionSets} sets${prs.length ? ` · 🏆 ${prs.join(', ')}` : ''}` : '🏋️ No workout today',
+    slept != null ? `😴 ${fmtDuration(slept)} of sleep last night` : null,
+  ].filter(Boolean);
+  const wins = weekWins(state, today);
   const time = dayProgress(now);
   const hour = now.getHours();
   const timeHint =
@@ -204,6 +225,11 @@ export default function ReviewScreen() {
             color={run.phase.color}
           />
         </View>
+        {summary.map((l) => (
+          <Text key={l} style={styles.summaryLine}>
+            {l}
+          </Text>
+        ))}
       </Card>
 
       <Card>
@@ -214,10 +240,18 @@ export default function ReviewScreen() {
           </Pressable>
         ) : null}
         <Rating title="Your energy" emojis={ENERGY} labels={ENERGY_LABELS} value={draft.energy} onChange={set('energy')} />
+        <Chips title="Sleep last night" options={SLEEP} value={sleepValue} onChange={set('sleep')} color="#5CA8FF" />
       </Card>
 
+      {!more ? (
+        <Pressable onPress={() => setMore(true)} accessibilityRole="button" aria-expanded={false} style={styles.moreBtn}>
+          <Text style={styles.moreText}>＋ Add more (time, wins, notes, tomorrow&apos;s focus): optional</Text>
+        </Pressable>
+      ) : null}
+
+      {more ? (
+      <>
       <Card>
-        <Chips title="Sleep last night" options={SLEEP} value={sleepValue} onChange={set('sleep')} color="#5CA8FF" />
         <Chips
           title="Where did your time go?"
           sub="Pick everything that took a big part of your day."
@@ -260,6 +294,8 @@ export default function ReviewScreen() {
           />
         </Card>
       ) : null}
+      </>
+      ) : null}
 
       <Button
         label={justSaved ? 'Saved ✓' : done ? 'Update review' : `Save review · +${REVIEW_XP} XP`}
@@ -270,6 +306,19 @@ export default function ReviewScreen() {
       <Text style={styles.saveHint}>
         {canSave ? (done ? `+${REVIEW_XP} XP earned today` : 'Saving builds your Spirit') : 'Rate your mood to save'}
       </Text>
+
+      {wins.length ? (
+        <>
+          <Text style={styles.section}>This week&apos;s wins</Text>
+          <Card>
+            {wins.map((w) => (
+              <Text key={w} style={styles.winLine}>
+                {w}
+              </Text>
+            ))}
+          </Card>
+        </>
+      ) : null}
 
       {past.length ? <Text style={styles.section}>Past reviews</Text> : null}
       {past.map(([k, e]) => {
@@ -310,6 +359,10 @@ export default function ReviewScreen() {
 }
 
 const styles = StyleSheet.create({
+  summaryLine: { color: colors.text, fontSize: 13, lineHeight: 19, marginTop: 8 },
+  moreBtn: { minHeight: MIN_TAP, justifyContent: 'center', alignItems: 'center', marginBottom: 14, borderRadius: 14, borderWidth: 1, borderColor: colors.border, borderStyle: 'dashed', paddingHorizontal: 12 },
+  moreText: { color: colors.muted, fontSize: 14, fontWeight: '600', textAlign: 'center' },
+  winLine: { color: colors.text, fontSize: 14, lineHeight: 22 },
   supportLink: { minHeight: MIN_TAP, justifyContent: 'center', marginTop: -4, marginBottom: 6 },
   supportText: { color: '#5CA8FF', fontSize: 14, fontWeight: '600' },
   rowBetween: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center' },

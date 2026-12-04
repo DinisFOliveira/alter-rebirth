@@ -1,7 +1,12 @@
 import React, { useState } from 'react';
 import { Alert, Modal, Platform, Pressable, ScrollView, StyleSheet, Switch, Text, TextInput, View } from 'react-native';
 import BackupCard from './BackupCard';
-import { Button, Card, IconButton, KeyboardDoneBar } from './components';
+import { Button, Card, IconButton, KEYBOARD_DONE, KeyboardDoneBar } from './components';
+import { addDays, dayKey } from './dates';
+import { HAIRCUT_EVERY, haircutStatus } from './life';
+import { useNow } from './now';
+import { parseNumber } from './planUi';
+import { currentVacation } from './wellbeing';
 import PlanFields from './PlanFields';
 import RemindersCard from './RemindersCard';
 import { useStore } from './store';
@@ -29,9 +34,21 @@ function ask(title, text, okLabel, onOk) {
 }
 
 function SettingsBody({ onClose }) {
-  const { state, setAlterName, setPref, deleteMeal, resetAll } = useStore();
+  const { state, setAlterName, setPref, deleteMeal, resetAll, startVacation, endVacation, setHaircut } = useStore();
   const [name, setName] = useState(null); // draft while typing
+  const [gym, setGym] = useState(null); // draft of the gym fee
   const meals = state.meals || [];
+  const now = useNow();
+  const today = dayKey(now);
+  const vacation = currentVacation(state);
+  const hair = haircutStatus(state, today);
+
+  const saveGym = () => {
+    if (gym == null) return;
+    const v = parseNumber(gym, 0, 1000);
+    if (v !== undefined) setPref('gymMonthly', v || null);
+    setGym(null);
+  };
 
   const saveName = () => {
     const n = (name ?? '').trim().slice(0, 24);
@@ -87,6 +104,67 @@ function SettingsBody({ onClose }) {
               trackColor={{ true: colors.accent }}
               accessibilityLabel="Core habits only"
             />
+          </View>
+        </Card>
+
+        <Text style={styles.section}>LIFE</Text>
+        <Card>
+          <View style={styles.switchRow}>
+            <View style={{ flex: 1 }}>
+              <Text style={styles.label}>🏖️ Vacation mode</Text>
+              <Text style={styles.small}>
+                {vacation
+                  ? `On since ${vacation.from === today ? 'today' : vacation.from}. No penalties, no multipliers.`
+                  : 'Days off from the program: nothing is lost, nothing is multiplied. Habits still give XP.'}
+              </Text>
+            </View>
+            <Switch
+              value={!!vacation}
+              onValueChange={(v) => (v ? startVacation(today) : endVacation(today))}
+              trackColor={{ true: colors.accent }}
+              accessibilityLabel="Vacation mode"
+            />
+          </View>
+
+          <View style={styles.divider} />
+          <Text style={styles.label}>🏋️ Gym fee per month (€)</Text>
+          <Text style={styles.small}>Shows what each workout costs you this month on Train.</Text>
+          <TextInput
+            value={gym ?? (state.prefs?.gymMonthly ? String(state.prefs.gymMonthly) : '')}
+            onChangeText={setGym}
+            onBlur={saveGym}
+            onSubmitEditing={saveGym}
+            keyboardType="decimal-pad"
+            inputAccessoryViewID={KEYBOARD_DONE}
+            placeholder="e.g. 30"
+            placeholderTextColor={colors.muted}
+            accessibilityLabel="Gym fee per month in euros"
+            style={styles.input}
+          />
+
+          <View style={styles.divider} />
+          <Text style={styles.label}>💇 Last haircut</Text>
+          <Text style={styles.small}>
+            {hair
+              ? `${hair.since === 0 ? 'Today' : `${hair.since} day${hair.since === 1 ? '' : 's'} ago`}. A reminder comes every ${HAIRCUT_EVERY / 7} weeks.`
+              : `Set it once and Today reminds you every ${HAIRCUT_EVERY / 7} weeks.`}
+          </Text>
+          <View style={styles.chips}>
+            {[0, 1, 2, 3].map((w) => {
+              const day = dayKey(addDays(now, -7 * w));
+              const on = state.haircut === day;
+              return (
+                <Pressable
+                  key={w}
+                  onPress={() => setHaircut(day)}
+                  accessibilityRole="button"
+                  accessibilityState={{ selected: on }}
+                  style={[styles.chip, on && styles.chipOn]}
+                >
+                  <Text style={[styles.chipText, on && { color: colors.text }]}>{w ? `${w} week${w > 1 ? 's' : ''} ago` : 'Today'}</Text>
+                </Pressable>
+              );
+            })}
           </View>
         </Card>
 
@@ -168,4 +246,9 @@ const styles = StyleSheet.create({
   switchRow: { flexDirection: 'row', alignItems: 'center', gap: 12 },
   mealRow: { flexDirection: 'row', alignItems: 'center', minHeight: MIN_TAP, borderBottomWidth: StyleSheet.hairlineWidth, borderBottomColor: colors.border },
   mealName: { color: colors.text, fontSize: 15, fontWeight: '600' },
+  divider: { height: StyleSheet.hairlineWidth, backgroundColor: colors.border, marginVertical: 14 },
+  chips: { flexDirection: 'row', flexWrap: 'wrap', gap: 8, marginTop: 10 },
+  chip: { minHeight: MIN_TAP, justifyContent: 'center', paddingHorizontal: 14, borderRadius: 22, borderWidth: 1, borderColor: colors.border, backgroundColor: colors.cardAlt },
+  chipOn: { borderColor: colors.accent, backgroundColor: '#2A2350' },
+  chipText: { color: colors.muted, fontSize: 14, fontWeight: '600' },
 });

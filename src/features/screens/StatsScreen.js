@@ -10,6 +10,9 @@ import { colors, MIN_TAP } from '../theme';
 import { habitStreak, useStore } from '../store';
 import { isReviewed } from '../review';
 import { recentSessions } from '../training';
+import { challenges, trendAlerts } from '../insights';
+import { useNow } from '../now';
+import { dayKey } from '../dates';
 
 function Stat({ value, label, color = colors.text }) {
   return (
@@ -23,7 +26,10 @@ function Stat({ value, label, color = colors.text }) {
 export default function StatsScreen() {
   const { state } = useStore();
   const [settings, setSettings] = useState(false);
-  const prog = progression(state);
+  const today = dayKey(useNow());
+  const prog = progression(state, today);
+  const alerts = trendAlerts(state, today);
+  const goals = challenges(state, today);
   const journalCount = Object.values(state.journal).filter(isReviewed).length;
   const workouts = recentSessions(state.training, 10000).length;
   const streaks = state.habits
@@ -66,6 +72,17 @@ export default function StatsScreen() {
         <Stat value={journalCount} label="day reviews" color={colors.accentText} />
       </View>
 
+      {alerts.length ? (
+        <View style={styles.alerts} accessibilityRole="summary">
+          <Text style={styles.alertTitle}>📉 Worth a look</Text>
+          {alerts.map((a) => (
+            <Text key={a.key} style={styles.alertText}>
+              {a.text}
+            </Text>
+          ))}
+        </View>
+      ) : null}
+
       <Card>
         <Text style={styles.cardTitle}>Weight</Text>
         <View style={{ marginTop: 10 }}>
@@ -85,6 +102,31 @@ export default function StatsScreen() {
         <PerfectCalendar state={state} />
       </Card>
 
+      <Card>
+        <Text style={[styles.cardTitle, { marginBottom: 4 }]}>Challenges</Text>
+        <Text style={styles.muted}>They count themselves. Miss one and the run starts again.</Text>
+        {goals.map((g) => {
+          const done = g.best >= g.goal;
+          return (
+            <View key={g.key} style={styles.goal} accessible accessibilityLabel={`${g.title}: ${g.current} of ${g.goal} ${g.unit}${done ? ', completed' : ''}. Best ${g.best}.`}>
+              <View style={styles.goalHead}>
+                <Text style={styles.goalTitle}>
+                  {g.emoji} {g.title}
+                </Text>
+                <Text style={[styles.goalValue, done && { color: colors.accent2 }]}>
+                  {done ? '✓ ' : ''}
+                  {Math.min(g.current, g.goal)}/{g.goal}
+                </Text>
+              </View>
+              <ProgressBar value={Math.min(1, g.current / g.goal)} />
+              <Text style={styles.goalBest}>
+                {done ? `Done. Best run: ${g.best} ${g.unit}` : g.best ? `Best run: ${g.best} ${g.unit}` : 'Starts today'}
+              </Text>
+            </View>
+          );
+        })}
+      </Card>
+
       {streaks.length ? (
         <Card>
           <Text style={[styles.cardTitle, { marginBottom: 8 }]}>Top habit streaks</Text>
@@ -102,7 +144,7 @@ export default function StatsScreen() {
       <QuitSection />
 
       <Pressable onPress={() => setSettings(true)} accessibilityRole="button" style={styles.settingsLink}>
-        <Text style={styles.settingsText}>⚙️ Settings: reminders, plan, meals, backup</Text>
+        <Text style={styles.settingsText}>⚙️ Settings: vacation, gym, haircut, reminders, backup</Text>
       </Pressable>
       <SettingsSheet visible={settings} onClose={() => setSettings(false)} />
     </ScrollView>
@@ -112,6 +154,14 @@ export default function StatsScreen() {
 const styles = StyleSheet.create({
   cardTitle: { color: colors.text, fontSize: 17, fontWeight: '700' },
   muted: { color: colors.muted, fontSize: 14 },
+  alerts: { backgroundColor: '#2A2010', borderRadius: 14, padding: 14, marginBottom: 14, borderWidth: 1, borderColor: colors.fire, gap: 6 },
+  alertTitle: { color: colors.text, fontSize: 15, fontWeight: '800' },
+  alertText: { color: colors.text, fontSize: 13, lineHeight: 19 },
+  goal: { marginTop: 14, gap: 6 },
+  goalHead: { flexDirection: 'row', justifyContent: 'space-between', gap: 10 },
+  goalTitle: { color: colors.text, fontSize: 15, fontWeight: '600', flexShrink: 1 },
+  goalValue: { color: colors.text, fontSize: 15, fontWeight: '800', fontVariant: ['tabular-nums'] },
+  goalBest: { color: colors.muted, fontSize: 12 },
   backup: { minHeight: MIN_TAP, justifyContent: 'center', backgroundColor: '#2A2010', borderRadius: 14, paddingHorizontal: 14, marginBottom: 14, borderWidth: 1, borderColor: colors.fire },
   backupText: { color: colors.text, fontSize: 14, fontWeight: '600' },
   settingsLink: { minHeight: MIN_TAP, justifyContent: 'center', alignItems: 'center', marginTop: 10 },

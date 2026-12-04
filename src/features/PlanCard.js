@@ -6,8 +6,20 @@ import { addDays, daysBetween } from './dates';
 import FoodQuick from './FoodQuick';
 import { bulkShortfall } from './food';
 import PlanSheet from './PlanSheet';
-import { PHASE_INFO, cutRecommendation, dayTargets, nextInbody, shortDate } from './plan';
-import { NumberField, fmt, fmtRate } from './planUi';
+import {
+  PHASE_INFO,
+  cutRecommendation,
+  dayTargets,
+  nextInbody,
+  nextPhaseChange,
+  projectWeight,
+  rateTone,
+  shortDate,
+  trendStatus,
+  weekAverage,
+} from './plan';
+import { tipFor } from './tips';
+import { NumberField, fmt, fmtKg, fmtRate } from './planUi';
 import { useNow } from './now';
 import { dayKey, useStore } from './store';
 import { colors, MIN_TAP } from './theme';
@@ -31,6 +43,14 @@ export default function PlanCard() {
   const phaseDay = Math.max(1, daysBetween(t.phase.since, today) + 1);
   // From 18:00 in the bulk: far behind on calories? Say so while there's still time to eat.
   const short = !back && now.getHours() >= 18 ? bulkShortfall(state, today) : null;
+  // The weight trend, coloured by how close it is to the phase's range, and where it leads.
+  const trend = trendStatus(state, today);
+  const tone = rateTone(trend);
+  const avg = weekAverage(state.body, today);
+  const change = nextPhaseChange(state, today);
+  const projected = projectWeight(state, today, change.day);
+  const changeIn = daysBetween(today, change.day);
+  const tip = tipFor(today, t.phase.key);
 
   return (
     <Card style={{ borderColor: t.info.color }}>
@@ -65,6 +85,23 @@ export default function PlanCard() {
           </View>
         ))}
       </View>
+
+      {avg ? (
+        <View style={styles.rateRow} accessible accessibilityLabel={`Weight trend: ${TONE[tone].a11y}`}>
+          <View style={[styles.rateDot, { backgroundColor: TONE[tone].color }]} />
+          <Text style={styles.rateText}>
+            {fmtKg(avg.kg)} kg avg
+            {trend.rate != null ? ` · ${fmtRate(trend.rate)} ${TONE[tone].word}` : ' · trend after 6 weigh-ins'}
+            {projected != null ? ` · ≈${fmtKg(projected)} kg by ${shortDate(change.day)}` : ''}
+          </Text>
+        </View>
+      ) : null}
+
+      {changeIn > 0 && changeIn <= 7 ? (
+        <Text style={[styles.note, { color: PHASE_INFO[change.key].color, marginTop: 8 }]}>
+          {`${CHANGE_ICON[change.key]} ${PHASE_INFO[change.key].name} ${change.sure ? 'starts' : 'is planned to start'} in ${changeIn} day${changeIn === 1 ? '' : 's'} (${shortDate(change.day)}). ${CHANGE_TEXT[change.key]}`}
+        </Text>
+      ) : null}
 
       <View style={styles.dayRow}>
         <Pressable
@@ -166,12 +203,31 @@ export default function PlanCard() {
         <Text style={styles.noteMuted}>Cut planned for {rec.enough ? `${shortDate(rec.from)}–${shortDate(rec.to)}` : shortDate(rec.best)}</Text>
       ) : null}
 
+      {!back ? <Text style={styles.tip}>💡 {tip}</Text> : null}
+
       <PlanSheet visible={open} onClose={() => setOpen(false)} />
     </Card>
   );
 }
 
+const TONE = {
+  good: { color: colors.accent2, word: '✓ on track', a11y: 'on track' },
+  close: { color: '#FFC845', word: '· a little off', a11y: 'a little off the target range' },
+  off: { color: colors.danger, word: '· off target', a11y: 'off the target range' },
+  unknown: { color: colors.muted, word: '', a11y: 'not enough weigh-ins yet' },
+};
+const CHANGE_ICON = { cut: '✂️', maintain: '🌞', build: '🏗️' };
+const CHANGE_TEXT = {
+  cut: 'Calories drop and protein goes up. Keep lifting heavy.',
+  maintain: 'Calories go to maintenance for the summer.',
+  build: 'A new build: calories go back up.',
+};
+
 const styles = StyleSheet.create({
+  rateRow: { flexDirection: 'row', alignItems: 'center', gap: 8, marginTop: 10 },
+  rateDot: { width: 10, height: 10, borderRadius: 5 },
+  rateText: { color: colors.text, fontSize: 13, fontWeight: '600', flex: 1 },
+  tip: { color: colors.muted, fontSize: 12, lineHeight: 17, marginTop: 12, fontStyle: 'italic' },
   header: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center' },
   kicker: { fontSize: 12, fontWeight: '800', letterSpacing: 1.4 },
   planButton: { flexDirection: 'row', alignItems: 'center', minHeight: MIN_TAP, paddingLeft: 12, gap: 2 },

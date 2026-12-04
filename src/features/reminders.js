@@ -7,6 +7,7 @@ import { Platform } from 'react-native';
 import * as Notifications from 'expo-notifications';
 import { addDays, dayKey } from './dates';
 import { nextInbody } from './plan';
+import { haircutStatus, nextQuitMilestone } from './life';
 import { DAYS_AHEAD, REMINDERS, reminderBody, shouldRemind, timeOf } from './remindersConfig';
 
 export { REMINDERS, timeOf } from './remindersConfig';
@@ -47,8 +48,20 @@ const at = (day, hhmm) => {
 async function schedule(state) {
   const settings = state.reminders || {};
   await Notifications.cancelAllScheduledNotificationsAsync();
-  if (!settings.on) return;
   const now = new Date();
+  const later = (date) => date > now;
+  // The focus timer always rings when it ends (you started it), even with daily reminders off.
+  if (state.timer && later(new Date(state.timer.endsAt)) && !settings.off?.timer) {
+    const focus = state.timer.mode === 'focus';
+    await Notifications.scheduleNotificationAsync({
+      content: {
+        title: focus ? '⏱️ Focus block done' : '☕ Break over',
+        body: focus ? 'Nice work. Take 5 minutes away from the screen.' : 'Ready for another block? Open the timer.',
+      },
+      trigger: { type: Notifications.SchedulableTriggerInputTypes.DATE, date: new Date(state.timer.endsAt) },
+    });
+  }
+  if (!settings.on) return;
   const today = dayKey(now);
   for (let i = 0; i < DAYS_AHEAD; i += 1) {
     const day = dayKey(addDays(now, i));
@@ -58,6 +71,29 @@ async function schedule(state) {
       if (date <= now || !shouldRemind(r.key, state, day, today)) continue;
       await Notifications.scheduleNotificationAsync({
         content: { title: r.title, body: reminderBody(r, state, day, today) },
+        trigger: { type: Notifications.SchedulableTriggerInputTypes.DATE, date },
+      });
+    }
+  }
+  // The next milestone of every quit timer.
+  if (!settings.off?.quit) {
+    for (const q of state.quits || []) {
+      const m = nextQuitMilestone(q, now.getTime());
+      if (m && m.at - now.getTime() < DAYS_AHEAD * 24 * 60 * 60 * 1000) {
+        await Notifications.scheduleNotificationAsync({
+          content: { title: `🏅 ${m.label} free!`, body: `${m.label} without ${q.name.toLowerCase()}. Be proud of that.` },
+          trigger: { type: Notifications.SchedulableTriggerInputTypes.DATE, date: new Date(m.at) },
+        });
+      }
+    }
+  }
+  // A haircut every 4 weeks, on the morning it's due.
+  const hair = haircutStatus(state, today);
+  if (hair && !settings.off?.haircut) {
+    const date = at(hair.due ? dayKey(addDays(now, 1)) : hair.dueOn, '10:00');
+    if (later(date)) {
+      await Notifications.scheduleNotificationAsync({
+        content: { title: '💇 Haircut time', body: '4 weeks since the last one. Book it and tap "Done" on Today when it is done.' },
         trigger: { type: Notifications.SchedulableTriggerInputTypes.DATE, date },
       });
     }

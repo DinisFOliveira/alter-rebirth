@@ -13,6 +13,12 @@
  * - A minimum day (see wellbeing.js) with the minimum done is not a miss: no penalty, no strike,
  *   the streak pauses.
  * - Milestones (7, 30, 100, 200 perfect days in a cycle) give bonus XP.
+ * - A finished workout gives WORKOUT_XP, plus PR_XP per exercise with a new record.
+ * - After a relapse, the first perfect day is a comeback (+COMEBACK_XP), and 3 perfect days in a row
+ *   win back half of the XP the relapse took (redemption).
+ * - Vacation days (see wellbeing.js) are never judged: no penalty, no strike, no multiplier, no
+ *   milestone. Habits still give their plain XP.
+ * - Focus blocks and social challenges (even the ones that went badly) give XP too.
  * Days are judged from program.judgeFrom (the day these rules arrived) and never today,
  * which is still open.
  */
@@ -20,7 +26,8 @@ import { addDays, dayKey, daysBetween, parseDay } from './dates';
 import { cycleFor } from './plan';
 import { MILESTONES, isPerfectDay } from './program';
 import { REVIEW_XP, isReviewed } from './review';
-import { isRestDay } from './wellbeing';
+import { prsOn } from './training';
+import { isRestDay, isVacation } from './wellbeing';
 
 export const RULES = {
   strikesToRelapse: 3,
@@ -29,6 +36,26 @@ export const RULES = {
   streakBonus: 0.05,
   maxMultiplier: 2,
 };
+
+export const WORKOUT_XP = 25;
+export const PR_XP = 10;
+export const COMEBACK_XP = 50;
+export const REDEEM_DAYS = 3;
+export const FOCUS_XP = 5;
+export const SOCIAL_XP = 40;
+
+/** XP from what you did on a day, before any multiplier: habits, review, workout, focus, courage. */
+function dayParts(state, d, xpById) {
+  const done = state.completions[d] || [];
+  let habits = done.reduce((n, id) => n + (xpById[id] ?? DEFAULT_HABIT_XP), 0);
+  if (isReviewed(state.journal[d])) habits += REVIEW_XP;
+  const w = state.training?.sessions?.[d];
+  const prs = w?.finished ? prsOn(state.training, d).length : 0;
+  const workout = w?.finished ? WORKOUT_XP + PR_XP * prs : 0;
+  const focus = FOCUS_XP * (state.focus?.[d] || 0);
+  const social = SOCIAL_XP * (state.social?.log || []).filter((e) => e.day === d).length;
+  return { habits, workout, prs, extra: focus + social };
+}
 
 const DEFAULT_HABIT_XP = 10;
 const RANKS = ['Beginner', 'Apprentice', 'Committed', 'Disciplined', 'Focused', 'Relentless', 'Unstoppable', 'Master', 'Legend'];
@@ -65,6 +92,9 @@ export function progression(state, today = dayKey()) {
   let first = startDay;
   for (const k of Object.keys(state.completions)) if (k < first) first = k;
   for (const k of Object.keys(state.journal)) if (k < first) first = k;
+  for (const k of Object.keys(state.training?.sessions || {})) if (k < first) first = k;
+  for (const k of Object.keys(state.focus || {})) if (k < first) first = k;
+  for (const e of state.social?.log || []) if (e.day < first) first = e.day;
 
   let xp = state.xpBank || 0;
   let streak = 0;
@@ -74,18 +104,40 @@ export function progression(state, today = dayKey()) {
   let lost = 0;
   const events = [];
   const perfectInCycle = {};
+  let pendingComeback = false;
+  let comebacks = 0;
+  let redemption = null; // { lost, run } after a relapse
 
   const days = Math.max(0, daysBetween(first, today));
   for (let i = 0; i <= days; i += 1) {
     const d = dayKey(addDays(parseDay(first), i));
-    const done = state.completions[d] || [];
-    let base = done.reduce((n, id) => n + (xpById[id] ?? DEFAULT_HABIT_XP), 0);
-    if (isReviewed(state.journal[d])) base += REVIEW_XP;
-
-    const ruled = d >= judgeFrom;
-    const perfect = d >= startDay && isPerfectDay(state, d);
+    const parts = dayParts(state, d, xpById);
+    const vacation = isVacation(state, d);
+    const ruled = d >= judgeFrom && !vacation;
+    const perfect = d >= startDay && !vacation && isPerfectDay(state, d);
     const mult = ruled && perfect ? multiplierFor(streak + 1) : 1;
-    xp += Math.round(base * mult);
+    xp += Math.round(parts.habits * mult) + parts.workout + parts.extra;
+    if (parts.workout && d < today) {
+      events.push({ day: d, type: 'workout', xp: parts.workout, text: `Workout${parts.prs ? ` · ${parts.prs} PR${parts.prs === 1 ? '' : 's'}` : ''}` });
+    }
+
+    // Comeback and redemption after a relapse (today counts as soon as it's perfect).
+    if (ruled && perfect && pendingComeback) {
+      xp += COMEBACK_XP;
+      pendingComeback = false;
+      comebacks += 1;
+      events.push({ day: d, type: 'comeback', xp: COMEBACK_XP, text: 'Comeback · first perfect day after a relapse' });
+    }
+    if (ruled && perfect && redemption) {
+      redemption.run += 1;
+      if (redemption.run >= REDEEM_DAYS) {
+        const back = Math.round(redemption.lost / 2);
+        xp += back;
+        lost -= back;
+        events.push({ day: d, type: 'redeem', xp: back, text: `Redemption · ${REDEEM_DAYS} perfect days won back half` });
+        redemption = null;
+      }
+    }
 
     const cycle = cycleFor(state.plan, d);
     if (perfect && d >= cycle.start) {
@@ -113,6 +165,7 @@ export function progression(state, today = dayKey()) {
       } else {
         streak = 0;
         healRun = 0;
+        if (redemption) redemption.run = 0;
         missesInRow += 1;
         strikes += 1;
         const penalty = Math.min(xp, RULES.missPenalty * missesInRow);
@@ -126,14 +179,21 @@ export function progression(state, today = dayKey()) {
           xp -= drop;
           lost += drop;
           strikes = 0;
+          pendingComeback = true;
+          redemption = { lost: drop, run: 0 };
           events.push({ day: d, type: 'relapse', xp: -drop, text: `Relapse · level ${from} → ${to}` });
         }
       }
     }
   }
 
-  const todayPerfect = startDay <= today && isPerfectDay(state, today);
+  const todayVacation = isVacation(state, today);
+  const todayPerfect = startDay <= today && !todayVacation && isPerfectDay(state, today);
   const todayRest = !todayPerfect && isRestDay(state, today);
+  // Was yesterday a judged miss? (For "never miss twice".)
+  const lastEvent = events[events.length - 1];
+  const yesterday = dayKey(addDays(parseDay(today), -1));
+  const missedYesterday = events.some((e) => e.day === yesterday && (e.type === 'miss' || e.type === 'relapse'));
   return {
     xp,
     ...levelInfo(xp),
@@ -150,5 +210,12 @@ export function progression(state, today = dayKey()) {
     missRelapses: strikes + 1 >= RULES.strikesToRelapse,
     events: events.slice(-8).reverse(),
     judgeFrom,
+    todayVacation,
+    missedYesterday,
+    lastEvent,
+    // After a relapse: is the comeback bonus waiting, and how far along is the redemption?
+    comebackWaiting: pendingComeback,
+    comebacks,
+    redemption: redemption ? { run: redemption.run, need: REDEEM_DAYS, back: Math.round(redemption.lost / 2) } : null,
   };
 }

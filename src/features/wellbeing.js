@@ -33,6 +33,15 @@ export function minimumDone(state, day) {
 /** A minimum day with the minimum done: it doesn't count as a miss. */
 export const isRestDay = (state, day) => !!state.badDays?.[day] && minimumDone(state, day);
 
+/**
+ * Vacation mode: state.vacations = [{ from, to }] (to = null while it's on). Vacation days are never
+ * judged: nothing is lost, and there are no multipliers or milestones either.
+ */
+export const isVacation = (state, day) => (state.vacations || []).some((v) => day >= v.from && (!v.to || day <= v.to));
+
+/** The vacation going on now, if any. */
+export const currentVacation = (state) => (state.vacations || []).find((v) => !v.to) || null;
+
 /** Whether a minimum day can be used on `day`, and if not, in how many days. */
 export function badDayAvailable(state, day = dayKey()) {
   for (let i = 1; i < BAD_DAY_EVERY; i += 1) {

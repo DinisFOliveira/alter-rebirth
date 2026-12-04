@@ -2,6 +2,7 @@ import React from 'react';
 import { Alert, Linking, Pressable, StyleSheet, Switch, Text, View } from 'react-native';
 import { Card } from './components';
 import { REMINDERS, ensurePermission, shiftTime, supported, timeOf } from './reminders';
+import { EXTRA_REMINDERS } from './remindersConfig';
 import { nightStart } from './sleep';
 import { useStore } from './store';
 import { colors, MIN_TAP } from './theme';
@@ -84,7 +85,7 @@ export default function RemindersCard() {
 
       {settings.on ? (
         <View style={{ marginTop: 6 }}>
-          {[...REMINDERS, { key: 'inbody', label: 'InBody day (9:00)' }].map((r) => {
+          {[...REMINDERS, ...EXTRA_REMINDERS].map((r) => {
             const enabled = !settings.off?.[r.key];
             const time = r.time ? timeOf(settings, r.key) : null;
             return (

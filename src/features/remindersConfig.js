@@ -9,7 +9,8 @@ import { nextInbody } from './plan';
 import { coreHabitIds, isPerfectDay } from './program';
 import { isReviewed } from './review';
 import { SESSIONS_PER_WEEK, weekStart, weekVolume } from './training';
-import { isRestDay, minimumDone, minimumIds } from './wellbeing';
+import { haircutStatus } from './life';
+import { isRestDay, isVacation, minimumDone, minimumIds } from './wellbeing';
 
 export const REMINDERS = [
   { key: 'weigh', label: 'Weigh in', time: '07:30', title: '⚖️ Weigh in', body: 'Before you eat or drink, after the toilet. Log it on Today.' },
@@ -39,9 +40,19 @@ export function usualTrainingDays(state, today = dayKey()) {
   return days.size ? days : null;
 }
 
+/** Extra reminders that aren't daily, listed with the others in the reminder settings. */
+export const EXTRA_REMINDERS = [
+  { key: 'inbody', label: 'InBody day (9:00)' },
+  { key: 'quit', label: 'Quit milestones' },
+  { key: 'haircut', label: 'Haircut due (10:00)' },
+  { key: 'timer', label: 'Focus timer done' },
+];
+
 /** Should this reminder go out on `day`? Today's is skipped once it's done. */
 export function shouldRemind(key, state, day, today = dayKey()) {
   const isToday = day === today;
+  // On vacation nothing can be lost, so the "save your day" nudges stay quiet.
+  if ((key === 'core' || key === 'eat') && isVacation(state, day)) return false;
   switch (key) {
     case 'weigh':
       return !(isToday && state.body.weights[today] != null);
@@ -87,7 +98,8 @@ export function reminderBody(r, state, day, today = dayKey()) {
 /** Changes whenever the scheduled reminders should change (settings, today's progress, the day). */
 export function reminderKey(state, today = dayKey()) {
   const s = state.reminders || {};
-  if (!s.on) return 'off';
+  // The focus timer rings even with daily reminders off.
+  if (!s.on) return JSON.stringify(['off', state.timer?.endsAt ?? null]);
   return JSON.stringify([
     today,
     s,
@@ -97,6 +109,10 @@ export function reminderKey(state, today = dayKey()) {
     weekVolume(state.training, today).sessions,
     usualTrainingDays(state, today) ? [...usualTrainingDays(state, today)] : null,
     nextInbody(state, today).due,
+    (state.quits || []).map((q) => q.startedAt),
+    haircutStatus(state, today)?.dueOn ?? null,
+    state.timer?.endsAt ?? null,
+    (state.vacations || []).length,
     !!state.badDays?.[today] && minimumDone(state, today),
   ]);
 }

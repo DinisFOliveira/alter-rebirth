@@ -4,6 +4,8 @@ import * as Haptics from 'expo-haptics';
 import { Button, Card, IconButton, ProgressBar, PromptModal, showActions } from './components';
 import { colors } from './theme';
 import { useStore } from './store';
+import { moneySaved } from './life';
+import { parseNumber } from './planUi';
 
 const DAY = 24 * 60 * 60 * 1000;
 const MILESTONES = [
@@ -34,8 +36,9 @@ function shortDuration(ms) {
   return `${m}m`;
 }
 
-function QuitCard({ quit, now, onReset, onMenu }) {
+function QuitCard({ quit, now, onReset, onMenu, onSetCost }) {
   const elapsed = now - quit.startedAt;
+  const saved = moneySaved(quit, now);
   const { d, h, m, s } = splitDuration(elapsed);
   const next = MILESTONES.find((x) => x.days * DAY > elapsed);
   const prevDays = [...MILESTONES].reverse().find((x) => x.days * DAY <= elapsed)?.days ?? 0;
@@ -91,6 +94,14 @@ function QuitCard({ quit, now, onReset, onMenu }) {
           </View>
         ) : null}
 
+        {saved != null ? (
+          <Text style={styles.money} accessibilityLabel={`${saved.toFixed(2)} euros saved`}>
+            💶 €{saved.toFixed(saved % 1 ? 2 : 0)} saved <Text style={styles.meta}>(€{quit.perDay}/day)</Text>
+          </Text>
+        ) : (
+          <Button label="💶 What did it cost you a day?" outline color={colors.muted} onPress={onSetCost} style={{ marginTop: 12 }} />
+        )}
+
         <View style={[styles.rowBetween, { marginTop: 14 }]}>
           <Text style={styles.meta}>Best: {shortDuration(Math.max(quit.bestMs, elapsed))}</Text>
           <Text style={styles.meta}>Resets: {quit.resets}</Text>
@@ -102,7 +113,8 @@ function QuitCard({ quit, now, onReset, onMenu }) {
 
 /** Quit trackers (live timers since your last slip), shown on the Progress tab. */
 export default function QuitSection() {
-  const { state, addQuit, resetQuit, deleteQuit } = useStore();
+  const { state, addQuit, resetQuit, deleteQuit, setQuitCost } = useStore();
+  const [costFor, setCostFor] = useState(null); // the quit whose daily cost is being set
   const [now, setNow] = useState(() => Date.now());
   const [adding, setAdding] = useState(false);
 
@@ -153,11 +165,30 @@ export default function QuitSection() {
           quit={q}
           now={now}
           onReset={() => confirmReset(q)}
-          onMenu={() => showActions(q.name, [{ label: 'Delete tracker', destructive: true, onPress: () => confirmDelete(q) }])}
+          onSetCost={() => setCostFor(q)}
+          onMenu={() =>
+            showActions(q.name, [
+              { label: q.perDay ? 'Change the daily cost' : 'Set a daily cost', onPress: () => setCostFor(q) },
+              { label: 'Delete tracker', destructive: true, onPress: () => confirmDelete(q) },
+            ])
+          }
         />
       ))}
 
       <Button label="+ Quit something new" outline color={colors.accentText} onPress={() => setAdding(true)} />
+
+      <PromptModal
+        visible={!!costFor}
+        title={costFor ? `What did ${costFor.name.toLowerCase()} cost you a day? (€)` : ''}
+        placeholder="e.g. 4.50"
+        submitLabel="Save"
+        initial={costFor?.perDay ? { text: String(costFor.perDay) } : undefined}
+        onSubmit={(text) => {
+          const v = parseNumber(text, 0, 1000);
+          if (costFor && v != null) setQuitCost(costFor.id, v);
+        }}
+        onClose={() => setCostFor(null)}
+      />
 
       <PromptModal
         visible={adding}
@@ -180,6 +211,7 @@ const styles = StyleSheet.create({
   timeValue: { color: colors.text, fontSize: 28, fontWeight: '800', fontVariant: ['tabular-nums'] },
   timeLabel: { color: colors.muted, fontSize: 12, marginTop: 2 },
   meta: { color: colors.muted, fontSize: 14 },
+  money: { color: colors.accent2, fontSize: 18, fontWeight: '800', marginTop: 12 },
   badges: { flexDirection: 'row', flexWrap: 'wrap', gap: 6, marginTop: 12 },
   badge: { backgroundColor: '#2A2010', borderRadius: 10, paddingHorizontal: 10, paddingVertical: 5 },
   badgeText: { color: colors.fire, fontSize: 12, fontWeight: '700' },

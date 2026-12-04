@@ -6,14 +6,23 @@ import ProgramCard from '../ProgramCard';
 import { STAGES, STATS, STAT_KEYS, computeStats, stageIndexFor } from '../alter';
 import { Card, ProgressBar, PromptModal } from '../components';
 import { colors } from '../theme';
-import { computeXp, levelInfo, useStore } from '../store';
+import { dayKey, useStore } from '../store';
+import { achievements, alterLine, alterMood } from '../insights';
+import { progression } from '../progression';
+import { useNow } from '../now';
 
 export default function AlterScreen() {
   const { state, setAlterName } = useStore();
   const [renaming, setRenaming] = useState(false);
 
-  const xp = computeXp(state);
-  const lv = levelInfo(xp);
+  const now = useNow();
+  const today = dayKey(now);
+  const prog = progression(state, today);
+  const lv = prog;
+  const mood = alterMood(state, today, prog.todayPerfect, prog.missedYesterday);
+  const badges = achievements(state, today, prog);
+  const unlocked = badges.filter((b) => b.done).length;
+  const [showAll, setShowAll] = useState(false);
   const stageIndex = stageIndexFor(lv.level);
   const stage = STAGES[stageIndex];
   const next = STAGES[stageIndex + 1];
@@ -36,7 +45,13 @@ export default function AlterScreen() {
         <Text style={[styles.stage, { color: stage.color }]}>
           {stage.name.toUpperCase()} · LEVEL {lv.level}
         </Text>
-        <AlterAvatar stage={stageIndex} size={240} />
+        <AlterAvatar stage={stageIndex} size={240} mood={mood.key} />
+        <View style={styles.bubble} accessible accessibilityLabel={`${state.alterName} says: ${mood.text} ${alterLine(state, today)}`}>
+          <Text style={styles.bubbleMood}>
+            {mood.emoji} {mood.text}
+          </Text>
+          <Text style={styles.bubbleLine}>{alterLine(state, today)}</Text>
+        </View>
         <Text style={styles.desc}>{stage.desc}</Text>
       </View>
 
@@ -84,6 +99,33 @@ export default function AlterScreen() {
         ))}
       </Card>
 
+      <Card>
+        <View style={styles.rowBetween}>
+          <Text style={styles.cardTitle}>Achievements</Text>
+          <Text style={[styles.nextName, { color: '#FFC845' }]}>
+            {unlocked}/{badges.length}
+          </Text>
+        </View>
+        <View style={styles.badges}>
+          {(showAll ? badges : [...badges.filter((b) => b.done), ...badges.filter((b) => !b.done)].slice(0, 8)).map((b) => (
+            <View
+              key={b.key}
+              style={[styles.badge, b.done && styles.badgeOn]}
+              accessible
+              accessibilityLabel={`${b.title}: ${b.done ? 'unlocked' : 'locked'}`}
+            >
+              <Text style={[styles.badgeEmoji, !b.done && { opacity: 0.25 }]}>{b.emoji}</Text>
+              <Text style={[styles.badgeText, b.done && { color: colors.text }]} numberOfLines={2}>
+                {b.title}
+              </Text>
+            </View>
+          ))}
+        </View>
+        <Pressable onPress={() => setShowAll((v) => !v)} accessibilityRole="button" style={styles.more}>
+          <Text style={styles.moreText}>{showAll ? 'Show less' : `Show all ${badges.length}`}</Text>
+        </Pressable>
+      </Card>
+
       <Text style={styles.section}>Evolution path</Text>
       <View style={styles.path}>
         {STAGES.map((st, i) => {
@@ -113,6 +155,16 @@ export default function AlterScreen() {
 }
 
 const styles = StyleSheet.create({
+  bubble: { backgroundColor: colors.card, borderRadius: 16, padding: 12, borderWidth: 1, borderColor: colors.border, alignSelf: 'stretch', marginTop: 6 },
+  bubbleMood: { color: colors.text, fontSize: 14, fontWeight: '700', lineHeight: 20 },
+  bubbleLine: { color: colors.muted, fontSize: 14, lineHeight: 20, marginTop: 4 },
+  badges: { flexDirection: 'row', flexWrap: 'wrap', gap: 8, marginTop: 12 },
+  badge: { width: '23%', flexGrow: 1, alignItems: 'center', backgroundColor: colors.cardAlt, borderRadius: 12, paddingVertical: 10, paddingHorizontal: 4 },
+  badgeOn: { backgroundColor: '#2A2410' },
+  badgeEmoji: { fontSize: 24 },
+  badgeText: { color: colors.muted, fontSize: 11, textAlign: 'center', marginTop: 4, lineHeight: 14 },
+  more: { minHeight: 44, justifyContent: 'center', alignItems: 'center', marginTop: 4 },
+  moreText: { color: colors.accentText, fontSize: 14, fontWeight: '600' },
   hero: { alignItems: 'center', marginBottom: 18 },
   nameRow: { flexDirection: 'row', alignItems: 'center', gap: 8 },
   name: { color: colors.text, fontSize: 30, fontWeight: '800', letterSpacing: -0.5 },

@@ -286,6 +286,39 @@ export function trendStatus(state, day = dayKey()) {
   return { rate, status: rate > hi ? 'high' : rate < lo ? 'low' : 'ok', range: info.range };
 }
 
+/**
+ * How far the 2-week trend is from the phase's range: 'good' inside it, 'close' within
+ * 0.15 kg/week of it, 'off' further out, 'unknown' without enough weigh-ins.
+ */
+export function rateTone(trend) {
+  if (trend.rate == null) return 'unknown';
+  const [lo, hi] = trend.range;
+  const gap = trend.rate < lo ? lo - trend.rate : trend.rate > hi ? trend.rate - hi : 0;
+  if (gap === 0) return 'good';
+  return gap <= 0.15 ? 'close' : 'off';
+}
+
+/** Your 7-day average weight on `toDay` if the current 2-week trend keeps going; null without a trend. */
+export function projectWeight(state, day, toDay) {
+  const trend = trendStatus(state, day);
+  const avg = weekAverage(state.body, day);
+  if (trend.rate == null || !avg) return null;
+  return avg.kg + (trend.rate * daysBetween(day, toDay)) / 7;
+}
+
+/**
+ * The next phase change: { key, day, sure }. In the build the cut date is the plan's best guess
+ * (`sure` false) unless you already started it.
+ */
+export function nextPhaseChange(state, day = dayKey()) {
+  const phase = phaseFor(state.plan, day);
+  if (phase.key === 'cut') return { key: 'maintain', day: phase.cycle.end, sure: true };
+  if (phase.key === 'maintain') return { key: 'build', day: phase.cycle.next, sure: true };
+  const rec = cutRecommendation(state, day);
+  const latest = cutWindow(phase.cycle).latest;
+  return { key: 'cut', day: minKey(rec.best, latest), sure: false };
+}
+
 // ---------- InBody and the cut start ----------
 
 export function inbodyFor(state, cycle) {

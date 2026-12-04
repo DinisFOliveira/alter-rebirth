@@ -195,12 +195,46 @@ export function sessionSummary(training, day) {
   for (const ex of s.exercises) {
     sets += ex.sets.length;
     for (const set of ex.sets) volume += set.kg * set.reps;
-    const before = bestE1rm(training, ex.name, day);
-    const now = Math.max(0, ...ex.sets.map((set) => e1rm(set.kg, set.reps)));
-    if (before > 0 && now > before) prs.push(ex.name);
   }
+  prs.push(...prsOn(training, day));
   return { sets, volume: Math.round(volume), prs, name: templateFor(s.template)?.name || 'Workout' };
 }
+
+/** Exercises with a new estimated-1RM record on a day (compared with every day before it). */
+export function prsOn(training, day) {
+  const s = training?.sessions?.[day];
+  if (!s) return [];
+  return s.exercises
+    .filter((ex) => {
+      const before = bestE1rm(training, ex.name, day);
+      return before > 0 && ex.sets.some((set) => e1rm(set.kg, set.reps) > before);
+    })
+    .map((ex) => ex.name);
+}
+
+export const STALL_SESSIONS = 3;
+
+/**
+ * Stalled: the last 3 times you did this exercise (before `day`), none beat the best estimated
+ * 1RM from before them. Needs 4 sessions of it.
+ */
+export function isStalled(training, name, day = dayKey()) {
+  const tops = sessionDays(training)
+    .filter((d) => d < day)
+    .map((d) => training.sessions[d].exercises.find((e) => e.name === name && e.sets.length))
+    .filter(Boolean)
+    .map((ex) => Math.max(...ex.sets.map((s) => e1rm(s.kg, s.reps))));
+  if (tops.length < STALL_SESSIONS + 1) return false;
+  const before = Math.max(...tops.slice(0, -STALL_SESSIONS));
+  return Math.max(...tops.slice(-STALL_SESSIONS)) <= before;
+}
+
+/** What to change when a lift has stalled. */
+export const STALL_TIPS = [
+  'Eat and sleep first: in the bulk, a stall is usually food or sleep.',
+  'Drop the weight by 10% and build back up over 2–3 weeks.',
+  'Change the rep range for a month (e.g. 6–8 instead of 8–12).',
+];
 
 /** Recent sessions with sets, newest first. */
 export function recentSessions(training, limit = 8) {
