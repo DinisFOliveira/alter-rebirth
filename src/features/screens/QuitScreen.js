@@ -1,0 +1,167 @@
+import React, { useEffect, useState } from 'react';
+import { Alert, Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
+import * as Haptics from 'expo-haptics';
+import { Button, Card, ProgressBar, PromptModal, Title } from '../components';
+import { colors } from '../theme';
+import { useStore } from '../store';
+
+const DAY = 24 * 60 * 60 * 1000;
+const MILESTONES = [
+  { days: 1, label: '1 day' },
+  { days: 3, label: '3 days' },
+  { days: 7, label: '1 week' },
+  { days: 14, label: '2 weeks' },
+  { days: 30, label: '1 month' },
+  { days: 90, label: '3 months' },
+  { days: 180, label: '6 months' },
+  { days: 365, label: '1 year' },
+];
+
+function splitDuration(ms) {
+  const s = Math.max(0, Math.floor(ms / 1000));
+  return {
+    d: Math.floor(s / 86400),
+    h: Math.floor((s % 86400) / 3600),
+    m: Math.floor((s % 3600) / 60),
+    s: s % 60,
+  };
+}
+
+function shortDuration(ms) {
+  const { d, h, m } = splitDuration(ms);
+  if (d > 0) return `${d}d ${h}h`;
+  if (h > 0) return `${h}h ${m}m`;
+  return `${m}m`;
+}
+
+function QuitCard({ quit, now, onReset, onDelete }) {
+  const elapsed = now - quit.startedAt;
+  const { d, h, m, s } = splitDuration(elapsed);
+  const next = MILESTONES.find((x) => x.days * DAY > elapsed);
+  const prevDays = [...MILESTONES].reverse().find((x) => x.days * DAY <= elapsed)?.days ?? 0;
+  const progress = next ? (elapsed - prevDays * DAY) / ((next.days - prevDays) * DAY) : 1;
+  const reached = MILESTONES.filter((x) => x.days * DAY <= elapsed);
+
+  return (
+    <Pressable onLongPress={onDelete}>
+      <Card>
+        <Text style={styles.quitName}>{quit.name}</Text>
+        <Text style={styles.free}>free for</Text>
+        <View style={styles.timeRow}>
+          {[
+            [d, 'days'],
+            [h, 'hrs'],
+            [m, 'min'],
+            [s, 'sec'],
+          ].map(([v, l]) => (
+            <View key={l} style={styles.timeBox}>
+              <Text style={styles.timeValue}>{String(v).padStart(2, '0')}</Text>
+              <Text style={styles.timeLabel}>{l}</Text>
+            </View>
+          ))}
+        </View>
+
+        <View style={styles.rowBetween}>
+          <Text style={styles.meta}>{next ? `Next: ${next.label}` : 'All milestones reached 👑'}</Text>
+          <Text style={styles.meta}>{Math.floor(progress * 100)}%</Text>
+        </View>
+        <View style={{ marginTop: 8 }}>
+          <ProgressBar value={progress} color={colors.fire} />
+        </View>
+
+        {reached.length ? (
+          <View style={styles.badges}>
+            {reached.map((x) => (
+              <View key={x.days} style={styles.badge}>
+                <Text style={styles.badgeText}>🏅 {x.label}</Text>
+              </View>
+            ))}
+          </View>
+        ) : null}
+
+        <View style={[styles.rowBetween, { marginTop: 14 }]}>
+          <Text style={styles.meta}>Best: {shortDuration(Math.max(quit.bestMs, elapsed))}</Text>
+          <Text style={styles.meta}>Resets: {quit.resets}</Text>
+        </View>
+        <Button label="I slipped — reset" outline color={colors.danger} onPress={onReset} style={{ marginTop: 14 }} />
+      </Card>
+    </Pressable>
+  );
+}
+
+export default function QuitScreen() {
+  const { state, addQuit, resetQuit, deleteQuit } = useStore();
+  const [now, setNow] = useState(() => Date.now());
+  const [adding, setAdding] = useState(false);
+
+  useEffect(() => {
+    const t = setInterval(() => setNow(Date.now()), 1000);
+    return () => clearInterval(t);
+  }, []);
+
+  const confirmReset = (q) =>
+    Alert.alert('Reset the timer?', "It's okay — what matters is starting again. Your best run is saved.", [
+      { text: 'Cancel', style: 'cancel' },
+      {
+        text: 'Reset',
+        style: 'destructive',
+        onPress: () => {
+          Haptics.notificationAsync(Haptics.NotificationFeedbackType.Warning).catch(() => {});
+          resetQuit(q.id);
+        },
+      },
+    ]);
+
+  const confirmDelete = (q) =>
+    Alert.alert('Delete tracker?', `Stop tracking "${q.name}"?`, [
+      { text: 'Cancel', style: 'cancel' },
+      { text: 'Delete', style: 'destructive', onPress: () => deleteQuit(q.id) },
+    ]);
+
+  return (
+    <ScrollView contentContainerStyle={{ padding: 20, paddingBottom: 40 }}>
+      <Title sub="Break bad habits, one day at a time">Quit</Title>
+
+      {state.quits.length === 0 ? (
+        <Card>
+          <Text style={styles.emptyTitle}>Nothing tracked yet</Text>
+          <Text style={styles.meta}>
+            Add a habit you want to quit, such as social media, junk food or smoking. A live timer counts every second
+            you stay free.
+          </Text>
+        </Card>
+      ) : null}
+
+      {state.quits.map((q) => (
+        <QuitCard key={q.id} quit={q} now={now} onReset={() => confirmReset(q)} onDelete={() => confirmDelete(q)} />
+      ))}
+
+      {state.quits.length ? <Text style={styles.hint}>Tip: long-press a tracker to delete it.</Text> : null}
+      <Button label="+ Quit something new" onPress={() => setAdding(true)} style={{ marginTop: 8 }} />
+
+      <PromptModal
+        visible={adding}
+        title="What do you want to quit?"
+        placeholder="e.g. Social media scrolling"
+        onSubmit={(name) => addQuit(name)}
+        onClose={() => setAdding(false)}
+      />
+    </ScrollView>
+  );
+}
+
+const styles = StyleSheet.create({
+  rowBetween: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center' },
+  quitName: { color: colors.text, fontSize: 20, fontWeight: '800' },
+  free: { color: colors.muted, marginTop: 2, marginBottom: 12 },
+  timeRow: { flexDirection: 'row', gap: 8, marginBottom: 16 },
+  timeBox: { flex: 1, backgroundColor: colors.cardAlt, borderRadius: 14, paddingVertical: 12, alignItems: 'center' },
+  timeValue: { color: colors.text, fontSize: 28, fontWeight: '800', fontVariant: ['tabular-nums'] },
+  timeLabel: { color: colors.muted, fontSize: 12, marginTop: 2 },
+  meta: { color: colors.muted, fontSize: 14 },
+  badges: { flexDirection: 'row', flexWrap: 'wrap', gap: 6, marginTop: 12 },
+  badge: { backgroundColor: '#2A2010', borderRadius: 10, paddingHorizontal: 10, paddingVertical: 5 },
+  badgeText: { color: colors.fire, fontSize: 12, fontWeight: '700' },
+  emptyTitle: { color: colors.text, fontSize: 17, fontWeight: '700', marginBottom: 6 },
+  hint: { color: colors.muted, fontSize: 12, textAlign: 'center', marginVertical: 6 },
+});
