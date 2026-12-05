@@ -3,10 +3,11 @@ import AsyncStorage from '@react-native-async-storage/async-storage';
 import { addDays, dayKey, parseDay } from './dates';
 import { levelInfo, progression } from './progression';
 import { DEFAULT_CORE, HABIT_PARTS, PLAN_HABITS, PRESETS_VERSION, SKINCARE, nameKey } from './habitPresets';
-import { DEFAULT_PLAN, EMPTY_BODY, cycleFor, dayTargets } from './plan';
+import { DEFAULT_PLAN, EMPTY_BODY, cycleFor } from './plan';
 import { EMPTY_TRAINING, makeSession } from './training';
 import { SLEEP_GOAL_MIN, sleepMinutes } from './sleep';
 import { EMPTY_MONEY } from './money';
+import { EMPTY_NUTRITION, QUICK_ADD, entryTotals, foodTargets } from './nutrition';
 
 const SLEEP_HABIT = 'Sleep 7+ hours';
 
@@ -109,6 +110,7 @@ function makeDefaultState() {
     timer: null, // { mode: 'focus' | 'break', startedAt, endsAt } while a focus timer runs
     vacations: [], // [{ from, to }], see wellbeing.js
     money: { ...EMPTY_MONEY }, // spends, budget, subscriptions, goals, wish list: see money.js
+    nutrition: { ...EMPTY_NUTRITION }, // calorie goal, food diary, exercise: see nutrition.js
   };
 }
 
@@ -130,6 +132,8 @@ function migrate(saved) {
     reminders: { on: false, times: {}, off: {}, ...saved.reminders },
     prefs: { coreOnly: false, ...saved.prefs },
     money: { ...EMPTY_MONEY, ...saved.money },
+    // Saved before the diary existed: you were already on the year plan.
+    nutrition: { ...EMPTY_NUTRITION, goal: { mode: 'plan' }, ...saved.nutrition },
   };
   let habits = saved.habits.map((h) => (h.stat ? h : { ...h, stat: STAT_BY_EMOJI[h.emoji] || 'discipline' }));
 
@@ -196,11 +200,36 @@ function withFood(s, day, { kcal, protein }) {
   else food[day] = { kcal: kcal ?? null, protein: protein ?? null };
   const next = { ...s, body: { ...s.body, food } };
   if (kcal != null) next.completions = autoComplete(next, PLAN_HABITS.logFood, day);
-  if (protein != null && protein >= dayTargets(next, day).protein) {
+  if (protein != null && protein >= foodTargets(next, day).protein) {
     next.completions = autoComplete(next, PLAN_HABITS.protein, day);
   }
   return { body: next.body, completions: next.completions };
 }
+
+/**
+ * A day's diary set to `list`; the day's totals go to body.food (and tick the food habits).
+ * The first entry on a day logged before the diary keeps those numbers as a "Quick add".
+ */
+function withDiary(s, day, list) {
+  const diary = { ...(s.nutrition?.diary || {}) };
+  if (list.length) diary[day] = list;
+  else delete diary[day];
+  const nutrition = { ...s.nutrition, diary };
+  const totals = list.map(entryTotals).reduce((t, x) => ({ kcal: t.kcal + x.kcal, protein: t.protein + x.protein }), { kcal: 0, protein: 0 });
+  const food = list.length ? { kcal: totals.kcal, protein: Math.round(totals.protein) } : { kcal: null, protein: null };
+  return { nutrition, ...withFood({ ...s, nutrition }, day, food) };
+}
+
+/** The day's diary, with an older day's typed-in totals turned into a first entry. */
+function diaryOf(s, day) {
+  const list = s.nutrition?.diary?.[day];
+  if (list?.length) return list;
+  const old = s.body.food[day];
+  if (!old || (old.kcal == null && old.protein == null)) return [];
+  return [{ id: uid(), meal: 'snacks', name: QUICK_ADD, serving: 'logged before the diary', servings: 1, kcal: old.kcal || 0, protein: old.protein || 0, carbs: 0, fat: 0 }];
+}
+
+const foodFields = (f) => ({ name: f.name, serving: f.serving ?? '1 serving', kcal: f.kcal || 0, protein: f.protein || 0, carbs: f.carbs || 0, fat: f.fat || 0 });
 
 // ---------- Derived values ----------
 
@@ -457,10 +486,72 @@ export function StoreProvider({ children }) {
         return { body: { ...s.body, food }, completions: { ...s.completions, [day]: list } };
       });
     },
+    // ----- Calories: goal, diary, exercise, foods -----
+
+    setNutritionGoal(goal) {
+      update((s) => ({ nutrition: { ...s.nutrition, goal } }));
+    },
+    /** Log a food to a meal: `servings` of it. It also goes to the top of your recent foods. */
+    addDiary(day, meal, food, servings = 1) {
+      update((s) => {
+        const entry = { id: uid(), meal, servings, ...foodFields(food) };
+        const next = withDiary(s, day, [...diaryOf(s, day), entry]);
+        if (food.name === QUICK_ADD) return next;
+        const recentFood = { id: `r-${uid()}`, ...foodFields(food) };
+        const recent = [recentFood, ...(s.nutrition.recent || []).filter((f) => f.name !== food.name)].slice(0, 25);
+        return { ...next, nutrition: { ...next.nutrition, recent } };
+      });
+    },
+    /** Mark a day as fully logged (shows where days like it lead), or not. */
+    finishDiary(day, on = true) {
+      update((s) => {
+        const done = { ...(s.nutrition.done || {}) };
+        if (on) done[day] = true;
+        else delete done[day];
+        return { nutrition: { ...s.nutrition, done } };
+      });
+    },
+    updateDiary(day, entryId, changes) {
+      update((s) => withDiary(s, day, diaryOf(s, day).map((e) => (e.id === entryId ? { ...e, ...changes } : e))));
+    },
+    deleteDiary(day, entryId) {
+      update((s) => withDiary(s, day, diaryOf(s, day).filter((e) => e.id !== entryId)));
+    },
+    /** Copy a meal (or the whole day with `meal` null) from one day to another. */
+    copyMeal(fromDay, toDay, meal) {
+      update((s) => {
+        const from = diaryOf(s, fromDay).filter((e) => !meal || e.meal === meal);
+        if (!from.length) return {};
+        return withDiary(s, toDay, [...diaryOf(s, toDay), ...from.map((e) => ({ ...e, id: uid() }))]);
+      });
+    },
+    addBurn(day, { name, kcal }) {
+      update((s) => {
+        const list = [...(s.nutrition.exercise?.[day] || []), { id: uid(), name, kcal }];
+        return { nutrition: { ...s.nutrition, exercise: { ...s.nutrition.exercise, [day]: list } } };
+      });
+    },
+    deleteBurn(day, id) {
+      update((s) => {
+        const list = (s.nutrition.exercise?.[day] || []).filter((e) => e.id !== id);
+        const exercise = { ...s.nutrition.exercise, [day]: list };
+        if (!list.length) delete exercise[day];
+        return { nutrition: { ...s.nutrition, exercise } };
+      });
+    },
+    /** A food of your own; returns it so it can be logged straight away. */
+    addCustomFood(food) {
+      const made = { id: uid(), ...foodFields(food) };
+      update((s) => ({ nutrition: { ...s.nutrition, foods: [made, ...(s.nutrition.foods || [])] } }));
+      return made;
+    },
+    deleteCustomFood(id) {
+      update((s) => ({ nutrition: { ...s.nutrition, foods: (s.nutrition.foods || []).filter((f) => f.id !== id) } }));
+    },
     // ----- Favourite meals -----
 
-    saveMeal({ name, kcal, protein }) {
-      update((s) => ({ meals: [...(s.meals || []), { id: uid(), name, kcal, protein }] }));
+    saveMeal({ name, kcal, protein, carbs = 0, fat = 0 }) {
+      update((s) => ({ meals: [...(s.meals || []), { id: uid(), name, kcal, protein, carbs, fat }] }));
     },
     deleteMeal(mealId) {
       update((s) => ({ meals: (s.meals || []).filter((m) => m.id !== mealId) }));

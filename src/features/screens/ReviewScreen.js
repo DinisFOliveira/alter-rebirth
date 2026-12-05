@@ -9,7 +9,7 @@ import { useNow } from '../now';
 import { sleepBucket, sleepMinutes } from '../sleep';
 import { fmtDuration } from '../clock';
 import { weekWins } from '../insights';
-import { dayTargets } from '../plan';
+import { foodTargets } from '../nutrition';
 import { fmt } from '../planUi';
 import { prsOn, templateFor } from '../training';
 import SupportSheet from '../SupportSheet';
@@ -163,7 +163,7 @@ export default function ReviewScreen() {
   const run = programStatus(state, today);
   // Food, training and sleep, already summed up from the rest of the app.
   const food = state.body.food[today];
-  const target = dayTargets(state, today);
+  const target = foodTargets(state, today);
   const session = state.training.sessions[today];
   const sessionSets = session ? session.exercises.reduce((n, e) => n + e.sets.length, 0) : 0;
   const prs = session ? prsOn(state.training, today) : [];

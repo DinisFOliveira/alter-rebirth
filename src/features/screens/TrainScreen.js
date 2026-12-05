@@ -7,6 +7,7 @@ import { parseNumber, fmt } from '../planUi';
 import { useNow } from '../now';
 import { PR_XP, WORKOUT_XP } from '../progression';
 import { costPerWorkout } from '../life';
+import CaloriesView from '../CaloriesView';
 import { dayKey, useStore } from '../store';
 import { colors, MIN_TAP, textOn } from '../theme';
 import {
@@ -230,6 +231,7 @@ export default function TrainScreen() {
   const loggedSets = session ? session.exercises.reduce((n, e) => n + e.sets.length, 0) : 0;
   const prsToday = session ? prsOn(training, today) : [];
   const cost = costPerWorkout(state, today);
+  const view = state.prefs?.trainView === 'calories' ? 'calories' : 'workout';
 
   const start = () => {
     Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Medium).catch(() => {});
@@ -277,7 +279,25 @@ export default function TrainScreen() {
       keyboardDismissMode="on-drag"
       automaticallyAdjustKeyboardInsets
     >
-      <Title sub={`This week: ${week.sessions}/${SESSIONS_PER_WEEK} sessions · upper/lower`}>Train</Title>
+      <Title sub={view === 'calories' ? 'What you eat, against your goal' : `This week: ${week.sessions}/${SESSIONS_PER_WEEK} sessions · upper/lower`}>Train</Title>
+      <View style={styles.switch} accessibilityRole="tablist">
+        {[
+          ['workout', '🏋️ Workout'],
+          ['calories', '🍽️ Calories'],
+        ].map(([k, label]) => (
+          <Pressable
+            key={k}
+            onPress={() => store.setPref('trainView', k)}
+            accessibilityRole="tab"
+            aria-selected={view === k}
+            style={[styles.switchBtn, view === k && styles.switchOn]}
+          >
+            <Text style={[styles.switchText, view === k && { color: colors.text }]}>{label}</Text>
+          </Pressable>
+        ))}
+      </View>
+      {view === 'calories' ? <CaloriesView /> : (
+      <>
 
       {!session && sinceLast != null && sinceLast >= 3 ? (
         <View style={styles.nudge}>
@@ -460,11 +480,17 @@ export default function TrainScreen() {
         onSubmit={(name) => store.addExercise(today, name)}
         onClose={() => setAddingExercise(false)}
       />
+      </>
+      )}
     </ScrollView>
   );
 }
 
 const styles = StyleSheet.create({
+  switch: { flexDirection: 'row', gap: 6, backgroundColor: colors.card, borderRadius: 14, padding: 4, marginBottom: 14, borderWidth: 1, borderColor: colors.border },
+  switchBtn: { flex: 1, minHeight: 40, borderRadius: 10, alignItems: 'center', justifyContent: 'center' },
+  switchOn: { backgroundColor: colors.accent },
+  switchText: { color: colors.muted, fontSize: 15, fontWeight: '700' },
   rowBetween: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center' },
   cardTitle: { color: colors.text, fontSize: 17, fontWeight: '700' },
   muted: { color: colors.muted, fontSize: 13, marginTop: 2, lineHeight: 18 },

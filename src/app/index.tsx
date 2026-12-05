@@ -9,6 +9,7 @@ import EvolutionModal from '../features/EvolutionModal';
 import { dayKey } from '../features/dates';
 import { useNow } from '../features/now';
 import NightMode from '../features/NightMode';
+import { TabContext } from '../features/nav';
 import { syncReminders } from '../features/reminders';
 import { reminderKey } from '../features/remindersConfig';
 import AlterScreen from '../features/screens/AlterScreen';
@@ -91,6 +92,7 @@ export default function Home() {
   if (!state) return <View style={{ flex: 1, backgroundColor: colors.bg }} />;
   const evolved = stage > seen;
   return (
+    <TabContext.Provider value={openTab}>
     <SafeAreaView style={{ flex: 1, backgroundColor: colors.bg }} edges={['top']}>
       <StatusBar style="light" />
       {TABS.filter((t) => visited.includes(t.key)).map(({ key, Screen }) => {
@@ -118,6 +120,7 @@ export default function Home() {
         }}
       />
     </SafeAreaView>
+    </TabContext.Provider>
   );
 }
 

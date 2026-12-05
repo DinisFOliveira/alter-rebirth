@@ -10,7 +10,7 @@ import { addDays, dayKey, habitParts, habitStreak, habitWeekStreak, isWeekly, us
 import FocusSheet from '../FocusSheet';
 import { AlterNote, FocusLink, HaircutNote, NeverMissTwice, SocialCard, VacationBanner, WeekSummaryCard } from '../TodayExtras';
 import { STATS, STAT_KEYS } from '../alter';
-import PlanCard from '../PlanCard';
+import { CaloriesMini } from '../CaloriesView';
 import { programStatus } from '../program';
 import { useNow } from '../now';
 import SleepCard from '../SleepCard';
@@ -317,7 +317,7 @@ export default function TodayScreen() {
 
       <SleepCard onMinimumDay={!badToday && !prog.todayPerfect ? askMinimum : undefined} />
 
-      <PlanCard />
+      <CaloriesMini />
 
       <Card style={{ backgroundColor: colors.accent, borderColor: colors.accent }}>
         <View style={styles.rowBetween}>

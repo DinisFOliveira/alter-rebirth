@@ -5,7 +5,8 @@
  */
 import { fmtDuration } from './clock';
 import { addDays, dayKey, parseDay } from './dates';
-import { dayTargets, phaseFor, weekAverage } from './plan';
+import { phaseFor, weekAverage } from './plan';
+import { foodTargets } from './nutrition';
 import { coreIdsOn, hasCore, isPerfectDay } from './program';
 import { WINS, isReviewed } from './review';
 import { SLEEP_GOAL_MIN, lateNight, sleepMinutes } from './sleep';
@@ -17,7 +18,7 @@ const plural = (n, word) => `${n} ${word}${n === 1 ? '' : 's'}`;
 const trained = (state, d) => !!state.training?.sessions?.[d]?.exercises?.some((e) => e.sets.length);
 const proteinHit = (state, d) => {
   const p = state.body.food[d]?.protein;
-  return p != null && p >= dayTargets(state, d).protein;
+  return p != null && p >= foodTargets(state, d).protein;
 };
 const weighed = (state, d) => state.body.weights[d] != null;
 const sleptWell = (state, d) => (sleepMinutes(state.sleep?.[d]) ?? 0) >= SLEEP_GOAL_MIN;
@@ -105,7 +106,7 @@ export function weekSummary(state, today) {
   const days = weekDays(from, today);
   const food = days.filter((d) => state.body.food[d]?.kcal > 0);
   const avgKcal = food.length ? food.reduce((n, d) => n + state.body.food[d].kcal, 0) / food.length : null;
-  const avgTarget = food.length ? food.reduce((n, d) => n + dayTargets(state, d).kcal, 0) / food.length : null;
+  const avgTarget = food.length ? food.reduce((n, d) => n + foodTargets(state, d).kcal, 0) / food.length : null;
   const thisWeek = weekAverage(state.body, today);
   const lastWeek = weekAverage(state.body, shift(today, -7));
   return {
@@ -139,11 +140,11 @@ export function trendAlerts(state, today) {
 
   const recent = weeks.slice(1);
   const under = recent.map((w) => {
-    if (phaseFor(state.plan, w[0]).key !== 'build') return false;
+    if (state.nutrition?.goal?.mode === 'custom' || phaseFor(state.plan, w[0]).key !== 'build') return false;
     const f = w.filter((d) => state.body.food[d]?.kcal > 0);
     if (f.length < 4) return false;
     const eaten = f.reduce((n, d) => n + state.body.food[d].kcal, 0) / f.length;
-    const target = f.reduce((n, d) => n + dayTargets(state, d).kcal, 0) / f.length;
+    const target = f.reduce((n, d) => n + foodTargets(state, d).kcal, 0) / f.length;
     return target - eaten > 200;
   });
   if (under.every(Boolean)) alerts.push({ key: 'kcal', text: '🍽️ Under your calories two weeks in a row. The bulk only builds with the food.' });

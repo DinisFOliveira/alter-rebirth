@@ -1,0 +1,286 @@
+/**
+ * Calories (pure logic): the calorie goal, the food diary and a small food list.
+ *
+ * state.nutrition = {
+ *   goal: null | { mode: 'plan' }            follow the year plan (plan.js)
+ *        | { mode: 'custom', aim: 'lose' | 'maintain' | 'gain', weekly (kg/week, minus to lose),
+ *            activity, sex, age, heightCm, weightKg, goalKg, split, set (day) },
+ *   diary: { [day]: [{ id, meal, name, serving, servings, kcal, protein, carbs, fat }] }  per serving
+ *   exercise: { [day]: [{ id, name, kcal }] },
+ *   foods: [{ id, name, serving, kcal, protein, carbs, fat }],   foods you created
+ *   recent: [food]                                               the last foods you logged
+ *   done: { [day]: true }                                        days you marked as fully logged
+ * }
+ * The day's totals also go to state.body.food[day] = { kcal, protein }, which the rest of the app reads.
+ */
+import { dayTargets } from './plan';
+
+export const EMPTY_NUTRITION = { goal: null, diary: {}, exercise: {}, foods: [], recent: [], done: {} };
+
+/** The name of a calories-only entry. It never goes to the recent foods. */
+export const QUICK_ADD = 'Quick add';
+
+export const MEALS = [
+  { key: 'breakfast', label: 'Breakfast', emoji: '🍳' },
+  { key: 'lunch', label: 'Lunch', emoji: '🍛' },
+  { key: 'dinner', label: 'Dinner', emoji: '🍽️' },
+  { key: 'snacks', label: 'Snacks', emoji: '🍎' },
+];
+
+export const AIMS = [
+  { key: 'lose', label: 'Lose weight', emoji: '📉' },
+  { key: 'maintain', label: 'Maintain weight', emoji: '⚖️' },
+  { key: 'gain', label: 'Gain weight', emoji: '📈' },
+  { key: 'plan', label: 'Follow my year plan', emoji: '🗓️', hint: 'Build, cut and maintain, adjusted every Monday from your weight' },
+];
+
+/** Activity outside workouts (workouts are logged as exercise and added back). */
+export const ACTIVITIES = [
+  { key: 'sedentary', label: 'Not very active', factor: 1.2, hint: 'Mostly sitting: desk job, classes, gaming' },
+  { key: 'light', label: 'Lightly active', factor: 1.375, hint: 'On your feet part of the day: teacher, shop' },
+  { key: 'active', label: 'Active', factor: 1.55, hint: 'On your feet most of the day: waiter, nurse' },
+  { key: 'very', label: 'Very active', factor: 1.725, hint: 'Hard physical work: builder, courier on a bike' },
+];
+
+export const WEEKLY = {
+  lose: [-0.25, -0.5, -0.75, -1],
+  gain: [0.25, 0.5],
+  maintain: [0],
+};
+
+/** Macro splits in % of calories: carbs, protein, fat. */
+export const SPLITS = [
+  { key: 'balanced', label: 'Balanced', carbs: 50, protein: 20, fat: 30 },
+  { key: 'protein', label: 'High protein', carbs: 40, protein: 30, fat: 30 },
+  { key: 'lowcarb', label: 'Lower carb', carbs: 25, protein: 35, fat: 40 },
+];
+
+const KCAL_PER_KG = 7700;
+const MIN_KCAL = { male: 1500, female: 1200 };
+const round10 = (n) => Math.round(n / 10) * 10;
+
+/** Calories burned at rest (Mifflin–St Jeor). */
+export function bmr({ sex, age, heightCm, weightKg }) {
+  return 10 * weightKg + 6.25 * heightCm - 5 * age + (sex === 'female' ? -161 : 5);
+}
+
+/** Everything a custom goal works out to: calories, macros in grams, the date you'd get there. */
+export function goalNumbers(goal) {
+  const activity = ACTIVITIES.find((a) => a.key === goal.activity) || ACTIVITIES[0];
+  const maintenance = round10(bmr(goal) * activity.factor);
+  const weekly = goal.aim === 'maintain' ? 0 : goal.weekly || 0;
+  const raw = round10(maintenance + (weekly * KCAL_PER_KG) / 7);
+  const min = MIN_KCAL[goal.sex] || MIN_KCAL.male;
+  const kcal = Math.max(raw, min);
+  const split = SPLITS.find((s) => s.key === goal.split) || SPLITS[1];
+  const gap = goal.goalKg != null && weekly ? goal.goalKg - goal.weightKg : null;
+  const weeks = gap != null && Math.sign(gap) === Math.sign(weekly) ? Math.ceil(Math.abs(gap / weekly)) : null;
+  return {
+    kcal,
+    maintenance,
+    floored: raw < min,
+    min,
+    weekly,
+    weeks,
+    split,
+    carbs: Math.round((kcal * split.carbs) / 100 / 4),
+    protein: Math.round((kcal * split.protein) / 100 / 4),
+    fat: Math.round((kcal * split.fat) / 100 / 9),
+  };
+}
+
+const AIM_COLOR = { lose: '#FF7A59', maintain: '#2BD9A6', gain: '#5CA8FF' };
+
+export const weeklyLabel = (w) => (w === 0 ? 'Maintain' : `${w < 0 ? 'Lose' : 'Gain'} ${Math.abs(w)} kg a week`);
+
+/**
+ * The day's food targets: from the custom goal, or from the year plan (also the default before any
+ * goal is set). `mode` says which; `plan` holds the year plan's targets when it's that one.
+ */
+export function foodTargets(state, day) {
+  const goal = state.nutrition?.goal;
+  if (goal?.mode === 'custom') {
+    const g = goalNumbers(goal);
+    return { mode: 'custom', kcal: g.kcal, protein: g.protein, carbs: g.carbs, fat: g.fat, color: AIM_COLOR[goal.aim] || '#2BD9A6', label: weeklyLabel(g.weekly), maintenance: g.maintenance };
+  }
+  const t = dayTargets(state, day);
+  return { mode: 'plan', kcal: t.kcal, protein: t.protein, carbs: t.carbs, fat: t.fat, color: t.info.color, label: `${t.info.name} phase`, maintenance: t.maintenance.value, plan: t };
+}
+
+// ---------- The diary ----------
+
+const r1 = (n) => Math.round(n * 10) / 10;
+
+/** An entry's numbers for the servings eaten. */
+export const entryTotals = (e) => {
+  const n = e.servings ?? 1;
+  return { kcal: Math.round(e.kcal * n), protein: r1((e.protein || 0) * n), carbs: r1((e.carbs || 0) * n), fat: r1((e.fat || 0) * n) };
+};
+
+const addUp = (list) =>
+  list.reduce(
+    (t, e) => {
+      const x = entryTotals(e);
+      return { kcal: t.kcal + x.kcal, protein: r1(t.protein + x.protein), carbs: r1(t.carbs + x.carbs), fat: r1(t.fat + x.fat) };
+    },
+    { kcal: 0, protein: 0, carbs: 0, fat: 0 }
+  );
+
+/** The diary for a day, by meal, with totals. */
+export function dayDiary(state, day) {
+  const entries = state.nutrition?.diary?.[day] || [];
+  const meals = MEALS.map((m) => {
+    const list = entries.filter((e) => e.meal === m.key);
+    return { ...m, entries: list, totals: addUp(list) };
+  });
+  return { meals, totals: addUp(entries), count: entries.length };
+}
+
+/** Rough calories for a finished strength workout: about 5 METs for 3 minutes a working set. */
+export function workoutKcal(state, day) {
+  const s = state.training?.sessions?.[day];
+  if (!s?.finished) return 0;
+  const sets = s.exercises.reduce((n, e) => n + e.sets.length, 0);
+  const kg = state.nutrition?.goal?.weightKg || state.plan?.startWeight || 70;
+  return Math.round(0.25 * kg * sets);
+}
+
+/**
+ * Exercise for a day: what you logged, plus the finished workout when you're on a custom goal
+ * (the year plan's maintenance already counts the gym).
+ */
+export function dayExercise(state, day) {
+  const logged = state.nutrition?.exercise?.[day] || [];
+  const auto = state.nutrition?.goal?.mode === 'custom' ? workoutKcal(state, day) : 0;
+  const list = auto ? [{ id: 'workout', name: 'Strength workout (estimate)', kcal: auto, auto: true }, ...logged] : logged;
+  return { list, kcal: list.reduce((n, e) => n + e.kcal, 0) };
+}
+
+/** Goal − food + exercise = remaining, for a day. */
+export function remaining(state, day) {
+  const t = foodTargets(state, day);
+  const diary = dayDiary(state, day);
+  // Days logged before the diary existed only have totals.
+  const legacy = !diary.count ? state.body.food[day] : null;
+  const food = legacy ? { kcal: legacy.kcal || 0, protein: legacy.protein || 0, carbs: 0, fat: 0 } : diary.totals;
+  const ex = dayExercise(state, day);
+  return { targets: t, diary, food, exercise: ex, left: t.kcal - food.kcal + ex.kcal, legacy: !!legacy };
+}
+
+/** "If every day were like this one": weight in 5 weeks, or null without a weight to start from. */
+export function projection(state, day, weightKg) {
+  const r = remaining(state, day);
+  if (!r.food.kcal || !weightKg) return null;
+  const burn = r.targets.maintenance + r.exercise.kcal;
+  return weightKg + ((r.food.kcal - burn) * 35) / KCAL_PER_KG;
+}
+
+// ---------- Food list ----------
+
+/** Typical values per serving: [name, serving, kcal, protein, carbs, fat]. */
+const FOODS = [
+  ['Oats', '40 g', 150, 5, 27, 3],
+  ['Whole milk', '250 ml', 160, 8.5, 12, 9],
+  ['Semi-skimmed milk', '250 ml', 120, 8.5, 12, 4],
+  ['Chocolate milk', '250 ml', 200, 8, 30, 5],
+  ['Greek yogurt 0%', '170 g', 100, 17, 6, 0.5],
+  ['Skyr, plain', '150 g', 95, 16.5, 6, 0.3],
+  ['Cottage cheese', '100 g', 98, 11, 3.4, 4.3],
+  ['Egg', '1 large', 75, 6.5, 0.5, 5],
+  ['Egg whites', '100 g', 52, 11, 0.7, 0.2],
+  ['White bread', '1 slice (30 g)', 80, 2.7, 15, 1],
+  ['Wholemeal bread', '1 slice (35 g)', 85, 4, 14, 1.2],
+  ['Bread roll', '1 roll (50 g)', 140, 4.5, 28, 1],
+  ['Tortilla wrap', '1 wrap (60 g)', 180, 5, 30, 4.5],
+  ['Butter', '10 g', 72, 0.1, 0, 8],
+  ['Peanut butter', '1 tbsp (15 g)', 90, 4, 3, 7.5],
+  ['Honey', '1 tbsp (15 g)', 46, 0, 12.4, 0],
+  ['Sugar', '1 tsp (5 g)', 20, 0, 5, 0],
+  ['Sliced ham', '2 slices (30 g)', 35, 6, 0.5, 1],
+  ['Cheese slice', '1 slice (20 g)', 70, 5, 0, 5.5],
+  ['Cereal (corn flakes)', '30 g', 113, 2, 25, 0.3],
+  ['Granola', '45 g', 200, 5, 29, 7],
+  ['Whey protein', '1 scoop (30 g)', 120, 24, 3, 1.5],
+  ['Protein bar', '1 bar (60 g)', 210, 20, 20, 7],
+  ['Banana', '1 medium', 105, 1.3, 27, 0.4],
+  ['Apple', '1 medium', 95, 0.5, 25, 0.3],
+  ['Orange', '1 medium', 70, 1.3, 17, 0.2],
+  ['Strawberries', '100 g', 32, 0.7, 7.7, 0.3],
+  ['White rice, cooked', '150 g', 195, 4, 43, 0.4],
+  ['Pasta, cooked', '180 g', 285, 10.5, 56, 1.6],
+  ['Potatoes, boiled', '200 g', 170, 3.6, 40, 0.2],
+  ['Sweet potato, baked', '150 g', 135, 3, 31, 0.2],
+  ['French fries', '1 medium portion (115 g)', 365, 4, 48, 17],
+  ['Chicken breast, cooked', '150 g', 248, 46.5, 0, 5.4],
+  ['Turkey breast, cooked', '150 g', 220, 45, 0, 3],
+  ['Beef mince 5%, cooked', '125 g', 220, 32, 0, 10],
+  ['Steak, cooked', '150 g', 300, 45, 0, 13],
+  ['Pork loin, cooked', '150 g', 270, 41, 0, 11],
+  ['Salmon, cooked', '150 g', 310, 33, 0, 18.5],
+  ['Cod, cooked', '150 g', 158, 34.5, 0, 1.3],
+  ['Tuna in water', '1 can (80 g drained)', 90, 20, 0, 1],
+  ['Tuna in oil', '1 can (80 g drained)', 160, 20, 0, 8.5],
+  ['Sardines in oil', '1 can (85 g)', 175, 21, 0, 10],
+  ['Shrimp, cooked', '100 g', 99, 24, 0.2, 0.3],
+  ['Red beans, cooked', '150 g', 190, 13, 34, 0.8],
+  ['Chickpeas, cooked', '150 g', 246, 13, 41, 4],
+  ['Lentils, cooked', '150 g', 174, 13.5, 30, 0.6],
+  ['Broccoli', '100 g', 35, 2.4, 7, 0.4],
+  ['Mixed salad', '100 g', 20, 1.3, 3.5, 0.2],
+  ['Tomato', '1 medium', 22, 1, 4.7, 0.2],
+  ['Vegetable soup', '1 bowl (300 ml)', 120, 4, 18, 3.5],
+  ['Olive oil', '1 tbsp (10 g)', 88, 0, 0, 10],
+  ['Avocado', '½ fruit (70 g)', 112, 1.4, 6, 10],
+  ['Almonds', '30 g', 174, 6.4, 6.5, 15],
+  ['Peanuts', '30 g', 170, 7.7, 4.8, 14.6],
+  ['Walnuts', '30 g', 196, 4.6, 4, 19.5],
+  ['Dark chocolate', '20 g', 120, 1.6, 9, 8.6],
+  ['Milk chocolate', '20 g', 107, 1.5, 11.5, 6],
+  ['Rice cakes', '2 cakes (18 g)', 70, 1.4, 15, 0.5],
+  ['Crisps', '30 g', 160, 2, 15, 10],
+  ['Plain biscuits', '4 biscuits (24 g)', 105, 1.7, 18, 3],
+  ['Croissant', '1 (60 g)', 245, 5, 26, 13],
+  ['Custard tart', '1 (60 g)', 220, 4, 26, 11],
+  ['Pizza', '1 slice (⅛ large)', 285, 12, 36, 10],
+  ['Cheeseburger', '1 small', 300, 15, 33, 12],
+  ['Large burger', '1 burger', 550, 25, 45, 30],
+  ['Pork sandwich (bifana)', '1 sandwich', 400, 25, 40, 15],
+  ['Coffee with milk', '1 cup (200 ml)', 90, 4.5, 7, 4.5],
+  ['Espresso', '1 cup', 2, 0.1, 0, 0],
+  ['Orange juice', '250 ml', 112, 1.7, 26, 0.5],
+  ['Cola', '1 can (330 ml)', 139, 0, 35, 0],
+  ['Beer', '1 bottle (330 ml)', 140, 1.5, 11, 0],
+  ['Wine', '1 glass (150 ml)', 125, 0.1, 4, 0],
+].map(([name, serving, kcal, protein, carbs, fat]) => ({ id: `db-${name}`, name, serving, kcal, protein, carbs, fat }));
+
+export const FOOD_LIST = FOODS;
+
+const norm = (s) =>
+  s
+    .toLowerCase()
+    .normalize('NFD')
+    .replace(/[̀-ͯ]/g, '');
+
+/**
+ * Foods for the add-food sheet. Without a search: your recent foods, then yours, then the list.
+ * With one: every food whose name has all the words, yours first.
+ */
+export function searchFoods(state, query) {
+  const mine = state.nutrition?.foods || [];
+  const meals = (state.meals || []).map((m) => ({ id: `meal-${m.id}`, name: m.name, serving: 'my meal', kcal: m.kcal, protein: m.protein, carbs: m.carbs || 0, fat: m.fat || 0 }));
+  const recent = (state.nutrition?.recent || []).filter((f) => f.name !== QUICK_ADD);
+  const words = norm(query || '').split(/\s+/).filter(Boolean);
+  const seen = new Set();
+  const pick = (list, tag) =>
+    list
+      .filter((f) => {
+        const key = norm(f.name);
+        if (seen.has(key)) return false;
+        if (words.length && !words.every((w) => key.includes(w))) return false;
+        seen.add(key);
+        return true;
+      })
+      .map((f) => ({ ...f, tag }));
+  if (!words.length) return [...pick(recent, 'recent'), ...pick(meals, 'meal'), ...pick(mine, 'mine'), ...pick(FOODS, null)];
+  return [...pick(meals, 'meal'), ...pick(mine, 'mine'), ...pick(recent, 'recent'), ...pick(FOODS, null)];
+}

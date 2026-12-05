@@ -2,7 +2,8 @@ import React, { useState } from 'react';
 import { Pressable, StyleSheet, Text, View } from 'react-native';
 import Svg, { Circle, Line, Polyline, Text as SvgText } from 'react-native-svg';
 import { addDays, dayKey, parseDay } from './dates';
-import { PHASE_INFO, dayTargets, phaseFor, shortDate, trendStatus, weekAverage } from './plan';
+import { PHASE_INFO, phaseFor, shortDate, trendStatus, weekAverage } from './plan';
+import { foodTargets } from './nutrition';
 import { fmt, fmtKg, fmtRate } from './planUi';
 import { coreIdsOn, hasCore, isPerfectDay } from './program';
 import { colors } from './theme';
@@ -255,19 +256,19 @@ export function FoodWeek({ state }) {
   const rows = Array.from({ length: 7 }, (_, i) => dayKey(addDays(now, i - 7)));
   const logged = rows.filter((d) => state.body.food[d]?.kcal > 0);
   if (!logged.length) {
-    return <Text style={styles.muted}>Log what you eat on the Today card (you can go back a week). This fills in after one day.</Text>;
+    return <Text style={styles.muted}>Log what you eat in Train → Calories. This fills in after one day.</Text>;
   }
   let eaten = 0;
   let target = 0;
   let proteinHit = 0;
   for (const d of logged) {
-    const t = dayTargets(state, d);
+    const t = foodTargets(state, d);
     eaten += state.body.food[d].kcal;
     target += t.kcal;
   }
   for (const d of rows) {
     const p = state.body.food[d]?.protein;
-    if (p != null && p >= dayTargets(state, d).protein) proteinHit += 1;
+    if (p != null && p >= foodTargets(state, d).protein) proteinHit += 1;
   }
   const avgEaten = eaten / logged.length;
   const avgTarget = target / logged.length;

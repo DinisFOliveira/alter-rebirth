@@ -1,9 +1,8 @@
 import React, { useState } from 'react';
 import { Pressable, StyleSheet, Text, View } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
-import { Card, ProgressBar } from './components';
-import { addDays, daysBetween } from './dates';
-import FoodQuick from './FoodQuick';
+import { Card } from './components';
+import { daysBetween } from './dates';
 import { bulkShortfall } from './food';
 import PlanSheet from './PlanSheet';
 import {
@@ -19,30 +18,24 @@ import {
   weekAverage,
 } from './plan';
 import { tipFor } from './tips';
-import { NumberField, fmt, fmtKg, fmtRate } from './planUi';
+import { fmt, fmtKg, fmtRate } from './planUi';
 import { useNow } from './now';
 import { dayKey, useStore } from './store';
 import { colors, MIN_TAP } from './theme';
 
-/** Today's calories and macros from the year plan, with quick logging. */
+/** The year plan: today's phase, calories and macros, the weight trend and what's coming. */
 export default function PlanCard() {
-  const { state, logWeight, logFood } = useStore();
+  const { state } = useStore();
   const [open, setOpen] = useState(false);
-  // Days back from today (0 = today): forgot to log yesterday? Fix it here, up to a week back.
-  const [back, setBack] = useState(0);
   const now = useNow();
   const today = dayKey(now);
-  const day = back ? dayKey(addDays(now, -back)) : today;
-  const dayLabel = back === 0 ? 'Today' : back === 1 ? 'Yesterday' : shortDate(day);
-  const t = dayTargets(state, day);
-  const food = state.body.food[day] || {};
-  const weight = state.body.weights[day];
+  const t = dayTargets(state, today);
   const inbody = nextInbody(state, today);
   const mondayChange = t.changes.find((c) => c.day === today);
   const rec = t.phase.key === 'build' ? cutRecommendation(state, today) : null;
   const phaseDay = Math.max(1, daysBetween(t.phase.since, today) + 1);
   // From 18:00 in the bulk: far behind on calories? Say so while there's still time to eat.
-  const short = !back && now.getHours() >= 18 ? bulkShortfall(state, today) : null;
+  const short = now.getHours() >= 18 ? bulkShortfall(state, today) : null;
   // The weight trend, coloured by how close it is to the phase's range, and where it leads.
   const trend = trendStatus(state, today);
   const tone = rateTone(trend);
@@ -56,7 +49,7 @@ export default function PlanCard() {
     <Card style={{ borderColor: t.info.color }}>
       <View style={styles.header}>
         <Text style={[styles.kicker, { color: t.info.color }]}>
-          {t.info.name.toUpperCase()} PHASE · DAY {phaseDay}
+          YEAR PLAN · {t.info.name.toUpperCase()} · DAY {phaseDay}
         </Text>
         <Pressable
           onPress={() => setOpen(true)}
@@ -103,107 +96,26 @@ export default function PlanCard() {
         </Text>
       ) : null}
 
-      <View style={styles.dayRow}>
-        <Pressable
-          onPress={() => setBack((b) => Math.min(6, b + 1))}
-          disabled={back >= 6}
-          accessibilityRole="button"
-          accessibilityLabel="Log an earlier day"
-          style={[styles.dayArrow, back >= 6 && { opacity: 0.3 }]}
-        >
-          <Ionicons name="chevron-back" size={20} color={colors.accentText} />
-        </Pressable>
-        <Text style={styles.dayText} accessibilityLiveRegion="polite">
-          Logging: {dayLabel}
-        </Text>
-        <Pressable
-          onPress={() => setBack((b) => Math.max(0, b - 1))}
-          disabled={back === 0}
-          accessibilityRole="button"
-          accessibilityLabel="Log a later day"
-          style={[styles.dayArrow, back === 0 && { opacity: 0.3 }]}
-        >
-          <Ionicons name="chevron-forward" size={20} color={colors.accentText} />
-        </Pressable>
-      </View>
-      {back ? (
-        <Text style={[styles.noteMuted, { marginTop: 2, marginBottom: 6 }]}>
-          {`Target that day: ${fmt(t.kcal)} kcal, ${t.protein} g protein. Past days fix your numbers but don't tick habits.`}
-        </Text>
-      ) : null}
-
-      <View style={styles.fields}>
-        <NumberField
-          label="Weight"
-          unit="kg"
-          value={weight}
-          decimals={1}
-          min={30}
-          max={250}
-          onCommit={(kg) => logWeight(day, kg)}
-        />
-        <NumberField
-          label="Eaten"
-          unit="kcal"
-          value={food.kcal}
-          min={0}
-          max={10000}
-          onCommit={(kcal) => logFood(day, { kcal, protein: food.protein })}
-        />
-        <NumberField
-          label="Protein"
-          unit="g"
-          value={food.protein}
-          min={0}
-          max={600}
-          onCommit={(protein) => logFood(day, { kcal: food.kcal, protein })}
-        />
-      </View>
-
-      {food.kcal != null || food.protein != null ? (
-        <View style={{ gap: 8, marginTop: 12 }}>
-          {food.kcal != null ? (
-            <View accessible accessibilityLabel={`${food.kcal} of ${t.kcal} calories eaten`}>
-              <Text style={styles.barLabel}>
-                Calories {fmt(food.kcal)} / {fmt(t.kcal)}
-                {food.kcal < t.kcal ? `  ·  ${fmt(t.kcal - food.kcal)} left` : ''}
-              </Text>
-              <ProgressBar value={food.kcal / t.kcal} color={food.kcal > t.kcal + 150 ? colors.fire : t.info.color} height={6} />
-            </View>
-          ) : null}
-          {food.protein != null ? (
-            <View accessible accessibilityLabel={`${food.protein} of ${t.protein} grams of protein`}>
-              <Text style={styles.barLabel}>
-                Protein {food.protein} / {t.protein} g{food.protein >= t.protein ? '  ✓' : ''}
-              </Text>
-              <ProgressBar value={food.protein / t.protein} color={colors.accent2} height={6} />
-            </View>
-          ) : null}
-        </View>
-      ) : null}
-
-      <FoodQuick day={day} isToday={!back} targets={t} />
-
       {short != null ? (
         <Text style={[styles.note, { color: colors.fire }]}>
           {`🍽️ About ${fmt(Math.round(short / 50) * 50)} kcal still to eat today. In the bulk, missed food is missed muscle: a shake with whole milk, oats and whey is ~800 kcal.`}
         </Text>
       ) : null}
 
-      {back ? null : mondayChange ? (
+      {mondayChange ? (
         <Text style={styles.note}>
           📅 Monday check-in: {mondayChange.step > 0 ? '+' : ''}
           {mondayChange.step} kcal (trend {fmtRate(mondayChange.rate)})
         </Text>
       ) : null}
-      {!back && inbody.due <= today ? <Text style={styles.note}>📏 InBody due{inbody.last ? '' : ': add your first result in the plan'}</Text> : null}
-      {back ? null : rec && today >= rec.best ? (
+      {inbody.due <= today ? <Text style={styles.note}>📏 InBody due{inbody.last ? '' : ': add your first result in the plan'}</Text> : null}
+      {rec && today >= rec.best ? (
         <Text style={[styles.note, { color: PHASE_INFO.cut.color }]}>✂️ The plan says start the cut now. Open the plan to start it.</Text>
       ) : rec ? (
         <Text style={styles.noteMuted}>Cut planned for {rec.enough ? `${shortDate(rec.from)}–${shortDate(rec.to)}` : shortDate(rec.best)}</Text>
       ) : null}
 
-      {!back ? <Text style={styles.tip}>💡 {tip}</Text> : null}
+      <Text style={styles.tip}>💡 {tip}</Text>
 
       <PlanSheet visible={open} onClose={() => setOpen(false)} />
     </Card>
