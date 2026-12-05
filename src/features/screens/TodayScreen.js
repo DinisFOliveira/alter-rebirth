@@ -6,7 +6,7 @@ import HabitLibrary from '../HabitLibrary';
 import { Button, Card, IconButton, KeyboardDoneBar, ProgressBar, PromptModal, Title, showActions } from '../components';
 import { colors, MIN_TAP } from '../theme';
 import { RULES, progression } from '../progression';
-import { addDays, dayKey, habitParts, habitStreak, useStore } from '../store';
+import { addDays, dayKey, habitParts, habitStreak, habitWeekStreak, isWeekly, useStore, weeklyDoneDay } from '../store';
 import FocusSheet from '../FocusSheet';
 import { AlterNote, FocusLink, HaircutNote, NeverMissTwice, SocialCard, VacationBanner, WeekSummaryCard } from '../TodayExtras';
 import { STATS, STAT_KEYS } from '../alter';
@@ -68,7 +68,9 @@ export default function TodayScreen() {
   const now = useNow();
   const today = dayKey(now);
   const doneToday = state.completions[today] || [];
-  const doneCount = state.habits.filter((h) => doneToday.includes(h.id)).length;
+  // Weekly habits count as done all week once they're done on any day since Monday.
+  const isDone = (h) => (isWeekly(h) ? !!weeklyDoneDay(state, h.id, today) : doneToday.includes(h.id));
+  const doneCount = state.habits.filter(isDone).length;
   const total = state.habits.length;
   const prog = progression(state, today);
   const lv = prog;
@@ -93,14 +95,14 @@ export default function TodayScreen() {
   };
 
   const onToggle = (id) => {
-    Haptics.impactAsync(
-      doneToday.includes(id) ? Haptics.ImpactFeedbackStyle.Light : Haptics.ImpactFeedbackStyle.Medium
-    ).catch(() => {});
     const habit = state.habits.find((h) => h.id === id);
-    if (habit && !doneToday.includes(id)) xpToast(habit);
+    const wasDone = habit ? isDone(habit) : doneToday.includes(id);
+    Haptics.impactAsync(wasDone ? Haptics.ImpactFeedbackStyle.Light : Haptics.ImpactFeedbackStyle.Medium).catch(() => {});
+    if (habit && !wasDone) xpToast(habit);
     // Done habits slide to the end of their list.
     LayoutAnimation.configureNext(LayoutAnimation.Presets.easeInEaseOut);
-    toggleHabit(id);
+    // A weekly habit done earlier this week is unticked on the day it was done.
+    toggleHabit(id, isWeekly(habit) && wasDone ? weeklyDoneDay(state, id, today) : today);
   };
 
   const confirmDelete = (habit) =>
@@ -110,6 +112,8 @@ export default function TodayScreen() {
     ]);
 
   const coreAction = (habit) => {
+    // A weekly habit can't decide a day.
+    if (!coreSet.has(habit.id) && isWeekly(habit)) return null;
     if (!coreSet.has(habit.id)) return { label: 'Make it a core habit', onPress: () => toggleCore(habit.id) };
     // Keep at least one core habit, or no day could ever be perfect.
     if (coreSet.size > 1) return { label: 'Remove from core habits', onPress: () => toggleCore(habit.id) };
@@ -137,12 +141,12 @@ export default function TodayScreen() {
   const dayIds = new Set(badToday ? minimumIds(state) : run.coreIds);
   // What decides the day (plus last night's focus) is always shown; the rest sits in a folded list.
   // In each list, done habits go to the end.
-  const undoneFirst = (list) => [...list.filter((h) => !doneToday.includes(h.id)), ...list.filter((h) => doneToday.includes(h.id))];
+  const undoneFirst = (list) => [...list.filter((h) => !isDone(h)), ...list.filter(isDone)];
   const isMain = (h) => coreSet.has(h.id) || dayIds.has(h.id) || h.id === focusId;
   const mainHabits = undoneFirst(state.habits.filter(isMain));
   const otherHabits = undoneFirst(state.habits.filter((h) => !isMain(h)));
-  const otherDone = otherHabits.filter((h) => doneToday.includes(h.id)).length;
-  const mainDone = mainHabits.length - mainHabits.filter((h) => !doneToday.includes(h.id)).length;
+  const otherDone = otherHabits.filter(isDone).length;
+  const mainDone = mainHabits.filter(isDone).length;
   const missingCore = state.habits.filter((h) => dayIds.has(h.id) && !doneToday.includes(h.id));
   const lowMood = lowMoodDays(state, today);
 
@@ -166,8 +170,10 @@ export default function TodayScreen() {
   const hoursLeft = 24 - hour;
 
   const renderHabit = (h) => {
-    const done = doneToday.includes(h.id);
-    const streak = habitStreak(state, h.id, now);
+    const done = isDone(h);
+    const weekly = isWeekly(h);
+    const streak = weekly ? habitWeekStreak(state, h.id, now) : habitStreak(state, h.id, now);
+    const unit = weekly ? 'week' : 'day';
     const core = coreSet.has(h.id);
     const statLabel = STATS[h.stat || 'discipline'].label;
     const parts = habitParts(h);
@@ -175,7 +181,8 @@ export default function TodayScreen() {
       h.name,
       core ? 'core habit' : null,
       h.id === focusId ? "today's focus" : null,
-      streak > 0 ? `${streak} day streak` : null,
+      weekly ? 'once a week' : null,
+      streak > 0 ? `${streak} ${unit} streak` : null,
       `plus ${h.xp} XP, ${statLabel}`,
     ]
       .filter(Boolean)
@@ -204,7 +211,8 @@ export default function TodayScreen() {
               {core ? <Text style={styles.core}>CORE</Text> : null}
             </View>
             <Text style={styles.habitMeta}>
-              {streak > 0 ? `🔥 ${streak} day${streak === 1 ? '' : 's'}  ·  ` : ''}+{h.xp} XP  ·  {statLabel}
+              {weekly ? (done ? '✓ This week  ·  ' : 'Weekly  ·  ') : ''}
+              {streak > 0 ? `🔥 ${streak} ${unit}${streak === 1 ? '' : 's'}  ·  ` : ''}+{h.xp} XP  ·  {statLabel}
             </Text>
           </View>
           {parts ? null : (

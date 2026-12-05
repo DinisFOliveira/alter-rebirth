@@ -17,14 +17,28 @@ const DEFAULT_HABIT_XP = 10;
 
 const uid = () => Date.now().toString(36) + Math.random().toString(36).slice(2, 7);
 
-const makeHabit = ([name, emoji, stat]) => ({
+const makeHabit = ([name, emoji, stat, per]) => ({
   id: uid(),
   name,
   emoji,
-  stat,
+  stat: stat || 'discipline',
   xp: DEFAULT_HABIT_XP,
   ...(nameKey(name) === nameKey(SKINCARE) ? { parts: 'skincare' } : {}),
+  ...(per === 'week' ? { per: 'week' } : {}),
 });
+
+/** A weekly habit counts as done all week once it's done on any day from Monday. */
+export const isWeekly = (habit) => habit?.per === 'week';
+
+/** The day this week (Monday to `day`) a weekly habit was done, or null. */
+export function weeklyDoneDay(state, habitId, day = dayKey()) {
+  for (let d = day, i = 0; i < 7; i += 1) {
+    if ((state.completions[d] || []).includes(habitId)) return d;
+    if (parseDay(d).getDay() === 1) break; // Monday: the week starts here
+    d = dayKey(addDays(parseDay(d), -1));
+  }
+  return null;
+}
 
 /** The parts of a habit done in parts (see HABIT_PARTS), or null. */
 export const habitParts = (habit) => (habit.parts ? HABIT_PARTS[habit.parts] || null : null);
@@ -198,6 +212,18 @@ export function habitStreak(state, habitId, now = new Date()) {
   return n;
 }
 
+/** Consecutive weeks a weekly habit was done, ending this week (or last week if not done yet). */
+export function habitWeekStreak(state, habitId, now = new Date()) {
+  let sunday = addDays(now, (7 - now.getDay()) % 7); // the end of this week
+  if (!weeklyDoneDay(state, habitId, dayKey(now))) sunday = addDays(sunday, -7);
+  let n = 0;
+  while (weeklyDoneDay(state, habitId, dayKey(sunday))) {
+    n += 1;
+    sunday = addDays(sunday, -7);
+  }
+  return n;
+}
+
 /** Consecutive days with at least one habit completed. */
 export function activeStreak(state) {
   const active = (k) => (state.completions[k] || []).length > 0;
@@ -275,7 +301,7 @@ export function StoreProvider({ children }) {
         const have = new Set(s.habits.map((h) => h.name.trim().toLowerCase()));
         const fresh = list
           .filter((h) => !have.has(h.name.trim().toLowerCase()))
-          .map((h) => ({ id: uid(), name: h.name, emoji: h.emoji, stat: h.stat || 'discipline', xp: DEFAULT_HABIT_XP }));
+          .map((h) => makeHabit([h.name, h.emoji, h.stat, h.per]));
         return { habits: [...s.habits, ...fresh] };
       });
     },

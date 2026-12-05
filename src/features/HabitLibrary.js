@@ -7,7 +7,7 @@ import { HABIT_GROUPS, nameKey } from './habitPresets';
 import { useStore } from './store';
 import { colors, MIN_TAP } from './theme';
 
-const toHabit = ([name, emoji, stat]) => ({ name, emoji, stat });
+const toHabit = ([name, emoji, stat, per]) => ({ name, emoji, stat, per });
 
 /** A page sheet listing ready-made habits; tap one, or add a whole group. */
 export default function HabitLibrary({ visible, onClose, onCustom }) {
@@ -67,7 +67,7 @@ export default function HabitLibrary({ visible, onClose, onCustom }) {
                 </View>
                 <View style={styles.list}>
                   {g.habits.map((h, i) => {
-                    const [name, emoji, stat] = h;
+                    const [name, emoji, stat, per] = h;
                     const added = have.has(nameKey(name));
                     return (
                       <Pressable
@@ -85,6 +85,7 @@ export default function HabitLibrary({ visible, onClose, onCustom }) {
                           <Text style={[styles.name, added && { color: colors.muted }]}>{name}</Text>
                           <Text style={[styles.stat, { color: STATS[stat].color }]}>
                             {STATS[stat].icon} {STATS[stat].label}
+                            {per === 'week' ? <Text style={{ color: colors.muted }}>  ·  once a week</Text> : null}
                           </Text>
                         </View>
                         {added ? (

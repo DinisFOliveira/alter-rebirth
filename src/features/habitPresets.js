@@ -1,9 +1,10 @@
 /**
  * Ready-made habits people can add in one tap, grouped by area.
- * Each habit is [name, emoji, stat]. `since` is the preset version that added the group:
+ * Each habit is [name, emoji, stat] or [name, emoji, stat, 'week'] for a habit done once a week.
+ * `since` is the preset version that added the group:
  * existing users get a group added once when the version goes up (see store.js migrate).
  */
-export const PRESETS_VERSION = 3;
+export const PRESETS_VERSION = 4;
 
 /**
  * Habits done in parts (morning and night): each part is one tap, and the habit counts as done
@@ -93,6 +94,112 @@ export const HABIT_GROUPS = [
       ['Tidy up 10 min', '🧹', 'discipline'],
       ['Do my #1 priority', '⭐', 'discipline'],
       ['Plan tomorrow', '📋', 'mind'],
+    ],
+  },
+  // Presets v4: every habit from the 1000 ideas (IDEIAS.md).
+  {
+    key: 'sleep',
+    since: 4,
+    title: 'Sleep & mornings',
+    emoji: '🌙',
+    habits: [
+      ['No phone in bed', '📵', 'discipline'],
+      ['Phone charges outside the bedroom', '🔌', 'discipline'],
+      ['No screens 30 min before bed', '📴', 'discipline'],
+      ['No phone in the first hour', '🌅', 'discipline'],
+      ['No caffeine after 15:00', '☕', 'body'],
+      ['Brain dump before bed', '🗒️', 'mind'],
+      ['Dark, cool bedroom', '🌡️', 'body'],
+    ],
+  },
+  {
+    key: 'mood',
+    since: 4,
+    title: 'Mood & mind',
+    emoji: '💙',
+    habits: [
+      ['Three good things today', '🙏', 'spirit'],
+      ['Talked to someone today', '💬', 'spirit'],
+      ['One kind gesture', '🤝', 'spirit'],
+      ['Breathe 2 min', '🌬️', 'spirit'],
+      ['10 min outside', '🌳', 'spirit'],
+      ['Free writing 5 min', '✍️', 'mind'],
+      ['Write down a win', '🏅', 'spirit'],
+      ['Cold shower', '🥶', 'discipline'],
+    ],
+  },
+  {
+    key: 'food',
+    since: 4,
+    title: 'Food',
+    emoji: '🥦',
+    habits: [
+      ['Eat breakfast', '🍳', 'body'],
+      ['5 portions of fruit & veg', '🥦', 'body'],
+      ['Protein in every meal', '🍗', 'body'],
+      ['Protein snack before bed', '🥛', 'body'],
+      ['No fast food', '🍟', 'discipline'],
+      ['Meal prep', '🥡', 'discipline', 'week'],
+    ],
+  },
+  {
+    key: 'looks',
+    since: 4,
+    title: 'Looks',
+    emoji: '✨',
+    habits: [
+      ['Sunscreen', '🌞', 'body'],
+      ['Shave / beard care', '🪒', 'discipline'],
+      ['Posture check', '🧍', 'body'],
+      ['Neck & shoulder mobility', '🙆', 'body'],
+      ['Wash gym clothes right away', '🧺', 'discipline'],
+      ["Lay out tomorrow's clothes", '👔', 'discipline'],
+      ['Nails & hands care', '💅', 'discipline', 'week'],
+      ['Clean my sneakers', '👟', 'discipline', 'week'],
+      ['Sunday self-care reset', '🛁', 'discipline', 'week'],
+    ],
+  },
+  {
+    key: 'focus',
+    since: 4,
+    title: 'Focus & study',
+    emoji: '🎯',
+    habits: [
+      ['Hardest task first', '🐸', 'discipline'],
+      ['Write my 3 priorities', '🔝', 'mind'],
+      ['90 min deep work', '🎧', 'mind'],
+      ['Study 1 hour', '📚', 'mind'],
+      ['Practise an instrument', '🎸', 'mind'],
+      ['Write 300 words', '✏️', 'mind'],
+      ['2-minute tasks cleared', '⏱️', 'discipline'],
+      ['Weekly review', '🗂️', 'mind', 'week'],
+      ['Plan the week', '🗓️', 'mind', 'week'],
+    ],
+  },
+  {
+    key: 'people',
+    since: 4,
+    title: 'People',
+    emoji: '👥',
+    habits: [
+      ['Reply to friends the same day', '📱', 'spirit'],
+      ['Phone away when with people', '🙅', 'spirit'],
+      ['Call my family', '☎️', 'spirit', 'week'],
+      ['Go out with friends', '🍻', 'spirit', 'week'],
+      ['Family time', '👨‍👩‍👦', 'spirit', 'week'],
+      ['Send a thank-you message', '💌', 'spirit', 'week'],
+      ['Call a friend instead of texting', '📞', 'spirit', 'week'],
+      ['Invite someone to do something', '🙋', 'spirit', 'week'],
+    ],
+  },
+  {
+    key: 'phone',
+    since: 4,
+    title: 'Less phone',
+    emoji: '📵',
+    habits: [
+      ['Screen time under 2 hours', '📊', 'discipline'],
+      ['No Instagram or TikTok', '🚫', 'discipline'],
     ],
   },
 ];
