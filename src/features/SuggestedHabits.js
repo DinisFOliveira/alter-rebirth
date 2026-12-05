@@ -1,0 +1,168 @@
+import React, { useState } from 'react';
+import { LayoutAnimation, Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
+import * as Haptics from 'expo-haptics';
+import { Ionicons } from '@expo/vector-icons';
+import { STATS } from './alter';
+import { Card } from './components';
+import { HABIT_GROUPS, PLAN_HABITS, nameKey } from './habitPresets';
+import { useStore } from './store';
+import { colors, MIN_TAP } from './theme';
+
+const toHabit = ([name, emoji, stat, per]) => ({ name, emoji, stat, per });
+// Habits the app ticks for you (the plan card, a finished workout).
+const AUTO = new Set(Object.values(PLAN_HABITS).map(nameKey));
+
+/**
+ * Suggested habits on Today, by area: pick an area, tap a habit to add it. Open by default while
+ * you have only a few habits; a habit you deleted comes back with its history.
+ */
+export default function SuggestedHabits({ onCustom }) {
+  const { state, addHabits } = useStore();
+  const have = new Set(state.habits.map((h) => nameKey(h.name)));
+  const missingIn = (g) => g.habits.filter(([n]) => !have.has(nameKey(n)));
+  const left = HABIT_GROUPS.reduce((n, g) => n + missingIn(g).length, 0);
+
+  const [open, setOpen] = useState(() => state.habits.length < 5);
+  const [picked, setPicked] = useState(null);
+  const group =
+    HABIT_GROUPS.find((g) => g.key === picked) || HABIT_GROUPS.find((g) => missingIn(g).length) || HABIT_GROUPS[0];
+  const missing = missingIn(group);
+
+  const add = (list) => {
+    Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light).catch(() => {});
+    LayoutAnimation.configureNext(LayoutAnimation.Presets.easeInEaseOut);
+    addHabits(list.map(toHabit));
+  };
+
+  return (
+    <Card>
+      <Pressable
+        onPress={() => {
+          LayoutAnimation.configureNext(LayoutAnimation.Presets.easeInEaseOut);
+          setOpen((o) => !o);
+        }}
+        accessibilityRole="button"
+        aria-expanded={open}
+        accessibilityLabel={`Suggested habits, ${left} to pick from`}
+        style={styles.head}
+      >
+        <View style={{ flex: 1 }}>
+          <Text style={styles.title}>💡 Suggested habits</Text>
+          <Text style={styles.sub}>
+            {left ? `${left} ideas in ${HABIT_GROUPS.length} areas · tap one to add it` : 'You have added every suggestion'}
+          </Text>
+        </View>
+        <Ionicons name={open ? 'chevron-up' : 'chevron-down'} size={20} color={colors.muted} />
+      </Pressable>
+
+      {open ? (
+        <>
+          <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={styles.chips} style={styles.chipsWrap}>
+            {HABIT_GROUPS.map((g) => {
+              const on = g.key === group.key;
+              const n = missingIn(g).length;
+              return (
+                <Pressable
+                  key={g.key}
+                  onPress={() => setPicked(g.key)}
+                  accessibilityRole="tab"
+                  aria-selected={on}
+                  accessibilityLabel={`${g.title}, ${n ? `${n} to add` : 'all added'}`}
+                  style={[styles.chip, on && styles.chipOn]}
+                >
+                  <Text style={[styles.chipText, on && { color: colors.text }]}>
+                    {g.emoji} {g.title}
+                    {n ? '' : ' ✓'}
+                  </Text>
+                </Pressable>
+              );
+            })}
+          </ScrollView>
+
+          <View style={styles.list}>
+            {group.habits.map((h, i) => {
+              const [name, emoji, stat, per] = h;
+              const added = have.has(nameKey(name));
+              const notes = [per === 'week' ? 'once a week' : null, AUTO.has(nameKey(name)) ? 'ticks itself' : null].filter(Boolean);
+              return (
+                <Pressable
+                  key={name}
+                  onPress={() => add([h])}
+                  disabled={added}
+                  accessibilityRole="button"
+                  accessibilityLabel={`${name}, trains ${STATS[stat].label}${notes.length ? `, ${notes.join(', ')}` : ''}`}
+                  accessibilityHint={added ? undefined : 'Double-tap to add this habit'}
+                  aria-disabled={added}
+                  style={({ pressed }) => [styles.row, i > 0 && styles.rowLine, pressed && { opacity: 0.7 }]}
+                >
+                  <Text style={styles.emoji}>{emoji}</Text>
+                  <View style={{ flex: 1 }}>
+                    <Text style={[styles.name, added && { color: colors.muted }]}>{name}</Text>
+                    <Text style={[styles.stat, { color: STATS[stat].color }]}>
+                      {STATS[stat].icon} {STATS[stat].label}
+                      {notes.length ? <Text style={{ color: colors.muted }}>{`  ·  ${notes.join(' · ')}`}</Text> : null}
+                    </Text>
+                  </View>
+                  {added ? (
+                    <Text style={styles.added}>Added ✓</Text>
+                  ) : (
+                    <Ionicons name="add-circle" size={28} color={colors.accentText} />
+                  )}
+                </Pressable>
+              );
+            })}
+          </View>
+
+          <View style={styles.footer}>
+            {missing.length > 1 ? (
+              <Pressable
+                onPress={() => add(missing)}
+                accessibilityRole="button"
+                accessibilityLabel={`Add all ${missing.length} ${group.title} habits`}
+                style={styles.footBtn}
+              >
+                <Text style={styles.link}>
+                  Add all {missing.length} in {group.title}
+                </Text>
+              </Pressable>
+            ) : (
+              <View />
+            )}
+            <Pressable onPress={onCustom} accessibilityRole="button" accessibilityHint="Opens a form to name your own habit" style={styles.footBtn}>
+              <Text style={styles.link}>✏️ Create your own</Text>
+            </Pressable>
+          </View>
+        </>
+      ) : null}
+    </Card>
+  );
+}
+
+const styles = StyleSheet.create({
+  head: { flexDirection: 'row', alignItems: 'center', gap: 10, minHeight: MIN_TAP },
+  title: { color: colors.text, fontSize: 17, fontWeight: '700' },
+  sub: { color: colors.muted, fontSize: 13, marginTop: 2 },
+  chipsWrap: { marginTop: 12, marginHorizontal: -18 },
+  chips: { gap: 8, paddingHorizontal: 18 },
+  chip: {
+    minHeight: 36,
+    justifyContent: 'center',
+    paddingHorizontal: 12,
+    borderRadius: 18,
+    backgroundColor: colors.cardAlt,
+    borderWidth: 1,
+    borderColor: colors.border,
+  },
+  chipOn: { backgroundColor: colors.accent, borderColor: colors.accent },
+  chipText: { color: colors.muted, fontSize: 14, fontWeight: '700' },
+  list: { marginTop: 12, backgroundColor: colors.cardAlt, borderRadius: 14, overflow: 'hidden' },
+  row: { flexDirection: 'row', alignItems: 'center', gap: 12, paddingHorizontal: 12, minHeight: 58, paddingVertical: 8 },
+  rowLine: { borderTopWidth: StyleSheet.hairlineWidth, borderTopColor: colors.border },
+  emoji: { fontSize: 22, width: 30, textAlign: 'center' },
+  name: { color: colors.text, fontSize: 15, fontWeight: '600' },
+  stat: { fontSize: 12, fontWeight: '700', marginTop: 2 },
+  added: { color: colors.muted, fontSize: 13, fontWeight: '600' },
+  footer: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', marginTop: 4, gap: 10 },
+  footBtn: { minHeight: MIN_TAP, justifyContent: 'center' },
+  link: { color: colors.accentText, fontSize: 15, fontWeight: '700' },
+});

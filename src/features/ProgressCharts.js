@@ -4,7 +4,7 @@ import Svg, { Circle, Line, Polyline, Text as SvgText } from 'react-native-svg';
 import { addDays, dayKey, parseDay } from './dates';
 import { PHASE_INFO, dayTargets, phaseFor, shortDate, trendStatus, weekAverage } from './plan';
 import { fmt, fmtKg, fmtRate } from './planUi';
-import { coreIdsOn, isPerfectDay } from './program';
+import { coreIdsOn, hasCore, isPerfectDay } from './program';
 import { colors } from './theme';
 import { isRestDay } from './wellbeing';
 import { useNow } from './now';
@@ -173,6 +173,7 @@ function dayStatus(state, d, today) {
   if (isPerfectDay(state, d)) return 'perfect';
   if (isRestDay(state, d)) return 'rest';
   if (d === today) return 'open';
+  if (!hasCore(state, d)) return 'before';
   const core = coreIdsOn(state, d);
   const done = (state.completions[d] || []).filter((id) => core.includes(id)).length;
   return done > 0 ? 'partial' : 'missed';

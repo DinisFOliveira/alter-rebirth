@@ -2,7 +2,7 @@ import React, { createContext, useContext, useEffect, useState } from 'react';
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import { addDays, dayKey, parseDay } from './dates';
 import { levelInfo, progression } from './progression';
-import { DEFAULT_CORE, HABIT_GROUPS, HABIT_PARTS, PLAN_HABITS, PRESETS_VERSION, SKINCARE, nameKey } from './habitPresets';
+import { DEFAULT_CORE, HABIT_PARTS, PLAN_HABITS, PRESETS_VERSION, SKINCARE, nameKey } from './habitPresets';
 import { DEFAULT_PLAN, EMPTY_BODY, cycleFor, dayTargets } from './plan';
 import { EMPTY_TRAINING, makeSession } from './training';
 import { SLEEP_GOAL_MIN, sleepMinutes } from './sleep';
@@ -68,11 +68,21 @@ function withCore(program, coreIds) {
   return { ...program, coreIds, coreHistory: [...history, { from: today, ids: coreIds }] };
 }
 
-/** A fresh install: this is a personal app, so it starts set up with every library habit and the plan. */
+/**
+ * A habit (by name) back from the archive with its id, so its history and streak come back too;
+ * otherwise a new one.
+ */
+function reviveOrMake(archived, [name, emoji, stat, per]) {
+  const old = archived.find((h) => nameKey(h.name) === nameKey(name));
+  return old || makeHabit([name, emoji, stat, per]);
+}
+
+/** A fresh install starts with no habits: you pick them from the suggestions on Today. */
 function makeDefaultState() {
-  const habits = HABIT_GROUPS.flatMap((g) => g.habits).map(makeHabit);
+  const habits = [];
   return {
     habits,
+    archivedHabits: [], // deleted habits, kept so their past XP, stats and history stay right
     completions: {}, // { 'YYYY-MM-DD': [habitId, ...] }
     quits: [], // [{ id, name, startedAt, bestMs, resets }]
     journal: {}, // daily reviews: { 'YYYY-MM-DD': entry } (see review.js)
@@ -123,16 +133,9 @@ function migrate(saved) {
   };
   let habits = saved.habits.map((h) => (h.stat ? h : { ...h, stat: STAT_BY_EMOJI[h.emoji] || 'discipline' }));
 
-  // Library groups newer than the saved state are added once, skipping names already there.
+  // New library habits are no longer added for you: they show up in the suggestions on Today.
   const version = saved.presetsVersion ?? (saved.presetsAdded ? 1 : 0);
-  if (version < PRESETS_VERSION) {
-    const have = new Set(habits.map((h) => nameKey(h.name)));
-    const fresh = HABIT_GROUPS.filter((g) => g.since > version)
-      .flatMap((g) => g.habits)
-      .filter(([name]) => !have.has(nameKey(name)))
-      .map(makeHabit);
-    habits = [...habits, ...fresh];
-  }
+  let archivedHabits = saved.archivedHabits || [];
 
   // There is no onboarding any more: a state saved before finishing it gets a run straight away.
   let program = saved.program
@@ -159,7 +162,16 @@ function migrate(saved) {
     }
   }
 
-  return { ...state, habits, program, presetsVersion: PRESETS_VERSION, social: { log: [], ...saved.social } };
+  // One time (presets v5): a clean start. Every habit goes to the archive and there are no core
+  // habits, so days aren't judged until you pick some. Re-adding a habit brings back its history.
+  if (version < 5) {
+    const ids = new Set(archivedHabits.map((h) => h.id));
+    archivedHabits = [...archivedHabits, ...habits.filter((h) => !ids.has(h.id))];
+    habits = [];
+    program = withCore(program, []);
+  }
+
+  return { ...state, habits, archivedHabits, program, presetsVersion: PRESETS_VERSION, social: { log: [], ...saved.social } };
 }
 
 /**
@@ -293,16 +305,24 @@ export function StoreProvider({ children }) {
       });
     },
     addHabit(name, emoji, stat = 'discipline') {
-      update((s) => ({ habits: [...s.habits, { id: uid(), name, emoji, stat, xp: DEFAULT_HABIT_XP }] }));
+      actions.addHabits([{ name, emoji, stat }]);
     },
-    /** Add several habits at once ([{ name, emoji, stat }]), skipping names that already exist. */
+    /**
+     * Add several habits at once ([{ name, emoji, stat, per }]), skipping names that already exist.
+     * A habit you had before comes back from the archive with its history.
+     */
     addHabits(list) {
       update((s) => {
-        const have = new Set(s.habits.map((h) => h.name.trim().toLowerCase()));
-        const fresh = list
-          .filter((h) => !have.has(h.name.trim().toLowerCase()))
-          .map((h) => makeHabit([h.name, h.emoji, h.stat, h.per]));
-        return { habits: [...s.habits, ...fresh] };
+        const archived = s.archivedHabits || [];
+        const have = new Set(s.habits.map((h) => nameKey(h.name)));
+        const fresh = [];
+        for (const h of list) {
+          if (have.has(nameKey(h.name))) continue;
+          have.add(nameKey(h.name));
+          fresh.push(reviveOrMake(archived, [h.name, h.emoji, h.stat, h.per]));
+        }
+        const back = new Set(fresh.map((h) => h.id));
+        return { habits: [...s.habits, ...fresh], archivedHabits: archived.filter((h) => !back.has(h.id)) };
       });
     },
     updateHabit(habitId, changes) {
@@ -327,7 +347,9 @@ export function StoreProvider({ children }) {
       update((s) => {
         const coreIds = (s.program.coreIds || []).filter((id) => id !== habitId);
         const program = coreIds.length !== (s.program.coreIds || []).length ? withCore(s.program, coreIds) : s.program;
-        return { habits: s.habits.filter((h) => h.id !== habitId), program };
+        const habit = s.habits.find((h) => h.id === habitId);
+        const archivedHabits = [...(s.archivedHabits || []).filter((h) => h.id !== habitId), ...(habit ? [habit] : [])];
+        return { habits: s.habits.filter((h) => h.id !== habitId), archivedHabits, program };
       });
     },
     addQuit(name) {

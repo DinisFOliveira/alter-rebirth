@@ -63,7 +63,7 @@ const DAY = 24 * 60 * 60 * 1000;
  * +1 Spirit per daily review, +1 Discipline per full day free on a quit tracker.
  */
 export function computeStats(state, now = Date.now()) {
-  const statById = Object.fromEntries(state.habits.map((h) => [h.id, h.stat || 'discipline']));
+  const statById = Object.fromEntries([...(state.archivedHabits || []), ...state.habits].map((h) => [h.id, h.stat || 'discipline']));
   const points = { body: 0, mind: 0, spirit: 0, discipline: 0 };
   for (const ids of Object.values(state.completions)) {
     for (const id of ids) {

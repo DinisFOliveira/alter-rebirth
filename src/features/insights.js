@@ -6,7 +6,7 @@
 import { fmtDuration } from './clock';
 import { addDays, dayKey, parseDay } from './dates';
 import { dayTargets, phaseFor, weekAverage } from './plan';
-import { coreIdsOn, isPerfectDay } from './program';
+import { coreIdsOn, hasCore, isPerfectDay } from './program';
 import { WINS, isReviewed } from './review';
 import { SLEEP_GOAL_MIN, lateNight, sleepMinutes } from './sleep';
 import { SESSIONS_PER_WEEK, prsOn, weekStart } from './training';
@@ -46,6 +46,7 @@ export function alterLine(state, today) {
   if (y < start) return 'Day one together. Let’s see what we can do.';
   if (isVacation(state, y)) return 'Vacation mode yesterday. Rest well, then we go again.';
   const prs = prsOn(state.training, y);
+  if (!hasCore(state, y) && !prs.length) return 'Pick a few habits and choose your core ones. Then I start keeping score.';
   if (prs.length) return `Yesterday: ${plural(prs.length, 'new record')} (${prs.join(', ')}). I'm still buzzing.`;
   const perfect = isPerfectDay(state, y);
   if (perfect && trained(state, y)) return 'Yesterday: every core habit and a workout. That is how a bulk is built.';

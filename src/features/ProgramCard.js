@@ -101,7 +101,9 @@ export default function ProgramCard() {
         <Text style={styles.todayText}>
           {run.todayDone
             ? '✅ Perfect day! All core habits done.'
-            : `Today: ${run.todayCoreDone}/${run.coreCount} core habits done`}
+            : run.coreCount === 0
+              ? 'No core habits yet: pick them on Today to start judging days'
+              : `Today: ${run.todayCoreDone}/${run.coreCount} core habits done`}
         </Text>
       </View>
 

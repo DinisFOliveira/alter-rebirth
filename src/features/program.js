@@ -12,11 +12,10 @@ export const MILESTONES = [
   { day: 200, xp: 400, label: '200 days' },
 ];
 
-/** Core habits that still exist; falls back to every habit if none are left. */
+/** Today's core habits (the ones that still exist). Can be empty: then the day isn't judged. */
 export function coreHabitIds(state) {
   const existing = new Set(state.habits.map((h) => h.id));
-  const core = (state.program?.coreIds || []).filter((id) => existing.has(id));
-  return core.length ? core : state.habits.map((h) => h.id);
+  return (state.program?.coreIds || []).filter((id) => existing.has(id));
 }
 
 /**
@@ -30,9 +29,15 @@ export function coreIdsOn(state, day) {
   return ids || state.program?.coreIds || [];
 }
 
+/** The core habits that decide a day: today's, or the ones that applied back then. */
+export const coreFor = (state, day) => (day >= dayKey() ? coreHabitIds(state) : coreIdsOn(state, day));
+
+/** A day with no core habits isn't judged: it can't be perfect and it isn't a miss. */
+export const hasCore = (state, day) => coreFor(state, day).length > 0;
+
 /** True when every core habit for that day was done. */
 export function isPerfectDay(state, day) {
-  const core = day >= dayKey() ? coreHabitIds(state) : coreIdsOn(state, day);
+  const core = coreFor(state, day);
   const done = state.completions[day] || [];
   return core.length > 0 && core.every((id) => done.includes(id));
 }

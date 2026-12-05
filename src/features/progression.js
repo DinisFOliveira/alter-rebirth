@@ -24,7 +24,7 @@
  */
 import { addDays, dayKey, daysBetween, parseDay } from './dates';
 import { cycleFor } from './plan';
-import { MILESTONES, isPerfectDay } from './program';
+import { MILESTONES, hasCore, isPerfectDay } from './program';
 import { REVIEW_XP, isReviewed } from './review';
 import { prsOn } from './training';
 import { isRestDay, isVacation } from './wellbeing';
@@ -85,7 +85,7 @@ export const multiplierFor = (streakDays) => Math.min(RULES.maxMultiplier, 1 + R
 
 /** Replays the whole history and returns XP, level, streak, strikes and what happened. */
 export function progression(state, today = dayKey()) {
-  const xpById = Object.fromEntries(state.habits.map((h) => [h.id, h.xp]));
+  const xpById = Object.fromEntries([...(state.archivedHabits || []), ...state.habits].map((h) => [h.id, h.xp]));
   const startDay = state.program?.startDay || today;
   const judgeFrom = state.program?.judgeFrom || today;
 
@@ -113,7 +113,8 @@ export function progression(state, today = dayKey()) {
     const d = dayKey(addDays(parseDay(first), i));
     const parts = dayParts(state, d, xpById);
     const vacation = isVacation(state, d);
-    const ruled = d >= judgeFrom && !vacation;
+    // Days without core habits (none picked yet) aren't judged either.
+    const ruled = d >= judgeFrom && !vacation && hasCore(state, d);
     const perfect = d >= startDay && !vacation && isPerfectDay(state, d);
     const mult = ruled && perfect ? multiplierFor(streak + 1) : 1;
     xp += Math.round(parts.habits * mult) + parts.workout + parts.extra;

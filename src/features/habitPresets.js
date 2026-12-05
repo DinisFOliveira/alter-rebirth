@@ -4,7 +4,7 @@
  * `since` is the preset version that added the group:
  * existing users get a group added once when the version goes up (see store.js migrate).
  */
-export const PRESETS_VERSION = 4;
+export const PRESETS_VERSION = 5; // v5: a clean start, habits are picked from the suggestions
 
 /**
  * Habits done in parts (morning and night): each part is one tap, and the habit counts as done

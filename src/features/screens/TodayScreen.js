@@ -2,7 +2,7 @@ import React, { useEffect, useState } from 'react';
 import { Alert, LayoutAnimation, Platform, Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
 import * as Haptics from 'expo-haptics';
 import { Ionicons } from '@expo/vector-icons';
-import HabitLibrary from '../HabitLibrary';
+import SuggestedHabits from '../SuggestedHabits';
 import { Button, Card, IconButton, KeyboardDoneBar, ProgressBar, PromptModal, Title, showActions } from '../components';
 import { colors, MIN_TAP } from '../theme';
 import { RULES, progression } from '../progression';
@@ -59,7 +59,7 @@ export default function TodayScreen() {
   const coreOnly = !!state.prefs?.coreOnly;
   const [support, setSupport] = useState(false);
   const [adding, setAdding] = useState(false);
-  const [browsing, setBrowsing] = useState(false);
+  const [pickingCore, setPickingCore] = useState(false);
   const [editing, setEditing] = useState(null);
   const editInitial = editing
     ? { text: editing.name, emoji: editing.emoji, choice: editing.stat || 'discipline' }
@@ -145,6 +145,11 @@ export default function TodayScreen() {
   const isMain = (h) => coreSet.has(h.id) || dayIds.has(h.id) || h.id === focusId;
   const mainHabits = undoneFirst(state.habits.filter(isMain));
   const otherHabits = undoneFirst(state.habits.filter((h) => !isMain(h)));
+  // Without core habits there is nothing to fold away: every habit is shown.
+  const fold = mainHabits.length > 0;
+  // No core habits yet: pick them here (the card stays until you tap Done).
+  const showCorePicker = state.habits.length > 0 && (run.coreCount === 0 || pickingCore);
+  const coreChoices = state.habits.filter((h) => !isWeekly(h));
   const otherDone = otherHabits.filter(isDone).length;
   const mainDone = mainHabits.filter(isDone).length;
   const missingCore = state.habits.filter((h) => dayIds.has(h.id) && !doneToday.includes(h.id));
@@ -338,13 +343,15 @@ export default function TodayScreen() {
               ? '🌧️ Minimum day done · no strike today'
               : badToday
               ? '🌧️ Minimum day: weigh in and log food to keep today safe'
-              : `Finish your ${run.coreCount} core habits for ×${prog.multiplier.toFixed(2)} XP`}
+              : run.coreCount === 0
+              ? 'Pick your core habits to start a streak: days are not judged until then'
+              : `Finish your ${run.coreCount === 1 ? 'core habit' : `${run.coreCount} core habits`} for ×${prog.multiplier.toFixed(2)} XP`}
             {prog.strikes ? `  ·  ${'❌'.repeat(prog.strikes)} ${prog.strikes}/${RULES.strikesToRelapse} strikes` : ''}
           </Text>
         </View>
       </Card>
 
-      {coreOnly ? null : (
+      {coreOnly || total === 0 ? null : (
       <Card>
         <View style={styles.rowBetween}>
           <Text style={styles.cardTitle}>{"Today's progress"}</Text>
@@ -359,9 +366,46 @@ export default function TodayScreen() {
       </Card>
       )}
 
+      {showCorePicker ? (
+        <Card style={{ borderColor: colors.accentText }}>
+          <Text style={styles.cardTitle}>🎯 Pick your core habits</Text>
+          <Text style={styles.pickText}>
+            A perfect day is every core habit done, and perfect days in a row multiply your XP. Pick the few that matter
+            most: 3 to 5 is plenty. Until you pick one, no day can be missed.
+          </Text>
+          <View style={styles.pickWrap}>
+            {coreChoices.map((h) => {
+              const on = coreSet.has(h.id);
+              return (
+                <Pressable
+                  key={h.id}
+                  onPress={() => {
+                    setPickingCore(true);
+                    toggleCore(h.id);
+                  }}
+                  accessibilityRole="checkbox"
+                  aria-checked={on}
+                  accessibilityLabel={`${h.name}, core habit`}
+                  style={[styles.pickChip, on && styles.pickChipOn]}
+                >
+                  <Text style={[styles.pickChipText, on && { color: colors.text }]}>
+                    {on ? '✓ ' : ''}
+                    {h.emoji} {h.name}
+                  </Text>
+                </Pressable>
+              );
+            })}
+          </View>
+          {run.coreCount > 0 ? (
+            <Button label={`Done · ${run.coreCount} core habit${run.coreCount === 1 ? '' : 's'}`} onPress={() => setPickingCore(false)} style={{ marginTop: 12 }} />
+          ) : null}
+        </Card>
+      ) : null}
+
+      {state.habits.length ? (
       <View style={styles.sectionRow}>
         <Text style={styles.section}>
-          {badToday ? 'TODAY ASKS' : 'CORE HABITS'} · {mainDone}/{mainHabits.length}
+          {!fold ? 'YOUR HABITS' : badToday ? 'TODAY ASKS' : 'CORE HABITS'} · {fold ? `${mainDone}/${mainHabits.length}` : `${otherDone}/${otherHabits.length}`}
         </Text>
         <Pressable
           onPress={() => {
@@ -376,6 +420,7 @@ export default function TodayScreen() {
           <Text style={[styles.modeText, coreOnly && { color: colors.text }]}>🎯 Core only</Text>
         </Pressable>
       </View>
+      ) : null}
       {focusHabit ? (
         <Text style={styles.focusNote}>
           🎯 Last night you chose to focus on <Text style={{ color: colors.text, fontWeight: '700' }}>{focusHabit.name}</Text>
@@ -383,7 +428,8 @@ export default function TodayScreen() {
       ) : null}
       {mainHabits.map((h) => renderHabit(h))}
 
-      {otherHabits.length && !coreOnly ? (
+      {!fold ? otherHabits.map((h) => renderHabit(h)) : null}
+      {fold && otherHabits.length && !coreOnly ? (
         <Pressable
           onPress={() => {
             LayoutAnimation.configureNext(LayoutAnimation.Presets.easeInEaseOut);
@@ -400,15 +446,19 @@ export default function TodayScreen() {
           <Ionicons name={othersOpen ? 'chevron-up' : 'chevron-down'} size={18} color={colors.muted} />
         </Pressable>
       ) : null}
-      {othersOpen && !coreOnly ? otherHabits.map((h) => renderHabit(h)) : null}
-      {coreOnly && otherHabits.length ? (
+      {fold && othersOpen && !coreOnly ? otherHabits.map((h) => renderHabit(h)) : null}
+      {fold && coreOnly && otherHabits.length ? (
         <Text style={styles.hiddenNote}>
           {otherHabits.length} other habit{otherHabits.length === 1 ? '' : 's'} hidden ({otherDone} done)
         </Text>
       ) : null}
-      {state.habits.length === 0 ? <Text style={styles.empty}>No habits yet. Add some below.</Text> : null}
+      {state.habits.length === 0 ? (
+        <Text style={styles.empty}>No habits yet. Pick a few from the suggestions below: start small, 3 to 5 is plenty.</Text>
+      ) : null}
 
-      <Button label="+ Add habits" onPress={() => setBrowsing(true)} style={{ marginTop: 8, marginBottom: 14 }} />
+      <View style={{ marginTop: 8 }}>
+        <SuggestedHabits onCustom={() => setAdding(true)} />
+      </View>
 
       <HaircutNote today={today} />
       <SocialCard today={today} />
@@ -425,16 +475,6 @@ export default function TodayScreen() {
       </Pressable>
       <SupportSheet visible={support} onClose={() => setSupport(false)} />
       <KeyboardDoneBar />
-
-      <HabitLibrary
-        visible={browsing}
-        onClose={() => setBrowsing(false)}
-        onCustom={() => {
-          // Close the library first; iOS can't present a second sheet on top of it.
-          setBrowsing(false);
-          setTimeout(() => setAdding(true), 450);
-        }}
-      />
 
       <PromptModal
         visible={adding}
@@ -530,7 +570,12 @@ const styles = StyleSheet.create({
   },
   habitNameDone: { color: colors.muted, textDecorationLine: 'line-through' },
   habitMeta: { color: colors.muted, fontSize: 13, marginTop: 3 },
-  empty: { color: colors.muted, textAlign: 'center', marginVertical: 20 },
+  empty: { color: colors.muted, textAlign: 'center', marginVertical: 20, lineHeight: 20 },
+  pickText: { color: colors.muted, fontSize: 13, lineHeight: 19 },
+  pickWrap: { flexDirection: 'row', flexWrap: 'wrap', gap: 8, marginTop: 12 },
+  pickChip: { minHeight: MIN_TAP, justifyContent: 'center', paddingHorizontal: 12, borderRadius: 14, backgroundColor: colors.cardAlt, borderWidth: 1, borderColor: colors.border },
+  pickChipOn: { backgroundColor: colors.accent, borderColor: colors.accent },
+  pickChipText: { color: colors.muted, fontSize: 14, fontWeight: '700' },
   minimum: { flexDirection: 'row', alignItems: 'center', gap: 10, backgroundColor: '#14213A', borderRadius: 14, padding: 14, marginBottom: 14, borderWidth: 1, borderColor: '#2D4A78' },
   minimumTitle: { color: colors.text, fontSize: 15, fontWeight: '800' },
   minimumText: { color: colors.text, fontSize: 13, lineHeight: 19, marginTop: 3 },

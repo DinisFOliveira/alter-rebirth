@@ -65,6 +65,8 @@ export function shouldRemind(key, state, day, today = dayKey()) {
       // Only today, and only once your logged food shows you're far behind: no guessing for other days.
       return isToday && bulkShortfall(state, today) != null;
     case 'core':
+      // No core habits picked: nothing to lose, so no warning.
+      if (!coreHabitIds(state).length) return false;
       return !(isToday && (isPerfectDay(state, today) || isRestDay(state, today)));
     case 'train': {
       if (isToday && trainedOn(state, today)) return false;
