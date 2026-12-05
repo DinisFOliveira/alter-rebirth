@@ -229,7 +229,19 @@ function diaryOf(s, day) {
   return [{ id: uid(), meal: 'snacks', name: QUICK_ADD, serving: 'logged before the diary', servings: 1, kcal: old.kcal || 0, protein: old.protein || 0, carbs: 0, fat: 0 }];
 }
 
-const foodFields = (f) => ({ name: f.name, serving: f.serving ?? '1 serving', kcal: f.kcal || 0, protein: f.protein || 0, carbs: f.carbs || 0, fat: f.fat || 0 });
+const foodFields = (f) => ({
+  name: f.name,
+  serving: f.serving ?? '1 serving',
+  kcal: f.kcal || 0,
+  protein: f.protein || 0,
+  carbs: f.carbs || 0,
+  fat: f.fat || 0,
+  ...(f.brand ? { brand: f.brand } : {}),
+  ...(f.code ? { code: String(f.code) } : {}),
+  ...(f.grams > 0 ? { grams: f.grams } : {}),
+  ...(f.source ? { source: f.source } : {}),
+});
+const sameFood = (a, b) => a.name === b.name && (a.brand || '') === (b.brand || '');
 
 // ---------- Derived values ----------
 
@@ -498,7 +510,7 @@ export function StoreProvider({ children }) {
         const next = withDiary(s, day, [...diaryOf(s, day), entry]);
         if (food.name === QUICK_ADD) return next;
         const recentFood = { id: `r-${uid()}`, ...foodFields(food) };
-        const recent = [recentFood, ...(s.nutrition.recent || []).filter((f) => f.name !== food.name)].slice(0, 25);
+        const recent = [recentFood, ...(s.nutrition.recent || []).filter((f) => !sameFood(f, food))].slice(0, 25);
         return { ...next, nutrition: { ...next.nutrition, recent } };
       });
     },

@@ -5,14 +5,18 @@
  *   goal: null | { mode: 'plan' }            follow the year plan (plan.js)
  *        | { mode: 'custom', aim: 'lose' | 'maintain' | 'gain', weekly (kg/week, minus to lose),
  *            activity, sex, age, heightCm, weightKg, goalKg, split, set (day) },
- *   diary: { [day]: [{ id, meal, name, serving, servings, kcal, protein, carbs, fat }] }  per serving
+ *   diary: { [day]: [{ id, meal, name, serving, servings, kcal, protein, carbs, fat, brand?, code?, grams? }] }
+ *          (numbers per serving; grams = what one serving weighs, when known)
  *   exercise: { [day]: [{ id, name, kcal }] },
- *   foods: [{ id, name, serving, kcal, protein, carbs, fat }],   foods you created
- *   recent: [food]                                               the last foods you logged
+ *   foods: [food],    foods you created (with a barcode when you scanned one)
+ *   recent: [food]    the last foods you logged
  *   done: { [day]: true }                                        days you marked as fully logged
  * }
+ * A food: { id, name, serving, kcal, protein, carbs, fat, brand?, code? (barcode), grams?, source? }.
  * The day's totals also go to state.body.food[day] = { kcal, protein }, which the rest of the app reads.
  */
+import { codeVariants } from './barcode';
+import { PT_DISHES, PT_PRODUCTS } from './foodsPT';
 import { dayTargets } from './plan';
 
 export const EMPTY_NUTRITION = { goal: null, diary: {}, exercise: {}, foods: [], recent: [], done: {} };
@@ -177,6 +181,83 @@ export function projection(state, day, weightKg) {
 
 // ---------- Food list ----------
 
+/** The weight in a serving such as "150 g" or "1 bowl (300 ml)", or null when it has none. */
+export function weightOf(serving) {
+  const m = /(\d+(?:[.,]\d+)?)\s*(?:g|ml)\b/i.exec(serving || '');
+  const n = m ? Number(m[1].replace(',', '.')) : 0;
+  return n > 0 ? n : null;
+}
+
+/** Portuguese words for the list below, so "frango" or "aveia" finds them too. */
+const AKA = {
+  Oats: 'aveia flocos',
+  'Whole milk': 'leite gordo',
+  'Semi-skimmed milk': 'leite meio gordo',
+  'Chocolate milk': 'leite com chocolate achocolatado',
+  'Greek yogurt 0%': 'iogurte grego',
+  'Skyr, plain': 'skyr natural iogurte',
+  'Cottage cheese': 'queijo cottage',
+  Egg: 'ovo',
+  'Egg whites': 'claras de ovo',
+  'White bread': 'pão branco de forma',
+  'Wholemeal bread': 'pão integral',
+  'Bread roll': 'pão papo-seco carcaça',
+  'Tortilla wrap': 'wrap tortilha',
+  Butter: 'manteiga',
+  'Peanut butter': 'manteiga de amendoim',
+  Honey: 'mel',
+  Sugar: 'açúcar',
+  'Sliced ham': 'fiambre',
+  'Cheese slice': 'queijo flamengo fatia',
+  'Cereal (corn flakes)': 'cereais',
+  'Whey protein': 'proteína whey',
+  'Protein bar': 'barra de proteína',
+  Apple: 'maçã',
+  Orange: 'laranja',
+  Strawberries: 'morangos',
+  'White rice, cooked': 'arroz branco cozido',
+  'Pasta, cooked': 'massa cozida esparguete',
+  'Potatoes, boiled': 'batata cozida',
+  'Sweet potato, baked': 'batata-doce assada',
+  'French fries': 'batatas fritas',
+  'Chicken breast, cooked': 'peito de frango',
+  'Turkey breast, cooked': 'peito de peru',
+  'Beef mince 5%, cooked': 'carne picada de vaca',
+  'Steak, cooked': 'bife de vaca',
+  'Pork loin, cooked': 'lombo de porco',
+  'Salmon, cooked': 'salmão',
+  'Cod, cooked': 'bacalhau pescada',
+  'Tuna in water': 'atum ao natural',
+  'Tuna in oil': 'atum em óleo azeite',
+  'Sardines in oil': 'sardinhas em lata',
+  'Shrimp, cooked': 'camarão',
+  'Red beans, cooked': 'feijão encarnado',
+  'Chickpeas, cooked': 'grão-de-bico',
+  'Lentils, cooked': 'lentilhas',
+  Broccoli: 'brócolos',
+  'Mixed salad': 'salada alface',
+  Tomato: 'tomate',
+  'Vegetable soup': 'sopa de legumes',
+  'Olive oil': 'azeite',
+  Avocado: 'abacate',
+  Almonds: 'amêndoas',
+  Peanuts: 'amendoins',
+  Walnuts: 'nozes',
+  'Dark chocolate': 'chocolate negro',
+  'Milk chocolate': 'chocolate de leite',
+  'Rice cakes': 'tortitas bolachas de arroz',
+  Crisps: 'batatas fritas de pacote',
+  'Plain biscuits': 'bolacha maria',
+  Cheeseburger: 'hambúrguer com queijo',
+  'Large burger': 'hambúrguer',
+  'Coffee with milk': 'café com leite',
+  Espresso: 'café bica expresso',
+  'Orange juice': 'sumo de laranja',
+  Cola: 'coca-cola refrigerante',
+  Beer: 'cerveja',
+  Wine: 'vinho',
+};
+
 /** Typical values per serving: [name, serving, kcal, protein, carbs, fat]. */
 const FOODS = [
   ['Oats', '40 g', 150, 5, 27, 3],
@@ -240,30 +321,53 @@ const FOODS = [
   ['Crisps', '30 g', 160, 2, 15, 10],
   ['Plain biscuits', '4 biscuits (24 g)', 105, 1.7, 18, 3],
   ['Croissant', '1 (60 g)', 245, 5, 26, 13],
-  ['Custard tart', '1 (60 g)', 220, 4, 26, 11],
   ['Pizza', '1 slice (⅛ large)', 285, 12, 36, 10],
   ['Cheeseburger', '1 small', 300, 15, 33, 12],
   ['Large burger', '1 burger', 550, 25, 45, 30],
-  ['Pork sandwich (bifana)', '1 sandwich', 400, 25, 40, 15],
   ['Coffee with milk', '1 cup (200 ml)', 90, 4.5, 7, 4.5],
   ['Espresso', '1 cup', 2, 0.1, 0, 0],
   ['Orange juice', '250 ml', 112, 1.7, 26, 0.5],
   ['Cola', '1 can (330 ml)', 139, 0, 35, 0],
   ['Beer', '1 bottle (330 ml)', 140, 1.5, 11, 0],
   ['Wine', '1 glass (150 ml)', 125, 0.1, 4, 0],
-].map(([name, serving, kcal, protein, carbs, fat]) => ({ id: `db-${name}`, name, serving, kcal, protein, carbs, fat }));
+].map(([name, serving, kcal, protein, carbs, fat]) => ({
+  id: `db-${name}`,
+  name,
+  serving,
+  ...(weightOf(serving) ? { grams: weightOf(serving) } : {}),
+  kcal,
+  protein,
+  carbs,
+  fat,
+  ...(AKA[name] ? { aka: AKA[name] } : {}),
+}));
 
 export const FOOD_LIST = FOODS;
 
-const norm = (s) =>
-  s
+/** Lower case without accents, for searching ("Pão" finds "pao"). */
+export const norm = (s) =>
+  String(s ?? '')
     .toLowerCase()
     .normalize('NFD')
     .replace(/[̀-ͯ]/g, '');
 
+const keys = new WeakMap();
+/** What a search looks in: the name, the brand and the Portuguese words. */
+const keyOf = (f) => {
+  let k = keys.get(f);
+  if (k == null) {
+    k = norm([f.name, f.brand, f.aka].filter(Boolean).join(' '));
+    keys.set(f, k);
+  }
+  return k;
+};
+/** Two foods are the same when name and brand match ("Leite Meio-Gordo" from two brands are not). */
+const idOf = (f) => `${norm(f.name)}|${norm(f.brand || '')}`;
+
 /**
- * Foods for the add-food sheet. Without a search: your recent foods, then yours, then the list.
- * With one: every food whose name has all the words, yours first.
+ * Foods for the add-food sheet. Without a search: your recent foods, meals and foods, then Portuguese
+ * dishes and the basic list. With one: every food whose name, brand or Portuguese name has all the
+ * words, yours first, then the lists, then the products sold in Portugal.
  */
 export function searchFoods(state, query) {
   const mine = state.nutrition?.foods || [];
@@ -271,16 +375,46 @@ export function searchFoods(state, query) {
   const recent = (state.nutrition?.recent || []).filter((f) => f.name !== QUICK_ADD);
   const words = norm(query || '').split(/\s+/).filter(Boolean);
   const seen = new Set();
-  const pick = (list, tag) =>
-    list
-      .filter((f) => {
-        const key = norm(f.name);
-        if (seen.has(key)) return false;
-        if (words.length && !words.every((w) => key.includes(w))) return false;
-        seen.add(key);
-        return true;
-      })
-      .map((f) => ({ ...f, tag }));
-  if (!words.length) return [...pick(recent, 'recent'), ...pick(meals, 'meal'), ...pick(mine, 'mine'), ...pick(FOODS, null)];
-  return [...pick(meals, 'meal'), ...pick(mine, 'mine'), ...pick(recent, 'recent'), ...pick(FOODS, null)];
+  const pick = (list, tag) => {
+    const found = list.filter((f) => {
+      const id = idOf(f);
+      if (seen.has(id)) return false;
+      if (words.length && !words.every((w) => keyOf(f).includes(w))) return false;
+      seen.add(id);
+      return true;
+    });
+    // Names that start with what you typed come first ("leite" before "café com leite").
+    if (words.length) found.sort((a, b) => (norm(a.name).startsWith(words[0]) ? 0 : 1) - (norm(b.name).startsWith(words[0]) ? 0 : 1));
+    return found.map((f) => (tag ? { ...f, tag } : f));
+  };
+  if (!words.length) return [...pick(recent, 'recent'), ...pick(meals, 'meal'), ...pick(mine, 'mine'), ...pick(PT_DISHES, null), ...pick(FOODS, null)];
+  return [...pick(meals, 'meal'), ...pick(mine, 'mine'), ...pick(recent, 'recent'), ...pick(FOODS, null), ...pick(PT_DISHES, null), ...pick(PT_PRODUCTS, null)];
+}
+
+/** A food you have (your foods, recent ones) or a product sold in Portugal with this barcode. */
+export function findFoodByCode(state, code) {
+  const variants = new Set(codeVariants(code));
+  for (const list of [state.nutrition?.foods || [], state.nutrition?.recent || [], PT_PRODUCTS]) {
+    const f = list.find((x) => x.code && variants.has(String(x.code)));
+    if (f) return f;
+  }
+  return null;
+}
+
+/** "ml" for drinks and soups, else "g". */
+export const servingUnit = (food) => (/\bml\b/.test(food?.serving || '') ? 'ml' : 'g');
+
+/** A food rewritten for an amount in grams (or ml), when its serving weight is known. */
+export function scaleFood(food, amount) {
+  if (!(food?.grams > 0) || !(amount > 0)) return null;
+  const f = amount / food.grams;
+  return {
+    ...food,
+    serving: `${r1(amount)} ${servingUnit(food)}`,
+    grams: r1(amount),
+    kcal: Math.round(food.kcal * f),
+    protein: r1((food.protein || 0) * f),
+    carbs: r1((food.carbs || 0) * f),
+    fat: r1((food.fat || 0) * f),
+  };
 }

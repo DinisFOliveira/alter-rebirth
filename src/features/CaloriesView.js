@@ -205,7 +205,7 @@ export default function CaloriesView() {
                     {e.name}
                   </Text>
                   <Text style={styles.entryMeta} numberOfLines={1}>
-                    {[e.serving ? `${n === 1 ? '' : `${n} × `}${e.serving}` : null, `P ${Math.round(x.protein)} · C ${Math.round(x.carbs)} · F ${Math.round(x.fat)}`].filter(Boolean).join(' · ')}
+                    {[e.brand || null, e.serving ? `${n === 1 ? '' : `${n} × `}${e.serving}` : null, `P ${Math.round(x.protein)} · C ${Math.round(x.carbs)} · F ${Math.round(x.fat)}`].filter(Boolean).join(' · ')}
                   </Text>
                 </View>
                 <Text style={styles.entryKcal}>{fmt(x.kcal)}</Text>

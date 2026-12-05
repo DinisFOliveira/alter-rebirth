@@ -1,8 +1,9 @@
 import React, { useState } from 'react';
-import { Alert, Modal, Platform, Pressable, ScrollView, StyleSheet, Switch, Text, TextInput, View } from 'react-native';
+import { Alert, Linking, Modal, Platform, Pressable, ScrollView, StyleSheet, Switch, Text, TextInput, View } from 'react-native';
 import BackupCard from './BackupCard';
 import { Button, Card, IconButton, KEYBOARD_DONE, KeyboardDoneBar } from './components';
 import { addDays, dayKey } from './dates';
+import { USDA_SIGNUP } from './foodApi';
 import { HAIRCUT_EVERY, haircutStatus } from './life';
 import { useNow } from './now';
 import { parseNumber } from './planUi';
@@ -37,6 +38,7 @@ function SettingsBody({ onClose }) {
   const { state, setAlterName, setPref, deleteMeal, resetAll, startVacation, endVacation, setHaircut } = useStore();
   const [name, setName] = useState(null); // draft while typing
   const [gym, setGym] = useState(null); // draft of the gym fee
+  const [usda, setUsda] = useState(null); // draft of the USDA key
   const meals = state.meals || [];
   const now = useNow();
   const today = dayKey(now);
@@ -48,6 +50,12 @@ function SettingsBody({ onClose }) {
     const v = parseNumber(gym, 0, 1000);
     if (v !== undefined) setPref('gymMonthly', v || null);
     setGym(null);
+  };
+
+  const saveUsda = () => {
+    if (usda == null) return;
+    setPref('usdaKey', usda.trim() || null);
+    setUsda(null);
   };
 
   const saveName = () => {
@@ -168,6 +176,37 @@ function SettingsBody({ onClose }) {
           </View>
         </Card>
 
+        <Text style={styles.section}>FOOD DATABASES</Text>
+        <Card>
+          <Text style={styles.label}>🇵🇹 Open Food Facts</Text>
+          <Text style={styles.small}>
+            Barcodes and products sold in Portugal, free and without a key. The 615 most scanned ones also work offline.
+          </Text>
+
+          <View style={styles.divider} />
+          <Text style={styles.label}>🇺🇸 USDA FoodData Central key (optional)</Text>
+          <Text style={styles.small}>
+            Generic foods per 100 g. Without a key the app uses a shared public one that runs out after a few searches an hour. A free key of your own lifts that limit.
+          </Text>
+          <TextInput
+            value={usda ?? (state.prefs?.usdaKey || '')}
+            onChangeText={setUsda}
+            onBlur={saveUsda}
+            onSubmitEditing={saveUsda}
+            returnKeyType="done"
+            autoCapitalize="none"
+            autoCorrect={false}
+            spellCheck={false}
+            placeholder="Paste your key"
+            placeholderTextColor={colors.muted}
+            accessibilityLabel="USDA FoodData Central key"
+            style={styles.input}
+          />
+          <Pressable onPress={() => Linking.openURL(USDA_SIGNUP).catch(() => {})} accessibilityRole="link" style={styles.linkRow} hitSlop={4}>
+            <Text style={styles.link}>Get a free key ›</Text>
+          </Pressable>
+        </Card>
+
         <Text style={styles.section}>FAVOURITE MEALS</Text>
         <Card>
           {meals.length ? (
@@ -247,6 +286,8 @@ const styles = StyleSheet.create({
   mealRow: { flexDirection: 'row', alignItems: 'center', minHeight: MIN_TAP, borderBottomWidth: StyleSheet.hairlineWidth, borderBottomColor: colors.border },
   mealName: { color: colors.text, fontSize: 15, fontWeight: '600' },
   divider: { height: StyleSheet.hairlineWidth, backgroundColor: colors.border, marginVertical: 14 },
+  linkRow: { minHeight: MIN_TAP, justifyContent: 'center', alignSelf: 'flex-start', marginTop: 4 },
+  link: { color: colors.accentText, fontSize: 15, fontWeight: '600' },
   chips: { flexDirection: 'row', flexWrap: 'wrap', gap: 8, marginTop: 10 },
   chip: { minHeight: MIN_TAP, justifyContent: 'center', paddingHorizontal: 14, borderRadius: 22, borderWidth: 1, borderColor: colors.border, backgroundColor: colors.cardAlt },
   chipOn: { borderColor: colors.accent, backgroundColor: '#2A2350' },
