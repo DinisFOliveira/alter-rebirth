@@ -3,7 +3,6 @@ import { Alert, Linking, Modal, Platform, Pressable, ScrollView, StyleSheet, Swi
 import BackupCard from './BackupCard';
 import { Button, Card, IconButton, KEYBOARD_DONE, KeyboardDoneBar } from './components';
 import { addDays, dayKey } from './dates';
-import { USDA_SIGNUP } from './foodApi';
 import { HAIRCUT_EVERY, haircutStatus } from './life';
 import { useNow } from './now';
 import { parseNumber } from './planUi';
@@ -12,6 +11,8 @@ import PlanFields from './PlanFields';
 import RemindersCard from './RemindersCard';
 import { useStore } from './store';
 import { colors, MIN_TAP } from './theme';
+
+const DENIZ_SITE = 'https://nutrition.denizlg24.com/';
 
 /** Everything you set once: the Alter's name, the plan, meals, Today, reminders and your data. */
 export default function SettingsSheet({ visible, onClose }) {
@@ -38,7 +39,6 @@ function SettingsBody({ onClose }) {
   const { state, setAlterName, setPref, deleteMeal, resetAll, startVacation, endVacation, setHaircut } = useStore();
   const [name, setName] = useState(null); // draft while typing
   const [gym, setGym] = useState(null); // draft of the gym fee
-  const [usda, setUsda] = useState(null); // draft of the USDA key
   const meals = state.meals || [];
   const now = useNow();
   const today = dayKey(now);
@@ -50,12 +50,6 @@ function SettingsBody({ onClose }) {
     const v = parseNumber(gym, 0, 1000);
     if (v !== undefined) setPref('gymMonthly', v || null);
     setGym(null);
-  };
-
-  const saveUsda = () => {
-    if (usda == null) return;
-    setPref('usdaKey', usda.trim() || null);
-    setUsda(null);
   };
 
   const saveName = () => {
@@ -184,26 +178,12 @@ function SettingsBody({ onClose }) {
           </Text>
 
           <View style={styles.divider} />
-          <Text style={styles.label}>🇺🇸 USDA FoodData Central key (optional)</Text>
+          <Text style={styles.label}>🥗 Deniz Nutrition API</Text>
           <Text style={styles.small}>
-            Generic foods per 100 g. Without a key the app uses a shared public one that runs out after a few searches an hour. A free key of your own lifts that limit.
+            Online search and barcodes, per 100 g: Portugal’s INSA food table (TCA 2025), other national tables and branded products. No key needed.
           </Text>
-          <TextInput
-            value={usda ?? (state.prefs?.usdaKey || '')}
-            onChangeText={setUsda}
-            onBlur={saveUsda}
-            onSubmitEditing={saveUsda}
-            returnKeyType="done"
-            autoCapitalize="none"
-            autoCorrect={false}
-            spellCheck={false}
-            placeholder="Paste your key"
-            placeholderTextColor={colors.muted}
-            accessibilityLabel="USDA FoodData Central key"
-            style={styles.input}
-          />
-          <Pressable onPress={() => Linking.openURL(USDA_SIGNUP).catch(() => {})} accessibilityRole="link" style={styles.linkRow} hitSlop={4}>
-            <Text style={styles.link}>Get a free key ›</Text>
+          <Pressable onPress={() => Linking.openURL(DENIZ_SITE).catch(() => {})} accessibilityRole="link" style={styles.linkRow} hitSlop={4}>
+            <Text style={styles.link}>nutrition.denizlg24.com ›</Text>
           </Pressable>
         </Card>
 

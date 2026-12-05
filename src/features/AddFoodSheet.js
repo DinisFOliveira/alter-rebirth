@@ -5,7 +5,7 @@ import { Ionicons } from '@expo/vector-icons';
 import BarcodeScanner from './BarcodeScanner';
 import { cleanCode, isPortugueseCode, validCode } from './barcode';
 import { Button, KEYBOARD_DONE, KeyboardDoneBar } from './components';
-import { lookupBarcode, searchOff, searchUsda } from './foodApi';
+import { lookupBarcode, searchDeniz, searchOff } from './foodApi';
 import { MEALS, QUICK_ADD, entryTotals, findFoodByCode, scaleFood, searchFoods, servingUnit, weightOf } from './nutrition';
 import { fmt, parseNumber } from './planUi';
 import { useStore } from './store';
@@ -17,7 +17,7 @@ const TABS = [
   { key: 'create', label: 'Create food' },
 ];
 const TAGS = { recent: 'Recent', meal: 'My meal', mine: 'My food' };
-const SOURCES = { off: 'Open Food Facts', usda: 'USDA FoodData Central', pt: 'Typical values' };
+const SOURCES = { off: 'Open Food Facts', dnut: 'Nutrition database', insa: 'INSA food table (Portugal)', pt: 'Typical values' };
 const SERVINGS = [0.5, 1, 1.5, 2];
 const AMOUNTS = { g: [50, 100, 150, 200], ml: [100, 200, 250, 330] };
 const PER = [
@@ -41,7 +41,7 @@ function confirmDelete(name, onOk) {
 
 /**
  * Add food to a meal: search your foods, Portuguese dishes and products sold in Portugal (offline),
- * search Open Food Facts and USDA online, scan a barcode, quick-add calories, or create a food.
+ * search the nutrition database and Open Food Facts online, scan a barcode, quick-add calories, or create a food.
  */
 export default function AddFoodSheet({ visible, day, meal, onClose }) {
   return (
@@ -64,7 +64,7 @@ function Body({ day, meal, onClose }) {
   const [made, setMade] = useState(EMPTY_MADE);
   const [scanning, setScanning] = useState(false);
   const [lookup, setLookup] = useState(null); // { code, status: 'loading' | 'missing' | 'incomplete' | 'error', food? }
-  const [online, setOnline] = useState(null); // { query, off: { status, items, error }, usda: { ... } }
+  const [online, setOnline] = useState(null); // { query, dnut: { status, items, error }, off: { ... } }
   const lookupId = useRef(0);
 
   const q = query.trim();
@@ -118,7 +118,7 @@ function Body({ day, meal, onClose }) {
       if (lookupId.current !== id) return;
       if (r.food) {
         setLookup(null);
-        pick(r.food);
+        pick(r.food, r.food.source !== 'off'); // the nutrition database gives values per 100 g
       } else if (r.incomplete) setLookup({ code, status: 'incomplete', food: r.incomplete });
       else setLookup({ code, status: 'missing' });
     } catch {
@@ -138,14 +138,14 @@ function Body({ day, meal, onClose }) {
   // ----- Searching online -----
   const searchOnline = () => {
     if (q.length < 2) return;
-    setOnline({ query: q, off: { status: 'loading' }, usda: { status: 'loading' } });
+    setOnline({ query: q, dnut: { status: 'loading' }, off: { status: 'loading' } });
     const settle = (src, promise) =>
       promise.then(
         (items) => setOnline((o) => (o && o.query === q ? { ...o, [src]: { status: 'done', items } } : o)),
         (error) => setOnline((o) => (o && o.query === q ? { ...o, [src]: { status: 'error', error } } : o))
       );
+    settle('dnut', searchDeniz(q));
     settle('off', searchOff(q));
-    settle('usda', searchUsda(q, state.prefs?.usdaKey));
   };
 
   // ----- Quick add -----
@@ -336,12 +336,12 @@ function Body({ day, meal, onClose }) {
                     <Ionicons name="globe-outline" size={22} color={colors.accentText} />
                     <View style={{ flex: 1 }}>
                       <Text style={styles.link}>Search online for “{q}”</Text>
-                      <Text style={styles.meta}>Open Food Facts (Portugal) and USDA FoodData Central</Text>
+                      <Text style={styles.meta}>Portuguese food table, brands and Open Food Facts</Text>
                     </View>
                   </Pressable>
                 ) : null}
 
-                {onlineHere ? <OnlineResults online={onlineHere} hasKey={!!state.prefs?.usdaKey} onPick={pick} onRetry={searchOnline} /> : null}
+                {onlineHere ? <OnlineResults online={onlineHere} onPick={pick} onRetry={searchOnline} /> : null}
 
                 {q.length >= 2 ? (
                   <Pressable onPress={() => createFromLabel('', { name: q })} accessibilityRole="button" style={styles.createRow}>
@@ -349,7 +349,7 @@ function Body({ day, meal, onClose }) {
                   </Pressable>
                 ) : null}
                 <Text style={styles.small}>
-                  Dishes and basics are typical values. Products sold in Portugal come from Open Food Facts (ODbL), generic foods online from USDA FoodData Central. Check the label when you can.
+                  Dishes and basics are typical values. Products sold in Portugal come from Open Food Facts (ODbL); online foods from the Deniz Nutrition API, with Portugal’s INSA food table (TCA 2025). Check the label when you can.
                 </Text>
               </>
             ) : null}
@@ -526,30 +526,28 @@ function LookupCard({ lookup, onCreate, onScan, onRetry, onClose }) {
 }
 
 /** Online results, one section per database. */
-function OnlineResults({ online, hasKey, onPick, onRetry }) {
-  const usdaError = online.usda.error?.limit
-    ? hasKey
-      ? 'USDA limit reached for now. Try again in a while.'
-      : 'The shared USDA key is used up for this hour. A free key of your own removes the limit (Settings → Food databases).'
-    : online.usda.error?.badKey
-      ? 'USDA refused your key. Check it in Settings → Food databases.'
-      : 'USDA didn’t answer. Check the internet and try again.';
+function OnlineResults({ online, onPick, onRetry }) {
+  const denizError = online.dnut.error?.limit
+    ? 'Too many searches in a minute. Wait a moment and try again.'
+    : Platform.OS === 'web'
+      ? 'This database only answers the iPhone app, not a browser.'
+      : 'The nutrition database didn’t answer. Check the internet and try again.';
   return (
     <>
+      <Source
+        title="NUTRITION DATABASE · PER 100 G"
+        part={online.dnut}
+        empty="No food matches. Try fewer or other words."
+        error={denizError}
+        onPick={(f) => onPick(f, true)}
+        onRetry={onRetry}
+      />
       <Source
         title="OPEN FOOD FACTS · SOLD IN PORTUGAL"
         part={online.off}
         empty="No product sold in Portugal matches. Try other words, a brand, or scan the barcode."
         error="Open Food Facts didn’t answer. Check the internet and try again."
         onPick={onPick}
-        onRetry={onRetry}
-      />
-      <Source
-        title="USDA FOODDATA CENTRAL · PER 100 G"
-        part={online.usda}
-        empty="No generic food matches. USDA is in English: “frango grelhado” is searched as “chicken grilled”."
-        error={usdaError}
-        onPick={(f) => onPick(f, true)}
         onRetry={onRetry}
       />
     </>

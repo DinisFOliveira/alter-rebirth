@@ -2,7 +2,9 @@
  * Food databases online:
  * - Open Food Facts: products sold in Portugal (search) and any barcode (lookup). No key needed.
  *   Data under the Open Database License (ODbL).
- * - USDA FoodData Central: generic foods in English (search). A shared demo key, or your own free key.
+ * - Deniz Nutrition API (nutrition.denizlg24.com): Portugal's INSA food table, USDA, other national
+ *   tables and branded products, searched in Portuguese, plus barcodes. No key needed (120 requests
+ *   a minute). It doesn't allow browser pages (no CORS), so on web only Open Food Facts answers.
  * The parsers are pure; the fetches time out and throw when there is no connection.
  */
 import { cleanCode, codeVariants } from './barcode';
@@ -11,8 +13,7 @@ import { norm } from './nutrition';
 const UA = 'AlterRebirth/1.0 (personal app)';
 const OFF_FIELDS = 'code,product_name,product_name_pt,brands,nutriments,serving_size,serving_quantity,serving_quantity_unit';
 const IS_NATIVE = typeof navigator !== 'undefined' && navigator.product === 'ReactNative';
-export const USDA_DEMO_KEY = 'DEMO_KEY';
-export const USDA_SIGNUP = 'https://fdc.nal.usda.gov/api-key-signup/';
+export const DENIZ_API = 'https://nutrition.denizlg24.com/api';
 
 const r1 = (n) => Math.round(n * 10) / 10;
 const num = (v) => {
@@ -109,83 +110,38 @@ export function fromOff(p) {
   };
 }
 
-const nutrient = (list, ids, unit) => {
-  for (const id of ids) {
-    const x = list.find((n) => n.nutrientId === id && (!unit || String(n.unitName).toUpperCase() === unit));
-    if (x && num(x.value) != null) return num(x.value);
-  }
-  return null;
-};
-
-/** A food from a USDA FoodData Central search hit (values per 100 g), or null without calories. */
-export function fromUsda(f) {
-  const list = f?.foodNutrients || [];
-  const kcal = nutrient(list, [1008, 2047, 2048], 'KCAL');
-  if (kcal == null || !f.description) return null;
+/**
+ * A food from a Deniz Nutrition API item (values per 100 g), or null when its numbers can't be
+ * right: energy far below what its macros give (a few rows say 0.6 kcal for tuna) or above pure fat.
+ * Rows from Portugal's INSA food table come back with `source: 'insa'`.
+ */
+export function fromDeniz(item) {
+  if (!item?.id || !item.name) return null;
+  const kcal = num(item.caloriesPerServing);
+  const protein = num(item.proteinPerServing) ?? 0;
+  const carbs = num(item.carbsPerServing) ?? 0;
+  const fat = num(item.fatPerServing) ?? 0;
+  if (kcal == null || kcal > 902) return null;
+  const atwater = 4 * protein + 4 * carbs + 9 * fat;
+  if (atwater > 40 && kcal < atwater * 0.5) return null;
+  const raw = String(item.barcode || '');
+  // GTIN-14 ("05601049132995") back to the EAN-13 printed on the pack.
+  const code = /^\d{8,14}$/.test(raw) ? (raw.length === 14 && raw.startsWith('0') ? raw.slice(1) : raw) : null;
+  const brand = cleanBrand(item.brand ? [item.brand] : []);
+  const unit = /\bml\b/i.test(item.servingLabel || '') ? 'ml' : 'g';
   return {
-    id: `usda-${f.fdcId}`,
-    name: cleanName(f.description),
-    serving: '100 g',
+    id: `dnut-${item.id}`,
+    ...(code ? { code } : {}),
+    name: cleanName(item.name),
+    ...(brand ? { brand } : {}),
+    serving: `100 ${unit}`,
     grams: 100,
     kcal: Math.round(kcal),
-    protein: r1(nutrient(list, [1003]) ?? 0),
-    carbs: r1(nutrient(list, [1005]) ?? 0),
-    fat: r1(nutrient(list, [1004]) ?? 0),
-    source: 'usda',
+    protein: r1(protein),
+    carbs: r1(carbs),
+    fat: r1(fat),
+    source: raw.startsWith('insa:') ? 'insa' : 'dnut',
   };
-}
-
-// ---------- Portuguese searches for an English database ----------
-
-const PHRASES = [
-  ['grao de bico', 'chickpeas'],
-  ['batata doce', 'sweet potato'],
-  ['meio gordo', 'reduced fat'],
-  ['carne picada', 'ground beef'],
-  ['feijao verde', 'green beans'],
-  ['feijao preto', 'black beans'],
-  ['feijao encarnado', 'kidney beans'],
-  ['feijao frade', 'black eyed peas'],
-  ['clara de ovo', 'egg white'],
-  ['claras de ovo', 'egg white'],
-  ['arroz integral', 'brown rice'],
-  ['frutos secos', 'nuts'],
-  ['peixe espada', 'scabbardfish'],
-];
-const WORDS = {
-  frango: 'chicken', peito: 'breast', coxa: 'thigh', asa: 'wing', peru: 'turkey', vaca: 'beef', novilho: 'beef',
-  porco: 'pork', borrego: 'lamb', cabrito: 'goat', coelho: 'rabbit', carne: 'meat', bife: 'steak', hamburguer: 'hamburger',
-  salsicha: 'sausage', fiambre: 'ham', presunto: 'ham', atum: 'tuna', salmao: 'salmon', bacalhau: 'cod', pescada: 'hake',
-  sardinha: 'sardine', carapau: 'mackerel', cavala: 'mackerel', camarao: 'shrimp', polvo: 'octopus', lula: 'squid',
-  choco: 'cuttlefish', dourada: 'sea bream', robalo: 'sea bass', peixe: 'fish', ovo: 'egg', ovos: 'eggs', leite: 'milk',
-  iogurte: 'yogurt', queijo: 'cheese', manteiga: 'butter', natas: 'cream', arroz: 'rice', massa: 'pasta',
-  esparguete: 'spaghetti', pao: 'bread', aveia: 'oats', batata: 'potato', batatas: 'potatoes', feijao: 'beans',
-  grao: 'chickpeas', lentilhas: 'lentils', ervilhas: 'peas', milho: 'corn', brocolos: 'broccoli', cenoura: 'carrot',
-  tomate: 'tomato', alface: 'lettuce', cebola: 'onion', alho: 'garlic', espinafres: 'spinach', pepino: 'cucumber',
-  abobora: 'pumpkin', courgete: 'zucchini', cogumelos: 'mushrooms', pimento: 'pepper', couve: 'cabbage', maca: 'apple',
-  laranja: 'orange', pera: 'pear', uva: 'grapes', uvas: 'grapes', morango: 'strawberries', morangos: 'strawberries',
-  ananas: 'pineapple', manga: 'mango', abacate: 'avocado', limao: 'lemon', melancia: 'watermelon', melao: 'melon',
-  pessego: 'peach', ameixa: 'plum', figo: 'fig', amendoa: 'almonds', amendoas: 'almonds', noz: 'walnuts', nozes: 'walnuts',
-  amendoim: 'peanuts', amendoins: 'peanuts', caju: 'cashews', azeite: 'olive oil', oleo: 'oil', mel: 'honey',
-  acucar: 'sugar', cacau: 'cocoa', cafe: 'coffee', cha: 'tea', sumo: 'juice', agua: 'water', cerveja: 'beer',
-  vinho: 'wine', cozido: 'boiled', cozida: 'boiled', cozidos: 'boiled', grelhado: 'grilled', grelhada: 'grilled',
-  assado: 'roasted', assada: 'roasted', frito: 'fried', frita: 'fried', fritas: 'fried', cru: 'raw', crua: 'raw',
-  inteiro: 'whole', integral: 'whole wheat', magro: 'nonfat', magra: 'lean', gordo: 'whole', natural: 'plain',
-  sopa: 'soup', salada: 'salad', bolacha: 'cookie', bolachas: 'cookies', bolo: 'cake', gelado: 'ice cream',
-  tosta: 'toast', sandes: 'sandwich', verde: 'green', preto: 'black', branco: 'white', doce: 'sweet',
-};
-const STOP = new Set(['de', 'da', 'do', 'das', 'dos', 'com', 'e', 'a', 'o', 'as', 'os', 'em', 'ao', 'sem', 'para', 'no', 'na']);
-
-/** "Peito de frango grelhado" → "breast chicken grilled": enough for an English database to match. */
-export function toEnglish(query) {
-  let q = ` ${norm(query).replace(/[^a-z0-9%]+/g, ' ').trim()} `;
-  for (const [pt, en] of PHRASES) q = q.replace(` ${pt} `, ` ${en} `);
-  return q
-    .trim()
-    .split(/\s+/)
-    .filter((w) => w && !STOP.has(w))
-    .map((w) => WORDS[w] || w)
-    .join(' ');
 }
 
 // ---------- Network ----------
@@ -217,15 +173,35 @@ const remember = (key, value) => {
   return value;
 };
 
+/** One food per name and brand, in the order they came. */
+const unique = (foods) => {
+  const seen = new Set();
+  return foods.filter((f) => {
+    const id = `${norm(f.name)}|${norm(f.brand || '')}`;
+    if (seen.has(id)) return false;
+    seen.add(id);
+    return true;
+  });
+};
+
 /**
- * A product by barcode from Open Food Facts:
- * { food } when it has nutrition facts, { incomplete } when only its name is known, { missing: true }
- * when nobody added it yet. Throws when Open Food Facts can't be reached.
+ * A product by barcode: { food } when it has nutrition facts, { incomplete } when only its name is
+ * known, { missing: true } when nobody added it yet. The Deniz Nutrition API answers first (it
+ * prefers manufacturer data and fetches Open Food Facts live for codes it lacks); Open Food Facts
+ * directly is the fallback, and names products that have no nutrition facts yet.
+ * Throws when neither can be reached.
  */
 export async function lookupBarcode(code) {
   const variants = codeVariants(code);
   const key = `code:${variants[0]}`;
   if (cache.has(key)) return cache.get(key);
+  try {
+    const { status, json } = await getJson(`${DENIZ_API}/items/barcode/${variants[0]}`);
+    const food = status === 200 && json?.success ? fromDeniz(json.data) : null;
+    if (food) return remember(key, { food: { ...food, code: variants[0] } });
+  } catch {
+    // No answer (or a web page, which it doesn't allow): ask Open Food Facts.
+  }
   for (const c of variants) {
     const { status, json } = await getJson(`https://world.openfoodfacts.org/api/v2/product/${c}.json?fields=${OFF_FIELDS}&lc=pt&cc=pt`);
     if (json?.status === 1 && json.product) {
@@ -258,30 +234,21 @@ export async function searchOff(query) {
     hits = json?.products;
     if (!Array.isArray(hits)) throw new Error(`Open Food Facts answered ${status}`);
   }
-  const seen = new Set();
-  const foods = hits
-    .map(fromOff)
-    .filter((f) => f && !f.incomplete)
-    .filter((f) => {
-      const id = `${norm(f.name)}|${norm(f.brand || '')}`;
-      if (seen.has(id)) return false;
-      seen.add(id);
-      return true;
-    });
-  return remember(key, foods);
+  return remember(key, unique(hits.map(fromOff).filter((f) => f && !f.incomplete)));
 }
 
-/** Generic foods (per 100 g, in English) from USDA FoodData Central. Throws with `.limit` or `.badKey`. */
-export async function searchUsda(query, apiKey) {
-  const en = toEnglish(query);
-  if (en.length < 2) return [];
-  const key = `usda:${en}`;
+/**
+ * Foods (per 100 g) from the Deniz Nutrition API, searched in Portuguese: the INSA table's typical
+ * Portuguese foods and dishes, other national tables and branded products. Throws with `.limit`
+ * after too many searches in a minute.
+ */
+export async function searchDeniz(query) {
+  const q = plain(query);
+  if (q.length < 2) return [];
+  const key = `dnut:${norm(q)}`;
   if (cache.has(key)) return cache.get(key);
-  const { status, json } = await getJson(
-    `https://api.nal.usda.gov/fdc/v1/foods/search?api_key=${encodeURIComponent(apiKey || USDA_DEMO_KEY)}&query=${encodeURIComponent(en)}&dataType=Foundation,SR%20Legacy&pageSize=8`
-  );
-  if (status === 429) throw Object.assign(new Error('USDA limit reached'), { limit: true });
-  if (status === 401 || status === 403) throw Object.assign(new Error('USDA key refused'), { badKey: true });
-  if (!Array.isArray(json?.foods)) throw new Error(`USDA answered ${status}`);
-  return remember(key, json.foods.map(fromUsda).filter(Boolean));
+  const { status, json } = await getJson(`${DENIZ_API}/items/search?q=${encodeURIComponent(q)}&lang=portuguese&limit=40&minScore=0.1`);
+  if (status === 429) throw Object.assign(new Error('Too many searches'), { limit: true });
+  if (!json?.success || !Array.isArray(json.data)) throw new Error(`Nutrition API answered ${status}`);
+  return remember(key, unique(json.data.map(fromDeniz).filter(Boolean)).slice(0, 25));
 }
