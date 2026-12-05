@@ -40,6 +40,8 @@ export const HABIT_GROUPS = [
       [PLAN_HABITS.logFood, '📝', 'discipline'],
       [PLAN_HABITS.protein, '🥩', 'body'],
     ],
+    // The panel names the area each plan habit belongs to (keys of the groups below).
+    areas: { [PLAN_HABITS.weighIn]: 'body', [PLAN_HABITS.logFood]: 'food', [PLAN_HABITS.protein]: 'food' },
   },
   {
     key: 'body',

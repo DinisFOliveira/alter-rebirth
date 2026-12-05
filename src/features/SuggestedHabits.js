@@ -2,7 +2,6 @@ import React, { useState } from 'react';
 import { LayoutAnimation, Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
 import * as Haptics from 'expo-haptics';
 import { Ionicons } from '@expo/vector-icons';
-import { STATS } from './alter';
 import { Card } from './components';
 import { HABIT_GROUPS, PLAN_HABITS, nameKey } from './habitPresets';
 import { useStore } from './store';
@@ -11,6 +10,7 @@ import { colors, MIN_TAP } from './theme';
 const toHabit = ([name, emoji, stat, per]) => ({ name, emoji, stat, per });
 // Habits the app ticks for you (the plan card, a finished workout).
 const AUTO = new Set(Object.values(PLAN_HABITS).map(nameKey));
+const AREA_OF = Object.fromEntries(HABIT_GROUPS.map((g) => [g.key, g]));
 
 /**
  * Suggested habits on Today, by area: pick an area, tap a habit to add it. Open by default while
@@ -81,16 +81,18 @@ export default function SuggestedHabits({ onCustom }) {
 
           <View style={styles.list}>
             {group.habits.map((h, i) => {
-              const [name, emoji, stat, per] = h;
+              const [name, emoji, , per] = h;
               const added = have.has(nameKey(name));
               const notes = [per === 'week' ? 'once a week' : null, AUTO.has(nameKey(name)) ? 'ticks itself' : null].filter(Boolean);
+              // Only the plan mixes areas, so only there a row says which one it is, in the chips' words.
+              const area = AREA_OF[group.areas?.[name]];
               return (
                 <Pressable
                   key={name}
                   onPress={() => add([h])}
                   disabled={added}
                   accessibilityRole="button"
-                  accessibilityLabel={`${name}, trains ${STATS[stat].label}${notes.length ? `, ${notes.join(', ')}` : ''}`}
+                  accessibilityLabel={[name, area?.title, ...notes].filter(Boolean).join(', ')}
                   accessibilityHint={added ? undefined : 'Double-tap to add this habit'}
                   aria-disabled={added}
                   style={({ pressed }) => [styles.row, i > 0 && styles.rowLine, pressed && { opacity: 0.7 }]}
@@ -98,10 +100,13 @@ export default function SuggestedHabits({ onCustom }) {
                   <Text style={styles.emoji}>{emoji}</Text>
                   <View style={{ flex: 1 }}>
                     <Text style={[styles.name, added && { color: colors.muted }]}>{name}</Text>
-                    <Text style={[styles.stat, { color: STATS[stat].color }]}>
-                      {STATS[stat].icon} {STATS[stat].label}
-                      {notes.length ? <Text style={{ color: colors.muted }}>{`  ·  ${notes.join(' · ')}`}</Text> : null}
-                    </Text>
+                    {area || notes.length ? (
+                      <Text style={styles.stat}>
+                        {area ? <Text style={{ color: colors.accentText }}>{`${area.emoji} ${area.title}`}</Text> : null}
+                        {area && notes.length ? '  ·  ' : ''}
+                        {notes.join(' · ')}
+                      </Text>
+                    ) : null}
                   </View>
                   {added ? (
                     <Text style={styles.added}>Added ✓</Text>
@@ -160,7 +165,7 @@ const styles = StyleSheet.create({
   rowLine: { borderTopWidth: StyleSheet.hairlineWidth, borderTopColor: colors.border },
   emoji: { fontSize: 22, width: 30, textAlign: 'center' },
   name: { color: colors.text, fontSize: 15, fontWeight: '600' },
-  stat: { fontSize: 12, fontWeight: '700', marginTop: 2 },
+  stat: { color: colors.muted, fontSize: 12, fontWeight: '700', marginTop: 2 },
   added: { color: colors.muted, fontSize: 13, fontWeight: '600' },
   footer: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', marginTop: 4, gap: 10 },
   footBtn: { minHeight: MIN_TAP, justifyContent: 'center' },
