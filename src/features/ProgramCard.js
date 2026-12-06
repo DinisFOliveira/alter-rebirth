@@ -107,18 +107,6 @@ export default function ProgramCard() {
       </View>
 
       <View style={styles.statsRow}>
-        <View style={styles.stat} accessible accessibilityLabel={`${run.successes} perfect days this cycle`}>
-          <Text style={[styles.statValue, { color: colors.accent2 }]}>{run.successes}</Text>
-          <Text style={styles.statLabel}>perfect days</Text>
-        </View>
-        <View
-          style={styles.stat}
-          accessible
-          accessibilityLabel={`${prog.streak} day streak, XP times ${prog.multiplier.toFixed(2)} on a perfect day`}
-        >
-          <Text style={[styles.statValue, { color: colors.fire }]}>🔥 {prog.streak}</Text>
-          <Text style={styles.statLabel}>×{prog.multiplier.toFixed(2)} XP</Text>
-        </View>
         <View
           style={styles.stat}
           accessible
