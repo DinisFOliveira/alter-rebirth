@@ -1,7 +1,7 @@
 import React, { useEffect, useState } from 'react';
 import { Pressable, ScrollView, StyleSheet, Text, TextInput, View } from 'react-native';
 import * as Haptics from 'expo-haptics';
-import { Button, Card, ProgressBar, Title } from '../components';
+import { Button, Card, ProgressBar } from '../components';
 import { colors, MIN_TAP, pixel, textOn } from '../theme';
 import { dayKey, useStore } from '../store';
 import { programStatus } from '../program';
@@ -175,13 +175,6 @@ export default function ReviewScreen() {
   ].filter(Boolean);
   const wins = weekWins(state, today);
   const time = dayProgress(now);
-  const hour = now.getHours();
-  const timeHint =
-    hour >= 18
-      ? 'Evening is the best time to look back on your day.'
-      : hour >= 12
-        ? 'Best done this evening, but you can start now and update it later.'
-        : 'Your day has just started. Come back tonight to review it.';
 
   const canSave = draft.mood > 0;
   const onSave = () => {
@@ -203,8 +196,6 @@ export default function ReviewScreen() {
       keyboardDismissMode="interactive"
       automaticallyAdjustKeyboardInsets
     >
-      <Title>Review</Title>
-
       <Card>
         <View style={styles.rowBetween}>
           <Text style={styles.cardTitle}>Your day so far</Text>
@@ -215,7 +206,6 @@ export default function ReviewScreen() {
         <View style={{ marginTop: 10 }} accessible accessibilityLabel={`${Math.round(time.pct * 100)} percent of the day has passed`}>
           <ProgressBar value={time.pct} color={colors.fire} height={8} />
         </View>
-        <Text style={styles.sub}>{timeHint}</Text>
         <View style={styles.facts}>
           <Fact value={`${habitsDone.length}/${state.habits.length}`} label="habits done" color={colors.accent2} />
           <Fact value={`+${xpToday}`} label="XP today" color="#FFC845" />

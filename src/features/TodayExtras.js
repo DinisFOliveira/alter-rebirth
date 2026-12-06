@@ -1,7 +1,9 @@
-import React from 'react';
+import React, { useContext } from 'react';
 import { Pressable, StyleSheet, Text, View } from 'react-native';
 import { Button, Card } from './components';
 import { weekSummary } from './insights';
+import { TabContext } from './nav';
+import { isReviewed } from './review';
 import { FOCUS_MIN, haircutStatus, shortClean, socialThisWeek } from './life';
 import { fmt } from './planUi';
 import { COMEBACK_XP, SOCIAL_XP } from './progression';
@@ -144,6 +146,18 @@ export function HaircutNote({ today }) {
 }
 
 /** A running focus timer shows here; otherwise a quiet link to start one. */
+/** Opens the day's review (a sheet since it left the tab bar). */
+export function ReviewLink({ today }) {
+  const { state } = useStore();
+  const openTab = useContext(TabContext);
+  const done = isReviewed(state.journal[today]);
+  return (
+    <Pressable onPress={() => openTab?.('review')} accessibilityRole="button" style={styles.focusLink}>
+      <Text style={[styles.focusText, done && { color: colors.accent2 }]}>{done ? '🌙 Day reviewed ✓' : '🌙 Review your day'}</Text>
+    </Pressable>
+  );
+}
+
 export function FocusLink({ now, onOpen }) {
   const { state } = useStore();
   const t = state.timer;

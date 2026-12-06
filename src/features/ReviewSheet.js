@@ -1,0 +1,45 @@
+import React from 'react';
+import { Modal, Pressable, StyleSheet, Text, View } from 'react-native';
+import ReviewScreen from './screens/ReviewScreen';
+import { colors, MIN_TAP, pixelBold } from './theme';
+
+/** Hour the review pops up by itself: 2 hours before the day ends. */
+export const REVIEW_FROM_HOUR = 22;
+
+/** The day's review, as a sheet: it pops up at 22:00 and opens from the link on Today. */
+export default function ReviewSheet({ visible, onClose }) {
+  return (
+    <Modal visible={visible} animationType="slide" presentationStyle="pageSheet" onRequestClose={onClose}>
+      {visible ? (
+        <View style={styles.screen}>
+          <View style={styles.header}>
+            <View style={styles.side} />
+            <Text style={styles.title} accessibilityRole="header">
+              Review
+            </Text>
+            <Pressable onPress={onClose} style={[styles.side, styles.done]} accessibilityRole="button" hitSlop={8}>
+              <Text style={styles.doneText}>Done</Text>
+            </Pressable>
+          </View>
+          <ReviewScreen />
+        </View>
+      ) : null}
+    </Modal>
+  );
+}
+
+const styles = StyleSheet.create({
+  screen: { flex: 1, backgroundColor: colors.bg },
+  header: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    paddingHorizontal: 12,
+    paddingVertical: 6,
+    borderBottomWidth: StyleSheet.hairlineWidth,
+    borderBottomColor: colors.border,
+  },
+  side: { width: 70, minHeight: MIN_TAP, justifyContent: 'center' },
+  title: { flex: 1, textAlign: 'center', color: colors.text, fontSize: 20, ...pixelBold },
+  done: { alignItems: 'flex-end' },
+  doneText: { color: colors.accentText, fontSize: 17, fontWeight: '700' },
+});

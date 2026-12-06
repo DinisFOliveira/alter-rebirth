@@ -8,7 +8,7 @@ import { colors, MIN_TAP, pixel, pixelBold } from '../theme';
 import { RULES, progression } from '../progression';
 import { addDays, dayKey, habitParts, habitStreak, habitWeekStreak, isWeekly, useStore, weeklyDoneDay } from '../store';
 import FocusSheet from '../FocusSheet';
-import { AlterNote, FocusLink, HaircutNote, NeverMissTwice, SocialCard, VacationBanner, WeekSummaryCard } from '../TodayExtras';
+import { AlterNote, FocusLink, HaircutNote, NeverMissTwice, ReviewLink, SocialCard, VacationBanner, WeekSummaryCard } from '../TodayExtras';
 import { STATS, STAT_KEYS } from '../alter';
 import { CaloriesMini } from '../CaloriesView';
 import { programStatus } from '../program';
@@ -455,6 +455,7 @@ export default function TodayScreen() {
 
       <HaircutNote today={today} />
       <SocialCard today={today} />
+      <ReviewLink today={today} />
       <FocusLink now={now} onOpen={() => setFocusOpen(true)} />
       <FocusSheet visible={focusOpen} onClose={() => setFocusOpen(false)} />
 

@@ -13,9 +13,10 @@ import NightMode from '../features/NightMode';
 import { TabContext } from '../features/nav';
 import { syncReminders } from '../features/reminders';
 import { reminderKey } from '../features/remindersConfig';
+import { isReviewed } from '../features/review';
+import ReviewSheet, { REVIEW_FROM_HOUR } from '../features/ReviewSheet';
 import AlterScreen from '../features/screens/AlterScreen';
 import MoneyScreen from '../features/screens/MoneyScreen';
-import ReviewScreen from '../features/screens/ReviewScreen';
 import StatsScreen from '../features/screens/StatsScreen';
 import TodayScreen from '../features/screens/TodayScreen';
 import TrainScreen from '../features/screens/TrainScreen';
@@ -26,7 +27,6 @@ const TABS = [
   { key: 'today', label: 'Today', icon: 'checkmark-done', Screen: TodayScreen },
   { key: 'train', label: 'Train', icon: 'barbell', Screen: TrainScreen },
   { key: 'alter', label: 'Alter', icon: 'sparkles', Screen: AlterScreen },
-  { key: 'review', label: 'Review', icon: 'moon', Screen: ReviewScreen },
   { key: 'money', label: 'Money', icon: 'wallet', Screen: MoneyScreen },
   { key: 'stats', label: 'Progress', icon: 'stats-chart', Screen: StatsScreen },
 ] as const;
@@ -64,12 +64,18 @@ function TabBar({ active, onChange }: { active: TabKey; onChange: (k: TabKey) =>
 }
 
 export default function Home() {
-  const { state, markStageSeen, finishTimer } = useStore();
+  const { state, markStageSeen, finishTimer, setPref } = useStore();
   // The app opens on your alter: the big cover first, then the Alter tab underneath.
   const [tab, setTab] = useState<TabKey>('alter');
   // Tabs stay loaded once visited, so drafts and scroll positions survive switching.
   const [visited, setVisited] = useState<TabKey[]>(['alter']);
-  const openTab = (k: TabKey) => {
+  // The review is a sheet, not a tab: openTab('review') opens it.
+  const [reviewOpen, setReviewOpen] = useState(false);
+  const openTab = (k: TabKey | 'review') => {
+    if (k === 'review') {
+      setReviewOpen(true);
+      return;
+    }
     setTab(k);
     setVisited((v) => (v.includes(k) ? v : [...v, k]));
   };
@@ -112,6 +118,14 @@ export default function Home() {
   }, [remindKey]);
   if (!state) return <View style={{ flex: 1, backgroundColor: colors.bg }} />;
   const evolved = stage > seen;
+  // Two hours before the day ends, the review pops up by itself (once: closing it means not tonight).
+  const reviewLate = now.getHours() >= REVIEW_FROM_HOUR;
+  const reviewDue = reviewLate && !isReviewed(state.journal[today]) && state.prefs?.reviewSkipped !== today;
+  if (reviewDue && !cover && !evolved && !reviewOpen) setReviewOpen(true);
+  const closeReview = () => {
+    setReviewOpen(false);
+    if (reviewLate) setPref('reviewSkipped', today);
+  };
   return (
     <TabContext.Provider value={openTab}>
     <SafeAreaView style={{ flex: 1, backgroundColor: colors.bg }} edges={['top']}>
@@ -132,6 +146,7 @@ export default function Home() {
       <TabBar active={tab} onChange={openTab} />
       {cover ? <AlterCover onOpen={() => setCover(false)} /> : null}
       <NightMode />
+      <ReviewSheet visible={reviewOpen} onClose={closeReview} />
       <EvolutionModal
         visible={evolved}
         stage={stage}
