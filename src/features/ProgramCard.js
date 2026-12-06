@@ -189,7 +189,7 @@ export default function ProgramCard() {
             `A missed day costs ${RULES.missPenalty} XP, ${RULES.missPenalty * 2} for the second in a row, ${RULES.missPenalty * 3} for the third… It also resets your streak and gives you a strike.`,
             `${RULES.strikesToRelapse} strikes = relapse: ${state.alterName} falls back to the start of the previous level, and can lose its evolution.`,
             `${RULES.healAfter} perfect days in a row heal one strike.`,
-            'Each level needs more XP than the last. Today is only judged once it ends.',
+            'Each level up is a new alter, up to level 10. Each level needs more XP than the last. Today is only judged once it ends.',
           ].map((t) => (
             <Text key={t} style={styles.rule}>
               • {t}

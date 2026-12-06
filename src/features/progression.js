@@ -22,6 +22,7 @@
  * Days are judged from program.judgeFrom (the day these rules arrived) and never today,
  * which is still open.
  */
+import { STAGES } from './alter';
 import { addDays, dayKey, daysBetween, parseDay } from './dates';
 import { cycleFor } from './plan';
 import { MILESTONES, hasCore, isPerfectDay } from './program';
@@ -58,27 +59,24 @@ function dayParts(state, d, xpById) {
 }
 
 const DEFAULT_HABIT_XP = 10;
-const RANKS = ['Beginner', 'Apprentice', 'Committed', 'Disciplined', 'Focused', 'Relentless', 'Unstoppable', 'Master', 'Legend'];
-
-/** XP needed to go from `level` to the next one. Grows faster than linearly. */
-export const xpToNext = (level) => Math.round(150 * level ** 1.5);
+/**
+ * Total XP at the start of each level, 1 to MAX_LEVEL. Early levels come in days, the last ones in
+ * months: around 120 XP a day reaches level 5 in about 3 weeks and level 10 in about 6 months.
+ */
+const LEVEL_XP = [0, 300, 800, 1600, 2800, 4500, 7000, 10500, 15000, 21000];
+export const MAX_LEVEL = LEVEL_XP.length;
 
 /** Total XP at the start of a level. */
-export function levelStartXp(level) {
-  let total = 0;
-  for (let l = 1; l < level; l += 1) total += xpToNext(l);
-  return total;
-}
+export const levelStartXp = (level) => LEVEL_XP[Math.max(1, Math.min(level, MAX_LEVEL)) - 1];
 
+/** Level, XP into it and XP it needs (0 at the top level); the rank is the alter of that level. */
 export function levelInfo(xp) {
   let level = 1;
-  let into = Math.max(0, xp);
-  while (into >= xpToNext(level)) {
-    into -= xpToNext(level);
-    level += 1;
-  }
-  const rank = RANKS[Math.min(Math.floor((level - 1) / 2), RANKS.length - 1)];
-  return { level, into, need: xpToNext(level), rank };
+  while (level < MAX_LEVEL && xp >= LEVEL_XP[level]) level += 1;
+  const max = level === MAX_LEVEL;
+  const into = Math.max(0, xp - LEVEL_XP[level - 1]);
+  const need = max ? 0 : LEVEL_XP[level] - LEVEL_XP[level - 1];
+  return { level, into, need, max, rank: STAGES[level - 1].name };
 }
 
 export const multiplierFor = (streakDays) => Math.min(RULES.maxMultiplier, 1 + RULES.streakBonus * streakDays);

@@ -58,10 +58,10 @@ export default function StatsScreen() {
           Level {prog.level} · {prog.rank}
         </Text>
         <View style={{ marginVertical: 10 }}>
-          <ProgressBar value={prog.into / prog.need} />
+          <ProgressBar value={prog.max ? 1 : prog.into / prog.need} />
         </View>
         <Text style={styles.muted}>
-          {prog.xp} total XP · {prog.need - prog.into} XP to next level
+          {prog.xp} total XP · {prog.max ? 'max level' : `${prog.need - prog.into} XP to next level`}
           {prog.lost ? ` · ${prog.lost} XP lost to missed days` : ''}
         </Text>
       </Card>

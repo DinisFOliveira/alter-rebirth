@@ -329,10 +329,10 @@ export default function TodayScreen() {
         </View>
         <View style={{ marginTop: 14 }}>
           <View style={styles.xpTrack}>
-            <View style={[styles.xpFill, { width: `${(lv.into / lv.need) * 100}%` }]} />
+            <View style={[styles.xpFill, { width: `${lv.max ? 100 : (lv.into / lv.need) * 100}%` }]} />
           </View>
           <Text style={styles.xpText}>
-            {lv.into} / {lv.need} XP to level {lv.level + 1}
+            {lv.max ? `Max level · ${lv.into} XP beyond it` : `${lv.into} / ${lv.need} XP to level ${lv.level + 1}`}
           </Text>
           <Text style={styles.xpText}>
             {prog.todayVacation

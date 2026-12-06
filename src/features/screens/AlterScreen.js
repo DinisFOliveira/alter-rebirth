@@ -70,12 +70,12 @@ export default function AlterScreen() {
             <>
               <View style={{ marginVertical: 10 }}>
                 <ProgressBar
-                  value={(lv.level - stage.minLevel + lv.into / lv.need) / (next.minLevel - stage.minLevel)}
+                  value={lv.into / lv.need}
                   color={next.color}
                 />
               </View>
               <Text style={styles.muted}>
-                Reach level {next.minLevel} to evolve · {next.minLevel - lv.level} level{next.minLevel - lv.level === 1 ? '' : 's'} to go
+                Level {next.minLevel} · {lv.need - lv.into} XP to go
               </Text>
             </>
           ) : (
@@ -152,7 +152,7 @@ export default function AlterScreen() {
                   return (
                     <View key={st.name} style={[styles.pathItem, unlocked && { borderColor: st.color }]}>
                       <View style={{ opacity: unlocked ? 1 : 0.25 }}>
-                        <AlterAvatar stage={i} size={54} animated={false} />
+                        <AlterAvatar stage={i} size={48} animated={false} />
                       </View>
                       <Text style={[styles.pathName, unlocked && { color: st.color }]}>{unlocked ? st.name : '???'}</Text>
                       <Text style={styles.pathLevel}>Lv {st.minLevel}</Text>
@@ -221,9 +221,11 @@ const styles = StyleSheet.create({
   backdrop: { flex: 1, backgroundColor: 'rgba(0,0,0,0.6)', justifyContent: 'center', padding: 16 },
   pathCard: { backgroundColor: colors.card, borderRadius: 22, padding: 16, borderWidth: 1, borderColor: colors.border, gap: 14 },
   pathTitle: { color: colors.text, fontSize: 18, ...pixelBold },
-  path: { flexDirection: 'row', justifyContent: 'space-between', gap: 6 },
+  // Ten alters: two rows of five.
+  path: { flexDirection: 'row', flexWrap: 'wrap', gap: 6 },
   pathItem: {
-    flex: 1,
+    width: '18%',
+    flexGrow: 1,
     alignItems: 'center',
     backgroundColor: colors.card,
     borderRadius: 14,

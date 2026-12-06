@@ -251,6 +251,7 @@ export function achievements(state, today, prog) {
     ['review30', '📖', '30 reviews', reviews >= 30],
     ['level5', '⭐', 'Level 5', prog.level >= 5],
     ['level8', '🪽', 'Ascended (level 8)', prog.level >= 8],
+    ['level10', '👑', 'Reborn (level 10)', prog.level >= 10],
     ['comeback', '💪', 'Came back after a relapse', prog.comebacks > 0],
     ['quitweek', '🛡️', 'A week free of a vice', quitWeek],
     ['focus10', '⏱️', '10 focus blocks', focus >= 10],
