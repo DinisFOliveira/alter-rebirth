@@ -1,5 +1,5 @@
 import React, { useEffect, useState } from 'react';
-import { Animated, Easing, PanResponder, Platform, Pressable, StyleSheet, Text, useWindowDimensions } from 'react-native';
+import { Animated, Easing, Modal, PanResponder, Platform, Pressable, StyleSheet, Text, useWindowDimensions } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import * as Haptics from 'expo-haptics';
 import { Ionicons } from '@expo/vector-icons';
@@ -19,6 +19,9 @@ const LIFT = Easing.bezier(0.65, 0, 0.35, 1);
 /**
  * The app's opening: your alter, big, over everything. It fades in, breathes, and slides
  * up out of the way when you tap anywhere or swipe up, leaving the Alter tab underneath.
+ *
+ * On iOS it sits in a full-screen modal of its own: Expo Go lays the app out short while it opens
+ * (above its "Loading project…" bar), and a modal always gets the whole screen.
  */
 export default function AlterCover({ onOpen }) {
   const { state } = useStore();
@@ -77,10 +80,8 @@ export default function AlterCover({ onOpen }) {
   const hintY = bob.interpolate({ inputRange: [0, 1], outputRange: [0, -7] });
   const hintFade = bob.interpolate({ inputRange: [0, 1], outputRange: [0.55, 1] });
 
-  return (
+  const cover = (
     <Animated.View style={[styles.cover, { opacity: fade, transform: [{ translateY: lift }] }]} {...pan.panHandlers}>
-      {/* If iOS lays the app out short, the cover still reaches the bottom of the screen. */}
-      {Platform.OS === 'ios' ? <Animated.View pointerEvents="none" style={styles.below} /> : null}
       <Pressable
         onPress={open}
         style={[styles.fill, { paddingBottom: Math.max(insets.bottom, 16) + 8 }]}
@@ -108,11 +109,16 @@ export default function AlterCover({ onOpen }) {
       </Pressable>
     </Animated.View>
   );
+  if (Platform.OS !== 'ios') return cover;
+  return (
+    <Modal visible transparent animationType="none" statusBarTranslucent onRequestClose={open}>
+      {cover}
+    </Modal>
+  );
 }
 
 const styles = StyleSheet.create({
   cover: { ...StyleSheet.absoluteFillObject, backgroundColor: colors.bg, zIndex: 50 },
-  below: { position: 'absolute', left: 0, right: 0, top: '100%', height: 300, backgroundColor: colors.bg },
   fill: { flex: 1, alignItems: 'center', justifyContent: 'space-between', paddingTop: 36, paddingHorizontal: 20 },
   top: { alignItems: 'center', alignSelf: 'stretch' },
   name: { color: colors.text, fontSize: 42, ...pixelBold },

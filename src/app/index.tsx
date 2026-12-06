@@ -4,7 +4,6 @@ import { useEffect, useRef, useState } from 'react';
 import {
   Animated,
   AppState,
-  Dimensions,
   type NativeScrollEvent,
   type NativeSyntheticEvent,
   Platform,
@@ -52,9 +51,6 @@ type TabKey = (typeof TABS)[number]['key'];
 const COVER_AFTER_AWAY = 10 * 60 * 1000;
 
 const MARK_WIDTH = 22;
-
-/** How long after opening (or coming back) the app keeps checking that it fills the screen. */
-const FIT_FOR = 15 * 1000;
 
 type TabBarProps = {
   active: TabKey;
@@ -182,28 +178,12 @@ export default function Home() {
     setVisited((v) => (v.includes(k) ? v : [...v, k]));
   };
   const [cover, setCover] = useState(true);
-  // Expo Go on iOS lays the app out above its "Loading project…" bar while it opens, and only takes
-  // the full screen at the next change to the view tree (closing the cover did it). Until the app
-  // fills the window, a tiny invisible view comes and goes every moment; it stops once it fits.
-  const [shortBy, setShortBy] = useState(0);
-  const [nudge, setNudge] = useState(false);
-  const [fitUntil, setFitUntil] = useState(() => Date.now() + FIT_FOR);
-  useEffect(() => {
-    if (Platform.OS !== 'ios') return;
-    const id = setTimeout(() => {
-      // The first moments always, as the window may report the short size too; after that only while short.
-      const soon = Date.now() < fitUntil - FIT_FOR + 3000;
-      if (Date.now() < fitUntil && (soon || shortBy >= 1)) setNudge((n) => !n);
-    }, 400);
-    return () => clearTimeout(id);
-  }, [nudge, shortBy, fitUntil]);
   // Coming back after a while counts as opening the app again; a quick look at another app doesn't.
   useEffect(() => {
     let awaySince = 0;
     const sub = AppState.addEventListener('change', (s) => {
       if (s === 'background') awaySince = Date.now();
       if (s !== 'active') return;
-      setFitUntil(Date.now() + FIT_FOR);
       if (awaySince && Date.now() - awaySince > COVER_AFTER_AWAY) {
         setCover(true);
         setTab('alter');
@@ -253,11 +233,7 @@ export default function Home() {
   };
   return (
     <TabContext.Provider value={openTab}>
-    <SafeAreaView
-      style={{ flex: 1, backgroundColor: colors.bg }}
-      edges={['top']}
-      onLayout={(e) => setShortBy(Math.max(0, Math.round(Dimensions.get('window').height - e.nativeEvent.layout.height)))}
-    >
+    <SafeAreaView style={{ flex: 1, backgroundColor: colors.bg }} edges={['top']}>
       <StatusBar style="light" />
       <ScrollView
         ref={pager}
@@ -295,7 +271,6 @@ export default function Home() {
         })}
       </ScrollView>
       <TabBar active={tab} onChange={openTab} scrollX={scrollX} pageWidth={pageSize.w} />
-      {nudge ? <View pointerEvents="none" style={styles.settle} /> : null}
       {cover ? <AlterCover onOpen={openApp} /> : null}
       <NightMode />
       {reviewToast ? (
@@ -309,8 +284,9 @@ export default function Home() {
         />
       ) : null}
       <ReviewSheet visible={reviewOpen} day={reviewDay} onClose={() => setReviewOpen(false)} />
+      {/* After the cover: on iOS both are modals, and only one shows at a time. */}
       <EvolutionModal
-        visible={evolved}
+        visible={evolved && !cover}
         firstTime={firstTime}
         stage={stage}
         name={state.alterName}
@@ -333,7 +309,6 @@ const styles = StyleSheet.create({
     paddingTop: 10,
   },
   tabBarBelow: { position: 'absolute', left: 0, right: 0, top: '100%', height: 300, backgroundColor: colors.card },
-  settle: { position: 'absolute', width: 1, height: 1, opacity: 0 },
   pager: { flex: 1 },
   tab: { flex: 1, alignItems: 'center', minHeight: 44 },
   tabMark: {
