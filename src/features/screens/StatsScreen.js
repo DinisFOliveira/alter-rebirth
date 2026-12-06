@@ -104,7 +104,6 @@ export default function StatsScreen() {
 
       <Card>
         <Text style={[styles.cardTitle, { marginBottom: 4 }]}>Challenges</Text>
-        <Text style={styles.muted}>They count themselves. Miss one and the run starts again.</Text>
         {goals.map((g) => {
           const done = g.best >= g.goal;
           return (

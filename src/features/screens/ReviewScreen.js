@@ -203,7 +203,7 @@ export default function ReviewScreen() {
       keyboardDismissMode="interactive"
       automaticallyAdjustKeyboardInsets
     >
-      <Title sub="Look back on your day in one minute">Review</Title>
+      <Title>Review</Title>
 
       <Card>
         <View style={styles.rowBetween}>
@@ -254,7 +254,6 @@ export default function ReviewScreen() {
       <Card>
         <Chips
           title="Where did your time go?"
-          sub="Pick everything that took a big part of your day."
           options={TIME}
           value={draft.time}
           onChange={set('time')}
@@ -280,14 +279,12 @@ export default function ReviewScreen() {
           value={draft.upset}
           onChange={set('upset')}
         />
-        <Text style={styles.noteHint}>Optional. Only you can see this.</Text>
       </Card>
 
       {state.habits.length ? (
         <Card>
           <Chips
             title="Tomorrow, focus on…"
-            sub="Pick the one habit that matters most tomorrow. It will be highlighted on Today."
             options={state.habits.map((h) => ({ key: h.id, label: `${h.emoji} ${h.name}` }))}
             value={draft.focusHabit}
             onChange={set('focusHabit')}

@@ -268,7 +268,7 @@ export default function TodayScreen() {
       automaticallyAdjustKeyboardInsets
     >
       <Title sub={dateLabel}>{greeting(hour)}</Title>
-      <AlterNote today={today} now={now} prog={prog} />
+      <AlterNote now={now} />
 
       <VacationBanner prog={prog} />
       <NeverMissTwice prog={prog} />
@@ -344,7 +344,7 @@ export default function TodayScreen() {
               : badToday
               ? '🌧️ Minimum day: weigh in and log food to keep today safe'
               : run.coreCount === 0
-              ? 'Pick your core habits to start a streak: days are not judged until then'
+              ? 'No core habits yet'
               : `Finish your ${run.coreCount === 1 ? 'core habit' : `${run.coreCount} core habits`} for ×${prog.multiplier.toFixed(2)} XP`}
             {prog.strikes ? `  ·  ${'❌'.repeat(prog.strikes)} ${prog.strikes}/${RULES.strikesToRelapse} strikes` : ''}
           </Text>
@@ -369,10 +369,6 @@ export default function TodayScreen() {
       {showCorePicker ? (
         <Card style={{ borderColor: colors.accentText }}>
           <Text style={styles.cardTitle}>🎯 Pick your core habits</Text>
-          <Text style={styles.pickText}>
-            A perfect day is every core habit done, and perfect days in a row multiply your XP. Pick the few that matter
-            most: 3 to 5 is plenty. Until you pick one, no day can be missed.
-          </Text>
           <View style={styles.pickWrap}>
             {coreChoices.map((h) => {
               const on = coreSet.has(h.id);
@@ -451,9 +447,6 @@ export default function TodayScreen() {
         <Text style={styles.hiddenNote}>
           {otherHabits.length} other habit{otherHabits.length === 1 ? '' : 's'} hidden ({otherDone} done)
         </Text>
-      ) : null}
-      {state.habits.length === 0 ? (
-        <Text style={styles.empty}>No habits yet. Pick a few from the suggestions below: start small, 3 to 5 is plenty.</Text>
       ) : null}
 
       <View style={{ marginTop: 8 }}>

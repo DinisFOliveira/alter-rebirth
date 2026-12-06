@@ -7,7 +7,7 @@ import { STAGES, STATS, STAT_KEYS, computeStats, stageIndexFor } from '../alter'
 import { Card, ProgressBar, PromptModal } from '../components';
 import { colors, pixel, pixelBold } from '../theme';
 import { dayKey, useStore } from '../store';
-import { achievements, alterLine, alterMood } from '../insights';
+import { achievements, alterMood } from '../insights';
 import { progression } from '../progression';
 import { useNow } from '../now';
 
@@ -47,17 +47,10 @@ export default function AlterScreen() {
             {stage.name.toUpperCase()} · LEVEL {lv.level}
           </Text>
           <AlterAvatar stage={stageIndex} size={240} mood={mood.key} />
-          <View style={styles.bubble} accessible accessibilityLabel={`${state.alterName} says: ${mood.text} ${alterLine(state, today)}`}>
-            <Text style={styles.bubbleMood}>
-              {mood.emoji} {mood.text}
-            </Text>
-            <Text style={styles.bubbleLine}>{alterLine(state, today)}</Text>
-          </View>
-          <Text style={styles.desc}>{stage.desc}</Text>
         </View>
-  
+
         <ProgramCard />
-  
+
         <Card>
           <View style={styles.rowBetween}>
             <Text style={styles.cardTitle}>Next evolution</Text>
@@ -79,7 +72,7 @@ export default function AlterScreen() {
             <Text style={[styles.muted, { marginTop: 8 }]}>Your alter has reached its final form. 👑</Text>
           )}
         </Card>
-  
+
         <View style={styles.statRow}>
           {STAT_KEYS.map((k) => {
             const { label, icon, color } = STATS[k];
@@ -102,7 +95,7 @@ export default function AlterScreen() {
             );
           })}
         </View>
-  
+
         <Card>
           <View style={styles.rowBetween}>
             <Text style={styles.cardTitle}>Achievements</Text>
@@ -129,7 +122,7 @@ export default function AlterScreen() {
             <Text style={styles.moreText}>{showAll ? 'Show less' : `Show all ${badges.length}`}</Text>
           </Pressable>
         </Card>
-  
+
         <Text style={styles.section}>Evolution path</Text>
         <View style={styles.path}>
           {STAGES.map((st, i) => {
@@ -145,7 +138,7 @@ export default function AlterScreen() {
             );
           })}
         </View>
-  
+
         <PromptModal
           visible={renaming}
           title="Name your alter ego"

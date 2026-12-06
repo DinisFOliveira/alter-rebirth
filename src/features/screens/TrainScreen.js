@@ -394,11 +394,12 @@ export default function TrainScreen() {
 
       <Card>
         <Text style={styles.cardTitle}>Sets this week</Text>
-        <Text style={styles.muted}>The plan: 10–20 hard sets per muscle a week. Since Monday {shortDate(week.from)}.</Text>
-        <Text style={styles.muted}>
-          {`Every finished workout gives +${WORKOUT_XP} XP, and +${PR_XP} more for each record.`}
-          {cost ? (cost.each ? ` Gym this month: €${cost.each.toFixed(2)} per workout (${cost.workouts} so far).` : ` Gym: €${cost.fee}/month, first workout of the month makes it count.`) : ''}
-        </Text>
+        <Text style={styles.muted}>Since Monday {shortDate(week.from)} · aim 10–20 per muscle</Text>
+        {cost ? (
+          <Text style={styles.muted}>
+            {cost.each ? `Gym this month: €${cost.each.toFixed(2)} per workout (${cost.workouts} so far)` : `Gym: €${cost.fee}/month`}
+          </Text>
+        ) : null}
         <View style={{ gap: 10, marginTop: 12 }}>
           {Object.entries(MUSCLES).map(([key, m]) => {
             const n = week.sets[key];

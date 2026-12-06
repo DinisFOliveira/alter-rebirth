@@ -1,7 +1,7 @@
 import React from 'react';
 import { Pressable, StyleSheet, Text, View } from 'react-native';
 import { Button, Card } from './components';
-import { alterMood, alterLine, weekSummary } from './insights';
+import { weekSummary } from './insights';
 import { FOCUS_MIN, haircutStatus, shortClean, socialThisWeek } from './life';
 import { fmt } from './planUi';
 import { COMEBACK_XP, SOCIAL_XP } from './progression';
@@ -9,16 +9,13 @@ import { dayKey, useStore } from './store';
 import { colors, MIN_TAP, pixel } from './theme';
 import { weekStart } from './training';
 
-/** The Alter's line about yesterday, and how long you've been clean of your main vice. */
-export function AlterNote({ today, now, prog }) {
+/** How long you've been clean of your main vice. */
+export function AlterNote({ now }) {
   const { state } = useStore();
-  const mood = alterMood(state, today, prog.todayPerfect, prog.missedYesterday);
   const quit = state.quits[0];
+  if (!quit) return null;
   return (
     <View style={styles.alterNote}>
-      <Text style={styles.alterText}>
-        {mood.emoji} <Text style={{ color: colors.text, fontWeight: '700' }}>{state.alterName}:</Text> {alterLine(state, today)}
-      </Text>
       {quit ? (
         <Text style={styles.quitText} accessibilityLabel={`${quit.name}: clean for ${shortClean(now.getTime() - quit.startedAt)}`}>
           🛡️ {quit.name}: <Text style={{ color: colors.fire, fontWeight: '700' }}>{shortClean(now.getTime() - quit.startedAt)}</Text> clean
@@ -123,7 +120,6 @@ export function SocialCard({ today }) {
         THIS WEEK&apos;S CHALLENGE · {s.step}/{s.of}
       </Text>
       <Text style={styles.socialText}>🗣️ {s.challenge.text}</Text>
-      <Text style={styles.small}>Courage counts, not the result: a no or an awkward moment gives the same +{SOCIAL_XP} XP.</Text>
       <View style={{ flexDirection: 'row', gap: 10, marginTop: 12 }}>
         <Button label="✓ Did it" onPress={() => logSocial(today, s.challenge.key, true)} style={{ flex: 1 }} />
         <Button label="Tried, it went badly" outline color={colors.accentText} onPress={() => logSocial(today, s.challenge.key, false)} style={{ flex: 1 }} />

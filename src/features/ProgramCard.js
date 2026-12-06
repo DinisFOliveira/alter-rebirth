@@ -74,7 +74,6 @@ export default function ProgramCard() {
         </Ring>
         <View style={{ flex: 1 }}>
           <Text style={[styles.phase, { color: run.phase.color }]}>{run.phase.name} phase</Text>
-          <Text style={styles.phaseDesc}>{run.phase.desc}</Text>
         </View>
       </View>
 
@@ -102,7 +101,7 @@ export default function ProgramCard() {
           {run.todayDone
             ? '✅ Perfect day! All core habits done.'
             : run.coreCount === 0
-              ? 'No core habits yet: pick them on Today to start judging days'
+              ? 'No core habits yet'
               : `Today: ${run.todayCoreDone}/${run.coreCount} core habits done`}
         </Text>
       </View>

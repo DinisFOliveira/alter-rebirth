@@ -323,7 +323,6 @@ function Goals({ today }) {
           </Pressable>
         ) : null}
       </View>
-      {!goals.length && !adding ? <Text style={styles.small}>A trip, a car, driving lessons, an emergency fund (3 months of costs).</Text> : null}
       {goals.map((g) => {
         const s = goalStatus(g, today);
         return (
@@ -444,7 +443,7 @@ function Wishes({ today }) {
         ) : null}
       </View>
       {!wishes.length && !adding ? (
-        <Text style={styles.small}>Want to buy something that isn&apos;t a need? Put it here and wait {WISH_WAIT} days. If you still want it, buy it guilt-free.</Text>
+        <Text style={styles.small}>Wait {WISH_WAIT} days before buying.</Text>
       ) : null}
       {wishes.map((w) => {
         const s = wishStatus(w, today);
@@ -529,8 +528,6 @@ function Subscriptions({ today }) {
         <Text style={styles.line}>
           {eur(totals.monthly)} a month · <Text style={{ color: colors.fire }}>{eur(totals.yearly)} a year</Text>
         </Text>
-      ) : !adding ? (
-        <Text style={styles.small}>Spotify, Netflix, the gym, your phone plan. They count by themselves on their day each month, and you get a heads-up the evening before.</Text>
       ) : null}
       {subs.map((s) => (
         <View key={s.id} style={styles.listRow}>
@@ -546,7 +543,6 @@ function Subscriptions({ today }) {
           />
         </View>
       ))}
-      {subs.length ? <Text style={styles.small}>Once a month, ask of each one: did I use it enough to pay for it again?</Text> : null}
       {adding ? (
         <View style={styles.form}>
           <TextInput value={name} onChangeText={setName} placeholder="Name (e.g. Spotify)" placeholderTextColor={colors.muted} maxLength={30} accessibilityLabel="Subscription name" style={styles.input} />

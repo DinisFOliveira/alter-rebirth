@@ -56,7 +56,7 @@ export function WeightChart({ state }) {
       <View>
         {header}
         <Text style={[styles.muted, { marginTop: 12 }]}>
-          Weigh in every morning (fasted, after the toilet) on the Today card. The chart starts after 2 weigh-ins.
+          The chart starts after 2 weigh-ins.
         </Text>
       </View>
     );

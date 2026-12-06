@@ -52,7 +52,7 @@ export default function SuggestedHabits({ onCustom }) {
         <View style={{ flex: 1 }}>
           <Text style={styles.title}>Suggested habits</Text>
           <Text style={styles.sub}>
-            {left ? `${left} ideas in ${HABIT_GROUPS.length} areas · tap one to add it` : 'You have added every suggestion'}
+            {left ? `${left} ideas in ${HABIT_GROUPS.length} areas` : 'You have added every suggestion'}
           </Text>
         </View>
         <Ionicons name={open ? 'chevron-up' : 'chevron-down'} size={20} color={colors.accentText} />

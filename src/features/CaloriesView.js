@@ -90,9 +90,6 @@ export default function CaloriesView() {
       {!goal ? (
         <Card style={{ borderColor: colors.accentText }}>
           <Text style={styles.cardTitle}>🎯 Set your calorie goal</Text>
-          <Text style={styles.muted}>
-            A few questions (your goal, how active you are, your weight) and you get your daily calories and macros.
-          </Text>
           <Button label="Set my goal" onPress={() => setSetup(true)} style={{ marginTop: 12 }} />
         </Card>
       ) : null}
@@ -274,9 +271,6 @@ export default function CaloriesView() {
             <Text style={styles.addText}>+ Add exercise</Text>
           </Pressable>
         )}
-        {goal?.mode !== 'custom' ? (
-          <Text style={styles.note}>Your year plan’s calories already count 4 gym days a week, so workouts aren’t added here. Add other sport (football, a long hike).</Text>
-        ) : null}
       </Card>
 
       {r.food.kcal > 0 && finished ? (
@@ -397,11 +391,11 @@ export function CaloriesMini() {
               ? `${fmt(Math.abs(r.left))} kcal ${r.left < 0 ? 'over' : 'left'}`
               : `${fmt(t.kcal)} kcal to eat today`}
         </Text>
-        <Text style={styles.miniSub}>
-          {goal
-            ? `${fmt(r.food.kcal)} eaten · protein ${Math.round(r.food.protein)}/${t.protein} g · ${t.label}`
-            : 'Answer a few questions and get your calories and macros'}
-        </Text>
+        {goal ? (
+          <Text style={styles.miniSub}>
+            {`${fmt(r.food.kcal)} eaten · protein ${Math.round(r.food.protein)}/${t.protein} g · ${t.label}`}
+          </Text>
+        ) : null}
       </View>
       <Ionicons name="chevron-forward" size={20} color={colors.muted} />
     </Pressable>
