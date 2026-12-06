@@ -1,7 +1,7 @@
 import { Ionicons } from '@expo/vector-icons';
 import { StatusBar } from 'expo-status-bar';
 import { useEffect, useState } from 'react';
-import { AppState, Pressable, StyleSheet, Text, View } from 'react-native';
+import { AppState, Platform, Pressable, StyleSheet, Text, View } from 'react-native';
 import { SafeAreaView, useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { stageIndexFor } from '../features/alter';
@@ -41,6 +41,8 @@ function TabBar({ active, onChange }: { active: TabKey; onChange: (k: TabKey) =>
   const insets = useSafeAreaInsets();
   return (
     <View style={[styles.tabBar, { paddingBottom: Math.max(insets.bottom, 10) }]} accessibilityRole="tablist">
+      {/* Expo Go on iOS can leave a strip under the app; the bar's colour carries on below its edge to cover it. */}
+      {Platform.OS === 'ios' ? <View pointerEvents="none" style={styles.tabBarBelow} /> : null}
       {TABS.map((t, i) => {
         const on = t.key === active;
         const icon = (on ? t.icon : `${t.icon}-outline`) as keyof typeof Ionicons.glyphMap;
@@ -195,6 +197,7 @@ const styles = StyleSheet.create({
     borderTopColor: colors.border,
     paddingTop: 10,
   },
+  tabBarBelow: { position: 'absolute', left: 0, right: 0, top: '100%', height: 300, backgroundColor: colors.card },
   page: { flex: 1 },
   hidden: { display: 'none' },
   tab: { flex: 1, alignItems: 'center', minHeight: 44 },
