@@ -49,7 +49,7 @@ export function stageIndexFor(level) {
 }
 
 export const STATS = {
-  body: { label: 'Body', icon: '💪', color: '#FF7A59' },
+  body: { label: 'Body', icon: '💪', color: '#FF4F4F' },
   mind: { label: 'Mind', icon: '🧠', color: '#5CA8FF' },
   spirit: { label: 'Spirit', icon: '✨', color: '#B57CFF' },
   discipline: { label: 'Discipline', icon: '🛡️', color: '#2BD9A6' },

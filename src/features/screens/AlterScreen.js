@@ -79,25 +79,28 @@ export default function AlterScreen() {
         )}
       </Card>
 
-      <Card>
-        <Text style={[styles.cardTitle, { marginBottom: 4 }]}>Attributes</Text>
-        <Text style={[styles.muted, { marginBottom: 12, fontSize: 13 }]}>
-          Every habit trains one attribute. Daily reviews build Spirit; every day free from a vice builds Discipline.
-        </Text>
-        {STAT_KEYS.map((k) => (
-          <View key={k} style={{ marginBottom: 12 }}>
-            <View style={styles.rowBetween}>
-              <Text style={styles.statLabel}>
-                {STATS[k].icon}  {STATS[k].label}
+      <View style={styles.statRow}>
+        {STAT_KEYS.map((k) => {
+          const { label, icon, color } = STATS[k];
+          return (
+            <View
+              key={k}
+              accessible
+              accessibilityLabel={`${label}: ${stats[k]}`}
+              style={[styles.statBox, { borderColor: color, backgroundColor: `${color}14` }]}
+            >
+              <Text style={styles.statIcon}>{icon}</Text>
+              <Text style={[styles.statValue, { color }]}>{stats[k]}</Text>
+              <Text style={styles.statLabel} numberOfLines={1} adjustsFontSizeToFit>
+                {label}
               </Text>
-              <Text style={[styles.statValue, { color: STATS[k].color }]}>{stats[k]}</Text>
+              <View style={styles.statTrack}>
+                <View style={{ width: `${Math.min(1, stats[k] / maxStat) * 100}%`, height: '100%', backgroundColor: color }} />
+              </View>
             </View>
-            <View style={{ marginTop: 6 }}>
-              <ProgressBar value={stats[k] / maxStat} color={STATS[k].color} height={8} />
-            </View>
-          </View>
-        ))}
-      </Card>
+          );
+        })}
+      </View>
 
       <Card>
         <View style={styles.rowBetween}>
@@ -174,8 +177,13 @@ const styles = StyleSheet.create({
   cardTitle: { color: colors.text, fontSize: 17, fontWeight: '700' },
   nextName: { fontSize: 15, fontWeight: '800' },
   muted: { color: colors.muted, fontSize: 14 },
-  statLabel: { color: colors.text, fontSize: 15, fontWeight: '600' },
-  statValue: { fontSize: 15, fontWeight: '800', ...pixelBold },
+  // Attributes: four outlined squares in one row, each in its attribute's color.
+  statRow: { flexDirection: 'row', gap: 8, marginBottom: 14 },
+  statBox: { flex: 1, aspectRatio: 1, borderWidth: 1.5, borderRadius: 14, alignItems: 'center', justifyContent: 'center', paddingHorizontal: 4, overflow: 'hidden' },
+  statIcon: { fontSize: 16 },
+  statValue: { fontSize: 22, marginTop: 2, ...pixelBold },
+  statLabel: { color: colors.text, fontSize: 11, marginTop: 1, ...pixel },
+  statTrack: { position: 'absolute', left: 0, right: 0, bottom: 0, height: 4, backgroundColor: 'rgba(255,255,255,0.08)' },
   section: { color: colors.muted, fontSize: 13, fontWeight: '700', letterSpacing: 1.2, marginTop: 8, marginBottom: 10, ...pixel },
   path: { flexDirection: 'row', justifyContent: 'space-between', gap: 6 },
   pathItem: {
