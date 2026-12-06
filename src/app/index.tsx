@@ -104,7 +104,7 @@ export default function Home() {
             accessibilityElementsHidden={!on}
             importantForAccessibility={on ? 'auto' : 'no-hide-descendants'}
           >
-            <Screen />
+            {key === 'alter' ? <AlterScreen active={on} /> : <Screen />}
           </View>
         );
       })}

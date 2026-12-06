@@ -2,6 +2,7 @@ import React, { useState } from 'react';
 import { Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
 import AlterAvatar from '../AlterAvatar';
+import AlterCover from '../AlterCover';
 import ProgramCard from '../ProgramCard';
 import { STAGES, STATS, STAT_KEYS, computeStats, stageIndexFor } from '../alter';
 import { Card, ProgressBar, PromptModal } from '../components';
@@ -11,9 +12,16 @@ import { achievements, alterLine, alterMood } from '../insights';
 import { progression } from '../progression';
 import { useNow } from '../now';
 
-export default function AlterScreen() {
+export default function AlterScreen({ active = true }) {
   const { state, setAlterName } = useStore();
   const [renaming, setRenaming] = useState(false);
+  // The big alter covers the tab every time you come to it; tap or swipe up to see the rest.
+  const [cover, setCover] = useState(true);
+  const [wasActive, setWasActive] = useState(active);
+  if (active !== wasActive) {
+    setWasActive(active);
+    if (active) setCover(true);
+  }
 
   const now = useNow();
   const today = dayKey(now);
@@ -30,130 +38,142 @@ export default function AlterScreen() {
   const maxStat = Math.max(10, ...STAT_KEYS.map((k) => stats[k]));
 
   return (
-    <ScrollView contentContainerStyle={{ padding: 20, paddingBottom: 40 }}>
-      <View style={styles.hero}>
-        <Pressable
-          onPress={() => setRenaming(true)}
-          style={styles.nameRow}
-          hitSlop={10}
-          accessibilityRole="button"
-          accessibilityLabel={`${state.alterName}. Rename your alter`}
-        >
-          <Text style={styles.name}>{state.alterName}</Text>
-          <Ionicons name="pencil" size={16} color={colors.muted} />
-        </Pressable>
-        <Text style={[styles.stage, { color: stage.color }]}>
-          {stage.name.toUpperCase()} · LEVEL {lv.level}
-        </Text>
-        <AlterAvatar stage={stageIndex} size={240} mood={mood.key} />
-        <View style={styles.bubble} accessible accessibilityLabel={`${state.alterName} says: ${mood.text} ${alterLine(state, today)}`}>
-          <Text style={styles.bubbleMood}>
-            {mood.emoji} {mood.text}
+    <View style={{ flex: 1 }}>
+      <ScrollView contentContainerStyle={{ padding: 20, paddingBottom: 40 }}>
+        <View style={styles.hero}>
+          <Pressable
+            onPress={() => setRenaming(true)}
+            style={styles.nameRow}
+            hitSlop={10}
+            accessibilityRole="button"
+            accessibilityLabel={`${state.alterName}. Rename your alter`}
+          >
+            <Text style={styles.name}>{state.alterName}</Text>
+            <Ionicons name="pencil" size={16} color={colors.muted} />
+          </Pressable>
+          <Text style={[styles.stage, { color: stage.color }]}>
+            {stage.name.toUpperCase()} · LEVEL {lv.level}
           </Text>
-          <Text style={styles.bubbleLine}>{alterLine(state, today)}</Text>
-        </View>
-        <Text style={styles.desc}>{stage.desc}</Text>
-      </View>
-
-      <ProgramCard />
-
-      <Card>
-        <View style={styles.rowBetween}>
-          <Text style={styles.cardTitle}>Next evolution</Text>
-          {next ? <Text style={[styles.nextName, { color: next.color }]}>{next.name}</Text> : null}
-        </View>
-        {next ? (
-          <>
-            <View style={{ marginVertical: 10 }}>
-              <ProgressBar
-                value={(lv.level - stage.minLevel + lv.into / lv.need) / (next.minLevel - stage.minLevel)}
-                color={next.color}
-              />
-            </View>
-            <Text style={styles.muted}>
-              Reach level {next.minLevel} to evolve · {next.minLevel - lv.level} level{next.minLevel - lv.level === 1 ? '' : 's'} to go
+          <AlterAvatar stage={stageIndex} size={240} mood={mood.key} />
+          <View style={styles.bubble} accessible accessibilityLabel={`${state.alterName} says: ${mood.text} ${alterLine(state, today)}`}>
+            <Text style={styles.bubbleMood}>
+              {mood.emoji} {mood.text}
             </Text>
-          </>
-        ) : (
-          <Text style={[styles.muted, { marginTop: 8 }]}>Your alter has reached its final form. 👑</Text>
-        )}
-      </Card>
-
-      <View style={styles.statRow}>
-        {STAT_KEYS.map((k) => {
-          const { label, icon, color } = STATS[k];
-          return (
-            <View
-              key={k}
-              accessible
-              accessibilityLabel={`${label}: ${stats[k]}`}
-              style={[styles.statBox, { borderColor: color, backgroundColor: `${color}14` }]}
-            >
-              <Text style={styles.statIcon}>{icon}</Text>
-              <Text style={[styles.statValue, { color }]}>{stats[k]}</Text>
-              <Text style={styles.statLabel} numberOfLines={1} adjustsFontSizeToFit>
-                {label}
-              </Text>
-              <View style={styles.statTrack}>
-                <View style={{ width: `${Math.min(1, stats[k] / maxStat) * 100}%`, height: '100%', backgroundColor: color }} />
-              </View>
-            </View>
-          );
-        })}
-      </View>
-
-      <Card>
-        <View style={styles.rowBetween}>
-          <Text style={styles.cardTitle}>Achievements</Text>
-          <Text style={[styles.nextName, { color: '#FFC845' }]}>
-            {unlocked}/{badges.length}
-          </Text>
+            <Text style={styles.bubbleLine}>{alterLine(state, today)}</Text>
+          </View>
+          <Text style={styles.desc}>{stage.desc}</Text>
         </View>
-        <View style={styles.badges}>
-          {(showAll ? badges : [...badges.filter((b) => b.done), ...badges.filter((b) => !b.done)].slice(0, 8)).map((b) => (
-            <View
-              key={b.key}
-              style={[styles.badge, b.done && styles.badgeOn]}
-              accessible
-              accessibilityLabel={`${b.title}: ${b.done ? 'unlocked' : 'locked'}`}
-            >
-              <Text style={[styles.badgeEmoji, !b.done && { opacity: 0.25 }]}>{b.emoji}</Text>
-              <Text style={[styles.badgeText, b.done && { color: colors.text }]} numberOfLines={2}>
-                {b.title}
-              </Text>
-            </View>
-          ))}
-        </View>
-        <Pressable onPress={() => setShowAll((v) => !v)} accessibilityRole="button" style={styles.more}>
-          <Text style={styles.moreText}>{showAll ? 'Show less' : `Show all ${badges.length}`}</Text>
-        </Pressable>
-      </Card>
-
-      <Text style={styles.section}>Evolution path</Text>
-      <View style={styles.path}>
-        {STAGES.map((st, i) => {
-          const unlocked = i <= stageIndex;
-          return (
-            <View key={st.name} style={[styles.pathItem, unlocked && { borderColor: st.color }]}>
-              <View style={{ opacity: unlocked ? 1 : 0.25 }}>
-                <AlterAvatar stage={i} size={54} animated={false} />
+  
+        <ProgramCard />
+  
+        <Card>
+          <View style={styles.rowBetween}>
+            <Text style={styles.cardTitle}>Next evolution</Text>
+            {next ? <Text style={[styles.nextName, { color: next.color }]}>{next.name}</Text> : null}
+          </View>
+          {next ? (
+            <>
+              <View style={{ marginVertical: 10 }}>
+                <ProgressBar
+                  value={(lv.level - stage.minLevel + lv.into / lv.need) / (next.minLevel - stage.minLevel)}
+                  color={next.color}
+                />
               </View>
-              <Text style={[styles.pathName, unlocked && { color: st.color }]}>{unlocked ? st.name : '???'}</Text>
-              <Text style={styles.pathLevel}>Lv {st.minLevel}</Text>
-            </View>
-          );
-        })}
-      </View>
-
-      <PromptModal
-        visible={renaming}
-        title="Name your alter ego"
-        placeholder="e.g. Phoenix"
-        submitLabel="Save"
-        onSubmit={(name) => setAlterName(name.slice(0, 24))}
-        onClose={() => setRenaming(false)}
-      />
-    </ScrollView>
+              <Text style={styles.muted}>
+                Reach level {next.minLevel} to evolve · {next.minLevel - lv.level} level{next.minLevel - lv.level === 1 ? '' : 's'} to go
+              </Text>
+            </>
+          ) : (
+            <Text style={[styles.muted, { marginTop: 8 }]}>Your alter has reached its final form. 👑</Text>
+          )}
+        </Card>
+  
+        <View style={styles.statRow}>
+          {STAT_KEYS.map((k) => {
+            const { label, icon, color } = STATS[k];
+            return (
+              <View
+                key={k}
+                accessible
+                accessibilityLabel={`${label}: ${stats[k]}`}
+                style={[styles.statBox, { borderColor: color, backgroundColor: `${color}14` }]}
+              >
+                <Text style={styles.statIcon}>{icon}</Text>
+                <Text style={[styles.statValue, { color }]}>{stats[k]}</Text>
+                <Text style={styles.statLabel} numberOfLines={1} adjustsFontSizeToFit>
+                  {label}
+                </Text>
+                <View style={styles.statTrack}>
+                  <View style={{ width: `${Math.min(1, stats[k] / maxStat) * 100}%`, height: '100%', backgroundColor: color }} />
+                </View>
+              </View>
+            );
+          })}
+        </View>
+  
+        <Card>
+          <View style={styles.rowBetween}>
+            <Text style={styles.cardTitle}>Achievements</Text>
+            <Text style={[styles.nextName, { color: '#FFC845' }]}>
+              {unlocked}/{badges.length}
+            </Text>
+          </View>
+          <View style={styles.badges}>
+            {(showAll ? badges : [...badges.filter((b) => b.done), ...badges.filter((b) => !b.done)].slice(0, 8)).map((b) => (
+              <View
+                key={b.key}
+                style={[styles.badge, b.done && styles.badgeOn]}
+                accessible
+                accessibilityLabel={`${b.title}: ${b.done ? 'unlocked' : 'locked'}`}
+              >
+                <Text style={[styles.badgeEmoji, !b.done && { opacity: 0.25 }]}>{b.emoji}</Text>
+                <Text style={[styles.badgeText, b.done && { color: colors.text }]} numberOfLines={2}>
+                  {b.title}
+                </Text>
+              </View>
+            ))}
+          </View>
+          <Pressable onPress={() => setShowAll((v) => !v)} accessibilityRole="button" style={styles.more}>
+            <Text style={styles.moreText}>{showAll ? 'Show less' : `Show all ${badges.length}`}</Text>
+          </Pressable>
+        </Card>
+  
+        <Text style={styles.section}>Evolution path</Text>
+        <View style={styles.path}>
+          {STAGES.map((st, i) => {
+            const unlocked = i <= stageIndex;
+            return (
+              <View key={st.name} style={[styles.pathItem, unlocked && { borderColor: st.color }]}>
+                <View style={{ opacity: unlocked ? 1 : 0.25 }}>
+                  <AlterAvatar stage={i} size={54} animated={false} />
+                </View>
+                <Text style={[styles.pathName, unlocked && { color: st.color }]}>{unlocked ? st.name : '???'}</Text>
+                <Text style={styles.pathLevel}>Lv {st.minLevel}</Text>
+              </View>
+            );
+          })}
+        </View>
+  
+        <PromptModal
+          visible={renaming}
+          title="Name your alter ego"
+          placeholder="e.g. Phoenix"
+          submitLabel="Save"
+          onSubmit={(name) => setAlterName(name.slice(0, 24))}
+          onClose={() => setRenaming(false)}
+        />
+      </ScrollView>
+      {cover ? (
+        <AlterCover
+          name={state.alterName}
+          stage={stage}
+          stageIndex={stageIndex}
+          level={lv.level}
+          mood={mood}
+          onOpen={() => setCover(false)}
+        />
+      ) : null}
+    </View>
   );
 }
 
