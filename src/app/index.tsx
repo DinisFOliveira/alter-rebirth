@@ -7,7 +7,7 @@ import { SafeAreaView, useSafeAreaInsets } from 'react-native-safe-area-context'
 import { stageIndexFor } from '../features/alter';
 import AlterCover from '../features/AlterCover';
 import EvolutionModal from '../features/EvolutionModal';
-import { dayKey } from '../features/dates';
+import { addDays, dayKey } from '../features/dates';
 import { useNow } from '../features/now';
 import NightMode from '../features/NightMode';
 import { TabContext } from '../features/nav';
@@ -72,9 +72,13 @@ export default function Home() {
   const [visited, setVisited] = useState<TabKey[]>(['alter']);
   // The review is a sheet, not a tab: openTab('review') opens it.
   const [reviewOpen, setReviewOpen] = useState(false);
-  const [reviewToast, setReviewToast] = useState(false);
+  // The day the reminder is about (today, or yesterday left unreviewed); null when there is none.
+  const [reviewToast, setReviewToast] = useState<string | null>(null);
+  // The day the sheet reviews; null is today.
+  const [reviewDay, setReviewDay] = useState<string | null>(null);
   const openTab = (k: TabKey | 'review') => {
     if (k === 'review') {
+      setReviewDay(null);
       setReviewOpen(true);
       return;
     }
@@ -120,12 +124,18 @@ export default function Home() {
   }, [remindKey]);
   if (!state) return <View style={{ flex: 1, backgroundColor: colors.bg }} />;
   const evolved = stage > seen;
-  // From two hours before the day ends, every opening of the app (once the alter slides away)
-  // brings a soft reminder if today isn't reviewed. Skipping it costs nothing.
-  const reviewDue = now.getHours() >= REVIEW_FROM_HOUR && !isReviewed(state.journal[today]);
+  // Every opening of the app (once the alter slides away) brings a soft reminder of a review left
+  // undone: today's from two hours before the day ends, and before that yesterday's, if it was
+  // skipped (only days the app was already in use). Skipping it costs nothing.
+  const yesterday = dayKey(addDays(now, -1));
+  const usedSince = state.program?.judgeFrom ?? today;
+  const reviewDue =
+    now.getHours() >= REVIEW_FROM_HOUR
+      ? isReviewed(state.journal[today]) ? null : today
+      : yesterday >= usedSince && !isReviewed(state.journal[yesterday]) ? yesterday : null;
   const openApp = () => {
     setCover(false);
-    if (reviewDue) setReviewToast(true);
+    if (reviewDue) setReviewToast(reviewDue);
   };
   return (
     <TabContext.Provider value={openTab}>
@@ -147,8 +157,17 @@ export default function Home() {
       <TabBar active={tab} onChange={openTab} />
       {cover ? <AlterCover onOpen={openApp} /> : null}
       <NightMode />
-      {reviewToast ? <ReviewToast onReview={() => setReviewOpen(true)} onClose={() => setReviewToast(false)} /> : null}
-      <ReviewSheet visible={reviewOpen} onClose={() => setReviewOpen(false)} />
+      {reviewToast ? (
+        <ReviewToast
+          yesterday={reviewToast !== today}
+          onReview={() => {
+            setReviewDay(reviewToast === today ? null : reviewToast);
+            setReviewOpen(true);
+          }}
+          onClose={() => setReviewToast(null)}
+        />
+      ) : null}
+      <ReviewSheet visible={reviewOpen} day={reviewDay} onClose={() => setReviewOpen(false)} />
       <EvolutionModal
         visible={evolved}
         stage={stage}

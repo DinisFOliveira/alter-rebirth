@@ -132,11 +132,14 @@ function Fact({ value, label, color = colors.text }) {
   );
 }
 
-export default function ReviewScreen() {
+export default function ReviewScreen({ day }) {
   const { state, saveJournal } = useStore();
   const now = useNow();
   const today = dayKey(now);
-  const saved = state.journal[today];
+  // The day being reviewed: today, or yesterday when it was left unreviewed.
+  const d = day || today;
+  const isPast = d !== today;
+  const saved = state.journal[d];
   const [draft, setDraft] = useState(() => ({ ...EMPTY, ...(saved?.reviewed ? saved : { mood: saved?.mood ?? 0 }) }));
   const [justSaved, setJustSaved] = useState(false);
   const [support, setSupport] = useState(false);
@@ -144,7 +147,7 @@ export default function ReviewScreen() {
   const hasExtras = !!(saved?.time?.length || saved?.wins?.length || saved?.improve || saved?.upset || saved?.focusHabit);
   const [more, setMore] = useState(hasExtras);
   // The sleep you logged this morning fills in the sleep question.
-  const loggedSleep = sleepBucket(sleepMinutes(state.sleep?.[today]));
+  const loggedSleep = sleepBucket(sleepMinutes(state.sleep?.[d]));
   const sleepValue = draft.sleep === undefined ? loggedSleep : draft.sleep;
 
   useEffect(() => {
@@ -153,39 +156,39 @@ export default function ReviewScreen() {
     return () => clearTimeout(t);
   }, [justSaved]);
 
-  const set = (key) => (v) => setDraft((d) => ({ ...d, [key]: v }));
+  const set = (key) => (v) => setDraft((prev) => ({ ...prev, [key]: v }));
   const done = isReviewed(saved);
 
   // What today looked like, worked out from the rest of the app.
-  const doneIds = state.completions[today] || [];
+  const doneIds = state.completions[d] || [];
   const habitsDone = state.habits.filter((h) => doneIds.includes(h.id));
   const xpToday = habitsDone.reduce((n, h) => n + (h.xp || 0), 0) + (done ? REVIEW_XP : 0);
-  const run = programStatus(state, today);
+  const run = programStatus(state, d);
   // Food, training and sleep, already summed up from the rest of the app.
-  const food = state.body.food[today];
-  const target = foodTargets(state, today);
-  const session = state.training.sessions[today];
+  const food = state.body.food[d];
+  const target = foodTargets(state, d);
+  const session = state.training.sessions[d];
   const sessionSets = session ? session.exercises.reduce((n, e) => n + e.sets.length, 0) : 0;
-  const prs = session ? prsOn(state.training, today) : [];
-  const slept = sleepMinutes(state.sleep?.[today]);
+  const prs = session ? prsOn(state.training, d) : [];
+  const slept = sleepMinutes(state.sleep?.[d]);
   const summary = [
-    food ? `🍽️ ${fmt(food.kcal || 0)} / ${fmt(target.kcal)} kcal · ${food.protein ?? 0} / ${target.protein} g protein` : '🍽️ Food not logged yet',
-    sessionSets ? `🏋️ ${templateFor(session.template)?.name || 'Workout'} · ${sessionSets} sets${prs.length ? ` · 🏆 ${prs.join(', ')}` : ''}` : '🏋️ No workout today',
-    slept != null ? `😴 ${fmtDuration(slept)} of sleep last night` : null,
+    food ? `🍽️ ${fmt(food.kcal || 0)} / ${fmt(target.kcal)} kcal · ${food.protein ?? 0} / ${target.protein} g protein` : isPast ? '🍽️ Food not logged' : '🍽️ Food not logged yet',
+    sessionSets ? `🏋️ ${templateFor(session.template)?.name || 'Workout'} · ${sessionSets} sets${prs.length ? ` · 🏆 ${prs.join(', ')}` : ''}` : isPast ? '🏋️ No workout' : '🏋️ No workout today',
+    slept != null ? `😴 ${fmtDuration(slept)} of sleep ${isPast ? 'the night before' : 'last night'}` : null,
   ].filter(Boolean);
-  const wins = weekWins(state, today);
+  const wins = weekWins(state, d);
   const time = dayProgress(now);
 
   const canSave = draft.mood > 0;
   const onSave = () => {
     if (!canSave) return;
-    saveJournal(today, { ...saved, ...draft, sleep: sleepValue ?? null, reviewed: true });
+    saveJournal(d, { ...saved, ...draft, sleep: sleepValue ?? null, reviewed: true });
     Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success).catch(() => {});
     setJustSaved(true);
   };
 
   const past = Object.entries(state.journal)
-    .filter(([k, e]) => k !== today && (isReviewed(e) || e.mood))
+    .filter(([k, e]) => k !== d && (isReviewed(e) || e.mood))
     .sort(([a], [b]) => (a < b ? 1 : -1))
     .slice(0, 7);
 
@@ -197,18 +200,24 @@ export default function ReviewScreen() {
       automaticallyAdjustKeyboardInsets
     >
       <Card>
-        <View style={styles.rowBetween}>
-          <Text style={styles.cardTitle}>Your day so far</Text>
-          <Text style={styles.timeLeft}>
-            {time.hoursLeft}h {time.minsLeft}m left
-          </Text>
-        </View>
-        <View style={{ marginTop: 10 }} accessible accessibilityLabel={`${Math.round(time.pct * 100)} percent of the day has passed`}>
-          <ProgressBar value={time.pct} color={colors.fire} height={8} />
-        </View>
+        {isPast ? (
+          <Text style={styles.cardTitle}>Yesterday</Text>
+        ) : (
+          <>
+            <View style={styles.rowBetween}>
+              <Text style={styles.cardTitle}>Your day so far</Text>
+              <Text style={styles.timeLeft}>
+                {time.hoursLeft}h {time.minsLeft}m left
+              </Text>
+            </View>
+            <View style={{ marginTop: 10 }} accessible accessibilityLabel={`${Math.round(time.pct * 100)} percent of the day has passed`}>
+              <ProgressBar value={time.pct} color={colors.fire} height={8} />
+            </View>
+          </>
+        )}
         <View style={styles.facts}>
           <Fact value={`${habitsDone.length}/${state.habits.length}`} label="habits done" color={colors.accent2} />
-          <Fact value={`+${xpToday}`} label="XP today" color="#FFC845" />
+          <Fact value={`+${xpToday}`} label={isPast ? 'XP that day' : 'XP today'} color="#FFC845" />
           <Fact
             value={run.todayDone ? '✅' : `${run.todayCoreDone}/${run.coreCount}`}
             label={`${run.phase.name} · day ${run.phaseDay}`}
@@ -230,7 +239,7 @@ export default function ReviewScreen() {
           </Pressable>
         ) : null}
         <Rating title="Your energy" emojis={ENERGY} labels={ENERGY_LABELS} value={draft.energy} onChange={set('energy')} />
-        <Chips title="Sleep last night" options={SLEEP} value={sleepValue} onChange={set('sleep')} color="#5CA8FF" />
+        <Chips title={isPast ? 'Sleep the night before' : 'Sleep last night'} options={SLEEP} value={sleepValue} onChange={set('sleep')} color="#5CA8FF" />
       </Card>
 
       {!more ? (
@@ -291,7 +300,7 @@ export default function ReviewScreen() {
         onPress={onSave}
       />
       <Text style={styles.saveHint}>
-        {canSave ? (done ? `+${REVIEW_XP} XP earned today` : 'Saving builds your Spirit') : 'Rate your mood to save'}
+        {canSave ? (done ? `+${REVIEW_XP} XP earned` : 'Saving builds your Spirit') : 'Rate your mood to save'}
       </Text>
 
       {wins.length ? (

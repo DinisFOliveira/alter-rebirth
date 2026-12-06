@@ -13,7 +13,8 @@ const SHOW_MS = 7000;
  * A soft banner that slides down from the top after the opening alter, when the day isn't reviewed.
  * Tap it to open the review; swipe it up, tap ✕ or wait and it leaves. Missing a review costs nothing.
  */
-export default function ReviewToast({ onReview, onClose }) {
+export default function ReviewToast({ yesterday = false, onReview, onClose }) {
+  const title = yesterday ? "You didn't review yesterday" : "Today isn't reviewed yet";
   const [slide] = useState(() => new Animated.Value(0));
   const [leaving, setLeaving] = useState(false);
 
@@ -50,11 +51,11 @@ export default function ReviewToast({ onReview, onClose }) {
           onPress={() => hide(onReview)}
           style={styles.main}
           accessibilityRole="button"
-          accessibilityLabel={`Today isn't reviewed yet. Open the review, plus ${REVIEW_XP} XP`}
+          accessibilityLabel={`${title}. Open the review, plus ${REVIEW_XP} XP`}
         >
           <Text style={styles.icon}>🌙</Text>
           <View style={{ flex: 1 }}>
-            <Text style={styles.title}>Today isn&apos;t reviewed yet</Text>
+            <Text style={styles.title}>{title}</Text>
             <Text style={styles.sub}>Tap to review · +{REVIEW_XP} XP</Text>
           </View>
         </Pressable>
