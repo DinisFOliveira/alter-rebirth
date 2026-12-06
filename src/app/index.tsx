@@ -1,7 +1,20 @@
 import { Ionicons } from '@expo/vector-icons';
 import { StatusBar } from 'expo-status-bar';
-import { useEffect, useState } from 'react';
-import { AppState, Platform, Pressable, StyleSheet, Text, View } from 'react-native';
+import { useEffect, useRef, useState } from 'react';
+import {
+  Animated,
+  AppState,
+  type NativeScrollEvent,
+  type NativeSyntheticEvent,
+  Platform,
+  Pressable,
+  ScrollView,
+  type ScrollViewInstance,
+  StyleSheet,
+  Text,
+  useWindowDimensions,
+  View,
+} from 'react-native';
 import { SafeAreaView, useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { stageIndexFor } from '../features/alter';
@@ -37,12 +50,33 @@ type TabKey = (typeof TABS)[number]['key'];
 /** Away from the app longer than this, and it opens on the alter again. */
 const COVER_AFTER_AWAY = 10 * 60 * 1000;
 
-function TabBar({ active, onChange }: { active: TabKey; onChange: (k: TabKey) => void }) {
+const MARK_WIDTH = 22;
+
+type TabBarProps = {
+  active: TabKey;
+  onChange: (k: TabKey) => void;
+  /** How far the pages are scrolled, so the marker follows a swipe as it happens. */
+  scrollX: Animated.Value;
+  pageWidth: number;
+};
+
+function TabBar({ active, onChange, scrollX, pageWidth }: TabBarProps) {
   const insets = useSafeAreaInsets();
+  // The bar is as wide as a page, so one page of scroll moves the marker by one tab.
+  const w = Math.max(pageWidth, 1);
+  const tabW = w / TABS.length;
+  const first = (tabW - MARK_WIDTH) / 2;
+  const markX = scrollX.interpolate({
+    inputRange: [0, w * (TABS.length - 1)],
+    outputRange: [first, first + tabW * (TABS.length - 1)],
+    extrapolate: 'clamp',
+  });
   return (
     <View style={[styles.tabBar, { paddingBottom: Math.max(insets.bottom, 10) }]} accessibilityRole="tablist">
       {/* Expo Go on iOS can leave a strip under the app; the bar's colour carries on below its edge to cover it. */}
       {Platform.OS === 'ios' ? <View pointerEvents="none" style={styles.tabBarBelow} /> : null}
+      {/* A short bar along the top edge marks the open tab, and slides with the pages. */}
+      <Animated.View pointerEvents="none" style={[styles.tabMark, { transform: [{ translateX: markX }] }]} />
       {TABS.map((t, i) => {
         const on = t.key === active;
         const icon = (on ? t.icon : `${t.icon}-outline`) as keyof typeof Ionicons.glyphMap;
@@ -55,8 +89,6 @@ function TabBar({ active, onChange }: { active: TabKey; onChange: (k: TabKey) =>
             aria-selected={on}
             style={styles.tab}
           >
-            {/* A short bar along the top edge marks the open tab. */}
-            <View style={[styles.tabMark, on && { backgroundColor: colors.accentText }]} />
             <Ionicons name={icon} size={24} color={on ? colors.accentText : colors.muted} />
             <Text style={[styles.tabLabel, on && { color: colors.accentText }]} maxFontSizeMultiplier={1.3}>
               {t.label}
@@ -74,6 +106,62 @@ export default function Home() {
   const [tab, setTab] = useState<TabKey>('alter');
   // Tabs stay loaded once visited, so drafts and scroll positions survive switching.
   const [visited, setVisited] = useState<TabKey[]>(['alter']);
+  const index = TABS.findIndex((t) => t.key === tab);
+
+  // The tabs are pages side by side: swipe left or right to move between them, or tap the tab bar.
+  const { width: winW, height: winH } = useWindowDimensions();
+  // The pager's own size, measured once it is laid out; the window size until then.
+  const [pageSize, setPageSize] = useState({ w: winW, h: winH });
+  const pager = useRef<ScrollViewInstance>(null);
+  const pageW = useRef(winW);
+  // The page the pager shows or is heading to. A swipe sets it first, so the tab change it
+  // causes doesn't scroll the pages again.
+  const shown = useRef(index);
+  // While the pages scroll to a tab that was tapped, the page in between doesn't count.
+  const scrollingTo = useRef<number | null>(null);
+  const [startOffset] = useState(() => ({ x: index * winW, y: 0 }));
+  const [scrollX] = useState(() => new Animated.Value(index * winW));
+  const onPagerScroll = (e: NativeSyntheticEvent<NativeScrollEvent>) => {
+    const x = e.nativeEvent.contentOffset.x;
+    scrollX.setValue(x);
+    const w = pageW.current;
+    if (scrollingTo.current !== null) {
+      if (Math.abs(x - scrollingTo.current * w) < 1) scrollingTo.current = null;
+      return;
+    }
+    // The tab changes once a swipe is past the middle of the page.
+    const i = Math.min(TABS.length - 1, Math.max(0, Math.round(x / w)));
+    if (i === shown.current) return;
+    shown.current = i;
+    const k = TABS[i].key;
+    setTab(k);
+    setVisited((v) => (v.includes(k) ? v : [...v, k]));
+  };
+  // A tab chosen any other way (the tab bar, a link, coming back to the app): the pages follow.
+  // Next door they slide over; further away they jump, like a tab bar.
+  useEffect(() => {
+    if (index === shown.current) return;
+    const from = shown.current;
+    shown.current = index;
+    scrollingTo.current = index;
+    pager.current?.scrollTo({ x: index * pageW.current, y: 0, animated: Math.abs(from - index) === 1 });
+    // In case the scroll never reports reaching the page.
+    const id = setTimeout(() => {
+      if (scrollingTo.current === index) scrollingTo.current = null;
+    }, 800);
+    return () => clearTimeout(id);
+  }, [index]);
+  // Pages are as wide as the pager; when that changes (or on the first layout), line the open one up again.
+  useEffect(() => {
+    pageW.current = pageSize.w;
+    pager.current?.scrollTo({ x: shown.current * pageSize.w, y: 0, animated: false });
+  }, [pageSize.w]);
+  // The pages next to the open one load a moment later, so a swipe always lands on a ready page.
+  useEffect(() => {
+    const near = [TABS[index - 1]?.key, TABS[index + 1]?.key].filter((k): k is TabKey => !!k);
+    const id = setTimeout(() => setVisited((v) => (near.every((k) => v.includes(k)) ? v : [...v, ...near.filter((k) => !v.includes(k))])), 300);
+    return () => clearTimeout(id);
+  }, [index]);
   // The review is a sheet, not a tab: openTab('review') opens it.
   const [reviewOpen, setReviewOpen] = useState(false);
   // The day the reminder is about (today, or yesterday left unreviewed); null when there is none.
@@ -90,6 +178,15 @@ export default function Home() {
     setVisited((v) => (v.includes(k) ? v : [...v, k]));
   };
   const [cover, setCover] = useState(true);
+  // Expo Go on iOS can lay the app out short while it opens and only takes the full screen once
+  // something is removed from the view tree (closing the cover did it). A tiny invisible view, dropped
+  // a moment after launch, does the same without waiting for a tap.
+  const [settling, setSettling] = useState(Platform.OS === 'ios');
+  useEffect(() => {
+    if (!settling) return;
+    const id = setTimeout(() => setSettling(false), 800);
+    return () => clearTimeout(id);
+  }, [settling]);
   // Coming back after a while counts as opening the app again; a quick look at another app doesn't.
   useEffect(() => {
     let awaySince = 0;
@@ -147,20 +244,43 @@ export default function Home() {
     <TabContext.Provider value={openTab}>
     <SafeAreaView style={{ flex: 1, backgroundColor: colors.bg }} edges={['top']}>
       <StatusBar style="light" />
-      {TABS.filter((t) => visited.includes(t.key)).map(({ key, Screen }) => {
-        const on = key === tab;
-        return (
-          <View
-            key={key}
-            style={on ? styles.page : styles.hidden}
-            accessibilityElementsHidden={!on}
-            importantForAccessibility={on ? 'auto' : 'no-hide-descendants'}
-          >
-            <Screen />
-          </View>
-        );
-      })}
-      <TabBar active={tab} onChange={openTab} />
+      <ScrollView
+        ref={pager}
+        horizontal
+        pagingEnabled
+        bounces={false}
+        showsHorizontalScrollIndicator={false}
+        scrollsToTop={false}
+        keyboardShouldPersistTaps="handled"
+        contentOffset={startOffset}
+        scrollEventThrottle={16}
+        onScroll={onPagerScroll}
+        // Grabbing the pages mid-slide hands them back to the finger.
+        onScrollBeginDrag={() => {
+          scrollingTo.current = null;
+        }}
+        onLayout={(e) => {
+          const { width: w, height: h } = e.nativeEvent.layout;
+          if (w !== pageSize.w || h !== pageSize.h) setPageSize({ w, h });
+        }}
+        style={styles.pager}
+      >
+        {TABS.map(({ key, Screen }) => {
+          const on = key === tab;
+          return (
+            <View
+              key={key}
+              style={{ width: pageSize.w, height: pageSize.h }}
+              accessibilityElementsHidden={!on}
+              importantForAccessibility={on ? 'auto' : 'no-hide-descendants'}
+            >
+              {visited.includes(key) ? <Screen /> : null}
+            </View>
+          );
+        })}
+      </ScrollView>
+      <TabBar active={tab} onChange={openTab} scrollX={scrollX} pageWidth={pageSize.w} />
+      {settling ? <View pointerEvents="none" style={styles.settle} /> : null}
       {cover ? <AlterCover onOpen={openApp} /> : null}
       <NightMode />
       {reviewToast ? (
@@ -198,9 +318,18 @@ const styles = StyleSheet.create({
     paddingTop: 10,
   },
   tabBarBelow: { position: 'absolute', left: 0, right: 0, top: '100%', height: 300, backgroundColor: colors.card },
-  page: { flex: 1 },
-  hidden: { display: 'none' },
+  settle: { position: 'absolute', width: 1, height: 1, opacity: 0 },
+  pager: { flex: 1 },
   tab: { flex: 1, alignItems: 'center', minHeight: 44 },
-  tabMark: { width: 22, height: 3, borderBottomLeftRadius: 3, borderBottomRightRadius: 3, marginTop: -10, marginBottom: 7 },
+  tabMark: {
+    position: 'absolute',
+    top: 0,
+    left: 0,
+    width: MARK_WIDTH,
+    height: 3,
+    borderBottomLeftRadius: 3,
+    borderBottomRightRadius: 3,
+    backgroundColor: colors.accentText,
+  },
   tabLabel: { color: colors.muted, fontSize: 11, fontWeight: '600', marginTop: 3 },
 });

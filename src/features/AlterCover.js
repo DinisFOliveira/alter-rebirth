@@ -79,6 +79,8 @@ export default function AlterCover({ onOpen }) {
 
   return (
     <Animated.View style={[styles.cover, { opacity: fade, transform: [{ translateY: lift }] }]} {...pan.panHandlers}>
+      {/* If iOS lays the app out short, the cover still reaches the bottom of the screen. */}
+      {Platform.OS === 'ios' ? <Animated.View pointerEvents="none" style={styles.below} /> : null}
       <Pressable
         onPress={open}
         style={[styles.fill, { paddingBottom: Math.max(insets.bottom, 16) + 8 }]}
@@ -110,6 +112,7 @@ export default function AlterCover({ onOpen }) {
 
 const styles = StyleSheet.create({
   cover: { ...StyleSheet.absoluteFillObject, backgroundColor: colors.bg, zIndex: 50 },
+  below: { position: 'absolute', left: 0, right: 0, top: '100%', height: 300, backgroundColor: colors.bg },
   fill: { flex: 1, alignItems: 'center', justifyContent: 'space-between', paddingTop: 36, paddingHorizontal: 20 },
   top: { alignItems: 'center', alignSelf: 'stretch' },
   name: { color: colors.text, fontSize: 42, ...pixelBold },
