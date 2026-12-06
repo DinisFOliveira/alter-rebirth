@@ -64,14 +64,15 @@ export default function AlterScreen() {
         <Card>
           <View style={styles.rowBetween}>
             <Text style={styles.cardTitle}>Next evolution</Text>
-            {next ? <Text style={[styles.nextName, { color: next.color }]}>{next.name}</Text> : null}
+            {/* The next alter stays a secret until it is reached. */}
+            {next ? <Text style={[styles.nextName, { color: colors.muted }]}>???</Text> : null}
           </View>
           {next ? (
             <>
               <View style={{ marginVertical: 10 }}>
                 <ProgressBar
                   value={lv.into / lv.need}
-                  color={next.color}
+                  color={stage.color}
                 />
               </View>
               <Text style={styles.muted}>
@@ -151,9 +152,8 @@ export default function AlterScreen() {
                   const unlocked = i <= stageIndex;
                   return (
                     <View key={st.name} style={[styles.pathItem, unlocked && { borderColor: st.color }]}>
-                      <View style={{ opacity: unlocked ? 1 : 0.25 }}>
-                        <AlterAvatar stage={i} size={48} animated={false} />
-                      </View>
+                      <AlterAvatar stage={i} size={48} animated={false} locked={!unlocked} />
+                      {unlocked ? null : <Ionicons name="lock-closed" size={11} color={colors.muted} style={styles.pathLock} />}
                       <Text style={[styles.pathName, unlocked && { color: st.color }]}>{unlocked ? st.name : '???'}</Text>
                       <Text style={styles.pathLevel}>Lv {st.minLevel}</Text>
                     </View>
@@ -233,6 +233,7 @@ const styles = StyleSheet.create({
     borderWidth: 1,
     borderColor: colors.border,
   },
+  pathLock: { position: 'absolute', top: 6, right: 6 },
   pathName: { color: colors.muted, fontSize: 10, fontWeight: '700', marginTop: 2 },
   pathLevel: { color: colors.muted, fontSize: 10, marginTop: 1 },
 });
