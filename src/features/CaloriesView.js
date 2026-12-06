@@ -382,9 +382,11 @@ export function CaloriesMini() {
   };
   return (
     <Pressable onPress={open} accessibilityRole="button" accessibilityHint="Opens your food diary in Train" style={({ pressed }) => [styles.mini, { borderColor: t.color }, pressed && { opacity: 0.8 }]}>
+      <View style={[styles.miniIcon, { backgroundColor: `${t.color}1F` }]}>
+        <Ionicons name="restaurant" size={17} color={t.color} />
+      </View>
       <View style={{ flex: 1 }}>
         <Text style={styles.miniTitle}>
-          🍽️{' '}
           {!goal
             ? 'Set up your calorie goal'
             : r.food.kcal
@@ -449,7 +451,8 @@ const styles = StyleSheet.create({
   goalLine: { color: colors.text, fontSize: 15, fontWeight: '700', marginTop: 6 },
   change: { minHeight: MIN_TAP, justifyContent: 'center' },
   changeGoal: { minHeight: MIN_TAP, alignItems: 'center', justifyContent: 'center', marginTop: -4, marginBottom: 10 },
-  mini: { flexDirection: 'row', alignItems: 'center', gap: 10, backgroundColor: colors.card, borderRadius: 18, borderWidth: 1, padding: 16, marginBottom: 14 },
+  mini: { flexDirection: 'row', alignItems: 'center', gap: 12, backgroundColor: colors.card, borderRadius: 16, borderWidth: 1, padding: 14, marginBottom: 14 },
+  miniIcon: { width: 34, height: 34, borderRadius: 10, alignItems: 'center', justifyContent: 'center' },
   miniTitle: { color: colors.text, fontSize: 16, fontWeight: '800' },
   miniSub: { color: colors.muted, fontSize: 13, marginTop: 3 },
 });

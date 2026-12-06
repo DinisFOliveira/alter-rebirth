@@ -70,10 +70,7 @@ export default function AlterScreen() {
           {next ? (
             <>
               <View style={{ marginVertical: 10 }}>
-                <ProgressBar
-                  value={lv.into / lv.need}
-                  color={stage.color}
-                />
+                <ProgressBar value={lv.into / lv.need} color={colors.accentText} segments={10} />
               </View>
               <Text style={styles.muted}>
                 Level {next.minLevel} · {lv.need - lv.into} XP to go
@@ -182,8 +179,9 @@ const styles = StyleSheet.create({
   bubbleMood: { color: colors.text, fontSize: 14, fontWeight: '700', lineHeight: 20 },
   bubbleLine: { color: colors.muted, fontSize: 14, lineHeight: 20, marginTop: 4 },
   badges: { flexDirection: 'row', flexWrap: 'wrap', gap: 8, marginTop: 12 },
-  badge: { width: '23%', flexGrow: 1, alignItems: 'center', backgroundColor: colors.cardAlt, borderRadius: 12, paddingVertical: 10, paddingHorizontal: 4 },
-  badgeOn: { backgroundColor: '#2A2410' },
+  badge: { width: '23%', flexGrow: 1, alignItems: 'center', backgroundColor: colors.cardAlt, borderRadius: 12, paddingVertical: 10, paddingHorizontal: 2, borderWidth: 1, borderColor: colors.border },
+  // Unlocked badges get a gold outline.
+  badgeOn: { backgroundColor: '#2A2410', borderColor: '#6B5520' },
   badgeEmoji: { fontSize: 24 },
   badgeText: { color: colors.muted, fontSize: 11, textAlign: 'center', marginTop: 4, lineHeight: 14 },
   more: { minHeight: 44, justifyContent: 'center', alignItems: 'center', marginTop: 4 },

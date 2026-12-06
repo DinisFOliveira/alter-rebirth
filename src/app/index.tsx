@@ -53,6 +53,8 @@ function TabBar({ active, onChange }: { active: TabKey; onChange: (k: TabKey) =>
             aria-selected={on}
             style={styles.tab}
           >
+            {/* A short bar along the top edge marks the open tab. */}
+            <View style={[styles.tabMark, on && { backgroundColor: colors.accentText }]} />
             <Ionicons name={icon} size={24} color={on ? colors.accentText : colors.muted} />
             <Text style={[styles.tabLabel, on && { color: colors.accentText }]} maxFontSizeMultiplier={1.3}>
               {t.label}
@@ -192,6 +194,7 @@ const styles = StyleSheet.create({
   },
   page: { flex: 1 },
   hidden: { display: 'none' },
-  tab: { flex: 1, alignItems: 'center', gap: 3, minHeight: 44 },
-  tabLabel: { color: colors.muted, fontSize: 11, fontWeight: '600' },
+  tab: { flex: 1, alignItems: 'center', minHeight: 44 },
+  tabMark: { width: 22, height: 3, borderBottomLeftRadius: 3, borderBottomRightRadius: 3, marginTop: -10, marginBottom: 7 },
+  tabLabel: { color: colors.muted, fontSize: 11, fontWeight: '600', marginTop: 3 },
 });

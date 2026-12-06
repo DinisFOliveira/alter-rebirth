@@ -1,6 +1,7 @@
 import React, { useState } from 'react';
 import { Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
-import { Card, IconButton, ProgressBar, Title } from '../components';
+import { Ionicons } from '@expo/vector-icons';
+import { Card, IconButton, LinkList, ProgressBar, Title } from '../components';
 import { FoodWeek, PerfectCalendar, WeightChart } from '../ProgressCharts';
 import { progression } from '../progression';
 import QuitSection from '../QuitSection';
@@ -41,7 +42,6 @@ export default function StatsScreen() {
   return (
     <ScrollView contentContainerStyle={{ padding: 20, paddingBottom: 40 }}>
       <Title
-        sub="Your growth, in numbers"
         right={<IconButton icon="settings-outline" label="Settings" size={26} color={colors.accentText} onPress={() => setSettings(true)} />}
       >
         Progress
@@ -49,7 +49,8 @@ export default function StatsScreen() {
 
       {isStale(state.lastBackupAt) ? (
         <Pressable onPress={() => setSettings(true)} accessibilityRole="button" style={styles.backup}>
-          <Text style={styles.backupText}>💾 {state.lastBackupAt ? 'No backup in over 2 weeks.' : 'No backup yet.'} Save one in Settings</Text>
+          <Ionicons name="cloud-upload-outline" size={18} color={colors.fire} />
+          <Text style={styles.backupText}>{state.lastBackupAt ? 'No backup in over 2 weeks.' : 'No backup yet.'} Save one in Settings</Text>
         </Pressable>
       ) : null}
 
@@ -58,7 +59,7 @@ export default function StatsScreen() {
           Level {prog.level} · {prog.rank}
         </Text>
         <View style={{ marginVertical: 10 }}>
-          <ProgressBar value={prog.max ? 1 : prog.into / prog.need} />
+          <ProgressBar value={prog.max ? 1 : prog.into / prog.need} color={colors.accentText} segments={10} />
         </View>
         <Text style={styles.muted}>
           {prog.xp} total XP · {prog.max ? 'max level' : `${prog.need - prog.into} XP to next level`}
@@ -142,9 +143,19 @@ export default function StatsScreen() {
 
       <QuitSection />
 
-      <Pressable onPress={() => setSettings(true)} accessibilityRole="button" style={styles.settingsLink}>
-        <Text style={styles.settingsText}>⚙️ Settings: vacation, gym, haircut, reminders, backup</Text>
-      </Pressable>
+      <LinkList
+        style={{ marginTop: 10 }}
+        items={[
+          {
+            key: 'settings',
+            icon: 'settings-outline',
+            color: colors.muted,
+            label: 'Settings',
+            sub: 'Vacation, gym, haircut, reminders, backup',
+            onPress: () => setSettings(true),
+          },
+        ]}
+      />
       <SettingsSheet visible={settings} onClose={() => setSettings(false)} />
     </ScrollView>
   );
@@ -161,10 +172,8 @@ const styles = StyleSheet.create({
   goalTitle: { color: colors.text, fontSize: 15, fontWeight: '600', flexShrink: 1 },
   goalValue: { color: colors.text, fontSize: 15, fontWeight: '800', fontVariant: ['tabular-nums'] },
   goalBest: { color: colors.muted, fontSize: 12 },
-  backup: { minHeight: MIN_TAP, justifyContent: 'center', backgroundColor: '#2A2010', borderRadius: 14, paddingHorizontal: 14, marginBottom: 14, borderWidth: 1, borderColor: colors.fire },
-  backupText: { color: colors.text, fontSize: 14, fontWeight: '600' },
-  settingsLink: { minHeight: MIN_TAP, justifyContent: 'center', alignItems: 'center', marginTop: 10 },
-  settingsText: { color: colors.muted, fontSize: 14, fontWeight: '600' },
+  backup: { flexDirection: 'row', alignItems: 'center', gap: 10, minHeight: MIN_TAP, backgroundColor: '#2A2010', borderRadius: 14, paddingHorizontal: 14, paddingVertical: 10, marginBottom: 14, borderWidth: 1, borderColor: colors.fire },
+  backupText: { color: colors.text, fontSize: 14, fontWeight: '600', flex: 1 },
   statRow: { flexDirection: 'row', gap: 10, marginBottom: 14 },
   stat: {
     flex: 1,
@@ -173,6 +182,7 @@ const styles = StyleSheet.create({
     padding: 14,
     borderWidth: 1,
     borderColor: colors.border,
+    borderTopColor: colors.borderHi,
     alignItems: 'center',
   },
   statValue: { fontSize: 22, fontWeight: '800', ...pixelBold },

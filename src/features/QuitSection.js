@@ -144,10 +144,9 @@ export default function QuitSection() {
 
   return (
     <View style={{ marginTop: 10 }}>
-      <Text style={styles.section} accessibilityRole="header">
+      <Text style={[styles.section, { marginBottom: 12 }]} accessibilityRole="header">
         Quit
       </Text>
-      <Text style={[styles.meta, { marginBottom: 12 }]}>Break bad habits, one day at a time.</Text>
 
       {state.quits.length === 0 ? (
         <Card>

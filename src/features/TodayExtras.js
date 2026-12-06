@@ -1,9 +1,10 @@
 import React, { useContext } from 'react';
 import { Pressable, StyleSheet, Text, View } from 'react-native';
-import { Button, Card } from './components';
+import { Ionicons } from '@expo/vector-icons';
+import { Button, Card, LinkList } from './components';
 import { weekSummary } from './insights';
 import { TabContext } from './nav';
-import { isReviewed } from './review';
+import { REVIEW_XP, isReviewed } from './review';
 import { FOCUS_MIN, haircutStatus, shortClean, socialThisWeek } from './life';
 import { fmt } from './planUi';
 import { COMEBACK_XP, SOCIAL_XP } from './progression';
@@ -60,21 +61,25 @@ export function WeekSummaryCard({ today, now }) {
   if (now.getDay() !== 0 || state.prefs?.weekSeen === monday) return null;
   const w = weekSummary(state, today);
   const rows = [
-    ['🔥', 'Perfect days', `${w.perfect}/${w.days}`],
-    ['🏋️', 'Workouts', `${w.workouts}/4`],
-    ['🥩', 'Protein hit', `${w.protein}/${w.days} days`],
-    ['🍽️', 'Calories', w.avgKcal ? `${fmt(w.avgKcal)} avg · target ${fmt(w.avgTarget)}` : 'not logged'],
-    ['⚖️', 'Weight', w.weightChange != null ? `${w.weightChange > 0 ? '+' : ''}${w.weightChange.toFixed(2)} kg vs last week` : 'need weigh-ins'],
-    ['🌙', 'Reviews', `${w.reviews}/${w.days}`],
+    ['flame', 'Perfect days', `${w.perfect}/${w.days}`],
+    ['barbell', 'Workouts', `${w.workouts}/4`],
+    ['nutrition', 'Protein hit', `${w.protein}/${w.days} days`],
+    ['restaurant', 'Calories', w.avgKcal ? `${fmt(w.avgKcal)} avg · target ${fmt(w.avgTarget)}` : 'not logged'],
+    ['scale', 'Weight', w.weightChange != null ? `${w.weightChange > 0 ? '+' : ''}${w.weightChange.toFixed(2)} kg vs last week` : 'need weigh-ins'],
+    ['moon', 'Reviews', `${w.reviews}/${w.days}`],
   ];
   return (
-    <Card style={{ borderColor: colors.accentText }}>
-      <Text style={styles.cardTitle}>📊 Your week</Text>
+    <Card style={{ borderColor: colors.accentText, backgroundColor: colors.accentSoft }}>
+      <View style={styles.titleRow}>
+        <Ionicons name="stats-chart" size={16} color={colors.accentText} />
+        <Text style={styles.kicker}>YOUR WEEK</Text>
+      </View>
       {rows.map(([icon, label, value]) => (
         <View key={label} style={styles.row} accessible accessibilityLabel={`${label}: ${value}`}>
-          <Text style={styles.rowLabel}>
-            {icon} {label}
-          </Text>
+          <View style={styles.rowStart}>
+            <Ionicons name={icon} size={15} color={colors.muted} />
+            <Text style={styles.rowLabel}>{label}</Text>
+          </View>
           <Text style={styles.rowValue}>{value}</Text>
         </View>
       ))}
@@ -124,7 +129,7 @@ export function SocialCard({ today }) {
       <Text style={styles.socialText}>🗣️ {s.challenge.text}</Text>
       <View style={{ flexDirection: 'row', gap: 10, marginTop: 12 }}>
         <Button label="✓ Did it" onPress={() => logSocial(today, s.challenge.key, true)} style={{ flex: 1 }} />
-        <Button label="Tried, it went badly" outline color={colors.accentText} onPress={() => logSocial(today, s.challenge.key, false)} style={{ flex: 1 }} />
+        <Button label="Tried, went badly" outline color={colors.accentText} onPress={() => logSocial(today, s.challenge.key, false)} style={{ flex: 1 }} />
       </View>
     </Card>
   );
@@ -145,32 +150,45 @@ export function HaircutNote({ today }) {
   );
 }
 
-/** A running focus timer shows here; otherwise a quiet link to start one. */
-/** Opens the day's review (a sheet since it left the tab bar). */
-export function ReviewLink({ today }) {
+/**
+ * The day's tools in one list: the review (a sheet since it left the tab bar), the focus timer (or the
+ * one running), the minimum day when it can be taken, and someone to talk to.
+ */
+export function DayLinks({ today, now, onFocus, onMinimum, onSupport }) {
   const { state } = useStore();
   const openTab = useContext(TabContext);
-  const done = isReviewed(state.journal[today]);
-  return (
-    <Pressable onPress={() => openTab?.('review')} accessibilityRole="button" style={styles.focusLink}>
-      <Text style={[styles.focusText, done && { color: colors.accent2 }]}>{done ? '🌙 Day reviewed ✓' : '🌙 Review your day'}</Text>
-    </Pressable>
-  );
-}
-
-export function FocusLink({ now, onOpen }) {
-  const { state } = useStore();
+  const reviewed = isReviewed(state.journal[today]);
   const t = state.timer;
   const blocks = state.focus?.[dayKey(now)] || 0;
   const left = t ? Math.max(0, Math.ceil((t.endsAt - now.getTime()) / 60000)) : 0;
   return (
-    <Pressable onPress={onOpen} accessibilityRole="button" style={styles.focusLink}>
-      <Text style={[styles.focusText, t && { color: colors.accentText }]}>
-        {t
-          ? `⏱️ ${t.mode === 'focus' ? 'Focus' : 'Break'}: about ${left} min left`
-          : `⏱️ Focus timer (${FOCUS_MIN} min)${blocks ? ` · ${blocks} today` : ''}`}
-      </Text>
-    </Pressable>
+    <LinkList
+      style={{ marginTop: 4 }}
+      items={[
+        {
+          key: 'review',
+          icon: reviewed ? 'checkmark-circle' : 'moon',
+          color: reviewed ? colors.accent2 : colors.accentText,
+          label: reviewed ? 'Day reviewed' : 'Review your day',
+          labelColor: reviewed ? colors.accent2 : undefined,
+          value: reviewed ? null : `+${REVIEW_XP} XP`,
+          onPress: () => openTab?.('review'),
+        },
+        {
+          key: 'focus',
+          icon: 'timer',
+          color: colors.fire,
+          label: t ? `${t.mode === 'focus' ? 'Focus' : 'Break'}: about ${left} min left` : 'Focus timer',
+          labelColor: t ? colors.fire : undefined,
+          value: t ? null : `${FOCUS_MIN} min${blocks ? ` · ${blocks} today` : ''}`,
+          onPress: onFocus,
+        },
+        onMinimum
+          ? { key: 'minimum', icon: 'rainy', color: colors.blue, label: 'Rough day?', sub: 'Switch to the minimum', onPress: onMinimum }
+          : null,
+        { key: 'support', icon: 'heart', color: colors.danger, label: 'Need to talk to someone?', onPress: onSupport },
+      ]}
+    />
   );
 }
 
@@ -181,8 +199,9 @@ const styles = StyleSheet.create({
   missCard: { backgroundColor: '#1F1A2E', borderRadius: 14, padding: 14, marginBottom: 14, borderWidth: 1, borderColor: colors.accentText },
   missTitle: { color: colors.text, fontSize: 15, fontWeight: '800' },
   missText: { color: colors.text, fontSize: 13, lineHeight: 19, marginTop: 4 },
-  cardTitle: { color: colors.text, fontSize: 17, fontWeight: '700', marginBottom: 6 },
-  row: { flexDirection: 'row', justifyContent: 'space-between', paddingVertical: 5, gap: 10 },
+  titleRow: { flexDirection: 'row', alignItems: 'center', gap: 8, marginBottom: 8 },
+  row: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', paddingVertical: 5, gap: 10 },
+  rowStart: { flexDirection: 'row', alignItems: 'center', gap: 8 },
   rowLabel: { color: colors.muted, fontSize: 14 },
   rowValue: { color: colors.text, fontSize: 14, fontWeight: '700', flexShrink: 1, textAlign: 'right' },
   vacation: { flexDirection: 'row', alignItems: 'center', gap: 10, backgroundColor: '#10282A', borderRadius: 14, padding: 14, marginBottom: 14, borderWidth: 1, borderColor: '#1F6B66' },
@@ -195,6 +214,4 @@ const styles = StyleSheet.create({
   small: { color: colors.muted, fontSize: 12, lineHeight: 17, marginTop: 6 },
   socialDone: { flexDirection: 'row', alignItems: 'center', gap: 10, backgroundColor: colors.card, borderRadius: 14, paddingLeft: 14, paddingRight: 10, marginBottom: 10, borderWidth: 1, borderColor: colors.border },
   socialDoneText: { color: colors.text, fontSize: 13, lineHeight: 19, flex: 1, paddingVertical: 10 },
-  focusLink: { minHeight: MIN_TAP, justifyContent: 'center', alignItems: 'center', marginTop: 4 },
-  focusText: { color: colors.muted, fontSize: 14, fontWeight: '600' },
 });

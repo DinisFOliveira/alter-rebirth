@@ -1,6 +1,7 @@
 import React, { useState } from 'react';
 import { Alert, Platform, Pressable, ScrollView, StyleSheet, Text, TextInput, View } from 'react-native';
 import * as Haptics from 'expo-haptics';
+import { Ionicons } from '@expo/vector-icons';
 import { Button, Card, IconButton, KEYBOARD_DONE, KeyboardDoneBar, ProgressBar, PromptModal, Title } from '../components';
 import { addDays, dayKey, parseDay } from '../dates';
 import { costPerWorkout } from '../life';
@@ -50,7 +51,7 @@ export default function MoneyScreen() {
   return (
     <View style={{ flex: 1 }}>
       <ScrollView contentContainerStyle={{ padding: 20, paddingBottom: 40 }} keyboardShouldPersistTaps="handled" keyboardDismissMode="on-drag">
-        <Title sub="Where your money goes. No XP, just clarity.">Money</Title>
+        <Title>Money</Title>
 
         {review ? <LastMonth review={review} /> : null}
         <MonthCard m={m} onEdit={setEditing} />
@@ -63,7 +64,10 @@ export default function MoneyScreen() {
         <Kept nowMs={now.getTime()} today={today} />
 
         <View style={styles.tip}>
-          <Text style={styles.tipKicker}>💡 MONEY TIP OF THE WEEK</Text>
+          <View style={styles.tipHead}>
+            <Ionicons name="bulb" size={14} color={colors.gold} />
+            <Text style={styles.tipKicker}>MONEY TIP OF THE WEEK</Text>
+          </View>
           <Text style={styles.tipText}>{moneyTip(today)}</Text>
         </View>
       </ScrollView>
@@ -647,7 +651,8 @@ const styles = StyleSheet.create({
   goalName: { color: colors.text, fontSize: 15, fontWeight: '600', flex: 1 },
   form: { marginTop: 6 },
   formBtns: { flexDirection: 'row', gap: 10, marginTop: 12 },
-  tip: { backgroundColor: colors.card, borderRadius: 14, padding: 14, borderWidth: 1, borderColor: colors.border, marginTop: 2 },
-  tipKicker: { color: colors.fire, fontSize: 11, fontWeight: '800', letterSpacing: 1.1, ...pixel },
+  tip: { backgroundColor: colors.card, borderRadius: 16, padding: 14, borderWidth: 1, borderColor: colors.border, borderTopColor: colors.borderHi, marginTop: 2 },
+  tipHead: { flexDirection: 'row', alignItems: 'center', gap: 6 },
+  tipKicker: { color: colors.gold, fontSize: 11, fontWeight: '800', letterSpacing: 1.1, ...pixel },
   tipText: { color: colors.text, fontSize: 14, lineHeight: 20, marginTop: 6 },
 });

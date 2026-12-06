@@ -1,15 +1,17 @@
-import React, { useEffect, useState } from 'react';
+import React, { useContext, useEffect, useState } from 'react';
 import { Alert, LayoutAnimation, Platform, Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
 import * as Haptics from 'expo-haptics';
 import { Ionicons } from '@expo/vector-icons';
 import SuggestedHabits from '../SuggestedHabits';
 import { Button, Card, IconButton, KeyboardDoneBar, ProgressBar, PromptModal, Title, showActions } from '../components';
-import { colors, MIN_TAP, pixel, pixelBold } from '../theme';
+import { colors, MIN_TAP, pixel, pixelBold, radius } from '../theme';
 import { RULES, progression } from '../progression';
 import { addDays, dayKey, habitParts, habitStreak, habitWeekStreak, isWeekly, useStore, weeklyDoneDay } from '../store';
 import FocusSheet from '../FocusSheet';
-import { AlterNote, FocusLink, HaircutNote, NeverMissTwice, ReviewLink, SocialCard, VacationBanner, WeekSummaryCard } from '../TodayExtras';
-import { STATS, STAT_KEYS } from '../alter';
+import { AlterNote, DayLinks, HaircutNote, NeverMissTwice, SocialCard, VacationBanner, WeekSummaryCard } from '../TodayExtras';
+import AlterAvatar from '../AlterAvatar';
+import { STAGES, STATS, STAT_KEYS, stageIndexFor } from '../alter';
+import { TabContext } from '../nav';
 import { CaloriesMini } from '../CaloriesView';
 import { programStatus } from '../program';
 import { useNow } from '../now';
@@ -61,6 +63,7 @@ export default function TodayScreen() {
   const [adding, setAdding] = useState(false);
   const [pickingCore, setPickingCore] = useState(false);
   const [editing, setEditing] = useState(null);
+  const openTab = useContext(TabContext);
   const editInitial = editing
     ? { text: editing.name, emoji: editing.emoji, choice: editing.stat || 'discipline' }
     : undefined;
@@ -74,6 +77,8 @@ export default function TodayScreen() {
   const total = state.habits.length;
   const prog = progression(state, today);
   const lv = prog;
+  const stageIndex = stageIndexFor(lv.level);
+  const stage = STAGES[stageIndex];
   const run = programStatus(state, today);
   const coreSet = new Set(run.coreIds);
   // The habit picked in last night's Review as today's focus.
@@ -180,7 +185,7 @@ export default function TodayScreen() {
     const streak = weekly ? habitWeekStreak(state, h.id, now) : habitStreak(state, h.id, now);
     const unit = weekly ? 'week' : 'day';
     const core = coreSet.has(h.id);
-    const statLabel = STATS[h.stat || 'discipline'].label;
+    const { label: statLabel, color: statColor } = STATS[h.stat || 'discipline'];
     const parts = habitParts(h);
     const a11yLabel = [
       h.name,
@@ -215,10 +220,14 @@ export default function TodayScreen() {
               <Text style={[styles.habitName, done && styles.habitNameDone]}>{h.name}</Text>
               {core ? <Text style={styles.core}>CORE</Text> : null}
             </View>
-            <Text style={styles.habitMeta}>
-              {weekly ? (done ? '✓ This week  ·  ' : 'Weekly  ·  ') : ''}
-              {streak > 0 ? `🔥 ${streak} ${unit}${streak === 1 ? '' : 's'}  ·  ` : ''}+{h.xp} XP  ·  {statLabel}
-            </Text>
+            <View style={styles.metaRow}>
+              <Text style={styles.habitMeta}>
+                {weekly ? (done ? '✓ This week  ·  ' : 'Weekly  ·  ') : ''}
+                {streak > 0 ? `🔥 ${streak} ${unit}${streak === 1 ? '' : 's'}  ·  ` : ''}+{h.xp} XP
+              </Text>
+              <View style={[styles.statDot, { backgroundColor: statColor }]} />
+              <Text style={styles.habitMeta}>{statLabel}</Text>
+            </View>
           </View>
           {parts ? null : (
             <Ionicons
@@ -257,7 +266,7 @@ export default function TodayScreen() {
     );
   };
 
-  const dateLabel = now.toLocaleDateString(undefined, { weekday: 'long', month: 'long', day: 'numeric' });
+  const dateLabel = now.toLocaleDateString('en-GB', { weekday: 'long', day: 'numeric', month: 'long' });
 
   return (
     <View style={{ flex: 1 }}>
@@ -319,21 +328,29 @@ export default function TodayScreen() {
 
       <CaloriesMini />
 
-      <Card style={{ backgroundColor: colors.accent, borderColor: colors.accent }}>
-        <View style={styles.rowBetween}>
-          <View>
-            <Text style={styles.levelLabel}>LEVEL {lv.level}</Text>
+      <Pressable
+        onPress={() => openTab?.('alter')}
+        accessibilityRole="button"
+        accessibilityLabel={`Level ${lv.level}, ${lv.rank}. ${lv.max ? 'Max level' : `${lv.into} of ${lv.need} XP to level ${lv.level + 1}`}`}
+        accessibilityHint="Opens your alter"
+        style={({ pressed }) => [styles.levelCard, pressed && { opacity: 0.85 }]}
+      >
+        <View style={styles.levelTop}>
+          <View style={[styles.levelAvatar, { borderColor: `${stage.color}55` }]}>
+            <AlterAvatar stage={stageIndex} size={60} animated={false} />
+          </View>
+          <View style={{ flex: 1 }}>
+            <Text style={[styles.levelLabel, { color: stage.color }]}>LEVEL {lv.level}</Text>
             <Text style={styles.rank}>{lv.rank}</Text>
           </View>
-          <Ionicons name="trophy" size={36} color="rgba(255,255,255,0.9)" />
+          <Ionicons name="chevron-forward" size={20} color={colors.muted} />
         </View>
-        <View style={{ marginTop: 14 }}>
-          <View style={styles.xpTrack}>
-            <View style={[styles.xpFill, { width: `${lv.max ? 100 : (lv.into / lv.need) * 100}%` }]} />
+        <View style={{ marginTop: 16 }}>
+          <ProgressBar value={lv.max ? 1 : lv.into / lv.need} color={colors.accentText} segments={10} />
+          <View style={styles.xpRow}>
+            <Text style={styles.xpNum}>{lv.max ? 'MAX LEVEL' : `${lv.into} / ${lv.need} XP`}</Text>
+            <Text style={styles.xpNext}>{lv.max ? `${lv.into} XP beyond it` : `to level ${lv.level + 1}`}</Text>
           </View>
-          <Text style={styles.xpText}>
-            {lv.max ? `Max level · ${lv.into} XP beyond it` : `${lv.into} / ${lv.need} XP to level ${lv.level + 1}`}
-          </Text>
           <Text style={styles.xpText}>
             {prog.todayVacation
               ? '🏖️ Vacation: habits give plain XP, nothing is lost'
@@ -349,7 +366,7 @@ export default function TodayScreen() {
             {prog.strikes ? `  ·  ${'❌'.repeat(prog.strikes)} ${prog.strikes}/${RULES.strikesToRelapse} strikes` : ''}
           </Text>
         </View>
-      </Card>
+      </Pressable>
 
       {coreOnly || total === 0 ? null : (
       <Card>
@@ -360,7 +377,7 @@ export default function TodayScreen() {
           </Text>
         </View>
         <View style={{ marginTop: 12 }}>
-          <ProgressBar value={total ? doneCount / total : 0} color={colors.accent2} />
+          <ProgressBar value={total ? doneCount / total : 0} color={colors.accent2} segments={total <= 12 ? total : undefined} />
         </View>
         {total > 0 && doneCount === total ? <Text style={styles.perfect}>Perfect day! Every habit done 🎉</Text> : null}
       </Card>
@@ -455,18 +472,14 @@ export default function TodayScreen() {
 
       <HaircutNote today={today} />
       <SocialCard today={today} />
-      <ReviewLink today={today} />
-      <FocusLink now={now} onOpen={() => setFocusOpen(true)} />
+      <DayLinks
+        today={today}
+        now={now}
+        onFocus={() => setFocusOpen(true)}
+        onMinimum={!badToday && !prog.todayPerfect && !prog.todayVacation ? askMinimum : undefined}
+        onSupport={() => setSupport(true)}
+      />
       <FocusSheet visible={focusOpen} onClose={() => setFocusOpen(false)} />
-
-      {!badToday && !prog.todayPerfect && !prog.todayVacation ? (
-        <Pressable onPress={askMinimum} accessibilityRole="button" style={styles.rough}>
-          <Text style={styles.roughText}>🌧️ Rough day? Switch to the minimum</Text>
-        </Pressable>
-      ) : null}
-      <Pressable onPress={() => setSupport(true)} accessibilityRole="button" style={styles.rough}>
-        <Text style={styles.roughText}>💙 Need to talk to someone?</Text>
-      </Pressable>
       <SupportSheet visible={support} onClose={() => setSupport(false)} />
       <KeyboardDoneBar />
 
@@ -517,11 +530,32 @@ const styles = StyleSheet.create({
   warningText: { color: colors.text, fontSize: 13, lineHeight: 19, marginTop: 4 },
   container: { padding: 20, paddingBottom: 40 },
   rowBetween: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center' },
-  levelLabel: { color: 'rgba(255,255,255,0.8)', fontWeight: '700', letterSpacing: 1.5, fontSize: 13, ...pixel },
-  rank: { color: '#fff', fontSize: 26, fontWeight: '800', marginTop: 2, ...pixelBold },
-  xpTrack: { height: 10, borderRadius: 5, backgroundColor: 'rgba(255,255,255,0.25)', overflow: 'hidden' },
-  xpFill: { height: 10, borderRadius: 5, backgroundColor: '#fff' },
-  xpText: { color: 'rgba(255,255,255,0.9)', marginTop: 8, fontSize: 13, fontWeight: '600' },
+  // The level card: the alter, its level and a segmented XP bar, outlined in the accent.
+  levelCard: {
+    backgroundColor: '#15122A',
+    borderRadius: radius,
+    padding: 16,
+    borderWidth: 1.5,
+    borderColor: colors.accent,
+    marginBottom: 14,
+  },
+  levelTop: { flexDirection: 'row', alignItems: 'center', gap: 14 },
+  levelAvatar: {
+    width: 68,
+    height: 68,
+    borderRadius: 14,
+    borderWidth: 1,
+    backgroundColor: colors.bg,
+    alignItems: 'center',
+    justifyContent: 'center',
+    overflow: 'hidden',
+  },
+  levelLabel: { letterSpacing: 1.5, fontSize: 13, ...pixel },
+  rank: { color: colors.text, fontSize: 26, marginTop: 2, ...pixelBold },
+  xpRow: { flexDirection: 'row', alignItems: 'baseline', gap: 6, marginTop: 10 },
+  xpNum: { color: colors.text, fontSize: 15, ...pixelBold },
+  xpNext: { color: colors.muted, fontSize: 13, fontWeight: '600' },
+  xpText: { color: colors.muted, marginTop: 4, fontSize: 13, fontWeight: '600', lineHeight: 18 },
   cardTitle: { color: colors.text, fontSize: 17, fontWeight: '700' },
   count: { color: colors.accent2, fontSize: 17, fontWeight: '800', ...pixelBold },
   perfect: { color: colors.accent2, marginTop: 10, fontWeight: '600' },
@@ -542,10 +576,11 @@ const styles = StyleSheet.create({
     marginBottom: 10,
     borderWidth: 1,
     borderColor: colors.border,
+    borderTopColor: colors.borderHi,
   },
   habitMain: { flex: 1, flexDirection: 'row', alignItems: 'center', gap: 14, paddingVertical: 14 },
-  habitDone: { borderColor: colors.accent2, backgroundColor: '#12241F' },
-  habitFocus: { borderColor: '#FFC845', borderWidth: 1.5 },
+  habitDone: { borderColor: colors.accent2, borderTopColor: colors.accent2, backgroundColor: '#12241F' },
+  habitFocus: { borderColor: colors.gold, borderTopColor: colors.gold, borderWidth: 1.5 },
   focusNote: { color: colors.muted, fontSize: 14, marginBottom: 10, lineHeight: 20 },
   habitEmoji: { fontSize: 26 },
   habitName: { color: colors.text, fontSize: 16, fontWeight: '600', flexShrink: 1 },
@@ -563,7 +598,9 @@ const styles = StyleSheet.create({
     overflow: 'hidden',
   },
   habitNameDone: { color: colors.muted, textDecorationLine: 'line-through' },
-  habitMeta: { color: colors.muted, fontSize: 13, marginTop: 3 },
+  metaRow: { flexDirection: 'row', alignItems: 'center', flexWrap: 'wrap', gap: 6, marginTop: 3 },
+  statDot: { width: 7, height: 7, borderRadius: 4 },
+  habitMeta: { color: colors.muted, fontSize: 13 },
   empty: { color: colors.muted, textAlign: 'center', marginVertical: 20, lineHeight: 20 },
   pickText: { color: colors.muted, fontSize: 13, lineHeight: 19 },
   pickWrap: { flexDirection: 'row', flexWrap: 'wrap', gap: 8, marginTop: 12 },
@@ -576,6 +613,4 @@ const styles = StyleSheet.create({
   undo: { minHeight: 44, minWidth: 44, justifyContent: 'center', alignItems: 'center' },
   link: { color: colors.accentText, fontSize: 15, fontWeight: '600' },
   lowText: { color: colors.text, fontSize: 14, lineHeight: 20, marginTop: 6 },
-  rough: { minHeight: 44, justifyContent: 'center', alignItems: 'center', marginTop: 4 },
-  roughText: { color: colors.muted, fontSize: 14, fontWeight: '600' },
 });

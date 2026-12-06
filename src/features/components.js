@@ -57,14 +57,71 @@ export function IconButton({ icon, label, onPress, color = colors.muted, size = 
 }
 
 export function Card({ style, children }) {
-  return <View style={[styles.card, style]}>{children}</View>;
+  // A card with an outline colour of its own keeps it on every side; plain cards get a lit top edge.
+  const outlined = !!StyleSheet.flatten(style)?.borderColor;
+  return <View style={[styles.card, !outlined && styles.cardLit, style]}>{children}</View>;
 }
 
-export function ProgressBar({ value, color = colors.accent, height = 10 }) {
+/**
+ * A progress bar. `segments` splits it into blocks, like a game HUD (the last block fills partly).
+ */
+export function ProgressBar({ value, color = colors.accent, height = 10, segments }) {
   const pct = Math.max(0, Math.min(1, value || 0));
+  if (segments) {
+    const filled = pct * segments;
+    return (
+      <View style={styles.segments}>
+        {Array.from({ length: segments }, (_, i) => {
+          const f = Math.max(0, Math.min(1, filled - i));
+          return (
+            <View key={i} style={[styles.segment, { height }]}>
+              {f > 0 ? <View style={{ width: `${f * 100}%`, height, backgroundColor: color }} /> : null}
+            </View>
+          );
+        })}
+      </View>
+    );
+  }
   return (
     <View style={[styles.track, { height, borderRadius: height / 2 }]}>
       <View style={{ width: `${pct * 100}%`, height, borderRadius: height / 2, backgroundColor: color }} />
+    </View>
+  );
+}
+
+/**
+ * A grouped list of tappable rows (icon, label, optional value, chevron), like an iOS inset list.
+ * items: [{ key, icon, label, sub?, value?, color?, labelColor?, hint?, onPress }]; falsy items are skipped.
+ */
+export function LinkList({ items, style }) {
+  const shown = items.filter(Boolean);
+  if (!shown.length) return null;
+  return (
+    <View style={[styles.list, style]}>
+      {shown.map((it, i) => {
+        const tint = it.color || colors.accentText;
+        return (
+          <Pressable
+            key={it.key}
+            onPress={it.onPress}
+            accessibilityRole="button"
+            accessibilityLabel={[it.label, it.sub, it.value].filter(Boolean).join(', ')}
+            accessibilityHint={it.hint}
+            style={({ pressed }) => [styles.listRow, pressed && { backgroundColor: colors.cardAlt }]}
+          >
+            {i > 0 ? <View style={styles.listDivider} /> : null}
+            <View style={[styles.listIcon, { backgroundColor: `${tint}1F` }]}>
+              <Ionicons name={it.icon} size={17} color={tint} />
+            </View>
+            <View style={{ flex: 1 }}>
+              <Text style={[styles.listLabel, it.labelColor && { color: it.labelColor }]}>{it.label}</Text>
+              {it.sub ? <Text style={styles.listSub}>{it.sub}</Text> : null}
+            </View>
+            {it.value ? <Text style={styles.listValue}>{it.value}</Text> : null}
+            <Ionicons name="chevron-forward" size={18} color={colors.muted} />
+          </Pressable>
+        );
+      })}
     </View>
   );
 }
@@ -253,7 +310,26 @@ const styles = StyleSheet.create({
     borderColor: colors.border,
     marginBottom: 14,
   },
+  cardLit: { borderTopColor: colors.borderHi },
   track: { backgroundColor: colors.cardAlt, overflow: 'hidden' },
+  segments: { flexDirection: 'row', gap: 3 },
+  segment: { flex: 1, borderRadius: 2, backgroundColor: colors.cardAlt, overflow: 'hidden' },
+  list: {
+    backgroundColor: colors.card,
+    borderRadius: radius,
+    borderWidth: 1,
+    borderColor: colors.border,
+    borderTopColor: colors.borderHi,
+    marginBottom: 14,
+    overflow: 'hidden',
+  },
+  listRow: { flexDirection: 'row', alignItems: 'center', gap: 12, minHeight: 52, paddingHorizontal: 14, paddingVertical: 10 },
+  // Inset divider: starts where the text does, like iOS lists.
+  listDivider: { position: 'absolute', top: 0, left: 56, right: 0, height: StyleSheet.hairlineWidth, backgroundColor: colors.border },
+  listIcon: { width: 30, height: 30, borderRadius: 9, alignItems: 'center', justifyContent: 'center' },
+  listLabel: { color: colors.text, fontSize: 15, fontWeight: '600' },
+  listSub: { color: colors.muted, fontSize: 12, marginTop: 2 },
+  listValue: { color: colors.muted, fontSize: 13, fontWeight: '600' },
   iconButton: { width: MIN_TAP, height: MIN_TAP, alignItems: 'center', justifyContent: 'center' },
   titleRow: { flexDirection: 'row', alignItems: 'flex-start', marginBottom: 18 },
   doneBar: { flexDirection: 'row', justifyContent: 'flex-end', backgroundColor: colors.cardAlt, borderTopWidth: StyleSheet.hairlineWidth, borderTopColor: colors.border },

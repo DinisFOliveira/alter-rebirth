@@ -3,14 +3,20 @@ export const colors = {
   card: '#161622',
   cardAlt: '#1E1E2E',
   border: '#26263A',
+  // The top edge of a card catches the light: a crisp line that gives depth without shadows.
+  borderHi: '#34344E',
   text: '#F2F2F7',
   muted: '#8E8EA0',
   // Fill for buttons and highlights: white text on it passes 4.5:1.
   accent: '#7252F5',
   // Purple for text and small icons on dark backgrounds (6.7:1 on cards).
   accentText: '#A48EFF',
+  // A faint wash of the accent, for highlighted cards and selected rows.
+  accentSoft: 'rgba(114, 82, 245, 0.12)',
   accent2: '#2BD9A6',
   fire: '#FF9F43',
+  gold: '#FFC845',
+  blue: '#5CA8FF',
   danger: '#FF5C7A',
 };
 
@@ -23,7 +29,7 @@ export const fonts = { pixel: 'PixelifySans_600SemiBold', pixelBold: 'PixelifySa
 export const pixel = { fontFamily: fonts.pixel, fontWeight: 'normal' };
 export const pixelBold = { fontFamily: fonts.pixelBold, fontWeight: 'normal' };
 
-export const radius = 18;
+export const radius = 16;
 
 /** Minimum touch target, in points (Apple HIG). */
 export const MIN_TAP = 44;

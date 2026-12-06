@@ -279,7 +279,7 @@ export default function TrainScreen() {
       keyboardDismissMode="on-drag"
       automaticallyAdjustKeyboardInsets
     >
-      <Title sub={view === 'calories' ? 'What you eat, against your goal' : `This week: ${week.sessions}/${SESSIONS_PER_WEEK} sessions · upper/lower`}>Train</Title>
+      <Title sub={view === 'calories' ? undefined : `This week: ${week.sessions}/${SESSIONS_PER_WEEK} sessions · upper/lower`}>Train</Title>
       <View style={styles.switch} accessibilityRole="tablist">
         {[
           ['workout', '🏋️ Workout'],
