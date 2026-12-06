@@ -1,5 +1,5 @@
 import React, { useState } from 'react';
-import { Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
+import { Modal, Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
 import AlterAvatar from '../AlterAvatar';
 import ProgramCard from '../ProgramCard';
@@ -23,6 +23,7 @@ export default function AlterScreen() {
   const badges = achievements(state, today, prog);
   const unlocked = badges.filter((b) => b.done).length;
   const [showAll, setShowAll] = useState(false);
+  const [pathOpen, setPathOpen] = useState(false);
   const stageIndex = stageIndexFor(lv.level);
   const stage = STAGES[stageIndex];
   const next = STAGES[stageIndex + 1];
@@ -47,6 +48,15 @@ export default function AlterScreen() {
             {stage.name.toUpperCase()} · LEVEL {lv.level}
           </Text>
           <AlterAvatar stage={stageIndex} size={240} mood={mood.key} />
+          <Pressable
+            onPress={() => setPathOpen(true)}
+            style={styles.info}
+            hitSlop={8}
+            accessibilityRole="button"
+            accessibilityLabel="Evolution path"
+          >
+            <Text style={styles.infoText}>i</Text>
+          </Pressable>
         </View>
 
         <ProgramCard />
@@ -123,21 +133,36 @@ export default function AlterScreen() {
           </Pressable>
         </Card>
 
-        <Text style={styles.section}>Evolution path</Text>
-        <View style={styles.path}>
-          {STAGES.map((st, i) => {
-            const unlocked = i <= stageIndex;
-            return (
-              <View key={st.name} style={[styles.pathItem, unlocked && { borderColor: st.color }]}>
-                <View style={{ opacity: unlocked ? 1 : 0.25 }}>
-                  <AlterAvatar stage={i} size={54} animated={false} />
-                </View>
-                <Text style={[styles.pathName, unlocked && { color: st.color }]}>{unlocked ? st.name : '???'}</Text>
-                <Text style={styles.pathLevel}>Lv {st.minLevel}</Text>
+        <Modal visible={pathOpen} transparent animationType="fade" onRequestClose={() => setPathOpen(false)}>
+          <View style={styles.backdrop}>
+            {/* Tapping the dimmed area around the card closes it. */}
+            <Pressable style={StyleSheet.absoluteFill} onPress={() => setPathOpen(false)} accessibilityRole="button" accessibilityLabel="Close" />
+            <View style={styles.pathCard} accessibilityViewIsModal>
+              <View style={styles.rowBetween}>
+                <Text style={styles.pathTitle} accessibilityRole="header">
+                  Evolution path
+                </Text>
+                <Pressable onPress={() => setPathOpen(false)} hitSlop={12} accessibilityRole="button" accessibilityLabel="Close">
+                  <Ionicons name="close" size={20} color={colors.muted} />
+                </Pressable>
               </View>
-            );
-          })}
-        </View>
+              <View style={styles.path}>
+                {STAGES.map((st, i) => {
+                  const unlocked = i <= stageIndex;
+                  return (
+                    <View key={st.name} style={[styles.pathItem, unlocked && { borderColor: st.color }]}>
+                      <View style={{ opacity: unlocked ? 1 : 0.25 }}>
+                        <AlterAvatar stage={i} size={54} animated={false} />
+                      </View>
+                      <Text style={[styles.pathName, unlocked && { color: st.color }]}>{unlocked ? st.name : '???'}</Text>
+                      <Text style={styles.pathLevel}>Lv {st.minLevel}</Text>
+                    </View>
+                  );
+                })}
+              </View>
+            </View>
+          </View>
+        </Modal>
 
         <PromptModal
           visible={renaming}
@@ -179,7 +204,23 @@ const styles = StyleSheet.create({
   statValue: { fontSize: 22, marginTop: 2, ...pixelBold },
   statLabel: { color: colors.text, fontSize: 11, marginTop: 1, ...pixel },
   statTrack: { position: 'absolute', left: 0, right: 0, bottom: 0, height: 4, backgroundColor: 'rgba(255,255,255,0.08)' },
-  section: { color: colors.muted, fontSize: 13, fontWeight: '700', letterSpacing: 1.2, marginTop: 8, marginBottom: 10, ...pixel },
+  // The small ⓘ in the corner of the alter: opens the evolution path.
+  info: {
+    position: 'absolute',
+    right: 4,
+    bottom: 8,
+    width: 30,
+    height: 30,
+    borderRadius: 15,
+    borderWidth: 1.5,
+    borderColor: colors.muted,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  infoText: { color: colors.muted, fontSize: 15, marginTop: -1, ...pixelBold },
+  backdrop: { flex: 1, backgroundColor: 'rgba(0,0,0,0.6)', justifyContent: 'center', padding: 16 },
+  pathCard: { backgroundColor: colors.card, borderRadius: 22, padding: 16, borderWidth: 1, borderColor: colors.border, gap: 14 },
+  pathTitle: { color: colors.text, fontSize: 18, ...pixelBold },
   path: { flexDirection: 'row', justifyContent: 'space-between', gap: 6 },
   pathItem: {
     flex: 1,
