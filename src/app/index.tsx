@@ -126,6 +126,8 @@ export default function Home() {
   }, [remindKey]);
   if (!state) return <View style={{ flex: 1, backgroundColor: colors.bg }} />;
   const evolved = stage > seen;
+  // First time this alter is reached: it starts as a black silhouette. Reached again after a relapse: no silhouette.
+  const firstTime = stage > Math.max(state.bestStage ?? 0, seen);
   // Every opening of the app (once the alter slides away) brings a soft reminder of a review left
   // undone: today's from two hours before the day ends, and before that yesterday's, if it was
   // skipped (only days the app was already in use). Skipping it costs nothing.
@@ -172,6 +174,7 @@ export default function Home() {
       <ReviewSheet visible={reviewOpen} day={reviewDay} onClose={() => setReviewOpen(false)} />
       <EvolutionModal
         visible={evolved}
+        firstTime={firstTime}
         stage={stage}
         name={state.alterName}
         onClose={() => {

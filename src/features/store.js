@@ -89,6 +89,7 @@ function makeDefaultState() {
     journal: {}, // daily reviews: { 'YYYY-MM-DD': entry } (see review.js)
     alterName: 'Your Alter',
     seenStage: 0, // highest evolution stage the user has already been shown
+    bestStage: 0, // highest alter ever unlocked: it stays unlocked even after a relapse
     program: makeProgram(dayKey(), defaultCoreIds(habits)),
     xpBank: 0, // bonus XP carried over from older versions of the app
     presetsVersion: PRESETS_VERSION,
@@ -372,8 +373,9 @@ export function StoreProvider({ children }) {
     setAlterName(alterName) {
       update(() => ({ alterName }));
     },
+    /** The alter now shown. bestStage keeps the highest one ever unlocked (seenStage drops on a relapse). */
     markStageSeen(seenStage) {
-      update(() => ({ seenStage }));
+      update((s) => ({ seenStage, bestStage: Math.max(s.bestStage ?? 0, s.seenStage ?? 0, seenStage) }));
     },
     /** Add or remove a core habit. The change applies from today; past days keep their old core. */
     toggleCore(habitId) {

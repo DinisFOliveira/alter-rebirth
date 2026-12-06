@@ -146,7 +146,8 @@ export default function AlterScreen() {
               </View>
               <View style={styles.path}>
                 {STAGES.map((st, i) => {
-                  const unlocked = i <= stageIndex;
+                  // Once unlocked, an alter stays unlocked, even after a relapse.
+                  const unlocked = i <= Math.max(stageIndex, state.bestStage ?? 0);
                   return (
                     <View key={st.name} style={[styles.pathItem, unlocked && { borderColor: st.color }]}>
                       <AlterAvatar stage={i} size={48} animated={false} locked={!unlocked} />
