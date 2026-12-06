@@ -35,7 +35,7 @@ export default function SuggestedHabits({ onCustom }) {
   };
 
   return (
-    <Card>
+    <Card style={styles.card}>
       <Pressable
         onPress={() => {
           LayoutAnimation.configureNext(LayoutAnimation.Presets.easeInEaseOut);
@@ -46,13 +46,16 @@ export default function SuggestedHabits({ onCustom }) {
         accessibilityLabel={`Suggested habits, ${left} to pick from`}
         style={styles.head}
       >
+        <View style={styles.badge}>
+          <Ionicons name="sparkles" size={20} color={colors.accentText} />
+        </View>
         <View style={{ flex: 1 }}>
-          <Text style={styles.title}>💡 Suggested habits</Text>
+          <Text style={styles.title}>Suggested habits</Text>
           <Text style={styles.sub}>
             {left ? `${left} ideas in ${HABIT_GROUPS.length} areas · tap one to add it` : 'You have added every suggestion'}
           </Text>
         </View>
-        <Ionicons name={open ? 'chevron-up' : 'chevron-down'} size={20} color={colors.muted} />
+        <Ionicons name={open ? 'chevron-up' : 'chevron-down'} size={20} color={colors.accentText} />
       </Pressable>
 
       {open ? (
@@ -144,7 +147,10 @@ export default function SuggestedHabits({ onCustom }) {
 }
 
 const styles = StyleSheet.create({
-  head: { flexDirection: 'row', alignItems: 'center', gap: 10, minHeight: MIN_TAP },
+  // Dashed accent outline and a tint: a place to add habits, not another habit row.
+  card: { borderWidth: 1.5, borderStyle: 'dashed', borderColor: colors.accentText, backgroundColor: 'rgba(114, 82, 245, 0.08)' },
+  head: { flexDirection: 'row', alignItems: 'center', gap: 12, minHeight: MIN_TAP },
+  badge: { width: 38, height: 38, borderRadius: 19, alignItems: 'center', justifyContent: 'center', backgroundColor: 'rgba(114, 82, 245, 0.22)' },
   title: { color: colors.text, fontSize: 17, fontWeight: '700' },
   sub: { color: colors.muted, fontSize: 13, marginTop: 2 },
   chipsWrap: { marginTop: 12, marginHorizontal: -18 },
