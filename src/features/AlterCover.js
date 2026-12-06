@@ -11,13 +11,16 @@ import { progression } from './progression';
 import { dayKey, useStore } from './store';
 import { colors, pixel, pixelBold } from './theme';
 
-const native = Platform.OS !== 'web';
+// On iOS the cover lives in a modal that appears a moment after it mounts; JS-driven animations
+// don't depend on that timing, so only Android hands them to the native side.
+const native = Platform.OS === 'android';
 // Ease-out curves: quick to start, soft to land.
 const SOFT = Easing.bezier(0.22, 1, 0.36, 1);
 const LIFT = Easing.bezier(0.65, 0, 0.35, 1);
 
 /**
- * The app's opening: your alter, big, over everything. It fades in, breathes, and slides
+ * The app's opening: your alter, big, over everything. The cover is solid from the first frame;
+ * the alter fades in on it, breathes, and the cover slides
  * up out of the way when you tap anywhere or swipe up, leaving the Alter tab underneath.
  *
  * On iOS it sits in a full-screen modal of its own: Expo Go lays the app out short while it opens
@@ -71,9 +74,9 @@ export default function AlterCover({ onOpen }) {
     })
   );
 
-  const size = Math.min(width - 32, height * 0.56, 420);
-  // As it lifts, the cover fades and the alter shrinks a touch, so the tab shows through gently.
-  const fade = Animated.multiply(enter, lift.interpolate({ inputRange: [-height * 0.7, 0], outputRange: [0, 1], extrapolate: 'clamp' }));
+  const size = Math.min(width - 48, height * 0.5, 400);
+  // Only lifting it fades the cover (so the tab shows through gently); the opening fades the content.
+  const fade = lift.interpolate({ inputRange: [-height * 0.7, 0], outputRange: [0, 1], extrapolate: 'clamp' });
   const shrink = lift.interpolate({ inputRange: [-height, 0], outputRange: [0.9, 1], extrapolate: 'clamp' });
   const rise = enter.interpolate({ inputRange: [0, 1], outputRange: [24, 0] });
   const grow = enter.interpolate({ inputRange: [0, 1], outputRange: [0.94, 1] });
@@ -84,12 +87,12 @@ export default function AlterCover({ onOpen }) {
     <Animated.View style={[styles.cover, { opacity: fade, transform: [{ translateY: lift }] }]} {...pan.panHandlers}>
       <Pressable
         onPress={open}
-        style={[styles.fill, { paddingBottom: Math.max(insets.bottom, 16) + 8 }]}
+        style={[styles.fill, { paddingTop: insets.top + 28, paddingBottom: Math.max(insets.bottom, 16) + 8 }]}
         accessibilityRole="button"
         accessibilityLabel={`${state.alterName}, ${stage.name}, level ${prog.level}`}
         accessibilityHint="Opens the app"
       >
-        <Animated.View style={[styles.top, { transform: [{ translateY: rise }] }]}>
+        <Animated.View style={[styles.top, { opacity: enter, transform: [{ translateY: rise }] }]}>
           <Text style={styles.name} numberOfLines={1} adjustsFontSizeToFit>
             {state.alterName}
           </Text>
@@ -98,11 +101,11 @@ export default function AlterCover({ onOpen }) {
           </Text>
         </Animated.View>
 
-        <Animated.View style={{ transform: [{ scale: Animated.multiply(grow, shrink) }] }}>
+        <Animated.View style={[styles.middle, { opacity: enter, transform: [{ scale: Animated.multiply(grow, shrink) }] }]}>
           <AlterAvatar stage={stageIndex} size={size} mood={mood.key} />
         </Animated.View>
 
-        <Animated.View style={[styles.hint, { opacity: hintFade, transform: [{ translateY: hintY }] }]}>
+        <Animated.View style={[styles.hint, { opacity: Animated.multiply(enter, hintFade), transform: [{ translateY: hintY }] }]}>
           <Ionicons name="chevron-up" size={22} color={colors.accentText} />
           <Text style={styles.hintText}>Swipe up</Text>
         </Animated.View>
@@ -119,8 +122,10 @@ export default function AlterCover({ onOpen }) {
 
 const styles = StyleSheet.create({
   cover: { ...StyleSheet.absoluteFillObject, backgroundColor: colors.bg, zIndex: 50 },
-  fill: { flex: 1, alignItems: 'center', justifyContent: 'space-between', paddingTop: 36, paddingHorizontal: 20 },
+  fill: { flex: 1, alignItems: 'center', paddingHorizontal: 20 },
   top: { alignItems: 'center', alignSelf: 'stretch' },
+  // The alter takes the space between the name and the hint, centred in it.
+  middle: { flex: 1, alignSelf: 'stretch', alignItems: 'center', justifyContent: 'center' },
   name: { color: colors.text, fontSize: 42, ...pixelBold },
   stage: { fontSize: 14, letterSpacing: 1.5, marginTop: 8, ...pixel },
   hint: { alignItems: 'center' },

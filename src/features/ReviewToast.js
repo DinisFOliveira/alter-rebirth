@@ -1,5 +1,6 @@
 import React, { useEffect, useState } from 'react';
 import { Animated, Easing, PanResponder, Platform, Pressable, StyleSheet, Text, View } from 'react-native';
+import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { Ionicons } from '@expo/vector-icons';
 import { REVIEW_XP } from './review';
 import { colors, pixel } from './theme';
@@ -14,6 +15,7 @@ const SHOW_MS = 7000;
  * Tap it to open the review; swipe it up, tap ✕ or wait and it leaves. Missing a review costs nothing.
  */
 export default function ReviewToast({ yesterday = false, onReview, onClose }) {
+  const insets = useSafeAreaInsets();
   const title = yesterday ? "You didn't review yesterday" : "Today isn't reviewed yet";
   const [slide] = useState(() => new Animated.Value(0));
   const [leaving, setLeaving] = useState(false);
@@ -45,7 +47,7 @@ export default function ReviewToast({ yesterday = false, onReview, onClose }) {
 
   const y = slide.interpolate({ inputRange: [0, 1], outputRange: [-140, 0] });
   return (
-    <Animated.View style={[styles.wrap, { opacity: slide, transform: [{ translateY: y }] }]} {...pan.panHandlers}>
+    <Animated.View style={[styles.wrap, { top: insets.top + 8, opacity: slide, transform: [{ translateY: y }] }]} {...pan.panHandlers}>
       <View style={styles.toast}>
         <Pressable
           onPress={() => hide(onReview)}
@@ -68,7 +70,8 @@ export default function ReviewToast({ yesterday = false, onReview, onClose }) {
 }
 
 const styles = StyleSheet.create({
-  wrap: { position: 'absolute', top: 8, left: 12, right: 12, zIndex: 40 },
+  // Absolute children ignore the safe area's padding, so the top inset is added by hand.
+  wrap: { position: 'absolute', left: 12, right: 12, zIndex: 40 },
   main: { flex: 1, flexDirection: 'row', alignItems: 'center', gap: 12, paddingVertical: 12, paddingLeft: 14 },
   toast: {
     flexDirection: 'row',
