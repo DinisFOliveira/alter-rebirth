@@ -21,7 +21,7 @@ import { tipFor } from './tips';
 import { fmt, fmtKg, fmtRate } from './planUi';
 import { useNow } from './now';
 import { dayKey, useStore } from './store';
-import { colors, MIN_TAP } from './theme';
+import { colors, MIN_TAP, pixel, pixelBold } from './theme';
 
 /** The year plan: today's phase, calories and macros, the weight trend and what's coming. */
 export default function PlanCard() {
@@ -141,10 +141,10 @@ const styles = StyleSheet.create({
   rateText: { color: colors.text, fontSize: 13, fontWeight: '600', flex: 1 },
   tip: { color: colors.muted, fontSize: 12, lineHeight: 17, marginTop: 12, fontStyle: 'italic' },
   header: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center' },
-  kicker: { fontSize: 12, fontWeight: '800', letterSpacing: 1.4 },
+  kicker: { fontSize: 12, fontWeight: '800', letterSpacing: 1.4, ...pixel },
   planButton: { flexDirection: 'row', alignItems: 'center', minHeight: MIN_TAP, paddingLeft: 12, gap: 2 },
   planButtonText: { color: colors.accentText, fontSize: 15, fontWeight: '700' },
-  kcal: { color: colors.text, fontSize: 34, fontWeight: '800', letterSpacing: -0.5 },
+  kcal: { color: colors.text, fontSize: 34, fontWeight: '800', letterSpacing: 0, ...pixelBold },
   kcalUnit: { color: colors.muted, fontSize: 16, fontWeight: '700' },
   macros: { flexDirection: 'row', gap: 8, marginTop: 10 },
   macro: { flex: 1, backgroundColor: colors.cardAlt, borderRadius: 12, paddingVertical: 8, alignItems: 'center' },

@@ -9,7 +9,7 @@ import { lookupBarcode, searchDeniz, searchOff } from './foodApi';
 import { MEALS, QUICK_ADD, entryTotals, findFoodByCode, scaleFood, searchFoods, servingUnit, weightOf } from './nutrition';
 import { fmt, parseNumber } from './planUi';
 import { useStore } from './store';
-import { colors, MIN_TAP } from './theme';
+import { colors, MIN_TAP, pixel } from './theme';
 
 const TABS = [
   { key: 'search', label: 'Search' },
@@ -630,7 +630,7 @@ const styles = StyleSheet.create({
   kcal: { color: colors.text, fontSize: 15, fontWeight: '700', fontVariant: ['tabular-nums'] },
   link: { color: colors.accentText, fontSize: 15, fontWeight: '600' },
   small: { color: colors.muted, fontSize: 12, lineHeight: 17, marginTop: 10 },
-  section: { color: colors.muted, fontSize: 12, fontWeight: '700', letterSpacing: 1, marginBottom: 2 },
+  section: { color: colors.muted, fontSize: 12, fontWeight: '700', letterSpacing: 1, marginBottom: 2, ...pixel },
   onlineButton: { flexDirection: 'row', alignItems: 'center', gap: 12, marginTop: 12, minHeight: 58, paddingHorizontal: 14, paddingVertical: 10, borderRadius: 16, borderWidth: 1, borderColor: colors.accentText, backgroundColor: colors.card },
   createRow: { minHeight: MIN_TAP, justifyContent: 'center', marginTop: 8 },
   loading: { flexDirection: 'row', alignItems: 'center', gap: 10, minHeight: MIN_TAP, marginTop: 6 },

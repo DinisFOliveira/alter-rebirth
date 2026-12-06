@@ -2,7 +2,7 @@ import React, { useEffect, useState } from 'react';
 import { Alert, StyleSheet, Text, View } from 'react-native';
 import * as Haptics from 'expo-haptics';
 import { Button, Card, IconButton, ProgressBar, PromptModal, showActions } from './components';
-import { colors } from './theme';
+import { colors, pixelBold } from './theme';
 import { useStore } from './store';
 import { moneySaved } from './life';
 import { parseNumber } from './planUi';
@@ -202,13 +202,13 @@ export default function QuitSection() {
 }
 
 const styles = StyleSheet.create({
-  section: { color: colors.text, fontSize: 22, fontWeight: '800' },
+  section: { color: colors.text, fontSize: 22, fontWeight: '800', ...pixelBold },
   rowBetween: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center' },
   quitName: { color: colors.text, fontSize: 20, fontWeight: '800' },
   free: { color: colors.muted, marginTop: 2, marginBottom: 12 },
   timeRow: { flexDirection: 'row', gap: 8, marginBottom: 16 },
   timeBox: { flex: 1, backgroundColor: colors.cardAlt, borderRadius: 14, paddingVertical: 12, alignItems: 'center' },
-  timeValue: { color: colors.text, fontSize: 28, fontWeight: '800', fontVariant: ['tabular-nums'] },
+  timeValue: { color: colors.text, fontSize: 28, fontWeight: '800', fontVariant: ['tabular-nums'], ...pixelBold },
   timeLabel: { color: colors.muted, fontSize: 12, marginTop: 2 },
   meta: { color: colors.muted, fontSize: 14 },
   money: { color: colors.accent2, fontSize: 18, fontWeight: '800', marginTop: 12 },

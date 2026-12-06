@@ -7,7 +7,7 @@ import { MILESTONES, programStatus } from './program';
 import { RULES, progression } from './progression';
 import { useNow } from './now';
 import { dayKey, useStore } from './store';
-import { colors, MIN_TAP } from './theme';
+import { colors, MIN_TAP, pixel, pixelBold } from './theme';
 
 const EVENT_ICON = { miss: '❌', relapse: '💀', heal: '💚', milestone: '🏆', rest: '🌧️', workout: '🏋️', comeback: '💪', redeem: '🔁' };
 
@@ -217,10 +217,10 @@ export default function ProgramCard() {
 
 const styles = StyleSheet.create({
   header: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', marginBottom: 12 },
-  kicker: { color: colors.muted, fontSize: 12, fontWeight: '800', letterSpacing: 1.5 },
+  kicker: { color: colors.muted, fontSize: 12, fontWeight: '800', letterSpacing: 1.5, ...pixel },
   main: { flexDirection: 'row', alignItems: 'center', gap: 16 },
-  dayLabel: { fontSize: 11, fontWeight: '800', letterSpacing: 1.2 },
-  day: { color: colors.text, fontSize: 36, fontWeight: '800', lineHeight: 40 },
+  dayLabel: { fontSize: 11, fontWeight: '800', letterSpacing: 1.2, ...pixel },
+  day: { color: colors.text, fontSize: 36, fontWeight: '800', lineHeight: 40, ...pixelBold },
   of: { color: colors.muted, fontSize: 12 },
   phase: { fontSize: 20, fontWeight: '800' },
   phaseDesc: { color: colors.muted, fontSize: 13, lineHeight: 19, marginTop: 4 },
@@ -233,7 +233,7 @@ const styles = StyleSheet.create({
   todayText: { color: colors.text, fontWeight: '600', textAlign: 'center' },
   statsRow: { flexDirection: 'row', marginTop: 14 },
   stat: { flex: 1, alignItems: 'center' },
-  statValue: { color: colors.text, fontSize: 20, fontWeight: '800' },
+  statValue: { color: colors.text, fontSize: 20, fontWeight: '800', ...pixelBold },
   statLabel: { color: colors.muted, fontSize: 12, marginTop: 2 },
   milestones: { flexDirection: 'row', gap: 6, marginTop: 14 },
   milestone: { flex: 1, alignItems: 'center', backgroundColor: colors.cardAlt, borderRadius: 10, paddingVertical: 8 },
@@ -242,7 +242,7 @@ const styles = StyleSheet.create({
   mXp: { color: colors.muted, fontSize: 11, marginTop: 2 },
   danger: { marginTop: 12, backgroundColor: '#2A1218', borderRadius: 12, padding: 12, borderWidth: 1, borderColor: colors.danger },
   dangerText: { color: colors.text, fontSize: 13, lineHeight: 19, fontWeight: '600' },
-  subTitle: { color: colors.muted, fontSize: 12, fontWeight: '800', letterSpacing: 1.2, marginBottom: 6 },
+  subTitle: { color: colors.muted, fontSize: 12, fontWeight: '800', letterSpacing: 1.2, marginBottom: 6, ...pixel },
   event: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', paddingVertical: 4, gap: 8 },
   eventText: { color: colors.text, fontSize: 13, flex: 1 },
   eventXp: { fontSize: 13, fontWeight: '800' },

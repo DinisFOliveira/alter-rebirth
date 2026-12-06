@@ -5,7 +5,7 @@ import { Button } from './components';
 import { BREAK_MIN, FOCUS_MIN } from './life';
 import { FOCUS_XP } from './progression';
 import { dayKey, useStore } from './store';
-import { colors, MIN_TAP } from './theme';
+import { colors, MIN_TAP, pixelBold } from './theme';
 
 const clock = (ms) => {
   const s = Math.max(0, Math.ceil(ms / 1000));
@@ -106,7 +106,7 @@ const styles = StyleSheet.create({
   done: { color: colors.accentText, fontSize: 17, fontWeight: '700' },
   body: { padding: 24, alignItems: 'stretch', marginTop: 30 },
   mode: { textAlign: 'center', fontSize: 14, fontWeight: '800', letterSpacing: 2 },
-  time: { textAlign: 'center', color: colors.text, fontSize: 72, fontWeight: '800', fontVariant: ['tabular-nums'], marginTop: 6 },
+  time: { textAlign: 'center', color: colors.text, fontSize: 72, fontWeight: '800', fontVariant: ['tabular-nums'], marginTop: 6, ...pixelBold },
   track: { height: 8, borderRadius: 4, backgroundColor: colors.cardAlt, overflow: 'hidden', marginTop: 12 },
   fill: { height: 8, borderRadius: 4 },
   hint: { color: colors.muted, fontSize: 14, lineHeight: 20, textAlign: 'center', marginTop: 16 },

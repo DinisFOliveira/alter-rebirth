@@ -13,7 +13,7 @@ import { NumberField, fmt, fmtKg, parseNumber } from './planUi';
 import { shortDate } from './plan';
 import { useNow } from './now';
 import { dayKey, useStore } from './store';
-import { colors, MIN_TAP } from './theme';
+import { colors, MIN_TAP, pixel } from './theme';
 
 const MAX_BACK = 60;
 
@@ -416,7 +416,7 @@ const styles = StyleSheet.create({
   dayRow: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', marginBottom: 8 },
   dayArrow: { width: MIN_TAP, height: MIN_TAP, alignItems: 'center', justifyContent: 'center' },
   dayText: { color: colors.text, fontSize: 17, fontWeight: '800', minHeight: MIN_TAP, textAlignVertical: 'center', lineHeight: MIN_TAP },
-  kicker: { fontSize: 12, fontWeight: '800', letterSpacing: 1.2 },
+  kicker: { fontSize: 12, fontWeight: '800', letterSpacing: 1.2, ...pixel },
   goalLabel: { color: colors.muted, fontSize: 12, fontWeight: '600', flexShrink: 1, textAlign: 'right' },
   formula: { flexDirection: 'row', alignItems: 'flex-start', marginTop: 12, marginBottom: 12 },
   part: { flex: 1, alignItems: 'center' },

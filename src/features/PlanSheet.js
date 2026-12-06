@@ -20,7 +20,7 @@ import {
   weekAverage,
 } from './plan';
 import { addDays, dayKey, useStore } from './store';
-import { colors, MIN_TAP } from './theme';
+import { colors, MIN_TAP, pixel } from './theme';
 
 function Row({ label, value, color = colors.text }) {
   return (
@@ -308,7 +308,7 @@ const styles = StyleSheet.create({
   done: { alignItems: 'flex-end' },
   doneText: { color: colors.accentText, fontSize: 17, fontWeight: '700' },
   body: { padding: 20, paddingBottom: 48 },
-  section: { color: colors.muted, fontSize: 13, fontWeight: '700', letterSpacing: 1.2, marginTop: 8, marginBottom: 8 },
+  section: { color: colors.muted, fontSize: 13, fontWeight: '700', letterSpacing: 1.2, marginTop: 8, marginBottom: 8, ...pixel },
   phaseRow: {
     flexDirection: 'row',
     alignItems: 'center',

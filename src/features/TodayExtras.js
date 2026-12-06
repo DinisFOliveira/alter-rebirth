@@ -6,7 +6,7 @@ import { FOCUS_MIN, haircutStatus, shortClean, socialThisWeek } from './life';
 import { fmt } from './planUi';
 import { COMEBACK_XP, SOCIAL_XP } from './progression';
 import { dayKey, useStore } from './store';
-import { colors, MIN_TAP } from './theme';
+import { colors, MIN_TAP, pixel } from './theme';
 import { weekStart } from './training';
 
 /** The Alter's line about yesterday, and how long you've been clean of your main vice. */
@@ -180,7 +180,7 @@ const styles = StyleSheet.create({
   vacationText: { color: colors.text, fontSize: 13, lineHeight: 19, marginTop: 3 },
   endBtn: { minHeight: MIN_TAP, minWidth: MIN_TAP, justifyContent: 'center', alignItems: 'flex-end' },
   link: { color: colors.accentText, fontSize: 15, fontWeight: '600' },
-  kicker: { color: colors.accentText, fontSize: 12, fontWeight: '800', letterSpacing: 1.2 },
+  kicker: { color: colors.accentText, fontSize: 12, fontWeight: '800', letterSpacing: 1.2, ...pixel },
   socialText: { color: colors.text, fontSize: 16, fontWeight: '600', lineHeight: 22, marginTop: 6 },
   small: { color: colors.muted, fontSize: 12, lineHeight: 17, marginTop: 6 },
   socialDone: { flexDirection: 'row', alignItems: 'center', gap: 10, backgroundColor: colors.card, borderRadius: 14, paddingLeft: 14, paddingRight: 10, marginBottom: 10, borderWidth: 1, borderColor: colors.border },

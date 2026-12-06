@@ -2,7 +2,7 @@ import React, { useEffect, useState } from 'react';
 import { Pressable, ScrollView, StyleSheet, Text, TextInput, View } from 'react-native';
 import * as Haptics from 'expo-haptics';
 import { Button, Card, ProgressBar, Title } from '../components';
-import { colors, MIN_TAP, textOn } from '../theme';
+import { colors, MIN_TAP, pixel, textOn } from '../theme';
 import { dayKey, useStore } from '../store';
 import { programStatus } from '../program';
 import { useNow } from '../now';
@@ -400,7 +400,7 @@ const styles = StyleSheet.create({
   },
   chipText: { color: colors.text, fontSize: 14, fontWeight: '600' },
   saveHint: { color: colors.muted, textAlign: 'center', marginTop: 10, fontSize: 13 },
-  section: { color: colors.muted, fontSize: 13, fontWeight: '700', letterSpacing: 1.2, marginTop: 24, marginBottom: 10 },
+  section: { color: colors.muted, fontSize: 13, fontWeight: '700', letterSpacing: 1.2, marginTop: 24, marginBottom: 10, ...pixel },
   date: { color: colors.text, fontWeight: '700' },
   pastBits: { color: colors.muted, marginTop: 8, lineHeight: 21 },
   pastText: { color: colors.muted, marginTop: 8, lineHeight: 21, fontStyle: 'italic' },

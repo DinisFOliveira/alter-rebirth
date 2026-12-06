@@ -14,6 +14,15 @@ export const colors = {
   danger: '#FF5C7A',
 };
 
+/**
+ * Pixel font for the game-like bits: screen titles, levels, big numbers and section labels.
+ * Body text, habit names and buttons stay in the system font so they read easily.
+ * Loaded in app/_layout.tsx; fontWeight stays normal so nothing fakes a bold on top.
+ */
+export const fonts = { pixel: 'PixelifySans_600SemiBold', pixelBold: 'PixelifySans_700Bold' };
+export const pixel = { fontFamily: fonts.pixel, fontWeight: 'normal' };
+export const pixelBold = { fontFamily: fonts.pixelBold, fontWeight: 'normal' };
+
 export const radius = 18;
 
 /** Minimum touch target, in points (Apple HIG). */

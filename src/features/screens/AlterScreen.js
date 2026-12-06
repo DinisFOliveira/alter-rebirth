@@ -5,7 +5,7 @@ import AlterAvatar from '../AlterAvatar';
 import ProgramCard from '../ProgramCard';
 import { STAGES, STATS, STAT_KEYS, computeStats, stageIndexFor } from '../alter';
 import { Card, ProgressBar, PromptModal } from '../components';
-import { colors } from '../theme';
+import { colors, pixel, pixelBold } from '../theme';
 import { dayKey, useStore } from '../store';
 import { achievements, alterLine, alterMood } from '../insights';
 import { progression } from '../progression';
@@ -167,7 +167,7 @@ const styles = StyleSheet.create({
   moreText: { color: colors.accentText, fontSize: 14, fontWeight: '600' },
   hero: { alignItems: 'center', marginBottom: 18 },
   nameRow: { flexDirection: 'row', alignItems: 'center', gap: 8 },
-  name: { color: colors.text, fontSize: 30, fontWeight: '800', letterSpacing: -0.5 },
+  name: { color: colors.text, fontSize: 30, fontWeight: '800', letterSpacing: 0, ...pixelBold },
   stage: { fontSize: 13, fontWeight: '800', letterSpacing: 1.5, marginTop: 4 },
   desc: { color: colors.muted, textAlign: 'center', fontSize: 15, lineHeight: 21, paddingHorizontal: 12 },
   rowBetween: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center' },
@@ -175,8 +175,8 @@ const styles = StyleSheet.create({
   nextName: { fontSize: 15, fontWeight: '800' },
   muted: { color: colors.muted, fontSize: 14 },
   statLabel: { color: colors.text, fontSize: 15, fontWeight: '600' },
-  statValue: { fontSize: 15, fontWeight: '800' },
-  section: { color: colors.muted, fontSize: 13, fontWeight: '700', letterSpacing: 1.2, marginTop: 8, marginBottom: 10 },
+  statValue: { fontSize: 15, fontWeight: '800', ...pixelBold },
+  section: { color: colors.muted, fontSize: 13, fontWeight: '700', letterSpacing: 1.2, marginTop: 8, marginBottom: 10, ...pixel },
   path: { flexDirection: 'row', justifyContent: 'space-between', gap: 6 },
   pathItem: {
     flex: 1,

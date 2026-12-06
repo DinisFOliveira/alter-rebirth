@@ -23,7 +23,7 @@ import { useNow } from '../now';
 import { shortDate } from '../plan';
 import { parseNumber } from '../planUi';
 import { useStore } from '../store';
-import { colors, MIN_TAP } from '../theme';
+import { colors, MIN_TAP, pixel, pixelBold } from '../theme';
 
 /** Confirm on the phone, confirm() in the browser (where Alert does nothing). */
 function ask(title, text, okLabel, onOk) {
@@ -619,8 +619,8 @@ function Kept({ nowMs, today }) {
 }
 
 const styles = StyleSheet.create({
-  kicker: { color: colors.accentText, fontSize: 12, fontWeight: '800', letterSpacing: 1.2 },
-  big: { color: colors.text, fontSize: 32, fontWeight: '800', marginTop: 4 },
+  kicker: { color: colors.accentText, fontSize: 12, fontWeight: '800', letterSpacing: 1.2, ...pixel },
+  big: { color: colors.text, fontSize: 32, fontWeight: '800', marginTop: 4, ...pixelBold },
   bigUnit: { color: colors.muted, fontSize: 16, fontWeight: '600' },
   line: { color: colors.text, fontSize: 14, lineHeight: 20, marginTop: 6 },
   small: { color: colors.muted, fontSize: 13, lineHeight: 19, marginTop: 4 },
@@ -652,6 +652,6 @@ const styles = StyleSheet.create({
   form: { marginTop: 6 },
   formBtns: { flexDirection: 'row', gap: 10, marginTop: 12 },
   tip: { backgroundColor: colors.card, borderRadius: 14, padding: 14, borderWidth: 1, borderColor: colors.border, marginTop: 2 },
-  tipKicker: { color: colors.fire, fontSize: 11, fontWeight: '800', letterSpacing: 1.1 },
+  tipKicker: { color: colors.fire, fontSize: 11, fontWeight: '800', letterSpacing: 1.1, ...pixel },
   tipText: { color: colors.text, fontSize: 14, lineHeight: 20, marginTop: 6 },
 });

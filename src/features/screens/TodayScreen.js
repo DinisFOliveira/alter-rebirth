@@ -4,7 +4,7 @@ import * as Haptics from 'expo-haptics';
 import { Ionicons } from '@expo/vector-icons';
 import SuggestedHabits from '../SuggestedHabits';
 import { Button, Card, IconButton, KeyboardDoneBar, ProgressBar, PromptModal, Title, showActions } from '../components';
-import { colors, MIN_TAP } from '../theme';
+import { colors, MIN_TAP, pixel, pixelBold } from '../theme';
 import { RULES, progression } from '../progression';
 import { addDays, dayKey, habitParts, habitStreak, habitWeekStreak, isWeekly, useStore, weeklyDoneDay } from '../store';
 import FocusSheet from '../FocusSheet';
@@ -523,15 +523,15 @@ const styles = StyleSheet.create({
   warningText: { color: colors.text, fontSize: 13, lineHeight: 19, marginTop: 4 },
   container: { padding: 20, paddingBottom: 40 },
   rowBetween: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center' },
-  levelLabel: { color: 'rgba(255,255,255,0.8)', fontWeight: '700', letterSpacing: 1.5, fontSize: 13 },
-  rank: { color: '#fff', fontSize: 26, fontWeight: '800', marginTop: 2 },
+  levelLabel: { color: 'rgba(255,255,255,0.8)', fontWeight: '700', letterSpacing: 1.5, fontSize: 13, ...pixel },
+  rank: { color: '#fff', fontSize: 26, fontWeight: '800', marginTop: 2, ...pixelBold },
   xpTrack: { height: 10, borderRadius: 5, backgroundColor: 'rgba(255,255,255,0.25)', overflow: 'hidden' },
   xpFill: { height: 10, borderRadius: 5, backgroundColor: '#fff' },
   xpText: { color: 'rgba(255,255,255,0.9)', marginTop: 8, fontSize: 13, fontWeight: '600' },
   cardTitle: { color: colors.text, fontSize: 17, fontWeight: '700' },
-  count: { color: colors.accent2, fontSize: 17, fontWeight: '800' },
+  count: { color: colors.accent2, fontSize: 17, fontWeight: '800', ...pixelBold },
   perfect: { color: colors.accent2, marginTop: 10, fontWeight: '600' },
-  section: { color: colors.muted, fontSize: 13, fontWeight: '700', letterSpacing: 1.2 },
+  section: { color: colors.muted, fontSize: 13, fontWeight: '700', letterSpacing: 1.2, ...pixel },
   sectionRow: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', marginTop: 4, marginBottom: 6 },
   modeChip: { minHeight: MIN_TAP, justifyContent: 'center', paddingHorizontal: 12, borderRadius: 12 },
   modeChipOn: { backgroundColor: colors.accent },

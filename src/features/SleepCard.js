@@ -6,7 +6,7 @@ import { dayKey } from './dates';
 import { guessSleep, lateNight, nightStart, sleepMinutes, sleepVerdict } from './sleep';
 import { useNow } from './now';
 import { useStore } from './store';
-import { colors, MIN_TAP } from './theme';
+import { colors, MIN_TAP, pixelBold } from './theme';
 
 const TONE = { good: colors.accent2, ok: colors.fire, low: colors.danger };
 
@@ -131,7 +131,7 @@ const styles = StyleSheet.create({
   title: { color: colors.text, fontSize: 17, fontWeight: '700' },
   change: { minHeight: MIN_TAP, minWidth: MIN_TAP, justifyContent: 'center', alignItems: 'flex-end' },
   link: { color: colors.accentText, fontSize: 15, fontWeight: '600' },
-  big: { color: colors.text, fontSize: 28, fontWeight: '800', marginTop: 2, fontVariant: ['tabular-nums'] },
+  big: { color: colors.text, fontSize: 28, fontWeight: '800', marginTop: 2, fontVariant: ['tabular-nums'], ...pixelBold },
   range: { color: colors.muted, fontSize: 15, fontWeight: '600' },
   verdict: { color: colors.text, fontSize: 14, lineHeight: 20, marginTop: 10, borderLeftWidth: 3, paddingLeft: 10 },
   steppers: { flexDirection: 'row', gap: 12, marginTop: 8 },

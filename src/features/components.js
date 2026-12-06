@@ -14,7 +14,7 @@ import {
   TextInput,
   View,
 } from 'react-native';
-import { colors, MIN_TAP, radius, textOn } from './theme';
+import { colors, MIN_TAP, pixelBold, radius, textOn } from './theme';
 
 /**
  * Native action menu: an iOS action sheet, or an alert elsewhere.
@@ -259,7 +259,7 @@ const styles = StyleSheet.create({
   doneBar: { flexDirection: 'row', justifyContent: 'flex-end', backgroundColor: colors.cardAlt, borderTopWidth: StyleSheet.hairlineWidth, borderTopColor: colors.border },
   doneKey: { minHeight: MIN_TAP, paddingHorizontal: 18, justifyContent: 'center' },
   doneKeyText: { color: colors.accentText, fontSize: 17, fontWeight: '700' },
-  title: { color: colors.text, fontSize: 32, fontWeight: '800', letterSpacing: -0.5 },
+  title: { color: colors.text, fontSize: 32, fontWeight: '800', letterSpacing: 0, ...pixelBold },
   sub: { color: colors.muted, fontSize: 15, marginTop: 4 },
   button: { paddingVertical: 14, borderRadius: 14, alignItems: 'center' },
   buttonText: { fontWeight: '700', fontSize: 16 },

@@ -6,7 +6,7 @@ import { PHASE_INFO, phaseFor, shortDate, trendStatus, weekAverage } from './pla
 import { foodTargets } from './nutrition';
 import { fmt, fmtKg, fmtRate } from './planUi';
 import { coreIdsOn, hasCore, isPerfectDay } from './program';
-import { colors } from './theme';
+import { colors, pixelBold } from './theme';
 import { isRestDay } from './wellbeing';
 import { useNow } from './now';
 
@@ -298,7 +298,7 @@ export function FoodWeek({ state }) {
 
 const styles = StyleSheet.create({
   headRow: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'flex-end', gap: 12 },
-  big: { color: colors.text, fontSize: 26, fontWeight: '800' },
+  big: { color: colors.text, fontSize: 26, fontWeight: '800', ...pixelBold },
   trend: { color: colors.text, fontSize: 14, fontWeight: '700', textAlign: 'right' },
   muted: { color: colors.muted, fontSize: 12, lineHeight: 17, marginTop: 2 },
   picked: { color: colors.text, fontSize: 13, fontWeight: '700', marginTop: 12 },

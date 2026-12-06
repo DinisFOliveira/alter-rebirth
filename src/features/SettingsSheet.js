@@ -10,7 +10,7 @@ import { currentVacation } from './wellbeing';
 import PlanFields from './PlanFields';
 import RemindersCard from './RemindersCard';
 import { useStore } from './store';
-import { colors, MIN_TAP } from './theme';
+import { colors, MIN_TAP, pixel } from './theme';
 
 const DENIZ_SITE = 'https://nutrition.denizlg24.com/';
 
@@ -258,7 +258,7 @@ const styles = StyleSheet.create({
   done: { alignItems: 'flex-end' },
   doneText: { color: colors.accentText, fontSize: 17, fontWeight: '700' },
   body: { padding: 20, paddingBottom: 48 },
-  section: { color: colors.muted, fontSize: 13, fontWeight: '700', letterSpacing: 1.2, marginTop: 8, marginBottom: 8 },
+  section: { color: colors.muted, fontSize: 13, fontWeight: '700', letterSpacing: 1.2, marginTop: 8, marginBottom: 8, ...pixel },
   label: { color: colors.text, fontSize: 15, fontWeight: '600' },
   small: { color: colors.muted, fontSize: 13, lineHeight: 19, marginTop: 2 },
   input: { backgroundColor: colors.cardAlt, color: colors.text, borderRadius: 12, padding: 12, fontSize: 16, marginTop: 8, minHeight: MIN_TAP },
