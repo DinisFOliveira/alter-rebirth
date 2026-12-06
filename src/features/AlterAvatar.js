@@ -20,7 +20,7 @@ const SPARKS = [
  * 1 asleep · 2 eyes half open · 3 awake, a core · 4 sparks, the core glows · 5 shoulder plates and a
  * ring · 6 a chest emblem · 7 first wings · 8 full wings, a second ring · 9 a crown · 10 a halo, gold.
  */
-export default function AlterAvatar({ stage = 0, size = 220, animated = true, mood = 'calm', locked = false }) {
+export default function AlterAvatar({ stage = 0, size = 220, animated = true, mood = 'calm', locked = false, tag = '' }) {
   const i = Math.max(0, Math.min(stage, STAGES.length - 1));
   const lv = i + 1;
   const s = locked ? { ...STAGES[i], color: '#000000', glow: '#000000' } : STAGES[i];
@@ -46,8 +46,8 @@ export default function AlterAvatar({ stage = 0, size = 220, animated = true, mo
   const fill = locked ? 1 : lv === 1 ? 0.55 : lv === 2 ? 0.8 : 1;
   const sparks = lv >= 9 ? 8 : lv >= 6 ? 6 : lv >= 4 ? 4 : 0;
   const eye = bright ? '#FFE08A' : '#FFFFFF';
-  // Ids are per level, so two different alters on one screen never share a gradient.
-  const id = (n) => `${n}${lv}`;
+  // Ids are per level (and `tag`), so two alters on one screen never share a gradient.
+  const id = (n) => `${tag}${n}${lv}`;
 
   return (
     <View style={{ width: size, height: size, alignItems: 'center', justifyContent: 'center' }}>

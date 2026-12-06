@@ -271,7 +271,8 @@ export default function Home() {
         })}
       </ScrollView>
       <TabBar active={tab} onChange={openTab} scrollX={scrollX} pageWidth={pageSize.w} />
-      {cover ? <AlterCover onOpen={openApp} /> : null}
+      {/* Always mounted; it only hides once you're in. */}
+      <AlterCover shown={cover} onOpen={openApp} />
       <NightMode />
       {reviewToast ? (
         <ReviewToast
@@ -284,7 +285,7 @@ export default function Home() {
         />
       ) : null}
       <ReviewSheet visible={reviewOpen} day={reviewDay} onClose={() => setReviewOpen(false)} />
-      {/* After the cover: on iOS both are modals, and only one shows at a time. */}
+      {/* After the cover, so the level-up isn't hidden under it. */}
       <EvolutionModal
         visible={evolved && !cover}
         firstTime={firstTime}

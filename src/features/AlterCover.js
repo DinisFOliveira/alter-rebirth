@@ -1,5 +1,5 @@
-import React, { useEffect, useState } from 'react';
-import { Animated, Easing, Modal, PanResponder, Platform, Pressable, StyleSheet, Text, useWindowDimensions } from 'react-native';
+import React, { useEffect, useRef, useState } from 'react';
+import { Animated, Dimensions, Easing, PanResponder, Pressable, StyleSheet, Text, useWindowDimensions } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import * as Haptics from 'expo-haptics';
 import { Ionicons } from '@expo/vector-icons';
@@ -11,25 +11,28 @@ import { progression } from './progression';
 import { dayKey, useStore } from './store';
 import { colors, pixel, pixelBold } from './theme';
 
-// On iOS the cover lives in a modal that appears a moment after it mounts; JS-driven animations
-// don't depend on that timing, so only Android hands them to the native side.
-const native = Platform.OS === 'android';
 // Ease-out curves: quick to start, soft to land.
 const SOFT = Easing.bezier(0.22, 1, 0.36, 1);
 const LIFT = Easing.bezier(0.65, 0, 0.35, 1);
+// The cover's animations stay on the JS side: they are short, and the cover's views never wait
+// on the native animation module.
+const JS = { useNativeDriver: false };
 
 /**
  * The app's opening: your alter, big, over everything. The cover is solid from the first frame;
- * the alter fades in on it, breathes, and the cover slides
- * up out of the way when you tap anywhere or swipe up, leaving the Alter tab underneath.
+ * the alter fades in on it, breathes, and the cover slides up out of the way when you tap anywhere
+ * or swipe up, leaving the Alter tab underneath.
  *
- * On iOS it sits in a full-screen modal of its own: Expo Go lays the app out short while it opens
- * (above its "Loading project…" bar), and a modal always gets the whole screen.
+ * It stays mounted for the app's whole life and only hides (`shown` false): on iOS, taking its
+ * alter off the screen could leave a frozen copy of it behind. It is sized to the whole screen
+ * rather than to the app, because Expo Go can lay the app out short while it opens.
  */
-export default function AlterCover({ onOpen }) {
+export default function AlterCover({ shown, onOpen }) {
   const { state } = useStore();
   const insets = useSafeAreaInsets();
-  const { width, height } = useWindowDimensions();
+  const win = useWindowDimensions();
+  const width = win.width;
+  const height = Math.max(win.height, Dimensions.get('screen').height);
   const now = useNow();
   const today = dayKey(now);
   const prog = progression(state, today);
@@ -40,39 +43,52 @@ export default function AlterCover({ onOpen }) {
   const [enter] = useState(() => new Animated.Value(0)); // the opening fade
   const [lift] = useState(() => new Animated.Value(0)); // finger drag, then the exit
   const [bob] = useState(() => new Animated.Value(0)); // the "swipe up" hint
-  const [leaving, setLeaving] = useState(false);
-
+  // Read by the gesture handlers, which are made once.
+  const leaving = useRef(false);
+  const live = useRef({ height, onOpen });
   useEffect(() => {
-    Animated.timing(enter, { toValue: 1, duration: 900, easing: SOFT, useNativeDriver: native }).start();
+    live.current = { height, onOpen };
+  });
+
+  // Each time the cover is shown: back in place, then the alter fades in and the hint bobs.
+  useEffect(() => {
+    if (!shown) return undefined;
+    leaving.current = false;
+    lift.setValue(0);
+    enter.setValue(0);
+    Animated.timing(enter, { toValue: 1, duration: 900, easing: SOFT, ...JS }).start();
     const loop = Animated.loop(
       Animated.sequence([
-        Animated.timing(bob, { toValue: 1, duration: 1300, easing: Easing.inOut(Easing.sin), useNativeDriver: native }),
-        Animated.timing(bob, { toValue: 0, duration: 1300, easing: Easing.inOut(Easing.sin), useNativeDriver: native }),
+        Animated.timing(bob, { toValue: 1, duration: 1300, easing: Easing.inOut(Easing.sin), ...JS }),
+        Animated.timing(bob, { toValue: 0, duration: 1300, easing: Easing.inOut(Easing.sin), ...JS }),
       ])
     );
     loop.start();
     return () => loop.stop();
-  }, [enter, bob]);
+  }, [shown, enter, lift, bob]);
 
-  const open = () => {
-    if (leaving) return;
-    setLeaving(true);
+  const [open] = useState(() => () => {
+    if (leaving.current) return;
+    leaving.current = true;
     Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Soft).catch(() => {});
-    Animated.timing(lift, { toValue: -height, duration: 650, easing: LIFT, useNativeDriver: native }).start(() => onOpen());
-  };
+    Animated.timing(lift, { toValue: -live.current.height, duration: 650, easing: LIFT, ...JS }).start(() => live.current.onOpen());
+  });
 
+  // The refs are only read inside the gesture callbacks, never while rendering.
+  /* eslint-disable react-hooks/refs */
   const [pan] = useState(() =>
     PanResponder.create({
-      onMoveShouldSetPanResponder: (_, g) => Math.abs(g.dy) > 6 && Math.abs(g.dy) > Math.abs(g.dx),
+      onMoveShouldSetPanResponder: (_, g) => !leaving.current && Math.abs(g.dy) > 6 && Math.abs(g.dy) > Math.abs(g.dx),
       // The cover follows the finger up, and resists a little going down.
       onPanResponderMove: (_, g) => lift.setValue(g.dy < 0 ? g.dy : g.dy * 0.15),
       onPanResponderRelease: (_, g) => {
         if (g.dy < -80 || g.vy < -0.4) open();
-        else Animated.spring(lift, { toValue: 0, friction: 9, tension: 50, useNativeDriver: native }).start();
+        else Animated.spring(lift, { toValue: 0, friction: 9, tension: 50, ...JS }).start();
       },
-      onPanResponderTerminate: () => Animated.spring(lift, { toValue: 0, friction: 9, tension: 50, useNativeDriver: native }).start(),
+      onPanResponderTerminate: () => Animated.spring(lift, { toValue: 0, friction: 9, tension: 50, ...JS }).start(),
     })
   );
+  /* eslint-enable react-hooks/refs */
 
   const size = Math.min(width - 48, height * 0.5, 400);
   // Only lifting it fades the cover (so the tab shows through gently); the opening fades the content.
@@ -83,8 +99,14 @@ export default function AlterCover({ onOpen }) {
   const hintY = bob.interpolate({ inputRange: [0, 1], outputRange: [0, -7] });
   const hintFade = bob.interpolate({ inputRange: [0, 1], outputRange: [0.55, 1] });
 
-  const cover = (
-    <Animated.View style={[styles.cover, { opacity: fade, transform: [{ translateY: lift }] }]} {...pan.panHandlers}>
+  return (
+    <Animated.View
+      style={[styles.cover, { width, height, opacity: shown ? fade : 0, transform: [{ translateY: shown ? lift : -height }] }]}
+      pointerEvents={shown ? 'auto' : 'none'}
+      accessibilityElementsHidden={!shown}
+      importantForAccessibility={shown ? 'auto' : 'no-hide-descendants'}
+      {...pan.panHandlers}
+    >
       <Pressable
         onPress={open}
         style={[styles.fill, { paddingTop: insets.top + 28, paddingBottom: Math.max(insets.bottom, 16) + 8 }]}
@@ -102,7 +124,7 @@ export default function AlterCover({ onOpen }) {
         </Animated.View>
 
         <Animated.View style={[styles.middle, { opacity: enter, transform: [{ scale: Animated.multiply(grow, shrink) }] }]}>
-          <AlterAvatar stage={stageIndex} size={size} mood={mood.key} />
+          <AlterAvatar stage={stageIndex} size={size} mood={mood.key} animated={shown} tag="cover" />
         </Animated.View>
 
         <Animated.View style={[styles.hint, { opacity: Animated.multiply(enter, hintFade), transform: [{ translateY: hintY }] }]}>
@@ -112,16 +134,11 @@ export default function AlterCover({ onOpen }) {
       </Pressable>
     </Animated.View>
   );
-  if (Platform.OS !== 'ios') return cover;
-  return (
-    <Modal visible transparent animationType="none" statusBarTranslucent onRequestClose={open}>
-      {cover}
-    </Modal>
-  );
 }
 
 const styles = StyleSheet.create({
-  cover: { ...StyleSheet.absoluteFillObject, backgroundColor: colors.bg, zIndex: 50 },
+  // Pinned to the top-left and given the screen's size by hand (see above), over everything.
+  cover: { position: 'absolute', top: 0, left: 0, backgroundColor: colors.bg, zIndex: 50 },
   fill: { flex: 1, alignItems: 'center', paddingHorizontal: 20 },
   top: { alignItems: 'center', alignSelf: 'stretch' },
   // The alter takes the space between the name and the hint, centred in it.
