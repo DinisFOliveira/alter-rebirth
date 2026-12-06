@@ -2,7 +2,6 @@ import React, { useState } from 'react';
 import { Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
 import AlterAvatar from '../AlterAvatar';
-import AlterCover from '../AlterCover';
 import ProgramCard from '../ProgramCard';
 import { STAGES, STATS, STAT_KEYS, computeStats, stageIndexFor } from '../alter';
 import { Card, ProgressBar, PromptModal } from '../components';
@@ -12,16 +11,9 @@ import { achievements, alterLine, alterMood } from '../insights';
 import { progression } from '../progression';
 import { useNow } from '../now';
 
-export default function AlterScreen({ active = true }) {
+export default function AlterScreen() {
   const { state, setAlterName } = useStore();
   const [renaming, setRenaming] = useState(false);
-  // The big alter covers the tab every time you come to it; tap or swipe up to see the rest.
-  const [cover, setCover] = useState(true);
-  const [wasActive, setWasActive] = useState(active);
-  if (active !== wasActive) {
-    setWasActive(active);
-    if (active) setCover(true);
-  }
 
   const now = useNow();
   const today = dayKey(now);
@@ -163,16 +155,6 @@ export default function AlterScreen({ active = true }) {
           onClose={() => setRenaming(false)}
         />
       </ScrollView>
-      {cover ? (
-        <AlterCover
-          name={state.alterName}
-          stage={stage}
-          stageIndex={stageIndex}
-          level={lv.level}
-          mood={mood}
-          onOpen={() => setCover(false)}
-        />
-      ) : null}
     </View>
   );
 }

@@ -1,10 +1,11 @@
 import { Ionicons } from '@expo/vector-icons';
 import { StatusBar } from 'expo-status-bar';
 import { useEffect, useState } from 'react';
-import { Pressable, StyleSheet, Text, View } from 'react-native';
+import { AppState, Pressable, StyleSheet, Text, View } from 'react-native';
 import { SafeAreaView, useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { stageIndexFor } from '../features/alter';
+import AlterCover from '../features/AlterCover';
 import EvolutionModal from '../features/EvolutionModal';
 import { dayKey } from '../features/dates';
 import { useNow } from '../features/now';
@@ -31,6 +32,9 @@ const TABS = [
 ] as const;
 
 type TabKey = (typeof TABS)[number]['key'];
+
+/** Away from the app longer than this, and it opens on the alter again. */
+const COVER_AFTER_AWAY = 10 * 60 * 1000;
 
 function TabBar({ active, onChange }: { active: TabKey; onChange: (k: TabKey) => void }) {
   const insets = useSafeAreaInsets();
@@ -61,13 +65,30 @@ function TabBar({ active, onChange }: { active: TabKey; onChange: (k: TabKey) =>
 
 export default function Home() {
   const { state, markStageSeen, finishTimer } = useStore();
-  const [tab, setTab] = useState<TabKey>('today');
+  // The app opens on your alter: the big cover first, then the Alter tab underneath.
+  const [tab, setTab] = useState<TabKey>('alter');
   // Tabs stay loaded once visited, so drafts and scroll positions survive switching.
-  const [visited, setVisited] = useState<TabKey[]>(['today']);
+  const [visited, setVisited] = useState<TabKey[]>(['alter']);
   const openTab = (k: TabKey) => {
     setTab(k);
     setVisited((v) => (v.includes(k) ? v : [...v, k]));
   };
+  const [cover, setCover] = useState(true);
+  // Coming back after a while counts as opening the app again; a quick look at another app doesn't.
+  useEffect(() => {
+    let awaySince = 0;
+    const sub = AppState.addEventListener('change', (s) => {
+      if (s === 'background') awaySince = Date.now();
+      if (s !== 'active') return;
+      if (awaySince && Date.now() - awaySince > COVER_AFTER_AWAY) {
+        setCover(true);
+        setTab('alter');
+        setVisited((v) => (v.includes('alter') ? v : [...v, 'alter']));
+      }
+      awaySince = 0;
+    });
+    return () => sub.remove();
+  }, []);
   const stage = state ? stageIndexFor(levelInfo(computeXp(state)).level) : 0;
   const seen = state?.seenStage ?? 0;
   // A relapse can cost an evolution; lower the "seen" stage so evolving again is celebrated again.
@@ -104,11 +125,12 @@ export default function Home() {
             accessibilityElementsHidden={!on}
             importantForAccessibility={on ? 'auto' : 'no-hide-descendants'}
           >
-            {key === 'alter' ? <AlterScreen active={on} /> : <Screen />}
+            <Screen />
           </View>
         );
       })}
       <TabBar active={tab} onChange={openTab} />
+      {cover ? <AlterCover onOpen={() => setCover(false)} /> : null}
       <NightMode />
       <EvolutionModal
         visible={evolved}
