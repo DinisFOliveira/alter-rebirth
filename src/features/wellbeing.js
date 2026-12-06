@@ -35,7 +35,7 @@ export const isRestDay = (state, day) => !!state.badDays?.[day] && minimumDone(s
 
 /**
  * Vacation mode: state.vacations = [{ from, to }] (to = null while it's on). Vacation days are never
- * judged: nothing is lost, and there are no multipliers or milestones either.
+ * judged: nothing is lost, and there are no multipliers or streak bonuses either.
  */
 export const isVacation = (state, day) => (state.vacations || []).some((v) => day >= v.from && (!v.to || day <= v.to));
 

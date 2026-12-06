@@ -1,5 +1,6 @@
 import React, { useState } from 'react';
 import { Alert, Linking, Modal, Platform, Pressable, ScrollView, StyleSheet, Switch, Text, TextInput, View } from 'react-native';
+import { Ionicons } from '@expo/vector-icons';
 import BackupCard from './BackupCard';
 import { Button, Card, IconButton, KEYBOARD_DONE, KeyboardDoneBar } from './components';
 import { addDays, dayKey } from './dates';
@@ -8,13 +9,15 @@ import { useNow } from './now';
 import { parseNumber } from './planUi';
 import { currentVacation } from './wellbeing';
 import PlanFields from './PlanFields';
+import PlanSetupSheet from './PlanSetupSheet';
+import { isCustomPlan, planDays } from './plan';
 import RemindersCard from './RemindersCard';
 import { useStore } from './store';
 import { colors, MIN_TAP, pixel } from './theme';
 
 const DENIZ_SITE = 'https://nutrition.denizlg24.com/';
 
-/** Everything you set once: the Alter's name, the plan, meals, Today, reminders and your data. */
+/** Everything you set once: your plan, the Alter's name, meals, Today, reminders and your data. */
 export default function SettingsSheet({ visible, onClose }) {
   return (
     <Modal visible={visible} animationType="slide" presentationStyle="pageSheet" onRequestClose={onClose}>
@@ -39,6 +42,8 @@ function SettingsBody({ onClose }) {
   const { state, setAlterName, setPref, deleteMeal, resetAll, startVacation, endVacation, setHaircut } = useStore();
   const [name, setName] = useState(null); // draft while typing
   const [gym, setGym] = useState(null); // draft of the gym fee
+  const [planOpen, setPlanOpen] = useState(false);
+  const custom = isCustomPlan(state.plan);
   const meals = state.meals || [];
   const now = useNow();
   const today = dayKey(now);
@@ -76,6 +81,30 @@ function SettingsBody({ onClose }) {
         keyboardDismissMode="on-drag"
         automaticallyAdjustKeyboardInsets
       >
+        <Text style={styles.section}>YOUR PLAN</Text>
+        <Card>
+          <Pressable
+            onPress={() => setPlanOpen(true)}
+            accessibilityRole="button"
+            accessibilityLabel={custom ? `Your plan: ${state.plan.name}` : 'Your plan: the year plan. Make one of your own'}
+            style={styles.planRow}
+          >
+            <View style={styles.planIcon}>
+              <Ionicons name="compass" size={22} color={colors.accentText} />
+            </View>
+            <View style={{ flex: 1 }}>
+              <Text style={styles.label}>{custom ? state.plan.name : 'Year plan'}</Text>
+              <Text style={styles.small}>
+                {custom
+                  ? `Your own plan · ${planDays(state.plan)} days. Change it or make a new one.`
+                  : 'Make a plan of your own with an AI: any length, your phases, training and habits.'}
+              </Text>
+            </View>
+            <Ionicons name="chevron-forward" size={18} color={colors.muted} />
+          </Pressable>
+        </Card>
+        <PlanSetupSheet visible={planOpen} onClose={() => setPlanOpen(false)} />
+
         <Text style={styles.section}>YOUR ALTER</Text>
         <Card>
           <Text style={styles.label}>Name</Text>
@@ -210,7 +239,7 @@ function SettingsBody({ onClose }) {
           )}
         </Card>
 
-        <Text style={styles.section}>YEAR PLAN · STARTING POINT</Text>
+        <Text style={styles.section}>{custom ? 'YOUR PLAN' : 'YEAR PLAN'} · STARTING POINT</Text>
         <Card>
           <PlanFields />
         </Card>
@@ -272,4 +301,6 @@ const styles = StyleSheet.create({
   chip: { minHeight: MIN_TAP, justifyContent: 'center', paddingHorizontal: 14, borderRadius: 22, borderWidth: 1, borderColor: colors.border, backgroundColor: colors.cardAlt },
   chipOn: { borderColor: colors.accent, backgroundColor: '#2A2350' },
   chipText: { color: colors.muted, fontSize: 14, fontWeight: '600' },
+  planRow: { flexDirection: 'row', alignItems: 'center', gap: 12, minHeight: MIN_TAP },
+  planIcon: { width: 40, height: 40, borderRadius: 12, backgroundColor: colors.accentSoft, alignItems: 'center', justifyContent: 'center' },
 });

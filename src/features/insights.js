@@ -10,7 +10,7 @@ import { foodTargets } from './nutrition';
 import { coreIdsOn, hasCore, isPerfectDay } from './program';
 import { WINS, isReviewed } from './review';
 import { SLEEP_GOAL_MIN, lateNight, sleepMinutes } from './sleep';
-import { SESSIONS_PER_WEEK, prsOn, weekStart } from './training';
+import { prsOn, sessionsPerWeek, weekStart } from './training';
 import { isRestDay, isVacation } from './wellbeing';
 
 const shift = (key, n) => dayKey(addDays(parseDay(key), n));
@@ -150,8 +150,9 @@ export function trendAlerts(state, today) {
   if (under.every(Boolean)) alerts.push({ key: 'kcal', text: '🍽️ Under your calories two weeks in a row. The bulk only builds with the food.' });
 
   const sessions = recent.map((w) => w.filter((d) => trained(state, d)).length);
-  if (recent.every(tracked) && sessions.every((n) => n < SESSIONS_PER_WEEK - 1)) {
-    alerts.push({ key: 'train', text: `🏋️ ${sessions.join(' and ')} workouts the last two weeks. The plan wants ${SESSIONS_PER_WEEK}.` });
+  const perWeek = sessionsPerWeek(state.training);
+  if (recent.every(tracked) && sessions.every((n) => n < perWeek - 1)) {
+    alerts.push({ key: 'train', text: `🏋️ ${sessions.join(' and ')} workouts the last two weeks. The plan wants ${perWeek}.` });
   }
 
   const last7 = weekDays(shift(today, -7), shift(today, -1));
@@ -186,12 +187,13 @@ function dayRun(test, today, first) {
 
 /** Full weeks in a row with every planned session, plus this week once it's complete. */
 function trainingWeeks(state, today, first) {
+  const perWeek = Math.max(1, sessionsPerWeek(state.training));
   let best = 0;
   let run = 0;
   const thisMonday = weekStart(today);
   for (let m = weekStart(first); m <= thisMonday; m = shift(m, 7)) {
     const n = weekDays(m, minKey(shift(m, 6), today)).filter((d) => trained(state, d)).length;
-    if (n >= SESSIONS_PER_WEEK) {
+    if (n >= perWeek) {
       run += 1;
       best = Math.max(best, run);
     } else if (m !== thisMonday) run = 0;
@@ -217,7 +219,7 @@ export function challenges(state, today) {
   return [
     { key: 'protein30', emoji: '🥩', title: '30 days of protein', unit: 'days', goal: 30, ...protein },
     { key: 'weigh14', emoji: '⚖️', title: '14 mornings on the scale', unit: 'days', goal: 14, ...weigh },
-    { key: 'train4w', emoji: '🗓️', title: `4 weeks of ${SESSIONS_PER_WEEK} workouts`, unit: 'weeks', goal: 4, ...weeks },
+    { key: 'train4w', emoji: '🗓️', title: `4 weeks of ${Math.max(1, sessionsPerWeek(state.training))} workouts`, unit: 'weeks', goal: 4, ...weeks },
   ];
 }
 

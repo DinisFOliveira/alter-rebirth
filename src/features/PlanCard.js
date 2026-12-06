@@ -9,6 +9,7 @@ import {
   PHASE_INFO,
   cutRecommendation,
   dayTargets,
+  isCustomPlan,
   nextInbody,
   nextPhaseChange,
   projectWeight,
@@ -23,7 +24,7 @@ import { useNow } from './now';
 import { dayKey, useStore } from './store';
 import { colors, MIN_TAP, pixel, pixelBold } from './theme';
 
-/** The year plan: today's phase, calories and macros, the weight trend and what's coming. */
+/** The plan (the year plan or your own): today's phase, calories and macros, the weight trend and what's coming. */
 export default function PlanCard() {
   const { state } = useStore();
   const [open, setOpen] = useState(false);
@@ -32,7 +33,8 @@ export default function PlanCard() {
   const t = dayTargets(state, today);
   const inbody = nextInbody(state, today);
   const mondayChange = t.changes.find((c) => c.day === today);
-  const rec = t.phase.key === 'build' ? cutRecommendation(state, today) : null;
+  const custom = isCustomPlan(state.plan);
+  const rec = !custom && t.phase.key === 'build' ? cutRecommendation(state, today) : null;
   const phaseDay = Math.max(1, daysBetween(t.phase.since, today) + 1);
   // From 18:00 in the bulk: far behind on calories? Say so while there's still time to eat.
   const short = now.getHours() >= 18 ? bulkShortfall(state, today) : null;
@@ -41,20 +43,25 @@ export default function PlanCard() {
   const tone = rateTone(trend);
   const avg = weekAverage(state.body, today);
   const change = nextPhaseChange(state, today);
-  const projected = projectWeight(state, today, change.day);
-  const changeIn = daysBetween(today, change.day);
+  const projected = change ? projectWeight(state, today, change.day) : null;
+  const changeIn = change ? daysBetween(today, change.day) : 0;
+  const kicker = !custom
+    ? `YEAR PLAN · ${t.info.name.toUpperCase()} · DAY ${phaseDay}`
+    : t.phase.pending
+      ? `YOUR PLAN · STARTS ${shortDate(t.phase.cycle.start).toUpperCase()}`
+      : t.phase.after
+        ? 'YOUR PLAN · COMPLETE · MAINTAIN'
+        : `YOUR PLAN · ${t.info.name.toUpperCase()} · DAY ${phaseDay}`;
   const tip = tipFor(today, t.phase.key);
 
   return (
     <Card style={{ borderColor: t.info.color }}>
       <View style={styles.header}>
-        <Text style={[styles.kicker, { color: t.info.color }]}>
-          YEAR PLAN · {t.info.name.toUpperCase()} · DAY {phaseDay}
-        </Text>
+        <Text style={[styles.kicker, { color: t.info.color, flexShrink: 1 }]}>{kicker}</Text>
         <Pressable
           onPress={() => setOpen(true)}
           accessibilityRole="button"
-          accessibilityLabel="Open your year plan"
+          accessibilityLabel={custom ? 'Open your plan' : 'Open your year plan'}
           style={styles.planButton}
           hitSlop={6}
         >
@@ -90,10 +97,8 @@ export default function PlanCard() {
         </View>
       ) : null}
 
-      {changeIn > 0 && changeIn <= 7 ? (
-        <Text style={[styles.note, { color: PHASE_INFO[change.key].color, marginTop: 8 }]}>
-          {`${CHANGE_ICON[change.key]} ${PHASE_INFO[change.key].name} ${change.sure ? 'starts' : 'is planned to start'} in ${changeIn} day${changeIn === 1 ? '' : 's'} (${shortDate(change.day)}). ${CHANGE_TEXT[change.key]}`}
-        </Text>
+      {change && changeIn > 0 && changeIn <= 7 ? (
+        <Text style={[styles.note, { color: PHASE_INFO[change.key].color, marginTop: 8 }]}>{changeNote(change, changeIn, custom)}</Text>
       ) : null}
 
       {short != null ? (
@@ -134,6 +139,20 @@ const CHANGE_TEXT = {
   maintain: 'Calories go to maintenance for the summer.',
   build: 'A new build: calories go back up.',
 };
+const PLAN_CHANGE_TEXT = {
+  cut: 'Calories drop and protein goes up. Keep lifting heavy.',
+  maintain: 'Calories go to maintenance.',
+  build: 'Calories go up: eat for muscle.',
+};
+
+/** "✂️ Cut starts in 3 days (12 Jan). …" for the next phase change. */
+function changeNote(change, days, custom) {
+  const when = `in ${days} day${days === 1 ? '' : 's'} (${shortDate(change.day)})`;
+  const name = PHASE_INFO[change.key].name;
+  if (!custom) return `${CHANGE_ICON[change.key]} ${name} ${change.sure ? 'starts' : 'is planned to start'} ${when}. ${CHANGE_TEXT[change.key]}`;
+  if (change.end) return `🏁 Your plan ends ${when}. After it, calories stay at maintenance.`;
+  return `${CHANGE_ICON[change.key]} Phase ${change.index + 1} (${name}) starts ${when}. ${PLAN_CHANGE_TEXT[change.key]}`;
+}
 
 const styles = StyleSheet.create({
   rateRow: { flexDirection: 'row', alignItems: 'center', gap: 8, marginTop: 10 },

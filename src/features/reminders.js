@@ -120,7 +120,7 @@ async function schedule(state) {
     const date = at(nextInbody(state, today).due, `${INBODY_HOUR}:00`);
     if (date > now) {
       await Notifications.scheduleNotificationAsync({
-        content: { title: '📏 InBody day', body: 'Scan in the morning, fasted, then add the result in your year plan.' },
+        content: { title: '📏 InBody day', body: 'Scan in the morning, fasted, then add the result in your plan.' },
         trigger: { type: Notifications.SchedulableTriggerInputTypes.DATE, date },
       });
     }

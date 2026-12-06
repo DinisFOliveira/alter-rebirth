@@ -1,10 +1,15 @@
 /**
- * The yearly body plan: build, cut, maintain.
+ * The body plan: build, cut, maintain.
  *
- * Every cycle starts on 1 September (the first one on plan.firstStart), the cut always ends on
- * 31 May and maintenance runs 1 June to 31 August. The cut start moves with the fat gained while
- * building, measured with InBody. All the maths the plan describes lives here, so the screens
- * only show results.
+ * The year plan (the default): every cycle starts on 1 September (the first one on
+ * plan.firstStart), the cut always ends on 31 May and maintenance runs 1 June to 31 August. The cut
+ * start moves with the fat gained while building, measured with InBody.
+ *
+ * Your own plan (plan.kind 'custom', made with an AI in Settings → Your plan, see planImport.js):
+ * phases in order from plan.firstStart, each with its own days, calories, protein and weekly
+ * rate. Before it starts and after it ends you eat at maintenance.
+ *
+ * All the maths the plan describes lives here, so the screens only show results.
  */
 import { addDays, dayKey, daysBetween, parseDay } from './dates';
 
@@ -60,13 +65,16 @@ export const EMPTY_BODY = { weights: {}, food: {}, inbody: [] };
 /** Activity factor for 4 gym days a week. */
 export const ACTIVITY = 1.55;
 
+/** The plan's activity factor: from your training days in your own plan, else 4 gym days a week. */
+export const activityOf = (plan) => plan.activityFactor ?? ACTIVITY;
+
 /** Basal calories (Mifflin–St Jeor) from the plan's starting numbers. */
 export function basalKcal(plan) {
-  return Math.round(10 * plan.startWeight + 6.25 * plan.heightCm - 5 * plan.age + 5);
+  return Math.round(10 * plan.startWeight + 6.25 * plan.heightCm - 5 * plan.age + (plan.sex === 'female' ? -161 : 5));
 }
 
 /** Maintenance estimate from the starting numbers, rounded to 10 kcal. */
-export const estimatedMaintenance = (plan) => Math.round((basalKcal(plan) * ACTIVITY) / 10) * 10;
+export const estimatedMaintenance = (plan) => Math.round((basalKcal(plan) * activityOf(plan)) / 10) * 10;
 
 // ---------- Small helpers ----------
 
@@ -112,10 +120,57 @@ export function shortDate(key) {
   return parseDay(key).toLocaleDateString('en-GB', { day: 'numeric', month: 'short' });
 }
 
+// ---------- Your own plan ----------
+
+/** A plan made with an AI and imported in Settings → Your plan. */
+export const isCustomPlan = (plan) => plan?.kind === 'custom' && Array.isArray(plan.phases) && plan.phases.length > 0;
+
+/** Days in your own plan. */
+export const planDays = (plan) => plan.phases.reduce((n, p) => n + p.days, 0);
+
+/** Your own plan as one cycle: from its first day to the day after its last. */
+function customCycle(plan) {
+  const end = shift(plan.firstStart, planDays(plan));
+  return { key: plan.name || 'Your plan', start: plan.firstStart, end, next: end, custom: true };
+}
+
+/** The phase of your own plan on a day; maintenance before it starts (pending) and after it ends (after). */
+function customPhase(plan, day) {
+  const cycle = customCycle(plan);
+  if (day < cycle.start) return { key: 'maintain', cycle, since: cycle.start, until: shift(cycle.start, -1), pending: true, index: -1, entry: null };
+  let since = cycle.start;
+  for (let i = 0; i < plan.phases.length; i += 1) {
+    const entry = plan.phases[i];
+    const next = shift(since, entry.days);
+    if (day < next) return { key: entry.type, cycle, since, until: shift(next, -1), index: i, entry };
+    since = next;
+  }
+  return { key: 'maintain', cycle, since: cycle.end, until: null, after: true, index: plan.phases.length, entry: null };
+}
+
+/** Every phase of your own plan with its dates: [{ index, key, since, until, entry }]. */
+export function planPhases(plan) {
+  let since = plan.firstStart;
+  return plan.phases.map((entry, index) => {
+    const next = shift(since, entry.days);
+    const p = { index, key: entry.type, since, until: shift(next, -1), entry };
+    since = next;
+    return p;
+  });
+}
+
+/** A phase's numbers: the standard ones, with your own plan's calories, protein and rate on top. */
+export function phaseInfoFor(phase) {
+  const info = PHASE_INFO[phase.key];
+  const e = phase.entry;
+  return e ? { ...info, adjust: e.kcal, proteinPerKg: e.protein, range: e.rate } : info;
+}
+
 // ---------- Cycle and phase ----------
 
 /** The cycle a day belongs to: start (I), end (E = 1 June, the day after the cut), next start. */
 export function cycleFor(plan, day = dayKey()) {
+  if (isCustomPlan(plan)) return customCycle(plan);
   const first = plan.firstStart;
   let start = first;
   let nextYear = parseDay(first).getMonth() >= 8 ? parseDay(first).getFullYear() + 1 : parseDay(first).getFullYear();
@@ -146,6 +201,7 @@ export function cutWindow(cycle) {
 
 /** Which phase a day is in, and since when. */
 export function phaseFor(plan, day = dayKey()) {
+  if (isCustomPlan(plan)) return customPhase(plan, day);
   const cycle = cycleFor(plan, day);
   if (day >= cycle.end) return { key: 'maintain', cycle, since: cycle.end, until: shift(cycle.next, -1) };
   const started = plan.cutStarts?.[cycle.key];
@@ -236,7 +292,7 @@ export function macrosFor(kcal, proteinPerKg, weight) {
  */
 export function dayTargets(state, day = dayKey()) {
   const phase = phaseFor(state.plan, day);
-  const info = PHASE_INFO[phase.key];
+  const info = phaseInfoFor(phase);
   const start = maintenanceOn(state, phase.since);
   let kcal = round10(start.value + info.adjust);
   const changes = [];
@@ -279,7 +335,7 @@ function mondayCheck(state, monday, kcal, info) {
 
 /** The 2-week trend right now, compared with the phase's range. */
 export function trendStatus(state, day = dayKey()) {
-  const info = PHASE_INFO[phaseFor(state.plan, day).key];
+  const info = phaseInfoFor(phaseFor(state.plan, day));
   const rate = weightRate(state.body, shift(day, -13), shift(day, 1));
   if (rate == null) return { rate: null, status: 'unknown', range: info.range };
   const [lo, hi] = info.range;
@@ -308,10 +364,20 @@ export function projectWeight(state, day, toDay) {
 
 /**
  * The next phase change: { key, day, sure }. In the build the cut date is the plan's best guess
- * (`sure` false) unless you already started it.
+ * (`sure` false) unless you already started it. In your own plan: the next phase (index), or the
+ * end of the plan (`end`, then maintenance); null once it has ended.
  */
 export function nextPhaseChange(state, day = dayKey()) {
   const phase = phaseFor(state.plan, day);
+  if (isCustomPlan(state.plan)) {
+    const phases = state.plan.phases;
+    if (phase.pending) return { key: phases[0].type, day: phase.cycle.start, sure: true, index: 0 };
+    if (phase.after) return null;
+    const next = phases[phase.index + 1];
+    return next
+      ? { key: next.type, day: shift(phase.until, 1), sure: true, index: phase.index + 1 }
+      : { key: 'maintain', day: phase.cycle.end, sure: true, end: true };
+  }
   if (phase.key === 'cut') return { key: 'maintain', day: phase.cycle.end, sure: true };
   if (phase.key === 'maintain') return { key: 'build', day: phase.cycle.next, sure: true };
   const rec = cutRecommendation(state, day);
@@ -341,6 +407,7 @@ export function nextInbody(state, day = dayKey()) {
  * the range uses its spread. Needs 4 readings over 6 weeks, otherwise it's 1 March.
  */
 export function cutRecommendation(state, day = dayKey()) {
+  if (isCustomPlan(state.plan)) return null;
   const cycle = cycleFor(state.plan, day);
   const win = cutWindow(cycle);
   const tomorrow = shift(day, 1);

@@ -10,7 +10,7 @@ import { fmt } from './planUi';
 import { COMEBACK_XP, SOCIAL_XP } from './progression';
 import { dayKey, useStore } from './store';
 import { colors, MIN_TAP, pixel } from './theme';
-import { weekStart } from './training';
+import { sessionsPerWeek, weekStart } from './training';
 
 /** How long you've been clean of your main vice. */
 export function AlterNote({ now }) {
@@ -62,7 +62,7 @@ export function WeekSummaryCard({ today, now }) {
   const w = weekSummary(state, today);
   const rows = [
     ['flame', 'Perfect days', `${w.perfect}/${w.days}`],
-    ['barbell', 'Workouts', `${w.workouts}/4`],
+    ['barbell', 'Workouts', `${w.workouts}/${sessionsPerWeek(state.training)}`],
     ['nutrition', 'Protein hit', `${w.protein}/${w.days} days`],
     ['restaurant', 'Calories', w.avgKcal ? `${fmt(w.avgKcal)} avg · target ${fmt(w.avgTarget)}` : 'not logged'],
     ['scale', 'Weight', w.weightChange != null ? `${w.weightChange > 0 ? '+' : ''}${w.weightChange.toFixed(2)} kg vs last week` : 'need weigh-ins'],

@@ -12,20 +12,20 @@
  * - 7 perfect days in a row heal one strike.
  * - A minimum day (see wellbeing.js) with the minimum done is not a miss: no penalty, no strike,
  *   the streak pauses.
- * - Milestones (7, 30, 100, 200 perfect days in a cycle) give bonus XP.
+ * - Every 5 perfect days in a row give a streak bonus (STREAK_XP). Today counts as soon as it's
+ *   perfect. A missed day starts the count again; a minimum day or a vacation pauses it.
  * - A finished workout gives WORKOUT_XP, plus PR_XP per exercise with a new record.
  * - After a relapse, the first perfect day is a comeback (+COMEBACK_XP), and 3 perfect days in a row
  *   win back half of the XP the relapse took (redemption).
  * - Vacation days (see wellbeing.js) are never judged: no penalty, no strike, no multiplier, no
- *   milestone. Habits still give their plain XP.
+ *   streak bonus. Habits still give their plain XP.
  * - Focus blocks and social challenges (even the ones that went badly) give XP too.
  * Days are judged from program.judgeFrom (the day these rules arrived) and never today,
  * which is still open.
  */
 import { STAGES } from './alter';
 import { addDays, dayKey, daysBetween, parseDay } from './dates';
-import { cycleFor } from './plan';
-import { MILESTONES, hasCore, isPerfectDay } from './program';
+import { STREAK_BLOCK, STREAK_XP, hasCore, isPerfectDay } from './program';
 import { REVIEW_XP, isReviewed } from './review';
 import { prsOn } from './training';
 import { isRestDay, isVacation } from './wellbeing';
@@ -101,7 +101,6 @@ export function progression(state, today = dayKey()) {
   let healRun = 0;
   let lost = 0;
   const events = [];
-  const perfectInCycle = {};
   let pendingComeback = false;
   let comebacks = 0;
   let redemption = null; // { lost, run } after a relapse
@@ -138,15 +137,10 @@ export function progression(state, today = dayKey()) {
       }
     }
 
-    const cycle = cycleFor(state.plan, d);
-    if (perfect && d >= cycle.start) {
-      const key = cycle.key;
-      perfectInCycle[key] = (perfectInCycle[key] || 0) + 1;
-      const m = MILESTONES.find((x) => x.day === perfectInCycle[key]);
-      if (m) {
-        xp += m.xp;
-        events.push({ day: d, type: 'milestone', xp: m.xp, text: `${m.day} perfect days` });
-      }
+    // Streak bonus: this perfect day closes a block of 5 in a row (the streak so far counts past days only).
+    if (ruled && perfect && (streak + 1) % STREAK_BLOCK === 0) {
+      xp += STREAK_XP;
+      events.push({ day: d, type: 'streak', xp: STREAK_XP, text: `${streak + 1} perfect days in a row` });
     }
 
     if (ruled && d < today) {

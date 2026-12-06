@@ -8,7 +8,7 @@ import { bulkShortfall } from './food';
 import { nextInbody } from './plan';
 import { coreHabitIds, isPerfectDay } from './program';
 import { isReviewed } from './review';
-import { SESSIONS_PER_WEEK, weekStart, weekVolume } from './training';
+import { sessionsPerWeek, weekStart, weekVolume } from './training';
 import { haircutStatus } from './life';
 import { isRestDay, isVacation, minimumDone, minimumIds } from './wellbeing';
 
@@ -72,7 +72,7 @@ export function shouldRemind(key, state, day, today = dayKey()) {
       if (isToday && trainedOn(state, today)) return false;
       // This week's sessions are done: no more gym reminders until Monday.
       const week = weekVolume(state.training, today);
-      if (week.sessions >= SESSIONS_PER_WEEK && weekStart(day) === week.from) return false;
+      if (week.sessions >= sessionsPerWeek(state.training) && weekStart(day) === week.from) return false;
       const usual = usualTrainingDays(state, today);
       return !usual || usual.has(parseDay(day).getDay());
     }

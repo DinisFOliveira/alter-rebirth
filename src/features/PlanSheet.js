@@ -6,14 +6,16 @@ import PlanFields from './PlanFields';
 import { daysBetween, parseDay } from './dates';
 import { NumberField, fmt, fmtKg, fmtRate } from './planUi';
 import {
-  ACTIVITY,
   PHASE_INFO,
+  activityOf,
   basalKcal,
   cutRecommendation,
   dayTargets,
   inbodyFor,
+  isCustomPlan,
   nextInbody,
   nextPhaseChange,
+  planPhases,
   projectWeight,
   shortDate,
   trendStatus,
@@ -38,7 +40,7 @@ const TREND_TEXT = {
   unknown: ['Not enough weigh-ins yet', colors.muted],
 };
 
-/** The whole year plan: targets, maintenance, weight trend, InBody and when to cut. */
+/** The whole plan (the year plan or your own): phases, targets, maintenance, weight trend, InBody and when to cut. */
 export default function PlanSheet({ visible, onClose }) {
   return (
     <Modal visible={visible} animationType="slide" presentationStyle="pageSheet" onRequestClose={onClose}>
@@ -57,13 +59,15 @@ function PlanBody({ onClose }) {
   const trend = trendStatus(state, today);
   const thisWeek = weekAverage(state.body, today);
   const lastWeek = weekAverage(state.body, dayKey(addDays(now, -7)));
-  const rec = cutRecommendation(state, today);
+  const custom = isCustomPlan(state.plan);
+  const rec = custom ? null : cutRecommendation(state, today);
   const measurements = inbodyFor(state, phase.cycle);
   const ib = nextInbody(state, today);
   const [fatPct, setFatPct] = useState(null);
   const [ibWeight, setIbWeight] = useState(state.body.weights[today] ?? null);
   const startedCut = state.plan.cutStarts?.[phase.cycle.key];
   const change = nextPhaseChange(state, today);
+  const projected = change ? projectWeight(state, today, change.day) : null;
 
   const recentWeights = Object.entries(state.body.weights)
     .sort(([a], [b]) => (a < b ? 1 : -1))
@@ -97,7 +101,7 @@ function PlanBody({ onClose }) {
   } else if (m.source === 'frozen') {
     maintenanceText = `Frozen until ${shortDate(m.frozenUntil)}. The first 14 days of a phase move water and glycogen, not fat.`;
   } else {
-    maintenanceText = `Your starting estimate (basal ~${fmt(basalKcal(state.plan))} kcal × ${ACTIVITY}; change it under Starting point). It is replaced by your measured maintenance after 4 weeks of logged food and weigh-ins.`;
+    maintenanceText = `Your starting estimate (basal ~${fmt(basalKcal(state.plan))} kcal × ${activityOf(state.plan)}; change it under Starting point). It is replaced by your measured maintenance after 4 weeks of logged food and weigh-ins.`;
   }
 
   return (
@@ -105,7 +109,7 @@ function PlanBody({ onClose }) {
       <View style={styles.header}>
         <View style={styles.headerSide} />
         <Text style={styles.headerTitle} accessibilityRole="header">
-          Year plan
+          {custom ? 'Your plan' : 'Year plan'}
         </Text>
         <Pressable onPress={onClose} style={[styles.headerSide, styles.done]} accessibilityRole="button" hitSlop={8}>
           <Text style={styles.doneText}>Done</Text>
@@ -114,7 +118,37 @@ function PlanBody({ onClose }) {
 
       <ScrollView contentContainerStyle={styles.body} keyboardShouldPersistTaps="handled" automaticallyAdjustKeyboardInsets>
         {/* Cycle */}
-        <Text style={styles.section}>CYCLE {phase.cycle.key}</Text>
+        <Text style={styles.section}>{custom ? `YOUR PLAN · ${state.plan.name.toUpperCase()}` : `CYCLE ${phase.cycle.key}`}</Text>
+        {custom ? (
+          <Card>
+            {planPhases(state.plan).map((p) => {
+              const info = PHASE_INFO[p.key];
+              const on = !phase.pending && !phase.after && p.index === phase.index;
+              const e = p.entry;
+              return (
+                <View key={p.index} style={[styles.phaseRow, on && { borderColor: info.color, backgroundColor: colors.cardAlt }]}>
+                  <View style={[styles.dot, { backgroundColor: info.color }]} />
+                  <View style={{ flex: 1 }}>
+                    <Text style={[styles.phaseName, { color: info.color }]}>
+                      {p.index + 1}. {info.name}
+                      {on ? '  · now' : ''}
+                    </Text>
+                    <Text style={styles.phaseMeta}>
+                      {`${shortDate(p.since)} → ${shortDate(p.until)} · ${e.days} days · ${e.kcal > 0 ? '+' : ''}${e.kcal || '±0'} kcal · ${e.protein} g/kg protein · ${fmtRate(e.rate[0])} to ${fmtRate(e.rate[1])}`}
+                    </Text>
+                  </View>
+                </View>
+              );
+            })}
+            <Text style={[styles.small, { marginTop: 8 }]}>
+              {phase.pending
+                ? `Starts ${shortDate(phase.cycle.start)}. Until then, calories stay at maintenance.`
+                : phase.after
+                  ? 'Your plan is complete: calories stay at maintenance. Make your next plan in Settings → Your plan.'
+                  : 'To change your plan, make a new one in Settings → Your plan.'}
+            </Text>
+          </Card>
+        ) : (
         <Card>
           {['build', 'cut', 'maintain'].map((k) => {
             const info = PHASE_INFO[k];
@@ -142,6 +176,7 @@ function PlanBody({ onClose }) {
             );
           })}
         </Card>
+        )}
 
         {/* Targets */}
         <Text style={styles.section}>TODAY</Text>
@@ -184,9 +219,7 @@ function PlanBody({ onClose }) {
           <Text style={[styles.small, { color: TREND_TEXT[trend.status][1] }]}>
             {TREND_TEXT[trend.status][0]} · aim {fmtRate(trend.range[0])} to {fmtRate(trend.range[1])}
           </Text>
-          {projectWeight(state, today, change.day) != null ? (
-            <Row label={`At this rate on ${shortDate(change.day)}`} value={`≈ ${fmtKg(projectWeight(state, today, change.day))} kg`} />
-          ) : null}
+          {projected != null ? <Row label={`At this rate on ${shortDate(change.day)}`} value={`≈ ${fmtKg(projected)} kg`} /> : null}
           {recentWeights.length ? (
             <View style={styles.weights}>
               {recentWeights.map(([k, kg]) => (
@@ -227,11 +260,13 @@ function PlanBody({ onClose }) {
             style={{ marginTop: 10 }}
           />
           <Text style={[styles.small, { marginTop: 8 }]}>
-            Started at {state.plan.startFatPct}% · target at the end of the cut ≈ {state.plan.targetFatPct}% (for information only).
+            Started at {state.plan.startFatPct}% · {custom ? 'your goal' : 'target at the end of the cut'} ≈ {state.plan.targetFatPct}% (for information only).
           </Text>
         </Card>
 
-        {/* Cut */}
+        {/* Cut (the year plan only: your own plan has its dates) */}
+        {custom ? null : (
+        <>
         <Text style={styles.section}>WHEN TO CUT</Text>
         <Card>
           {phase.key === 'build' ? (
@@ -281,6 +316,8 @@ function PlanBody({ onClose }) {
             <Text style={styles.small}>The cut is done. Maintain until 31 August; the next build starts on 1 September.</Text>
           )}
         </Card>
+        </>
+        )}
 
         <Text style={styles.section}>STARTING POINT</Text>
         <Card>

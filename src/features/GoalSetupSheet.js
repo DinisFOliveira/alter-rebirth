@@ -5,7 +5,7 @@ import { Button, KEYBOARD_DONE, KeyboardDoneBar } from './components';
 import { addDays, dayKey } from './dates';
 import { ACTIVITIES, AIMS, SPLITS, WEEKLY, goalNumbers, weeklyLabel } from './nutrition';
 import { fmt, fmtKg, parseNumber } from './planUi';
-import { shortDate } from './plan';
+import { isCustomPlan, shortDate } from './plan';
 import { useNow } from './now';
 import { useStore } from './store';
 import { colors, MIN_TAP, pixelBold } from './theme';
@@ -115,21 +115,31 @@ function Wizard({ onClose }) {
           <>
             <Text style={styles.q}>What is your goal?</Text>
             <Text style={styles.sub}>Your calories and macros are worked out from your answers. You can change them any time.</Text>
-            {AIMS.map((a) => (
-              <Option key={a.key} on={d.aim === a.key} onPress={() => pickAim(a.key)} title={`${a.emoji}  ${a.label}`} hint={a.hint} />
-            ))}
+            {AIMS.map((a) => {
+              const own = a.key === 'plan' && isCustomPlan(state.plan);
+              return (
+                <Option
+                  key={a.key}
+                  on={d.aim === a.key}
+                  onPress={() => pickAim(a.key)}
+                  title={`${a.emoji}  ${own ? 'Follow my plan' : a.label}`}
+                  hint={own ? `"${state.plan.name}": its phases, adjusted every Monday from your weight` : a.hint}
+                />
+              );
+            })}
           </>
         ) : null}
 
         {key === 'plan' ? (
           <>
-            <Text style={styles.q}>🗓️ Your year plan</Text>
+            <Text style={styles.q}>🗓️ {isCustomPlan(state.plan) ? 'Your plan' : 'Your year plan'}</Text>
             <Text style={styles.sub}>
-              Calories follow the phase you are in: build from September, cut until 31 May, maintain over the summer. Every Monday
-              they move by up to 150 kcal if your weight trend is off. Protein is set per kg of body weight.
+              {isCustomPlan(state.plan)
+                ? 'Calories follow the phase you are in, as your plan sets them. Every Monday they move by up to 150 kcal if your weight trend is off. Protein is set per kg of body weight.'
+                : 'Calories follow the phase you are in: build from September, cut until 31 May, maintain over the summer. Every Monday they move by up to 150 kcal if your weight trend is off. Protein is set per kg of body weight.'}
             </Text>
             <Text style={styles.sub}>Your plan’s numbers (weight, height, age, maintenance) are in the Plan card under Calories.</Text>
-            <Button label="Use my year plan" onPress={finish} style={{ marginTop: 20 }} />
+            <Button label={isCustomPlan(state.plan) ? 'Use my plan' : 'Use my year plan'} onPress={finish} style={{ marginTop: 20 }} />
           </>
         ) : null}
 

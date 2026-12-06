@@ -12,8 +12,7 @@ import { dayKey, useStore } from '../store';
 import { colors, MIN_TAP, textOn } from '../theme';
 import {
   MUSCLES,
-  SESSIONS_PER_WEEK,
-  TEMPLATES,
+  TRAINING_SPLITS,
   WEEKLY_MAX,
   bestE1rm,
   daysSinceTraining,
@@ -26,6 +25,9 @@ import {
   prsOn,
   recentSessions,
   sessionSummary,
+  sessionsPerWeek,
+  splitOf,
+  splitTemplates,
   suggestion,
   templateFor,
   warmupSets,
@@ -255,7 +257,7 @@ export default function TrainScreen() {
   const sessionMenu = () =>
     showActions(templateFor(session.template)?.name || 'Workout', [
       ...(loggedSets === 0
-        ? TEMPLATES.filter((t) => t.key !== session.template).map((t) => ({
+        ? splitTemplates(training).filter((t) => t.key !== session.template).map((t) => ({
             label: `Switch to ${t.name}`,
             onPress: () => store.startWorkout(today, t.key),
           }))
@@ -279,7 +281,7 @@ export default function TrainScreen() {
       keyboardDismissMode="on-drag"
       automaticallyAdjustKeyboardInsets
     >
-      <Title sub={view === 'calories' ? undefined : `This week: ${week.sessions}/${SESSIONS_PER_WEEK} sessions · upper/lower`}>Train</Title>
+      <Title sub={view === 'calories' ? undefined : `This week: ${week.sessions}/${sessionsPerWeek(training)} sessions · ${TRAINING_SPLITS[splitOf(training)].label.toLowerCase()}`}>Train</Title>
       <View style={styles.switch} accessibilityRole="tablist">
         {[
           ['workout', '🏋️ Workout'],
@@ -302,7 +304,7 @@ export default function TrainScreen() {
       {!session && sinceLast != null && sinceLast >= 3 ? (
         <View style={styles.nudge}>
           <Text style={styles.nudgeText}>
-            {sinceLast} days since your last session. The bulk only builds muscle if you train: get in there today.
+            {sinceLast} days since your last session. Muscle is built and kept by training: get in there today.
           </Text>
         </View>
       ) : null}
@@ -312,7 +314,7 @@ export default function TrainScreen() {
           <Text style={styles.cardTitle}>{"Today's workout"}</Text>
           <Text style={styles.muted}>Next in your rotation: {templateFor(suggested).name}</Text>
           <View style={styles.chips} accessibilityRole="radiogroup" accessibilityLabel="Workout">
-            {TEMPLATES.map((t) => {
+            {splitTemplates(training).map((t) => {
               const on = t.key === chosen;
               return (
                 <Pressable

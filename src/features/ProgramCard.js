@@ -2,14 +2,14 @@ import React, { useState } from 'react';
 import { Pressable, StyleSheet, Text, View } from 'react-native';
 import Svg, { Circle } from 'react-native-svg';
 import { Card } from './components';
-import { PHASE_INFO, shortDate } from './plan';
-import { MILESTONES, programStatus } from './program';
+import { PHASE_INFO, planPhases, shortDate } from './plan';
+import { STREAK_BLOCK, STREAK_XP, programStatus } from './program';
 import { RULES, progression } from './progression';
 import { useNow } from './now';
 import { dayKey, useStore } from './store';
 import { colors, MIN_TAP, pixel, pixelBold } from './theme';
 
-const EVENT_ICON = { miss: '❌', relapse: '💀', heal: '💚', milestone: '🏆', rest: '🌧️', workout: '🏋️', comeback: '💪', redeem: '🔁' };
+const EVENT_ICON = { miss: '❌', relapse: '💀', heal: '💚', streak: '🔥', rest: '🌧️', workout: '🏋️', comeback: '💪', redeem: '🔁' };
 
 function Ring({ value, color, size = 120, stroke = 10, children, ...a11y }) {
   const r = (size - stroke) / 2;
@@ -36,64 +36,117 @@ function Ring({ value, color, size = 120, stroke = 10, children, ...a11y }) {
   );
 }
 
-/** The year cycle (build, cut, maintain) shown on the Alter screen. */
+/** The plan's cycle (the year plan's build, cut, maintain, or your own phases) on the Alter screen. */
 export default function ProgramCard() {
   const { state } = useStore();
   const [showRules, setShowRules] = useState(false);
   const today = dayKey(useNow());
   const run = programStatus(state, today);
   const prog = progression(state, today);
-  const nextMilestone = MILESTONES.find((m) => run.successes < m.day);
+  const phases = run.custom ? planPhases(state.plan) : null;
+  const flexOf = (p) => Math.max(p.entry.days, run.totalDays / 8);
+  const flexSum = phases ? phases.reduce((n, p) => n + flexOf(p), 0) : 1;
+  const ringValue = run.pending ? 0 : run.after ? 1 : run.day / run.totalDays;
+  const ringLabel = run.pending
+    ? `Your plan starts in ${run.startsIn} ${run.startsIn === 1 ? 'day' : 'days'}`
+    : run.after
+      ? 'Your plan is complete'
+      : `${run.phase.name} phase, day ${run.phaseDay}. Day ${run.day} of ${run.totalDays} in the ${run.custom ? 'plan' : 'cycle'}`;
+  // The block of 5 in progress: a block closed today stays full until tomorrow.
+  const justClosed = prog.todayPerfect && prog.streak > 0 && prog.streak % STREAK_BLOCK === 0;
+  const filled = justClosed ? STREAK_BLOCK : prog.streak % STREAK_BLOCK;
+  const left = STREAK_BLOCK - filled;
+  const nextBox = !justClosed && !prog.todayPerfect && !prog.todayVacation && run.coreCount > 0 ? filled : -1;
+  const streakNote =
+    run.coreCount === 0
+      ? `Pick core habits to start: ${STREAK_BLOCK} perfect days in a row give +${STREAK_XP} XP.`
+      : prog.todayVacation
+        ? 'On vacation: the streak is paused.'
+        : justClosed
+          ? `${prog.streak} in a row: +${STREAK_XP} XP today! The next ${STREAK_BLOCK} start tomorrow.`
+          : `${left} more perfect ${left === 1 ? 'day' : 'days'} in a row for +${STREAK_XP} XP`;
 
   return (
     <Card>
       <View style={styles.header}>
-        <Text style={styles.kicker}>CYCLE {run.cycle.key}</Text>
+        <Text style={styles.kicker}>{run.custom ? 'YOUR PLAN' : `CYCLE ${run.cycle.key}`}</Text>
         <Text style={styles.kicker}>
-          DAY {run.day} / {run.totalDays}
+          {run.pending ? `STARTS ${shortDate(run.cycle.start).toUpperCase()}` : run.after ? 'COMPLETE' : `DAY ${run.day} / ${run.totalDays}`}
         </Text>
       </View>
 
       <View style={styles.main}>
-        <Ring
-          value={run.day / run.totalDays}
-          color={run.phase.color}
-          accessible
-          accessibilityLabel={`${run.phase.name} phase, day ${run.phaseDay}. Day ${run.day} of ${run.totalDays} in the cycle`}
-        >
+        <Ring value={ringValue} color={run.phase.color} accessible accessibilityLabel={ringLabel}>
           {/* The ring has a fixed size, so these labels grow only a little with larger text. */}
           <Text style={[styles.dayLabel, { color: run.phase.color }]} maxFontSizeMultiplier={1.2}>
-            {run.phase.name.toUpperCase()}
+            {run.pending ? 'STARTS IN' : run.after ? 'DONE' : run.phase.name.toUpperCase()}
           </Text>
           <Text style={styles.day} maxFontSizeMultiplier={1.2}>
-            {run.phaseDay}
+            {run.pending ? run.startsIn : run.after ? run.totalDays : run.phaseDay}
           </Text>
           <Text style={styles.of} maxFontSizeMultiplier={1.2}>
-            {run.phaseDay === 1 ? 'day' : 'days'} in
+            {run.pending ? (run.startsIn === 1 ? 'day' : 'days') : run.after ? 'days' : `${run.phaseDay === 1 ? 'day' : 'days'} in`}
           </Text>
         </Ring>
         <View style={{ flex: 1 }}>
-          <Text style={[styles.phase, { color: run.phase.color }]}>{run.phase.name} phase</Text>
+          <Text style={[styles.phase, { color: run.phase.color }]}>
+            {run.pending ? 'Not started yet' : run.after ? 'Plan complete' : `${run.phase.name} phase`}
+          </Text>
+          {run.custom ? (
+            <Text style={styles.phaseDesc}>
+              {run.pending || run.after
+                ? 'Calories stay at maintenance.'
+                : `Phase ${run.phaseIndex + 1} of ${phases.length} · until ${shortDate(run.phaseUntil)}`}
+            </Text>
+          ) : null}
         </View>
       </View>
 
-      <View style={styles.timeline} accessible accessibilityLabel="Cycle: build until the cut, cut until 31 May, maintain June to August">
-        {['build', 'cut', 'maintain'].map((k) => {
-          const on = k === run.phaseKey;
-          const info = PHASE_INFO[k];
-          return (
-            <View key={k} style={[styles.seg, { borderColor: info.color }, on && { backgroundColor: info.color }]}>
-              <Text style={[styles.segText, { color: on ? '#0B0B12' : info.color }]}>{info.name}</Text>
-            </View>
-          );
-        })}
-      </View>
+      {phases ? (
+        <View
+          style={styles.timeline}
+          accessible
+          accessibilityLabel={`Your plan: ${phases.map((p) => `${PHASE_INFO[p.key].name} ${p.entry.days} days`).join(', ')}`}
+        >
+          {phases.map((p) => {
+            const info = PHASE_INFO[p.key];
+            const on = !run.pending && !run.after && p.index === run.phaseIndex;
+            return (
+              <View key={p.index} style={[styles.seg, styles.segPlan, { flex: flexOf(p), borderColor: info.color }, on && { backgroundColor: info.color }]}>
+                {flexOf(p) / flexSum >= 0.17 ? (
+                  <Text numberOfLines={1} style={[styles.segText, { color: on ? '#0B0B12' : info.color }]}>
+                    {info.name}
+                  </Text>
+                ) : null}
+              </View>
+            );
+          })}
+        </View>
+      ) : (
+        <View style={styles.timeline} accessible accessibilityLabel="Cycle: build until the cut, cut until 31 May, maintain June to August">
+          {['build', 'cut', 'maintain'].map((k) => {
+            const on = k === run.phaseKey;
+            const info = PHASE_INFO[k];
+            return (
+              <View key={k} style={[styles.seg, { borderColor: info.color }, on && { backgroundColor: info.color }]}>
+                <Text style={[styles.segText, { color: on ? '#0B0B12' : info.color }]}>{info.name}</Text>
+              </View>
+            );
+          })}
+        </View>
+      )}
       <Text style={styles.timelineNote}>
-        {run.phaseKey === 'build'
-          ? `Building since ${shortDate(run.phaseSince)} · the cut ends 31 May`
-          : run.phaseKey === 'cut'
-            ? `Cutting since ${shortDate(run.phaseSince)} · ends 31 May`
-            : 'Maintaining until 31 Aug · next build starts 1 Sep'}
+        {run.custom
+          ? run.pending
+            ? `Starts ${shortDate(run.cycle.start)} · ${run.totalDays} days, ${phases.length} ${phases.length === 1 ? 'phase' : 'phases'}`
+            : run.after
+              ? 'Make your next plan in Settings → Your plan'
+              : `${run.phase.name} since ${shortDate(run.phaseSince)} · the plan ends ${shortDate(phases[phases.length - 1].until)}`
+          : run.phaseKey === 'build'
+            ? `Building since ${shortDate(run.phaseSince)} · the cut ends 31 May`
+            : run.phaseKey === 'cut'
+              ? `Cutting since ${shortDate(run.phaseSince)} · ends 31 May`
+              : 'Maintaining until 31 Aug · next build starts 1 Sep'}
       </Text>
 
       <View style={[styles.today, run.todayDone && styles.todayDone]}>
@@ -123,36 +176,39 @@ export default function ProgramCard() {
         <View style={styles.danger}>
           <Text style={styles.dangerText}>
             ⚠️ One more missed day and {state.alterName} drops a level.
-            {prog.healIn ? ` ${prog.healIn} perfect days in a row heal a strike.` : ''}
+            {prog.healIn ? ` ${prog.healIn} perfect ${prog.healIn === 1 ? 'day' : 'days'} in a row ${prog.healIn === 1 ? 'heals' : 'heal'} a strike.` : ''}
           </Text>
         </View>
       ) : prog.strikes > 0 ? (
         <Text style={styles.timelineNote}>{prog.healIn} perfect days in a row heal a strike</Text>
       ) : null}
 
-      <View style={styles.milestones}>
-        {MILESTONES.map((m) => {
-          const got = run.successes >= m.day;
+      <View style={styles.streakHead}>
+        <Text style={styles.subTitle}>STREAK BONUS</Text>
+        {prog.streak > 0 ? (
+          <Text style={styles.streakCount}>
+            🔥 {prog.streak} {prog.streak === 1 ? 'day' : 'days'} in a row
+          </Text>
+        ) : null}
+      </View>
+      <View
+        style={styles.blocks}
+        accessible
+        accessibilityLabel={`Streak bonus: ${filled} of ${STREAK_BLOCK} perfect days in a row. ${streakNote}`}
+      >
+        {Array.from({ length: STREAK_BLOCK }, (_, i) => {
+          const on = i < filled;
+          const last = i === STREAK_BLOCK - 1;
           return (
-            <View
-              key={m.day}
-              style={[styles.milestone, got && styles.milestoneOn]}
-              accessible
-              accessibilityLabel={`${m.day} perfect days, plus ${m.xp} XP${got ? ', unlocked' : ''}`}
-            >
-              <Text style={[styles.mDay, got && { color: '#FFC845' }]}>
-                {got ? '🏆' : '🔒'} {m.day}
+            <View key={i} style={[styles.block, on && styles.blockOn, i === nextBox && styles.blockNext]}>
+              <Text style={[styles.blockText, last && !on && { color: colors.gold }]} maxFontSizeMultiplier={1.3}>
+                {on ? '🔥' : last ? `+${STREAK_XP}` : i + 1}
               </Text>
-              <Text style={styles.mXp}>+{m.xp} XP</Text>
             </View>
           );
         })}
       </View>
-      {nextMilestone ? (
-        <Text style={styles.timelineNote}>
-          {nextMilestone.day - run.successes} more perfect days for +{nextMilestone.xp} XP
-        </Text>
-      ) : null}
+      <Text style={styles.timelineNote}>{streakNote}</Text>
 
       {prog.events.length ? (
         <View style={{ marginTop: 14 }}>
@@ -186,6 +242,7 @@ export default function ProgramCard() {
           {[
             `A perfect day means every core habit is done (${run.coreCount} right now). Pick core habits from a habit's ⋯ menu.`,
             `Perfect days in a row multiply that day's XP: +${Math.round(RULES.streakBonus * 100)}% per day, up to ×${RULES.maxMultiplier}.`,
+            `Every ${STREAK_BLOCK} perfect days in a row give +${STREAK_XP} XP. A missed day starts the count again; a minimum day or a vacation pauses it.`,
             `A missed day costs ${RULES.missPenalty} XP, ${RULES.missPenalty * 2} for the second in a row, ${RULES.missPenalty * 3} for the third… It also resets your streak and gives you a strike.`,
             `${RULES.strikesToRelapse} strikes = relapse: ${state.alterName} falls back to the start of the previous level, and can lose its evolution.`,
             `${RULES.healAfter} perfect days in a row heal one strike.`,
@@ -213,6 +270,7 @@ const styles = StyleSheet.create({
   phaseDesc: { color: colors.muted, fontSize: 13, lineHeight: 19, marginTop: 4 },
   timeline: { flexDirection: 'row', gap: 6, marginTop: 16 },
   seg: { flex: 1, borderWidth: 1.5, borderRadius: 10, paddingVertical: 6, alignItems: 'center' },
+  segPlan: { minHeight: 31, justifyContent: 'center', paddingHorizontal: 2 },
   segText: { fontSize: 13, fontWeight: '800' },
   timelineNote: { color: colors.muted, fontSize: 12, textAlign: 'center', marginTop: 8 },
   today: { marginTop: 14, backgroundColor: colors.cardAlt, borderRadius: 12, padding: 12 },
@@ -222,11 +280,22 @@ const styles = StyleSheet.create({
   stat: { flex: 1, alignItems: 'center' },
   statValue: { color: colors.text, fontSize: 20, fontWeight: '800', ...pixelBold },
   statLabel: { color: colors.muted, fontSize: 12, marginTop: 2 },
-  milestones: { flexDirection: 'row', gap: 6, marginTop: 14 },
-  milestone: { flex: 1, alignItems: 'center', backgroundColor: colors.cardAlt, borderRadius: 10, paddingVertical: 8 },
-  milestoneOn: { backgroundColor: '#2A2410' },
-  mDay: { color: colors.muted, fontWeight: '800', fontSize: 13 },
-  mXp: { color: colors.muted, fontSize: 11, marginTop: 2 },
+  streakHead: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'baseline', marginTop: 16, gap: 8 },
+  streakCount: { color: colors.fire, fontSize: 13, fontWeight: '800', marginBottom: 6 },
+  blocks: { flexDirection: 'row', gap: 6 },
+  block: {
+    flex: 1,
+    minHeight: 40,
+    alignItems: 'center',
+    justifyContent: 'center',
+    backgroundColor: colors.cardAlt,
+    borderRadius: 10,
+    borderWidth: 1.5,
+    borderColor: colors.cardAlt,
+  },
+  blockOn: { backgroundColor: '#2E1C10', borderColor: colors.fire },
+  blockNext: { borderColor: colors.fire, borderStyle: 'dashed' },
+  blockText: { color: colors.muted, fontSize: 14, fontWeight: '800', ...pixelBold },
   danger: { marginTop: 12, backgroundColor: '#2A1218', borderRadius: 12, padding: 12, borderWidth: 1, borderColor: colors.danger },
   dangerText: { color: colors.text, fontSize: 13, lineHeight: 19, fontWeight: '600' },
   subTitle: { color: colors.muted, fontSize: 12, fontWeight: '800', letterSpacing: 1.2, marginBottom: 6, ...pixel },

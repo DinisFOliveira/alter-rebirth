@@ -1,16 +1,12 @@
-// The run follows the yearly plan (build, cut, maintain) instead of a fixed number of days.
+// The run follows the plan (the year plan, or your own from Settings → Your plan) instead of a fixed number of days.
 // A day is "perfect" when every core habit was completed that day.
 
 import { addDays, dayKey, daysBetween, parseDay } from './dates';
-import { PHASE_INFO, phaseFor } from './plan';
+import { isCustomPlan, phaseFor, phaseInfoFor } from './plan';
 
-/** Bonus XP for perfect days in a cycle. */
-export const MILESTONES = [
-  { day: 7, xp: 50, label: 'First week' },
-  { day: 30, xp: 100, label: 'One month' },
-  { day: 100, xp: 250, label: '100 days' },
-  { day: 200, xp: 400, label: '200 days' },
-];
+/** Every STREAK_BLOCK perfect days in a row give STREAK_XP bonus XP (see progression.js). */
+export const STREAK_BLOCK = 5;
+export const STREAK_XP = 50;
 
 /** Today's core habits (the ones that still exist). Can be empty: then the day isn't judged. */
 export function coreHabitIds(state) {
@@ -68,14 +64,22 @@ export function programStatus(state, today = dayKey()) {
   const todayDone = isPerfectDay(state, today);
   const successes = counts.successes + (todayDone ? 1 : 0);
 
+  const totalDays = daysBetween(cycle.start, cycle.next);
   return {
     cycle,
+    custom: isCustomPlan(state.plan),
     phaseKey: phase.key,
-    phase: PHASE_INFO[phase.key],
+    phase: phaseInfoFor(phase),
     phaseSince: phase.since,
+    phaseUntil: phase.until,
+    phaseIndex: phase.index ?? null,
+    // Your own plan: not started yet, or already over.
+    pending: !!phase.pending,
+    after: !!phase.after,
+    startsIn: phase.pending ? daysBetween(today, cycle.start) : 0,
     phaseDay: Math.max(1, daysBetween(phase.since, today) + 1),
-    day: Math.max(1, daysBetween(cycle.start, today) + 1),
-    totalDays: daysBetween(cycle.start, cycle.next),
+    day: Math.min(totalDays, Math.max(1, daysBetween(cycle.start, today) + 1)),
+    totalDays,
     successes,
     missed: counts.missed,
     todayDone,

@@ -3,7 +3,7 @@ import AsyncStorage from '@react-native-async-storage/async-storage';
 import { addDays, dayKey, parseDay } from './dates';
 import { levelInfo, progression } from './progression';
 import { DEFAULT_CORE, HABIT_PARTS, PLAN_HABITS, PRESETS_VERSION, SKINCARE, nameKey } from './habitPresets';
-import { DEFAULT_PLAN, EMPTY_BODY, cycleFor } from './plan';
+import { DEFAULT_PLAN, EMPTY_BODY, cycleFor, isCustomPlan } from './plan';
 import { EMPTY_TRAINING, makeSession } from './training';
 import { SLEEP_GOAL_MIN, sleepMinutes } from './sleep';
 import { EMPTY_MONEY } from './money';
@@ -93,7 +93,9 @@ function makeDefaultState() {
     program: makeProgram(dayKey(), defaultCoreIds(habits)),
     xpBank: 0, // bonus XP carried over from older versions of the app
     presetsVersion: PRESETS_VERSION,
-    plan: { ...DEFAULT_PLAN },
+    plan: { ...DEFAULT_PLAN }, // the year plan, or your own (see plan.js and planImport.js)
+    yearPlan: null, // the year plan while your own plan is in use, to go back to it
+    planUndo: null, // what importing your own plan replaced, to undo it the same day
     body: { ...EMPTY_BODY }, // weights: { day: kg }, food: { day: { kcal, protein } }, inbody: [{ day, fatPct, weight }]
     training: { ...EMPTY_TRAINING }, // workouts, see training.js
     reminders: { on: false, times: {}, off: {} }, // see reminders.js
@@ -573,6 +575,103 @@ export function StoreProvider({ children }) {
     /** The plan's starting numbers (weight, fat, height, age, maintenance, target fat). */
     updatePlan(changes) {
       update((s) => ({ plan: { ...s.plan, ...changes } }));
+    },
+    /**
+     * Your own plan, checked by planImport.checkPlan: its phases and numbers become the plan, calories
+     * follow it, the training split changes, its habits are added (its core habits decide a perfect
+     * day from today) and so are its quits. What it replaces can be undone the same day.
+     */
+    applyPlan(p) {
+      update((s) => {
+        const today = dayKey();
+        const b = p.body;
+        const plan = {
+          ...s.plan,
+          kind: 'custom',
+          name: p.name,
+          firstStart: p.start,
+          phases: p.phases,
+          startWeight: b.weightKg ?? s.plan.startWeight,
+          startFatPct: b.fatPct ?? s.plan.startFatPct,
+          heightCm: b.heightCm ?? s.plan.heightCm,
+          age: b.age ?? s.plan.age,
+          sex: b.sex ?? s.plan.sex,
+          maintenance: b.maintenance ?? s.plan.maintenance,
+          targetFatPct: b.goalFatPct ?? s.plan.targetFatPct,
+          activityFactor: p.activityFactor,
+          cutStarts: {},
+          importedAt: today,
+        };
+        let habits = s.habits;
+        let archivedHabits = s.archivedHabits || [];
+        const coreIds = [];
+        for (const h of p.habits) {
+          let habit = habits.find((x) => nameKey(x.name) === nameKey(h.name));
+          if (!habit) {
+            habit = reviveOrMake(archivedHabits, [h.name, h.emoji, h.stat, h.per]);
+            archivedHabits = archivedHabits.filter((x) => x.id !== habit.id);
+            habits = [...habits, habit];
+          }
+          if (h.core && !isWeekly(habit)) coreIds.push(habit.id);
+        }
+        const have = new Set(s.quits.map((q) => nameKey(q.name)));
+        const newQuits = p.quits
+          .filter((name) => !have.has(nameKey(name)))
+          .map((name) => ({ id: uid(), name, startedAt: Date.now(), bestMs: 0, resets: 0 }));
+        return {
+          plan,
+          yearPlan: isCustomPlan(s.plan) ? s.yearPlan : s.plan,
+          planUndo: {
+            day: today,
+            plan: s.plan,
+            yearPlan: s.yearPlan ?? null,
+            goal: s.nutrition.goal,
+            split: s.training.split ?? null,
+            daysPerWeek: s.training.daysPerWeek ?? null,
+            habits: s.habits,
+            archivedHabits: s.archivedHabits || [],
+            program: s.program,
+            quits: s.quits,
+          },
+          habits,
+          archivedHabits,
+          program: coreIds.length ? withCore(s.program, coreIds) : s.program,
+          quits: [...s.quits, ...newQuits],
+          nutrition: { ...s.nutrition, goal: { mode: 'plan' } },
+          training: { ...s.training, split: p.training.split, daysPerWeek: p.training.daysPerWeek },
+        };
+      });
+    },
+    /** Puts back everything the last imported plan replaced (offered on the day it was imported). */
+    undoPlan() {
+      update((s) => {
+        const u = s.planUndo;
+        if (!u) return {};
+        return {
+          plan: u.plan,
+          yearPlan: u.yearPlan,
+          planUndo: null,
+          nutrition: { ...s.nutrition, goal: u.goal },
+          training: { ...s.training, split: u.split ?? undefined, daysPerWeek: u.daysPerWeek ?? undefined },
+          habits: u.habits,
+          archivedHabits: u.archivedHabits,
+          program: u.program,
+          quits: u.quits,
+        };
+      });
+    },
+    /** Back to the year plan, with today's starting numbers. Habits and quits stay as they are. */
+    backToYearPlan() {
+      update((s) => {
+        if (!isCustomPlan(s.plan)) return {};
+        const base = s.yearPlan || DEFAULT_PLAN;
+        const keep = ['startWeight', 'startFatPct', 'heightCm', 'age', 'sex', 'maintenance', 'targetFatPct'];
+        const plan = { ...base, ...Object.fromEntries(keep.filter((k) => s.plan[k] != null).map((k) => [k, s.plan[k]])) };
+        const training = { ...s.training };
+        delete training.split;
+        delete training.daysPerWeek;
+        return { plan, yearPlan: null, planUndo: null, training };
+      });
     },
     setPref(key, value) {
       update((s) => ({ prefs: { ...s.prefs, [key]: value } }));

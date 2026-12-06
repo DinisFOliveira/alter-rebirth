@@ -1,9 +1,10 @@
 /**
- * Training from the year plan: 4 days a week, upper/lower, 10–20 hard sets per muscle a week,
- * 1–3 reps in reserve, and progressive overload (beat last time).
+ * Training: a split (upper/lower 4 days a week by default; full body or push/pull/legs from your
+ * own plan), 10–20 hard sets per muscle a week, 1–3 reps in reserve, and progressive overload
+ * (beat last time).
  *
- * Saved as state.training = { sessions: { 'YYYY-MM-DD': session } }, one session per day:
- * session = { template, finished, exercises: [{ name, sets: [{ kg, reps }] }] }.
+ * Saved as state.training = { sessions: { 'YYYY-MM-DD': session }, split?, daysPerWeek? }, one
+ * session per day: session = { template, finished, exercises: [{ name, sets: [{ kg, reps }] }] }.
  */
 import { addDays, dayKey, daysBetween, parseDay } from './dates';
 
@@ -73,9 +74,58 @@ export const TEMPLATES = [
     name: 'Lower B',
     exercises: [['Leg press', 3], ['Hip thrust', 3], ['Bulgarian split squat', 3], ['Leg extension', 3], ['Leg curl', 3], ['Calf raise', 4], ['Hanging leg raise', 3]],
   },
+  {
+    key: 'fullA',
+    name: 'Full body A',
+    exercises: [['Squat', 3], ['Bench press', 3], ['Barbell row', 3], ['Leg curl', 3], ['Lateral raise', 3], ['Triceps pushdown', 2], ['Cable crunch', 2]],
+  },
+  {
+    key: 'fullB',
+    name: 'Full body B',
+    exercises: [['Romanian deadlift', 3], ['Overhead press', 3], ['Lat pulldown', 3], ['Leg press', 3], ['Chest fly', 2], ['Biceps curl', 3], ['Calf raise', 3]],
+  },
+  {
+    key: 'fullC',
+    name: 'Full body C',
+    exercises: [['Bulgarian split squat', 3], ['Incline dumbbell press', 3], ['Seated cable row', 3], ['Hip thrust', 3], ['Lateral raise', 3], ['Hammer curl', 2], ['Hanging leg raise', 2]],
+  },
+  {
+    key: 'push',
+    name: 'Push',
+    exercises: [['Bench press', 4], ['Overhead press', 3], ['Incline dumbbell press', 3], ['Lateral raise', 3], ['Triceps pushdown', 3], ['Overhead triceps extension', 3]],
+  },
+  {
+    key: 'pull',
+    name: 'Pull',
+    exercises: [['Barbell row', 4], ['Pull-up', 3], ['Lat pulldown', 3], ['Seated cable row', 3], ['Biceps curl', 3], ['Hammer curl', 3]],
+  },
+  {
+    key: 'legs',
+    name: 'Legs',
+    exercises: [['Squat', 4], ['Romanian deadlift', 3], ['Leg press', 3], ['Leg curl', 3], ['Calf raise', 4], ['Hanging leg raise', 3]],
+  },
 ];
-export const SESSIONS_PER_WEEK = 4;
 export const templateFor = (key) => TEMPLATES.find((t) => t.key === key);
+
+/** The splits a plan can use: their workouts in rotation order, and sessions a week by default. */
+export const TRAINING_SPLITS = {
+  'upper-lower': { label: 'Upper/lower', templates: ['upperA', 'lowerA', 'upperB', 'lowerB'], days: 4 },
+  'full-body': { label: 'Full body', templates: ['fullA', 'fullB', 'fullC'], days: 3 },
+  ppl: { label: 'Push/pull/legs', templates: ['push', 'pull', 'legs'], days: 6 },
+};
+const DEFAULT_SPLIT = 'upper-lower';
+
+/** Your split's key (upper/lower unless your plan says otherwise). */
+export const splitOf = (training) => (TRAINING_SPLITS[training?.split] ? training.split : DEFAULT_SPLIT);
+
+/** The workouts of your split, in rotation order. */
+export const splitTemplates = (training) => TRAINING_SPLITS[splitOf(training)].templates.map(templateFor);
+
+/** Sessions a week your plan asks for. */
+export function sessionsPerWeek(training) {
+  const n = training?.daysPerWeek;
+  return typeof n === 'number' && n >= 0 && n <= 7 ? n : TRAINING_SPLITS[splitOf(training)].days;
+}
 
 export const EMPTY_TRAINING = { sessions: {} };
 
@@ -92,13 +142,14 @@ export function makeSession(templateKey) {
 const sessionDays = (training) => Object.keys(training?.sessions || {}).sort();
 const hasSets = (session) => session.exercises.some((e) => e.sets.length > 0);
 
-/** The next template in the rotation after your last session before `day`. */
+/** The next workout of your split after your last session before `day` (the first one after a change of split). */
 export function nextTemplate(training, day = dayKey()) {
+  const keys = TRAINING_SPLITS[splitOf(training)].templates;
   const last = sessionDays(training)
     .filter((d) => d < day && hasSets(training.sessions[d]))
     .pop();
-  const i = last ? TEMPLATES.findIndex((t) => t.key === training.sessions[last].template) : -1;
-  return TEMPLATES[(i + 1) % TEMPLATES.length].key;
+  const i = last ? keys.indexOf(training.sessions[last].template) : -1;
+  return keys[(i + 1) % keys.length];
 }
 
 /** Your sets for an exercise the last time you did it before `day`. */
