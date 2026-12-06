@@ -13,8 +13,8 @@ const AUTO = new Set(Object.values(PLAN_HABITS).map(nameKey));
 const AREA_OF = Object.fromEntries(HABIT_GROUPS.map((g) => [g.key, g]));
 
 /**
- * Suggested habits on Today, by area: pick an area, tap a habit to add it. Open by default while
- * you have only a few habits; a habit you deleted comes back with its history.
+ * Suggested habits on Today, by area: pick an area, tap a habit to add it. Closed until you tap
+ * it; a habit you deleted comes back with its history.
  */
 export default function SuggestedHabits({ onCustom }) {
   const { state, addHabits } = useStore();
@@ -22,7 +22,7 @@ export default function SuggestedHabits({ onCustom }) {
   const missingIn = (g) => g.habits.filter(([n]) => !have.has(nameKey(n)));
   const left = HABIT_GROUPS.reduce((n, g) => n + missingIn(g).length, 0);
 
-  const [open, setOpen] = useState(() => state.habits.length < 5);
+  const [open, setOpen] = useState(false);
   const [picked, setPicked] = useState(null);
   const group =
     HABIT_GROUPS.find((g) => g.key === picked) || HABIT_GROUPS.find((g) => missingIn(g).length) || HABIT_GROUPS[0];
