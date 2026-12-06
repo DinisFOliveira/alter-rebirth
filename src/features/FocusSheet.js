@@ -1,8 +1,9 @@
 import React, { useEffect, useState } from 'react';
 import { Modal, Pressable, StyleSheet, Text, View } from 'react-native';
+import { Ionicons } from '@expo/vector-icons';
 import * as Haptics from 'expo-haptics';
 import { Button } from './components';
-import { BREAK_MIN, FOCUS_MIN } from './life';
+import { FOCUS_PRESETS, FOCUS_RANGE, breakMinutes, focusMinutes } from './life';
 import { FOCUS_XP } from './progression';
 import { dayKey, useStore } from './store';
 import { colors, MIN_TAP, pixelBold } from './theme';
@@ -12,7 +13,7 @@ const clock = (ms) => {
   return `${Math.floor(s / 60)}:${String(s % 60).padStart(2, '0')}`;
 };
 
-/** A 25/5 focus timer, only when you want it. Each finished block gives XP. */
+/** A focus timer (25 minutes unless you pick another length), then a break. Each finished block gives XP. */
 export default function FocusSheet({ visible, onClose }) {
   return (
     <Modal visible={visible} animationType="slide" presentationStyle="pageSheet" onRequestClose={onClose}>
@@ -22,7 +23,13 @@ export default function FocusSheet({ visible, onClose }) {
 }
 
 function FocusBody({ onClose }) {
-  const { state, startTimer, stopTimer, finishTimer } = useStore();
+  const { state, startTimer, stopTimer, finishTimer, setPref } = useStore();
+  const focusMin = focusMinutes(state);
+  const breakMin = breakMinutes(focusMin);
+  const setLength = (m) => {
+    Haptics.selectionAsync().catch(() => {});
+    setPref('focusMin', Math.max(FOCUS_RANGE.min, Math.min(FOCUS_RANGE.max, m)));
+  };
   const [nowMs, setNowMs] = useState(() => Date.now());
   useEffect(() => {
     const t = setInterval(() => setNowMs(Date.now()), 500);
@@ -46,7 +53,7 @@ function FocusBody({ onClose }) {
 
   const start = (mode) => {
     Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Medium).catch(() => {});
-    startTimer(mode, mode === 'focus' ? FOCUS_MIN : BREAK_MIN);
+    startTimer(mode, mode === 'focus' ? focusMin : breakMin);
   };
 
   return (
@@ -65,28 +72,74 @@ function FocusBody({ onClose }) {
         <Text style={[styles.mode, { color: focus ? colors.accentText : colors.accent2 }]}>
           {timer ? (focus ? 'FOCUS' : 'BREAK') : 'READY'}
         </Text>
-        <Text style={styles.time} accessibilityLiveRegion="polite" accessibilityLabel={timer ? `${clock(left)} left` : `${FOCUS_MIN} minutes`}>
-          {timer ? clock(left) : `${FOCUS_MIN}:00`}
-        </Text>
+        {timer ? (
+          <Text style={styles.time} accessibilityLiveRegion="polite" accessibilityLabel={`${clock(left)} left`}>
+            {clock(left)}
+          </Text>
+        ) : (
+          // Not running: − and + change the length by 5 minutes, the chips jump to common ones.
+          <>
+            <View style={styles.stepRow}>
+              <Pressable
+                onPress={() => setLength(focusMin - FOCUS_RANGE.step)}
+                disabled={focusMin <= FOCUS_RANGE.min}
+                accessibilityRole="button"
+                accessibilityLabel={`Shorter, ${FOCUS_RANGE.step} minutes less`}
+                style={[styles.stepBtn, focusMin <= FOCUS_RANGE.min && { opacity: 0.3 }]}
+              >
+                <Ionicons name="remove" size={26} color={colors.text} />
+              </Pressable>
+              <Text style={[styles.time, styles.timeStep]} accessibilityLabel={`Focus length: ${focusMin} minutes`}>
+                {focusMin}:00
+              </Text>
+              <Pressable
+                onPress={() => setLength(focusMin + FOCUS_RANGE.step)}
+                disabled={focusMin >= FOCUS_RANGE.max}
+                accessibilityRole="button"
+                accessibilityLabel={`Longer, ${FOCUS_RANGE.step} minutes more`}
+                style={[styles.stepBtn, focusMin >= FOCUS_RANGE.max && { opacity: 0.3 }]}
+              >
+                <Ionicons name="add" size={26} color={colors.text} />
+              </Pressable>
+            </View>
+            <View style={styles.presets} accessibilityRole="radiogroup" accessibilityLabel="Focus length">
+              {FOCUS_PRESETS.map((m) => {
+                const on = m === focusMin;
+                return (
+                  <Pressable
+                    key={m}
+                    onPress={() => setLength(m)}
+                    accessibilityRole="radio"
+                    aria-checked={on}
+                    accessibilityLabel={`${m} minutes`}
+                    style={[styles.preset, on && styles.presetOn]}
+                  >
+                    <Text style={[styles.presetText, on && { color: colors.text }]}>{m}</Text>
+                  </Pressable>
+                );
+              })}
+            </View>
+          </>
+        )}
         {timer ? (
           <View style={styles.track}>
             <View style={[styles.fill, { width: `${Math.min(100, (1 - left / total) * 100)}%`, backgroundColor: focus ? colors.accent : colors.accent2 }]} />
           </View>
         ) : null}
-        <Text style={styles.hint}>
-          {timer
-            ? focus
+        {timer ? (
+          <Text style={styles.hint}>
+            {focus
               ? 'Phone face down. One task only. You can leave the app: it keeps counting and tells you when it ends.'
-              : 'Stand up, drink water, look out of a window.'
-            : `${FOCUS_MIN} minutes on one thing, then ${BREAK_MIN} off. Each finished block gives +${FOCUS_XP} XP.`}
-        </Text>
+              : 'Stand up, drink water, look out of a window.'}
+          </Text>
+        ) : null}
 
         {timer ? (
           <Button label={focus ? 'Stop (this block won’t count)' : 'Skip the break'} outline color={colors.muted} onPress={stopTimer} style={styles.btn} />
         ) : (
           <>
-            <Button label={`Start ${FOCUS_MIN} min focus`} onPress={() => start('focus')} style={styles.btn} />
-            {blocks > 0 ? <Button label={`${BREAK_MIN} min break`} outline color={colors.accent2} onPress={() => start('break')} style={{ marginTop: 10 }} /> : null}
+            <Button label={`Start ${focusMin} min focus`} onPress={() => start('focus')} style={styles.btn} />
+            {blocks > 0 ? <Button label={`${breakMin} min break`} outline color={colors.accent2} onPress={() => start('break')} style={{ marginTop: 10 }} /> : null}
           </>
         )}
 
@@ -109,6 +162,23 @@ const styles = StyleSheet.create({
   time: { textAlign: 'center', color: colors.text, fontSize: 72, fontWeight: '800', fontVariant: ['tabular-nums'], marginTop: 6, ...pixelBold },
   track: { height: 8, borderRadius: 4, backgroundColor: colors.cardAlt, overflow: 'hidden', marginTop: 12 },
   fill: { height: 8, borderRadius: 4 },
+  // Smaller while picking, so "120:00" fits between the buttons.
+  timeStep: { fontSize: 56, marginTop: 0 },
+  stepRow: { flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 14, marginTop: 6 },
+  stepBtn: {
+    width: 48,
+    height: 48,
+    borderRadius: 24,
+    borderWidth: 1,
+    borderColor: colors.border,
+    backgroundColor: colors.card,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  presets: { flexDirection: 'row', justifyContent: 'center', gap: 8, marginTop: 18 },
+  preset: { minWidth: MIN_TAP, minHeight: MIN_TAP, paddingHorizontal: 10, borderRadius: 10, borderWidth: 1, borderColor: colors.border, backgroundColor: colors.card, alignItems: 'center', justifyContent: 'center' },
+  presetOn: { backgroundColor: colors.accent, borderColor: colors.accent },
+  presetText: { color: colors.muted, fontSize: 15, ...pixelBold },
   hint: { color: colors.muted, fontSize: 14, lineHeight: 20, textAlign: 'center', marginTop: 16 },
   btn: { marginTop: 24 },
   count: { color: colors.muted, fontSize: 13, textAlign: 'center', marginTop: 18 },

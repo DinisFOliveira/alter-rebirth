@@ -45,6 +45,14 @@ export function haircutStatus(state, today) {
 
 export const FOCUS_MIN = 25;
 export const BREAK_MIN = 5;
+/** Focus length you can pick, in minutes: from 15 (shorter blocks would make XP too cheap) to 2 hours. */
+export const FOCUS_RANGE = { min: 15, max: 120, step: 5 };
+export const FOCUS_PRESETS = [15, 25, 45, 60, 90];
+
+/** Your focus length (prefs.focusMin), 25 minutes until you change it. */
+export const focusMinutes = (state) => state.prefs?.focusMin || FOCUS_MIN;
+/** Longer blocks earn a longer break. */
+export const breakMinutes = (focusMin) => (focusMin >= 50 ? 10 : BREAK_MIN);
 
 /** Gym cost per workout this month: the monthly fee over the workouts so far (null without a fee). */
 export function costPerWorkout(state, today) {

@@ -5,7 +5,7 @@ import { Button, Card, LinkList } from './components';
 import { weekSummary } from './insights';
 import { TabContext } from './nav';
 import { REVIEW_XP, isReviewed } from './review';
-import { FOCUS_MIN, haircutStatus, shortClean, socialThisWeek } from './life';
+import { focusMinutes, haircutStatus, shortClean, socialThisWeek } from './life';
 import { fmt } from './planUi';
 import { COMEBACK_XP, SOCIAL_XP } from './progression';
 import { dayKey, useStore } from './store';
@@ -180,7 +180,7 @@ export function DayLinks({ today, now, onFocus, onMinimum, onSupport }) {
           color: colors.fire,
           label: t ? `${t.mode === 'focus' ? 'Focus' : 'Break'}: about ${left} min left` : 'Focus timer',
           labelColor: t ? colors.fire : undefined,
-          value: t ? null : `${FOCUS_MIN} min${blocks ? ` · ${blocks} today` : ''}`,
+          value: t ? null : `${focusMinutes(state)} min${blocks ? ` · ${blocks} today` : ''}`,
           onPress: onFocus,
         },
         onMinimum
