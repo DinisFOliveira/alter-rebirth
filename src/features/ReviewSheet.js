@@ -3,10 +3,10 @@ import { Modal, Pressable, StyleSheet, Text, View } from 'react-native';
 import ReviewScreen from './screens/ReviewScreen';
 import { colors, MIN_TAP, pixelBold } from './theme';
 
-/** Hour the review pops up by itself: 2 hours before the day ends. */
+/** From this hour (2 hours before the day ends) opening the app reminds you to review. */
 export const REVIEW_FROM_HOUR = 22;
 
-/** The day's review, as a sheet: it pops up at 22:00 and opens from the link on Today. */
+/** The day's review, as a sheet: opened from the reminder after the alter, or the link on Today. */
 export default function ReviewSheet({ visible, onClose }) {
   return (
     <Modal visible={visible} animationType="slide" presentationStyle="pageSheet" onRequestClose={onClose}>

@@ -15,6 +15,7 @@ import { syncReminders } from '../features/reminders';
 import { reminderKey } from '../features/remindersConfig';
 import { isReviewed } from '../features/review';
 import ReviewSheet, { REVIEW_FROM_HOUR } from '../features/ReviewSheet';
+import ReviewToast from '../features/ReviewToast';
 import AlterScreen from '../features/screens/AlterScreen';
 import MoneyScreen from '../features/screens/MoneyScreen';
 import StatsScreen from '../features/screens/StatsScreen';
@@ -64,13 +65,14 @@ function TabBar({ active, onChange }: { active: TabKey; onChange: (k: TabKey) =>
 }
 
 export default function Home() {
-  const { state, markStageSeen, finishTimer, setPref } = useStore();
+  const { state, markStageSeen, finishTimer } = useStore();
   // The app opens on your alter: the big cover first, then the Alter tab underneath.
   const [tab, setTab] = useState<TabKey>('alter');
   // Tabs stay loaded once visited, so drafts and scroll positions survive switching.
   const [visited, setVisited] = useState<TabKey[]>(['alter']);
   // The review is a sheet, not a tab: openTab('review') opens it.
   const [reviewOpen, setReviewOpen] = useState(false);
+  const [reviewToast, setReviewToast] = useState(false);
   const openTab = (k: TabKey | 'review') => {
     if (k === 'review') {
       setReviewOpen(true);
@@ -118,13 +120,12 @@ export default function Home() {
   }, [remindKey]);
   if (!state) return <View style={{ flex: 1, backgroundColor: colors.bg }} />;
   const evolved = stage > seen;
-  // Two hours before the day ends, the review pops up by itself (once: closing it means not tonight).
-  const reviewLate = now.getHours() >= REVIEW_FROM_HOUR;
-  const reviewDue = reviewLate && !isReviewed(state.journal[today]) && state.prefs?.reviewSkipped !== today;
-  if (reviewDue && !cover && !evolved && !reviewOpen) setReviewOpen(true);
-  const closeReview = () => {
-    setReviewOpen(false);
-    if (reviewLate) setPref('reviewSkipped', today);
+  // From two hours before the day ends, every opening of the app (once the alter slides away)
+  // brings a soft reminder if today isn't reviewed. Skipping it costs nothing.
+  const reviewDue = now.getHours() >= REVIEW_FROM_HOUR && !isReviewed(state.journal[today]);
+  const openApp = () => {
+    setCover(false);
+    if (reviewDue) setReviewToast(true);
   };
   return (
     <TabContext.Provider value={openTab}>
@@ -144,9 +145,10 @@ export default function Home() {
         );
       })}
       <TabBar active={tab} onChange={openTab} />
-      {cover ? <AlterCover onOpen={() => setCover(false)} /> : null}
+      {cover ? <AlterCover onOpen={openApp} /> : null}
       <NightMode />
-      <ReviewSheet visible={reviewOpen} onClose={closeReview} />
+      {reviewToast ? <ReviewToast onReview={() => setReviewOpen(true)} onClose={() => setReviewToast(false)} /> : null}
+      <ReviewSheet visible={reviewOpen} onClose={() => setReviewOpen(false)} />
       <EvolutionModal
         visible={evolved}
         stage={stage}
