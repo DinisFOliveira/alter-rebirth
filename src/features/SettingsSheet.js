@@ -4,7 +4,7 @@ import { Ionicons } from '@expo/vector-icons';
 import BackupCard from './BackupCard';
 import { Button, Card, IconButton, KEYBOARD_DONE, KeyboardDoneBar } from './components';
 import { addDays, dayKey } from './dates';
-import { HAIRCUT_EVERY, haircutStatus } from './life';
+import { haircutStatus } from './life';
 import { useNow } from './now';
 import { parseNumber } from './planUi';
 import { currentVacation } from './wellbeing';
@@ -94,11 +94,7 @@ function SettingsBody({ onClose }) {
             </View>
             <View style={{ flex: 1 }}>
               <Text style={styles.label}>{custom ? state.plan.name : 'Year plan'}</Text>
-              <Text style={styles.small}>
-                {custom
-                  ? `Your own plan · ${planDays(state.plan)} days. Change it or make a new one.`
-                  : 'Make a plan of your own with an AI: any length, your phases, training and habits.'}
-              </Text>
+              {custom ? <Text style={styles.small}>{planDays(state.plan)} days</Text> : null}
             </View>
             <Ionicons name="chevron-forward" size={18} color={colors.muted} />
           </Pressable>
@@ -125,10 +121,7 @@ function SettingsBody({ onClose }) {
         <Text style={styles.section}>TODAY</Text>
         <Card>
           <View style={styles.switchRow}>
-            <View style={{ flex: 1 }}>
-              <Text style={styles.label}>Core habits only</Text>
-              <Text style={styles.small}>Hide the other habits on Today, so only what decides the day is left.</Text>
-            </View>
+            <Text style={[styles.label, { flex: 1 }]}>Core habits only</Text>
             <Switch
               value={!!state.prefs?.coreOnly}
               onValueChange={(v) => setPref('coreOnly', v)}
@@ -143,11 +136,7 @@ function SettingsBody({ onClose }) {
           <View style={styles.switchRow}>
             <View style={{ flex: 1 }}>
               <Text style={styles.label}>🏖️ Vacation mode</Text>
-              <Text style={styles.small}>
-                {vacation
-                  ? `On since ${vacation.from === today ? 'today' : vacation.from}. No penalties, no multipliers.`
-                  : 'Days off from the program: nothing is lost, nothing is multiplied. Habits still give XP.'}
-              </Text>
+              {vacation ? <Text style={styles.small}>Since {vacation.from === today ? 'today' : vacation.from}</Text> : null}
             </View>
             <Switch
               value={!!vacation}
@@ -159,7 +148,6 @@ function SettingsBody({ onClose }) {
 
           <View style={styles.divider} />
           <Text style={styles.label}>🏋️ Gym fee per month (€)</Text>
-          <Text style={styles.small}>Shows what each workout costs you this month on Train.</Text>
           <TextInput
             value={gym ?? (state.prefs?.gymMonthly ? String(state.prefs.gymMonthly) : '')}
             onChangeText={setGym}
@@ -175,11 +163,9 @@ function SettingsBody({ onClose }) {
 
           <View style={styles.divider} />
           <Text style={styles.label}>💇 Last haircut</Text>
-          <Text style={styles.small}>
-            {hair
-              ? `${hair.since === 0 ? 'Today' : `${hair.since} day${hair.since === 1 ? '' : 's'} ago`}. A reminder comes every ${HAIRCUT_EVERY / 7} weeks.`
-              : `Set it once and Today reminds you every ${HAIRCUT_EVERY / 7} weeks.`}
-          </Text>
+          {hair ? (
+            <Text style={styles.small}>{hair.since === 0 ? 'Today' : `${hair.since} day${hair.since === 1 ? '' : 's'} ago`}</Text>
+          ) : null}
           <View style={styles.chips}>
             {[0, 1, 2, 3].map((w) => {
               const day = dayKey(addDays(now, -7 * w));
@@ -202,15 +188,9 @@ function SettingsBody({ onClose }) {
         <Text style={styles.section}>FOOD DATABASES</Text>
         <Card>
           <Text style={styles.label}>🇵🇹 Open Food Facts</Text>
-          <Text style={styles.small}>
-            Barcodes and products sold in Portugal, free and without a key. The 615 most scanned ones also work offline.
-          </Text>
 
           <View style={styles.divider} />
           <Text style={styles.label}>🥗 Deniz Nutrition API</Text>
-          <Text style={styles.small}>
-            Online search and barcodes, per 100 g: Portugal’s INSA food table (TCA 2025), other national tables and branded products. No key needed.
-          </Text>
           <Pressable onPress={() => Linking.openURL(DENIZ_SITE).catch(() => {})} accessibilityRole="link" style={styles.linkRow} hitSlop={4}>
             <Text style={styles.link}>nutrition.denizlg24.com ›</Text>
           </Pressable>
@@ -235,7 +215,7 @@ function SettingsBody({ onClose }) {
               </View>
             ))
           ) : (
-            <Text style={styles.small}>None yet. Save one from the plan card on Today with ＋ Meal.</Text>
+            <Text style={styles.small}>None yet</Text>
           )}
         </Card>
 

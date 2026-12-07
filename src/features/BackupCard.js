@@ -67,10 +67,6 @@ export default function BackupCard() {
   return (
     <Card>
       <Text style={styles.title}>Backup</Text>
-      <Text style={styles.muted}>
-        Your data lives only on this phone. Save a file to Files or iCloud Drive so a lost phone never costs you your
-        progress.
-      </Text>
       <Text style={[styles.last, stale && { color: colors.fire }]}>
         {last ? `Last backup: ${last}` : 'No backup yet'}
         {stale ? ' · worth saving one' : ''}

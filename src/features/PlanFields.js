@@ -1,6 +1,6 @@
 import React from 'react';
 import { Pressable, StyleSheet, Text, View } from 'react-native';
-import { activityOf, basalKcal, estimatedMaintenance } from './plan';
+import { estimatedMaintenance } from './plan';
 import { NumberField, fmt } from './planUi';
 import { useStore } from './store';
 import { colors, MIN_TAP } from './theme';
@@ -47,7 +47,7 @@ export default function PlanFields() {
         </View>
       ))}
       <Text style={styles.small}>
-        {`From your numbers: basal ~${fmt(basalKcal(plan))} kcal × ${activityOf(plan)} = ${fmt(estimate)} kcal. Once you have logged 4 weeks of food and weigh-ins, the plan measures your real maintenance and uses that instead.`}
+        {`Estimated maintenance: ${fmt(estimate)} kcal`}
       </Text>
       {estimate !== plan.maintenance ? (
         <Pressable onPress={() => updatePlan({ maintenance: estimate })} accessibilityRole="button" style={styles.use}>

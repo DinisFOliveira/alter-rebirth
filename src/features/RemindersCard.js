@@ -57,9 +57,7 @@ export default function RemindersCard() {
       <View style={styles.row}>
         <View style={{ flex: 1 }}>
           <Text style={styles.title}>Reminders</Text>
-          <Text style={styles.muted}>
-            {supported ? "Only when they matter: a reminder is skipped once you've done it." : 'Reminders work on the iPhone, not in the browser.'}
-          </Text>
+          {supported ? null : <Text style={styles.muted}>Only on the iPhone</Text>}
         </View>
         <Switch
           value={!!settings.on}
@@ -79,7 +77,7 @@ export default function RemindersCard() {
         />
         <View style={{ flex: 1 }}>
           <Text style={styles.label}>Night mode</Text>
-          <Text style={styles.muted}>From {nightStart(state)} the app becomes a calm sleep screen.</Text>
+          <Text style={styles.muted}>From {nightStart(state)}</Text>
         </View>
       </View>
 
