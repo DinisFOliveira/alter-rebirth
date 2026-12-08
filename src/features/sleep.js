@@ -13,6 +13,9 @@ export const LATE_FROM = '01:00';
 export const LATE_TO = '05:00';
 const NIGHT_END = '05:00';
 
+/** The night mode sleep screen, switched off for now. Set back to true to bring it back. */
+export const NIGHT_SCREEN = false;
+
 /** Night mode starts 45 min after the wind-down reminder (23:15 → 00:00) and ends at 05:00. */
 export const nightStart = (state) => shiftTime(timeOf(state.reminders || {}, 'bed'), 45);
 export const inNight = (state, hhmm) => inRange(hhmm, nightStart(state), NIGHT_END);

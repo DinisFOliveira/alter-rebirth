@@ -30,7 +30,7 @@ import { reminderKey } from '../features/remindersConfig';
 import { isReviewed } from '../features/review';
 import ReviewSheet, { REVIEW_FROM_HOUR } from '../features/ReviewSheet';
 import ReviewToast from '../features/ReviewToast';
-import { inNight } from '../features/sleep';
+import { NIGHT_SCREEN, inNight } from '../features/sleep';
 import AlterScreen from '../features/screens/AlterScreen';
 import MoneyScreen from '../features/screens/MoneyScreen';
 import StatsScreen from '../features/screens/StatsScreen';
@@ -212,7 +212,7 @@ export default function Home() {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [timerOver]);
   // At night the sleep screen opens the app instead of the cover; the cover would only sit under it.
-  const night = !!state && !state.reminders?.nightOff && inNight(state, nowHHMM(now));
+  const night = NIGHT_SCREEN && !!state && !state.reminders?.nightOff && inNight(state, nowHHMM(now));
   // Set while rendering, not in an effect, so the cover never shows for a frame first.
   if (night && cover) setCover(false);
   const remindKey = state ? reminderKey(state, today) : null;

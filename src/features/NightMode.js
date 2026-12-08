@@ -4,7 +4,7 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { Button } from './components';
 import { addDays, dayKey } from './dates';
 import { inRange, nowHHMM } from './clock';
-import { LATE_FROM, LATE_TO, inNight } from './sleep';
+import { LATE_FROM, LATE_TO, NIGHT_SCREEN, inNight } from './sleep';
 import SupportSheet from './SupportSheet';
 import { useNow } from './now';
 import { useStore } from './store';
@@ -35,7 +35,7 @@ export default function NightMode() {
   }, [late, now, hhmm, noteLateNight]);
 
   const off = !!state.reminders?.nightOff;
-  const show = !off && inNight(state, hhmm) && now.getTime() >= snoozedUntil;
+  const show = NIGHT_SCREEN && !off && inNight(state, hhmm) && now.getTime() >= snoozedUntil;
   if (!show) return <SupportSheet visible={support} onClose={() => setSupport(false)} />;
 
   const goingToSleep = () => {

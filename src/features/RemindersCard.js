@@ -3,7 +3,7 @@ import { Alert, Linking, Pressable, StyleSheet, Switch, Text, View } from 'react
 import { Card } from './components';
 import { REMINDERS, ensurePermission, shiftTime, supported, timeOf } from './reminders';
 import { EXTRA_REMINDERS } from './remindersConfig';
-import { nightStart } from './sleep';
+import { NIGHT_SCREEN, nightStart } from './sleep';
 import { useStore } from './store';
 import { colors, MIN_TAP } from './theme';
 
@@ -68,6 +68,7 @@ export default function RemindersCard() {
         />
       </View>
 
+      {NIGHT_SCREEN ? (
       <View style={[styles.item, { marginTop: 8 }]}>
         <Switch
           value={!settings.nightOff}
@@ -80,6 +81,7 @@ export default function RemindersCard() {
           <Text style={styles.muted}>From {nightStart(state)}</Text>
         </View>
       </View>
+      ) : null}
 
       {settings.on ? (
         <View style={{ marginTop: 6 }}>
