@@ -18,6 +18,7 @@ import {
 import { SafeAreaView, useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { stageIndexFor } from '../features/alter';
+import { nowHHMM } from '../features/clock';
 import AlterCover from '../features/AlterCover';
 import EvolutionModal from '../features/EvolutionModal';
 import { addDays, dayKey } from '../features/dates';
@@ -29,6 +30,7 @@ import { reminderKey } from '../features/remindersConfig';
 import { isReviewed } from '../features/review';
 import ReviewSheet, { REVIEW_FROM_HOUR } from '../features/ReviewSheet';
 import ReviewToast from '../features/ReviewToast';
+import { inNight } from '../features/sleep';
 import AlterScreen from '../features/screens/AlterScreen';
 import MoneyScreen from '../features/screens/MoneyScreen';
 import StatsScreen from '../features/screens/StatsScreen';
@@ -209,6 +211,11 @@ export default function Home() {
     if (timerOver) finishTimer();
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [timerOver]);
+  // At night the sleep screen opens the app instead of the cover; the cover would only sit under it.
+  const night = !!state && !state.reminders?.nightOff && inNight(state, nowHHMM(now));
+  useEffect(() => {
+    if (night && cover) setCover(false);
+  }, [night, cover]);
   const remindKey = state ? reminderKey(state, today) : null;
   useEffect(() => {
     if (remindKey && state) syncReminders(state);
@@ -272,7 +279,7 @@ export default function Home() {
       </ScrollView>
       <TabBar active={tab} onChange={openTab} scrollX={scrollX} pageWidth={pageSize.w} />
       {/* Always mounted; it only hides once you're in. */}
-      <AlterCover shown={cover} onOpen={openApp} />
+      <AlterCover shown={cover && !night} onOpen={openApp} />
       <NightMode />
       {reviewToast ? (
         <ReviewToast
