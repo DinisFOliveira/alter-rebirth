@@ -213,9 +213,8 @@ export default function Home() {
   }, [timerOver]);
   // At night the sleep screen opens the app instead of the cover; the cover would only sit under it.
   const night = !!state && !state.reminders?.nightOff && inNight(state, nowHHMM(now));
-  useEffect(() => {
-    if (night && cover) setCover(false);
-  }, [night, cover]);
+  // Set while rendering, not in an effect, so the cover never shows for a frame first.
+  if (night && cover) setCover(false);
   const remindKey = state ? reminderKey(state, today) : null;
   useEffect(() => {
     if (remindKey && state) syncReminders(state);
