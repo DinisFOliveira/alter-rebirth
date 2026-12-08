@@ -49,6 +49,12 @@ const TABS = [
 
 type TabKey = (typeof TABS)[number]['key'];
 
+/**
+ * The opening cover with the big alter. Off for now: on the iPhone in Expo Go a stale piece of it
+ * could stay on screen. Turn it back on (true) once the app runs as a real build.
+ */
+const SHOW_COVER = false;
+
 /** Away from the app longer than this, and it opens on the alter again. */
 const COVER_AFTER_AWAY = 10 * 60 * 1000;
 
@@ -237,6 +243,8 @@ export default function Home() {
     setCover(false);
     if (reviewDue) setReviewToast(reviewDue);
   };
+  // Without the cover, opening the app goes straight in (with the review reminder).
+  if (!SHOW_COVER && cover) openApp();
   return (
     <TabContext.Provider value={openTab}>
     <SafeAreaView style={{ flex: 1, backgroundColor: colors.bg }} edges={['top']}>
@@ -277,8 +285,8 @@ export default function Home() {
         })}
       </ScrollView>
       <TabBar active={tab} onChange={openTab} scrollX={scrollX} pageWidth={pageSize.w} />
-      {/* Always mounted; it only hides once you're in. */}
-      <AlterCover shown={cover && !night} onOpen={openApp} />
+      {/* When on, always mounted; it only hides once you're in. */}
+      {SHOW_COVER ? <AlterCover shown={cover && !night} onOpen={openApp} /> : null}
       <NightMode />
       {reviewToast ? (
         <ReviewToast
