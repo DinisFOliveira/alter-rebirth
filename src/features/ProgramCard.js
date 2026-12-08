@@ -45,7 +45,8 @@ export default function ProgramCard() {
   const prog = progression(state, today);
   const phases = run.custom ? planPhases(state.plan) : null;
   const flexOf = (p) => Math.max(p.entry.days, run.totalDays / 8);
-  const flexSum = phases ? phases.reduce((n, p) => n + flexOf(p), 0) : 1;
+  // A date in another year says which.
+  const dateOf = (key) => (key.slice(0, 4) === today.slice(0, 4) ? shortDate(key) : `${shortDate(key)} ${key.slice(0, 4)}`);
   const ringValue = run.pending ? 0 : run.after ? 1 : run.day / run.totalDays;
   const ringLabel = run.pending
     ? `Your plan starts in ${run.startsIn} ${run.startsIn === 1 ? 'day' : 'days'}`
@@ -102,7 +103,26 @@ export default function ProgramCard() {
         </View>
       </View>
 
-      {phases ? (
+      {phases && phases.length > 3 ? (
+        // Many phases don't fit as buttons: a slim bar, each phase as long as it lasts.
+        <View
+          style={styles.bar}
+          accessible
+          accessibilityLabel={`Your plan: ${phases.map((p) => `${PHASE_INFO[p.key].name} ${p.entry.days} days`).join(', ')}`}
+        >
+          {phases.map((p) => {
+            const info = PHASE_INFO[p.key];
+            const done = run.after || (!run.pending && p.index < run.phaseIndex);
+            const on = !run.pending && !run.after && p.index === run.phaseIndex;
+            const part = on ? Math.min(1, run.phaseDay / p.entry.days) : done ? 1 : 0;
+            return (
+              <View key={p.index} style={[styles.barSeg, { flex: flexOf(p), backgroundColor: info.color + '40' }, on && styles.barSegOn]}>
+                <View style={[styles.barFill, { width: `${part * 100}%`, backgroundColor: info.color }]} />
+              </View>
+            );
+          })}
+        </View>
+      ) : phases ? (
         <View
           style={styles.timeline}
           accessible
@@ -112,12 +132,10 @@ export default function ProgramCard() {
             const info = PHASE_INFO[p.key];
             const on = !run.pending && !run.after && p.index === run.phaseIndex;
             return (
-              <View key={p.index} style={[styles.seg, styles.segPlan, { flex: flexOf(p), borderColor: info.color }, on && { backgroundColor: info.color }]}>
-                {flexOf(p) / flexSum >= 0.17 ? (
-                  <Text numberOfLines={1} style={[styles.segText, { color: on ? '#0B0B12' : info.color }]}>
-                    {info.name}
-                  </Text>
-                ) : null}
+              <View key={p.index} style={[styles.seg, { borderColor: info.color }, on && { backgroundColor: info.color }]}>
+                <Text numberOfLines={1} style={[styles.segText, { color: on ? '#0B0B12' : info.color }]}>
+                  {info.name}
+                </Text>
               </View>
             );
           })}
@@ -141,7 +159,7 @@ export default function ProgramCard() {
             ? `Starts ${shortDate(run.cycle.start)} · ${run.totalDays} days, ${phases.length} ${phases.length === 1 ? 'phase' : 'phases'}`
             : run.after
               ? 'Make your next plan in Settings → Your plan'
-              : `${run.phase.name} since ${shortDate(run.phaseSince)} · the plan ends ${shortDate(phases[phases.length - 1].until)}`
+              : `${run.phase.name} since ${shortDate(run.phaseSince)} · the plan ends ${dateOf(phases[phases.length - 1].until)}`
           : run.phaseKey === 'build'
             ? `Building since ${shortDate(run.phaseSince)} · the cut ends 31 May`
             : run.phaseKey === 'cut'
@@ -270,7 +288,10 @@ const styles = StyleSheet.create({
   phaseDesc: { color: colors.muted, fontSize: 13, lineHeight: 19, marginTop: 4 },
   timeline: { flexDirection: 'row', gap: 6, marginTop: 16 },
   seg: { flex: 1, borderWidth: 1.5, borderRadius: 10, paddingVertical: 6, alignItems: 'center' },
-  segPlan: { minHeight: 31, justifyContent: 'center', paddingHorizontal: 2 },
+  bar: { flexDirection: 'row', gap: 3, marginTop: 18, height: 10 },
+  barSeg: { borderRadius: 5, overflow: 'hidden' },
+  barSegOn: { transform: [{ scaleY: 1.4 }] },
+  barFill: { height: '100%' },
   segText: { fontSize: 13, fontWeight: '800' },
   timelineNote: { color: colors.muted, fontSize: 12, textAlign: 'center', marginTop: 8 },
   today: { marginTop: 14, backgroundColor: colors.cardAlt, borderRadius: 12, padding: 12 },
