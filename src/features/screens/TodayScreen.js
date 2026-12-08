@@ -160,7 +160,10 @@ export default function TodayScreen() {
   const missingCore = state.habits.filter((h) => dayIds.has(h.id) && !doneToday.includes(h.id));
   const lowMood = lowMoodDays(state, today);
 
+  // Tapping Rough day (or being on a minimum day) brings up the way to talk to someone.
+  const [rough, setRough] = useState(false);
   const askMinimum = () => {
+    setRough(true);
     const avail = badDayAvailable(state, today);
     if (!avail.ok) {
       ask(
@@ -477,7 +480,7 @@ export default function TodayScreen() {
         now={now}
         onFocus={() => setFocusOpen(true)}
         onMinimum={!badToday && !prog.todayPerfect && !prog.todayVacation ? askMinimum : undefined}
-        onSupport={() => setSupport(true)}
+        onSupport={rough || badToday ? () => setSupport(true) : undefined}
       />
       <FocusSheet visible={focusOpen} onClose={() => setFocusOpen(false)} />
       <SupportSheet visible={support} onClose={() => setSupport(false)} />
