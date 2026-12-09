@@ -7,15 +7,19 @@ import { addDays, parseDay } from './dates';
 import { proteinSuggestions } from './food';
 import GoalSetupSheet from './GoalSetupSheet';
 import { TabContext } from './nav';
-import { goalNumbers, entryTotals, projection, remaining, weeklyLabel } from './nutrition';
+import { nowHHMM } from './clock';
+import { foodEmoji } from './foodEmoji';
+import { QUICK_ADD, dayLog, entryTotals, goalNumbers, mealForTime, projection, remaining, weeklyLabel } from './nutrition';
 import PlanCard from './PlanCard';
 import { NumberField, fmt, fmtKg, parseNumber } from './planUi';
 import { useNow } from './now';
 import { dayKey, useStore } from './store';
-import { colors, MIN_TAP, pixel, numBold } from './theme';
+import { colors, MIN_TAP, num, numBold, pixel } from './theme';
 import WeekStrip from './WeekStrip';
 
 const MAX_BACK = 60;
+/** Macro colours: protein, carbs, fat, and a bar that has gone past its goal. */
+const MACRO = { p: '#FF7A59', c: '#2BD9A6', f: '#FFC845', over: '#C98B55' };
 
 function ask(title, text, okLabel, onOk) {
   if (Platform.OS === 'web') {
@@ -37,7 +41,7 @@ const latestWeight = (state, upTo) => {
 
 /** The calorie diary: goal − food + exercise = remaining, meals, exercise and your goal. */
 export default function CaloriesView() {
-  const { state, logWeight, addDiary, deleteDiary, updateDiary, copyMeal, addBurn, deleteBurn, saveMeal, finishDiary } = useStore();
+  const { state, logWeight, addDiary, deleteDiary, updateDiary, copyMeal, addBurn, deleteBurn, saveMeal, finishDiary, setDayNote } = useStore();
   const now = useNow();
   const today = dayKey(now);
   const [picked, setPicked] = useState(null); // a day key; null is today
@@ -54,10 +58,11 @@ export default function CaloriesView() {
     setPicked(d > today ? null : d < oldest ? oldest : d);
   };
   const pick = (d) => setPicked(d === today ? null : d);
-  const [adding, setAdding] = useState(null); // meal key
+  const [adding, setAdding] = useState(null); // the time ('HH:MM') food is being added at
   const [setup, setSetup] = useState(false);
   const [editing, setEditing] = useState(null); // diary entry
-  const [saving, setSaving] = useState(null); // meal to save as one of your meals
+  const [saving, setSaving] = useState(null); // an hour's food to save as one of your meals
+  const [noting, setNoting] = useState(false);
   const [burn, setBurn] = useState(null); // { name, kcal } while adding exercise
 
   const goal = state.nutrition?.goal;
@@ -72,6 +77,11 @@ export default function CaloriesView() {
   const proteinLeft = t.protein - r.food.protein;
   const ideas = back === 0 && r.food.kcal > 0 && proteinLeft > 0 ? proteinSuggestions(proteinLeft) : [];
   const g = goal?.mode === 'custom' ? goalNumbers(goal) : null;
+  const log = dayLog(state, day);
+  const yesterdayCount = (state.nutrition?.diary?.[yesterday] || []).length;
+  const note = state.nutrition?.notes?.[day] || '';
+  // New food goes in at the time it is now (on any day you look at).
+  const nowAt = nowHHMM(now);
 
   const entryMenu = (e) =>
     showActions(e.name, [
@@ -79,14 +89,27 @@ export default function CaloriesView() {
       { label: 'Delete', destructive: true, onPress: () => deleteDiary(day, e.id) },
     ]);
 
-  const mealMenu = (m) =>
-    showActions(m.label, [
-      { label: `Copy ${m.label.toLowerCase()} from ${back === 0 ? 'yesterday' : 'the day before'}`, onPress: () => copyMeal(yesterday, day, m.key) },
-      ...(m.entries.length ? [{ label: 'Save as one of my meals', onPress: () => setSaving(m) }] : []),
-      ...(m.entries.length
-        ? [{ label: `Clear ${m.label.toLowerCase()}`, destructive: true, onPress: () => ask(`Clear ${m.label.toLowerCase()}?`, `${m.entries.length} item${m.entries.length === 1 ? '' : 's'} will be removed.`, 'Clear', () => m.entries.forEach((e) => deleteDiary(day, e.id))) }]
-        : []),
+  // Tapping an hour's time: keep that food as one of your meals, or clear it.
+  const groupMenu = (grp) =>
+    showActions(grp.hour, [
+      { label: 'Save as one of my meals', onPress: () => setSaving(grp) },
+      {
+        label: 'Delete this food',
+        destructive: true,
+        onPress: () =>
+          ask('Delete this food?', `${grp.entries.length} item${grp.entries.length === 1 ? '' : 's'} at ${grp.hour} will be removed.`, 'Delete', () =>
+            grp.entries.forEach((e) => deleteDiary(day, e.id))
+          ),
+      },
     ]);
+
+  const noteMenu = () =>
+    note
+      ? showActions('Note', [
+          { label: 'Edit note', onPress: () => setNoting(true) },
+          { label: 'Delete note', destructive: true, onPress: () => setDayNote(day, '') },
+        ])
+      : setNoting(true);
 
   const burnKcal = burn ? parseNumber(burn.kcal, 1, 5000) : null;
   const addBurnNow = () => {
@@ -121,110 +144,116 @@ export default function CaloriesView() {
 
       <WeekStrip state={state} selected={day} today={today} oldest={oldest} onPick={pick} />
 
-      <Card>
-        <View
-          style={styles.kcalRow}
-          accessible
-          accessibilityLabel={`${fmt(r.food.kcal)} of ${fmt(t.kcal + r.exercise.kcal)} kcal, ${over ? `${fmt(-r.left)} over` : `${fmt(r.left)} left`}`}
-        >
-          <View style={styles.kcalEaten}>
-            <Text style={styles.kcalBig}>{fmt(r.food.kcal)}</Text>
-            <Text style={styles.kcalOf}>/ {fmt(t.kcal + r.exercise.kcal)} kcal</Text>
-          </View>
-          <Text style={[styles.kcalLeft, over && { color: colors.danger }]}>
-            {fmt(Math.abs(r.left))} {over ? 'over' : 'left'}
-          </Text>
+      <View
+        style={styles.kcalRow}
+        accessible
+        accessibilityLabel={`${fmt(r.food.kcal)} of ${fmt(t.kcal + r.exercise.kcal)} kcal, ${over ? `${fmt(-r.left)} over` : `${fmt(r.left)} left`}`}
+      >
+        <View style={styles.kcalEaten}>
+          <Text style={styles.kcalBig}>{fmt(r.food.kcal)}</Text>
+          <Text style={styles.kcalOf}>/ {fmt(t.kcal + r.exercise.kcal)} kcal</Text>
         </View>
-        <ProgressBar value={r.food.kcal / Math.max(1, t.kcal + r.exercise.kcal)} color={over ? colors.danger : t.color} height={6} />
-        <Text style={styles.goalLabel}>
-          {t.label}
-          {r.exercise.kcal ? ` · includes ${fmt(r.exercise.kcal)} kcal from exercise` : ''}
+        <Text style={[styles.kcalLeft, over && { color: colors.danger }]}>
+          {fmt(Math.abs(r.left))} {over ? 'over' : 'left'}
         </Text>
-        <View style={styles.macros}>
-          {[
-            ['PROTEIN', r.food.protein, t.protein, colors.accent2],
-            ['CARBS', r.food.carbs, t.carbs, '#5CA8FF'],
-            ['FAT', r.food.fat, t.fat, '#FFC845'],
-          ].map(([label, got, want, color]) => (
-            <View key={label} style={styles.macro} accessible accessibilityLabel={`${label.toLowerCase()}: ${Math.round(got)} of ${want} grams`}>
-              <Text style={styles.macroLabel}>{label}</Text>
-              <Text style={styles.macroValue}>
-                {Math.round(got)}
-                <Text style={styles.macroOf}> / {want} g</Text>
-              </Text>
-              <ProgressBar value={want ? got / want : 0} color={color} height={4} />
+      </View>
+      <ProgressBar value={r.food.kcal / Math.max(1, t.kcal + r.exercise.kcal)} color={over ? colors.danger : colors.blue} height={6} />
+      <Text style={styles.goalLabel}>
+        {t.label}
+        {r.exercise.kcal ? ` · includes ${fmt(r.exercise.kcal)} kcal from exercise` : ''}
+      </Text>
+      <View style={styles.macros}>
+        {[
+          ['PROTEIN', r.food.protein, t.protein, MACRO.p],
+          ['CARBS', r.food.carbs, t.carbs, MACRO.c],
+          ['FAT', r.food.fat, t.fat, MACRO.f],
+        ].map(([label, got, want, color]) => (
+          <View key={label} style={styles.macro} accessible accessibilityLabel={`${label.toLowerCase()}: ${Math.round(got)} of ${want} grams`}>
+            <Text style={styles.macroLabel}>{label}</Text>
+            <View style={styles.macroValueRow}>
+              <Text style={styles.macroValue}>{Math.round(got)}</Text>
+              <Text style={styles.macroOf}>/ {want} g</Text>
             </View>
-          ))}
+            <ProgressBar value={want ? got / want : 0} color={want && got > want * 1.05 ? MACRO.over : color} height={4} />
+          </View>
+        ))}
+      </View>
+      {r.legacy ? <Text style={styles.note}>Logged before the diary: only the totals. Adding food turns them into a “Quick add”.</Text> : null}
+      {ideas.length ? (
+        <View style={{ marginTop: 12 }}>
+          <Text style={styles.noteStrong}>🥩 {Math.round(proteinLeft)} g protein to go. Tap one to add it:</Text>
+          <View style={styles.ideas}>
+            {ideas.map((i) => (
+              <Pressable
+                key={i.key}
+                onPress={() => addDiary(day, mealForTime(nowAt), { name: i.text, serving: '', kcal: i.kcal, protein: i.protein, carbs: 0, fat: 0 }, 1, nowAt)}
+                accessibilityRole="button"
+                style={styles.idea}
+              >
+                <Text style={styles.ideaText}>+ {i.text}</Text>
+                <Text style={styles.ideaMeta}>
+                  {i.protein} g · {i.kcal} kcal
+                </Text>
+              </Pressable>
+            ))}
+          </View>
         </View>
-        {r.legacy ? <Text style={styles.note}>Logged before the diary: only the totals. Adding food turns them into a “Quick add”.</Text> : null}
-        {ideas.length ? (
-          <View style={{ marginTop: 12 }}>
-            <Text style={styles.noteStrong}>🥩 {Math.round(proteinLeft)} g protein to go. Tap one to add it to snacks:</Text>
-            <View style={styles.ideas}>
-              {ideas.map((i) => (
-                <Pressable
-                  key={i.key}
-                  onPress={() => addDiary(day, 'snacks', { name: i.text, serving: '', kcal: i.kcal, protein: i.protein, carbs: 0, fat: 0 })}
-                  accessibilityRole="button"
-                  style={styles.idea}
-                >
-                  <Text style={styles.ideaText}>+ {i.text}</Text>
-                  <Text style={styles.ideaMeta}>
-                    {i.protein} g · {i.kcal} kcal
-                  </Text>
+      ) : null}
+
+      {log.length ? (
+        <View style={{ marginTop: 18 }}>
+          {log.map((grp) => (
+            <View key={grp.hour}>
+              <View style={styles.groupHead}>
+                <Pressable onPress={() => groupMenu(grp)} accessibilityRole="button" accessibilityLabel={`${grp.hour}, ${fmt(grp.totals.kcal)} kcal. Options`} style={styles.groupTimeBtn}>
+                  <Text style={styles.groupTime}>{grp.hour}</Text>
                 </Pressable>
+                <View style={styles.groupLine} />
+                <Text style={styles.groupKcal}>{fmt(grp.totals.kcal)} kcal</Text>
+                <Pressable onPress={() => setAdding(grp.hour)} accessibilityRole="button" accessibilityLabel={`Add food at ${grp.hour}`} style={styles.groupAdd} hitSlop={4}>
+                  <Ionicons name="add" size={26} color={colors.text} />
+                </Pressable>
+              </View>
+              {grp.entries.map((e) => (
+                <EntryRow key={e.id} e={e} onPress={() => entryMenu(e)} />
               ))}
             </View>
-          </View>
-        ) : null}
-      </Card>
+          ))}
+          <Pressable onPress={() => setAdding(nowAt)} accessibilityRole="button" style={styles.addFoodRow}>
+            <Ionicons name="add" size={24} color={colors.text} />
+            <Text style={styles.addFoodText}>Add food</Text>
+          </Pressable>
+        </View>
+      ) : (
+        <View style={styles.empty}>
+          <Ionicons name="restaurant-outline" size={40} color={colors.muted} />
+          <Text style={styles.emptyTitle}>Nothing logged</Text>
+          <Text style={styles.emptyText}>Add what you ate, or copy from a day you’ve already logged.</Text>
+          <Button label="＋  Add food" onPress={() => setAdding(nowAt)} style={styles.emptyBtn} />
+          <Button
+            label={`Copy from ${back === 0 ? 'yesterday' : 'the day before'}`}
+            outline
+            color={colors.text}
+            disabled={!yesterdayCount}
+            onPress={() => copyMeal(yesterday, day, null)}
+            style={[styles.emptyBtn, { marginTop: 10 }]}
+          />
+        </View>
+      )}
+
+      <Pressable onPress={noteMenu} accessibilityRole="button" accessibilityLabel={note ? `Note: ${note}` : 'Add a note for this day'} style={styles.noteRow}>
+        <Ionicons name="create-outline" size={22} color={colors.muted} />
+        <Text style={[styles.noteText, note && { color: colors.text }]} numberOfLines={2}>
+          {note || 'Add a note for this day'}
+        </Text>
+        <Ionicons name="chevron-forward" size={18} color={colors.muted} />
+      </Pressable>
 
       <View style={styles.weightRow}>
         <View style={{ flex: 1 }}>
           <NumberField label={`Weight · ${dayLabel.toLowerCase()}`} unit="kg" value={weight} decimals={1} min={30} max={300} onCommit={(kg) => logWeight(day, kg)} />
         </View>
       </View>
-
-      {r.diary.meals.map((m) => (
-        <Card key={m.key} style={styles.mealCard}>
-          <View style={styles.mealHead}>
-            <Text style={styles.mealTitle}>
-              {m.emoji} {m.label}
-            </Text>
-            <Text style={styles.mealKcal}>{m.totals.kcal ? fmt(m.totals.kcal) : ''}</Text>
-            <Pressable onPress={() => mealMenu(m)} accessibilityRole="button" accessibilityLabel={`More options for ${m.label}`} style={styles.more} hitSlop={6}>
-              <Ionicons name="ellipsis-horizontal" size={20} color={colors.muted} />
-            </Pressable>
-          </View>
-          {m.entries.map((e) => {
-            const x = entryTotals(e);
-            const n = e.servings ?? 1;
-            return (
-              <Pressable
-                key={e.id}
-                onPress={() => entryMenu(e)}
-                accessibilityRole="button"
-                accessibilityLabel={`${e.name}, ${x.kcal} calories`}
-                accessibilityHint="Change the servings or delete it"
-                style={({ pressed }) => [styles.entry, pressed && { opacity: 0.7 }]}
-              >
-                <View style={{ flex: 1 }}>
-                  <Text style={styles.entryName} numberOfLines={1}>
-                    {e.name}
-                  </Text>
-                  <Text style={styles.entryMeta} numberOfLines={1}>
-                    {[e.brand || null, e.serving ? `${n === 1 ? '' : `${n} × `}${e.serving}` : null, `P ${Math.round(x.protein)} · C ${Math.round(x.carbs)} · F ${Math.round(x.fat)}`].filter(Boolean).join(' · ')}
-                  </Text>
-                </View>
-                <Text style={styles.entryKcal}>{fmt(x.kcal)}</Text>
-              </Pressable>
-            );
-          })}
-          <Pressable onPress={() => setAdding(m.key)} accessibilityRole="button" accessibilityLabel={`Add food to ${m.label}`} style={styles.addRow}>
-            <Text style={styles.addText}>+ Add food</Text>
-          </Pressable>
-        </Card>
-      ))}
 
       <Card style={styles.mealCard}>
         <View style={styles.mealHead}>
@@ -238,7 +267,7 @@ export default function CaloriesView() {
             disabled={e.auto}
             accessibilityRole={e.auto ? 'text' : 'button'}
             accessibilityLabel={`${e.name}, ${e.kcal} calories`}
-            style={styles.entry}
+            style={styles.exEntry}
           >
             <View style={{ flex: 1 }}>
               <Text style={styles.entryName}>{e.name}</Text>
@@ -339,7 +368,7 @@ export default function CaloriesView() {
         </>
       ) : null}
 
-      <AddFoodSheet visible={!!adding} day={day} meal={adding} onClose={() => setAdding(null)} />
+      <AddFoodSheet visible={!!adding} day={day} at={adding} onClose={() => setAdding(null)} />
       <GoalSetupSheet visible={setup} onClose={() => setSetup(false)} />
       <PromptModal
         visible={!!editing}
@@ -357,14 +386,68 @@ export default function CaloriesView() {
       <PromptModal
         visible={!!saving}
         title="Save as one of my meals"
-        placeholder={saving ? `e.g. My ${saving.label.toLowerCase()}` : 'Meal name'}
+        placeholder="e.g. My usual lunch"
         submitLabel="Save"
         onSubmit={(name) => {
           if (saving) saveMeal({ name, kcal: saving.totals.kcal, protein: Math.round(saving.totals.protein), carbs: Math.round(saving.totals.carbs), fat: Math.round(saving.totals.fat) });
         }}
         onClose={() => setSaving(null)}
       />
+      <PromptModal
+        visible={noting}
+        title="Note for this day"
+        placeholder="e.g. Dinner out, guessed the portions"
+        submitLabel="Save"
+        initial={note ? { text: note } : undefined}
+        onSubmit={(text) => setDayNote(day, text)}
+        onClose={() => setNoting(false)}
+      />
     </View>
+  );
+}
+
+/** One food in the day's list: a picture, the name, amount · brand · time, its macros and calories. */
+function EntryRow({ e, onPress }) {
+  const x = entryTotals(e);
+  const n = e.servings ?? 1;
+  const quick = e.name === QUICK_ADD;
+  const emoji = quick ? null : foodEmoji(e.name);
+  const amount = e.grams ? `${Math.round(e.grams * n)} g` : e.serving ? `${n === 1 ? '' : `${n} × `}${e.serving}` : null;
+  return (
+    <Pressable
+      onPress={onPress}
+      accessibilityRole="button"
+      accessibilityLabel={`${e.name}, ${x.kcal} calories, at ${e.at}`}
+      accessibilityHint="Change the servings or delete it"
+      style={({ pressed }) => [styles.entry, pressed && { opacity: 0.7 }]}
+    >
+      <View style={styles.entryPic}>
+        {emoji ? <Text style={styles.entryEmoji}>{emoji}</Text> : <Ionicons name={quick ? 'flash-outline' : 'restaurant-outline'} size={20} color={colors.muted} />}
+      </View>
+      <View style={styles.entryBody}>
+        <Text style={styles.entryName} numberOfLines={1}>
+          {e.name}
+        </Text>
+        <Text style={styles.entryMeta} numberOfLines={1}>
+          {[amount, e.brand || null, e.at].filter(Boolean).join(' · ')}
+        </Text>
+        <View style={styles.entryMacros}>
+          {[
+            ['P', x.protein, MACRO.p],
+            ['C', x.carbs, MACRO.c],
+            ['F', x.fat, MACRO.f],
+          ].map(([k, v, c]) => (
+            <Text key={k} style={styles.entryMacro}>
+              <Text style={{ color: c }}>{k}</Text> {Math.round(v)}
+            </Text>
+          ))}
+        </View>
+      </View>
+      <View style={styles.entryRight}>
+        <Text style={styles.entryKcal}>{fmt(x.kcal)}</Text>
+        <Text style={styles.entryUnit}>kcal</Text>
+      </View>
+    </Pressable>
   );
 }
 
@@ -422,8 +505,30 @@ const styles = StyleSheet.create({
   macros: { flexDirection: 'row', gap: 14, marginTop: 16 },
   macro: { flex: 1, gap: 6 },
   macroLabel: { color: colors.muted, fontSize: 11, fontWeight: '700', letterSpacing: 1.2 },
-  macroValue: { color: colors.text, fontSize: 18, fontWeight: '800', fontVariant: ['tabular-nums'] },
+  macroValueRow: { flexDirection: 'row', alignItems: 'baseline', gap: 4 },
+  macroValue: { color: colors.text, fontSize: 18, ...numBold },
   macroOf: { color: colors.muted, fontSize: 13, fontWeight: '600' },
+  groupHead: { flexDirection: 'row', alignItems: 'center', gap: 10, minHeight: MIN_TAP, marginTop: 6 },
+  groupTimeBtn: { minHeight: MIN_TAP, justifyContent: 'center' },
+  groupTime: { color: colors.muted, fontSize: 15, fontWeight: '700', ...num },
+  groupLine: { flex: 1, height: StyleSheet.hairlineWidth, backgroundColor: colors.border },
+  groupKcal: { color: colors.muted, fontSize: 14, ...num },
+  groupAdd: { width: 36, minHeight: MIN_TAP, alignItems: 'flex-end', justifyContent: 'center' },
+  entryPic: { width: 44, height: 44, borderRadius: 12, backgroundColor: colors.cardAlt, alignItems: 'center', justifyContent: 'center' },
+  entryEmoji: { fontSize: 26 },
+  entryBody: { flex: 1, gap: 3 },
+  entryMacros: { flexDirection: 'row', gap: 14 },
+  entryMacro: { color: colors.muted, fontSize: 13, fontWeight: '600', ...num },
+  entryRight: { alignItems: 'flex-end' },
+  entryUnit: { color: colors.muted, fontSize: 12 },
+  addFoodRow: { flexDirection: 'row', alignItems: 'center', gap: 10, minHeight: 56 },
+  addFoodText: { color: colors.text, fontSize: 17, fontWeight: '700' },
+  empty: { alignItems: 'center', paddingVertical: 32, paddingHorizontal: 12 },
+  emptyTitle: { color: colors.text, fontSize: 19, fontWeight: '800', marginTop: 12 },
+  emptyText: { color: colors.muted, fontSize: 15, lineHeight: 21, textAlign: 'center', marginTop: 6, marginBottom: 18 },
+  emptyBtn: { alignSelf: 'stretch' },
+  noteRow: { flexDirection: 'row', alignItems: 'center', gap: 12, minHeight: 56, borderTopWidth: StyleSheet.hairlineWidth, borderBottomWidth: StyleSheet.hairlineWidth, borderColor: colors.border, marginBottom: 16 },
+  noteText: { flex: 1, color: colors.muted, fontSize: 15 },
   note: { color: colors.muted, fontSize: 12, lineHeight: 17, marginTop: 10 },
   noteStrong: { color: colors.text, fontSize: 13, fontWeight: '600', marginBottom: 8 },
   ideas: { gap: 6 },
@@ -436,10 +541,11 @@ const styles = StyleSheet.create({
   mealTitle: { flex: 1, color: colors.text, fontSize: 16, fontWeight: '800' },
   mealKcal: { color: colors.text, fontSize: 15, fontWeight: '700', fontVariant: ['tabular-nums'] },
   more: { width: 36, minHeight: MIN_TAP, alignItems: 'flex-end', justifyContent: 'center' },
-  entry: { flexDirection: 'row', alignItems: 'center', gap: 10, minHeight: 52, borderTopWidth: StyleSheet.hairlineWidth, borderTopColor: colors.border, paddingVertical: 6 },
-  entryName: { color: colors.text, fontSize: 15, fontWeight: '600' },
+  entry: { flexDirection: 'row', alignItems: 'center', gap: 12, minHeight: 72, paddingVertical: 10 },
+  exEntry: { flexDirection: 'row', alignItems: 'center', gap: 10, minHeight: 52, borderTopWidth: StyleSheet.hairlineWidth, borderTopColor: colors.border, paddingVertical: 6 },
+  entryName: { color: colors.text, fontSize: 16, fontWeight: '600' },
   entryMeta: { color: colors.muted, fontSize: 12, marginTop: 2 },
-  entryKcal: { color: colors.text, fontSize: 15, fontWeight: '600', fontVariant: ['tabular-nums'] },
+  entryKcal: { color: colors.text, fontSize: 18, ...numBold },
   addRow: { minHeight: MIN_TAP, justifyContent: 'center', borderTopWidth: StyleSheet.hairlineWidth, borderTopColor: colors.border },
   addText: { color: colors.accentText, fontSize: 15, fontWeight: '700' },
   input: { backgroundColor: colors.cardAlt, borderRadius: 12, paddingHorizontal: 12, color: colors.text, fontSize: 15, minHeight: MIN_TAP },

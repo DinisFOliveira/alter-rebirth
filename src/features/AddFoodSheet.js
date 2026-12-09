@@ -6,7 +6,7 @@ import BarcodeScanner from './BarcodeScanner';
 import { cleanCode, isPortugueseCode, validCode } from './barcode';
 import { Button, KEYBOARD_DONE, KeyboardDoneBar } from './components';
 import { lookupBarcode, searchDeniz, searchOff } from './foodApi';
-import { MEALS, QUICK_ADD, entryTotals, findFoodByCode, scaleFood, searchFoods, servingUnit, weightOf } from './nutrition';
+import { QUICK_ADD, mealForTime, entryTotals, findFoodByCode, scaleFood, searchFoods, servingUnit, weightOf } from './nutrition';
 import { fmt, parseNumber } from './planUi';
 import { useStore } from './store';
 import { colors, MIN_TAP, pixel } from './theme';
@@ -40,20 +40,20 @@ function confirmDelete(name, onOk) {
 }
 
 /**
- * Add food to a meal: search your foods, Portuguese dishes and products sold in Portugal (offline),
+ * Add food eaten at `at` ('HH:MM'): search your foods, Portuguese dishes and products sold in Portugal (offline),
  * search the nutrition database and Open Food Facts online, scan a barcode, quick-add calories, or create a food.
  */
-export default function AddFoodSheet({ visible, day, meal, onClose }) {
+export default function AddFoodSheet({ visible, day, at, onClose }) {
   return (
     <Modal visible={visible} animationType="slide" presentationStyle="pageSheet" onRequestClose={onClose}>
-      {visible ? <Body day={day} meal={meal} onClose={onClose} /> : null}
+      {visible ? <Body day={day} at={at} onClose={onClose} /> : null}
     </Modal>
   );
 }
 
-function Body({ day, meal, onClose }) {
+function Body({ day, at, onClose }) {
   const { state, addDiary, addCustomFood, deleteCustomFood } = useStore();
-  const mealInfo = MEALS.find((m) => m.key === meal) || MEALS[0];
+  const meal = mealForTime(at);
   const [tab, setTab] = useState('search');
   const [query, setQuery] = useState('');
   const [picked, setPicked] = useState(null); // a food, with the amount chosen below
@@ -93,8 +93,8 @@ function Body({ day, meal, onClose }) {
 
   const addPicked = () => {
     if (!picked || factor == null) return;
-    if (unit === 'grams') addDiary(day, meal, scaleFood(picked, value), 1);
-    else addDiary(day, meal, picked, value);
+    if (unit === 'grams') addDiary(day, meal, scaleFood(picked, value), 1, at);
+    else addDiary(day, meal, picked, value, at);
     logged(picked.name);
     setPicked(null);
     setQuery('');
@@ -154,7 +154,7 @@ function Body({ day, meal, onClose }) {
   const quickOk = quick.kcal.trim() !== '' && Object.values(qa).every((v) => v != null);
   const addQuick = () => {
     if (!quickOk) return;
-    addDiary(day, meal, { name: QUICK_ADD, serving: '', ...qa });
+    addDiary(day, meal, { name: QUICK_ADD, serving: '', ...qa }, 1, at);
     logged(`${QUICK_ADD} · ${fmt(qa.kcal)} kcal`);
     setQuick({ kcal: '', protein: '', carbs: '', fat: '' });
   };
@@ -187,7 +187,7 @@ function Body({ day, meal, onClose }) {
       <View style={styles.header}>
         <View style={styles.side} />
         <Text style={styles.headerTitle} accessibilityRole="header">
-          {mealInfo.emoji} {mealInfo.label}
+          Add food · {at}
         </Text>
         <Pressable onPress={onClose} style={[styles.side, { alignItems: 'flex-end' }]} accessibilityRole="button" hitSlop={8}>
           <Text style={styles.done}>Done</Text>
@@ -273,7 +273,7 @@ function Body({ day, meal, onClose }) {
                 ) : null}
                 <View style={{ flexDirection: 'row', gap: 10, marginTop: 14 }}>
                   <Button label="Cancel" outline color={colors.muted} onPress={() => setPicked(null)} style={{ flex: 1 }} />
-                  <Button label={`Add to ${mealInfo.label}`} disabled={factor == null} onPress={addPicked} style={{ flex: 2 }} />
+                  <Button label="Add" disabled={factor == null} onPress={addPicked} style={{ flex: 2 }} />
                 </View>
               </View>
             ) : null}
@@ -363,7 +363,7 @@ function Body({ day, meal, onClose }) {
                   <Num label="Carbs" unit="g" value={quick.carbs} onChange={(v) => setQuick((x) => ({ ...x, carbs: v }))} bad={qa.carbs == null} />
                   <Num label="Fat" unit="g" value={quick.fat} onChange={(v) => setQuick((x) => ({ ...x, fat: v }))} bad={qa.fat == null} />
                 </View>
-                <Button label={`Add to ${mealInfo.label}`} disabled={!quickOk} onPress={addQuick} style={{ marginTop: 16 }} />
+                <Button label="Add" disabled={!quickOk} onPress={addQuick} style={{ marginTop: 16 }} />
               </>
             ) : null}
 

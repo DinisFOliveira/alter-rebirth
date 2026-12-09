@@ -7,7 +7,7 @@ import { DEFAULT_PLAN, EMPTY_BODY, cycleFor, isCustomPlan } from './plan';
 import { EMPTY_TRAINING, makeSession } from './training';
 import { SLEEP_GOAL_MIN, sleepMinutes } from './sleep';
 import { EMPTY_MONEY } from './money';
-import { EMPTY_NUTRITION, QUICK_ADD, entryTotals, foodTargets } from './nutrition';
+import { EMPTY_NUTRITION, QUICK_ADD, entryTime, entryTotals, foodTargets } from './nutrition';
 
 const SLEEP_HABIT = 'Sleep 7+ hours';
 
@@ -507,10 +507,10 @@ export function StoreProvider({ children }) {
     setNutritionGoal(goal) {
       update((s) => ({ nutrition: { ...s.nutrition, goal } }));
     },
-    /** Log a food to a meal: `servings` of it. It also goes to the top of your recent foods. */
-    addDiary(day, meal, food, servings = 1) {
+    /** Log a food to a meal, eaten at `at` ('HH:MM'): `servings` of it. It also goes to the top of your recent foods. */
+    addDiary(day, meal, food, servings = 1, at = null) {
       update((s) => {
-        const entry = { id: uid(), meal, servings, ...foodFields(food) };
+        const entry = { id: uid(), meal, ...(at ? { at } : {}), servings, ...foodFields(food) };
         const next = withDiary(s, day, [...diaryOf(s, day), entry]);
         if (food.name === QUICK_ADD) return next;
         const recentFood = { id: `r-${uid()}`, ...foodFields(food) };
@@ -538,7 +538,17 @@ export function StoreProvider({ children }) {
       update((s) => {
         const from = diaryOf(s, fromDay).filter((e) => !meal || e.meal === meal);
         if (!from.length) return {};
-        return withDiary(s, toDay, [...diaryOf(s, toDay), ...from.map((e) => ({ ...e, id: uid() }))]);
+        // Copies keep the time they were eaten at.
+        return withDiary(s, toDay, [...diaryOf(s, toDay), ...from.map((e) => ({ ...e, at: entryTime(e), id: uid() }))]);
+      });
+    },
+    /** A note for a day; empty text removes it. */
+    setDayNote(day, text) {
+      update((s) => {
+        const notes = { ...(s.nutrition.notes || {}) };
+        if (text) notes[day] = text;
+        else delete notes[day];
+        return { nutrition: { ...s.nutrition, notes } };
       });
     },
     addBurn(day, { name, kcal }) {

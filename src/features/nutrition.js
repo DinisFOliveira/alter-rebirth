@@ -5,12 +5,14 @@
  *   goal: null | { mode: 'plan' }            follow the year plan (plan.js)
  *        | { mode: 'custom', aim: 'lose' | 'maintain' | 'gain', weekly (kg/week, minus to lose),
  *            activity, sex, age, heightCm, weightKg, goalKg, split, set (day) },
- *   diary: { [day]: [{ id, meal, name, serving, servings, kcal, protein, carbs, fat, brand?, code?, grams? }] }
- *          (numbers per serving; grams = what one serving weighs, when known)
+ *   diary: { [day]: [{ id, meal, at?, name, serving, servings, kcal, protein, carbs, fat, brand?, code?, grams? }] }
+ *          (numbers per serving; grams = what one serving weighs, when known;
+ *          at = 'HH:MM' it was eaten, older entries go by when they were logged)
  *   exercise: { [day]: [{ id, name, kcal }] },
  *   foods: [food],    foods you created (with a barcode when you scanned one)
  *   recent: [food]    the last foods you logged
  *   done: { [day]: true }                                        days you marked as fully logged
+ *   notes: { [day]: 'text' }                                     a note for the day
  * }
  * A food: { id, name, serving, kcal, protein, carbs, fat, brand?, code? (barcode), grams?, source? }.
  * The day's totals also go to state.body.food[day] = { kcal, protein }, which the rest of the app reads.
@@ -19,7 +21,7 @@ import { codeVariants } from './barcode';
 import { PT_DISHES, PT_PRODUCTS } from './foodsPT';
 import { dayTargets } from './plan';
 
-export const EMPTY_NUTRITION = { goal: null, diary: {}, exercise: {}, foods: [], recent: [], done: {} };
+export const EMPTY_NUTRITION = { goal: null, diary: {}, exercise: {}, foods: [], recent: [], done: {}, notes: {} };
 
 /** The name of a calories-only entry. It never goes to the recent foods. */
 export const QUICK_ADD = 'Quick add';
@@ -129,6 +131,43 @@ const addUp = (list) =>
     },
     { kcal: 0, protein: 0, carbs: 0, fat: 0 }
   );
+
+const MEAL_TIMES = { breakfast: '08:00', lunch: '13:00', snacks: '16:00', dinner: '20:00' };
+const pad = (n) => String(n).padStart(2, '0');
+
+/** When an entry was eaten ('HH:MM'): its own time, else when it was logged (its id starts with that), else its meal's. */
+export function entryTime(e) {
+  if (e.at) return e.at;
+  const ms = parseInt(String(e.id || '').slice(0, -5), 36);
+  if (ms > 1.5e12 && ms < 4e12) {
+    const d = new Date(ms);
+    return `${pad(d.getHours())}:${pad(d.getMinutes())}`;
+  }
+  return MEAL_TIMES[e.meal] || '12:00';
+}
+
+/** The meal a time of day falls in (entries still keep a meal, for the older parts of the app). */
+export function mealForTime(hhmm) {
+  const h = Number(String(hhmm).slice(0, 2));
+  return h < 11 ? 'breakfast' : h < 16 ? 'lunch' : h < 18 ? 'snacks' : 'dinner';
+}
+
+/** A day's food by the hour: [{ hour: 'HH:00', entries (each with at), totals }], earliest first. */
+export function dayLog(state, day) {
+  const list = (state.nutrition?.diary?.[day] || []).map((e, i) => ({ ...e, at: entryTime(e), i }));
+  list.sort((a, b) => (a.at === b.at ? a.i - b.i : a.at < b.at ? -1 : 1));
+  const groups = [];
+  for (const e of list) {
+    const hour = `${e.at.slice(0, 2)}:00`;
+    let g = groups[groups.length - 1];
+    if (!g || g.hour !== hour) {
+      g = { hour, entries: [] };
+      groups.push(g);
+    }
+    g.entries.push(e);
+  }
+  return groups.map((g) => ({ ...g, totals: addUp(g.entries) }));
+}
 
 /** The diary for a day, by meal, with totals. */
 export function dayDiary(state, day) {
