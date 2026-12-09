@@ -10,10 +10,10 @@ import { TabContext } from './nav';
 import { goalNumbers, entryTotals, projection, remaining, weeklyLabel } from './nutrition';
 import PlanCard from './PlanCard';
 import { NumberField, fmt, fmtKg, parseNumber } from './planUi';
-import { shortDate } from './plan';
 import { useNow } from './now';
 import { dayKey, useStore } from './store';
-import { colors, MIN_TAP, pixel } from './theme';
+import { colors, MIN_TAP, pixel, pixelBold } from './theme';
+import WeekStrip from './WeekStrip';
 
 const MAX_BACK = 60;
 
@@ -40,10 +40,20 @@ export default function CaloriesView() {
   const { state, logWeight, addDiary, deleteDiary, updateDiary, copyMeal, addBurn, deleteBurn, saveMeal, finishDiary } = useStore();
   const now = useNow();
   const today = dayKey(now);
-  const [back, setBack] = useState(0);
-  const day = back ? dayKey(addDays(now, -back)) : today;
+  const [picked, setPicked] = useState(null); // a day key; null is today
+  const oldest = dayKey(addDays(now, -MAX_BACK));
+  const day = picked && picked < today ? (picked < oldest ? oldest : picked) : today;
+  const back = Math.round((parseDay(today) - parseDay(day)) / 86400000);
   const yesterday = dayKey(addDays(parseDay(day), -1));
-  const dayLabel = back === 0 ? 'Today' : back === 1 ? 'Yesterday' : shortDate(day);
+  const dayLabel =
+    back === 0 ? 'Today' : back === 1 ? 'Yesterday' : parseDay(day).toLocaleDateString('en-GB', { weekday: 'long', day: 'numeric', month: 'short' });
+  const monthLabel = parseDay(day).toLocaleDateString('en-GB', { month: 'long', year: 'numeric' }).toUpperCase();
+  // The arrows move a week, landing on the same weekday (never past today or before the oldest day).
+  const moveWeek = (n) => {
+    const d = dayKey(addDays(parseDay(day), 7 * n));
+    setPicked(d > today ? null : d < oldest ? oldest : d);
+  };
+  const pick = (d) => setPicked(d === today ? null : d);
   const [adding, setAdding] = useState(null); // meal key
   const [setup, setSetup] = useState(false);
   const [editing, setEditing] = useState(null); // diary entry
@@ -94,51 +104,52 @@ export default function CaloriesView() {
         </Card>
       ) : null}
 
-      <View style={styles.dayRow}>
-        <Pressable onPress={() => setBack((b) => Math.min(MAX_BACK, b + 1))} accessibilityRole="button" accessibilityLabel="Previous day" style={styles.dayArrow}>
-          <Ionicons name="chevron-back" size={22} color={colors.accentText} />
-        </Pressable>
-        <Pressable onPress={() => setBack(0)} accessibilityRole="button" accessibilityLabel={`${dayLabel}. Go to today`}>
-          <Text style={styles.dayText} accessibilityLiveRegion="polite">
+      <View style={styles.head}>
+        <Pressable onPress={() => setPicked(null)} accessibilityRole="button" accessibilityLabel={`${dayLabel}. Go to today`} style={{ flex: 1 }}>
+          <Text style={styles.headDay} numberOfLines={1} accessibilityLiveRegion="polite">
             {dayLabel}
           </Text>
+          <Text style={styles.headMonth}>{monthLabel}</Text>
         </Pressable>
-        <Pressable
-          onPress={() => setBack((b) => Math.max(0, b - 1))}
-          disabled={back === 0}
-          accessibilityRole="button"
-          accessibilityLabel="Next day"
-          style={[styles.dayArrow, back === 0 && { opacity: 0.3 }]}
-        >
-          <Ionicons name="chevron-forward" size={22} color={colors.accentText} />
+        <Pressable onPress={() => moveWeek(-1)} disabled={day <= oldest} accessibilityRole="button" accessibilityLabel="Previous week" style={[styles.weekArrow, day <= oldest && { opacity: 0.3 }]}>
+          <Ionicons name="chevron-back" size={20} color={colors.muted} />
+        </Pressable>
+        <Pressable onPress={() => moveWeek(1)} disabled={back === 0} accessibilityRole="button" accessibilityLabel="Next week" style={[styles.weekArrow, back === 0 && { opacity: 0.3 }]}>
+          <Ionicons name="chevron-forward" size={20} color={colors.muted} />
         </Pressable>
       </View>
 
-      <Card style={{ borderColor: t.color }}>
-        <View style={styles.rowBetween}>
-          <Text style={[styles.kicker, { color: t.color }]}>CALORIES REMAINING</Text>
-          <Text style={styles.goalLabel}>{t.label}</Text>
+      <WeekStrip state={state} selected={day} today={today} oldest={oldest} onPick={pick} />
+
+      <Card>
+        <View
+          style={styles.kcalRow}
+          accessible
+          accessibilityLabel={`${fmt(r.food.kcal)} of ${fmt(t.kcal + r.exercise.kcal)} kcal, ${over ? `${fmt(-r.left)} over` : `${fmt(r.left)} left`}`}
+        >
+          <View style={styles.kcalEaten}>
+            <Text style={styles.kcalBig}>{fmt(r.food.kcal)}</Text>
+            <Text style={styles.kcalOf}>/ {fmt(t.kcal + r.exercise.kcal)} kcal</Text>
+          </View>
+          <Text style={[styles.kcalLeft, over && { color: colors.danger }]}>
+            {fmt(Math.abs(r.left))} {over ? 'over' : 'left'}
+          </Text>
         </View>
-        <View style={styles.formula} accessible accessibilityLabel={`Goal ${t.kcal}, minus food ${r.food.kcal}, plus exercise ${r.exercise.kcal}, ${over ? `${-r.left} over` : `${r.left} remaining`}`}>
-          <Part value={fmt(t.kcal)} label="Goal" />
-          <Text style={styles.op}>−</Text>
-          <Part value={fmt(r.food.kcal)} label="Food" />
-          <Text style={styles.op}>+</Text>
-          <Part value={fmt(r.exercise.kcal)} label="Exercise" />
-          <Text style={styles.op}>=</Text>
-          <Part value={fmt(Math.abs(r.left))} label={over ? 'Over' : 'Left'} color={over ? colors.danger : colors.accent2} big />
-        </View>
-        <ProgressBar value={r.food.kcal / Math.max(1, t.kcal + r.exercise.kcal)} color={over ? colors.danger : t.color} height={8} />
+        <ProgressBar value={r.food.kcal / Math.max(1, t.kcal + r.exercise.kcal)} color={over ? colors.danger : t.color} height={6} />
+        <Text style={styles.goalLabel}>
+          {t.label}
+          {r.exercise.kcal ? ` · includes ${fmt(r.exercise.kcal)} kcal from exercise` : ''}
+        </Text>
         <View style={styles.macros}>
           {[
-            ['Carbs', r.food.carbs, t.carbs, '#5CA8FF'],
-            ['Protein', r.food.protein, t.protein, colors.accent2],
-            ['Fat', r.food.fat, t.fat, '#FFC845'],
+            ['PROTEIN', r.food.protein, t.protein, colors.accent2],
+            ['CARBS', r.food.carbs, t.carbs, '#5CA8FF'],
+            ['FAT', r.food.fat, t.fat, '#FFC845'],
           ].map(([label, got, want, color]) => (
-            <View key={label} style={styles.macro} accessible accessibilityLabel={`${label}: ${Math.round(got)} of ${want} grams`}>
+            <View key={label} style={styles.macro} accessible accessibilityLabel={`${label.toLowerCase()}: ${Math.round(got)} of ${want} grams`}>
               <Text style={styles.macroLabel}>{label}</Text>
               <Text style={styles.macroValue}>
-                <Text style={{ color }}>{Math.round(got)}</Text>
+                {Math.round(got)}
                 <Text style={styles.macroOf}> / {want} g</Text>
               </Text>
               <ProgressBar value={want ? got / want : 0} color={color} height={4} />
@@ -357,17 +368,6 @@ export default function CaloriesView() {
   );
 }
 
-function Part({ value, label, color, big }) {
-  return (
-    <View style={styles.part}>
-      <Text style={[styles.partValue, big && styles.partBig, color && { color }]} numberOfLines={1} adjustsFontSizeToFit>
-        {value}
-      </Text>
-      <Text style={styles.partLabel}>{label}</Text>
-    </View>
-  );
-}
-
 /** Today's calories in one line, on the Today tab. Tapping it opens the diary in Train. */
 export function CaloriesMini() {
   const { state, setPref } = useStore();
@@ -409,22 +409,21 @@ const styles = StyleSheet.create({
   muted: { color: colors.muted, fontSize: 13, lineHeight: 19, marginTop: 4 },
   link: { color: colors.accentText, fontSize: 15, fontWeight: '700' },
   rowBetween: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', gap: 8 },
-  dayRow: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', marginBottom: 8 },
-  dayArrow: { width: MIN_TAP, height: MIN_TAP, alignItems: 'center', justifyContent: 'center' },
-  dayText: { color: colors.text, fontSize: 17, fontWeight: '800', minHeight: MIN_TAP, textAlignVertical: 'center', lineHeight: MIN_TAP },
-  kicker: { fontSize: 12, fontWeight: '800', letterSpacing: 1.2, ...pixel },
-  goalLabel: { color: colors.muted, fontSize: 12, fontWeight: '600', flexShrink: 1, textAlign: 'right' },
-  formula: { flexDirection: 'row', alignItems: 'flex-start', marginTop: 12, marginBottom: 12 },
-  part: { flex: 1, alignItems: 'center' },
-  partValue: { color: colors.text, fontSize: 17, fontWeight: '800', fontVariant: ['tabular-nums'] },
-  partBig: { fontSize: 20 },
-  partLabel: { color: colors.muted, fontSize: 11, marginTop: 2 },
-  op: { color: colors.muted, fontSize: 16, fontWeight: '700', paddingTop: 1 },
-  macros: { flexDirection: 'row', gap: 12, marginTop: 14 },
-  macro: { flex: 1, gap: 4 },
-  macroLabel: { color: colors.muted, fontSize: 12, fontWeight: '600' },
-  macroValue: { fontSize: 15, fontWeight: '800' },
-  macroOf: { color: colors.muted, fontSize: 12, fontWeight: '600' },
+  head: { flexDirection: 'row', alignItems: 'center', marginBottom: 10 },
+  headDay: { color: colors.text, fontSize: 26, fontWeight: '800' },
+  headMonth: { color: colors.muted, fontSize: 12, letterSpacing: 1.5, marginTop: 2, ...pixel },
+  weekArrow: { width: MIN_TAP, height: MIN_TAP, alignItems: 'center', justifyContent: 'center' },
+  kcalRow: { flexDirection: 'row', alignItems: 'baseline', justifyContent: 'space-between', gap: 8, marginBottom: 10 },
+  kcalBig: { color: colors.text, fontSize: 34, ...pixelBold },
+  kcalEaten: { flexDirection: 'row', alignItems: 'baseline', gap: 6, flexShrink: 1 },
+  kcalOf: { color: colors.muted, fontSize: 15, fontWeight: '600' },
+  kcalLeft: { color: colors.muted, fontSize: 15, fontWeight: '600', fontVariant: ['tabular-nums'] },
+  goalLabel: { color: colors.muted, fontSize: 12, marginTop: 8 },
+  macros: { flexDirection: 'row', gap: 14, marginTop: 16 },
+  macro: { flex: 1, gap: 6 },
+  macroLabel: { color: colors.muted, fontSize: 11, fontWeight: '700', letterSpacing: 1.2 },
+  macroValue: { color: colors.text, fontSize: 18, fontWeight: '800', fontVariant: ['tabular-nums'] },
+  macroOf: { color: colors.muted, fontSize: 13, fontWeight: '600' },
   note: { color: colors.muted, fontSize: 12, lineHeight: 17, marginTop: 10 },
   noteStrong: { color: colors.text, fontSize: 13, fontWeight: '600', marginBottom: 8 },
   ideas: { gap: 6 },
