@@ -6,7 +6,7 @@ import { Button } from './components';
 import { FOCUS_PRESETS, FOCUS_RANGE, breakMinutes, focusMinutes } from './life';
 import { FOCUS_XP } from './progression';
 import { dayKey, useStore } from './store';
-import { colors, MIN_TAP, pixelBold } from './theme';
+import { colors, MIN_TAP, numBold } from './theme';
 
 const clock = (ms) => {
   const s = Math.max(0, Math.ceil(ms / 1000));
@@ -159,7 +159,7 @@ const styles = StyleSheet.create({
   done: { color: colors.accentText, fontSize: 17, fontWeight: '700' },
   body: { padding: 24, alignItems: 'stretch', marginTop: 30 },
   mode: { textAlign: 'center', fontSize: 14, fontWeight: '800', letterSpacing: 2 },
-  time: { textAlign: 'center', color: colors.text, fontSize: 72, fontWeight: '800', fontVariant: ['tabular-nums'], marginTop: 6, ...pixelBold },
+  time: { textAlign: 'center', color: colors.text, fontSize: 72, fontWeight: '800', fontVariant: ['tabular-nums'], marginTop: 6, ...numBold },
   track: { height: 8, borderRadius: 4, backgroundColor: colors.cardAlt, overflow: 'hidden', marginTop: 12 },
   fill: { height: 8, borderRadius: 4 },
   // Smaller while picking, so "120:00" fits between the buttons.
@@ -178,7 +178,7 @@ const styles = StyleSheet.create({
   presets: { flexDirection: 'row', justifyContent: 'center', gap: 8, marginTop: 18 },
   preset: { minWidth: MIN_TAP, minHeight: MIN_TAP, paddingHorizontal: 10, borderRadius: 10, borderWidth: 1, borderColor: colors.border, backgroundColor: colors.card, alignItems: 'center', justifyContent: 'center' },
   presetOn: { backgroundColor: colors.accent, borderColor: colors.accent },
-  presetText: { color: colors.muted, fontSize: 15, ...pixelBold },
+  presetText: { color: colors.muted, fontSize: 15, ...numBold },
   hint: { color: colors.muted, fontSize: 14, lineHeight: 20, textAlign: 'center', marginTop: 16 },
   btn: { marginTop: 24 },
   count: { color: colors.muted, fontSize: 13, textAlign: 'center', marginTop: 18 },

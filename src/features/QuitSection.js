@@ -2,7 +2,7 @@ import React, { useEffect, useState } from 'react';
 import { Alert, StyleSheet, Text, View } from 'react-native';
 import * as Haptics from 'expo-haptics';
 import { Button, Card, IconButton, ProgressBar, PromptModal, showActions } from './components';
-import { colors, pixelBold } from './theme';
+import { colors, pixelBold, numBold } from './theme';
 import { useStore } from './store';
 import { moneySaved } from './life';
 import { parseNumber } from './planUi';
@@ -207,7 +207,7 @@ const styles = StyleSheet.create({
   free: { color: colors.muted, marginTop: 2, marginBottom: 12 },
   timeRow: { flexDirection: 'row', gap: 8, marginBottom: 16 },
   timeBox: { flex: 1, backgroundColor: colors.cardAlt, borderRadius: 14, paddingVertical: 12, alignItems: 'center' },
-  timeValue: { color: colors.text, fontSize: 28, fontWeight: '800', fontVariant: ['tabular-nums'], ...pixelBold },
+  timeValue: { color: colors.text, fontSize: 28, fontWeight: '800', fontVariant: ['tabular-nums'], ...numBold },
   timeLabel: { color: colors.muted, fontSize: 12, marginTop: 2 },
   meta: { color: colors.muted, fontSize: 14 },
   money: { color: colors.accent2, fontSize: 18, fontWeight: '800', marginTop: 12 },

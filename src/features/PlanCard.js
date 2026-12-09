@@ -22,7 +22,7 @@ import { tipFor } from './tips';
 import { fmt, fmtKg, fmtRate } from './planUi';
 import { useNow } from './now';
 import { dayKey, useStore } from './store';
-import { colors, MIN_TAP, pixel, pixelBold } from './theme';
+import { colors, MIN_TAP, pixel, numBold } from './theme';
 
 /** The plan (the year plan or your own): today's phase, calories and macros, the weight trend and what's coming. */
 export default function PlanCard() {
@@ -163,7 +163,7 @@ const styles = StyleSheet.create({
   kicker: { fontSize: 12, fontWeight: '800', letterSpacing: 1.4, ...pixel },
   planButton: { flexDirection: 'row', alignItems: 'center', minHeight: MIN_TAP, paddingLeft: 12, gap: 2 },
   planButtonText: { color: colors.accentText, fontSize: 15, fontWeight: '700' },
-  kcal: { color: colors.text, fontSize: 34, fontWeight: '800', letterSpacing: 0, ...pixelBold },
+  kcal: { color: colors.text, fontSize: 34, fontWeight: '800', letterSpacing: 0, ...numBold },
   kcalUnit: { color: colors.muted, fontSize: 16, fontWeight: '700' },
   macros: { flexDirection: 'row', gap: 8, marginTop: 10 },
   macro: { flex: 1, backgroundColor: colors.cardAlt, borderRadius: 12, paddingVertical: 8, alignItems: 'center' },

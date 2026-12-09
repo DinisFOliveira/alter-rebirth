@@ -4,7 +4,7 @@ import * as Haptics from 'expo-haptics';
 import { Ionicons } from '@expo/vector-icons';
 import SuggestedHabits from '../SuggestedHabits';
 import { Button, Card, IconButton, KeyboardDoneBar, ProgressBar, PromptModal, Title, showActions } from '../components';
-import { colors, MIN_TAP, pixel, pixelBold, radius } from '../theme';
+import { colors, MIN_TAP, pixel, pixelBold, radius, numBold } from '../theme';
 import { RULES, progression } from '../progression';
 import { addDays, dayKey, habitParts, habitStreak, habitWeekStreak, isWeekly, useStore, weeklyDoneDay } from '../store';
 import FocusSheet from '../FocusSheet';
@@ -556,11 +556,11 @@ const styles = StyleSheet.create({
   levelLabel: { letterSpacing: 1.5, fontSize: 13, ...pixel },
   rank: { color: colors.text, fontSize: 26, marginTop: 2, ...pixelBold },
   xpRow: { flexDirection: 'row', alignItems: 'baseline', gap: 6, marginTop: 10 },
-  xpNum: { color: colors.text, fontSize: 15, ...pixelBold },
+  xpNum: { color: colors.text, fontSize: 15, ...numBold },
   xpNext: { color: colors.muted, fontSize: 13, fontWeight: '600' },
   xpText: { color: colors.muted, marginTop: 4, fontSize: 13, fontWeight: '600', lineHeight: 18 },
   cardTitle: { color: colors.text, fontSize: 17, fontWeight: '700' },
-  count: { color: colors.accent2, fontSize: 17, fontWeight: '800', ...pixelBold },
+  count: { color: colors.accent2, fontSize: 17, fontWeight: '800', ...numBold },
   perfect: { color: colors.accent2, marginTop: 10, fontWeight: '600' },
   section: { color: colors.muted, fontSize: 13, fontWeight: '700', letterSpacing: 1.2, ...pixel },
   sectionRow: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', marginTop: 4, marginBottom: 6 },

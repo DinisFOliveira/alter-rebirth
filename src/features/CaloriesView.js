@@ -12,7 +12,7 @@ import PlanCard from './PlanCard';
 import { NumberField, fmt, fmtKg, parseNumber } from './planUi';
 import { useNow } from './now';
 import { dayKey, useStore } from './store';
-import { colors, MIN_TAP, pixel, pixelBold } from './theme';
+import { colors, MIN_TAP, pixel, numBold } from './theme';
 import WeekStrip from './WeekStrip';
 
 const MAX_BACK = 60;
@@ -414,7 +414,7 @@ const styles = StyleSheet.create({
   headMonth: { color: colors.muted, fontSize: 12, letterSpacing: 1.5, marginTop: 2, ...pixel },
   weekArrow: { width: MIN_TAP, height: MIN_TAP, alignItems: 'center', justifyContent: 'center' },
   kcalRow: { flexDirection: 'row', alignItems: 'baseline', justifyContent: 'space-between', gap: 8, marginBottom: 10 },
-  kcalBig: { color: colors.text, fontSize: 34, ...pixelBold },
+  kcalBig: { color: colors.text, fontSize: 34, ...numBold },
   kcalEaten: { flexDirection: 'row', alignItems: 'baseline', gap: 6, flexShrink: 1 },
   kcalOf: { color: colors.muted, fontSize: 15, fontWeight: '600' },
   kcalLeft: { color: colors.muted, fontSize: 15, fontWeight: '600', fontVariant: ['tabular-nums'] },

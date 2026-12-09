@@ -7,7 +7,7 @@ import { progression } from '../progression';
 import QuitSection from '../QuitSection';
 import { isStale } from '../BackupCard';
 import SettingsSheet from '../SettingsSheet';
-import { colors, MIN_TAP, pixelBold } from '../theme';
+import { colors, MIN_TAP, numBold } from '../theme';
 import { habitStreak, useStore } from '../store';
 import { isReviewed } from '../review';
 import { recentSessions } from '../training';
@@ -185,7 +185,7 @@ const styles = StyleSheet.create({
     borderTopColor: colors.borderHi,
     alignItems: 'center',
   },
-  statValue: { fontSize: 22, fontWeight: '800', ...pixelBold },
+  statValue: { fontSize: 22, fontWeight: '800', ...numBold },
   statLabel: { color: colors.muted, fontSize: 12, marginTop: 4, textAlign: 'center' },
   streakRow: {
     flexDirection: 'row',

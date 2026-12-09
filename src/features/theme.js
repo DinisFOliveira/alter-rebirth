@@ -28,6 +28,9 @@ export const colors = {
 export const fonts = { pixel: 'PixelifySans_600SemiBold', pixelBold: 'PixelifySans_700Bold' };
 export const pixel = { fontFamily: fonts.pixel, fontWeight: 'normal' };
 export const pixelBold = { fontFamily: fonts.pixelBold, fontWeight: 'normal' };
+/** Numbers: the system font (SF Pro on the iPhone), bold, with digits of equal width. */
+export const num = { fontVariant: ['tabular-nums'] };
+export const numBold = { fontWeight: '700', fontVariant: ['tabular-nums'] };
 
 export const radius = 16;
 

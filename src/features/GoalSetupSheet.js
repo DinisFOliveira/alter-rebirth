@@ -8,7 +8,7 @@ import { fmt, fmtKg, parseNumber } from './planUi';
 import { isCustomPlan, shortDate } from './plan';
 import { useNow } from './now';
 import { useStore } from './store';
-import { colors, MIN_TAP, pixelBold } from './theme';
+import { colors, MIN_TAP, numBold } from './theme';
 
 /** Asks your goal, activity, weekly pace, body and weights, then shows the calories and macros. */
 export default function GoalSetupSheet({ visible, onClose }) {
@@ -331,7 +331,7 @@ const styles = StyleSheet.create({
   warn: { color: colors.fire, fontSize: 13, lineHeight: 19, marginTop: 10 },
   note: { color: colors.text, fontSize: 13, lineHeight: 19, marginTop: 12 },
   result: { flexDirection: 'row', alignItems: 'baseline', gap: 8, marginTop: 12 },
-  big: { color: colors.text, fontSize: 48, fontWeight: '800', letterSpacing: 0, ...pixelBold },
+  big: { color: colors.text, fontSize: 48, fontWeight: '800', letterSpacing: 0, ...numBold },
   bigUnit: { color: colors.muted, fontSize: 17, fontWeight: '700' },
   macros: { flexDirection: 'row', gap: 8, marginTop: 12 },
   macro: { flex: 1, backgroundColor: colors.card, borderRadius: 12, paddingVertical: 10, alignItems: 'center', borderWidth: 1, borderColor: colors.border },

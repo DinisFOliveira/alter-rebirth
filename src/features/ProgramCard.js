@@ -7,7 +7,7 @@ import { STREAK_BLOCK, STREAK_XP, programStatus } from './program';
 import { RULES, progression } from './progression';
 import { useNow } from './now';
 import { dayKey, useStore } from './store';
-import { colors, MIN_TAP, pixel, pixelBold } from './theme';
+import { colors, MIN_TAP, pixel, pixelBold, numBold } from './theme';
 
 const EVENT_ICON = { miss: '❌', relapse: '💀', heal: '💚', streak: '🔥', rest: '🌧️', workout: '🏋️', comeback: '💪', redeem: '🔁' };
 
@@ -282,7 +282,7 @@ const styles = StyleSheet.create({
   kicker: { color: colors.muted, fontSize: 12, fontWeight: '800', letterSpacing: 1.5, ...pixel },
   main: { flexDirection: 'row', alignItems: 'center', gap: 16 },
   dayLabel: { fontSize: 11, fontWeight: '800', letterSpacing: 1.2, ...pixel },
-  day: { color: colors.text, fontSize: 36, fontWeight: '800', lineHeight: 40, ...pixelBold },
+  day: { color: colors.text, fontSize: 36, fontWeight: '800', lineHeight: 40, ...numBold },
   of: { color: colors.muted, fontSize: 12 },
   phase: { fontSize: 20, fontWeight: '800' },
   phaseDesc: { color: colors.muted, fontSize: 13, lineHeight: 19, marginTop: 4 },
@@ -316,7 +316,7 @@ const styles = StyleSheet.create({
   },
   blockOn: { backgroundColor: '#2E1C10', borderColor: colors.fire },
   blockNext: { borderColor: colors.fire, borderStyle: 'dashed' },
-  blockText: { color: colors.muted, fontSize: 14, fontWeight: '800', ...pixelBold },
+  blockText: { color: colors.muted, fontSize: 14, fontWeight: '800', ...numBold },
   danger: { marginTop: 12, backgroundColor: '#2A1218', borderRadius: 12, padding: 12, borderWidth: 1, borderColor: colors.danger },
   dangerText: { color: colors.text, fontSize: 13, lineHeight: 19, fontWeight: '600' },
   subTitle: { color: colors.muted, fontSize: 12, fontWeight: '800', letterSpacing: 1.2, marginBottom: 6, ...pixel },

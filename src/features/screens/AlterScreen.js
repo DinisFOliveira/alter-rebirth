@@ -5,7 +5,7 @@ import AlterAvatar from '../AlterAvatar';
 import ProgramCard from '../ProgramCard';
 import { STAGES, STATS, STAT_KEYS, computeStats, stageIndexFor } from '../alter';
 import { Card, ProgressBar, PromptModal } from '../components';
-import { colors, pixel, pixelBold } from '../theme';
+import { colors, pixel, pixelBold, numBold } from '../theme';
 import { dayKey, useStore } from '../store';
 import { achievements, alterMood } from '../insights';
 import { progression } from '../progression';
@@ -200,7 +200,7 @@ const styles = StyleSheet.create({
   statRow: { flexDirection: 'row', gap: 8, marginBottom: 14 },
   statBox: { flex: 1, aspectRatio: 1, borderWidth: 1.5, borderRadius: 14, alignItems: 'center', justifyContent: 'center', paddingHorizontal: 4, overflow: 'hidden' },
   statIcon: { fontSize: 16 },
-  statValue: { fontSize: 22, marginTop: 2, ...pixelBold },
+  statValue: { fontSize: 22, marginTop: 2, ...numBold },
   statLabel: { color: colors.text, fontSize: 11, marginTop: 1, ...pixel },
   statTrack: { position: 'absolute', left: 0, right: 0, bottom: 0, height: 4, backgroundColor: 'rgba(255,255,255,0.08)' },
   // The small ⓘ in the corner of the alter: opens the evolution path.
