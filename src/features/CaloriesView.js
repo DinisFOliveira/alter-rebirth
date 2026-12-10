@@ -5,7 +5,7 @@ import { Ionicons } from '@expo/vector-icons';
 import AddFoodSheet from './AddFoodSheet';
 import { Button, Card, KEYBOARD_DONE, ProgressBar, PromptModal } from './components';
 import { DayPickerSheet, EntrySheet, MACRO, WhenSheet } from './diarySheets';
-import HoldMenu from './HoldMenu';
+import HoldMenu, { NativeHold } from './HoldMenu';
 import { addDays, parseDay } from './dates';
 import { proteinSuggestions } from './food';
 import GoalSetupSheet from './GoalSetupSheet';
@@ -115,22 +115,19 @@ export default function CaloriesView() {
       },
     });
 
-  // Hold a food: the same menu as in Macros.
+  // Hold a food: the same menu as in Macros (the system's own on the iPhone, with the same SF Symbols).
+  const entryItems = (e) => [
+    { label: 'Edit', icon: 'pencil-outline', sf: 'pencil', onPress: () => setEditing(e) },
+    { label: 'Duplicate', icon: 'duplicate-outline', sf: 'plus.square.on.square', onPress: () => duplicateDiary(day, e.id) },
+    { label: 'Move…', icon: 'time-outline', sf: 'clock.arrow.circlepath', onPress: () => moveJob([e.id], e.at, false) },
+    ...(back > 0 ? [{ label: 'Copy to today', icon: 'copy-outline', sf: 'doc.on.doc', onPress: () => moveDiary(day, [e.id], today, null, true) }] : []),
+    { label: 'Copy to…', icon: 'calendar-outline', sf: 'calendar.badge.plus', onPress: () => moveJob([e.id], e.at, true) },
+    { label: 'Select', icon: 'checkmark-circle-outline', sf: 'checkmark.circle', onPress: () => setSelecting([e.id]) },
+    { label: 'Delete', icon: 'trash-outline', sf: 'trash', destructive: true, onPress: () => deleteDiary(day, e.id) },
+  ];
   const entryMenu = (e, ev) => {
     buzz();
-    setMenu({
-      title: e.name,
-      anchor: anchorOf(ev),
-      items: [
-        { label: 'Edit', icon: 'pencil-outline', onPress: () => setEditing(e) },
-        { label: 'Duplicate', icon: 'duplicate-outline', onPress: () => duplicateDiary(day, e.id) },
-        { label: 'Move…', icon: 'time-outline', onPress: () => moveJob([e.id], e.at, false) },
-        ...(back > 0 ? [{ label: 'Copy to today', icon: 'copy-outline', onPress: () => moveDiary(day, [e.id], today, null, true) }] : []),
-        { label: 'Copy to…', icon: 'calendar-outline', onPress: () => moveJob([e.id], e.at, true) },
-        { label: 'Select', icon: 'checkmark-circle-outline', onPress: () => setSelecting([e.id]) },
-        { label: 'Delete', icon: 'trash-outline', destructive: true, onPress: () => deleteDiary(day, e.id) },
-      ],
-    });
+    setMenu({ title: e.name, anchor: anchorOf(ev), items: entryItems(e) });
   };
 
   // An hour's time: everything eaten in that hour at once.
@@ -346,13 +343,15 @@ export default function CaloriesView() {
                 </Pressable>
               </View>
               {grp.entries.map((e) => (
-                <EntryRow
-                  key={e.id}
-                  e={e}
-                  picked={selecting ? picks.includes(e.id) : null}
-                  onPress={() => (selecting ? toggle(e.id) : setEditing(e))}
-                  onLongPress={selecting ? undefined : (ev) => entryMenu(e, ev)}
-                />
+                <NativeHold key={e.id} title={e.name} items={selecting ? null : entryItems(e)}>
+                  <EntryRow
+                    e={e}
+                    picked={selecting ? picks.includes(e.id) : null}
+                    onPress={() => (selecting ? toggle(e.id) : setEditing(e))}
+                    onLongPress={selecting ? undefined : (ev) => entryMenu(e, ev)}
+                    native={!selecting && Platform.OS === 'ios'}
+                  />
+                </NativeHold>
               ))}
             </View>
           ))}
@@ -535,7 +534,7 @@ export default function CaloriesView() {
 }
 
 /** One food in the day's list: a picture, the name, amount · brand · time, its macros and calories. */
-function EntryRow({ e, picked, onPress, onLongPress }) {
+function EntryRow({ e, picked, onPress, onLongPress, native, ...rest }) {
   const x = entryTotals(e);
   const n = e.servings ?? 1;
   const quick = e.name === QUICK_ADD;
@@ -543,8 +542,10 @@ function EntryRow({ e, picked, onPress, onLongPress }) {
   const amount = e.grams ? `${Math.round(e.grams * n)} g` : e.serving ? `${n === 1 ? '' : `${n} × `}${e.serving}` : null;
   return (
     <Pressable
+      {...rest}
       onPress={onPress}
-      onLongPress={onLongPress}
+      // Inside the iPhone's own menu (NativeHold) holding opens that menu instead.
+      onLongPress={native ? undefined : onLongPress}
       delayLongPress={350}
       accessibilityRole={picked == null ? 'button' : 'checkbox'}
       aria-checked={picked == null ? undefined : picked}

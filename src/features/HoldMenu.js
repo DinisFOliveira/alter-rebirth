@@ -1,4 +1,5 @@
 import { Ionicons } from '@expo/vector-icons';
+import { Link } from 'expo-router';
 import React from 'react';
 import { Modal, Platform, Pressable, StyleSheet, Text, View, useWindowDimensions } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
@@ -95,3 +96,34 @@ const styles = StyleSheet.create({
   icon: { width: 24, textAlign: 'center' },
   label: { color: colors.text, fontSize: 17 },
 });
+
+/**
+ * On the iPhone, holding `children` opens the system's own menu (the one Macros uses), with SF Symbols.
+ * Elsewhere `children` is returned as it is and keeps its own onLongPress (the menu above).
+ * items: [{ label, sf, destructive?, onPress }]. A tap still goes to the child's own onPress.
+ */
+export function NativeHold({ title, items, children }) {
+  if (Platform.OS !== 'ios' || !items) return children;
+  return (
+    <Link
+      href="/"
+      asChild
+      // A tap isn't a link: only the row's own onPress runs.
+      onPress={(ev) => ev?.preventDefault?.()}
+    >
+      <Link.Trigger>{children}</Link.Trigger>
+      <Link.Menu title={title}>
+        {items.map((item) => (
+          <Link.MenuAction
+            key={item.label}
+            title={item.label}
+            icon={item.sf}
+            destructive={!!item.destructive}
+            // Let the menu finish closing before a sheet opens.
+            onPress={() => setTimeout(item.onPress, 300)}
+          />
+        ))}
+      </Link.Menu>
+    </Link>
+  );
+}
