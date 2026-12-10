@@ -1,8 +1,8 @@
 import React, { useState } from 'react';
-import { Alert, Linking, Modal, Platform, Pressable, ScrollView, StyleSheet, Switch, Text, TextInput, View } from 'react-native';
+import { Alert, Linking, Platform, Pressable, ScrollView, StyleSheet, Switch, Text, TextInput, View } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
 import BackupCard from './BackupCard';
-import { Button, Card, IconButton, KEYBOARD_DONE, KeyboardDoneBar } from './components';
+import { Button, Card, IconButton, KEYBOARD_DONE, KeyboardDoneBar, PageSheet } from './components';
 import { addDays, dayKey } from './dates';
 import { haircutStatus } from './life';
 import { useNow } from './now';
@@ -20,9 +20,9 @@ const DENIZ_SITE = 'https://nutrition.denizlg24.com/';
 /** Everything you set once: your plan, the Alter's name, meals, Today, reminders and your data. */
 export default function SettingsSheet({ visible, onClose }) {
   return (
-    <Modal visible={visible} animationType="slide" presentationStyle="pageSheet" onRequestClose={onClose}>
-      {visible ? <SettingsBody onClose={onClose} /> : null}
-    </Modal>
+    <PageSheet visible={visible} onClose={onClose}>
+      <SettingsBody onClose={onClose} />
+    </PageSheet>
   );
 }
 

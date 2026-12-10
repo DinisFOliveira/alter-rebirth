@@ -1,8 +1,8 @@
 import React, { useEffect, useState } from 'react';
-import { Modal, Pressable, StyleSheet, Text, View } from 'react-native';
+import { Pressable, StyleSheet, Text, View } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
 import * as Haptics from 'expo-haptics';
-import { Button } from './components';
+import { Button, PageSheet } from './components';
 import { FOCUS_PRESETS, FOCUS_RANGE, breakMinutes, focusMinutes } from './life';
 import { FOCUS_XP } from './progression';
 import { dayKey, useStore } from './store';
@@ -16,9 +16,9 @@ const clock = (ms) => {
 /** A focus timer (25 minutes unless you pick another length), then a break. Each finished block gives XP. */
 export default function FocusSheet({ visible, onClose }) {
   return (
-    <Modal visible={visible} animationType="slide" presentationStyle="pageSheet" onRequestClose={onClose}>
-      {visible ? <FocusBody onClose={onClose} /> : null}
-    </Modal>
+    <PageSheet visible={visible} onClose={onClose}>
+      <FocusBody onClose={onClose} />
+    </PageSheet>
   );
 }
 

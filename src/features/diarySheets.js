@@ -3,7 +3,7 @@ import React, { useState } from 'react';
 import { KeyboardAvoidingView, Modal, Platform, Pressable, ScrollView, StyleSheet, Text, TextInput, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { nowHHMM } from './clock';
-import { Button, KEYBOARD_DONE, KeyboardDoneBar } from './components';
+import { Button, KEYBOARD_DONE, KeyboardDoneBar, PageSheet } from './components';
 import { dayKey, parseDay } from './dates';
 import { foodEmoji } from './foodEmoji';
 import { QUICK_ADD, entryTotals, mealForTime } from './nutrition';
@@ -260,10 +260,13 @@ function WhenBody({ job, today, oldest, logged, onClose }) {
 
 /** Edit a logged food: its name, amount (or numbers, for a quick add), when you ate it and a note. */
 export function EntrySheet({ entry, day, today, oldest, logged, onClose }) {
+  const [last, setLast] = useState(entry);
+  if (entry && entry !== last) setLast(entry);
+  const shown = entry || last;
   return (
-    <Modal visible={!!entry} animationType="slide" presentationStyle="pageSheet" onRequestClose={onClose}>
-      {entry ? <EntryBody entry={entry} day={day} today={today} oldest={oldest} logged={logged} onClose={onClose} /> : null}
-    </Modal>
+    <PageSheet visible={!!entry} onClose={onClose} color={colors.card}>
+      {shown ? <EntryBody key={shown.id} entry={shown} day={day} today={today} oldest={oldest} logged={logged} onClose={onClose} /> : null}
+    </PageSheet>
   );
 }
 

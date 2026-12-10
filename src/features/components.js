@@ -1,5 +1,5 @@
 import { Ionicons } from '@expo/vector-icons';
-import React, { useState } from 'react';
+import React, { useEffect, useState } from 'react';
 import {
   ActionSheetIOS,
   Alert,
@@ -183,6 +183,25 @@ export function Button({ label, onPress, color = colors.accent, outline = false,
  * Bottom-sheet style prompt with a text field and optional emoji picker.
  * Pass `initial` ({ text, emoji, choice }) to edit an existing item.
  */
+/**
+ * A page sheet that keeps its content (and a dark background) while it slides away,
+ * so the iPhone never shows a white sheet for a moment. Each opening still starts fresh.
+ */
+export function PageSheet({ visible, onClose, color = colors.bg, children }) {
+  const [open, setOpen] = useState(visible);
+  if (visible && !open) setOpen(true);
+  useEffect(() => {
+    if (visible) return undefined;
+    const t = setTimeout(() => setOpen(false), 700);
+    return () => clearTimeout(t);
+  }, [visible]);
+  return (
+    <Modal visible={visible} animationType="slide" presentationStyle="pageSheet" onRequestClose={onClose}>
+      <View style={{ flex: 1, backgroundColor: color }}>{visible || open ? children : null}</View>
+    </Modal>
+  );
+}
+
 export function PromptModal({
   visible,
   title,

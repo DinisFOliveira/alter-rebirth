@@ -1,6 +1,6 @@
 import React, { useState } from 'react';
-import { Alert, Modal, Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
-import { Button, Card, IconButton, KeyboardDoneBar } from './components';
+import { Alert, Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
+import { Button, Card, IconButton, KeyboardDoneBar, PageSheet } from './components';
 import { useNow } from './now';
 import PlanFields from './PlanFields';
 import { daysBetween, parseDay } from './dates';
@@ -43,9 +43,9 @@ const TREND_TEXT = {
 /** The whole plan (the year plan or your own): phases, targets, maintenance, weight trend, InBody and when to cut. */
 export default function PlanSheet({ visible, onClose }) {
   return (
-    <Modal visible={visible} animationType="slide" presentationStyle="pageSheet" onRequestClose={onClose}>
-      {visible ? <PlanBody onClose={onClose} /> : null}
-    </Modal>
+    <PageSheet visible={visible} onClose={onClose}>
+      <PlanBody onClose={onClose} />
+    </PageSheet>
   );
 }
 

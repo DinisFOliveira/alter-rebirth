@@ -1,5 +1,6 @@
 import React from 'react';
-import { Modal, Pressable, StyleSheet, Text, View } from 'react-native';
+import { Pressable, StyleSheet, Text, View } from 'react-native';
+import { PageSheet } from './components';
 import ReviewScreen from './screens/ReviewScreen';
 import { colors, MIN_TAP, pixelBold } from './theme';
 
@@ -12,8 +13,8 @@ export const REVIEW_FROM_HOUR = 22;
  */
 export default function ReviewSheet({ visible, day, onClose }) {
   return (
-    <Modal visible={visible} animationType="slide" presentationStyle="pageSheet" onRequestClose={onClose}>
-      {visible ? (
+    <PageSheet visible={visible} onClose={onClose}>
+      {(
         <View style={styles.screen}>
           <View style={styles.header}>
             <View style={styles.side} />
@@ -26,8 +27,8 @@ export default function ReviewSheet({ visible, day, onClose }) {
           </View>
           <ReviewScreen key={day || 'today'} day={day} />
         </View>
-      ) : null}
-    </Modal>
+      )}
+    </PageSheet>
   );
 }
 

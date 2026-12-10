@@ -1,9 +1,9 @@
 import React, { useRef, useState } from 'react';
-import { Alert, Modal, Platform, Pressable, ScrollView, Share, StyleSheet, Text, TextInput, View } from 'react-native';
+import { Alert, Platform, Pressable, ScrollView, Share, StyleSheet, Text, TextInput, View } from 'react-native';
 import * as Clipboard from 'expo-clipboard';
 import * as DocumentPicker from 'expo-document-picker';
 import { File } from 'expo-file-system';
-import { Button, Card, KeyboardDoneBar } from './components';
+import { Button, Card, KeyboardDoneBar, PageSheet } from './components';
 import { parseDay } from './dates';
 import { useNow } from './now';
 import { PHASE_INFO, isCustomPlan, planDays, planPhases, shortDate } from './plan';
@@ -52,9 +52,9 @@ const isPdf = (bytes) => {
  */
 export default function PlanSetupSheet({ visible, onClose }) {
   return (
-    <Modal visible={visible} animationType="slide" presentationStyle="pageSheet" onRequestClose={onClose}>
-      {visible ? <SetupBody onClose={onClose} /> : null}
-    </Modal>
+    <PageSheet visible={visible} onClose={onClose}>
+      <SetupBody onClose={onClose} />
+    </PageSheet>
   );
 }
 

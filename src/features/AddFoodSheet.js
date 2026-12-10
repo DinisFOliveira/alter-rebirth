@@ -1,10 +1,10 @@
 import React, { useRef, useState } from 'react';
-import { ActivityIndicator, Alert, Modal, Platform, Pressable, ScrollView, StyleSheet, Text, TextInput, View } from 'react-native';
+import { ActivityIndicator, Alert, Platform, Pressable, ScrollView, StyleSheet, Text, TextInput, View } from 'react-native';
 import * as Haptics from 'expo-haptics';
 import { Ionicons } from '@expo/vector-icons';
 import BarcodeScanner from './BarcodeScanner';
 import { cleanCode, isPortugueseCode, validCode } from './barcode';
-import { Button, KEYBOARD_DONE, KeyboardDoneBar } from './components';
+import { Button, KEYBOARD_DONE, KeyboardDoneBar, PageSheet } from './components';
 import { WhenRow } from './diarySheets';
 import { lookupBarcode, searchDeniz, searchOff } from './foodApi';
 import { QUICK_ADD, mealForTime, entryTotals, findFoodByCode, scaleFood, searchFoods, servingUnit, weightOf } from './nutrition';
@@ -46,9 +46,9 @@ function confirmDelete(name, onOk) {
  */
 export default function AddFoodSheet({ visible, day, at, today, oldest, logged, onClose }) {
   return (
-    <Modal visible={visible} animationType="slide" presentationStyle="pageSheet" onRequestClose={onClose}>
-      {visible ? <Body startDay={day} startAt={at} today={today} oldest={oldest} logged={logged} onClose={onClose} /> : null}
-    </Modal>
+    <PageSheet visible={visible} onClose={onClose}>
+      <Body startDay={day} startAt={at} today={today} oldest={oldest} logged={logged} onClose={onClose} />
+    </PageSheet>
   );
 }
 

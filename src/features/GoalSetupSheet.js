@@ -1,7 +1,7 @@
 import React, { useState } from 'react';
-import { Modal, Pressable, ScrollView, StyleSheet, Text, TextInput, View } from 'react-native';
+import { Pressable, ScrollView, StyleSheet, Text, TextInput, View } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
-import { Button, KEYBOARD_DONE, KeyboardDoneBar } from './components';
+import { Button, KEYBOARD_DONE, KeyboardDoneBar, PageSheet } from './components';
 import { addDays, dayKey } from './dates';
 import { ACTIVITIES, AIMS, SPLITS, WEEKLY, goalNumbers, weeklyLabel } from './nutrition';
 import { fmt, fmtKg, parseNumber } from './planUi';
@@ -13,9 +13,9 @@ import { colors, MIN_TAP, numBold } from './theme';
 /** Asks your goal, activity, weekly pace, body and weights, then shows the calories and macros. */
 export default function GoalSetupSheet({ visible, onClose }) {
   return (
-    <Modal visible={visible} animationType="slide" presentationStyle="pageSheet" onRequestClose={onClose}>
-      {visible ? <Wizard onClose={onClose} /> : null}
-    </Modal>
+    <PageSheet visible={visible} onClose={onClose}>
+      <Wizard onClose={onClose} />
+    </PageSheet>
   );
 }
 
