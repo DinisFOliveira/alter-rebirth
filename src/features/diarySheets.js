@@ -258,6 +258,133 @@ function WhenBody({ job, today, oldest, logged, onClose }) {
   );
 }
 
+/**
+ * Copy foods from another day, like Macros: pick the day, tick the foods, Copy.
+ * Everything starts ticked; each copy keeps its time of day.
+ */
+export function CopySheet({ visible, from, to, today, oldest, logged, onClose }) {
+  return (
+    <PageSheet visible={visible} onClose={onClose} color={colors.card}>
+      {visible ? <CopyBody start={from} to={to} today={today} oldest={oldest} logged={logged} onClose={onClose} /> : null}
+    </PageSheet>
+  );
+}
+
+const sinceLabel = (day, to) => {
+  const n = Math.round((parseDay(to) - parseDay(day)) / 86400000);
+  if (n === 0) return 'SAME DAY';
+  if (n === 1) return 'YESTERDAY';
+  if (n > 1 && n < 7) return parseDay(day).toLocaleDateString('en-GB', { weekday: 'long' }).toUpperCase();
+  return shortDay(day).toUpperCase();
+};
+
+function CopyBody({ start, to, today, oldest, logged, onClose }) {
+  const { state, moveDiary } = useStore();
+  const [from, setFrom] = useState(start);
+  const [open, setOpen] = useState(false);
+  const list = [...(state.nutrition?.diary?.[from] || [])].sort((a, b) => (a.at || '').localeCompare(b.at || ''));
+  const [off, setOff] = useState(() => new Set()); // the foods you un-ticked
+  const picked = list.filter((e) => !off.has(e.id));
+  const all = picked.length === list.length;
+  const kcal = picked.reduce((sum, e) => sum + entryTotals(e).kcal, 0);
+  const toggle = (id) =>
+    setOff((s) => {
+      const next = new Set(s);
+      if (next.has(id)) next.delete(id);
+      else next.add(id);
+      return next;
+    });
+  const pickDay = (d) => {
+    setFrom(d);
+    setOff(new Set());
+    setOpen(false);
+  };
+  const copy = () => {
+    if (!picked.length) return;
+    moveDiary(
+      from,
+      picked.map((e) => e.id),
+      to,
+      null,
+      true,
+    );
+    onClose();
+  };
+  return (
+    <View style={styles.screen}>
+      <View style={styles.header}>
+        <Pressable onPress={onClose} accessibilityRole="button" style={styles.headSide} hitSlop={16}>
+          <Text style={styles.headBtn}>Cancel</Text>
+        </Pressable>
+        <Text style={styles.headTitle} accessibilityRole="header" numberOfLines={1}>
+          Copy to {to === today ? 'Today' : shortDay(to)}
+        </Text>
+        <Pressable onPress={copy} disabled={!picked.length} accessibilityRole="button" accessibilityLabel={`Copy ${picked.length} item${picked.length === 1 ? '' : 's'}`} style={[styles.headSide, { alignItems: 'flex-end' }]} hitSlop={16}>
+          <Text style={[styles.headBtn, { fontWeight: '700' }, !picked.length && { color: colors.muted }]}>{all || !picked.length ? 'Copy' : `Copy ${picked.length}`}</Text>
+        </Pressable>
+      </View>
+      <ScrollView contentContainerStyle={styles.body}>
+        <View style={styles.whenRow}>
+          <Text style={styles.whenLabel}>From</Text>
+          <Pressable onPress={() => setOpen((o) => !o)} accessibilityRole="button" accessibilityLabel={`Copy from ${shortDay(from)}`} style={[styles.pillBox, open && styles.pillOpen]}>
+            <Text style={styles.pillText}>{shortDay(from)}</Text>
+          </Pressable>
+        </View>
+        {open ? <DayGrid selected={from} today={today} oldest={oldest} logged={logged} onPick={pickDay} /> : null}
+
+        <View style={[styles.section, { marginTop: 18 }]}>
+          <Text style={styles.sectionText}>{sinceLabel(from, to)}</Text>
+          <View style={styles.sectionLine} />
+          {list.length ? (
+            <Pressable onPress={() => setOff(all ? new Set(list.map((e) => e.id)) : new Set())} accessibilityRole="button" hitSlop={10} style={styles.selAll}>
+              <Text style={styles.selAllText}>{all ? 'Deselect All' : 'Select All'}</Text>
+            </Pressable>
+          ) : null}
+        </View>
+
+        {list.length ? (
+          list.map((e, i) => {
+            const on = !off.has(e.id);
+            const quick = e.name === QUICK_ADD;
+            const emoji = quick ? null : foodEmoji(e.name);
+            const n = e.servings ?? 1;
+            const amount = e.grams ? `${Math.round(e.grams * n)} g` : e.serving ? `${n === 1 ? '' : `${n} × `}${e.serving}` : '1 entry';
+            const k = entryTotals(e).kcal;
+            return (
+              <Pressable
+                key={e.id}
+                onPress={() => toggle(e.id)}
+                accessibilityRole="checkbox"
+                aria-checked={on}
+                accessibilityLabel={`${e.name}, ${k} calories, at ${e.at}`}
+                style={({ pressed }) => [styles.copyRow, i > 0 && styles.copyLine, pressed && { opacity: 0.7 }]}
+              >
+                <Ionicons name={on ? 'checkmark-circle-outline' : 'ellipse-outline'} size={28} color={on ? colors.text : colors.muted} />
+                <View style={styles.copyPic}>
+                  {emoji ? <Text style={{ fontSize: 22 }}>{emoji}</Text> : <Ionicons name={quick ? 'flash-outline' : 'restaurant-outline'} size={18} color={colors.muted} />}
+                </View>
+                <View style={{ flex: 1 }}>
+                  <Text style={styles.copyName} numberOfLines={1}>
+                    {e.name}
+                  </Text>
+                  <Text style={styles.copyMeta} numberOfLines={1}>
+                    {[e.at, amount].filter(Boolean).join(' · ')}
+                  </Text>
+                </View>
+                <Text style={styles.copyKcal}>{fmt(k)}</Text>
+              </Pressable>
+            );
+          })
+        ) : (
+          <Text style={styles.hint}>Nothing logged on this day. Pick another one.</Text>
+        )}
+
+        {list.length ? <Text style={styles.copyFoot}>{picked.length ? `${fmt(kcal)} kcal. Each copy keeps its time of day.` : 'Tick the foods to copy.'}</Text> : null}
+      </ScrollView>
+    </View>
+  );
+}
+
 /** Edit a logged food: its name, amount (or numbers, for a quick add), when you ate it and a note. */
 export function EntrySheet({ entry, day, today, oldest, logged, onClose }) {
   const [last, setLast] = useState(entry);
@@ -477,4 +604,13 @@ const styles = StyleSheet.create({
   numInput: { flex: 1, color: colors.text, fontSize: 20, minHeight: 48, ...num },
   numUnit: { color: colors.muted, fontSize: 16 },
   note: { color: colors.text, fontSize: 17, minHeight: 48, paddingVertical: 10 },
+  selAll: { minHeight: MIN_TAP, justifyContent: 'center' },
+  selAllText: { color: colors.text, fontSize: 15, fontWeight: '600' },
+  copyRow: { flexDirection: 'row', alignItems: 'center', gap: 12, minHeight: 66, paddingVertical: 8 },
+  copyLine: { borderTopWidth: StyleSheet.hairlineWidth, borderTopColor: colors.border },
+  copyPic: { width: 32, height: 32, borderRadius: 9, backgroundColor: colors.cardAlt, alignItems: 'center', justifyContent: 'center' },
+  copyName: { color: colors.text, fontSize: 17 },
+  copyMeta: { color: colors.muted, fontSize: 14, marginTop: 2, ...num },
+  copyKcal: { color: colors.muted, fontSize: 17, ...num },
+  copyFoot: { color: colors.muted, fontSize: 14, marginTop: 16 },
 });

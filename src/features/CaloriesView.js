@@ -4,7 +4,7 @@ import { Alert, Platform, Pressable, StyleSheet, Text, TextInput, View } from 'r
 import { Ionicons } from '@expo/vector-icons';
 import AddFoodSheet from './AddFoodSheet';
 import { Button, Card, KEYBOARD_DONE, ProgressBar, PromptModal } from './components';
-import { DayPickerSheet, EntrySheet, MACRO, WhenSheet } from './diarySheets';
+import { CopySheet, DayPickerSheet, EntrySheet, MACRO, WhenSheet } from './diarySheets';
 import HoldMenu, { NativeHold } from './HoldMenu';
 import SwipeRow, { swipeA11y, useDeferredDelete } from './SwipeRow';
 import { addDays, parseDay } from './dates';
@@ -50,7 +50,7 @@ const latestWeight = (state, upTo) => {
 
 /** The calorie diary: goal − food + exercise = remaining, meals, exercise and your goal. */
 export default function CaloriesView() {
-  const { state, logWeight, addDiary, deleteDiary, deleteDiaryMany, duplicateDiary, moveDiary, copyMeal, addBurn, deleteBurn, saveMeal, finishDiary, setDayNote } = useStore();
+  const { state, logWeight, addDiary, deleteDiary, deleteDiaryMany, duplicateDiary, moveDiary, addBurn, deleteBurn, saveMeal, finishDiary, setDayNote } = useStore();
   const now = useNow();
   const today = dayKey(now);
   const [picked, setPicked] = useState(null); // a day key; null is today
@@ -80,6 +80,7 @@ export default function CaloriesView() {
   const [job, setJob] = useState(null); // moving or copying food to another day
   const [selecting, setSelecting] = useState(null); // ids picked in select mode; null when not selecting
   const [calendar, setCalendar] = useState(false);
+  const [copying, setCopying] = useState(false); // picking foods from another day to copy here
   const [burn, setBurn] = useState(null); // { name, kcal } while adding exercise
   // A deleted food waits a few seconds as an Undo row before it really goes.
   const deletes = useDeferredDelete(deleteDiary);
@@ -98,6 +99,9 @@ export default function CaloriesView() {
   const g = goal?.mode === 'custom' ? goalNumbers(goal) : null;
   const log = dayLog(state, day);
   const yesterdayCount = (state.nutrition?.diary?.[yesterday] || []).length;
+  // Copy from the day before; if that's empty, from the last day with food.
+  const copyFrom = yesterdayCount ? yesterday : Object.keys(state.nutrition?.diary || {}).filter((d) => d < day && d >= oldest && state.nutrition.diary[d]?.length).sort().pop() || yesterday;
+  const copyLabel = yesterdayCount ? `Copy from ${back === 0 ? 'yesterday' : 'the day before'}` : 'Copy from another day';
   const note = state.nutrition?.notes?.[day] || '';
   // New food goes in at the time it is now (on any day you look at).
   const nowAt = nowHHMM(now);
@@ -161,7 +165,7 @@ export default function CaloriesView() {
       title: dayLabel,
       anchor: anchorOf(ev),
       items: [
-        ...(yesterdayCount ? [{ label: `Copy from ${back === 0 ? 'yesterday' : 'the day before'}`, icon: 'documents-outline', onPress: () => copyMeal(yesterday, day, null) }] : []),
+        { label: copyLabel, icon: 'documents-outline', onPress: () => setCopying(true) },
         ...(allIds.length ? [{ label: 'Select', icon: 'checkmark-circle-outline', onPress: () => setSelecting([]) }] : []),
         { label: note ? 'Edit note' : 'Add a note', icon: 'create-outline', onPress: () => setNoting(true) },
         ...(allIds.length ? [{ label: 'Save as one of my meals', icon: 'bookmark-outline', onPress: () => setSaving({ totals: r.diary.totals }) }] : []),
@@ -383,11 +387,10 @@ export default function CaloriesView() {
           <Text style={styles.emptyText}>Add what you ate, or copy from a day you’ve already logged.</Text>
           <Button label="＋  Add food" onPress={() => setAdding(nowAt)} style={styles.emptyBtn} />
           <Button
-            label={`Copy from ${back === 0 ? 'yesterday' : 'the day before'}`}
+            label={copyLabel}
             outline
             color={colors.text}
-            disabled={!yesterdayCount}
-            onPress={() => copyMeal(yesterday, day, null)}
+            onPress={() => setCopying(true)}
             style={[styles.emptyBtn, { marginTop: 10 }]}
           />
         </View>
@@ -525,6 +528,7 @@ export default function CaloriesView() {
       <EntrySheet entry={editing} day={day} today={today} oldest={oldest} logged={logged} onClose={() => setEditing(null)} />
       <WhenSheet job={job} today={today} oldest={oldest} logged={logged} onClose={() => setJob(null)} />
       <DayPickerSheet visible={calendar} selected={day} today={today} oldest={oldest} logged={logged} onPick={pick} onClose={() => setCalendar(false)} />
+      <CopySheet visible={copying} from={copyFrom} to={day} today={today} oldest={oldest} logged={logged} onClose={() => setCopying(false)} />
       <HoldMenu menu={menu} onClose={() => setMenu(null)} />
       <PromptModal
         visible={!!saving}
