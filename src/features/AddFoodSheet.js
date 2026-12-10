@@ -221,7 +221,7 @@ function Body({ startDay, startAt, today, oldest, logged, onClose }) {
             </Text>
           ) : null}
 
-          <ScrollView contentContainerStyle={styles.body} keyboardShouldPersistTaps="handled" automaticallyAdjustKeyboardInsets>
+          <ScrollView style={styles.scroll} contentContainerStyle={styles.body} keyboardShouldPersistTaps="handled" automaticallyAdjustKeyboardInsets>
             {tab === 'search' && picked ? (
               <View style={styles.picked}>
                 <Text style={styles.pickedName}>{picked.name}</Text>
@@ -626,16 +626,17 @@ function Num({ label, unit, value, onChange, bad }) {
 
 const styles = StyleSheet.create({
   screen: { flex: 1, backgroundColor: colors.bg },
-  header: { flexDirection: 'row', alignItems: 'center', paddingHorizontal: 12, paddingVertical: 6, borderBottomWidth: StyleSheet.hairlineWidth, borderBottomColor: colors.border },
+  header: { zIndex: 1, backgroundColor: colors.bg, flexDirection: 'row', alignItems: 'center', paddingHorizontal: 12, paddingVertical: 6, borderBottomWidth: StyleSheet.hairlineWidth, borderBottomColor: colors.border },
   side: { width: 70, minHeight: MIN_TAP, justifyContent: 'center' },
   headerTitle: { flex: 1, textAlign: 'center', color: colors.text, fontSize: 17, fontWeight: '700' },
   done: { color: colors.accentText, fontSize: 17, fontWeight: '700' },
-  tabs: { flexDirection: 'row', gap: 6, paddingHorizontal: 16, paddingTop: 12 },
-  when: { paddingHorizontal: 16, paddingTop: 4, borderBottomWidth: StyleSheet.hairlineWidth, borderBottomColor: colors.border },
+  tabs: { zIndex: 1, backgroundColor: colors.bg, flexDirection: 'row', gap: 6, paddingHorizontal: 16, paddingTop: 12 },
+  when: { zIndex: 1, backgroundColor: colors.bg, paddingHorizontal: 16, paddingTop: 4, borderBottomWidth: StyleSheet.hairlineWidth, borderBottomColor: colors.border },
   tab: { flex: 1, minHeight: 40, borderRadius: 12, alignItems: 'center', justifyContent: 'center', backgroundColor: colors.cardAlt },
   tabOn: { backgroundColor: colors.accent },
   tabText: { color: colors.muted, fontSize: 14, fontWeight: '700' },
   added: { color: colors.accent2, fontSize: 14, fontWeight: '700', paddingHorizontal: 20, paddingTop: 10 },
+  scroll: { flex: 1, overflow: 'hidden' },
   body: { padding: 16, paddingBottom: 60 },
   searchRow: { flexDirection: 'row', gap: 8, alignItems: 'center' },
   search: { flex: 1, flexDirection: 'row', alignItems: 'center', gap: 8, backgroundColor: colors.card, borderRadius: 14, borderWidth: 1, borderColor: colors.border, paddingHorizontal: 12 },
