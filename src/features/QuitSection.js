@@ -207,7 +207,7 @@ const styles = StyleSheet.create({
   free: { color: colors.muted, marginTop: 2, marginBottom: 12 },
   timeRow: { flexDirection: 'row', gap: 8, marginBottom: 16 },
   timeBox: { flex: 1, backgroundColor: colors.cardAlt, borderRadius: 14, paddingVertical: 12, alignItems: 'center' },
-  timeValue: { color: colors.text, fontSize: 28, fontWeight: '800', fontVariant: ['tabular-nums'], ...numBold },
+  timeValue: { color: colors.text, fontSize: 28, fontWeight: '800', ...numBold },
   timeLabel: { color: colors.muted, fontSize: 12, marginTop: 2 },
   meta: { color: colors.muted, fontSize: 14 },
   money: { color: colors.accent2, fontSize: 18, fontWeight: '800', marginTop: 12 },

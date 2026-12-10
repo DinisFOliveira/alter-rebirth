@@ -24,7 +24,7 @@ import { useNow } from '../now';
 import { shortDate } from '../plan';
 import { parseNumber } from '../planUi';
 import { useStore } from '../store';
-import { colors, MIN_TAP, pixel, numBold } from '../theme';
+import { colors, MIN_TAP, pixel, numBold, num } from '../theme';
 
 /** Confirm on the phone, confirm() in the browser (where Alert does nothing). */
 function ask(title, text, okLabel, onOk) {
@@ -637,12 +637,12 @@ const styles = StyleSheet.create({
   chipText: { color: colors.text, fontSize: 14, fontWeight: '600' },
   listRow: { flexDirection: 'row', alignItems: 'center', gap: 8, minHeight: MIN_TAP, borderBottomWidth: StyleSheet.hairlineWidth, borderBottomColor: colors.border },
   listText: { color: colors.text, fontSize: 14, flex: 1 },
-  listValue: { color: colors.text, fontSize: 14, fontWeight: '700', fontVariant: ['tabular-nums'] },
+  listValue: { color: colors.text, fontSize: 14, fontWeight: '700', ...num },
   catRow: { flexDirection: 'row', alignItems: 'center', gap: 10, marginTop: 10 },
   catLabel: { color: colors.text, fontSize: 13, width: 110 },
   catTrack: { flex: 1, height: 10, borderRadius: 5, backgroundColor: colors.cardAlt, overflow: 'hidden' },
   catFill: { height: 10, borderRadius: 5, backgroundColor: colors.accentText },
-  catValue: { color: colors.text, fontSize: 13, fontWeight: '700', width: 64, textAlign: 'right', fontVariant: ['tabular-nums'] },
+  catValue: { color: colors.text, fontSize: 13, fontWeight: '700', width: 64, textAlign: 'right', ...num },
   bars: { flexDirection: 'row', alignItems: 'flex-end', height: CHART_H + 10, marginTop: 12, gap: 6, borderBottomWidth: 1, borderBottomColor: colors.border },
   barCol: { flex: 1, height: CHART_H + 10, justifyContent: 'flex-end' },
   bar: { borderTopLeftRadius: 4, borderTopRightRadius: 4 },

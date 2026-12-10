@@ -7,7 +7,7 @@ import { progression } from '../progression';
 import QuitSection from '../QuitSection';
 import { isStale } from '../BackupCard';
 import SettingsSheet from '../SettingsSheet';
-import { colors, MIN_TAP, numBold } from '../theme';
+import { colors, MIN_TAP, numBold, num } from '../theme';
 import { habitStreak, useStore } from '../store';
 import { isReviewed } from '../review';
 import { recentSessions } from '../training';
@@ -170,7 +170,7 @@ const styles = StyleSheet.create({
   goal: { marginTop: 14, gap: 6 },
   goalHead: { flexDirection: 'row', justifyContent: 'space-between', gap: 10 },
   goalTitle: { color: colors.text, fontSize: 15, fontWeight: '600', flexShrink: 1 },
-  goalValue: { color: colors.text, fontSize: 15, fontWeight: '800', fontVariant: ['tabular-nums'] },
+  goalValue: { color: colors.text, fontSize: 15, fontWeight: '800', ...num },
   goalBest: { color: colors.muted, fontSize: 12 },
   backup: { flexDirection: 'row', alignItems: 'center', gap: 10, minHeight: MIN_TAP, backgroundColor: '#2A2010', borderRadius: 14, paddingHorizontal: 14, paddingVertical: 10, marginBottom: 14, borderWidth: 1, borderColor: colors.fire },
   backupText: { color: colors.text, fontSize: 14, fontWeight: '600', flex: 1 },

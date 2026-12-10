@@ -9,7 +9,7 @@ import { PR_XP, WORKOUT_XP } from '../progression';
 import { costPerWorkout } from '../life';
 import CaloriesView from '../CaloriesView';
 import { dayKey, useStore } from '../store';
-import { colors, MIN_TAP, textOn } from '../theme';
+import { colors, MIN_TAP, textOn, num } from '../theme';
 import {
   MUSCLES,
   TRAINING_SPLITS,
@@ -514,7 +514,7 @@ const styles = StyleSheet.create({
     paddingLeft: 12,
     marginTop: 12,
   },
-  restText: { color: colors.text, fontWeight: '700', fontVariant: ['tabular-nums'] },
+  restText: { color: colors.text, fontWeight: '700', ...num },
   exercise: { borderTopWidth: 1, borderTopColor: colors.border, marginTop: 14, paddingTop: 12 },
   exHeader: { flexDirection: 'row', alignItems: 'center', marginRight: -10 },
   exName: { color: colors.text, fontSize: 16, fontWeight: '700' },

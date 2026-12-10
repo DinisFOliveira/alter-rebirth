@@ -11,8 +11,8 @@ import { fmt, parseNumber } from './planUi';
 import { useStore } from './store';
 import { colors, MIN_TAP, num, numBold } from './theme';
 
-/** Macro colours: protein, carbs, fat, and a bar that has gone past its goal. */
-export const MACRO = { p: '#FF7A59', c: '#2BD9A6', f: '#FFC845', over: '#C98B55' };
+/** Macro colours (the same as Macros): calories, protein, carbs, fat, and a bar that has gone past its goal. */
+export const MACRO = { k: '#5F9DF7', p: '#FF8468', c: '#62BD8B', f: '#FFD15C', over: '#C4834A' };
 
 const LETTERS = ['M', 'T', 'W', 'T', 'F', 'S', 'S'];
 export const shortDay = (key) => parseDay(key).toLocaleDateString('en-GB', { day: 'numeric', month: 'short', year: 'numeric' });
@@ -337,7 +337,7 @@ function EntryBody({ entry, day, today, oldest, logged, onClose }) {
 
         <View style={styles.stats}>
           {[
-            ['KCAL', totals?.kcal, '', colors.blue],
+            ['KCAL', totals?.kcal, '', MACRO.k],
             ['PROTEIN', totals?.protein, ' g', MACRO.p],
             ['CARBS', totals?.carbs, ' g', MACRO.c],
             ['FAT', totals?.fat, ' g', MACRO.f],

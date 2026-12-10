@@ -5,7 +5,7 @@ import { REMINDERS, ensurePermission, shiftTime, supported, timeOf } from './rem
 import { EXTRA_REMINDERS } from './remindersConfig';
 import { NIGHT_SCREEN, nightStart } from './sleep';
 import { useStore } from './store';
-import { colors, MIN_TAP } from './theme';
+import { colors, MIN_TAP, num } from './theme';
 
 function Stepper({ label, onPress, a11y }) {
   return (
@@ -122,7 +122,7 @@ const styles = StyleSheet.create({
   item: { flexDirection: 'row', alignItems: 'center', gap: 10, minHeight: MIN_TAP, borderTopWidth: 1, borderTopColor: colors.border, paddingVertical: 6 },
   label: { color: colors.text, fontSize: 15, fontWeight: '600', flex: 1 },
   time: { flexDirection: 'row', alignItems: 'center' },
-  timeText: { color: colors.text, fontSize: 15, fontWeight: '700', fontVariant: ['tabular-nums'], minWidth: 48, textAlign: 'center' },
+  timeText: { color: colors.text, fontSize: 15, fontWeight: '700', ...num, minWidth: 48, textAlign: 'center' },
   step: { width: MIN_TAP, height: MIN_TAP, alignItems: 'center', justifyContent: 'center' },
   stepText: { color: colors.accentText, fontSize: 22, fontWeight: '700' },
 });

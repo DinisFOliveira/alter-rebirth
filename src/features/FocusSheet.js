@@ -159,7 +159,7 @@ const styles = StyleSheet.create({
   done: { color: colors.accentText, fontSize: 17, fontWeight: '700' },
   body: { padding: 24, alignItems: 'stretch', marginTop: 30 },
   mode: { textAlign: 'center', fontSize: 14, fontWeight: '800', letterSpacing: 2 },
-  time: { textAlign: 'center', color: colors.text, fontSize: 72, fontWeight: '800', fontVariant: ['tabular-nums'], marginTop: 6, ...numBold },
+  time: { textAlign: 'center', color: colors.text, fontSize: 72, fontWeight: '800', marginTop: 6, ...numBold },
   track: { height: 8, borderRadius: 4, backgroundColor: colors.cardAlt, overflow: 'hidden', marginTop: 12 },
   fill: { height: 8, borderRadius: 4 },
   // Smaller while picking, so "120:00" fits between the buttons.

@@ -287,7 +287,7 @@ export default function CaloriesView() {
           {fmt(Math.abs(r.left))} {over ? 'over' : 'left'}
         </Text>
       </View>
-      <ProgressBar value={r.food.kcal / Math.max(1, t.kcal + r.exercise.kcal)} color={over ? colors.danger : colors.blue} height={6} />
+      <ProgressBar value={r.food.kcal / Math.max(1, t.kcal + r.exercise.kcal)} color={over ? colors.danger : MACRO.k} height={6} />
       <Text style={styles.goalLabel}>
         {t.label}
         {r.exercise.kcal ? ` · includes ${fmt(r.exercise.kcal)} kcal from exercise` : ''}
@@ -645,7 +645,7 @@ const styles = StyleSheet.create({
   kcalBig: { color: colors.text, fontSize: 34, ...numBold },
   kcalEaten: { flexDirection: 'row', alignItems: 'baseline', gap: 6, flexShrink: 1 },
   kcalOf: { color: colors.muted, fontSize: 15, fontWeight: '600' },
-  kcalLeft: { color: colors.muted, fontSize: 15, fontWeight: '600', fontVariant: ['tabular-nums'] },
+  kcalLeft: { color: colors.muted, fontSize: 15, fontWeight: '600', ...num },
   goalLabel: { color: colors.muted, fontSize: 12, marginTop: 8 },
   macros: { flexDirection: 'row', gap: 14, marginTop: 16 },
   macro: { flex: 1, gap: 6 },
@@ -684,7 +684,7 @@ const styles = StyleSheet.create({
   mealCard: { paddingVertical: 8, paddingHorizontal: 16 },
   mealHead: { flexDirection: 'row', alignItems: 'center', gap: 8, minHeight: MIN_TAP },
   mealTitle: { flex: 1, color: colors.text, fontSize: 16, fontWeight: '800' },
-  mealKcal: { color: colors.text, fontSize: 15, fontWeight: '700', fontVariant: ['tabular-nums'] },
+  mealKcal: { color: colors.text, fontSize: 15, fontWeight: '700', ...num },
   more: { width: 36, minHeight: MIN_TAP, alignItems: 'flex-end', justifyContent: 'center' },
   entry: { flexDirection: 'row', alignItems: 'center', gap: 12, minHeight: 72, paddingVertical: 10 },
   exEntry: { flexDirection: 'row', alignItems: 'center', gap: 10, minHeight: 52, borderTopWidth: StyleSheet.hairlineWidth, borderTopColor: colors.border, paddingVertical: 6 },

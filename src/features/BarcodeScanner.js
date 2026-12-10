@@ -5,7 +5,7 @@ import * as Haptics from 'expo-haptics';
 import { Ionicons } from '@expo/vector-icons';
 import { cleanCode, validCode } from './barcode';
 import { Button, KEYBOARD_DONE } from './components';
-import { colors, MIN_TAP } from './theme';
+import { colors, MIN_TAP, num } from './theme';
 
 // Food barcodes only: EAN-13 (Portugal and most of Europe), EAN-8 (small packs) and UPC (USA).
 const SETTINGS = { barcodeTypes: ['ean13', 'ean8', 'upc_a', 'upc_e'] };
@@ -157,7 +157,7 @@ const styles = StyleSheet.create({
     fontWeight: '700',
     letterSpacing: 2,
     textAlign: 'center',
-    fontVariant: ['tabular-nums'],
+    ...num,
   },
   wrong: { color: colors.danger, fontSize: 13, textAlign: 'center' },
   wide: { alignSelf: 'stretch' },

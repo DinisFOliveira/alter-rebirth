@@ -4,7 +4,7 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { Ionicons } from '@expo/vector-icons';
 import { Button } from './components';
 import { SUPPORT_LINES } from './wellbeing';
-import { colors, MIN_TAP } from './theme';
+import { colors, MIN_TAP, num } from './theme';
 
 /** People you can call when things are heavy. One tap dials. */
 export default function SupportSheet({ visible, onClose }) {
@@ -70,6 +70,6 @@ const styles = StyleSheet.create({
   },
   name: { color: colors.text, fontSize: 16, fontWeight: '700' },
   detail: { color: colors.muted, fontSize: 13, marginTop: 2 },
-  number: { color: colors.text, fontSize: 15, fontWeight: '700', fontVariant: ['tabular-nums'] },
+  number: { color: colors.text, fontSize: 15, fontWeight: '700', ...num },
   note: { color: colors.muted, fontSize: 12, lineHeight: 17, marginTop: 10 },
 });

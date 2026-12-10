@@ -10,7 +10,7 @@ import { lookupBarcode, searchDeniz, searchOff } from './foodApi';
 import { QUICK_ADD, mealForTime, entryTotals, findFoodByCode, scaleFood, searchFoods, servingUnit, weightOf } from './nutrition';
 import { fmt, parseNumber } from './planUi';
 import { useStore } from './store';
-import { colors, MIN_TAP, pixel } from './theme';
+import { colors, MIN_TAP, pixel, num as numStyle } from './theme';
 
 const TABS = [
   { key: 'search', label: 'Search' },
@@ -647,7 +647,7 @@ const styles = StyleSheet.create({
   foodName: { color: colors.text, fontSize: 15, fontWeight: '600' },
   tag: { color: colors.accentText, fontSize: 12, fontWeight: '700' },
   meta: { color: colors.muted, fontSize: 12, marginTop: 2 },
-  kcal: { color: colors.text, fontSize: 15, fontWeight: '700', fontVariant: ['tabular-nums'] },
+  kcal: { color: colors.text, fontSize: 15, fontWeight: '700', ...numStyle },
   link: { color: colors.accentText, fontSize: 15, fontWeight: '600' },
   small: { color: colors.muted, fontSize: 12, lineHeight: 17, marginTop: 10 },
   section: { color: colors.muted, fontSize: 12, fontWeight: '700', letterSpacing: 1, marginBottom: 2, ...pixel },

@@ -3,7 +3,7 @@ import { Pressable, StyleSheet, Text, View } from 'react-native';
 import Svg, { Circle } from 'react-native-svg';
 import { addDays, dayKey, parseDay } from './dates';
 import { remaining } from './nutrition';
-import { colors } from './theme';
+import { colors, num } from './theme';
 
 const LETTERS = ['M', 'T', 'W', 'T', 'F', 'S', 'S'];
 const SIZE = 40;
@@ -81,7 +81,7 @@ const styles = StyleSheet.create({
   circle: { width: SIZE, height: SIZE, alignItems: 'center', justifyContent: 'center' },
   inner: { width: SIZE - 10, height: SIZE - 10, borderRadius: (SIZE - 10) / 2, alignItems: 'center', justifyContent: 'center' },
   innerOn: { backgroundColor: colors.text },
-  num: { color: colors.muted, fontSize: 15, fontWeight: '600', fontVariant: ['tabular-nums'] },
+  num: { color: colors.muted, fontSize: 15, fontWeight: '600', ...num },
   numToday: { color: colors.text, fontWeight: '800' },
   numOn: { color: colors.bg, fontWeight: '800' },
 });

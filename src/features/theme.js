@@ -1,3 +1,5 @@
+import { Platform } from 'react-native';
+
 export const colors = {
   bg: '#0B0B12',
   card: '#161622',
@@ -28,9 +30,10 @@ export const colors = {
 export const fonts = { pixel: 'PixelifySans_600SemiBold', pixelBold: 'PixelifySans_700Bold' };
 export const pixel = { fontFamily: fonts.pixel, fontWeight: 'normal' };
 export const pixelBold = { fontFamily: fonts.pixelBold, fontWeight: 'normal' };
-/** Numbers: the system font (SF Pro on the iPhone), bold, with digits of equal width. */
-export const num = { fontVariant: ['tabular-nums'] };
-export const numBold = { fontWeight: '700', fontVariant: ['tabular-nums'] };
+/** Numbers: SF Pro Rounded on the iPhone (like Macros), with digits of equal width. */
+const rounded = Platform.OS === 'ios' ? { fontFamily: 'ui-rounded' } : {};
+export const num = { ...rounded, fontVariant: ['tabular-nums'] };
+export const numBold = { ...rounded, fontWeight: '700', fontVariant: ['tabular-nums'] };
 
 export const radius = 16;
 
