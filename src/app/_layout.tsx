@@ -1,13 +1,17 @@
 import { PixelifySans_600SemiBold, PixelifySans_700Bold, useFonts } from '@expo-google-fonts/pixelify-sans';
-import { Slot } from 'expo-router';
+import { Stack } from 'expo-router';
 import * as SplashScreen from 'expo-splash-screen';
 import { useEffect } from 'react';
 import { SafeAreaProvider } from 'react-native-safe-area-context';
 
 import { NowProvider } from '../features/now';
 import { StoreProvider } from '../features/store';
+import { colors } from '../features/theme';
 
 SplashScreen.preventAutoHideAsync();
+
+// Opening the app straight on a sheet (a reload on the web) still puts the app underneath it.
+export const unstable_settings = { initialRouteName: 'index' };
 
 export default function RootLayout() {
   // The pixel font (features/theme.js). If it fails to load, the app still opens in the system font.
@@ -24,7 +28,20 @@ export default function RootLayout() {
     <SafeAreaProvider>
       <StoreProvider>
         <NowProvider>
-          <Slot />
+          <Stack screenOptions={{ headerShown: false, contentStyle: { backgroundColor: colors.bg } }}>
+            <Stack.Screen name="index" />
+            {/* Every sheet in the app (features/sheets.js): a native form sheet, like Macros. */}
+            <Stack.Screen
+              name="sheet/[id]"
+              options={{
+                presentation: 'formSheet',
+                sheetAllowedDetents: [1],
+                sheetGrabberVisible: true,
+                sheetCornerRadius: 24,
+                contentStyle: { backgroundColor: colors.bg },
+              }}
+            />
+          </Stack>
         </NowProvider>
       </StoreProvider>
     </SafeAreaProvider>

@@ -1,5 +1,5 @@
 import { Ionicons } from '@expo/vector-icons';
-import React, { useEffect, useState } from 'react';
+import React, { useState } from 'react';
 import {
   ActionSheetIOS,
   Alert,
@@ -187,21 +187,8 @@ export function Button({ label, onPress, color = colors.accent, outline = false,
  * A page sheet that keeps its content (and a dark background) while it slides away,
  * so the iPhone never shows a white sheet for a moment. Each opening still starts fresh.
  */
-export function PageSheet({ visible, onClose, color = colors.bg, children }) {
-  const [open, setOpen] = useState(visible);
-  if (visible && !open) setOpen(true);
-  useEffect(() => {
-    if (visible) return undefined;
-    const t = setTimeout(() => setOpen(false), 700);
-    return () => clearTimeout(t);
-  }, [visible]);
-  return (
-    <Modal visible={visible} animationType="slide" presentationStyle="pageSheet" onRequestClose={onClose}>
-      {/* On the iPhone the sheet's top edge is where you drag it, which can swallow a tap on Done or Cancel: start a little lower. */}
-      <View style={{ flex: 1, backgroundColor: color, paddingTop: Platform.OS === 'ios' ? 8 : 0 }}>{visible || open ? children : null}</View>
-    </Modal>
-  );
-}
+// Sheets are native iOS sheets now: see sheets.js.
+export { PageSheet } from './sheets';
 
 export function PromptModal({
   visible,

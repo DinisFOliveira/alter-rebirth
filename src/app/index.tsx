@@ -127,6 +127,8 @@ export default function Home() {
     const x = e.nativeEvent.contentOffset.x;
     scrollX.setValue(x);
     const w = pageW.current;
+    // Hidden under a sheet the pager can measure 0 wide: nothing to follow then.
+    if (!(w > 0)) return;
     if (scrollingTo.current !== null) {
       if (Math.abs(x - scrollingTo.current * w) < 1) scrollingTo.current = null;
       return;
@@ -258,6 +260,7 @@ export default function Home() {
         }}
         onLayout={(e) => {
           const { width: w, height: h } = e.nativeEvent.layout;
+          if (!(w > 0 && h > 0)) return;
           if (w !== pageSize.w || h !== pageSize.h) setPageSize({ w, h });
         }}
         style={styles.pager}
