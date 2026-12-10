@@ -34,31 +34,34 @@ export default function HoldMenu({ menu, onClose }) {
 
   return (
     <Modal visible={!!menu} transparent animationType="fade" onRequestClose={onClose}>
-      <Pressable style={styles.backdrop} onPress={onClose} accessibilityRole="button" accessibilityLabel="Close the menu" />
-      {menu ? (
-        <View style={[styles.menu, { top, left }]} accessibilityViewIsModal>
-          <Text style={styles.title} numberOfLines={1}>
-            {menu.title}
-          </Text>
-          {items.map((item) => (
-            <Pressable
-              key={item.label}
-              onPress={() => run(item)}
-              accessibilityRole="button"
-              style={({ pressed }) => [styles.item, pressed && { backgroundColor: 'rgba(255,255,255,0.06)' }]}
-            >
-              <Ionicons name={item.icon} size={22} color={item.destructive ? colors.danger : colors.text} style={styles.icon} />
-              <Text style={[styles.label, item.destructive && { color: colors.danger }]}>{item.label}</Text>
-            </Pressable>
-          ))}
-        </View>
-      ) : null}
+      {/* The dimmed screen fills the modal as its root (an absolutely placed backdrop came out empty on the iPhone),
+          so a tap anywhere outside the menu closes it. */}
+      <Pressable style={styles.backdrop} onPress={onClose} accessible={false}>
+        {menu ? (
+          <View style={[styles.menu, { top, left }]} accessibilityViewIsModal onStartShouldSetResponder={() => true}>
+            <Text style={styles.title} numberOfLines={1}>
+              {menu.title}
+            </Text>
+            {items.map((item) => (
+              <Pressable
+                key={item.label}
+                onPress={() => run(item)}
+                accessibilityRole="button"
+                style={({ pressed }) => [styles.item, pressed && { backgroundColor: 'rgba(255,255,255,0.06)' }]}
+              >
+                <Ionicons name={item.icon} size={22} color={item.destructive ? colors.danger : colors.text} style={styles.icon} />
+                <Text style={[styles.label, item.destructive && { color: colors.danger }]}>{item.label}</Text>
+              </Pressable>
+            ))}
+          </View>
+        ) : null}
+      </Pressable>
     </Modal>
   );
 }
 
 const styles = StyleSheet.create({
-  backdrop: { ...StyleSheet.absoluteFillObject, backgroundColor: 'rgba(0,0,0,0.55)' },
+  backdrop: { flex: 1, backgroundColor: 'rgba(0,0,0,0.55)' },
   menu: {
     position: 'absolute',
     width: WIDTH,
@@ -74,8 +77,21 @@ const styles = StyleSheet.create({
     elevation: 12,
     overflow: 'hidden',
   },
-  title: { color: colors.muted, fontSize: 14, height: HEAD, lineHeight: HEAD, paddingHorizontal: 22, paddingTop: 4 },
-  item: { flexDirection: 'row', alignItems: 'center', height: ROW, paddingHorizontal: 22, gap: 16 },
+  title: {
+    color: colors.muted,
+    fontSize: 14,
+    height: HEAD,
+    lineHeight: HEAD,
+    paddingHorizontal: 22,
+    paddingTop: 4,
+  },
+  item: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    height: ROW,
+    paddingHorizontal: 22,
+    gap: 16,
+  },
   icon: { width: 24, textAlign: 'center' },
   label: { color: colors.text, fontSize: 17 },
 });
