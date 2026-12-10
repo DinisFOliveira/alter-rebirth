@@ -63,7 +63,7 @@ function FocusBody({ onClose }) {
         <Text style={styles.headerTitle} accessibilityRole="header">
           Focus
         </Text>
-        <Pressable onPress={onClose} style={[styles.side, { alignItems: 'flex-end' }]} accessibilityRole="button" hitSlop={8}>
+        <Pressable onPress={onClose} style={[styles.side, { alignItems: 'flex-end' }]} accessibilityRole="button" hitSlop={16}>
           <Text style={styles.done}>Done</Text>
         </Pressable>
       </View>

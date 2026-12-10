@@ -21,7 +21,7 @@ export default function ReviewSheet({ visible, day, onClose }) {
             <Text style={styles.title} accessibilityRole="header">
               Review
             </Text>
-            <Pressable onPress={onClose} style={[styles.side, styles.done]} accessibilityRole="button" hitSlop={8}>
+            <Pressable onPress={onClose} style={[styles.side, styles.done]} accessibilityRole="button" hitSlop={16}>
               <Text style={styles.doneText}>Done</Text>
             </Pressable>
           </View>

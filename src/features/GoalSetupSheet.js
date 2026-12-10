@@ -100,7 +100,7 @@ function Wizard({ onClose }) {
         <Text style={styles.headerTitle} accessibilityRole="header">
           Calorie goal
         </Text>
-        <Pressable onPress={onClose} style={[styles.side, { alignItems: 'flex-end' }]} accessibilityRole="button" hitSlop={8}>
+        <Pressable onPress={onClose} style={[styles.side, { alignItems: 'flex-end' }]} accessibilityRole="button" hitSlop={16}>
           <Text style={styles.cancel}>Cancel</Text>
         </Pressable>
       </View>

@@ -111,7 +111,7 @@ function PlanBody({ onClose }) {
         <Text style={styles.headerTitle} accessibilityRole="header">
           {custom ? 'Your plan' : 'Year plan'}
         </Text>
-        <Pressable onPress={onClose} style={[styles.headerSide, styles.done]} accessibilityRole="button" hitSlop={8}>
+        <Pressable onPress={onClose} style={[styles.headerSide, styles.done]} accessibilityRole="button" hitSlop={16}>
           <Text style={styles.doneText}>Done</Text>
         </Pressable>
       </View>

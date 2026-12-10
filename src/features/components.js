@@ -197,7 +197,8 @@ export function PageSheet({ visible, onClose, color = colors.bg, children }) {
   }, [visible]);
   return (
     <Modal visible={visible} animationType="slide" presentationStyle="pageSheet" onRequestClose={onClose}>
-      <View style={{ flex: 1, backgroundColor: color }}>{visible || open ? children : null}</View>
+      {/* On the iPhone the sheet's top edge is where you drag it, which can swallow a tap on Done or Cancel: start a little lower. */}
+      <View style={{ flex: 1, backgroundColor: color, paddingTop: Platform.OS === 'ios' ? 8 : 0 }}>{visible || open ? children : null}</View>
     </Modal>
   );
 }

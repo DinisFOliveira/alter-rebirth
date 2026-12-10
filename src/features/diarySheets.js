@@ -314,13 +314,13 @@ function EntryBody({ entry, day, today, oldest, logged, onClose }) {
   return (
     <View style={styles.screen}>
       <View style={styles.header}>
-        <Pressable onPress={onClose} accessibilityRole="button" style={styles.headSide} hitSlop={6}>
+        <Pressable onPress={onClose} accessibilityRole="button" style={styles.headSide} hitSlop={16}>
           <Text style={styles.headBtn}>Cancel</Text>
         </Pressable>
         <Text style={styles.headTitle} accessibilityRole="header">
           Edit entry
         </Text>
-        <Pressable onPress={save} disabled={!ok} accessibilityRole="button" style={[styles.headSide, { alignItems: 'flex-end' }]} hitSlop={6}>
+        <Pressable onPress={save} disabled={!ok} accessibilityRole="button" style={[styles.headSide, { alignItems: 'flex-end' }]} hitSlop={16}>
           <Text style={[styles.headBtn, { fontWeight: '700' }, !ok && { color: colors.muted }]}>Save</Text>
         </Pressable>
       </View>
