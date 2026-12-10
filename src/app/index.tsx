@@ -8,13 +8,13 @@ import {
   type NativeSyntheticEvent,
   Platform,
   Pressable,
-  ScrollView,
   type ScrollViewInstance,
   StyleSheet,
   Text,
   useWindowDimensions,
   View,
 } from 'react-native';
+import { ScrollView as GestureScrollView } from 'react-native-gesture-handler';
 import { SafeAreaView, useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { stageIndexFor } from '../features/alter';
@@ -243,7 +243,8 @@ export default function Home() {
     <TabContext.Provider value={openTab}>
     <SafeAreaView style={{ flex: 1, backgroundColor: colors.bg }} edges={['top']}>
       <StatusBar style="light" />
-      <ScrollView
+      {/* The gesture handler's ScrollView, so a food row swiped left takes the swipe instead of the pages. */}
+      <GestureScrollView
         ref={pager}
         horizontal
         pagingEnabled
@@ -278,7 +279,7 @@ export default function Home() {
             </View>
           );
         })}
-      </ScrollView>
+      </GestureScrollView>
       <TabBar active={tab} onChange={openTab} scrollX={scrollX} pageWidth={pageSize.w} />
       {/* Always mounted; it only hides once you're in. */}
       <AlterCover shown={cover && !night} onOpen={openApp} />

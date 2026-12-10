@@ -2,6 +2,7 @@ import { PixelifySans_600SemiBold, PixelifySans_700Bold, useFonts } from '@expo-
 import { Stack } from 'expo-router';
 import * as SplashScreen from 'expo-splash-screen';
 import { useEffect } from 'react';
+import { GestureHandlerRootView } from 'react-native-gesture-handler';
 import { SafeAreaProvider } from 'react-native-safe-area-context';
 
 import { NowProvider } from '../features/now';
@@ -25,6 +26,8 @@ export default function RootLayout() {
   if (!ready) return null;
 
   return (
+    // Swipe actions on food rows (features/SwipeRow.js) need the gesture handler's root.
+    <GestureHandlerRootView style={{ flex: 1, backgroundColor: colors.bg }}>
     <SafeAreaProvider>
       <StoreProvider>
         <NowProvider>
@@ -45,5 +48,6 @@ export default function RootLayout() {
         </NowProvider>
       </StoreProvider>
     </SafeAreaProvider>
+    </GestureHandlerRootView>
   );
 }

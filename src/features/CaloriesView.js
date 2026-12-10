@@ -6,6 +6,7 @@ import AddFoodSheet from './AddFoodSheet';
 import { Button, Card, KEYBOARD_DONE, ProgressBar, PromptModal } from './components';
 import { DayPickerSheet, EntrySheet, MACRO, WhenSheet } from './diarySheets';
 import HoldMenu, { NativeHold } from './HoldMenu';
+import SwipeRow, { swipeA11y, useDeferredDelete } from './SwipeRow';
 import { addDays, parseDay } from './dates';
 import { proteinSuggestions } from './food';
 import GoalSetupSheet from './GoalSetupSheet';
@@ -80,6 +81,8 @@ export default function CaloriesView() {
   const [selecting, setSelecting] = useState(null); // ids picked in select mode; null when not selecting
   const [calendar, setCalendar] = useState(false);
   const [burn, setBurn] = useState(null); // { name, kcal } while adding exercise
+  // A deleted food waits a few seconds as an Undo row before it really goes.
+  const deletes = useDeferredDelete(deleteDiary);
 
   const goal = state.nutrition?.goal;
   const r = remaining(state, day);
@@ -123,7 +126,7 @@ export default function CaloriesView() {
     ...(back > 0 ? [{ label: 'Copy to today', icon: 'copy-outline', sf: 'doc.on.doc', onPress: () => moveDiary(day, [e.id], today, null, true) }] : []),
     { label: 'Copy to…', icon: 'calendar-outline', sf: 'calendar.badge.plus', onPress: () => moveJob([e.id], e.at, true) },
     { label: 'Select', icon: 'checkmark-circle-outline', sf: 'checkmark.circle', onPress: () => setSelecting([e.id]) },
-    { label: 'Delete', icon: 'trash-outline', sf: 'trash', destructive: true, onPress: () => deleteDiary(day, e.id) },
+    { label: 'Delete', icon: 'trash-outline', sf: 'trash', destructive: true, onPress: () => deletes.schedule(day, e.id) },
   ];
   const entryMenu = (e, ev) => {
     buzz();
@@ -342,17 +345,30 @@ export default function CaloriesView() {
                   <Ionicons name="add" size={26} color={colors.text} />
                 </Pressable>
               </View>
-              {grp.entries.map((e) => (
-                <NativeHold key={e.id} title={e.name} items={selecting ? null : entryItems(e)}>
-                  <EntryRow
-                    e={e}
-                    picked={selecting ? picks.includes(e.id) : null}
-                    onPress={() => (selecting ? toggle(e.id) : setEditing(e))}
-                    onLongPress={selecting ? undefined : (ev) => entryMenu(e, ev)}
-                    native={!selecting && Platform.OS === 'ios'}
-                  />
-                </NativeHold>
-              ))}
+              {grp.entries.map((e) => {
+                if (deletes.pending.has(e.id)) return <UndoRow key={e.id} name={e.name} onUndo={() => deletes.undo(e.id)} />;
+                // Swipe left, like Macros: delete, or a second one.
+                const swipe = selecting
+                  ? null
+                  : [
+                      { label: 'Delete', icon: 'trash', destructive: true, onPress: () => deletes.schedule(day, e.id) },
+                      { label: 'Duplicate', icon: 'duplicate', onPress: () => duplicateDiary(day, e.id) },
+                    ];
+                return (
+                  <SwipeRow key={e.id} actions={swipe}>
+                    <NativeHold title={e.name} items={selecting ? null : entryItems(e)}>
+                      <EntryRow
+                        e={e}
+                        picked={selecting ? picks.includes(e.id) : null}
+                        onPress={() => (selecting ? toggle(e.id) : setEditing(e))}
+                        onLongPress={selecting ? undefined : (ev) => entryMenu(e, ev)}
+                        native={!selecting && Platform.OS === 'ios'}
+                        {...swipeA11y(swipe)}
+                      />
+                    </NativeHold>
+                  </SwipeRow>
+                );
+              })}
             </View>
           ))}
           <Pressable onPress={() => setAdding(nowAt)} accessibilityRole="button" style={styles.addFoodRow}>
@@ -533,6 +549,20 @@ export default function CaloriesView() {
   );
 }
 
+/** A food just deleted: crossed out, with Undo for a few seconds. */
+function UndoRow({ name, onUndo }) {
+  return (
+    <View style={[styles.entry, styles.undoRow]}>
+      <Text style={styles.undoName} numberOfLines={1}>
+        {name}
+      </Text>
+      <Pressable onPress={onUndo} hitSlop={10} accessibilityRole="button" accessibilityLabel={`Undo deleting ${name}`} style={styles.undoBtn}>
+        <Text style={styles.undoText}>Undo</Text>
+      </Pressable>
+    </View>
+  );
+}
+
 /** One food in the day's list: a picture, the name, amount · brand · time, its macros and calories. */
 function EntryRow({ e, picked, onPress, onLongPress, native, ...rest }) {
   const x = entryTotals(e);
@@ -688,6 +718,10 @@ const styles = StyleSheet.create({
   mealKcal: { color: colors.text, fontSize: 15, fontWeight: '700', ...num },
   more: { width: 36, minHeight: MIN_TAP, alignItems: 'flex-end', justifyContent: 'center' },
   entry: { flexDirection: 'row', alignItems: 'center', gap: 12, minHeight: 72, paddingVertical: 10 },
+  undoRow: { paddingLeft: 56 },
+  undoName: { flex: 1, color: colors.muted, fontSize: 16, textDecorationLine: 'line-through' },
+  undoBtn: { minHeight: MIN_TAP, justifyContent: 'center', paddingHorizontal: 4 },
+  undoText: { color: colors.text, fontSize: 15, fontWeight: '600' },
   exEntry: { flexDirection: 'row', alignItems: 'center', gap: 10, minHeight: 52, borderTopWidth: StyleSheet.hairlineWidth, borderTopColor: colors.border, paddingVertical: 6 },
   entryName: { color: colors.text, fontSize: 16, fontWeight: '600' },
   entryMeta: { color: colors.muted, fontSize: 12, marginTop: 2 },
