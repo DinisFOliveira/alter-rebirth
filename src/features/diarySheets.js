@@ -270,12 +270,17 @@ export function CopySheet({ visible, from, to, today, oldest, logged, onClose })
   );
 }
 
-const sinceLabel = (day, to) => {
-  const n = Math.round((parseDay(to) - parseDay(day)) / 86400000);
-  if (n === 0) return 'SAME DAY';
-  if (n === 1) return 'YESTERDAY';
-  if (n > 1 && n < 7) return parseDay(day).toLocaleDateString('en-GB', { weekday: 'long' }).toUpperCase();
-  return shortDay(day).toUpperCase();
+const daysBetween = (a, b) => Math.round((parseDay(b) - parseDay(a)) / 86400000);
+// "YESTERDAY" (counted from today, like Macros), or "THU 3 DEC", above the foods you copy from.
+const sinceLabel = (day, today) =>
+  daysBetween(day, today) === 1 ? 'YESTERDAY' : parseDay(day).toLocaleDateString('en-GB', { weekday: 'short', day: 'numeric', month: 'short' }).replace(',', '').toUpperCase();
+// "Today", "Yesterday", "Friday" (this past week) or "4 Dec 2026", in the title.
+const toLabel = (day, today) => {
+  const n = daysBetween(day, today);
+  if (n === 0) return 'Today';
+  if (n === 1) return 'Yesterday';
+  if (n < 7) return parseDay(day).toLocaleDateString('en-GB', { weekday: 'long' });
+  return shortDay(day);
 };
 
 function CopyBody({ start, to, today, oldest, logged, onClose }) {
@@ -317,7 +322,7 @@ function CopyBody({ start, to, today, oldest, logged, onClose }) {
           <Text style={styles.headBtn}>Cancel</Text>
         </Pressable>
         <Text style={styles.headTitle} accessibilityRole="header" numberOfLines={1}>
-          Copy to {to === today ? 'Today' : shortDay(to)}
+          Copy to {toLabel(to, today)}
         </Text>
         <Pressable onPress={copy} disabled={!picked.length} accessibilityRole="button" accessibilityLabel={`Copy ${picked.length} item${picked.length === 1 ? '' : 's'}`} style={[styles.headSide, { alignItems: 'flex-end' }]} hitSlop={16}>
           <Text style={[styles.headBtn, { fontWeight: '700' }, !picked.length && { color: colors.muted }]}>{all || !picked.length ? 'Copy' : `Copy ${picked.length}`}</Text>
@@ -333,7 +338,7 @@ function CopyBody({ start, to, today, oldest, logged, onClose }) {
         {open ? <DayGrid selected={from} today={today} oldest={oldest} logged={logged} onPick={pickDay} /> : null}
 
         <View style={[styles.section, { marginTop: 18 }]}>
-          <Text style={styles.sectionText}>{sinceLabel(from, to)}</Text>
+          <Text style={styles.sectionText}>{sinceLabel(from, today)}</Text>
           <View style={styles.sectionLine} />
           {list.length ? (
             <Pressable onPress={() => setOff(all ? new Set(list.map((e) => e.id)) : new Set())} accessibilityRole="button" hitSlop={10} style={styles.selAll}>
@@ -376,7 +381,7 @@ function CopyBody({ start, to, today, oldest, logged, onClose }) {
             );
           })
         ) : (
-          <Text style={styles.hint}>Nothing logged on this day. Pick another one.</Text>
+          <Text style={styles.copyEmpty}>Nothing logged on this day.</Text>
         )}
 
         {list.length ? <Text style={styles.copyFoot}>{picked.length ? `${fmt(kcal)} kcal. Each copy keeps its time of day.` : 'Tick the foods to copy.'}</Text> : null}
@@ -613,4 +618,5 @@ const styles = StyleSheet.create({
   copyMeta: { color: colors.muted, fontSize: 14, marginTop: 2, ...num },
   copyKcal: { color: colors.muted, fontSize: 17, ...num },
   copyFoot: { color: colors.muted, fontSize: 14, marginTop: 16 },
+  copyEmpty: { color: colors.muted, fontSize: 16, marginTop: 14 },
 });

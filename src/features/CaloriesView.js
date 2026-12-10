@@ -98,10 +98,8 @@ export default function CaloriesView() {
   const ideas = back === 0 && r.food.kcal > 0 && proteinLeft > 0 ? proteinSuggestions(proteinLeft) : [];
   const g = goal?.mode === 'custom' ? goalNumbers(goal) : null;
   const log = dayLog(state, day);
-  const yesterdayCount = (state.nutrition?.diary?.[yesterday] || []).length;
-  // Copy from the day before; if that's empty, from the last day with food.
-  const copyFrom = yesterdayCount ? yesterday : Object.keys(state.nutrition?.diary || {}).filter((d) => d < day && d >= oldest && state.nutrition.diary[d]?.length).sort().pop() || yesterday;
-  const copyLabel = yesterdayCount ? `Copy from ${back === 0 ? 'yesterday' : 'the day before'}` : 'Copy from another day';
+  // Copy opens on the day before, like Macros (empty or not); any other day is a tap away.
+  const copyLabel = `Copy from ${back === 0 ? 'yesterday' : 'the day before'}`;
   const note = state.nutrition?.notes?.[day] || '';
   // New food goes in at the time it is now (on any day you look at).
   const nowAt = nowHHMM(now);
@@ -528,7 +526,7 @@ export default function CaloriesView() {
       <EntrySheet entry={editing} day={day} today={today} oldest={oldest} logged={logged} onClose={() => setEditing(null)} />
       <WhenSheet job={job} today={today} oldest={oldest} logged={logged} onClose={() => setJob(null)} />
       <DayPickerSheet visible={calendar} selected={day} today={today} oldest={oldest} logged={logged} onPick={pick} onClose={() => setCalendar(false)} />
-      <CopySheet visible={copying} from={copyFrom} to={day} today={today} oldest={oldest} logged={logged} onClose={() => setCopying(false)} />
+      <CopySheet visible={copying} from={yesterday} to={day} today={today} oldest={oldest} logged={logged} onClose={() => setCopying(false)} />
       <HoldMenu menu={menu} onClose={() => setMenu(null)} />
       <PromptModal
         visible={!!saving}
