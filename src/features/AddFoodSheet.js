@@ -490,7 +490,7 @@ function FoodRow({ food: f, first, onPress, onLongPress }) {
         </Text>
       </View>
       <Text style={styles.kcal}>{fmt(f.kcal)}</Text>
-      <Ionicons name="add-circle" size={26} color={colors.accentText} />
+      <Ionicons name="add-circle-outline" size={26} color={colors.muted} />
     </Pressable>
   );
 }
