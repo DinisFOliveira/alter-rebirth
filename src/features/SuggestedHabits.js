@@ -148,9 +148,9 @@ export default function SuggestedHabits({ onCustom }) {
 
 const styles = StyleSheet.create({
   // Dashed accent outline and a tint: a place to add habits, not another habit row.
-  card: { borderWidth: 1.5, borderStyle: 'dashed', borderColor: colors.accentText, backgroundColor: 'rgba(114, 82, 245, 0.08)' },
+  card: { borderWidth: 1.5, borderStyle: 'dashed', borderColor: colors.accentText, backgroundColor: 'rgba(47, 111, 228, 0.08)' },
   head: { flexDirection: 'row', alignItems: 'center', gap: 12, minHeight: MIN_TAP },
-  badge: { width: 38, height: 38, borderRadius: 19, alignItems: 'center', justifyContent: 'center', backgroundColor: 'rgba(114, 82, 245, 0.22)' },
+  badge: { width: 38, height: 38, borderRadius: 19, alignItems: 'center', justifyContent: 'center', backgroundColor: 'rgba(47, 111, 228, 0.22)' },
   title: { color: colors.text, fontSize: 17, fontWeight: '700' },
   sub: { color: colors.muted, fontSize: 13, marginTop: 2 },
   chipsWrap: { marginTop: 12, marginHorizontal: -18 },

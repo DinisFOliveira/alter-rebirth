@@ -7,7 +7,7 @@ import { DEFAULT_PLAN, EMPTY_BODY, cycleFor, isCustomPlan } from './plan';
 import { EMPTY_TRAINING, makeSession } from './training';
 import { SLEEP_GOAL_MIN, sleepMinutes } from './sleep';
 import { EMPTY_MONEY } from './money';
-import { EMPTY_NUTRITION, QUICK_ADD, entryTime, entryTotals, foodTargets } from './nutrition';
+import { EMPTY_NUTRITION, QUICK_ADD, entryTime, entryTotals, foodTargets, mealForTime } from './nutrition';
 
 const SLEEP_HABIT = 'Sleep 7+ hours';
 
@@ -541,6 +541,44 @@ export function StoreProvider({ children }) {
         // Copies keep the time they were eaten at.
         return withDiary(s, toDay, [...diaryOf(s, toDay), ...from.map((e) => ({ ...e, at: entryTime(e), id: uid() }))]);
       });
+    },
+    /** Log the same food again, right after it, at the same time. */
+    duplicateDiary(day, entryId) {
+      update((s) => {
+        const list = diaryOf(s, day);
+        const i = list.findIndex((e) => e.id === entryId);
+        if (i < 0) return {};
+        const copy = { ...list[i], at: entryTime(list[i]), id: uid() };
+        return withDiary(s, day, [...list.slice(0, i + 1), copy, ...list.slice(i + 1)]);
+      });
+    },
+    /**
+     * Move foods to another day and/or time, or copy them there (`keep` true).
+     * `at` ('HH:MM') sets one time for all of them; null keeps each one's own time.
+     */
+    moveDiary(fromDay, entryIds, toDay, at = null, keep = false) {
+      update((s) => {
+        const ids = new Set(entryIds);
+        const from = diaryOf(s, fromDay);
+        const picked = from.filter((e) => ids.has(e.id));
+        if (!picked.length) return {};
+        const moved = picked.map((e) => {
+          const time = at || entryTime(e);
+          return { ...e, at: time, meal: mealForTime(time), ...(keep || toDay !== fromDay ? { id: uid() } : {}) };
+        });
+        if (toDay === fromDay) {
+          if (keep) return withDiary(s, fromDay, [...from, ...moved]);
+          const byId = new Map(moved.map((e) => [e.id, e]));
+          return withDiary(s, fromDay, from.map((e) => byId.get(e.id) || e));
+        }
+        const s1 = keep ? s : { ...s, ...withDiary(s, fromDay, from.filter((e) => !ids.has(e.id))) };
+        return { ...s1, ...withDiary(s1, toDay, [...diaryOf(s1, toDay), ...moved]) };
+      });
+    },
+    /** Delete several foods at once. */
+    deleteDiaryMany(day, entryIds) {
+      const ids = new Set(entryIds);
+      update((s) => withDiary(s, day, diaryOf(s, day).filter((e) => !ids.has(e.id))));
     },
     /** A note for a day; empty text removes it. */
     setDayNote(day, text) {

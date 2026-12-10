@@ -520,7 +520,7 @@ const styles = StyleSheet.create({
   divider: { height: StyleSheet.hairlineWidth, backgroundColor: colors.border, marginVertical: 12 },
   chips: { flexDirection: 'row', flexWrap: 'wrap', gap: 8, marginTop: 10 },
   chip: { minHeight: MIN_TAP, justifyContent: 'center', paddingHorizontal: 14, borderRadius: 22, borderWidth: 1, borderColor: colors.border, backgroundColor: colors.cardAlt },
-  chipOn: { borderColor: colors.accent, backgroundColor: '#2A2350' },
+  chipOn: { borderColor: colors.accent, backgroundColor: '#16264A' },
   chipText: { color: colors.muted, fontSize: 14, fontWeight: '600' },
   phaseRow: { flexDirection: 'row', alignItems: 'flex-start', gap: 10, paddingVertical: 5 },
   dot: { width: 10, height: 10, borderRadius: 5, marginTop: 5 },

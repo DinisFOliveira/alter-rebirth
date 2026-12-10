@@ -5,6 +5,7 @@ import { Ionicons } from '@expo/vector-icons';
 import BarcodeScanner from './BarcodeScanner';
 import { cleanCode, isPortugueseCode, validCode } from './barcode';
 import { Button, KEYBOARD_DONE, KeyboardDoneBar } from './components';
+import { WhenRow } from './diarySheets';
 import { lookupBarcode, searchDeniz, searchOff } from './foodApi';
 import { QUICK_ADD, mealForTime, entryTotals, findFoodByCode, scaleFood, searchFoods, servingUnit, weightOf } from './nutrition';
 import { fmt, parseNumber } from './planUi';
@@ -43,16 +44,19 @@ function confirmDelete(name, onOk) {
  * Add food eaten at `at` ('HH:MM'): search your foods, Portuguese dishes and products sold in Portugal (offline),
  * search the nutrition database and Open Food Facts online, scan a barcode, quick-add calories, or create a food.
  */
-export default function AddFoodSheet({ visible, day, at, onClose }) {
+export default function AddFoodSheet({ visible, day, at, today, oldest, logged, onClose }) {
   return (
     <Modal visible={visible} animationType="slide" presentationStyle="pageSheet" onRequestClose={onClose}>
-      {visible ? <Body day={day} at={at} onClose={onClose} /> : null}
+      {visible ? <Body startDay={day} startAt={at} today={today} oldest={oldest} logged={logged} onClose={onClose} /> : null}
     </Modal>
   );
 }
 
-function Body({ day, at, onClose }) {
+function Body({ startDay, startAt, today, oldest, logged, onClose }) {
   const { state, addDiary, addCustomFood, deleteCustomFood } = useStore();
+  // When it was eaten: starts at the hour you tapped (or now) and can change before adding.
+  const [when, setWhen] = useState({ day: startDay, at: startAt });
+  const { day, at } = when;
   const meal = mealForTime(at);
   const [tab, setTab] = useState('search');
   const [query, setQuery] = useState('');
@@ -60,7 +64,7 @@ function Body({ day, at, onClose }) {
   const [unit, setUnit] = useState('serving'); // 'serving' or 'grams'
   const [amount, setAmount] = useState('1');
   const [added, setAdded] = useState(null); // the last thing added, for a short "✓"
-  const [quick, setQuick] = useState({ kcal: '', protein: '', carbs: '', fat: '' });
+  const [quick, setQuick] = useState({ kcal: '', protein: '', carbs: '', fat: '', name: '' });
   const [made, setMade] = useState(EMPTY_MADE);
   const [scanning, setScanning] = useState(false);
   const [lookup, setLookup] = useState(null); // { code, status: 'loading' | 'missing' | 'incomplete' | 'error', food? }
@@ -71,7 +75,7 @@ function Body({ day, at, onClose }) {
   const results = searchFoods(state, query).slice(0, 80);
   const onlineHere = online && online.query === q ? online : null;
 
-  const logged = (name) => {
+  const done = (name) => {
     Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success).catch(() => {});
     setAdded(name);
   };
@@ -95,7 +99,7 @@ function Body({ day, at, onClose }) {
     if (!picked || factor == null) return;
     if (unit === 'grams') addDiary(day, meal, scaleFood(picked, value), 1, at);
     else addDiary(day, meal, picked, value, at);
-    logged(picked.name);
+    done(picked.name);
     setPicked(null);
     setQuery('');
   };
@@ -154,9 +158,10 @@ function Body({ day, at, onClose }) {
   const quickOk = quick.kcal.trim() !== '' && Object.values(qa).every((v) => v != null);
   const addQuick = () => {
     if (!quickOk) return;
-    addDiary(day, meal, { name: QUICK_ADD, serving: '', ...qa }, 1, at);
-    logged(`${QUICK_ADD} · ${fmt(qa.kcal)} kcal`);
-    setQuick({ kcal: '', protein: '', carbs: '', fat: '' });
+    const name = quick.name.trim() || QUICK_ADD;
+    addDiary(day, meal, { name, serving: '', ...qa }, 1, at);
+    done(`${name} · ${fmt(qa.kcal)} kcal`);
+    setQuick({ kcal: '', protein: '', carbs: '', fat: '', name: '' });
   };
 
   // ----- Create food -----
@@ -187,7 +192,7 @@ function Body({ day, at, onClose }) {
       <View style={styles.header}>
         <View style={styles.side} />
         <Text style={styles.headerTitle} accessibilityRole="header">
-          Add food · {at}
+          Add food
         </Text>
         <Pressable onPress={onClose} style={[styles.side, { alignItems: 'flex-end' }]} accessibilityRole="button" hitSlop={8}>
           <Text style={styles.done}>Done</Text>
@@ -204,6 +209,10 @@ function Body({ day, at, onClose }) {
                 <Text style={[styles.tabText, tab === t.key && { color: colors.text }]}>{t.label}</Text>
               </Pressable>
             ))}
+          </View>
+
+          <View style={styles.when}>
+            <WhenRow when={when} today={today} oldest={oldest} logged={logged} onChange={setWhen} />
           </View>
 
           {added ? (
@@ -363,6 +372,16 @@ function Body({ day, at, onClose }) {
                   <Num label="Carbs" unit="g" value={quick.carbs} onChange={(v) => setQuick((x) => ({ ...x, carbs: v }))} bad={qa.carbs == null} />
                   <Num label="Fat" unit="g" value={quick.fat} onChange={(v) => setQuick((x) => ({ ...x, fat: v }))} bad={qa.fat == null} />
                 </View>
+                <Text style={styles.label}>Name</Text>
+                <TextInput
+                  value={quick.name}
+                  onChangeText={(v) => setQuick((x) => ({ ...x, name: v }))}
+                  placeholder={QUICK_ADD}
+                  placeholderTextColor={colors.muted}
+                  accessibilityLabel="Name"
+                  style={styles.text}
+                  maxLength={60}
+                />
                 <Button label="Add" disabled={!quickOk} onPress={addQuick} style={{ marginTop: 16 }} />
               </>
             ) : null}
@@ -612,6 +631,7 @@ const styles = StyleSheet.create({
   headerTitle: { flex: 1, textAlign: 'center', color: colors.text, fontSize: 17, fontWeight: '700' },
   done: { color: colors.accentText, fontSize: 17, fontWeight: '700' },
   tabs: { flexDirection: 'row', gap: 6, paddingHorizontal: 16, paddingTop: 12 },
+  when: { paddingHorizontal: 16, paddingTop: 4, borderBottomWidth: StyleSheet.hairlineWidth, borderBottomColor: colors.border },
   tab: { flex: 1, minHeight: 40, borderRadius: 12, alignItems: 'center', justifyContent: 'center', backgroundColor: colors.cardAlt },
   tabOn: { backgroundColor: colors.accent },
   tabText: { color: colors.muted, fontSize: 14, fontWeight: '700' },

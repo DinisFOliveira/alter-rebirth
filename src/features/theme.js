@@ -8,11 +8,11 @@ export const colors = {
   text: '#F2F2F7',
   muted: '#8E8EA0',
   // Fill for buttons and highlights: white text on it passes 4.5:1.
-  accent: '#7252F5',
-  // Purple for text and small icons on dark backgrounds (6.7:1 on cards).
-  accentText: '#A48EFF',
+  accent: '#2F6FE4',
+  // Blue for text and small icons on dark backgrounds (7.2:1 on cards).
+  accentText: '#5CA8FF',
   // A faint wash of the accent, for highlighted cards and selected rows.
-  accentSoft: 'rgba(114, 82, 245, 0.12)',
+  accentSoft: 'rgba(47, 111, 228, 0.14)',
   accent2: '#2BD9A6',
   fire: '#FF9F43',
   gold: '#FFC845',

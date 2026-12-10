@@ -1,8 +1,11 @@
 import React, { useContext, useState } from 'react';
+import * as Haptics from 'expo-haptics';
 import { Alert, Platform, Pressable, StyleSheet, Text, TextInput, View } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
 import AddFoodSheet from './AddFoodSheet';
-import { Button, Card, KEYBOARD_DONE, ProgressBar, PromptModal, showActions } from './components';
+import { Button, Card, KEYBOARD_DONE, ProgressBar, PromptModal } from './components';
+import { DayPickerSheet, EntrySheet, MACRO, WhenSheet } from './diarySheets';
+import HoldMenu from './HoldMenu';
 import { addDays, parseDay } from './dates';
 import { proteinSuggestions } from './food';
 import GoalSetupSheet from './GoalSetupSheet';
@@ -14,12 +17,17 @@ import PlanCard from './PlanCard';
 import { NumberField, fmt, fmtKg, parseNumber } from './planUi';
 import { useNow } from './now';
 import { dayKey, useStore } from './store';
-import { colors, MIN_TAP, num, numBold, pixel } from './theme';
+import { colors, MIN_TAP, num, numBold } from './theme';
 import WeekStrip from './WeekStrip';
 
 const MAX_BACK = 60;
-/** Macro colours: protein, carbs, fat, and a bar that has gone past its goal. */
-const MACRO = { p: '#FF7A59', c: '#2BD9A6', f: '#FFC845', over: '#C98B55' };
+
+/** Where a press happened, for a menu to open there. */
+const anchorOf = (ev) => {
+  const y = ev?.nativeEvent?.pageY;
+  return typeof y === 'number' ? { y: y - 24, height: 48 } : null;
+};
+const buzz = () => Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Medium).catch(() => {});
 
 function ask(title, text, okLabel, onOk) {
   if (Platform.OS === 'web') {
@@ -41,7 +49,7 @@ const latestWeight = (state, upTo) => {
 
 /** The calorie diary: goal − food + exercise = remaining, meals, exercise and your goal. */
 export default function CaloriesView() {
-  const { state, logWeight, addDiary, deleteDiary, updateDiary, copyMeal, addBurn, deleteBurn, saveMeal, finishDiary, setDayNote } = useStore();
+  const { state, logWeight, addDiary, deleteDiary, deleteDiaryMany, duplicateDiary, moveDiary, copyMeal, addBurn, deleteBurn, saveMeal, finishDiary, setDayNote } = useStore();
   const now = useNow();
   const today = dayKey(now);
   const [picked, setPicked] = useState(null); // a day key; null is today
@@ -56,13 +64,21 @@ export default function CaloriesView() {
   const moveWeek = (n) => {
     const d = dayKey(addDays(parseDay(day), 7 * n));
     setPicked(d > today ? null : d < oldest ? oldest : d);
+    setSelecting(null);
   };
-  const pick = (d) => setPicked(d === today ? null : d);
+  const pick = (d) => {
+    setPicked(d === today ? null : d);
+    setSelecting(null);
+  };
   const [adding, setAdding] = useState(null); // the time ('HH:MM') food is being added at
   const [setup, setSetup] = useState(false);
   const [editing, setEditing] = useState(null); // diary entry
   const [saving, setSaving] = useState(null); // an hour's food to save as one of your meals
   const [noting, setNoting] = useState(false);
+  const [menu, setMenu] = useState(null); // the menu you opened by holding something
+  const [job, setJob] = useState(null); // moving or copying food to another day
+  const [selecting, setSelecting] = useState(null); // ids picked in select mode; null when not selecting
+  const [calendar, setCalendar] = useState(false);
   const [burn, setBurn] = useState(null); // { name, kcal } while adding exercise
 
   const goal = state.nutrition?.goal;
@@ -83,33 +99,133 @@ export default function CaloriesView() {
   // New food goes in at the time it is now (on any day you look at).
   const nowAt = nowHHMM(now);
 
-  const entryMenu = (e) =>
-    showActions(e.name, [
-      { label: 'Change servings', onPress: () => setEditing(e) },
-      { label: 'Delete', destructive: true, onPress: () => deleteDiary(day, e.id) },
-    ]);
-
-  // Tapping an hour's time: keep that food as one of your meals, or clear it.
-  const groupMenu = (grp) =>
-    showActions(grp.hour, [
-      { label: 'Save as one of my meals', onPress: () => setSaving(grp) },
-      {
-        label: 'Delete this food',
-        destructive: true,
-        onPress: () =>
-          ask('Delete this food?', `${grp.entries.length} item${grp.entries.length === 1 ? '' : 's'} at ${grp.hour} will be removed.`, 'Delete', () =>
-            grp.entries.forEach((e) => deleteDiary(day, e.id))
-          ),
+  const logged = (d) => !!state.nutrition?.diary?.[d]?.length;
+  const allIds = log.flatMap((grp) => grp.entries.map((e) => e.id));
+  const onDay = (d) => (d === today ? 'today' : d === dayKey(addDays(now, -1)) ? 'yesterday' : parseDay(d).toLocaleDateString('en-GB', { day: 'numeric', month: 'short' }));
+  const moveJob = (ids, at, copy) =>
+    setJob({
+      title: copy ? (ids.length === 1 ? 'Copy to' : `Copy ${ids.length} foods to`) : ids.length === 1 ? 'Move' : `Move ${ids.length} foods`,
+      confirm: copy ? 'Copy' : 'Move',
+      day: copy ? today : day,
+      at,
+      many: ids.length > 1,
+      onConfirm: (d, time) => {
+        moveDiary(day, ids, d, time, copy);
+        setSelecting(null);
       },
-    ]);
+    });
 
-  const noteMenu = () =>
+  // Hold a food: the same menu as in Macros.
+  const entryMenu = (e, ev) => {
+    buzz();
+    setMenu({
+      title: e.name,
+      anchor: anchorOf(ev),
+      items: [
+        { label: 'Edit', icon: 'pencil-outline', onPress: () => setEditing(e) },
+        { label: 'Duplicate', icon: 'duplicate-outline', onPress: () => duplicateDiary(day, e.id) },
+        { label: 'Move…', icon: 'time-outline', onPress: () => moveJob([e.id], e.at, false) },
+        ...(back > 0 ? [{ label: 'Copy to today', icon: 'copy-outline', onPress: () => moveDiary(day, [e.id], today, null, true) }] : []),
+        { label: 'Copy to…', icon: 'calendar-outline', onPress: () => moveJob([e.id], e.at, true) },
+        { label: 'Select', icon: 'checkmark-circle-outline', onPress: () => setSelecting([e.id]) },
+        { label: 'Delete', icon: 'trash-outline', destructive: true, onPress: () => deleteDiary(day, e.id) },
+      ],
+    });
+  };
+
+  // An hour's time: everything eaten in that hour at once.
+  const groupMenu = (grp, ev) => {
+    const ids = grp.entries.map((e) => e.id);
+    setMenu({
+      title: `${grp.hour} · ${fmt(grp.totals.kcal)} kcal`,
+      anchor: anchorOf(ev),
+      items: [
+        { label: `Add food at ${grp.hour}`, icon: 'add-circle-outline', onPress: () => setAdding(grp.hour) },
+        ...(back > 0 ? [{ label: 'Copy to today', icon: 'copy-outline', onPress: () => moveDiary(day, ids, today, null, true) }] : []),
+        { label: 'Copy to…', icon: 'calendar-outline', onPress: () => moveJob(ids, grp.entries[0].at, true) },
+        { label: 'Save as one of my meals', icon: 'bookmark-outline', onPress: () => setSaving(grp) },
+        { label: 'Select', icon: 'checkmark-circle-outline', onPress: () => setSelecting(ids) },
+        {
+          label: 'Delete',
+          icon: 'trash-outline',
+          destructive: true,
+          onPress: () => ask(`Delete the food at ${grp.hour}?`, `${ids.length} item${ids.length === 1 ? '' : 's'} will be removed.`, 'Delete', () => deleteDiaryMany(day, ids)),
+        },
+      ],
+    });
+  };
+
+  // The ••• button: things for the whole day.
+  const dayMenu = (ev) =>
+    setMenu({
+      title: dayLabel,
+      anchor: anchorOf(ev),
+      items: [
+        ...(yesterdayCount ? [{ label: `Copy from ${back === 0 ? 'yesterday' : 'the day before'}`, icon: 'documents-outline', onPress: () => copyMeal(yesterday, day, null) }] : []),
+        ...(allIds.length ? [{ label: 'Select', icon: 'checkmark-circle-outline', onPress: () => setSelecting([]) }] : []),
+        { label: note ? 'Edit note' : 'Add a note', icon: 'create-outline', onPress: () => setNoting(true) },
+        ...(allIds.length ? [{ label: 'Save as one of my meals', icon: 'bookmark-outline', onPress: () => setSaving({ totals: r.diary.totals }) }] : []),
+        ...(r.food.kcal > 0 ? [{ label: finished ? 'Not finished yet' : 'Finish this log', icon: 'checkmark-done-outline', onPress: () => finishDiary(day, !finished) }] : []),
+        ...(allIds.length
+          ? [{ label: 'Delete all food', icon: 'trash-outline', destructive: true, onPress: () => ask(`Delete all the food on ${onDay(day)}?`, `${allIds.length} item${allIds.length === 1 ? '' : 's'} will be removed.`, 'Delete', () => deleteDiaryMany(day, allIds)) }]
+          : []),
+      ],
+    });
+
+  const noteMenu = (ev) =>
     note
-      ? showActions('Note', [
-          { label: 'Edit note', onPress: () => setNoting(true) },
-          { label: 'Delete note', destructive: true, onPress: () => setDayNote(day, '') },
-        ])
+      ? setMenu({
+          title: 'Note',
+          anchor: anchorOf(ev),
+          items: [
+            { label: 'Edit note', icon: 'pencil-outline', onPress: () => setNoting(true) },
+            { label: 'Delete note', icon: 'trash-outline', destructive: true, onPress: () => setDayNote(day, '') },
+          ],
+        })
       : setNoting(true);
+
+  // Select mode: tap foods to pick them, then act on all of them.
+  const picks = selecting || [];
+  const toggle = (id) => setSelecting((list) => (list.includes(id) ? list.filter((x) => x !== id) : [...list, id]));
+  const selectBar = selecting ? (
+    <View style={styles.selBar}>
+      <View style={styles.selTop}>
+        <Text style={styles.selCount}>{picks.length ? `${picks.length} selected` : 'Tap foods to select them'}</Text>
+        <Pressable onPress={() => setSelecting(picks.length === allIds.length ? [] : allIds)} accessibilityRole="button" style={styles.selLink}>
+          <Text style={styles.selLinkText}>{picks.length === allIds.length ? 'Select none' : 'Select all'}</Text>
+        </Pressable>
+        <Pressable onPress={() => setSelecting(null)} accessibilityRole="button" style={styles.selLink}>
+          <Text style={[styles.selLinkText, { fontWeight: '800' }]}>Done</Text>
+        </Pressable>
+      </View>
+      <View style={styles.selActions}>
+        {[
+          back > 0
+            ? { label: 'Copy to today', icon: 'copy-outline', onPress: () => (moveDiary(day, picks, today, null, true), setSelecting(null)) }
+            : { label: 'Duplicate', icon: 'duplicate-outline', onPress: () => (moveDiary(day, picks, day, null, true), setSelecting(null)) },
+          { label: 'Copy to…', icon: 'calendar-outline', onPress: () => moveJob(picks, log.flatMap((g) => g.entries).find((e) => picks.includes(e.id))?.at || nowAt, true) },
+          { label: 'Move…', icon: 'time-outline', onPress: () => moveJob(picks, log.flatMap((g) => g.entries).find((e) => picks.includes(e.id))?.at || nowAt, false) },
+          {
+            label: 'Delete',
+            icon: 'trash-outline',
+            danger: true,
+            onPress: () => ask(`Delete ${picks.length} item${picks.length === 1 ? '' : 's'}?`, 'They will be removed from this day.', 'Delete', () => (deleteDiaryMany(day, picks), setSelecting(null))),
+          },
+        ].map((a) => (
+          <Pressable
+            key={a.label}
+            onPress={a.onPress}
+            disabled={!picks.length}
+            accessibilityRole="button"
+            style={({ pressed }) => [styles.selAction, !picks.length && { opacity: 0.35 }, pressed && { opacity: 0.6 }]}
+          >
+            <Ionicons name={a.icon} size={22} color={a.danger ? colors.danger : colors.text} />
+            <Text style={[styles.selActionText, a.danger && { color: colors.danger }]}>{a.label}</Text>
+          </Pressable>
+        ))}
+      </View>
+    </View>
+  ) : null;
 
   const burnKcal = burn ? parseNumber(burn.kcal, 1, 5000) : null;
   const addBurnNow = () => {
@@ -128,17 +244,31 @@ export default function CaloriesView() {
       ) : null}
 
       <View style={styles.head}>
-        <Pressable onPress={() => setPicked(null)} accessibilityRole="button" accessibilityLabel={`${dayLabel}. Go to today`} style={{ flex: 1 }}>
-          <Text style={styles.headDay} numberOfLines={1} accessibilityLiveRegion="polite">
+        <Pressable onPress={() => setCalendar(true)} accessibilityRole="button" accessibilityLabel={`${dayLabel}. Pick a day`} style={styles.headTitle}>
+          <Text style={styles.headDay} numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.7} accessibilityLiveRegion="polite">
             {dayLabel}
           </Text>
-          <Text style={styles.headMonth}>{monthLabel}</Text>
+          <Ionicons name="chevron-down" size={20} color={colors.muted} style={{ marginTop: 6 }} />
         </Pressable>
+        {back > 0 ? (
+          <Pressable onPress={() => pick(today)} accessibilityRole="button" accessibilityLabel="Go to today" style={styles.headPill}>
+            <Text style={styles.headPillText}>Today</Text>
+          </Pressable>
+        ) : null}
+        <Pressable onPress={() => setCalendar(true)} accessibilityRole="button" accessibilityLabel="Calendar" style={styles.headRound}>
+          <Ionicons name="calendar-clear-outline" size={20} color={colors.text} />
+        </Pressable>
+        <Pressable onPress={dayMenu} accessibilityRole="button" accessibilityLabel="More for this day" style={styles.headRound}>
+          <Ionicons name="ellipsis-horizontal" size={20} color={colors.text} />
+        </Pressable>
+      </View>
+      <View style={styles.subHead}>
+        <Text style={styles.headMonth}>{monthLabel}</Text>
         <Pressable onPress={() => moveWeek(-1)} disabled={day <= oldest} accessibilityRole="button" accessibilityLabel="Previous week" style={[styles.weekArrow, day <= oldest && { opacity: 0.3 }]}>
-          <Ionicons name="chevron-back" size={20} color={colors.muted} />
+          <Ionicons name="chevron-back" size={18} color={colors.muted} />
         </Pressable>
         <Pressable onPress={() => moveWeek(1)} disabled={back === 0} accessibilityRole="button" accessibilityLabel="Next week" style={[styles.weekArrow, back === 0 && { opacity: 0.3 }]}>
-          <Ionicons name="chevron-forward" size={20} color={colors.muted} />
+          <Ionicons name="chevron-forward" size={18} color={colors.muted} />
         </Pressable>
       </View>
 
@@ -202,10 +332,11 @@ export default function CaloriesView() {
 
       {log.length ? (
         <View style={{ marginTop: 18 }}>
+          {selectBar}
           {log.map((grp) => (
             <View key={grp.hour}>
               <View style={styles.groupHead}>
-                <Pressable onPress={() => groupMenu(grp)} accessibilityRole="button" accessibilityLabel={`${grp.hour}, ${fmt(grp.totals.kcal)} kcal. Options`} style={styles.groupTimeBtn}>
+                <Pressable onPress={(ev) => groupMenu(grp, ev)} onLongPress={(ev) => (buzz(), groupMenu(grp, ev))} accessibilityRole="button" accessibilityLabel={`${grp.hour}, ${fmt(grp.totals.kcal)} kcal. Options`} style={styles.groupTimeBtn}>
                   <Text style={styles.groupTime}>{grp.hour}</Text>
                 </Pressable>
                 <View style={styles.groupLine} />
@@ -215,7 +346,13 @@ export default function CaloriesView() {
                 </Pressable>
               </View>
               {grp.entries.map((e) => (
-                <EntryRow key={e.id} e={e} onPress={() => entryMenu(e)} />
+                <EntryRow
+                  key={e.id}
+                  e={e}
+                  picked={selecting ? picks.includes(e.id) : null}
+                  onPress={() => (selecting ? toggle(e.id) : setEditing(e))}
+                  onLongPress={selecting ? undefined : (ev) => entryMenu(e, ev)}
+                />
               ))}
             </View>
           ))}
@@ -368,21 +505,12 @@ export default function CaloriesView() {
         </>
       ) : null}
 
-      <AddFoodSheet visible={!!adding} day={day} at={adding} onClose={() => setAdding(null)} />
+      <AddFoodSheet visible={!!adding} day={day} at={adding} today={today} oldest={oldest} logged={logged} onClose={() => setAdding(null)} />
       <GoalSetupSheet visible={setup} onClose={() => setSetup(false)} />
-      <PromptModal
-        visible={!!editing}
-        title={editing ? `Servings of ${editing.name}` : 'Servings'}
-        placeholder="e.g. 1.5"
-        keyboardType="decimal-pad"
-        submitLabel="Save"
-        initial={editing ? { text: String(editing.servings ?? 1) } : undefined}
-        onSubmit={(text) => {
-          const n = parseNumber(text, 0.1, 50);
-          if (editing && n != null) updateDiary(day, editing.id, { servings: n });
-        }}
-        onClose={() => setEditing(null)}
-      />
+      <EntrySheet entry={editing} day={day} today={today} oldest={oldest} logged={logged} onClose={() => setEditing(null)} />
+      <WhenSheet job={job} today={today} oldest={oldest} logged={logged} onClose={() => setJob(null)} />
+      <DayPickerSheet visible={calendar} selected={day} today={today} oldest={oldest} logged={logged} onPick={pick} onClose={() => setCalendar(false)} />
+      <HoldMenu menu={menu} onClose={() => setMenu(null)} />
       <PromptModal
         visible={!!saving}
         title="Save as one of my meals"
@@ -407,7 +535,7 @@ export default function CaloriesView() {
 }
 
 /** One food in the day's list: a picture, the name, amount · brand · time, its macros and calories. */
-function EntryRow({ e, onPress }) {
+function EntryRow({ e, picked, onPress, onLongPress }) {
   const x = entryTotals(e);
   const n = e.servings ?? 1;
   const quick = e.name === QUICK_ADD;
@@ -416,11 +544,15 @@ function EntryRow({ e, onPress }) {
   return (
     <Pressable
       onPress={onPress}
-      accessibilityRole="button"
+      onLongPress={onLongPress}
+      delayLongPress={350}
+      accessibilityRole={picked == null ? 'button' : 'checkbox'}
+      aria-checked={picked == null ? undefined : picked}
       accessibilityLabel={`${e.name}, ${x.kcal} calories, at ${e.at}`}
-      accessibilityHint="Change the servings or delete it"
+      accessibilityHint={picked == null ? 'Tap to edit, hold for more' : undefined}
       style={({ pressed }) => [styles.entry, pressed && { opacity: 0.7 }]}
     >
+      {picked != null ? <Ionicons name={picked ? 'checkmark-circle' : 'ellipse-outline'} size={26} color={picked ? colors.accentText : colors.muted} /> : null}
       <View style={styles.entryPic}>
         {emoji ? <Text style={styles.entryEmoji}>{emoji}</Text> : <Ionicons name={quick ? 'flash-outline' : 'restaurant-outline'} size={20} color={colors.muted} />}
       </View>
@@ -429,7 +561,7 @@ function EntryRow({ e, onPress }) {
           {e.name}
         </Text>
         <Text style={styles.entryMeta} numberOfLines={1}>
-          {[amount, e.brand || null, e.at].filter(Boolean).join(' · ')}
+          {[amount || (quick ? '1 entry' : null), e.brand || null, e.at].filter(Boolean).join(' · ')}
         </Text>
         <View style={styles.entryMacros}>
           {[
@@ -492,9 +624,22 @@ const styles = StyleSheet.create({
   muted: { color: colors.muted, fontSize: 13, lineHeight: 19, marginTop: 4 },
   link: { color: colors.accentText, fontSize: 15, fontWeight: '700' },
   rowBetween: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', gap: 8 },
-  head: { flexDirection: 'row', alignItems: 'center', marginBottom: 10 },
-  headDay: { color: colors.text, fontSize: 26, fontWeight: '800' },
-  headMonth: { color: colors.muted, fontSize: 12, letterSpacing: 1.5, marginTop: 2, ...pixel },
+  head: { flexDirection: 'row', alignItems: 'center', gap: 8 },
+  headTitle: { flex: 1, flexDirection: 'row', alignItems: 'center', gap: 6, minHeight: MIN_TAP },
+  headDay: { color: colors.text, fontSize: 32, fontWeight: '800', flexShrink: 1 },
+  headPill: { minHeight: 40, paddingHorizontal: 16, borderRadius: 20, backgroundColor: colors.card, justifyContent: 'center' },
+  headPillText: { color: colors.text, fontSize: 16, fontWeight: '600' },
+  headRound: { width: 40, height: 40, borderRadius: 20, backgroundColor: colors.card, alignItems: 'center', justifyContent: 'center' },
+  subHead: { flexDirection: 'row', alignItems: 'center', marginTop: -4 },
+  selBar: { backgroundColor: colors.card, borderRadius: 18, padding: 12, marginBottom: 8, borderWidth: StyleSheet.hairlineWidth, borderColor: colors.borderHi },
+  selTop: { flexDirection: 'row', alignItems: 'center', gap: 4 },
+  selCount: { flex: 1, color: colors.text, fontSize: 16, fontWeight: '700' },
+  selLink: { minHeight: MIN_TAP, justifyContent: 'center', paddingHorizontal: 8 },
+  selLinkText: { color: colors.accentText, fontSize: 15, fontWeight: '600' },
+  selActions: { flexDirection: 'row', marginTop: 4 },
+  selAction: { flex: 1, alignItems: 'center', gap: 4, minHeight: 56, justifyContent: 'center' },
+  selActionText: { color: colors.text, fontSize: 12, fontWeight: '600' },
+  headMonth: { flex: 1, color: colors.muted, fontSize: 13, fontWeight: '700', letterSpacing: 1.5 },
   weekArrow: { width: MIN_TAP, height: MIN_TAP, alignItems: 'center', justifyContent: 'center' },
   kcalRow: { flexDirection: 'row', alignItems: 'baseline', justifyContent: 'space-between', gap: 8, marginBottom: 10 },
   kcalBig: { color: colors.text, fontSize: 34, ...numBold },

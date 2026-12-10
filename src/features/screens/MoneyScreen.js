@@ -633,7 +633,7 @@ const styles = StyleSheet.create({
   input: { backgroundColor: colors.cardAlt, color: colors.text, borderRadius: 12, padding: 12, fontSize: 16, marginTop: 10, minHeight: MIN_TAP },
   chips: { flexDirection: 'row', flexWrap: 'wrap', gap: 8, marginTop: 10 },
   chip: { minHeight: MIN_TAP, justifyContent: 'center', paddingHorizontal: 12, borderRadius: 22, borderWidth: 1, borderColor: colors.border, backgroundColor: colors.cardAlt },
-  chipOn: { borderColor: colors.accent, backgroundColor: '#2A2350' },
+  chipOn: { borderColor: colors.accent, backgroundColor: '#16264A' },
   chipText: { color: colors.text, fontSize: 14, fontWeight: '600' },
   listRow: { flexDirection: 'row', alignItems: 'center', gap: 8, minHeight: MIN_TAP, borderBottomWidth: StyleSheet.hairlineWidth, borderBottomColor: colors.border },
   listText: { color: colors.text, fontSize: 14, flex: 1 },

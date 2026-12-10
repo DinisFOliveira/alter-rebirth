@@ -279,7 +279,7 @@ const styles = StyleSheet.create({
   link: { color: colors.accentText, fontSize: 15, fontWeight: '600' },
   chips: { flexDirection: 'row', flexWrap: 'wrap', gap: 8, marginTop: 10 },
   chip: { minHeight: MIN_TAP, justifyContent: 'center', paddingHorizontal: 14, borderRadius: 22, borderWidth: 1, borderColor: colors.border, backgroundColor: colors.cardAlt },
-  chipOn: { borderColor: colors.accent, backgroundColor: '#2A2350' },
+  chipOn: { borderColor: colors.accent, backgroundColor: '#16264A' },
   chipText: { color: colors.muted, fontSize: 14, fontWeight: '600' },
   planRow: { flexDirection: 'row', alignItems: 'center', gap: 12, minHeight: MIN_TAP },
   planIcon: { width: 40, height: 40, borderRadius: 12, backgroundColor: colors.accentSoft, alignItems: 'center', justifyContent: 'center' },
