@@ -101,10 +101,13 @@ export function SheetScreen({ id }) {
  * `headerStyle` needs a background so the list scrolls under it.
  */
 export function SheetScroll({ header, headerStyle, contentStyle, children, ...rest }) {
+  // The wrapping View matters on the iPhone: a ScrollView that is the sheet's first content draws nothing.
   return (
-    <ScrollView style={{ flex: 1 }} stickyHeaderIndices={[0]} keyboardShouldPersistTaps="handled" automaticallyAdjustKeyboardInsets {...rest}>
-      <View style={headerStyle}>{header}</View>
-      <View style={contentStyle}>{children}</View>
-    </ScrollView>
+    <View style={{ flex: 1 }}>
+      <ScrollView style={{ flex: 1 }} stickyHeaderIndices={[0]} keyboardShouldPersistTaps="handled" automaticallyAdjustKeyboardInsets {...rest}>
+        <View style={headerStyle}>{header}</View>
+        <View style={contentStyle}>{children}</View>
+      </ScrollView>
+    </View>
   );
 }
