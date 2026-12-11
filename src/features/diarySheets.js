@@ -1,9 +1,10 @@
 import { Ionicons } from '@expo/vector-icons';
 import React, { useState } from 'react';
-import { KeyboardAvoidingView, Modal, Platform, Pressable, ScrollView, StyleSheet, Text, TextInput, View } from 'react-native';
+import { KeyboardAvoidingView, Modal, Platform, Pressable, StyleSheet, Text, TextInput, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { nowHHMM } from './clock';
 import { Button, KEYBOARD_DONE, KeyboardDoneBar, PageSheet } from './components';
+import { SheetScroll } from './sheets';
 import { dayKey, parseDay } from './dates';
 import { foodEmoji } from './foodEmoji';
 import { QUICK_ADD, entryTotals, mealForTime } from './nutrition';
@@ -264,7 +265,7 @@ function WhenBody({ job, today, oldest, logged, onClose }) {
  */
 export function CopySheet({ visible, from, to, today, oldest, logged, onClose }) {
   return (
-    <PageSheet visible={visible} onClose={onClose} color={colors.card}>
+    <PageSheet visible={visible} onClose={onClose} color={colors.card} half>
       {visible ? <CopyBody start={from} to={to} today={today} oldest={oldest} logged={logged} onClose={onClose} /> : null}
     </PageSheet>
   );
@@ -274,13 +275,13 @@ const daysBetween = (a, b) => Math.round((parseDay(b) - parseDay(a)) / 86400000)
 // "YESTERDAY" (counted from today, like Macros), or "THU 3 DEC", above the foods you copy from.
 const sinceLabel = (day, today) =>
   daysBetween(day, today) === 1 ? 'YESTERDAY' : parseDay(day).toLocaleDateString('en-GB', { weekday: 'short', day: 'numeric', month: 'short' }).replace(',', '').toUpperCase();
-// "Today", "Yesterday", "Friday" (this past week) or "4 Dec 2026", in the title.
+// "Today", "Yesterday", "Friday" (this past week) or "Fri 4 Dec", in the title, like Macros.
 const toLabel = (day, today) => {
   const n = daysBetween(day, today);
   if (n === 0) return 'Today';
   if (n === 1) return 'Yesterday';
   if (n < 7) return parseDay(day).toLocaleDateString('en-GB', { weekday: 'long' });
-  return shortDay(day);
+  return parseDay(day).toLocaleDateString('en-GB', { weekday: 'short', day: 'numeric', month: 'short' }).replace(',', '');
 };
 
 function CopyBody({ start, to, today, oldest, logged, onClose }) {
@@ -315,23 +316,25 @@ function CopyBody({ start, to, today, oldest, logged, onClose }) {
     );
     onClose();
   };
+  const header = (
+    <View style={styles.header}>
+      <Pressable onPress={onClose} accessibilityRole="button" style={styles.headSide} hitSlop={16}>
+        <Text style={styles.headBtn}>Cancel</Text>
+      </Pressable>
+      <Text style={styles.headTitle} accessibilityRole="header" numberOfLines={1}>
+        Copy to {toLabel(to, today)}
+      </Text>
+      <Pressable onPress={copy} disabled={!picked.length} accessibilityRole="button" accessibilityLabel={`Copy ${picked.length} item${picked.length === 1 ? '' : 's'}`} style={[styles.headSide, { alignItems: 'flex-end' }]} hitSlop={16}>
+        <Text style={[styles.headBtn, { fontWeight: '700' }, !picked.length && { color: colors.muted }]}>{all || !picked.length ? 'Copy' : `Copy ${picked.length}`}</Text>
+      </Pressable>
+    </View>
+  );
   return (
     <View style={styles.screen}>
-      <View style={styles.header}>
-        <Pressable onPress={onClose} accessibilityRole="button" style={styles.headSide} hitSlop={16}>
-          <Text style={styles.headBtn}>Cancel</Text>
-        </Pressable>
-        <Text style={styles.headTitle} accessibilityRole="header" numberOfLines={1}>
-          Copy to {toLabel(to, today)}
-        </Text>
-        <Pressable onPress={copy} disabled={!picked.length} accessibilityRole="button" accessibilityLabel={`Copy ${picked.length} item${picked.length === 1 ? '' : 's'}`} style={[styles.headSide, { alignItems: 'flex-end' }]} hitSlop={16}>
-          <Text style={[styles.headBtn, { fontWeight: '700' }, !picked.length && { color: colors.muted }]}>{all || !picked.length ? 'Copy' : `Copy ${picked.length}`}</Text>
-        </Pressable>
-      </View>
-      <ScrollView contentContainerStyle={styles.body}>
+      <SheetScroll header={header} headerStyle={{ backgroundColor: colors.card }} contentStyle={styles.copyBody}>
         <View style={styles.whenRow}>
           <Text style={styles.whenLabel}>From</Text>
-          <Pressable onPress={() => setOpen((o) => !o)} accessibilityRole="button" accessibilityLabel={`Copy from ${shortDay(from)}`} style={[styles.pillBox, open && styles.pillOpen]}>
+          <Pressable onPress={() => setOpen((o) => !o)} accessibilityRole="button" accessibilityLabel={`Copy from ${shortDay(from)}`} style={[styles.pillBox, styles.copyPill, open && styles.pillOpen]}>
             <Text style={styles.pillText}>{shortDay(from)}</Text>
           </Pressable>
         </View>
@@ -385,7 +388,7 @@ function CopyBody({ start, to, today, oldest, logged, onClose }) {
         )}
 
         {list.length ? <Text style={styles.copyFoot}>{picked.length ? `${fmt(kcal)} kcal. Each copy keeps its time of day.` : 'Tick the foods to copy.'}</Text> : null}
-      </ScrollView>
+      </SheetScroll>
     </View>
   );
 }
@@ -445,18 +448,23 @@ function EntryBody({ entry, day, today, oldest, logged, onClose }) {
 
   return (
     <View style={styles.screen}>
-      <View style={styles.header}>
-        <Pressable onPress={onClose} accessibilityRole="button" style={styles.headSide} hitSlop={16}>
-          <Text style={styles.headBtn}>Cancel</Text>
-        </Pressable>
-        <Text style={styles.headTitle} accessibilityRole="header">
-          Edit entry
-        </Text>
-        <Pressable onPress={save} disabled={!ok} accessibilityRole="button" style={[styles.headSide, { alignItems: 'flex-end' }]} hitSlop={16}>
-          <Text style={[styles.headBtn, { fontWeight: '700' }, !ok && { color: colors.muted }]}>Save</Text>
-        </Pressable>
-      </View>
-      <ScrollView contentContainerStyle={styles.body} keyboardShouldPersistTaps="handled" automaticallyAdjustKeyboardInsets>
+      <SheetScroll
+        headerStyle={{ backgroundColor: colors.card }}
+        contentStyle={styles.body}
+        header={
+          <View style={styles.header}>
+            <Pressable onPress={onClose} accessibilityRole="button" style={styles.headSide} hitSlop={16}>
+              <Text style={styles.headBtn}>Cancel</Text>
+            </Pressable>
+            <Text style={styles.headTitle} accessibilityRole="header">
+              Edit entry
+            </Text>
+            <Pressable onPress={save} disabled={!ok} accessibilityRole="button" style={[styles.headSide, { alignItems: 'flex-end' }]} hitSlop={16}>
+              <Text style={[styles.headBtn, { fontWeight: '700' }, !ok && { color: colors.muted }]}>Save</Text>
+            </Pressable>
+          </View>
+        }
+      >
         <View style={styles.titleRow}>
           <View style={styles.pic}>
             {emoji ? <Text style={{ fontSize: 34 }}>{emoji}</Text> : <Ionicons name={name === QUICK_ADD ? 'flash-outline' : 'restaurant-outline'} size={26} color={colors.muted} />}
@@ -547,7 +555,7 @@ function EntryBody({ entry, day, today, oldest, logged, onClose }) {
 
         <SectionLabel style={{ marginTop: 28 }}>NOTE</SectionLabel>
         <TextInput value={note} onChangeText={setNote} placeholder="Optional" placeholderTextColor={colors.muted} accessibilityLabel="Note" style={styles.note} multiline maxLength={200} />
-      </ScrollView>
+      </SheetScroll>
       <KeyboardDoneBar />
     </View>
   );
@@ -619,4 +627,7 @@ const styles = StyleSheet.create({
   copyKcal: { color: colors.muted, fontSize: 17, ...num },
   copyFoot: { color: colors.muted, fontSize: 14, marginTop: 16 },
   copyEmpty: { color: colors.muted, fontSize: 16, marginTop: 14 },
+  copyBody: { paddingHorizontal: 20, paddingTop: 4, paddingBottom: 40 },
+  // Like Macros: the day sits in the middle of the row, not against the edge.
+  copyPill: { marginRight: 96 },
 });

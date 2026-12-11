@@ -1,11 +1,12 @@
 import React, { useRef, useState } from 'react';
-import { ActivityIndicator, Alert, Platform, Pressable, ScrollView, StyleSheet, Text, TextInput, View } from 'react-native';
+import { ActivityIndicator, Alert, Platform, Pressable, StyleSheet, Text, TextInput, View } from 'react-native';
 import * as Haptics from 'expo-haptics';
 import { Ionicons } from '@expo/vector-icons';
 import BarcodeScanner from './BarcodeScanner';
 import { cleanCode, isPortugueseCode, validCode } from './barcode';
 import { Button, KEYBOARD_DONE, KeyboardDoneBar, PageSheet } from './components';
 import { WhenRow } from './diarySheets';
+import { SheetScroll } from './sheets';
 import { lookupBarcode, searchDeniz, searchOff } from './foodApi';
 import { QUICK_ADD, mealForTime, entryTotals, findFoodByCode, scaleFood, searchFoods, servingUnit, weightOf } from './nutrition';
 import { fmt, parseNumber } from './planUi';
@@ -187,8 +188,7 @@ function Body({ startDay, startAt, today, oldest, logged, onClose }) {
     pick(food, per100);
   };
 
-  return (
-    <View style={styles.screen}>
+  const head = (
       <View style={styles.header}>
         <View style={styles.side} />
         <Text style={styles.headerTitle} accessibilityRole="header">
@@ -198,11 +198,23 @@ function Body({ startDay, startAt, today, oldest, logged, onClose }) {
           <Text style={styles.done}>Done</Text>
         </Pressable>
       </View>
+  );
 
+  return (
+    <View style={styles.screen}>
       {scanning ? (
-        <BarcodeScanner onCode={findCode} onCancel={() => setScanning(false)} />
-      ) : (
         <>
+          {head}
+          <BarcodeScanner onCode={findCode} onCancel={() => setScanning(false)} />
+        </>
+      ) : (
+        // The header, tabs and day ride on top of the list (see SheetScroll).
+        <SheetScroll
+          headerStyle={styles.top}
+          contentStyle={styles.body}
+          header={
+            <>
+              {head}
           <View style={styles.tabs} accessibilityRole="tablist">
             {TABS.map((t) => (
               <Pressable key={t.key} onPress={() => setTab(t.key)} accessibilityRole="tab" aria-selected={tab === t.key} style={[styles.tab, tab === t.key && styles.tabOn]}>
@@ -220,8 +232,9 @@ function Body({ startDay, startAt, today, oldest, logged, onClose }) {
               ✓ Added {added}
             </Text>
           ) : null}
-
-          <ScrollView style={styles.scroll} contentContainerStyle={styles.body} keyboardShouldPersistTaps="handled" automaticallyAdjustKeyboardInsets>
+            </>
+          }
+        >
             {tab === 'search' && picked ? (
               <View style={styles.picked}>
                 <Text style={styles.pickedName}>{picked.name}</Text>
@@ -459,8 +472,7 @@ function Body({ startDay, startAt, today, oldest, logged, onClose }) {
                 <Button label={made.per === 'serving' ? 'Save and choose servings' : 'Save and choose the amount'} disabled={!madeOk} onPress={create} style={{ marginTop: 16 }} />
               </>
             ) : null}
-          </ScrollView>
-        </>
+        </SheetScroll>
       )}
       <KeyboardDoneBar />
     </View>
@@ -636,7 +648,7 @@ const styles = StyleSheet.create({
   tabOn: { backgroundColor: colors.accent },
   tabText: { color: colors.muted, fontSize: 14, fontWeight: '700' },
   added: { color: colors.accent2, fontSize: 14, fontWeight: '700', paddingHorizontal: 20, paddingTop: 10 },
-  scroll: { flex: 1, overflow: 'hidden' },
+  top: { backgroundColor: colors.bg },
   body: { padding: 16, paddingBottom: 60 },
   searchRow: { flexDirection: 'row', gap: 8, alignItems: 'center' },
   search: { flex: 1, flexDirection: 'row', alignItems: 'center', gap: 8, backgroundColor: colors.card, borderRadius: 14, borderWidth: 1, borderColor: colors.border, paddingHorizontal: 12 },

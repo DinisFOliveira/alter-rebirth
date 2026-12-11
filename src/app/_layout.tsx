@@ -36,13 +36,14 @@ export default function RootLayout() {
             {/* Every sheet in the app (features/sheets.js): a native form sheet, like Macros. */}
             <Stack.Screen
               name="sheet/[id]"
-              options={{
+              options={({ route }) => ({
                 presentation: 'formSheet',
-                sheetAllowedDetents: [1],
+                // A "half" sheet opens at about half height (like Macros' Copy) and can be pulled up.
+                sheetAllowedDetents: (route.params as { half?: string } | undefined)?.half ? [0.55, 1] : [1],
                 sheetGrabberVisible: true,
                 sheetCornerRadius: 24,
                 contentStyle: { backgroundColor: colors.bg },
-              }}
+              })}
             />
           </Stack>
         </NowProvider>

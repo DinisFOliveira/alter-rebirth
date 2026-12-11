@@ -1,6 +1,6 @@
 import { useNavigation, useRouter } from 'expo-router';
 import { useEffect, useLayoutEffect, useRef, useSyncExternalStore } from 'react';
-import { Platform, View } from 'react-native';
+import { Platform, ScrollView, View } from 'react-native';
 
 import { colors } from './theme';
 
@@ -31,7 +31,12 @@ function update(id, patch) {
   emit();
 }
 
-export function PageSheet({ visible, onClose, color = colors.bg, children }) {
+/**
+ * `half` opens it at about half the screen, pulled up to full height when needed.
+ * On the iPhone a sheet's ScrollView is stretched over the whole sheet from its top edge
+ * (react-native-screens), so a header must go inside it: use <SheetScroll header={...}>.
+ */
+export function PageSheet({ visible, onClose, color = colors.bg, half = false, children }) {
   const router = useRouter();
   const open = useRef(/** @type {string | null} */ (null));
   // Opening and closing follow `visible`.
@@ -42,7 +47,7 @@ export function PageSheet({ visible, onClose, color = colors.bg, children }) {
     open.current = id;
     sheets.set(id, { children, color, onClose, closing: false });
     emit();
-    router.push({ pathname: '/sheet/[id]', params: { id } });
+    router.push({ pathname: '/sheet/[id]', params: half ? { id, half: '1' } : { id } });
     return () => {
       open.current = null;
       // Closed from here (Done, Cancel, a save): take the sheet down. Its content stays while it slides away.
@@ -88,5 +93,18 @@ export function SheetScreen({ id }) {
   return (
     // On the iPhone the sheet's top edge is where you drag it, which can swallow a tap on Done or Cancel: start a little lower.
     <View style={{ flex: 1, backgroundColor: sheet?.color ?? colors.bg, paddingTop: Platform.OS === 'ios' ? 10 : 0 }}>{sheet?.children ?? null}</View>
+  );
+}
+
+/**
+ * A sheet's scrolling content with its header pinned on top, inside the ScrollView (see PageSheet).
+ * `headerStyle` needs a background so the list scrolls under it.
+ */
+export function SheetScroll({ header, headerStyle, contentStyle, children, ...rest }) {
+  return (
+    <ScrollView style={{ flex: 1 }} stickyHeaderIndices={[0]} keyboardShouldPersistTaps="handled" automaticallyAdjustKeyboardInsets {...rest}>
+      <View style={headerStyle}>{header}</View>
+      <View style={contentStyle}>{children}</View>
+    </ScrollView>
   );
 }
