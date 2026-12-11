@@ -117,7 +117,7 @@ export default function TabBar({ tabs, active, onChange }) {
   const shade = (from, to) => press.interpolate({ inputRange: [0, 1], outputRange: [from, to], extrapolate: 'clamp' });
   const bubble = {
     width: tabW,
-    backgroundColor: shade('rgba(255, 255, 255, 0.12)', 'rgba(255, 255, 255, 0.24)'),
+    backgroundColor: shade('rgba(255, 255, 255, 0.16)', 'rgba(255, 255, 255, 0.26)'),
     borderColor: shade('rgba(255, 255, 255, 0)', 'rgba(255, 255, 255, 0.4)'),
     transform: [{ translateX: pos }, { scaleX: grow(1.2) }, { scaleY: grow(1.3) }],
   };
@@ -144,6 +144,9 @@ export default function TabBar({ tabs, active, onChange }) {
             <BlurView tint="dark" intensity={50} style={StyleSheet.absoluteFill} />
           </View>
         )}
+        {/* The outline, like Instagram's: a fine bright edge over a soft glow just inside it. */}
+        <View pointerEvents="none" style={styles.glow} />
+        <View pointerEvents="none" style={styles.edge} />
         {tabW > 0 ? <Animated.View pointerEvents="none" style={[styles.bubble, bubble]} /> : null}
         {tabs.map((t, i) => {
           const on = i === at;
@@ -170,15 +173,10 @@ const styles = StyleSheet.create({
   wrap: { position: 'absolute', left: SIDE, right: SIDE },
   capsule: { flexDirection: 'row', height: HEIGHT, padding: PAD },
   glass: { ...StyleSheet.absoluteFillObject, borderRadius: HEIGHT / 2 },
-  // The blur needs overflow hidden for its round ends; a thin light edge and a little tint, like glass.
-  frost: {
-    ...StyleSheet.absoluteFillObject,
-    borderRadius: HEIGHT / 2,
-    overflow: 'hidden',
-    backgroundColor: 'rgba(40, 40, 52, 0.35)',
-    borderWidth: StyleSheet.hairlineWidth,
-    borderColor: 'rgba(255, 255, 255, 0.18)',
-  },
+  // The blur needs overflow hidden for its round ends; a little tint, like glass.
+  frost: { ...StyleSheet.absoluteFillObject, borderRadius: HEIGHT / 2, overflow: 'hidden', backgroundColor: 'rgba(40, 40, 52, 0.35)' },
+  glow: { ...StyleSheet.absoluteFillObject, borderRadius: HEIGHT / 2, borderWidth: 1, borderColor: 'rgba(255, 255, 255, 0.18)' },
+  edge: { ...StyleSheet.absoluteFillObject, borderRadius: HEIGHT / 2, borderWidth: StyleSheet.hairlineWidth, borderColor: 'rgba(255, 255, 255, 0.25)' },
   bubble: { position: 'absolute', top: PAD, left: 0, bottom: PAD, borderRadius: (HEIGHT - PAD * 2) / 2, borderWidth: StyleSheet.hairlineWidth },
   tab: { flex: 1, alignItems: 'center', justifyContent: 'center' },
 });
