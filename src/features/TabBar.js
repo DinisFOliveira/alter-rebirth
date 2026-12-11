@@ -1,4 +1,5 @@
 import { Ionicons } from '@expo/vector-icons';
+import { BlurView } from 'expo-blur';
 import * as Haptics from 'expo-haptics';
 import { useEffect, useLayoutEffect, useRef, useState } from 'react';
 import { Animated, PanResponder, Platform, StyleSheet, Text, View } from 'react-native';
@@ -6,8 +7,8 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { colors } from './theme';
 
-// The iPhone's own Liquid Glass (iOS 26). Anywhere it isn't there (older iOS, the web, an Expo Go
-// without it) the bar is a dark see-through capsule instead.
+// The iPhone's own Liquid Glass (iOS 26). Anywhere it isn't there (older iOS, the web) the bar is
+// frosted glass instead (a blur of what is behind it).
 let GlassView = null;
 if (Platform.OS === 'ios') {
   try {
@@ -17,6 +18,8 @@ if (Platform.OS === 'ios') {
     GlassView = null;
   }
 }
+// Shows in the Expo terminal which of the two the phone got.
+if (__DEV__) console.log(`[TabBar] ${GlassView ? 'Liquid Glass' : 'frosted blur'}`);
 
 const SIDE = 20; // space from the screen's sides
 const PAD = 4; // inside the capsule, around the tabs
@@ -128,13 +131,9 @@ export default function TabBar({ tabs, active, onChange, scrollX, pageWidth }) {
     });
   });
 
-  const Capsule = GlassView ?? View;
-  const capsuleProps = GlassView ? { glassEffectStyle: 'regular', colorScheme: 'dark' } : {};
-
   return (
     <View pointerEvents="box-none" style={[styles.wrap, { bottom: Math.max(insets.bottom - 12, 12) }]}>
-      <Capsule
-        {...capsuleProps}
+      <View
         ref={bar}
         onLayout={(e) => {
           setWidth(e.nativeEvent.layout.width);
@@ -142,10 +141,18 @@ export default function TabBar({ tabs, active, onChange, scrollX, pageWidth }) {
             if (typeof x === 'number') live.current.left = x;
           });
         }}
-        style={[styles.capsule, !GlassView && styles.capsulePlain]}
+        style={styles.capsule}
         accessibilityRole="tablist"
         {...pan.panHandlers}
       >
+        {/* The glass is a layer behind the tabs, so what is under the bar shows through it. */}
+        {GlassView ? (
+          <GlassView pointerEvents="none" glassEffectStyle="regular" colorScheme="dark" style={styles.glass} />
+        ) : (
+          <View pointerEvents="none" style={styles.frost}>
+            <BlurView tint="dark" intensity={50} style={StyleSheet.absoluteFill} />
+          </View>
+        )}
         {tabW > 0 ? (
           <Animated.View
             pointerEvents="none"
@@ -171,18 +178,23 @@ export default function TabBar({ tabs, active, onChange, scrollX, pageWidth }) {
             </View>
           );
         })}
-      </Capsule>
+      </View>
     </View>
   );
 }
 
 const styles = StyleSheet.create({
   wrap: { position: 'absolute', left: SIDE, right: SIDE },
-  capsule: { flexDirection: 'row', height: HEIGHT, borderRadius: HEIGHT / 2, padding: PAD, overflow: 'hidden' },
-  capsulePlain: {
-    backgroundColor: 'rgba(28, 28, 38, 0.94)',
+  capsule: { flexDirection: 'row', height: HEIGHT, padding: PAD },
+  glass: { ...StyleSheet.absoluteFillObject, borderRadius: HEIGHT / 2 },
+  // The blur needs overflow hidden for its round ends; a thin light edge and a little tint, like glass.
+  frost: {
+    ...StyleSheet.absoluteFillObject,
+    borderRadius: HEIGHT / 2,
+    overflow: 'hidden',
+    backgroundColor: 'rgba(40, 40, 52, 0.35)',
     borderWidth: StyleSheet.hairlineWidth,
-    borderColor: 'rgba(255, 255, 255, 0.12)',
+    borderColor: 'rgba(255, 255, 255, 0.18)',
   },
   bubble: { position: 'absolute', top: PAD, left: 0, bottom: PAD, borderRadius: (HEIGHT - PAD * 2) / 2, backgroundColor: 'rgba(255, 255, 255, 0.13)' },
   tab: { flex: 1, alignItems: 'center', justifyContent: 'center', gap: 2 },
