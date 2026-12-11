@@ -8,7 +8,7 @@ import { Card, ProgressBar, PromptModal } from '../components';
 import { useBarScroll } from '../nav';
 import { colors, pixel, pixelBold, numBold, TAB_BAR_SPACE } from '../theme';
 import { dayKey, useStore } from '../store';
-import { achievements, alterMood } from '../insights';
+import { alterMood } from '../insights';
 import { progression } from '../progression';
 import { useNow } from '../now';
 
@@ -23,9 +23,6 @@ export default function AlterScreen() {
   const prog = progression(state, today);
   const lv = prog;
   const mood = alterMood(state, today, prog.todayPerfect, prog.missedYesterday);
-  const badges = achievements(state, today, prog);
-  const unlocked = badges.filter((b) => b.done).length;
-  const [showAll, setShowAll] = useState(false);
   const [pathOpen, setPathOpen] = useState(false);
   const stageIndex = stageIndexFor(lv.level);
   const stage = STAGES[stageIndex];
@@ -107,33 +104,6 @@ export default function AlterScreen() {
           })}
         </View>
 
-        <Card>
-          <View style={styles.rowBetween}>
-            <Text style={styles.cardTitle}>Achievements</Text>
-            <Text style={[styles.nextName, { color: '#FFC845' }]}>
-              {unlocked}/{badges.length}
-            </Text>
-          </View>
-          <View style={styles.badges}>
-            {(showAll ? badges : [...badges.filter((b) => b.done), ...badges.filter((b) => !b.done)].slice(0, 8)).map((b) => (
-              <View
-                key={b.key}
-                style={[styles.badge, b.done && styles.badgeOn]}
-                accessible
-                accessibilityLabel={`${b.title}: ${b.done ? 'unlocked' : 'locked'}`}
-              >
-                <Text style={[styles.badgeEmoji, !b.done && { opacity: 0.25 }]}>{b.emoji}</Text>
-                <Text style={[styles.badgeText, b.done && { color: colors.text }]} numberOfLines={2}>
-                  {b.title}
-                </Text>
-              </View>
-            ))}
-          </View>
-          <Pressable onPress={() => setShowAll((v) => !v)} accessibilityRole="button" style={styles.more}>
-            <Text style={styles.moreText}>{showAll ? 'Show less' : `Show all ${badges.length}`}</Text>
-          </Pressable>
-        </Card>
-
         <Modal visible={pathOpen} transparent animationType="fade" onRequestClose={() => setPathOpen(false)}>
           <View style={styles.backdrop}>
             {/* Tapping the dimmed area around the card closes it. */}
@@ -182,14 +152,6 @@ const styles = StyleSheet.create({
   bubble: { backgroundColor: colors.card, borderRadius: 16, padding: 12, borderWidth: 1, borderColor: colors.border, alignSelf: 'stretch', marginTop: 6 },
   bubbleMood: { color: colors.text, fontSize: 14, fontWeight: '700', lineHeight: 20 },
   bubbleLine: { color: colors.muted, fontSize: 14, lineHeight: 20, marginTop: 4 },
-  badges: { flexDirection: 'row', flexWrap: 'wrap', gap: 8, marginTop: 12 },
-  badge: { width: '23%', flexGrow: 1, alignItems: 'center', backgroundColor: colors.cardAlt, borderRadius: 12, paddingVertical: 10, paddingHorizontal: 2, borderWidth: 1, borderColor: colors.border },
-  // Unlocked badges get a gold outline.
-  badgeOn: { backgroundColor: '#2A2410', borderColor: '#6B5520' },
-  badgeEmoji: { fontSize: 24 },
-  badgeText: { color: colors.muted, fontSize: 11, textAlign: 'center', marginTop: 4, lineHeight: 14 },
-  more: { minHeight: 44, justifyContent: 'center', alignItems: 'center', marginTop: 4 },
-  moreText: { color: colors.accentText, fontSize: 14, fontWeight: '600' },
   hero: { alignItems: 'center', marginBottom: 18 },
   nameRow: { flexDirection: 'row', alignItems: 'center', gap: 8 },
   name: { color: colors.text, fontSize: 30, fontWeight: '800', letterSpacing: 0, ...pixelBold },
