@@ -1,0 +1,236 @@
+/**
+ * The exercise library: each exercise's muscle (for the weekly sets), rep range, weight step in kg
+ * (0: add reps, not weight), rest in seconds, equipment, and `secs` for holds timed in seconds.
+ * Exercises you create yourself are saved in state.training.custom (see training.js).
+ */
+
+export const EQUIPMENT = {
+  barbell: 'Barbell',
+  dumbbell: 'Dumbbells',
+  machine: 'Machine',
+  cable: 'Cable',
+  bodyweight: 'Bodyweight',
+  kettlebell: 'Kettlebell',
+};
+
+// muscle, low reps, high reps, step (kg), rest (s), equipment, extra
+const X = (muscle, low, high, step, rest, equip, extra) => ({ muscle, reps: [low, high], step, rest, equip, ...extra });
+
+export const EXERCISES = {
+  // Chest
+  'Bench press': X('chest', 6, 10, 2.5, 180, 'barbell'),
+  'Incline bench press': X('chest', 6, 10, 2.5, 180, 'barbell'),
+  'Dumbbell bench press': X('chest', 8, 12, 2, 150, 'dumbbell'),
+  'Incline dumbbell press': X('chest', 8, 12, 2, 150, 'dumbbell'),
+  'Machine chest press': X('chest', 8, 12, 5, 120, 'machine'),
+  'Smith machine incline press': X('chest', 8, 12, 2.5, 150, 'machine'),
+  'Chest fly': X('chest', 10, 15, 2.5, 90, 'cable'),
+  'Pec deck': X('chest', 10, 15, 5, 90, 'machine'),
+  'Dumbbell fly': X('chest', 10, 15, 2, 90, 'dumbbell'),
+  Dips: X('chest', 6, 12, 2.5, 120, 'bodyweight'),
+  'Push-up': X('chest', 8, 20, 0, 90, 'bodyweight'),
+
+  // Back
+  'Barbell row': X('back', 6, 10, 2.5, 150, 'barbell'),
+  'Dumbbell row': X('back', 8, 12, 2, 120, 'dumbbell'),
+  'T-bar row': X('back', 8, 12, 2.5, 150, 'machine'),
+  'Chest-supported row': X('back', 8, 12, 2, 120, 'machine'),
+  'Machine row': X('back', 8, 12, 5, 120, 'machine'),
+  'Seated cable row': X('back', 8, 12, 2.5, 120, 'cable'),
+  'Lat pulldown': X('back', 8, 12, 2.5, 120, 'cable'),
+  'Close-grip lat pulldown': X('back', 8, 12, 2.5, 120, 'cable'),
+  'Straight-arm pulldown': X('back', 10, 15, 2.5, 90, 'cable'),
+  'Pull-up': X('back', 5, 10, 2.5, 150, 'bodyweight'),
+  'Chin-up': X('back', 5, 10, 2.5, 150, 'bodyweight'),
+  'Inverted row': X('back', 8, 15, 0, 90, 'bodyweight'),
+  Shrug: X('back', 10, 15, 2.5, 90, 'dumbbell'),
+
+  // Shoulders
+  'Overhead press': X('shoulders', 6, 10, 2.5, 150, 'barbell'),
+  'Dumbbell shoulder press': X('shoulders', 8, 12, 2, 120, 'dumbbell'),
+  'Machine shoulder press': X('shoulders', 8, 12, 5, 120, 'machine'),
+  'Arnold press': X('shoulders', 8, 12, 2, 120, 'dumbbell'),
+  'Lateral raise': X('shoulders', 12, 20, 1, 60, 'dumbbell'),
+  'Cable lateral raise': X('shoulders', 12, 20, 1.25, 60, 'cable'),
+  'Rear delt fly': X('shoulders', 12, 20, 1, 60, 'dumbbell'),
+  'Reverse pec deck': X('shoulders', 12, 20, 2.5, 60, 'machine'),
+  'Face pull': X('shoulders', 12, 20, 2.5, 60, 'cable'),
+  'Upright row': X('shoulders', 10, 15, 2.5, 90, 'cable'),
+  'Pike push-up': X('shoulders', 6, 15, 0, 90, 'bodyweight'),
+
+  // Arms
+  'Biceps curl': X('arms', 10, 15, 1, 75, 'dumbbell'),
+  'Barbell curl': X('arms', 8, 12, 2.5, 90, 'barbell'),
+  'EZ-bar curl': X('arms', 8, 12, 2.5, 90, 'barbell'),
+  'Hammer curl': X('arms', 10, 15, 2, 75, 'dumbbell'),
+  'Incline dumbbell curl': X('arms', 10, 15, 1, 75, 'dumbbell'),
+  'Preacher curl': X('arms', 10, 15, 2.5, 75, 'machine'),
+  'Cable curl': X('arms', 10, 15, 2.5, 75, 'cable'),
+  'Triceps pushdown': X('arms', 10, 15, 2.5, 75, 'cable'),
+  'Overhead triceps extension': X('arms', 10, 15, 2.5, 75, 'cable'),
+  'Skull crusher': X('arms', 8, 12, 2.5, 90, 'barbell'),
+  'Close-grip bench press': X('arms', 6, 10, 2.5, 150, 'barbell'),
+  'Bench dip': X('arms', 8, 20, 0, 75, 'bodyweight'),
+  'Diamond push-up': X('arms', 6, 20, 0, 75, 'bodyweight'),
+
+  // Quads
+  Squat: X('quads', 5, 8, 2.5, 180, 'barbell'),
+  'Front squat': X('quads', 6, 10, 2.5, 180, 'barbell'),
+  'Hack squat': X('quads', 8, 12, 5, 150, 'machine'),
+  'Smith machine squat': X('quads', 8, 12, 2.5, 150, 'machine'),
+  'Leg press': X('quads', 10, 15, 5, 150, 'machine'),
+  'Goblet squat': X('quads', 8, 15, 2, 120, 'dumbbell'),
+  'Bulgarian split squat': X('quads', 8, 12, 2, 120, 'dumbbell'),
+  'Walking lunge': X('quads', 8, 12, 2, 120, 'dumbbell'),
+  'Step-up': X('quads', 8, 12, 2, 90, 'dumbbell'),
+  'Leg extension': X('quads', 10, 15, 2.5, 90, 'machine'),
+  'Bodyweight squat': X('quads', 15, 30, 0, 75, 'bodyweight'),
+  Lunge: X('quads', 10, 20, 0, 75, 'bodyweight'),
+
+  // Hamstrings & glutes
+  Deadlift: X('hams', 3, 6, 5, 210, 'barbell'),
+  'Romanian deadlift': X('hams', 6, 10, 2.5, 180, 'barbell'),
+  'Dumbbell Romanian deadlift': X('hams', 8, 12, 2, 120, 'dumbbell'),
+  'Single-leg Romanian deadlift': X('hams', 8, 12, 2, 90, 'dumbbell'),
+  'Good morning': X('hams', 8, 12, 2.5, 120, 'barbell'),
+  'Hip thrust': X('hams', 8, 12, 5, 120, 'barbell'),
+  'Glute bridge': X('hams', 12, 25, 0, 75, 'bodyweight'),
+  'Leg curl': X('hams', 10, 15, 2.5, 90, 'machine'),
+  'Seated leg curl': X('hams', 10, 15, 2.5, 90, 'machine'),
+  'Nordic curl': X('hams', 3, 8, 0, 120, 'bodyweight'),
+  'Back extension': X('hams', 10, 15, 2.5, 90, 'bodyweight'),
+  'Cable kickback': X('hams', 12, 20, 1.25, 60, 'cable'),
+  'Hip abduction': X('hams', 12, 20, 5, 60, 'machine'),
+  'Kettlebell swing': X('hams', 12, 20, 4, 90, 'kettlebell'),
+
+  // Calves
+  'Calf raise': X('calves', 10, 15, 5, 60, 'machine'),
+  'Seated calf raise': X('calves', 12, 20, 5, 60, 'machine'),
+  'Single-leg calf raise': X('calves', 10, 20, 0, 60, 'bodyweight'),
+
+  // Core
+  'Cable crunch': X('core', 10, 15, 2.5, 60, 'cable'),
+  'Hanging leg raise': X('core', 10, 15, 0, 60, 'bodyweight'),
+  'Ab wheel rollout': X('core', 8, 15, 0, 60, 'bodyweight'),
+  Crunch: X('core', 15, 25, 0, 45, 'bodyweight'),
+  'Dead bug': X('core', 10, 16, 0, 45, 'bodyweight'),
+  'Pallof press': X('core', 10, 15, 2.5, 60, 'cable'),
+  Plank: X('core', 30, 60, 0, 60, 'bodyweight', { secs: true }),
+  'Side plank': X('core', 20, 45, 0, 45, 'bodyweight', { secs: true }),
+};
+
+/** Muscle groups for the weekly sets, in the order the app shows them. */
+export const MUSCLES = {
+  chest: { label: 'Chest', target: 10 },
+  back: { label: 'Back', target: 10 },
+  shoulders: { label: 'Shoulders', target: 10 },
+  arms: { label: 'Arms', target: 10 },
+  quads: { label: 'Quads', target: 10 },
+  hams: { label: 'Hamstrings & glutes', target: 10 },
+  calves: { label: 'Calves', target: 6 },
+  core: { label: 'Core', target: 6 },
+};
+
+/** Barbell lifts: their warm-ups never go under the empty bar. */
+export const BARBELL = new Set(Object.keys(EXERCISES).filter((n) => EXERCISES[n].equip === 'barbell'));
+
+/** Lower case, no accents or punctuation: for matching names. */
+export const exKey = (s) =>
+  String(s || '')
+    .toLowerCase()
+    .normalize('NFD')
+    .replace(/[̀-ͯ]/g, '')
+    .replace(/[^a-z0-9]+/g, ' ')
+    .trim();
+
+// Names people (and AIs) use for the same exercises.
+const ALIASES = [
+  [/^(flat )?(barbell )?bench( press)?$/, 'Bench press'],
+  [/^incline (barbell )?bench( press)?$/, 'Incline bench press'],
+  [/^(flat )?(db|dumbbell) (bench )?press$/, 'Dumbbell bench press'],
+  [/^incline (db|dumbbell)( bench)? press$/, 'Incline dumbbell press'],
+  [/^(cable )?(chest )?(fly|flye|flies|crossover|cable crossover)$/, 'Chest fly'],
+  [/^(pec deck|machine fly|pec fly)$/, 'Pec deck'],
+  [/^(parallel bar )?dips?$|^chest dips?$/, 'Dips'],
+  [/^push ?ups?$|^press ?ups?$/, 'Push-up'],
+  [/^(bent over |barbell |pendlay )row$/, 'Barbell row'],
+  [/^(one arm |single arm )?(db|dumbbell) rows?$/, 'Dumbbell row'],
+  [/^(lat )?pull ?downs?$/, 'Lat pulldown'],
+  [/^(seated )?(cable )?rows?$/, 'Seated cable row'],
+  [/^pull ?ups?$/, 'Pull-up'],
+  [/^chin ?ups?$/, 'Chin-up'],
+  [/^(ohp|military press|(standing )?(barbell )?overhead press|shoulder press)$/, 'Overhead press'],
+  [/^(seated )?(db|dumbbell) (shoulder |overhead )press$/, 'Dumbbell shoulder press'],
+  [/^(db |dumbbell |side |lateral )?(lateral|side) raises?$/, 'Lateral raise'],
+  [/^(rear delt|reverse) (fly|flye|raise)s?$/, 'Rear delt fly'],
+  [/^face ?pulls?$/, 'Face pull'],
+  [/^(db |dumbbell )?(biceps? )?curls?$/, 'Biceps curl'],
+  [/^(barbell )curls?$/, 'Barbell curl'],
+  [/^hammer curls?$/, 'Hammer curl'],
+  [/^(triceps? )?(rope |cable )?push ?downs?$/, 'Triceps pushdown'],
+  [/^(overhead |french )(triceps )?extensions?$/, 'Overhead triceps extension'],
+  [/^(skull ?crushers?|lying triceps extensions?)$/, 'Skull crusher'],
+  [/^(barbell |bb )?(back |high bar |low bar )?squats?$/, 'Squat'],
+  [/^leg press(es)?$/, 'Leg press'],
+  [/^(split squats?|bulgarians?|rear foot elevated split squats?)$/, 'Bulgarian split squat'],
+  [/^(walking )?lunges?$/, 'Walking lunge'],
+  [/^leg extensions?$/, 'Leg extension'],
+  [/^(conventional |sumo )?deadlifts?$/, 'Deadlift'],
+  [/^(rdl|romanian deadlifts?|stiff leg(ged)? deadlifts?)$/, 'Romanian deadlift'],
+  [/^(db |dumbbell )(rdl|romanian deadlifts?)$/, 'Dumbbell Romanian deadlift'],
+  [/^(barbell )?hip thrusts?$/, 'Hip thrust'],
+  [/^(glute )?bridges?$/, 'Glute bridge'],
+  [/^(lying |prone )?(leg|hamstring) curls?$/, 'Leg curl'],
+  [/^seated (leg|hamstring) curls?$/, 'Seated leg curl'],
+  [/^(standing )?calf raises?$|^calves$/, 'Calf raise'],
+  [/^(rope )?cable crunch(es)?$/, 'Cable crunch'],
+  [/^(hanging )?(leg|knee) raises?$/, 'Hanging leg raise'],
+  [/^(ab )?(wheel )?rollouts?$/, 'Ab wheel rollout'],
+  [/^planks?$/, 'Plank'],
+];
+
+const BY_KEY = new Map(Object.keys(EXERCISES).map((n) => [exKey(n), n]));
+
+/** The library's name for an exercise someone typed (or an AI wrote), or null. */
+export function libraryName(raw) {
+  const k = exKey(raw);
+  if (!k) return null;
+  if (BY_KEY.has(k)) return BY_KEY.get(k);
+  const alias = ALIASES.find(([re]) => re.test(k));
+  if (alias) return alias[1];
+  // Plural or singular of a library name.
+  const alt = k.endsWith('es') ? k.slice(0, -2) : k.endsWith('s') ? k.slice(0, -1) : `${k}s`;
+  return BY_KEY.get(alt) || BY_KEY.get(k.replace(/s$/, '')) || null;
+}
+
+/** A muscle group from a word like "glutes", "triceps" or "abs", or null. */
+export function muscleOf(raw) {
+  const k = exKey(raw);
+  if (!k) return null;
+  if (MUSCLES[k]) return k;
+  if (/chest|pec/.test(k)) return 'chest';
+  if (/back|lat|trap|rhomb/.test(k)) return 'back';
+  if (/shoulder|delt/.test(k)) return 'shoulders';
+  if (/arm|bicep|tricep|forearm/.test(k)) return 'arms';
+  if (/quad|thigh/.test(k)) return 'quads';
+  if (/ham|glute|butt|posterior/.test(k)) return 'hams';
+  if (/calf|calves/.test(k)) return 'calves';
+  if (/core|abs|ab|oblique|stomach/.test(k)) return 'core';
+  return null;
+}
+
+/** A guess at the muscle of an exercise from its name (for ones you create). */
+export function guessMuscle(name) {
+  const k = exKey(name);
+  const rules = [
+    [/bench|chest|pec|fly|push ?up|dip/, 'chest'],
+    [/curl(?!.*leg)|tricep|skull|pushdown|kickback(?!.*glute)/, 'arms'],
+    [/row|pull|chin|lat |shrug/, 'back'],
+    [/shoulder|lateral|delt|overhead|military|raise(?!.*(calf|leg|knee))/, 'shoulders'],
+    [/squat|lunge|leg press|leg extension|step/, 'quads'],
+    [/deadlift|rdl|hip|glute|hamstring|leg curl|nordic|good morning|swing/, 'hams'],
+    [/calf|calves/, 'calves'],
+    [/crunch|plank|ab |abs|core|sit ?up|leg raise|knee raise|twist|rollout/, 'core'],
+  ];
+  return (rules.find(([re]) => re.test(` ${k} `)) || [null, 'other'])[1];
+}

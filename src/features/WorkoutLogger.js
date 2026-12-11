@@ -1,0 +1,413 @@
+import React, { useEffect, useState } from 'react';
+import { Alert, Pressable, StyleSheet, Text, TextInput, View } from 'react-native';
+import * as Haptics from 'expo-haptics';
+import { Ionicons } from '@expo/vector-icons';
+import { KEYBOARD_DONE, showActions } from './components';
+import { MUSCLES } from './exercises';
+import { shortDate } from './plan';
+import { STALL_TIPS, bestE1rm, exerciseInfo, isStalled, lastTime, setScore, suggestion, warmupSets } from './training';
+import { colors, MIN_TAP, num, numBold, textOn } from './theme';
+
+/**
+ * Logging a workout, one exercise per card, like a gym notebook:
+ *   SET · PREVIOUS · KG · REPS · RIR · ✓
+ * Each row is a set to do. The weight and reps are filled in for you in grey (from last time and
+ * progressive overload): tick ✓ to log them as they are, or type what you really did first.
+ * Tap PREVIOUS to copy last time's set, the set number for warm-up / drop / failure or to delete,
+ * RIR for the reps you had left. Ticking a set starts the rest timer under it.
+ */
+
+const clock = (sec) => `${Math.floor(sec / 60)}:${String(Math.abs(sec) % 60).padStart(2, '0')}`;
+const kgText = (kg) => (kg == null ? '' : `${Math.round(kg * 100) / 100}`);
+const parse = (t, max) => {
+  if (t == null) return null;
+  const s = String(t).replace(',', '.').trim();
+  if (!s) return null;
+  const n = Number(s);
+  return Number.isFinite(n) && n >= 0 && n <= max ? n : undefined;
+};
+const RIR_STEPS = [null, 0, 1, 2, 3, 4];
+const TYPE_LABEL = { warmup: 'W', drop: 'D', failure: 'F' };
+const TYPE_COLOR = { warmup: colors.fire, drop: colors.blue, failure: colors.danger };
+const TYPE_NAME = { warmup: 'warm-up', drop: 'drop set', failure: 'to failure' };
+
+/** Counts up from your last set, so you rest long enough (and not too long). */
+export function RestTimer({ since, target, onChange, onDismiss }) {
+  const [now, setNow] = useState(() => Date.now());
+  useEffect(() => {
+    let buzzed = Date.now() - since >= target * 1000;
+    const t = setInterval(() => {
+      const n = Date.now();
+      setNow(n);
+      if (!buzzed && n - since >= target * 1000) {
+        buzzed = true;
+        Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success).catch(() => {});
+      }
+    }, 1000);
+    return () => clearInterval(t);
+  }, [since, target]);
+  const sec = Math.max(0, Math.floor((now - since) / 1000));
+  const left = target - sec;
+  const ready = left <= 0;
+  return (
+    <View style={[styles.rest, ready && { borderColor: colors.accent2 }]}>
+      <View style={{ flex: 1 }}>
+        <Text style={[styles.restText, ready && { color: colors.accent2 }]} accessibilityLiveRegion="polite">
+          {ready ? `Rested ${clock(sec)} · next set!` : `Rest ${clock(left)}`}
+        </Text>
+        <View style={styles.restBar}>
+          <View style={[styles.restFill, { width: `${Math.min(100, (sec / Math.max(1, target)) * 100)}%` }, ready && { backgroundColor: colors.accent2 }]} />
+        </View>
+      </View>
+      <Pressable onPress={() => onChange(Math.max(15, target - 15))} accessibilityRole="button" accessibilityLabel="15 seconds less rest" style={styles.restBtn} hitSlop={4}>
+        <Text style={styles.restBtnText}>−15</Text>
+      </Pressable>
+      <Pressable onPress={() => onChange(target + 15)} accessibilityRole="button" accessibilityLabel="15 seconds more rest" style={styles.restBtn} hitSlop={4}>
+        <Text style={styles.restBtnText}>+15</Text>
+      </Pressable>
+      <Pressable onPress={onDismiss} accessibilityRole="button" accessibilityLabel="Hide the rest timer" style={styles.restBtn} hitSlop={4}>
+        <Ionicons name="close" size={18} color={colors.muted} />
+      </Pressable>
+    </View>
+  );
+}
+
+function SetRow({ set, label, type, prev, target, info, finished, name, onCommit, onDone, onMenu }) {
+  const [kgDraft, setKgDraft] = useState(null);
+  const [repsDraft, setRepsDraft] = useState(null);
+  const done = set.done !== false;
+  const kgShown = kgDraft ?? kgText(set.kg);
+  const repsShown = repsDraft ?? (set.reps != null ? String(set.reps) : '');
+  const what = info.secs ? 'seconds' : 'reps';
+
+  const commitKg = () => {
+    if (kgDraft == null) return;
+    const kg = parse(kgDraft, 999);
+    if (kg !== undefined && kg !== set.kg) onCommit({ kg: kg == null ? null : Math.round(kg * 100) / 100 });
+    setKgDraft(null);
+  };
+  const commitReps = () => {
+    if (repsDraft == null) return;
+    const reps = parse(repsDraft, 999);
+    if (reps !== undefined && reps !== set.reps) onCommit({ reps: reps == null ? null : Math.round(reps) });
+    setRepsDraft(null);
+  };
+
+  const tick = () => {
+    if (done) {
+      onCommit({ done: false });
+      return;
+    }
+    let kg = parse(kgShown, 999);
+    let reps = parse(repsShown, 999);
+    if (kg === undefined || reps === undefined) {
+      Alert.alert('Check the numbers', `The weight or the ${what} doesn't look right.`);
+      return;
+    }
+    if (kg == null) kg = target.kg ?? (info.equip === 'bodyweight' || info.secs ? 0 : null);
+    if (reps == null) reps = target.reps;
+    if (kg == null) {
+      Alert.alert('What weight?', `Type the weight you used for ${name} (0 for bodyweight), then tick the set.`);
+      return;
+    }
+    if (!(reps > 0)) {
+      Alert.alert(`How many ${what}?`, `Type the ${what} you did, then tick the set.`);
+      return;
+    }
+    setKgDraft(null);
+    setRepsDraft(null);
+    onDone({ kg: Math.round(kg * 100) / 100, reps: Math.round(reps) });
+  };
+
+  const rirIndex = RIR_STEPS.indexOf(set.rir ?? null);
+  const nextRir = RIR_STEPS[(rirIndex + 1) % RIR_STEPS.length];
+  const a11yName = type ? `${TYPE_NAME[type]} set` : `Set ${label}`;
+
+  return (
+    <View style={[styles.row, done && styles.rowDone]}>
+      <Pressable
+        onPress={finished ? undefined : onMenu}
+        disabled={finished}
+        accessibilityRole={finished ? 'text' : 'button'}
+        accessibilityLabel={a11yName}
+        accessibilityHint={finished ? undefined : 'Mark it as a warm-up, drop set or to failure, or delete it'}
+        style={[styles.cSet, styles.cell]}
+        hitSlop={4}
+      >
+        <Text style={[styles.setLabel, type && { color: TYPE_COLOR[type] }]}>{type ? TYPE_LABEL[type] : label}</Text>
+      </Pressable>
+      <Pressable
+        onPress={!finished && prev && !done ? () => onCommit({ kg: prev.kg, reps: prev.reps }) : undefined}
+        disabled={finished || !prev || done}
+        accessibilityRole={prev && !finished && !done ? 'button' : 'text'}
+        accessibilityLabel={prev ? `Previous: ${prev.text}` : 'No previous set'}
+        accessibilityHint={prev && !finished && !done ? 'Copies it into this set' : undefined}
+        style={[styles.cPrev, styles.cell]}
+      >
+        <Text style={styles.prev} numberOfLines={1}>
+          {prev ? prev.text : '—'}
+        </Text>
+      </Pressable>
+      {finished ? (
+        <>
+          <Text style={[styles.cKg, styles.cellText]}>{set.kg ? kgText(set.kg) : 'BW'}</Text>
+          <Text style={[styles.cReps, styles.cellText]}>{set.reps}</Text>
+          <Text style={[styles.cRir, styles.cellText, { color: colors.muted }]}>{set.rir == null ? '' : set.rir >= 4 ? '4+' : set.rir}</Text>
+        </>
+      ) : (
+        <>
+          <TextInput
+            value={kgShown}
+            onChangeText={setKgDraft}
+            onEndEditing={commitKg}
+            placeholder={target.kg != null ? kgText(target.kg) : '–'}
+            placeholderTextColor={colors.muted}
+            keyboardType="decimal-pad"
+            inputAccessoryViewID={KEYBOARD_DONE}
+            selectTextOnFocus
+            maxLength={6}
+            style={[styles.cKg, styles.input, done && styles.inputDone]}
+            accessibilityLabel={`${a11yName}, kilograms${target.kg != null && !kgShown ? `, suggested ${kgText(target.kg)}` : ''}`}
+          />
+          <TextInput
+            value={repsShown}
+            onChangeText={setRepsDraft}
+            onEndEditing={commitReps}
+            placeholder={target.reps != null ? String(target.reps) : '–'}
+            placeholderTextColor={colors.muted}
+            keyboardType="number-pad"
+            inputAccessoryViewID={KEYBOARD_DONE}
+            selectTextOnFocus
+            maxLength={3}
+            style={[styles.cReps, styles.input, done && styles.inputDone]}
+            accessibilityLabel={`${a11yName}, ${what}${target.reps != null && !repsShown ? `, suggested ${target.reps}` : ''}`}
+          />
+          <Pressable
+            onPress={() => onCommit({ rir: nextRir })}
+            accessibilityRole="button"
+            accessibilityLabel={`Reps left in the tank: ${set.rir == null ? 'not set' : set.rir}`}
+            accessibilityHint="Changes it"
+            style={[styles.cRir, styles.rirBtn]}
+          >
+            <Text style={[styles.rirText, set.rir != null && { color: colors.text }]}>{set.rir == null ? '–' : set.rir >= 4 ? '4+' : set.rir}</Text>
+          </Pressable>
+        </>
+      )}
+      {finished ? (
+        <View style={[styles.cCheck, styles.cell]}>
+          <Ionicons name="checkmark" size={18} color={colors.accent2} />
+        </View>
+      ) : (
+        <Pressable
+          onPress={tick}
+          accessibilityRole="checkbox"
+          aria-checked={done}
+          accessibilityLabel={`${a11yName} done`}
+          style={({ pressed }) => [styles.cCheck, styles.check, done && styles.checkOn, { opacity: pressed ? 0.6 : 1 }]}
+          hitSlop={4}
+        >
+          <Ionicons name="checkmark" size={20} color={done ? textOn(colors.accent2) : colors.muted} />
+        </Pressable>
+      )}
+    </View>
+  );
+}
+
+/** One exercise of today's workout: its tips and its set rows. */
+export function ExerciseCard({ ex, index, count, day, training, finished, rest, onRestChange, onRestDismiss, actions, onSwap, onNote, onSetDone }) {
+  const info = exerciseInfo(ex.name, training, ex);
+  const last = lastTime(training, ex.name, day);
+  const tip = suggestion(ex.name, last, info);
+  const stalled = !finished && isStalled(training, ex.name, day);
+  const best = bestE1rm(training, ex.name, day);
+  const [low] = info.reps;
+  const works = ex.sets.filter((s) => s.type !== 'warmup');
+  const doneWork = works.filter((s) => s.done !== false).length;
+  const hasWarmups = ex.sets.some((s) => s.type === 'warmup');
+  const workKg = works.find((s) => s.kg > 0)?.kg ?? tip.kg;
+  const warmups = !finished && !hasWarmups && doneWork === 0 ? warmupSets(ex.name, workKg, info) : [];
+  const unit = info.secs ? 's' : '';
+
+  const suggestedWarmups = warmupSets(ex.name, workKg, info);
+  const rows = ex.sets.map((set, j) => {
+    const before = ex.sets.slice(0, j);
+    if (set.type === 'warmup') {
+      const sug = suggestedWarmups[before.filter((x) => x.type === 'warmup').length];
+      return { set, j, label: 'W', type: 'warmup', prev: null, target: { kg: sug?.kg ?? null, reps: sug?.reps ?? 10 } };
+    }
+    const k = before.filter((x) => x.type !== 'warmup').length + 1;
+    const p = last?.sets[k - 1];
+    const prevText = p ? `${p.kg > 0 ? `${kgText(p.kg)} × ` : ''}${p.reps}${unit}` : null;
+    // The set before this one today: its weight carries on (what you really used beats the suggestion).
+    const prior = before.filter((x) => x.type !== 'warmup' && x.kg != null).pop();
+    const reps = tip.up ? low : p?.reps ?? prior?.reps ?? tip.reps ?? low;
+    return { set, j, label: String(k), type: set.type || null, prev: p ? { kg: p.kg, reps: p.reps, text: prevText } : null, target: { kg: prior?.kg ?? tip.kg, reps } };
+  });
+
+  const done = (j, values) => {
+    const pr = best > 0 && setScore(values) > best && ex.sets[j].type !== 'warmup';
+    Haptics.notificationAsync(pr ? Haptics.NotificationFeedbackType.Success : Haptics.NotificationFeedbackType.Warning).catch(() => {});
+    actions.updateSet(day, index, j, { ...values, done: true });
+    onSetDone(ex.sets[j].type === 'warmup' ? 60 : info.rest, pr);
+  };
+
+  const setMenu = (j) => {
+    const s = ex.sets[j];
+    const types = [
+      ['warmup', 'Warm-up set'],
+      [null, 'Working set'],
+      ['drop', 'Drop set'],
+      ['failure', 'To failure'],
+    ].filter(([t]) => (s.type || null) !== t);
+    showActions(`${ex.name}, ${s.type ? TYPE_NAME[s.type] : `set ${rows.find((r) => r.j === j)?.label}`}`, [
+      ...types.map(([t, label]) => ({ label, onPress: () => actions.updateSet(day, index, j, { type: t || undefined }) })),
+      { label: 'Delete set', destructive: true, onPress: () => actions.removeSet(day, index, j) },
+    ]);
+  };
+
+  const menu = () =>
+    showActions(ex.name, [
+      { label: 'Swap for another exercise', onPress: onSwap },
+      warmups.length ? { label: 'Add warm-up sets', onPress: () => actions.addWarmups(day, index, warmups) } : null,
+      {
+        label: ex.note ? 'Change the note' : 'Add a note',
+        onPress: onNote,
+      },
+      index > 0 ? { label: 'Move up', onPress: () => actions.moveExercise(day, index, -1) } : null,
+      index < count - 1 ? { label: 'Move down', onPress: () => actions.moveExercise(day, index, 1) } : null,
+      { label: 'Remove exercise', destructive: true, onPress: () => actions.removeExercise(day, index) },
+    ].filter(Boolean));
+
+  return (
+    <View style={styles.card}>
+      <View style={styles.head}>
+        <View style={{ flex: 1 }}>
+          <Text style={styles.name}>
+            {works.length && doneWork >= works.length ? '✅ ' : ''}
+            {ex.name}
+          </Text>
+          <Text style={styles.meta}>
+            {MUSCLES[info.muscle]?.label ?? 'Other'} · {info.reps[0]}–{info.reps[1]} {info.secs ? 'seconds' : 'reps'} · rest {clock(info.rest)}
+          </Text>
+        </View>
+        {!finished ? (
+          <Pressable onPress={menu} accessibilityRole="button" accessibilityLabel={`More options for ${ex.name}`} hitSlop={6} style={styles.more}>
+            <Ionicons name="ellipsis-horizontal" size={22} color={colors.muted} />
+          </Pressable>
+        ) : null}
+      </View>
+
+      {!finished ? <Text style={[styles.tip, tip.up && { color: colors.accent2 }]}>{tip.up ? '⬆️ ' : '🎯 '}{tip.text}</Text> : null}
+      {!finished && last ? <Text style={styles.lastLine}>Last time {shortDate(last.day)}</Text> : null}
+      {ex.note ? <Text style={styles.note}>📝 {ex.note}</Text> : null}
+      {stalled ? (
+        <View style={styles.stall}>
+          <Text style={styles.stallTitle}>⚠️ No progress here in 3 sessions</Text>
+          {STALL_TIPS.map((t) => (
+            <Text key={t} style={styles.stallText}>
+              • {t}
+            </Text>
+          ))}
+        </View>
+      ) : null}
+      {warmups.length ? (
+        <Pressable
+          onPress={() => actions.addWarmups(day, index, warmups)}
+          accessibilityRole="button"
+          accessibilityLabel={`Add warm-up sets: ${warmups.map((x) => `${x.kg} kilos for ${x.reps}`).join(', ')}`}
+          style={({ pressed }) => [styles.warmup, { opacity: pressed ? 0.6 : 1 }]}
+        >
+          <Text style={styles.warmupText}>
+            🔥 Warm up: {warmups.map((x) => `${kgText(x.kg)} × ${x.reps}`).join(' · ')}
+          </Text>
+          <Text style={styles.warmupAdd}>Add</Text>
+        </Pressable>
+      ) : null}
+
+      <View style={styles.table}>
+        <View style={styles.tHead} importantForAccessibility="no-hide-descendants" accessibilityElementsHidden>
+          <Text style={[styles.cSet, styles.th]}>SET</Text>
+          <Text style={[styles.cPrev, styles.th, { textAlign: 'left', paddingLeft: 4 }]}>PREVIOUS</Text>
+          <Text style={[styles.cKg, styles.th]}>{info.equip === 'bodyweight' ? '+KG' : 'KG'}</Text>
+          <Text style={[styles.cReps, styles.th]}>{info.secs ? 'SECS' : 'REPS'}</Text>
+          <Text style={[styles.cRir, styles.th]}>RIR</Text>
+          <View style={styles.cCheck} />
+        </View>
+        {rows.map((r) => (
+          <SetRow
+            key={r.j}
+            set={r.set}
+            label={r.label}
+            type={r.type}
+            prev={r.prev}
+            target={r.target}
+            info={info}
+            name={ex.name}
+            finished={finished}
+            onCommit={(patch) => actions.updateSet(day, index, r.j, patch)}
+            onDone={(values) => done(r.j, values)}
+            onMenu={() => setMenu(r.j)}
+          />
+        ))}
+      </View>
+      {rest && !finished ? <RestTimer key={rest.since} since={rest.since} target={rest.target} onChange={onRestChange} onDismiss={onRestDismiss} /> : null}
+      {!finished ? (
+        <Pressable
+          onPress={() => actions.addSetRow(day, index)}
+          accessibilityRole="button"
+          accessibilityLabel={`Add a set to ${ex.name}`}
+          style={({ pressed }) => [styles.addSet, { opacity: pressed ? 0.6 : 1 }]}
+        >
+          <Ionicons name="add" size={18} color={colors.accentText} />
+          <Text style={styles.addSetText}>Add set</Text>
+        </Pressable>
+      ) : null}
+    </View>
+  );
+}
+
+const styles = StyleSheet.create({
+  card: { backgroundColor: colors.card, borderRadius: 18, borderWidth: 1, borderColor: colors.border, borderTopColor: colors.borderHi, padding: 12, marginBottom: 12 },
+  head: { flexDirection: 'row', alignItems: 'center', marginRight: -6 },
+  name: { color: colors.accentText, fontSize: 17, fontWeight: '700' },
+  meta: { color: colors.muted, fontSize: 12, marginTop: 2 },
+  more: { width: MIN_TAP, height: MIN_TAP, alignItems: 'center', justifyContent: 'center' },
+  tip: { color: colors.text, fontSize: 13, marginTop: 6, lineHeight: 18 },
+  lastLine: { color: colors.muted, fontSize: 12, marginTop: 2 },
+  note: { color: colors.text, fontSize: 13, marginTop: 6, lineHeight: 18, fontStyle: 'italic' },
+  stall: { backgroundColor: '#2A2010', borderRadius: 10, padding: 10, marginTop: 8 },
+  stallTitle: { color: colors.fire, fontSize: 13, fontWeight: '700' },
+  stallText: { color: colors.text, fontSize: 12, lineHeight: 18, marginTop: 2 },
+  warmup: { flexDirection: 'row', alignItems: 'center', gap: 8, backgroundColor: '#2A2010', borderRadius: 10, paddingHorizontal: 10, minHeight: 40, marginTop: 8 },
+  warmupText: { flex: 1, color: colors.fire, fontSize: 13, ...num },
+  warmupAdd: { color: colors.fire, fontSize: 14, fontWeight: '800' },
+  table: { marginTop: 10 },
+  tHead: { flexDirection: 'row', alignItems: 'center', gap: 6, paddingBottom: 4 },
+  th: { color: colors.muted, fontSize: 11, fontWeight: '700', letterSpacing: 0.4, textAlign: 'center' },
+  row: { flexDirection: 'row', alignItems: 'center', gap: 6, minHeight: 46, borderRadius: 10, marginHorizontal: -4, paddingHorizontal: 4 },
+  rowDone: { backgroundColor: 'rgba(43, 217, 166, 0.12)' },
+  cell: { alignItems: 'center', justifyContent: 'center', minHeight: 40 },
+  cellText: { color: colors.text, fontSize: 15, textAlign: 'center', ...numBold },
+  cSet: { width: 30 },
+  cPrev: { flex: 1, minWidth: 0, alignItems: 'flex-start', paddingLeft: 4 },
+  cKg: { width: 62 },
+  cReps: { width: 50 },
+  cRir: { width: 36 },
+  cCheck: { width: 40 },
+  setLabel: { color: colors.text, fontSize: 15, ...numBold },
+  prev: { color: colors.muted, fontSize: 13, ...num },
+  input: { height: 36, borderRadius: 8, backgroundColor: colors.cardAlt, color: colors.text, fontSize: 16, textAlign: 'center', paddingVertical: 0, ...numBold },
+  inputDone: { backgroundColor: 'transparent' },
+  rirBtn: { height: 36, borderRadius: 8, alignItems: 'center', justifyContent: 'center' },
+  rirText: { color: colors.muted, fontSize: 15, ...numBold },
+  check: { height: 36, borderRadius: 8, backgroundColor: colors.cardAlt, alignItems: 'center', justifyContent: 'center' },
+  checkOn: { backgroundColor: colors.accent2 },
+  addSet: { flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 4, minHeight: 40, marginTop: 8, borderRadius: 10, backgroundColor: colors.cardAlt },
+  addSetText: { color: colors.accentText, fontSize: 14, fontWeight: '700' },
+  rest: { flexDirection: 'row', alignItems: 'center', gap: 4, backgroundColor: colors.cardAlt, borderRadius: 12, borderWidth: 1, borderColor: colors.border, paddingLeft: 12, paddingVertical: 4, marginTop: 8 },
+  restText: { color: colors.text, fontSize: 15, fontWeight: '700', ...num },
+  restBar: { height: 3, borderRadius: 2, backgroundColor: colors.border, marginTop: 4, marginRight: 6, overflow: 'hidden' },
+  restFill: { height: 3, backgroundColor: colors.accentText },
+  restBtn: { minWidth: 40, height: MIN_TAP, alignItems: 'center', justifyContent: 'center' },
+  restBtnText: { color: colors.accentText, fontSize: 14, fontWeight: '700', ...num },
+});

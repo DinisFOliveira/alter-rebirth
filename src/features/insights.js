@@ -10,12 +10,12 @@ import { foodTargets } from './nutrition';
 import { coreIdsOn, hasCore, isPerfectDay } from './program';
 import { WINS, isReviewed } from './review';
 import { SLEEP_GOAL_MIN, lateNight, sleepMinutes } from './sleep';
-import { prsOn, sessionsPerWeek, weekStart } from './training';
+import { hasWork, prsOn, sessionsPerWeek, weekStart } from './training';
 import { isRestDay, isVacation } from './wellbeing';
 
 const shift = (key, n) => dayKey(addDays(parseDay(key), n));
 const plural = (n, word) => `${n} ${word}${n === 1 ? '' : 's'}`;
-const trained = (state, d) => !!state.training?.sessions?.[d]?.exercises?.some((e) => e.sets.length);
+const trained = (state, d) => hasWork(state.training?.sessions?.[d]);
 const proteinHit = (state, d) => {
   const p = state.body.food[d]?.protein;
   return p != null && p >= foodTargets(state, d).protein;

@@ -8,7 +8,7 @@ import { bulkShortfall } from './food';
 import { nextInbody } from './plan';
 import { coreHabitIds, isPerfectDay } from './program';
 import { isReviewed } from './review';
-import { sessionsPerWeek, weekStart, weekVolume } from './training';
+import { hasWork, sessionsPerWeek, weekStart, weekVolume } from './training';
 import { haircutStatus } from './life';
 import { isRestDay, isVacation, minimumDone, minimumIds } from './wellbeing';
 
@@ -27,7 +27,7 @@ export const DAYS_AHEAD = 8;
 
 export const timeOf = (settings, key) => settings.times?.[key] || REMINDERS.find((r) => r.key === key).time;
 
-const trainedOn = (state, day) => !!state.training?.sessions?.[day]?.exercises?.some((e) => e.sets.length);
+const trainedOn = (state, day) => hasWork(state.training?.sessions?.[day]);
 
 /** Weekdays (0 = Sunday) you trained on at least twice in the last 4 weeks; null if there's no pattern yet. */
 export function usualTrainingDays(state, today = dayKey()) {

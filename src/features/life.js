@@ -3,7 +3,7 @@
  * what a workout costs.
  */
 import { addDays, dayKey, daysBetween, parseDay } from './dates';
-import { weekStart } from './training';
+import { hasWork, weekStart } from './training';
 
 /** Social challenges from easiest to hardest. One a week; trying counts as much as succeeding. */
 export const SOCIAL_LADDER = [
@@ -60,7 +60,7 @@ export function costPerWorkout(state, today) {
   if (!(fee > 0)) return null;
   const month = today.slice(0, 7);
   const workouts = Object.entries(state.training?.sessions || {}).filter(
-    ([d, s]) => d.startsWith(month) && d <= today && s.exercises.some((e) => e.sets.length)
+    ([d, s]) => d.startsWith(month) && d <= today && hasWork(s)
   ).length;
   return { fee, workouts, each: workouts ? fee / workouts : null };
 }

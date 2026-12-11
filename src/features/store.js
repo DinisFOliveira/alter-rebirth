@@ -4,7 +4,8 @@ import { addDays, dayKey, parseDay } from './dates';
 import { levelInfo, progression } from './progression';
 import { DEFAULT_CORE, HABIT_PARTS, PLAN_HABITS, PRESETS_VERSION, SKINCARE, nameKey } from './habitPresets';
 import { DEFAULT_PLAN, EMPTY_BODY, cycleFor, isCustomPlan } from './plan';
-import { EMPTY_TRAINING, makeSession } from './training';
+import { EMPTY_TRAINING, activeProgram, exerciseInfo, fromLibrary, makeSession, newExercise } from './training';
+import { EXERCISES } from './exercises';
 import { SLEEP_GOAL_MIN, sleepMinutes } from './sleep';
 import { EMPTY_MONEY } from './money';
 import { EMPTY_NUTRITION, QUICK_ADD, entryTime, entryTotals, foodTargets, mealForTime } from './nutrition';
@@ -298,6 +299,13 @@ export function activeStreak(state) {
 /** @type {React.Context<any>} */
 const StoreContext = createContext(null);
 
+/** Remembers an exercise you made up (not in the library) with its muscle group. */
+function withCustom(training, name, muscle) {
+  if (!name || EXERCISES[name] || !muscle) return training;
+  if (training.custom?.[name]?.muscle === muscle) return training;
+  return { ...training, custom: { ...(training.custom || {}), [name]: { muscle } } };
+}
+
 export function StoreProvider({ children }) {
   const [state, setState] = useState(null);
 
@@ -317,6 +325,8 @@ export function StoreProvider({ children }) {
       const w = s.training.sessions[day];
       return w ? { training: { ...s.training, sessions: { ...s.training.sessions, [day]: fn(w) } } } : {};
     });
+  const updateExercise = (day, exIndex, fn) =>
+    updateSession(day, (w) => ({ ...w, exercises: w.exercises.map((e, i) => (i === exIndex ? fn(e) : e)) }));
 
   const actions = {
     toggleHabit(habitId, day = dayKey()) {
@@ -795,34 +805,107 @@ export function StoreProvider({ children }) {
     },
     // ----- Training -----
 
-    /** Start (or switch, while nothing is logged) the session for a day. */
-    startWorkout(day, templateKey) {
-      update((s) => ({ training: { ...s.training, sessions: { ...s.training.sessions, [day]: makeSession(templateKey) } } }));
+    /** Start the session for a day: a workout of the program you follow, or an empty one (no dayId). */
+    startWorkout(day, dayId) {
+      update((s) => {
+        const program = activeProgram(s.training);
+        return { training: { ...s.training, sessions: { ...s.training.sessions, [day]: makeSession(program, dayId) } } };
+      });
     },
-    addSet(day, exIndex, set) {
-      updateSession(day, (w) => ({
-        ...w,
-        exercises: w.exercises.map((e, i) => (i === exIndex ? { ...e, sets: [...e.sets, set] } : e)),
+    /** Change a set (kg, reps, rir, type, done) of a session. */
+    updateSet(day, exIndex, setIndex, patch) {
+      updateExercise(day, exIndex, (e) => ({ ...e, sets: e.sets.map((x, j) => (j === setIndex ? { ...x, ...patch } : x)) }));
+    },
+    /** A new empty row at the end of an exercise (or a warm-up row at the start). */
+    addSetRow(day, exIndex, warmup = false) {
+      updateExercise(day, exIndex, (e) => {
+        const row = { kg: null, reps: null, done: false, ...(warmup ? { type: 'warmup' } : {}) };
+        if (!warmup) return { ...e, sets: [...e.sets, row] };
+        const firstWork = e.sets.findIndex((x) => x.type !== 'warmup');
+        const at = firstWork < 0 ? e.sets.length : firstWork;
+        return { ...e, sets: [...e.sets.slice(0, at), row, ...e.sets.slice(at)] };
+      });
+    },
+    /** Suggested warm-up sets ({ kg, reps }) as rows before the working sets. */
+    addWarmups(day, exIndex, rows) {
+      updateExercise(day, exIndex, (e) => ({
+        ...e,
+        sets: [...rows.map((r) => ({ kg: r.kg, reps: r.reps, done: false, type: 'warmup' })), ...e.sets.filter((x) => !(x.type === 'warmup' && x.done === false))],
       }));
     },
     removeSet(day, exIndex, setIndex) {
-      updateSession(day, (w) => ({
-        ...w,
-        exercises: w.exercises.map((e, i) => (i === exIndex ? { ...e, sets: e.sets.filter((_, j) => j !== setIndex) } : e)),
-      }));
+      updateExercise(day, exIndex, (e) => ({ ...e, sets: e.sets.filter((_, j) => j !== setIndex) }));
     },
-    addExercise(day, name) {
-      updateSession(day, (w) => ({ ...w, exercises: [...w.exercises, { name, planned: 3, sets: [] }] }));
+    /** Add an exercise to a session, with empty rows for its sets. */
+    addExercise(day, name, muscle) {
+      update((s) => {
+        const w = s.training.sessions[day];
+        if (!w) return {};
+        const info = exerciseInfo(name, s.training);
+        const ex = newExercise(name, 3, [...info.reps], muscle || null);
+        return {
+          training: {
+            ...withCustom(s.training, name, muscle),
+            sessions: { ...s.training.sessions, [day]: { ...w, exercises: [...w.exercises, ex] } },
+          },
+        };
+      });
+    },
+    /** Swap an exercise for another; its sets stay (as rows to fill in again if they were logged). */
+    replaceExercise(day, exIndex, name, muscle) {
+      update((s) => {
+        const w = s.training.sessions[day];
+        if (!w) return {};
+        const info = exerciseInfo(name, s.training);
+        const exercises = w.exercises.map((e, i) => {
+          if (i !== exIndex) return e;
+          const next = { ...e, name, reps: [...info.reps], sets: e.sets.map((x) => ({ kg: null, reps: null, done: false, ...(x.type ? { type: x.type } : {}) })) };
+          if (muscle) next.muscle = muscle;
+          else delete next.muscle;
+          return next;
+        });
+        return {
+          training: {
+            ...withCustom(s.training, name, muscle),
+            sessions: { ...s.training.sessions, [day]: { ...w, exercises } },
+          },
+        };
+      });
+    },
+    moveExercise(day, exIndex, by) {
+      updateSession(day, (w) => {
+        const to = exIndex + by;
+        if (to < 0 || to >= w.exercises.length) return w;
+        const exercises = [...w.exercises];
+        const [ex] = exercises.splice(exIndex, 1);
+        exercises.splice(to, 0, ex);
+        return { ...w, exercises };
+      });
     },
     removeExercise(day, exIndex) {
       updateSession(day, (w) => ({ ...w, exercises: w.exercises.filter((_, i) => i !== exIndex) }));
     },
-    /** Finishing today's workout ticks "Gym for 1 hour". */
+    setExerciseNote(day, exIndex, note) {
+      updateExercise(day, exIndex, (e) => ({ ...e, note: note || undefined }));
+    },
+    /**
+     * Finishing a workout ticks "Gym for 1 hour". Rows you never ticked are dropped (filled-in ones
+     * count as done), and the exercises left with nothing go too.
+     */
     finishWorkout(day) {
       update((s) => {
         const w = s.training.sessions[day];
         if (!w) return {};
-        const training = { ...s.training, sessions: { ...s.training.sessions, [day]: { ...w, finished: true } } };
+        const exercises = w.exercises
+          .map((e) => ({
+            ...e,
+            sets: e.sets
+              .filter((x) => x.done !== false || (x.reps > 0 && x.kg != null))
+              .map((x) => (x.done === false ? { ...x, done: true } : x)),
+          }))
+          .filter((e) => e.sets.length);
+        const finished = { ...w, exercises, finished: true, finishedAt: w.finishedAt || Date.now() };
+        const training = { ...s.training, sessions: { ...s.training.sessions, [day]: finished } };
         return { training, completions: autoComplete(s, PLAN_HABITS.gym, day) };
       });
     },
@@ -834,6 +917,90 @@ export function StoreProvider({ children }) {
         const sessions = { ...s.training.sessions };
         delete sessions[day];
         return { training: { ...s.training, sessions } };
+      });
+    },
+
+    // Programs
+
+    /** Follow a library program: a copy of it becomes yours (the copy you already have, if unchanged). */
+    pickLibraryProgram(key) {
+      update((s) => {
+        const fresh = fromLibrary(key);
+        if (!fresh) return {};
+        const programs = s.training.programs || [];
+        const same = programs.find((p) => p.from === key && JSON.stringify(p.days) === JSON.stringify(fresh.days));
+        if (same) return { training: { ...s.training, programId: same.id } };
+        return { training: { ...s.training, programs: [...programs, fresh], programId: fresh.id } };
+      });
+    },
+    /** Save one of your programs (new or changed); `follow` makes it the one you follow. */
+    saveProgram(program, follow = false) {
+      update((s) => {
+        const programs = s.training.programs || [];
+        const has = programs.some((p) => p.id === program.id);
+        let custom = s.training.custom;
+        for (const d of program.days) for (const e of d.exercises) if (e.muscle) custom = withCustom({ custom }, e.name, e.muscle).custom;
+        return {
+          training: {
+            ...s.training,
+            custom,
+            programs: has ? programs.map((p) => (p.id === program.id ? program : p)) : [...programs, program],
+            programId: follow || !has && !s.training.programId ? program.id : s.training.programId,
+          },
+        };
+      });
+    },
+    followProgram(id) {
+      update((s) => ({ training: { ...s.training, programId: id } }));
+    },
+    deleteProgram(id) {
+      update((s) => {
+        const programs = (s.training.programs || []).filter((p) => p.id !== id);
+        const programId = s.training.programId === id ? programs[0]?.id ?? null : s.training.programId;
+        return { training: { ...s.training, programs, programId } };
+      });
+    },
+    /** Make a finished session's exercises and sets the workout's from now on. */
+    saveSessionToProgram(day) {
+      update((s) => {
+        const w = s.training.sessions[day];
+        const program = activeProgram(s.training);
+        if (!w || w.program !== program.id) return {};
+        const days = program.days.map((d) =>
+          d.id !== w.day
+            ? d
+            : {
+                ...d,
+                exercises: w.exercises.map((e) => {
+                  const old = d.exercises.find((x) => x.name === e.name);
+                  const sets = old?.sets ?? (e.sets.filter((x) => x.type !== 'warmup').length || e.planned || 3);
+                  const ex = { name: e.name, sets, reps: e.reps || old?.reps || [...exerciseInfo(e.name, s.training).reps] };
+                  if (e.muscle) ex.muscle = e.muscle;
+                  return ex;
+                }),
+              }
+        );
+        const saved = { ...program, days };
+        const programs = s.training.programs || [];
+        const has = programs.some((p) => p.id === program.id);
+        return {
+          training: {
+            ...s.training,
+            programs: has ? programs.map((p) => (p.id === program.id ? saved : p)) : [...programs, saved],
+            programId: program.id,
+          },
+        };
+      });
+    },
+    /** An exercise you made up, with its muscle group. */
+    addCustomExercise(name, muscle) {
+      update((s) => ({ training: withCustom(s.training, name, muscle) }));
+    },
+    deleteCustomExercise(name) {
+      update((s) => {
+        const custom = { ...(s.training.custom || {}) };
+        delete custom[name];
+        return { training: { ...s.training, custom } };
       });
     },
     // ----- Sleep -----

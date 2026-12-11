@@ -11,7 +11,7 @@ import { fmtDuration } from '../clock';
 import { weekWins } from '../insights';
 import { foodTargets } from '../nutrition';
 import { fmt } from '../planUi';
-import { prsOn, templateFor } from '../training';
+import { countSets, prsOn, sessionName } from '../training';
 import SupportSheet from '../SupportSheet';
 import { LOW_MOOD } from '../wellbeing';
 import {
@@ -168,12 +168,12 @@ export default function ReviewScreen({ day }) {
   const food = state.body.food[d];
   const target = foodTargets(state, d);
   const session = state.training.sessions[d];
-  const sessionSets = session ? session.exercises.reduce((n, e) => n + e.sets.length, 0) : 0;
+  const sessionSets = countSets(session);
   const prs = session ? prsOn(state.training, d) : [];
   const slept = sleepMinutes(state.sleep?.[d]);
   const summary = [
     food ? `🍽️ ${fmt(food.kcal || 0)} / ${fmt(target.kcal)} kcal · ${food.protein ?? 0} / ${target.protein} g protein` : isPast ? '🍽️ Food not logged' : '🍽️ Food not logged yet',
-    sessionSets ? `🏋️ ${templateFor(session.template)?.name || 'Workout'} · ${sessionSets} sets${prs.length ? ` · 🏆 ${prs.join(', ')}` : ''}` : isPast ? '🏋️ No workout' : '🏋️ No workout today',
+    sessionSets ? `🏋️ ${sessionName(session)} · ${sessionSets} sets${prs.length ? ` · 🏆 ${prs.join(', ')}` : ''}` : isPast ? '🏋️ No workout' : '🏋️ No workout today',
     slept != null ? `😴 ${fmtDuration(slept)} of sleep ${isPast ? 'the night before' : 'last night'}` : null,
   ].filter(Boolean);
   const wins = weekWins(state, d);

@@ -18,6 +18,7 @@
  * The day's totals also go to state.body.food[day] = { kcal, protein }, which the rest of the app reads.
  */
 import { codeVariants } from './barcode';
+import { countSets } from './training';
 import { PT_DISHES, PT_PRODUCTS } from './foodsPT';
 import { dayTargets } from './plan';
 
@@ -183,7 +184,7 @@ export function dayDiary(state, day) {
 export function workoutKcal(state, day) {
   const s = state.training?.sessions?.[day];
   if (!s?.finished) return 0;
-  const sets = s.exercises.reduce((n, e) => n + e.sets.length, 0);
+  const sets = countSets(s);
   const kg = state.nutrition?.goal?.weightKg || state.plan?.startWeight || 70;
   return Math.round(0.25 * kg * sets);
 }
