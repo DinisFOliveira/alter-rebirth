@@ -11,7 +11,7 @@ import EvolutionModal from '../features/EvolutionModal';
 import { addDays, dayKey } from '../features/dates';
 import { useNow } from '../features/now';
 import NightMode from '../features/NightMode';
-import { TabContext } from '../features/nav';
+import { BarScrollContext, TabContext } from '../features/nav';
 import { syncReminders } from '../features/reminders';
 import { reminderKey } from '../features/remindersConfig';
 import { isReviewed } from '../features/review';
@@ -116,6 +116,34 @@ export default function Home() {
     pageW.current = pageSize.w;
     pager.current?.scrollTo({ x: shown.current * pageSize.w, y: 0, animated: false });
   }, [pageSize.w]);
+  // Like Instagram, the tab bar shrinks while the open page is scrolled down and grows back when
+  // it is scrolled up, back at the top, or on another tab. The pages report their scrolling here.
+  const [bar] = useState(() => {
+    const mini = new Animated.Value(0);
+    let lastY: number | null = null;
+    let small = false;
+    const shrink = (to: boolean) => {
+      if (small === to) return;
+      small = to;
+      Animated.spring(mini, { toValue: to ? 1 : 0, speed: 16, bounciness: 4, useNativeDriver: false }).start();
+    };
+    return {
+      mini,
+      reset: () => {
+        lastY = null;
+        shrink(false);
+      },
+      onScroll: (e: NativeSyntheticEvent<NativeScrollEvent>) => {
+        const y = e.nativeEvent.contentOffset.y;
+        const dy = lastY === null ? 0 : y - lastY;
+        lastY = y;
+        if (y <= 8) shrink(false);
+        else if (dy > 4) shrink(true);
+        else if (dy < -4) shrink(false);
+      },
+    };
+  });
+  useEffect(() => bar.reset(), [index, bar]);
   // The pages next to the open one load a moment later, so a swipe always lands on a ready page.
   useEffect(() => {
     const near = [TABS[index - 1]?.key, TABS[index + 1]?.key].filter((k): k is TabKey => !!k);
@@ -197,6 +225,7 @@ export default function Home() {
   };
   return (
     <TabContext.Provider value={openTab}>
+    <BarScrollContext.Provider value={bar.onScroll}>
     <View style={styles.root}>
       <StatusBar style="light" />
       {/* The gesture handler's ScrollView, so a food row swiped left takes the swipe instead of the pages. */}
@@ -241,7 +270,7 @@ export default function Home() {
         })}
       </GestureScrollView>
       {/* Floats over the pages, like Instagram: the pages run on under it. */}
-      <TabBar tabs={TABS} active={tab} onChange={openTab} />
+      <TabBar tabs={TABS} active={tab} onChange={openTab} mini={bar.mini} />
       {/* Always mounted; it only hides once you're in. */}
       <AlterCover shown={cover && !night} onOpen={openApp} />
       <NightMode />
@@ -268,6 +297,7 @@ export default function Home() {
         }}
       />
     </View>
+    </BarScrollContext.Provider>
     </TabContext.Provider>
   );
 }

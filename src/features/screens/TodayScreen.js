@@ -11,7 +11,7 @@ import FocusSheet from '../FocusSheet';
 import { AlterNote, DayLinks, HaircutNote, NeverMissTwice, SocialCard, VacationBanner, WeekSummaryCard } from '../TodayExtras';
 import AlterAvatar from '../AlterAvatar';
 import { STAGES, STATS, STAT_KEYS, stageIndexFor } from '../alter';
-import { TabContext } from '../nav';
+import { TabContext, useBarScroll } from '../nav';
 import { CaloriesMini } from '../CaloriesView';
 import { programStatus } from '../program';
 import { useNow } from '../now';
@@ -49,6 +49,8 @@ function greeting(h) {
 }
 
 export default function TodayScreen() {
+  // The page tells the tab bar how it scrolls, so the bar shrinks on the way down.
+  const barScroll = useBarScroll();
   const { state, toggleHabit, togglePart, addHabit, updateHabit, deleteHabit, toggleCore, setBadDay, setPref } = useStore();
   const [toast, setToast] = useState(null); // { text }
   const [focusOpen, setFocusOpen] = useState(false);
@@ -274,6 +276,7 @@ export default function TodayScreen() {
   return (
     <View style={{ flex: 1 }}>
     <ScrollView
+      {...barScroll}
       contentContainerStyle={styles.container}
       keyboardShouldPersistTaps="handled"
       keyboardDismissMode="on-drag"

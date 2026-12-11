@@ -23,6 +23,7 @@ const SIDE = 24; // space from the screen's sides
 const PAD = 5; // inside the capsule, around the tabs
 const HEIGHT = 60;
 const ICON = '#F4F4F8';
+const SMALL = 0.83; // the bar's size while a page is scrolled down, like Instagram's
 
 const tick = () => Haptics.selectionAsync().catch(() => {});
 const spring = (value, toValue, speed = 22, bounciness = 5) => Animated.spring(value, { toValue, speed, bounciness, useNativeDriver: false });
@@ -30,9 +31,10 @@ const spring = (value, toValue, speed = 22, bounciness = 5) => Animated.spring(v
 /**
  * The tab bar, like Instagram on iOS 26: a glass capsule of icons floating over the pages, the open
  * tab in a soft bubble. Hold the bar and the bubble swells into a lens that follows the finger
- * along it (a tick at each tab); let go to open that tab.
+ * along it (a tick at each tab); let go to open that tab. `mini` (0 to 1) shrinks it while a page is
+ * scrolled down.
  */
-export default function TabBar({ tabs, active, onChange }) {
+export default function TabBar({ tabs, active, onChange, mini }) {
   const insets = useSafeAreaInsets();
   const [width, setWidth] = useState(0);
   const n = tabs.length;
@@ -44,10 +46,18 @@ export default function TabBar({ tabs, active, onChange }) {
   const [press] = useState(() => new Animated.Value(0));
 
   // The latest values, for the gesture (which is made once).
-  const live = useRef({ tabW: 0, n, at, left: 0, onChange, tabs, over: -1, held: false });
+  const live = useRef({ tabW: 0, w: 0, s: 1, n, at, onChange, tabs, over: -1, held: false });
   useLayoutEffect(() => {
-    Object.assign(live.current, { tabW, n, at, onChange, tabs });
+    Object.assign(live.current, { tabW, w: width, n, at, onChange, tabs });
   });
+  // How shrunk the bar is right now, so a touch on the small bar still finds the right tab.
+  useEffect(() => {
+    if (!mini) return;
+    const id = mini.addListener(({ value }) => {
+      live.current.s = 1 + (SMALL - 1) * value;
+    });
+    return () => mini.removeListener(id);
+  }, [mini]);
 
   // The bubble goes to the open tab, however it was opened: a swipe of the pages, a tap, a link.
   const placed = useRef(false);
@@ -62,13 +72,14 @@ export default function TabBar({ tabs, active, onChange }) {
     spring(pos, x).start();
   }, [at, tabW, pos]);
 
-  const bar = useRef(null);
   // The handlers read `live` only when the bar is touched, never while rendering.
   // eslint-disable-next-line react-hooks/refs
   const [pan] = useState(() => {
     const under = (pageX) => {
       const L = live.current;
-      const x = pageX - L.left - PAD;
+      // The capsule starts SIDE from the screen's edge and shrinks about its middle.
+      const mid = SIDE + L.w / 2;
+      const x = (pageX - mid) / L.s + L.w / 2 - PAD;
       const i = Math.min(L.n - 1, Math.max(0, Math.floor(x / Math.max(L.tabW, 1))));
       // The lens is centred on the finger, kept inside the capsule.
       const bx = Math.min(PAD + L.tabW * (L.n - 1), Math.max(PAD, x + PAD - L.tabW / 2));
@@ -125,14 +136,8 @@ export default function TabBar({ tabs, active, onChange }) {
   return (
     <View pointerEvents="box-none" style={[styles.wrap, { bottom: Math.max(insets.bottom - 14, 12) }]}>
       <Animated.View
-        ref={bar}
-        onLayout={(e) => {
-          setWidth(e.nativeEvent.layout.width);
-          bar.current?.measureInWindow?.((x) => {
-            if (typeof x === 'number') live.current.left = x;
-          });
-        }}
-        style={[styles.capsule, { transform: [{ scale: grow(1.03) }] }]}
+        onLayout={(e) => setWidth(e.nativeEvent.layout.width)}
+        style={[styles.capsule, { transform: [{ scale: mini ? Animated.multiply(grow(1.03), mini.interpolate({ inputRange: [0, 1], outputRange: [1, SMALL] })) : grow(1.03) }] }]}
         accessibilityRole="tablist"
         {...pan.panHandlers}
       >
@@ -172,11 +177,11 @@ export default function TabBar({ tabs, active, onChange }) {
 const styles = StyleSheet.create({
   wrap: { position: 'absolute', left: SIDE, right: SIDE },
   capsule: { flexDirection: 'row', height: HEIGHT, padding: PAD },
-  glass: { ...StyleSheet.absoluteFillObject, borderRadius: HEIGHT / 2 },
+  glass: { ...StyleSheet.absoluteFill, borderRadius: HEIGHT / 2 },
   // The blur needs overflow hidden for its round ends; a little tint, like glass.
-  frost: { ...StyleSheet.absoluteFillObject, borderRadius: HEIGHT / 2, overflow: 'hidden', backgroundColor: 'rgba(40, 40, 52, 0.35)' },
-  glow: { ...StyleSheet.absoluteFillObject, borderRadius: HEIGHT / 2, borderWidth: 1, borderColor: 'rgba(255, 255, 255, 0.18)' },
-  edge: { ...StyleSheet.absoluteFillObject, borderRadius: HEIGHT / 2, borderWidth: StyleSheet.hairlineWidth, borderColor: 'rgba(255, 255, 255, 0.25)' },
+  frost: { ...StyleSheet.absoluteFill, borderRadius: HEIGHT / 2, overflow: 'hidden', backgroundColor: 'rgba(40, 40, 52, 0.35)' },
+  glow: { ...StyleSheet.absoluteFill, borderRadius: HEIGHT / 2, borderWidth: 1, borderColor: 'rgba(255, 255, 255, 0.18)' },
+  edge: { ...StyleSheet.absoluteFill, borderRadius: HEIGHT / 2, borderWidth: StyleSheet.hairlineWidth, borderColor: 'rgba(255, 255, 255, 0.25)' },
   bubble: { position: 'absolute', top: PAD, left: 0, bottom: PAD, borderRadius: (HEIGHT - PAD * 2) / 2, borderWidth: StyleSheet.hairlineWidth },
   tab: { flex: 1, alignItems: 'center', justifyContent: 'center' },
 });

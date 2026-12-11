@@ -9,6 +9,7 @@ import { PR_XP, WORKOUT_XP } from '../progression';
 import { costPerWorkout } from '../life';
 import CaloriesView from '../CaloriesView';
 import { dayKey, useStore } from '../store';
+import { useBarScroll } from '../nav';
 import { colors, MIN_TAP, textOn, num, TAB_BAR_SPACE } from '../theme';
 import {
   MUSCLES,
@@ -216,6 +217,8 @@ function ExerciseBlock({ ex, day, training, finished, onAddSet, onRemoveSet, onR
 }
 
 export default function TrainScreen() {
+  // The page tells the tab bar how it scrolls, so the bar shrinks on the way down.
+  const barScroll = useBarScroll();
   const store = useStore();
   const { state } = store;
   const today = dayKey(useNow());
@@ -276,6 +279,7 @@ export default function TrainScreen() {
 
   return (
     <ScrollView
+      {...barScroll}
       contentContainerStyle={{ padding: 20, paddingBottom: TAB_BAR_SPACE }}
       keyboardShouldPersistTaps="handled"
       keyboardDismissMode="on-drag"

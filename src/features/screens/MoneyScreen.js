@@ -24,6 +24,7 @@ import { useNow } from '../now';
 import { shortDate } from '../plan';
 import { parseNumber } from '../planUi';
 import { useStore } from '../store';
+import { useBarScroll } from '../nav';
 import { colors, MIN_TAP, pixel, numBold, num, TAB_BAR_SPACE } from '../theme';
 
 /** Confirm on the phone, confirm() in the browser (where Alert does nothing). */
@@ -41,6 +42,8 @@ function ask(title, text, okLabel, onOk) {
 const pct = (r) => `${Math.round(r * 100)}%`;
 
 export default function MoneyScreen() {
+  // The page tells the tab bar how it scrolls, so the bar shrinks on the way down.
+  const barScroll = useBarScroll();
   const { state, setMoney } = useStore();
   const now = useNow();
   const today = dayKey(now);
@@ -50,7 +53,7 @@ export default function MoneyScreen() {
 
   return (
     <View style={{ flex: 1 }}>
-      <ScrollView contentContainerStyle={{ padding: 20, paddingBottom: TAB_BAR_SPACE }} keyboardShouldPersistTaps="handled" keyboardDismissMode="on-drag">
+      <ScrollView {...barScroll} contentContainerStyle={{ padding: 20, paddingBottom: TAB_BAR_SPACE }} keyboardShouldPersistTaps="handled" keyboardDismissMode="on-drag">
         <Title>Money</Title>
 
         {review ? <LastMonth review={review} /> : null}

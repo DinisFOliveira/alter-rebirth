@@ -5,6 +5,7 @@ import AlterAvatar from '../AlterAvatar';
 import ProgramCard from '../ProgramCard';
 import { STAGES, STATS, STAT_KEYS, computeStats, stageIndexFor } from '../alter';
 import { Card, ProgressBar, PromptModal } from '../components';
+import { useBarScroll } from '../nav';
 import { colors, pixel, pixelBold, numBold, TAB_BAR_SPACE } from '../theme';
 import { dayKey, useStore } from '../store';
 import { achievements, alterMood } from '../insights';
@@ -12,6 +13,8 @@ import { progression } from '../progression';
 import { useNow } from '../now';
 
 export default function AlterScreen() {
+  // The page tells the tab bar how it scrolls, so the bar shrinks on the way down.
+  const barScroll = useBarScroll();
   const { state, setAlterName } = useStore();
   const [renaming, setRenaming] = useState(false);
 
@@ -32,7 +35,7 @@ export default function AlterScreen() {
 
   return (
     <View style={{ flex: 1 }}>
-      <ScrollView contentContainerStyle={{ padding: 20, paddingBottom: TAB_BAR_SPACE }}>
+      <ScrollView {...barScroll} contentContainerStyle={{ padding: 20, paddingBottom: TAB_BAR_SPACE }}>
         <View style={styles.hero}>
           <Pressable
             onPress={() => setRenaming(true)}

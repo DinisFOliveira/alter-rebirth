@@ -74,7 +74,7 @@ export default function NightMode() {
 }
 
 const styles = StyleSheet.create({
-  overlay: { ...StyleSheet.absoluteFillObject, backgroundColor: '#05050A', paddingHorizontal: 28, zIndex: 50 },
+  overlay: { ...StyleSheet.absoluteFill, backgroundColor: '#05050A', paddingHorizontal: 28, zIndex: 50 },
   moon: { fontSize: 56, textAlign: 'center' },
   time: { color: colors.text, fontSize: 48, fontWeight: '200', textAlign: 'center', marginTop: 8, ...num },
   title: { color: colors.text, fontSize: 22, fontWeight: '800', textAlign: 'center', marginTop: 16 },

@@ -7,6 +7,7 @@ import { progression } from '../progression';
 import QuitSection from '../QuitSection';
 import { isStale } from '../BackupCard';
 import SettingsSheet from '../SettingsSheet';
+import { useBarScroll } from '../nav';
 import { colors, MIN_TAP, numBold, num, TAB_BAR_SPACE } from '../theme';
 import { habitStreak, useStore } from '../store';
 import { isReviewed } from '../review';
@@ -25,6 +26,8 @@ function Stat({ value, label, color = colors.text }) {
 }
 
 export default function StatsScreen() {
+  // The page tells the tab bar how it scrolls, so the bar shrinks on the way down.
+  const barScroll = useBarScroll();
   const { state } = useStore();
   const [settings, setSettings] = useState(false);
   const today = dayKey(useNow());
@@ -40,7 +43,7 @@ export default function StatsScreen() {
     .slice(0, 8);
 
   return (
-    <ScrollView contentContainerStyle={{ padding: 20, paddingBottom: TAB_BAR_SPACE }}>
+    <ScrollView {...barScroll} contentContainerStyle={{ padding: 20, paddingBottom: TAB_BAR_SPACE }}>
       <Title
         right={<IconButton icon="settings-outline" label="Settings" size={26} color={colors.accentText} onPress={() => setSettings(true)} />}
       >
