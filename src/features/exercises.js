@@ -149,7 +149,7 @@ const ALIASES = [
   [/^incline (barbell )?bench( press)?$/, 'Incline bench press'],
   [/^(flat )?(db|dumbbell) (bench )?press$/, 'Dumbbell bench press'],
   [/^incline (db|dumbbell)( bench)? press$/, 'Incline dumbbell press'],
-  [/^(cable )?(chest )?(fly|flye|flies|crossover|cable crossover)$/, 'Chest fly'],
+  [/^(cable )?(chest )?(fly|flye|flyes|flies|crossovers?|cable crossovers?)$/, 'Chest fly'],
   [/^(pec deck|machine fly|pec fly)$/, 'Pec deck'],
   [/^(parallel bar )?dips?$|^chest dips?$/, 'Dips'],
   [/^push ?ups?$|^press ?ups?$/, 'Push-up'],

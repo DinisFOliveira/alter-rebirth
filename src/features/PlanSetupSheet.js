@@ -13,11 +13,11 @@ import { pdfToText } from './pdfText';
 import { programStatus } from './program';
 import { dayKey, useStore } from './store';
 import { colors, MIN_TAP, pixel, pixelBold } from './theme';
-import { TRAINING_SPLITS } from './training';
+import { libraryProgram } from './programs';
 
 const STEPS = [
   ['1', 'Send the prompt to an AI', 'Copy it below and paste it in a new chat: ChatGPT, Claude, Gemini or another.'],
-  ['2', 'Answer its questions', 'It asks a couple at a time and estimates what you don’t know. When the plan suits you, it makes a PDF.'],
+  ['2', 'Answer its questions', 'About 8 short rounds: goal, body, daily life, training, food, habits, money and your alter. It estimates what you don’t know, then makes a PDF.'],
   ['3', 'Import the plan', 'Pick the PDF here, or paste the plan code it also gives you in the chat.'],
 ];
 
@@ -243,8 +243,8 @@ function SetupBody({ onClose }) {
         <Text style={styles.section}>HOW IT WORKS</Text>
         <Card>
           <Text style={styles.lead}>
-            The app can follow a plan made for you: any length, with your own phases, calories, training days, habits and what you
-            want to quit.
+            The app can follow a plan made for you: any length, with your own phases, calories, training program and starting
+            weights, sleep times, habits and what you want to quit.
           </Text>
           {STEPS.map(([n, title, text]) => (
             <View key={n} style={styles.step}>
@@ -258,8 +258,8 @@ function SetupBody({ onClose }) {
             </View>
           ))}
           <Text style={[styles.small, { marginTop: 12 }]}>
-            Then the app adapts: calories and macros on Today, the phases on the Alter screen, your workouts on Train, the core habits
-            that make a perfect day, and your quit timers.
+            Then the app adapts: calories and macros on Today, the phases on the Alter screen, your program and first weights on
+            Train, reminder times, the core habits that make a perfect day, and your quit timers.
           </Text>
         </Card>
 
@@ -412,10 +412,22 @@ function PlanPreview({ found, today, startToday, setStartToday, onApply, onLayou
         {you.length ? <Line label="You">{you.join(' · ')}</Line> : null}
         <Line label="Maintenance">{`${fmt(b.maintenance)} kcal a day${b.maintenanceEstimated ? ' (estimate)' : ''}`}</Line>
         <Line label="Training">
-          {p.training.daysPerWeek
-            ? `${p.training.daysPerWeek} ${p.training.daysPerWeek === 1 ? 'day' : 'days'} a week · ${TRAINING_SPLITS[p.training.split].label}`
-            : 'No gym days'}
+          {`${p.training.daysPerWeek ? `${p.training.daysPerWeek} ${p.training.daysPerWeek === 1 ? 'workout' : 'workouts'} a week` : 'No gym days'} · ${
+            p.training.custom ? `${p.training.custom.name} (${p.training.custom.days.map((d) => d.name).join(', ')})` : libraryProgram(p.training.program)?.name
+          }${p.training.time ? ` · at ${p.training.time}` : ''}`}
         </Line>
+        {p.training.lifts.length ? (
+          <Line label="Your lifts">{p.training.lifts.map((l) => `${l.name} ${l.kg > 0 ? `${l.kg} kg × ` : ''}${l.reps}`).join(' · ')}</Line>
+        ) : null}
+        {p.sleep ? <Line label="Sleep">{[p.sleep.wake ? `Up at ${p.sleep.wake}` : null, p.sleep.bed ? `bed at ${p.sleep.bed}` : null].filter(Boolean).join(', ')} · reminders follow</Line> : null}
+        {p.money ? (
+          <Line label="Money">
+            {[p.money.gymMonthly ? `Gym €${p.money.gymMonthly}/month` : null, p.money.income ? `income €${fmt(p.money.income)}` : null, p.money.budget ? `budget €${fmt(p.money.budget)}` : null]
+              .filter(Boolean)
+              .join(' · ')}
+          </Line>
+        ) : null}
+        {p.alterName ? <Line label="Your alter">{p.alterName}</Line> : null}
         {p.habits.length ? (
           <View style={styles.line}>
             <Text style={styles.lineLabel}>Habits</Text>
@@ -455,8 +467,8 @@ function PlanPreview({ found, today, startToday, setStartToday, onApply, onLayou
         ) : null}
 
         <Text style={[styles.small, { marginTop: 12 }]}>
-          Calories and macros on Today switch to this plan. New habits and quits are added; your current ones, your history and your XP
-          stay.
+          Calories, macros and your training program switch to this plan, and reminders move to your times. New habits and quits are
+          added; your current ones, your logged workouts, your history and your XP stay.
         </Text>
         <Button label="Use this plan" onPress={onApply} style={{ marginTop: 14 }} />
       </Card>

@@ -7,14 +7,18 @@
  *     phases: [{ type: 'build' | 'cut' | 'maintain', days, kcal (vs maintenance), protein (g/kg),
  *                rate: [low, high] (kg/week) }],
  *     body: { sex, age, heightCm, weightKg, fatPct, goalFatPct, maintenance },
- *     training: { daysPerWeek, split: 'upper-lower' | 'full-body' | 'ppl' },
- *     habits: [{ name, core, weekly }], quits: [name] }
+ *     training: { daysPerWeek, program: library key | { name, days: [{ name, exercises: [{ name, sets, reps }] }] },
+ *                 time: 'HH:MM', lifts: [{ exercise, kg, reps }] },   (version 1 had split instead of program)
+ *     sleep: { wake, bed }, habits: [{ name, core, weekly }], quits: [name],
+ *     money: { gymMonthly, income, budget }, alterName }
  * Anything missing gets a sensible value, anything unsafe is brought back into range, and every
  * change is listed in `warnings` so you see it before applying the plan.
  */
 import { addDays, dayKey, daysBetween, parseDay } from './dates';
 import { HABIT_GROUPS, PLAN_HABITS, nameKey } from './habitPresets';
-import { TRAINING_SPLITS } from './training';
+import { fromMin } from './clock';
+import { EXERCISES, MUSCLES, exKey, guessMuscle, libraryName, muscleOf } from './exercises';
+import { PROGRAMS, libraryProgram, programForSplit } from './programs';
 
 export const PLAN_APP = 'alter-rebirth-plan';
 const EXAMPLE_NOTE = 'Example of the code (fill it in with my plan):';
@@ -29,22 +33,53 @@ function deviceLocale() {
   }
 }
 
+/** The library programs, one per line, for the prompt. */
+const programList = () => PROGRAMS.map((p) => `- "${p.key}": ${p.name} (${p.level}, ${p.place === 'none' ? 'no equipment' : p.place === 'dumbbells' ? 'dumbbells at home' : 'gym'}). ${p.blurb}`).join('\n');
+
 /** The prompt to send an AI: it interviews you, then makes the PDF with the plan code. */
-export const planPrompt = (today = dayKey(), locale = deviceLocale()) => `I want a personal plan for the app Alter Rebirth (habits, training and nutrition). Interview me first, then make my plan as a PDF the app can read. Today is ${today}.
+export const planPrompt = (today = dayKey(), locale = deviceLocale()) => `I want a personal plan for the app Alter Rebirth: habits, training, food, sleep and money. Interview me first, then make my plan as a PDF the app can read. Today is ${today}.
 
 HOW TO INTERVIEW ME
 - Speak my language${locale ? ` (my phone is set to ${locale})` : ''}, or the one I answer in.
-- Ask one or two short questions at a time and wait for my answers.
-- If I don't know a number (body fat, maintenance calories), estimate it from what I tell you and say so.
-- Find out:
-  1. My goal and why: lose fat, build muscle, both, or a date or event to be ready for.
-  2. How long the plan should be (2 weeks to 2 years) and the day it starts.
-  3. Sex, age, height, weight, and body fat % if I know it.
-  4. How active I am outside training.
-  5. Training: days a week I can train, my experience, gym or home.
-  6. Daily habits I want, and the 2 to 5 that make a day "perfect" (my core habits).
-  7. Anything I want to quit (for example smoking, porn, sugar, endless scrolling).
-- Then show me a short summary and ask if I want changes. Make the PDF only when I say it's good.
+- Go through the 8 rounds below in order. Ask one round at a time, number the questions, and wait for my answers. Don't skip a round and don't make up answers.
+- Keep questions short and give examples, so I can answer in a few words.
+- If I don't know something (body fat, maintenance calories, my lifts), estimate it from what I tell you and say it's an estimate. If I skip a question, use a sensible default and tell me which one you used.
+- Be honest and encouraging, never shaming.
+
+Round 1 · Goal
+1. What I want: lose fat, build muscle, both, get stronger, or be ready for a date or an event. And why it matters to me.
+2. How long the plan should be (2 weeks to 2 years) and the day it starts.
+
+Round 2 · Body and health
+3. Sex, age, height, weight, and body fat % if I know it (if not, ask me to describe how I look and estimate it).
+4. Any medical condition, injury, pain, medication, pregnancy, or a past eating disorder.
+
+Round 3 · Daily life
+5. My job and how active I am outside training (desk job, on my feet, steps a day).
+6. When I usually wake up and go to bed, and how well I sleep.
+
+Round 4 · Training
+7. How many days a week I can REALLY train, and how long a workout can be.
+8. My experience (never trained, under 1 year, 1 to 3 years, more) and where I train (gym, home with dumbbells, no equipment).
+9. What time of day I usually train.
+10. My working weights on a few lifts I already do, as weight × reps (for example bench press 60 kg × 8, squat 80 kg × 6, pull-ups 8 reps). "I don't know" is fine.
+11. Exercises I love, hate, or can't do because of pain.
+
+Round 5 · Food
+12. How I eat now: meals a day, foods I love, foods I won't eat, diet (vegetarian, halal…), allergies, and whether I cook.
+13. Whether I already count calories, and how much alcohol I drink.
+
+Round 6 · Habits and quits
+14. Daily habits I want (for example water, reading, steps, stretching, journaling, skincare), and the 2 to 5 that make a day "perfect": my core habits.
+15. Anything I want to quit (for example smoking, vaping, porn, sugar, endless scrolling, gambling).
+
+Round 7 · Money (I can skip it)
+16. My gym's monthly fee, my monthly income, and how much I want to spend a month.
+
+Round 8 · My alter
+17. In the app, my "alter" is the stronger version of me that grows as I keep my habits. What do I want to call it? (Suggest 3 names if I'm not sure.)
+
+Then show me a short summary of everything and ask if I want changes. Make the PDF only when I say it's good.
 
 PLAN RULES
 - The plan is phases in order. Each phase is "build" (eat above maintenance to gain muscle), "cut" (below maintenance to lose fat) or "maintain". Each lasts at least 14 days. Types can repeat (cut, maintain, cut...).
@@ -52,22 +87,29 @@ PLAN RULES
 - Never below 1500 kcal a day for men or 1200 for women, and never losing more than 1% of body weight a week.
 - Protein 1.6 to 2.4 g per kg of body weight a day, at the top of the range in a cut.
 - Weekly weight change aim, as a range in kg: build about +0.2 to +0.5, cut about -0.3 to -0.8, maintain -0.1 to +0.1.
-- Training split: "upper-lower" (best for 4 days), "full-body" (2 or 3 days) or "ppl" for push/pull/legs (5 or 6 days).
 - For these habits use exactly these names, because the app ticks them by itself: "${PLAN_HABITS.weighIn}", "${PLAN_HABITS.logFood}", "${PLAN_HABITS.protein}", "${PLAN_HABITS.gym}".
-- If I mention a medical condition, an eating disorder, pregnancy, or I'm under 18: tell me to see a doctor first and keep the plan at maintenance.
+- If I mention a medical condition, an injury that hurts, an eating disorder, pregnancy, or I'm under 18: tell me to see a doctor first and keep the plan at maintenance.
+
+TRAINING
+Don't ask me to pick a program: choose the one from the app's library below that fits my days, experience and equipment, and tell me why. I can switch to another one in the app's Workout tab at any time.
+${programList()}
+Only if none of them fits me (an injury, a sport, exercises I can't do), write my own program instead (format below), with 10 to 20 hard sets per muscle a week and exercise names in English as a gym would say them.
+In the app I log every set as weight × reps and how many reps I had left (RIR). It fills in my targets from last time, so put the working weights I told you in "lifts" and it starts from those. Never invent lifts I didn't give you.
 
 THE PDF
 Make a PDF named "My Alter plan" with:
-1. My goal and my numbers, in a few lines.
+1. My goal, my numbers and why the plan fits me, in a few lines.
 2. Each phase with its dates, daily calories, protein and weekly weight change.
-3. The training plan and a few tips.
-4. My habits (core ones marked) and what I'm quitting.
-5. Last, a section "App code" with the code below, filled in for my plan. Use a monospace font small enough that no line wraps, one item per line, plain JSON with no comments.
+3. Food: my daily calories and macros, a sample day of eating with foods I like, and 5 easy high-protein options.
+4. Training: my program and why, its workouts, and how to progress: stop each set with 1 to 3 reps left, and when I hit the top of the rep range on every set, add weight next time.
+5. Sleep and recovery, from my wake and bed times.
+6. My habits (core ones marked) and what I'm quitting, with a tip for each quit for the first 2 weeks.
+7. Last, a section "App code" with the code below, filled in for my plan. Use a monospace font small enough that no line wraps, one item per line, plain JSON with no comments.
 
 ${EXAMPLE_NOTE}
 {
   "app": "${PLAN_APP}",
-  "version": 1,
+  "version": 2,
   "name": "Lean by summer",
   "start": "2027-01-04",
   "phases": [
@@ -75,12 +117,23 @@ ${EXAMPLE_NOTE}
     {"type": "maintain", "days": 28, "kcal": 0, "protein": 2.0, "rate": [-0.1, 0.1]}
   ],
   "body": {"sex": "male", "age": 24, "heightCm": 178, "weightKg": 82, "fatPct": 20, "goalFatPct": 14, "maintenance": 2650},
-  "training": {"daysPerWeek": 4, "split": "upper-lower"},
+  "training": {
+    "daysPerWeek": 4,
+    "program": "ul4",
+    "time": "18:00",
+    "lifts": [
+      {"exercise": "Bench press", "kg": 60, "reps": 8},
+      {"exercise": "Pull-up", "kg": 0, "reps": 6}
+    ]
+  },
+  "sleep": {"wake": "07:30", "bed": "23:30"},
   "habits": [
     {"name": "${PLAN_HABITS.logFood}", "core": true},
     {"name": "Read 20 min", "core": false}
   ],
-  "quits": ["Smoking"]
+  "quits": ["Smoking"],
+  "money": {"gymMonthly": 30, "income": 900, "budget": 400},
+  "alterName": "Atlas"
 }
 
 About the code:
@@ -88,13 +141,17 @@ About the code:
 - "kcal" is calories a day compared with maintenance (negative in a cut), not the total.
 - "rate" is the weekly weight change in kg, low then high.
 - "maintenance" is my maintenance calories a day (your estimate if I don't know).
+- "program" is the key of the library program you chose. For my own program, use an object instead of the key:
+  "program": {"name": "My plan", "days": [{"name": "Upper", "exercises": [{"name": "Bench press", "sets": 3, "reps": "8-12"}]}]}
+- "lifts": only the working weights I told you, in kg (0 for bodyweight, like pull-ups). An empty list if I gave none.
+- Times are 24-hour HH:MM. Put null for anything in "money" I skipped.
 - Habit and quit names in English and short. "core": true marks the 2 to 5 core habits. Add "weekly": true for a habit done once a week.
 
 After the PDF, also put the same code in the chat in a code block, so I can copy it. If you can't make files, give me the whole plan in the chat with the code in a code block.
 
 End with: "Open Alter Rebirth, go to Settings > Your plan, and import this PDF (or paste the code)."
 
-Start with your first question.`;
+Start with round 1.`;
 
 // ---------- Finding the code in text ----------
 
@@ -374,6 +431,125 @@ function rateFor(type, kcal) {
   return type === 'cut' ? [r2(Math.min(lo, -0.15)), r2(Math.min(hi, -0.05))] : [r2(Math.max(lo, 0.05)), r2(Math.max(hi, 0.15))];
 }
 
+/** A time of day as 'HH:MM' from "7:30", "07h30", "7.30", "7:30 pm" or "19:00", or null. */
+export function timeOf(v) {
+  const m = /^(\d{1,2})(?:[:h.](\d{2}))?\s*(am|pm|a\.m\.|p\.m\.)?$/i.exec(String(v ?? '').trim());
+  if (!m || (!m[2] && !m[3])) return null;
+  let h = Number(m[1]);
+  const min = Number(m[2] || 0);
+  const ap = (m[3] || '').toLowerCase()[0];
+  if (ap === 'p' && h < 12) h += 12;
+  if (ap === 'a' && h === 12) h = 0;
+  if (h > 23 || min > 59) return null;
+  return fromMin(h * 60 + min);
+}
+
+/** A rep range [low, high] from 10, "8-12", "8 to 12", [8, 12] or "5x5" (5 reps), or null. */
+function repsOf(v) {
+  let lo;
+  let hi;
+  if (Array.isArray(v)) [lo, hi] = [num(v[0]), num(v[1] ?? v[0])];
+  else if (typeof v === 'number') [lo, hi] = [v, v];
+  else {
+    const t = String(v ?? '').toLowerCase();
+    let m = /(\d+)\s*(?:[-–—~]|to|a|até)\s*(\d+)/.exec(t);
+    if (m) [lo, hi] = [Number(m[1]), Number(m[2])];
+    else if ((m = /\d+\s*x\s*(\d+)/.exec(t))) [lo, hi] = [Number(m[1]), Number(m[1])];
+    else if ((m = /(\d+)/.exec(t))) [lo, hi] = [Number(m[1]), Number(m[1])];
+  }
+  if (!(lo > 0) || !(hi > 0)) return null;
+  lo = Math.round(clamp(lo, 1, 100));
+  hi = Math.round(clamp(hi, lo, 100));
+  return [lo, hi];
+}
+
+/** An exercise name: the library's if it's one of them, or the name given (capitalised). */
+function exerciseName(raw) {
+  const lib = libraryName(raw);
+  if (lib) return { name: lib, lib: true };
+  const n = short(raw, 40);
+  return n ? { name: n.charAt(0).toUpperCase() + n.slice(1), lib: false } : null;
+}
+
+const splitForProgram = (key) => (/^ul|^pb|^lower/.test(key || '') ? 'upper-lower' : /^ppl|^cba|^bro/.test(key || '') ? 'ppl' : 'full-body');
+
+/** The program in the code: a library key ({ key }), your own program ({ custom }), or null. */
+function readProgram(raw, warn) {
+  if (raw == null || raw === '') return null;
+  if (typeof raw === 'string') {
+    const k = raw.trim().toLowerCase();
+    const byKey = libraryProgram(k) || PROGRAMS.find((p) => exKey(p.name) === exKey(raw));
+    if (byKey) return { key: byKey.key };
+    warn(`The program "${short(raw, 30)}" isn't in the app: picked one for your training days instead.`);
+    return null;
+  }
+  if (typeof raw !== 'object' || !Array.isArray(raw.days)) return null;
+  const days = [];
+  raw.days.slice(0, 7).forEach((d, i) => {
+    if (!d || typeof d !== 'object' || !Array.isArray(d.exercises)) return;
+    const exercises = [];
+    for (const e of d.exercises.slice(0, 14)) {
+      const named = exerciseName(typeof e === 'string' ? e : e?.name ?? e?.exercise);
+      if (!named || exercises.some((x) => x.name === named.name)) continue;
+      const sets = Math.round(clamp(num(e?.sets) ?? 3, 1, 8));
+      const reps = repsOf(e?.reps) || (EXERCISES[named.name]?.reps ? [...EXERCISES[named.name].reps] : [8, 12]);
+      const ex = { name: named.name, sets, reps };
+      if (!named.lib) {
+        const m = muscleOf(e?.muscle) || guessMuscle(named.name);
+        if (MUSCLES[m]) ex.muscle = m;
+      }
+      exercises.push(ex);
+    }
+    if (exercises.length) days.push({ id: `d${days.length + 1}`, name: short(d.name || `Workout ${String.fromCharCode(65 + i)}`, 30), exercises });
+  });
+  if (!days.length) {
+    warn("The program in the code had no exercises the app could read: picked one for your training days instead.");
+    return null;
+  }
+  return { custom: { name: short(raw.name || 'My program', 40), days } };
+}
+
+/** Working weights you already lift: [{ name, kg, reps }]. */
+function readLifts(raw, warn) {
+  const lifts = [];
+  for (const l of (Array.isArray(raw) ? raw : []).slice(0, 20)) {
+    if (!l || typeof l !== 'object') continue;
+    const named = exerciseName(l.exercise ?? l.name);
+    let kg = num(l.kg ?? l.weight ?? l.weightKg);
+    if (kg == null && num(l.lb ?? l.lbs) != null) kg = num(l.lb ?? l.lbs) / 2.2046;
+    const reps = num(l.reps);
+    if (!named || kg == null || lifts.some((x) => x.name === named.name)) continue;
+    if (kg > 400) {
+      warn(`${named.name}: ${kg} kg looks wrong, left out.`);
+      continue;
+    }
+    lifts.push({ name: named.name, kg: round(clamp(kg, 0, 400), 0.5), reps: Math.round(clamp(reps ?? 8, 1, 50)) });
+  }
+  return lifts;
+}
+
+function readSleep(raw) {
+  const sl = raw && typeof raw === 'object' ? raw : {};
+  const wake = timeOf(sl.wake ?? sl.wakeUp ?? sl.wakeTime);
+  const bed = timeOf(sl.bed ?? sl.bedtime ?? sl.bedTime ?? sl.sleep);
+  return wake || bed ? { wake, bed } : null;
+}
+
+function readMoney(raw) {
+  const m = raw && typeof raw === 'object' ? raw : {};
+  const amount = (v, max) => {
+    const n = num(v);
+    return n != null && n > 0 ? Math.round(clamp(n, 0, max) * 100) / 100 : null;
+  };
+  const out = { gymMonthly: amount(m.gymMonthly ?? m.gym ?? m.gymFee, 500), income: amount(m.income, 100000), budget: amount(m.budget ?? m.spend, 100000) };
+  return out.gymMonthly || out.income || out.budget ? out : null;
+}
+
+function readName(raw) {
+  const n = typeof raw === 'string' ? short(raw.replace(/["<>]/g, ''), 20) : '';
+  return n || null;
+}
+
 /** Activity factor from training days, for the maintenance estimate. */
 export const activityForDays = (days) => (days == null ? 1.55 : days <= 0 ? 1.2 : days <= 2 ? 1.375 : days <= 5 ? 1.55 : 1.725);
 
@@ -425,11 +601,16 @@ export function checkPlan(code, { today = dayKey(), current = {} } = {}) {
 
   // Training
   const t = code.training && typeof code.training === 'object' ? code.training : {};
-  let daysPerWeek = num(t.daysPerWeek ?? t.days ?? t.sessionsPerWeek);
+  let daysPerWeek = num(t.daysPerWeek ?? (typeof t.days === 'number' || typeof t.days === 'string' ? t.days : null) ?? t.sessionsPerWeek);
   if (daysPerWeek != null) daysPerWeek = Math.round(clamp(daysPerWeek, 0, 7));
-  const split = splitOf(t.split) ?? (daysPerWeek == null || daysPerWeek === 4 ? 'upper-lower' : daysPerWeek <= 3 ? 'full-body' : 'ppl');
-  if (daysPerWeek == null) daysPerWeek = TRAINING_SPLITS[split].days;
+  const split = splitOf(t.split);
+  const read = readProgram(t.program ?? t.programKey ?? (Array.isArray(t.days) ? { name: t.name, days: t.days } : null), warn);
+  const programKey = read?.key ?? (read?.custom ? null : programForSplit(split, daysPerWeek));
+  const customProgram = read?.custom ?? null;
+  if (daysPerWeek == null) daysPerWeek = customProgram ? Math.min(7, customProgram.days.length) : libraryProgram(programKey).perWeek;
   const activityFactor = activityForDays(daysPerWeek);
+  const lifts = readLifts(t.lifts ?? t.startingWeights ?? t.currentLifts, warn);
+  const trainTime = timeOf(t.time ?? t.trainTime);
 
   let maintenance = num(b.maintenance ?? b.maintenanceKcal ?? b.tdee);
   let maintenanceEstimated = false;
@@ -575,7 +756,10 @@ export function checkPlan(code, { today = dayKey(), current = {} } = {}) {
       phases,
       body: { sex, age, heightCm, weightKg, fatPct, goalFatPct, maintenance, maintenanceEstimated },
       activityFactor,
-      training: { daysPerWeek, split },
+      training: { daysPerWeek, split: split ?? splitForProgram(programKey), program: programKey, custom: customProgram, lifts, time: trainTime },
+      sleep: readSleep(code.sleep),
+      money: readMoney(code.money),
+      alterName: readName(code.alterName ?? code.alter),
       habits,
       quits,
     },

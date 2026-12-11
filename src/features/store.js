@@ -6,6 +6,7 @@ import { DEFAULT_CORE, HABIT_PARTS, PLAN_HABITS, PRESETS_VERSION, SKINCARE, name
 import { DEFAULT_PLAN, EMPTY_BODY, cycleFor, isCustomPlan } from './plan';
 import { EMPTY_TRAINING, activeProgram, exerciseInfo, fromLibrary, makeSession, newExercise } from './training';
 import { EXERCISES } from './exercises';
+import { shiftTime } from './clock';
 import { SLEEP_GOAL_MIN, sleepMinutes } from './sleep';
 import { EMPTY_MONEY } from './money';
 import { EMPTY_NUTRITION, QUICK_ADD, entryTime, entryTotals, foodTargets, mealForTime } from './nutrition';
@@ -298,6 +299,51 @@ export function activeStreak(state) {
 
 /** @type {React.Context<any>} */
 const StoreContext = createContext(null);
+
+/**
+ * An imported plan's training: its program (a library one, the copy you already have of it, or its
+ * own) becomes the one you follow, with its workouts a week; the lifts you told the AI become the
+ * starting weights of exercises you haven't logged yet.
+ */
+function planTraining(training, t) {
+  const programs = training.programs || [];
+  let program;
+  if (t.custom) program = { ...t.custom, id: uid(), perWeek: t.daysPerWeek };
+  else {
+    const fresh = fromLibrary(t.program, uid());
+    const same = programs.find((x) => x.from === t.program && JSON.stringify(x.days) === JSON.stringify(fresh.days));
+    program = same ? { ...same, perWeek: t.daysPerWeek } : { ...fresh, perWeek: t.daysPerWeek };
+  }
+  const has = programs.some((x) => x.id === program.id);
+  const baseline = { ...(training.baseline || {}) };
+  for (const l of t.lifts || []) baseline[l.name] = { kg: l.kg, reps: l.reps };
+  let next = {
+    ...training,
+    split: t.split,
+    daysPerWeek: t.daysPerWeek,
+    programs: has ? programs.map((x) => (x.id === program.id ? program : x)) : [...programs, program],
+    programId: program.id,
+    baseline,
+  };
+  for (const d of program.days) for (const e of d.exercises) if (e.muscle) next = withCustom(next, e.name, e.muscle);
+  return next;
+}
+
+/** The rest of an imported plan: reminder times from your sleep and training, gym fee, money, alter name. */
+function planExtras(s, p) {
+  const out = {};
+  const times = { ...(s.reminders?.times || {}) };
+  if (p.sleep?.wake) times.weigh = shiftTime(p.sleep.wake, 15);
+  if (p.sleep?.bed) times.bed = shiftTime(p.sleep.bed, -30);
+  if (p.training?.time) times.train = shiftTime(p.training.time, -30);
+  if (p.sleep || p.training?.time) out.reminders = { ...s.reminders, times };
+  if (p.money?.gymMonthly) out.prefs = { ...s.prefs, gymMonthly: p.money.gymMonthly };
+  if (p.money?.budget || p.money?.income) {
+    out.money = { ...s.money, ...(p.money.budget ? { budget: p.money.budget } : {}), ...(p.money.income ? { income: p.money.income } : {}) };
+  }
+  if (p.alterName) out.alterName = p.alterName;
+  return out;
+}
 
 /** Remembers an exercise you made up (not in the library) with its muscle group. */
 function withCustom(training, name, muscle) {
@@ -686,6 +732,11 @@ export function StoreProvider({ children }) {
             goal: s.nutrition.goal,
             split: s.training.split ?? null,
             daysPerWeek: s.training.daysPerWeek ?? null,
+            trainingSetup: { programs: s.training.programs ?? null, programId: s.training.programId ?? null, baseline: s.training.baseline ?? null },
+            reminderTimes: s.reminders?.times ?? {},
+            gymMonthly: s.prefs?.gymMonthly ?? null,
+            moneyPlan: { budget: s.money?.budget ?? null, income: s.money?.income ?? null },
+            alterName: s.alterName,
             habits: s.habits,
             archivedHabits: s.archivedHabits || [],
             program: s.program,
@@ -696,7 +747,8 @@ export function StoreProvider({ children }) {
           program: coreIds.length ? withCore(s.program, coreIds) : s.program,
           quits: [...s.quits, ...newQuits],
           nutrition: { ...s.nutrition, goal: { mode: 'plan' } },
-          training: { ...s.training, split: p.training.split, daysPerWeek: p.training.daysPerWeek },
+          training: planTraining(s.training, p.training),
+          ...planExtras(s, p),
         };
       });
     },
@@ -710,7 +762,16 @@ export function StoreProvider({ children }) {
           yearPlan: u.yearPlan,
           planUndo: null,
           nutrition: { ...s.nutrition, goal: u.goal },
-          training: { ...s.training, split: u.split ?? undefined, daysPerWeek: u.daysPerWeek ?? undefined },
+          training: {
+            ...s.training,
+            split: u.split ?? undefined,
+            daysPerWeek: u.daysPerWeek ?? undefined,
+            ...(u.trainingSetup ? { programs: u.trainingSetup.programs ?? [], programId: u.trainingSetup.programId, baseline: u.trainingSetup.baseline ?? undefined } : {}),
+          },
+          ...(u.reminderTimes ? { reminders: { ...s.reminders, times: u.reminderTimes } } : {}),
+          ...('gymMonthly' in u ? { prefs: { ...s.prefs, gymMonthly: u.gymMonthly } } : {}),
+          ...(u.moneyPlan ? { money: { ...s.money, ...u.moneyPlan } } : {}),
+          ...(u.alterName ? { alterName: u.alterName } : {}),
           habits: u.habits,
           archivedHabits: u.archivedHabits,
           program: u.program,

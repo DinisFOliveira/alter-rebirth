@@ -7,6 +7,7 @@
  *   programs: [program],                   your programs (picked from the library or made by you)
  *   programId,                             the one you follow
  *   custom: { name: { muscle } },          exercises you created
+ *   baseline: { name: { kg, reps } },      working weights from an imported plan, before your first log
  *   split?, daysPerWeek?                   from an imported plan, before programs existed
  * }
  * program = { id, name, from?, perWeek, days: [{ id, name, exercises: [{ name, sets, reps: [low, high], muscle? }] }] }
@@ -183,14 +184,18 @@ export function sessionDiffers(program, session) {
 
 // ---------- History ----------
 
-/** Your hard sets for an exercise the last time you did it before `day`. */
+/**
+ * Your hard sets for an exercise the last time you did it before `day`. Never done yet: the working
+ * weight your imported plan gave for it ({ day: null, baseline: true }), or null.
+ */
 export function lastTime(training, name, day = dayKey()) {
   const days = sessionDays(training).filter((d) => d < day).reverse();
   for (const d of days) {
     const ex = training.sessions[d].exercises.find((e) => e.name === name && workSets(e).length);
     if (ex) return { day: d, sets: workSets(ex) };
   }
-  return null;
+  const b = training?.baseline?.[name];
+  return b && b.reps > 0 ? { day: null, sets: [{ kg: b.kg || 0, reps: b.reps }], baseline: true } : null;
 }
 
 /** Best set score (see setScore) for an exercise before `day`. */

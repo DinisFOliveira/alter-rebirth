@@ -210,7 +210,7 @@ export default function TrainScreen() {
                             <Text style={styles.previewName} numberOfLines={1}>
                               {e.name}
                             </Text>
-                            {top ? <Text style={styles.previewLast}>Last: {fmtSet(top, info.secs)}</Text> : null}
+                            {top ? <Text style={styles.previewLast}>{last.day ? 'Last' : 'From your plan'}: {fmtSet(top, info.secs)}</Text> : null}
                           </View>
                           <Text style={styles.previewSets}>
                             {e.sets} × {repsLabel(e.reps || info.reps)}

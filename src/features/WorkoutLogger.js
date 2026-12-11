@@ -236,7 +236,7 @@ export function ExerciseCard({ ex, index, count, day, training, finished, rest, 
       return { set, j, label: 'W', type: 'warmup', prev: null, target: { kg: sug?.kg ?? null, reps: sug?.reps ?? 10 } };
     }
     const k = before.filter((x) => x.type !== 'warmup').length + 1;
-    const p = last?.sets[k - 1];
+    const p = last?.baseline ? last.sets[0] : last?.sets[k - 1];
     const prevText = p ? `${p.kg > 0 ? `${kgText(p.kg)} × ` : ''}${p.reps}${unit}` : null;
     // The set before this one today: its weight carries on (what you really used beats the suggestion).
     const prior = before.filter((x) => x.type !== 'warmup' && x.kg != null).pop();
@@ -298,7 +298,7 @@ export function ExerciseCard({ ex, index, count, day, training, finished, rest, 
       </View>
 
       {!finished ? <Text style={[styles.tip, tip.up && { color: colors.accent2 }]}>{tip.up ? '⬆️ ' : '🎯 '}{tip.text}</Text> : null}
-      {!finished && last ? <Text style={styles.lastLine}>Last time {shortDate(last.day)}</Text> : null}
+      {!finished && last ? <Text style={styles.lastLine}>{last.day ? `Last time ${shortDate(last.day)}` : 'From the weights in your plan'}</Text> : null}
       {ex.note ? <Text style={styles.note}>📝 {ex.note}</Text> : null}
       {stalled ? (
         <View style={styles.stall}>
