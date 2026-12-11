@@ -7,7 +7,7 @@ import { STREAK_BLOCK, STREAK_XP, programStatus } from './program';
 import { RULES, progression } from './progression';
 import { useNow } from './now';
 import { dayKey, useStore } from './store';
-import { colors, MIN_TAP, pixel, pixelBold, numBold } from './theme';
+import { colors, MIN_TAP, pixel, numBold } from './theme';
 
 const EVENT_ICON = { miss: '❌', relapse: '💀', heal: '💚', streak: '🔥', rest: '🌧️', workout: '🏋️', comeback: '💪', redeem: '🔁' };
 
@@ -177,30 +177,6 @@ export default function ProgramCard() {
         </Text>
       </View>
 
-      <View style={styles.statsRow}>
-        <View
-          style={styles.stat}
-          accessible
-          accessibilityLabel={`${prog.strikes} of ${RULES.strikesToRelapse} strikes`}
-        >
-          <Text style={styles.statValue}>
-            {Array.from({ length: RULES.strikesToRelapse }, (_, i) => (i < prog.strikes ? '❌' : '⚪')).join('')}
-          </Text>
-          <Text style={styles.statLabel}>strikes</Text>
-        </View>
-      </View>
-
-      {prog.strikes === RULES.strikesToRelapse - 1 ? (
-        <View style={styles.danger}>
-          <Text style={styles.dangerText}>
-            ⚠️ One more missed day and {state.alterName} drops a level.
-            {prog.healIn ? ` ${prog.healIn} perfect ${prog.healIn === 1 ? 'day' : 'days'} in a row ${prog.healIn === 1 ? 'heals' : 'heal'} a strike.` : ''}
-          </Text>
-        </View>
-      ) : prog.strikes > 0 ? (
-        <Text style={styles.timelineNote}>{prog.healIn} perfect days in a row heal a strike</Text>
-      ) : null}
-
       <View style={styles.streakHead}>
         <Text style={styles.subTitle}>STREAK BONUS</Text>
         {prog.streak > 0 ? (
@@ -297,10 +273,6 @@ const styles = StyleSheet.create({
   today: { marginTop: 14, backgroundColor: colors.cardAlt, borderRadius: 12, padding: 12 },
   todayDone: { backgroundColor: '#12241F' },
   todayText: { color: colors.text, fontWeight: '600', textAlign: 'center' },
-  statsRow: { flexDirection: 'row', marginTop: 14 },
-  stat: { flex: 1, alignItems: 'center' },
-  statValue: { color: colors.text, fontSize: 20, fontWeight: '800', ...pixelBold },
-  statLabel: { color: colors.muted, fontSize: 12, marginTop: 2 },
   streakHead: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'baseline', marginTop: 16, gap: 8 },
   streakCount: { color: colors.fire, fontSize: 13, fontWeight: '800', marginBottom: 6 },
   blocks: { flexDirection: 'row', gap: 6 },
@@ -317,8 +289,6 @@ const styles = StyleSheet.create({
   blockOn: { backgroundColor: '#2E1C10', borderColor: colors.fire },
   blockNext: { borderColor: colors.fire, borderStyle: 'dashed' },
   blockText: { color: colors.muted, fontSize: 14, fontWeight: '800', ...numBold },
-  danger: { marginTop: 12, backgroundColor: '#2A1218', borderRadius: 12, padding: 12, borderWidth: 1, borderColor: colors.danger },
-  dangerText: { color: colors.text, fontSize: 13, lineHeight: 19, fontWeight: '600' },
   subTitle: { color: colors.muted, fontSize: 12, fontWeight: '800', letterSpacing: 1.2, marginBottom: 6, ...pixel },
   event: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', paddingVertical: 4, gap: 8 },
   eventText: { color: colors.text, fontSize: 13, flex: 1 },

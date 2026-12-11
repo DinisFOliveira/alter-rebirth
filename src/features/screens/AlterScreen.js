@@ -9,7 +9,7 @@ import { useBarScroll } from '../nav';
 import { colors, pixel, pixelBold, numBold, TAB_BAR_SPACE } from '../theme';
 import { dayKey, useStore } from '../store';
 import { alterMood } from '../insights';
-import { progression } from '../progression';
+import { RULES, progression } from '../progression';
 import { useNow } from '../now';
 
 export default function AlterScreen() {
@@ -27,6 +27,9 @@ export default function AlterScreen() {
   const stageIndex = stageIndexFor(lv.level);
   const stage = STAGES[stageIndex];
   const next = STAGES[stageIndex + 1];
+  const lastStrike = prog.strikes === RULES.strikesToRelapse - 1;
+  const healNote = prog.healIn ? `${prog.healIn} perfect ${prog.healIn === 1 ? 'day' : 'days'} in a row ${prog.healIn === 1 ? 'heals' : 'heal'} a strike.` : '';
+  const strikeNote = lastStrike ? `One more missed day and ${state.alterName} drops a level. ${healNote}`.trim() : healNote;
   const stats = computeStats(state);
   const maxStat = Math.max(10, ...STAT_KEYS.map((k) => stats[k]));
 
@@ -47,16 +50,32 @@ export default function AlterScreen() {
           <Text style={[styles.stage, { color: stage.color }]}>
             {stage.name.toUpperCase()} · LEVEL {lv.level}
           </Text>
-          <AlterAvatar stage={stageIndex} size={240} mood={mood.key} />
-          <Pressable
-            onPress={() => setPathOpen(true)}
-            style={styles.info}
-            hitSlop={8}
-            accessibilityRole="button"
-            accessibilityLabel="Evolution path"
-          >
-            <Text style={styles.infoText}>i</Text>
-          </Pressable>
+          {/* The ⓘ sits in the alter's corner, whatever shows under it. */}
+          <View style={styles.avatarBox}>
+            <AlterAvatar stage={stageIndex} size={240} mood={mood.key} />
+            <Pressable
+              onPress={() => setPathOpen(true)}
+              style={styles.info}
+              hitSlop={8}
+              accessibilityRole="button"
+              accessibilityLabel="Evolution path"
+            >
+              <Text style={styles.infoText}>i</Text>
+            </Pressable>
+          </View>
+          {/* Strikes show only once you have one. */}
+          {prog.strikes > 0 ? (
+            <View
+              style={styles.strikes}
+              accessible
+              accessibilityLabel={`${prog.strikes} of ${RULES.strikesToRelapse} strikes. ${strikeNote}`}
+            >
+              <Text style={styles.strikeIcons}>
+                {Array.from({ length: RULES.strikesToRelapse }, (_, i) => (i < prog.strikes ? '❌' : '⚪')).join('  ')}
+              </Text>
+              <Text style={[styles.strikeNote, lastStrike && { color: colors.danger }]}>{strikeNote}</Text>
+            </View>
+          ) : null}
         </View>
 
         <ProgramCard />
@@ -153,6 +172,11 @@ const styles = StyleSheet.create({
   bubbleMood: { color: colors.text, fontSize: 14, fontWeight: '700', lineHeight: 20 },
   bubbleLine: { color: colors.muted, fontSize: 14, lineHeight: 20, marginTop: 4 },
   hero: { alignItems: 'center', marginBottom: 18 },
+  avatarBox: { alignSelf: 'stretch', alignItems: 'center' },
+  // Under the alter, with room around it: the strikes and what they mean.
+  strikes: { alignItems: 'center', marginTop: 14, paddingHorizontal: 24 },
+  strikeIcons: { fontSize: 18, letterSpacing: 1 },
+  strikeNote: { color: colors.muted, fontSize: 13, lineHeight: 18, textAlign: 'center', marginTop: 6 },
   nameRow: { flexDirection: 'row', alignItems: 'center', gap: 8 },
   name: { color: colors.text, fontSize: 30, fontWeight: '800', letterSpacing: 0, ...pixelBold },
   stage: { fontSize: 13, fontWeight: '800', letterSpacing: 1.5, marginTop: 4 },
