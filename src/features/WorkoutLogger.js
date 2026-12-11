@@ -72,7 +72,7 @@ export function RestTimer({ since, target, onChange, onDismiss }) {
   );
 }
 
-function SetRow({ set, label, type, prev, target, info, finished, name, onCommit, onDone, onMenu }) {
+function SetRow({ set, label, type, prev, target, info, finished, name, logKg, onCommit, onDone, onMenu }) {
   const [kgDraft, setKgDraft] = useState(null);
   const [repsDraft, setRepsDraft] = useState(null);
   const done = set.done !== false;
@@ -100,6 +100,21 @@ function SetRow({ set, label, type, prev, target, info, finished, name, onCommit
     }
     let kg = parse(kgShown, 999);
     let reps = parse(repsShown, 999);
+    if (!logKg) {
+      // Only ticking: the reps are confirmed, no weight.
+      if (reps === undefined) {
+        Alert.alert('Check the number', `The ${what} don't look right.`);
+        return;
+      }
+      if (reps == null) reps = target.reps;
+      if (!(reps > 0)) {
+        Alert.alert(`How many ${what}?`, `Set the ${what} you did with − and +, then tick the set.`);
+        return;
+      }
+      setRepsDraft(null);
+      onDone({ kg: null, reps: Math.round(reps) });
+      return;
+    }
     if (kg === undefined || reps === undefined) {
       Alert.alert('Check the numbers', `The weight or the ${what} doesn't look right.`);
       return;
@@ -117,6 +132,16 @@ function SetRow({ set, label, type, prev, target, info, finished, name, onCommit
     setKgDraft(null);
     setRepsDraft(null);
     onDone({ kg: Math.round(kg * 100) / 100, reps: Math.round(reps) });
+  };
+
+  // − and + step the reps from what is shown (typed, logged, or the grey suggestion).
+  const stepReps = (by) => {
+    const typed = parse(repsShown, 999);
+    const from = typed == null || typed === undefined ? target.reps ?? 0 : typed;
+    const reps = Math.max(1, Math.min(999, Math.round(from) + by));
+    setRepsDraft(null);
+    Haptics.selectionAsync().catch(() => {});
+    if (reps !== set.reps) onCommit({ reps });
   };
 
   const rirIndex = RIR_STEPS.indexOf(set.rir ?? null);
@@ -150,12 +175,13 @@ function SetRow({ set, label, type, prev, target, info, finished, name, onCommit
       </Pressable>
       {finished ? (
         <>
-          <Text style={[styles.cKg, styles.cellText]}>{set.kg ? kgText(set.kg) : 'BW'}</Text>
-          <Text style={[styles.cReps, styles.cellText]}>{set.reps}</Text>
-          <Text style={[styles.cRir, styles.cellText, { color: colors.muted }]}>{set.rir == null ? '' : set.rir >= 4 ? '4+' : set.rir}</Text>
+          {logKg ? <Text style={[styles.cKg, styles.cellText]}>{set.kg ? kgText(set.kg) : set.kg === 0 ? 'BW' : '–'}</Text> : null}
+          <Text style={[logKg ? styles.cReps : styles.cRepsWide, styles.cellText]}>{set.reps}</Text>
+          {logKg ? <Text style={[styles.cRir, styles.cellText, { color: colors.muted }]}>{set.rir == null ? '' : set.rir >= 4 ? '4+' : set.rir}</Text> : null}
         </>
       ) : (
         <>
+          {logKg ? (
           <TextInput
             value={kgShown}
             onChangeText={setKgDraft}
@@ -169,19 +195,41 @@ function SetRow({ set, label, type, prev, target, info, finished, name, onCommit
             style={[styles.cKg, styles.input, done && styles.inputDone]}
             accessibilityLabel={`${a11yName}, kilograms${target.kg != null && !kgShown ? `, suggested ${kgText(target.kg)}` : ''}`}
           />
-          <TextInput
-            value={repsShown}
-            onChangeText={setRepsDraft}
-            onEndEditing={commitReps}
-            placeholder={target.reps != null ? String(target.reps) : '–'}
-            placeholderTextColor={colors.muted}
-            keyboardType="number-pad"
-            inputAccessoryViewID={KEYBOARD_DONE}
-            selectTextOnFocus
-            maxLength={3}
-            style={[styles.cReps, styles.input, done && styles.inputDone]}
-            accessibilityLabel={`${a11yName}, ${what}${target.reps != null && !repsShown ? `, suggested ${target.reps}` : ''}`}
-          />
+          ) : null}
+          <View style={[logKg ? styles.cReps : styles.cRepsWide, styles.repsGroup]}>
+            <Pressable
+              onPress={() => stepReps(-1)}
+              accessibilityRole="button"
+              accessibilityLabel={`One ${what === 'reps' ? 'rep' : 'second'} less, ${a11yName}`}
+              hitSlop={{ top: 6, bottom: 6 }}
+              style={({ pressed }) => [styles.repBtn, !logKg && styles.repBtnWide, { opacity: pressed ? 0.5 : 1 }]}
+            >
+              <Ionicons name="remove" size={16} color={colors.accentText} />
+            </Pressable>
+            <TextInput
+              value={repsShown}
+              onChangeText={setRepsDraft}
+              onEndEditing={commitReps}
+              placeholder={target.reps != null ? String(target.reps) : '–'}
+              placeholderTextColor={colors.muted}
+              keyboardType="number-pad"
+              inputAccessoryViewID={KEYBOARD_DONE}
+              selectTextOnFocus
+              maxLength={3}
+              style={[styles.repsInput, styles.input, done && styles.inputDone]}
+              accessibilityLabel={`${a11yName}, ${what}${target.reps != null && !repsShown ? `, suggested ${target.reps}` : ''}`}
+            />
+            <Pressable
+              onPress={() => stepReps(1)}
+              accessibilityRole="button"
+              accessibilityLabel={`One ${what === 'reps' ? 'rep' : 'second'} more, ${a11yName}`}
+              hitSlop={{ top: 6, bottom: 6 }}
+              style={({ pressed }) => [styles.repBtn, !logKg && styles.repBtnWide, { opacity: pressed ? 0.5 : 1 }]}
+            >
+              <Ionicons name="add" size={16} color={colors.accentText} />
+            </Pressable>
+          </View>
+          {logKg ? (
           <Pressable
             onPress={() => onCommit({ rir: nextRir })}
             accessibilityRole="button"
@@ -191,6 +239,7 @@ function SetRow({ set, label, type, prev, target, info, finished, name, onCommit
           >
             <Text style={[styles.rirText, set.rir != null && { color: colors.text }]}>{set.rir == null ? '–' : set.rir >= 4 ? '4+' : set.rir}</Text>
           </Pressable>
+          ) : null}
         </>
       )}
       {finished ? (
@@ -214,7 +263,11 @@ function SetRow({ set, label, type, prev, target, info, finished, name, onCommit
 }
 
 /** One exercise of today's workout: its tips and its set rows. */
-export function ExerciseCard({ ex, index, count, day, training, finished, rest, onRestChange, onRestDismiss, actions, onSwap, onNote, onHistory, onSetDone }) {
+/**
+ * `logKg` false: a quick workout, sets are only ticked (no KG or RIR).
+ * `onSetCount(n)` is told the new number of working sets after one is added or deleted.
+ */
+export function ExerciseCard({ ex, index, count, day, training, finished, logKg = true, rest, onRestChange, onRestDismiss, actions, onSwap, onNote, onHistory, onSetDone, onSetCount }) {
   const info = exerciseInfo(ex.name, training, ex);
   const last = lastTime(training, ex.name, day);
   const tip = suggestion(ex.name, last, info);
@@ -261,7 +314,14 @@ export function ExerciseCard({ ex, index, count, day, training, finished, rest, 
     ].filter(([t]) => (s.type || null) !== t);
     showActions(`${ex.name}, ${s.type ? TYPE_NAME[s.type] : `set ${rows.find((r) => r.j === j)?.label}`}`, [
       ...types.map(([t, label]) => ({ label, onPress: () => actions.updateSet(day, index, j, { type: t || undefined }) })),
-      { label: 'Delete set', destructive: true, onPress: () => actions.removeSet(day, index, j) },
+      {
+        label: 'Delete set',
+        destructive: true,
+        onPress: () => {
+          actions.removeSet(day, index, j);
+          if (s.type !== 'warmup') onSetCount?.(works.length - 1);
+        },
+      },
     ]);
   };
 
@@ -328,10 +388,12 @@ export function ExerciseCard({ ex, index, count, day, training, finished, rest, 
       <View style={styles.table}>
         <View style={styles.tHead} importantForAccessibility="no-hide-descendants" accessibilityElementsHidden>
           <Text style={[styles.cSet, styles.th]}>SET</Text>
-          <Text style={[styles.cPrev, styles.th, { textAlign: 'left', paddingLeft: 4 }]}>PREVIOUS</Text>
-          <Text style={[styles.cKg, styles.th]}>{info.equip === 'bodyweight' ? '+KG' : 'KG'}</Text>
-          <Text style={[styles.cReps, styles.th]}>{info.secs ? 'SECS' : 'REPS'}</Text>
-          <Text style={[styles.cRir, styles.th]}>RIR</Text>
+          <Text style={[styles.cPrev, styles.th, { textAlign: 'left', paddingLeft: 4 }]} numberOfLines={1}>
+            {logKg ? 'LAST' : 'PREVIOUS'}
+          </Text>
+          {logKg ? <Text style={[styles.cKg, styles.th]}>{info.equip === 'bodyweight' ? '+KG' : 'KG'}</Text> : null}
+          <Text style={[logKg ? styles.cReps : styles.cRepsWide, styles.th]}>{info.secs ? 'SECS' : 'REPS'}</Text>
+          {logKg ? <Text style={[styles.cRir, styles.th]}>RIR</Text> : null}
           <View style={styles.cCheck} />
         </View>
         {rows.map((r) => (
@@ -345,6 +407,7 @@ export function ExerciseCard({ ex, index, count, day, training, finished, rest, 
             info={info}
             name={ex.name}
             finished={finished}
+            logKg={logKg}
             onCommit={(patch) => actions.updateSet(day, index, r.j, patch)}
             onDone={(values) => done(r.j, values)}
             onMenu={() => setMenu(r.j)}
@@ -354,7 +417,10 @@ export function ExerciseCard({ ex, index, count, day, training, finished, rest, 
       {rest && !finished ? <RestTimer key={rest.since} since={rest.since} target={rest.target} onChange={onRestChange} onDismiss={onRestDismiss} /> : null}
       {!finished ? (
         <Pressable
-          onPress={() => actions.addSetRow(day, index)}
+          onPress={() => {
+            actions.addSetRow(day, index);
+            onSetCount?.(works.length + 1);
+          }}
           accessibilityRole="button"
           accessibilityLabel={`Add a set to ${ex.name}`}
           style={({ pressed }) => [styles.addSet, { opacity: pressed ? 0.6 : 1 }]}
@@ -391,9 +457,14 @@ const styles = StyleSheet.create({
   cellText: { color: colors.text, fontSize: 15, textAlign: 'center', ...numBold },
   cSet: { width: 30 },
   cPrev: { flex: 1, minWidth: 0, alignItems: 'flex-start', paddingLeft: 4 },
-  cKg: { width: 62 },
-  cReps: { width: 50 },
-  cRir: { width: 36 },
+  cKg: { width: 56 },
+  cReps: { width: 92 },
+  cRepsWide: { width: 150 },
+  cRir: { width: 32 },
+  repsGroup: { flexDirection: 'row', alignItems: 'center' },
+  repsInput: { flex: 1, minWidth: 0 },
+  repBtn: { width: 26, height: 36, alignItems: 'center', justifyContent: 'center' },
+  repBtnWide: { width: 44 },
   cCheck: { width: 40 },
   setLabel: { color: colors.text, fontSize: 15, ...numBold },
   prev: { color: colors.muted, fontSize: 13, ...num },

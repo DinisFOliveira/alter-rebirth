@@ -225,6 +225,12 @@ export function suggestion(name, last, info = exerciseInfo(name)) {
     if (info.equip === 'bodyweight' && info.step === 0) return { text: `Do ${low}–${high} reps with 1–3 left in the tank.`, kg: 0, reps: low };
     return { text: `Find a weight you can lift ${low}–${high} times with 1–3 reps left.`, kg: null, reps: low };
   }
+  // Last time only ticked (no weight logged) on a weighted lift: go by the reps alone.
+  if (!info.secs && info.equip !== 'bodyweight' && last.sets.every((s) => s.kg == null)) {
+    const best = Math.max(...last.sets.map((s) => s.reps || 0));
+    if (last.sets.every((s) => s.reps >= high)) return { text: `You hit ${high} reps on every set: time for more weight.`, kg: null, reps: low, up: true };
+    return { text: `Beat ${best} reps: one more rep on at least one set.`, kg: null, reps: best };
+  }
   const topKg = Math.max(...last.sets.map((s) => s.kg || 0));
   const top = last.sets.filter((s) => (s.kg || 0) === topKg);
   const best = Math.max(...top.map((s) => s.reps));

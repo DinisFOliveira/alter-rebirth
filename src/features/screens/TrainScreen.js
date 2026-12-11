@@ -68,11 +68,37 @@ export default function TrainScreen() {
   const view = state.prefs?.trainView === 'calories' ? 'calories' : 'workout';
   const minutes = session?.startedAt && !session.finished ? Math.max(0, Math.round((now.getTime() - session.startedAt) / 60000)) : null;
 
-  const start = (dayId) => {
+  const start = (dayId, logKg = session?.logKg !== false) => {
     Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Medium).catch(() => {});
-    store.startWorkout(today, dayId);
+    store.startWorkout(today, dayId, logKg);
     setPick(null);
     setRest(null);
+    setKeepToday([]);
+  };
+  // Every workout starts with one question: log the weights, or just tick the sets off?
+  const askStart = (dayId) =>
+    Alert.alert('Log the weights today?', 'Just ticking is quicker: confirm each set and move on. You can switch any time in ⋯.', [
+      { text: 'Just tick sets', onPress: () => start(dayId, false) },
+      { text: 'Log kg', onPress: () => start(dayId, true) },
+      { text: 'Cancel', style: 'cancel' },
+    ]);
+
+  // Sets added or deleted: offer to make it the plan, so it needn't be done every time.
+  // "Just today" is remembered for that exercise until the next workout.
+  const [keepToday, setKeepToday] = useState([]);
+  const askPlanSets = (name, n) => {
+    if (!session || session.program !== program.id || keepToday.includes(name) || !(n >= 1)) return;
+    const d = program.days.find((x) => x.id === session.day);
+    const planned = d?.exercises.find((e) => e.name === name);
+    if (!planned || planned.sets === n) return;
+    Alert.alert(
+      `${n} sets from now on?`,
+      `${name} in ${d.name} has ${planned.sets} ${planned.sets === 1 ? 'set' : 'sets'} in ${program.name}. Change it to ${n}, so you don't have to every time?`,
+      [
+        { text: 'Just today', style: 'cancel', onPress: () => setKeepToday((k) => [...k, name]) },
+        { text: `Make it ${n}`, onPress: () => store.setPlannedSets(program.id, d.id, name, n) },
+      ]
+    );
   };
 
   const askToSave = (s) =>
@@ -109,6 +135,11 @@ export default function TrainScreen() {
             .filter((d) => !(session.program === program.id && d.id === session.day))
             .map((d) => ({ label: `Switch to ${d.name}`, onPress: () => start(d.id) }))
         : []),
+      !session.finished
+        ? session.logKg === false
+          ? { label: 'Log the weights (kg)', onPress: () => store.setWorkoutLogKg(today, true) }
+          : { label: 'Just tick sets (no kg)', onPress: () => store.setWorkoutLogKg(today, false) }
+        : null,
       session.finished ? { label: 'Reopen the workout', onPress: () => store.reopenWorkout(today) } : null,
       session.finished && session.program === program.id && sessionDiffers(program, session)
         ? { label: `Keep today's exercises in ${program.name}`, onPress: () => store.saveSessionToProgram(today) }
@@ -229,11 +260,11 @@ export default function TrainScreen() {
                     })}
                     {chosen.exercises.length === 0 ? <Text style={styles.muted}>No exercises in this workout yet: edit the program.</Text> : null}
                   </View>
-                  <Button label={`Start ${chosen.name}`} onPress={() => start(chosen.id)} style={{ marginTop: 14 }} />
+                  <Button label={`Start ${chosen.name}`} onPress={() => askStart(chosen.id)} style={{ marginTop: 14 }} />
                 </>
               ) : null}
               <View style={styles.links}>
-                <Pressable onPress={() => start(null)} accessibilityRole="button" style={styles.linkBtn} hitSlop={4}>
+                <Pressable onPress={() => askStart(null)} accessibilityRole="button" style={styles.linkBtn} hitSlop={4}>
                   <Ionicons name="add-circle-outline" size={18} color={colors.accentText} />
                   <Text style={styles.link}>Empty workout</Text>
                 </Pressable>
@@ -280,6 +311,8 @@ export default function TrainScreen() {
                   day={today}
                   training={training}
                   finished={session.finished}
+                  logKg={session.logKg !== false}
+                  onSetCount={(n) => askPlanSets(ex.name, n)}
                   actions={store}
                   rest={rest?.ex === i ? rest : null}
                   onRestChange={(target) => setRest((r) => (r ? { ...r, target } : r))}

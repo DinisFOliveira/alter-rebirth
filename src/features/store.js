@@ -867,10 +867,41 @@ export function StoreProvider({ children }) {
     // ----- Training -----
 
     /** Start the session for a day: a workout of the program you follow, or an empty one (no dayId). */
-    startWorkout(day, dayId) {
+    /** `logKg: false` is a quick workout: sets are only ticked (reps, no weight). */
+    startWorkout(day, dayId, logKg = true) {
       update((s) => {
         const program = activeProgram(s.training);
-        return { training: { ...s.training, sessions: { ...s.training.sessions, [day]: makeSession(program, dayId) } } };
+        const session = { ...makeSession(program, dayId), ...(logKg ? {} : { logKg: false }) };
+        return { training: { ...s.training, sessions: { ...s.training.sessions, [day]: session } } };
+      });
+    },
+    /** Switch a session between logging the weights and only ticking sets. */
+    setWorkoutLogKg(day, logKg) {
+      updateSession(day, (w) => {
+        const next = { ...w };
+        if (logKg) delete next.logKg;
+        else next.logKg = false;
+        return next;
+      });
+    },
+    /** How many working sets an exercise of a workout of the program you follow has, from now on. */
+    setPlannedSets(programId, dayId, name, sets) {
+      update((s) => {
+        const program = activeProgram(s.training);
+        if (program.id !== programId || !(sets >= 1)) return {};
+        const days = program.days.map((d) =>
+          d.id !== dayId ? d : { ...d, exercises: d.exercises.map((e) => (e.name === name ? { ...e, sets: Math.min(10, sets) } : e)) }
+        );
+        const saved = { ...program, days };
+        const programs = s.training.programs || [];
+        const has = programs.some((p) => p.id === program.id);
+        return {
+          training: {
+            ...s.training,
+            programs: has ? programs.map((p) => (p.id === program.id ? saved : p)) : [...programs, saved],
+            programId: program.id,
+          },
+        };
       });
     },
     /** Change a set (kg, reps, rir, type, done) of a session. */
