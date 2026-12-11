@@ -102,8 +102,9 @@ export function SheetScreen({ id }) {
  */
 export function SheetScroll({ header, headerStyle, contentStyle, children, ...rest }) {
   // The wrapping View matters on the iPhone: a ScrollView that is the sheet's first content draws nothing.
+  // It must stay a real view: a plain View is flattened away on native, so `collapsable={false}`.
   return (
-    <View style={{ flex: 1 }}>
+    <View style={{ flex: 1 }} collapsable={false}>
       <ScrollView style={{ flex: 1 }} stickyHeaderIndices={[0]} keyboardShouldPersistTaps="handled" automaticallyAdjustKeyboardInsets {...rest}>
         <View style={headerStyle}>{header}</View>
         <View style={contentStyle}>{children}</View>
