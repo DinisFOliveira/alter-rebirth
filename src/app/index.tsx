@@ -2,7 +2,7 @@ import { StatusBar } from 'expo-status-bar';
 import { useEffect, useRef, useState } from 'react';
 import { Animated, AppState, type NativeScrollEvent, type NativeSyntheticEvent, type ScrollViewInstance, StyleSheet, useWindowDimensions, View } from 'react-native';
 import { ScrollView as GestureScrollView } from 'react-native-gesture-handler';
-import { SafeAreaView } from 'react-native-safe-area-context';
+import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { stageIndexFor } from '../features/alter';
 import { nowHHMM } from '../features/clock';
@@ -37,6 +37,11 @@ const TABS = [
 
 type TabKey = (typeof TABS)[number]['key'];
 
+// Like Instagram: while you swipe, the tabs slide past as cards, a black strip between them and
+// their corners rounded like the screen's. At rest the open card fills the screen, corners square.
+const GAP = 10;
+const CARD_RADIUS = 44;
+
 /** Away from the app longer than this, and it opens on the alter again. */
 const COVER_AFTER_AWAY = 10 * 60 * 1000;
 
@@ -49,18 +54,29 @@ export default function Home() {
   const index = TABS.findIndex((t) => t.key === tab);
 
   // The tabs are pages side by side: swipe left or right to move between them, or tap the tab bar.
+  const insets = useSafeAreaInsets();
   const { width: winW, height: winH } = useWindowDimensions();
-  // The pager's own size, measured once it is laid out; the window size until then.
-  const [pageSize, setPageSize] = useState({ w: winW, h: winH });
+  // The pager's own size, measured once it is laid out; until then the window's. It runs a strip
+  // wider than the screen, so each page is a card plus the gap after it.
+  const [pageSize, setPageSize] = useState({ w: winW + GAP, h: winH });
   const pager = useRef<ScrollViewInstance>(null);
-  const pageW = useRef(winW);
+  const pageW = useRef(winW + GAP);
   // The page the pager shows or is heading to. A swipe sets it first, so the tab change it
   // causes doesn't scroll the pages again.
   const shown = useRef(index);
   // While the pages scroll to a tab that was tapped, the page in between doesn't count.
   const scrollingTo = useRef<number | null>(null);
-  const [startOffset] = useState(() => ({ x: index * winW, y: 0 }));
-  const [scrollX] = useState(() => new Animated.Value(index * winW));
+  const [startOffset] = useState(() => ({ x: index * (winW + GAP), y: 0 }));
+  const [scrollX] = useState(() => new Animated.Value(index * (winW + GAP)));
+  // The cards' corners: square at rest, rounded as soon as the pages move.
+  const corner =
+    pageSize.w > 80
+      ? Animated.modulo(scrollX, pageSize.w).interpolate({
+          inputRange: [0, 30, pageSize.w - 30, pageSize.w],
+          outputRange: [0, CARD_RADIUS, CARD_RADIUS, 0],
+          extrapolate: 'clamp',
+        })
+      : 0;
   const onPagerScroll = (e: NativeSyntheticEvent<NativeScrollEvent>) => {
     const x = e.nativeEvent.contentOffset.x;
     scrollX.setValue(x);
@@ -179,7 +195,7 @@ export default function Home() {
   };
   return (
     <TabContext.Provider value={openTab}>
-    <SafeAreaView style={{ flex: 1, backgroundColor: colors.bg }} edges={['top']}>
+    <View style={styles.root}>
       <StatusBar style="light" />
       {/* The gesture handler's ScrollView, so a food row swiped left takes the swipe instead of the pages. */}
       <GestureScrollView
@@ -197,6 +213,8 @@ export default function Home() {
         onScrollBeginDrag={() => {
           scrollingTo.current = null;
         }}
+        // Where the pages came to rest, in case the last scroll event was skipped: the corners square up.
+        onMomentumScrollEnd={(e) => scrollX.setValue(e.nativeEvent.contentOffset.x)}
         onLayout={(e) => {
           const { width: w, height: h } = e.nativeEvent.layout;
           if (!(w > 0 && h > 0)) return;
@@ -213,13 +231,15 @@ export default function Home() {
               accessibilityElementsHidden={!on}
               importantForAccessibility={on ? 'auto' : 'no-hide-descendants'}
             >
-              {visited.includes(key) ? <Screen /> : null}
+              <Animated.View style={[styles.card, { width: pageSize.w - GAP, paddingTop: insets.top, borderRadius: corner }]}>
+                {visited.includes(key) ? <Screen /> : null}
+              </Animated.View>
             </View>
           );
         })}
       </GestureScrollView>
-      {/* Floats over the pages, like Macros: the pages run on under it. */}
-      <TabBar tabs={TABS} active={tab} onChange={openTab} scrollX={scrollX} pageWidth={pageSize.w} />
+      {/* Floats over the pages, like Instagram: the pages run on under it. */}
+      <TabBar tabs={TABS} active={tab} onChange={openTab} />
       {/* Always mounted; it only hides once you're in. */}
       <AlterCover shown={cover && !night} onOpen={openApp} />
       <NightMode />
@@ -245,11 +265,13 @@ export default function Home() {
           openTab('alter');
         }}
       />
-    </SafeAreaView>
+    </View>
     </TabContext.Provider>
   );
 }
 
 const styles = StyleSheet.create({
-  pager: { flex: 1 },
+  root: { flex: 1, backgroundColor: '#000', overflow: 'hidden' },
+  pager: { flex: 1, marginRight: -GAP },
+  card: { flex: 1, backgroundColor: colors.bg, overflow: 'hidden' },
 });

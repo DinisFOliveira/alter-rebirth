@@ -2,10 +2,8 @@ import { Ionicons } from '@expo/vector-icons';
 import { BlurView } from 'expo-blur';
 import * as Haptics from 'expo-haptics';
 import { useEffect, useLayoutEffect, useRef, useState } from 'react';
-import { Animated, PanResponder, Platform, StyleSheet, Text, View } from 'react-native';
+import { Animated, PanResponder, Platform, StyleSheet, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
-
-import { colors } from './theme';
 
 // The iPhone's own Liquid Glass (iOS 26). Anywhere it isn't there (older iOS, the web) the bar is
 // frosted glass instead (a blur of what is behind it).
@@ -21,119 +19,112 @@ if (Platform.OS === 'ios') {
 // Shows in the Expo terminal which of the two the phone got.
 if (__DEV__) console.log(`[TabBar] ${GlassView ? 'Liquid Glass' : 'frosted blur'}`);
 
-const SIDE = 20; // space from the screen's sides
-const PAD = 4; // inside the capsule, around the tabs
-const HEIGHT = 64;
-const IDLE = '#C8C8D2'; // the tabs that are not open: near white, like the iPhone's own bar
+const SIDE = 24; // space from the screen's sides
+const PAD = 5; // inside the capsule, around the tabs
+const HEIGHT = 60;
+const ICON = '#F4F4F8';
 
 const tick = () => Haptics.selectionAsync().catch(() => {});
+const spring = (value, toValue, speed = 22, bounciness = 5) => Animated.spring(value, { toValue, speed, bounciness, useNativeDriver: false });
 
 /**
- * The tab bar, like Macros and iOS 26: a capsule floating over the pages, the open tab in a bubble.
- * Slide a finger along it and the bubble follows (a tick at each tab); let go to open that tab.
- * Between drags the bubble follows the pages as they are swiped.
+ * The tab bar, like Instagram on iOS 26: a glass capsule of icons floating over the pages, the open
+ * tab in a soft bubble. Hold the bar and the bubble swells into a lens that follows the finger
+ * along it (a tick at each tab); let go to open that tab.
  */
-export default function TabBar({ tabs, active, onChange, scrollX, pageWidth }) {
+export default function TabBar({ tabs, active, onChange }) {
   const insets = useSafeAreaInsets();
   const [width, setWidth] = useState(0);
-  const tabW = width > 0 ? (width - PAD * 2) / tabs.length : 0;
   const n = tabs.length;
+  const tabW = width > 0 ? (width - PAD * 2) / n : 0;
+  const at = Math.max(0, tabs.findIndex((t) => t.key === active));
 
-  // Where the bubble is: following the pages, or the finger while it slides along the bar.
-  const [drag] = useState(() => ({ x: new Animated.Value(0), mix: new Animated.Value(0), scale: new Animated.Value(1) }));
-  const w = Math.max(pageWidth, 1);
-  const fromPages = scrollX.interpolate({ inputRange: [0, w * (n - 1)], outputRange: [PAD, PAD + tabW * (n - 1)], extrapolate: 'clamp' });
-  const bubbleX = Animated.add(Animated.multiply(fromPages, Animated.subtract(1, drag.mix)), Animated.multiply(drag.x, drag.mix));
+  // The bubble's left edge inside the capsule, and how held the bar is (0 at rest, 1 held).
+  const [pos] = useState(() => new Animated.Value(PAD));
+  const [press] = useState(() => new Animated.Value(0));
 
   // The latest values, for the gesture (which is made once).
-  const live = useRef({ tabW: 0, n, left: 0, onChange, tabs, at: 0, pageW: w, over: -1, settle: null, target: null, slotted: false, paged: false });
+  const live = useRef({ tabW: 0, n, at, left: 0, onChange, tabs, over: -1, held: false });
   useLayoutEffect(() => {
-    Object.assign(live.current, { tabW, n, onChange, tabs, at: tabs.findIndex((t) => t.key === active), pageW: w });
+    Object.assign(live.current, { tabW, n, at, onChange, tabs });
   });
-  // After a drag the bubble waits in its slot until the pages have got there too, then follows them again.
-  useEffect(() => {
-    const settle = () => {
-      const L = live.current;
-      if (L.target == null || !L.slotted || !L.paged) return;
-      L.target = null;
-      clearTimeout(L.settle);
-      drag.mix.setValue(0);
-    };
-    live.current.trySettle = settle;
-    const id = scrollX.addListener(({ value }) => {
-      const L = live.current;
-      if (L.target != null && Math.abs(value - L.target * L.pageW) < 2) {
-        L.paged = true;
-        settle();
-      }
-    });
-    return () => scrollX.removeListener(id);
-  }, [scrollX, drag]);
-  const bar = useRef(null);
 
+  // The bubble goes to the open tab, however it was opened: a swipe of the pages, a tap, a link.
+  const placed = useRef(false);
+  useEffect(() => {
+    if (!(tabW > 0) || live.current.held) return;
+    const x = PAD + tabW * at;
+    if (!placed.current) {
+      placed.current = true;
+      pos.setValue(x);
+      return;
+    }
+    spring(pos, x).start();
+  }, [at, tabW, pos]);
+
+  const bar = useRef(null);
   // The handlers read `live` only when the bar is touched, never while rendering.
   // eslint-disable-next-line react-hooks/refs
   const [pan] = useState(() => {
-    const at = (pageX) => {
+    const under = (pageX) => {
       const L = live.current;
       const x = pageX - L.left - PAD;
       const i = Math.min(L.n - 1, Math.max(0, Math.floor(x / Math.max(L.tabW, 1))));
-      // The bubble sits under the finger, kept inside the capsule.
+      // The lens is centred on the finger, kept inside the capsule.
       const bx = Math.min(PAD + L.tabW * (L.n - 1), Math.max(PAD, x + PAD - L.tabW / 2));
       return { i, bx };
     };
     const follow = (e) => {
       const L = live.current;
-      const { i, bx } = at(e.nativeEvent.pageX);
-      drag.x.setValue(bx);
+      const { i, bx } = under(e.nativeEvent.pageX);
       if (i !== L.over) {
         if (L.over !== -1) tick();
         L.over = i;
       }
+      // A stiff spring, so the lens keeps up with the finger without jumping.
+      spring(pos, bx, 60, 0).start();
+    };
+    const settle = (i) => {
+      const L = live.current;
+      L.held = false;
+      spring(press, 0, 26, 4).start();
+      spring(pos, PAD + L.tabW * i).start();
     };
     return PanResponder.create({
       onStartShouldSetPanResponder: () => true,
       onMoveShouldSetPanResponder: () => true,
       onPanResponderTerminationRequest: () => false,
       onPanResponderGrant: (e) => {
-        clearTimeout(live.current.settle);
+        live.current.held = true;
         live.current.over = -1;
         follow(e);
-        drag.mix.setValue(1);
-        Animated.spring(drag.scale, { toValue: 1.12, useNativeDriver: false, speed: 40, bounciness: 6 }).start();
+        spring(press, 1, 30, 8).start();
       },
       onPanResponderMove: follow,
       onPanResponderRelease: (e) => {
         const L = live.current;
-        const { i } = at(e.nativeEvent.pageX);
+        const { i } = under(e.nativeEvent.pageX);
+        settle(i);
         const k = L.tabs[i]?.key;
-        // Into its slot, then back to following the pages once they have caught up.
-        Object.assign(L, { target: i, slotted: false, paged: i === L.at });
-        Animated.parallel([
-          Animated.spring(drag.x, { toValue: PAD + L.tabW * i, useNativeDriver: false, speed: 24, bounciness: 4 }),
-          Animated.spring(drag.scale, { toValue: 1, useNativeDriver: false, speed: 24, bounciness: 4 }),
-        ]).start(() => {
-          L.slotted = true;
-          L.trySettle?.();
-        });
-        // In case the pages never say they got there.
-        L.settle = setTimeout(() => {
-          L.target = null;
-          drag.mix.setValue(0);
-        }, 1500);
         if (k) L.onChange(k);
       },
-      onPanResponderTerminate: () => {
-        live.current.target = null;
-        Animated.spring(drag.scale, { toValue: 1, useNativeDriver: false }).start();
-        drag.mix.setValue(0);
-      },
+      onPanResponderTerminate: () => settle(live.current.at),
     });
   });
 
+  // Held, the bar grows a little and the bubble swells past its edges, lighter, like the iPhone's lens.
+  const grow = (to) => press.interpolate({ inputRange: [0, 1], outputRange: [1, to] });
+  const shade = (from, to) => press.interpolate({ inputRange: [0, 1], outputRange: [from, to], extrapolate: 'clamp' });
+  const bubble = {
+    width: tabW,
+    backgroundColor: shade('rgba(255, 255, 255, 0.12)', 'rgba(255, 255, 255, 0.24)'),
+    borderColor: shade('rgba(255, 255, 255, 0)', 'rgba(255, 255, 255, 0.4)'),
+    transform: [{ translateX: pos }, { scaleX: grow(1.2) }, { scaleY: grow(1.3) }],
+  };
+
   return (
-    <View pointerEvents="box-none" style={[styles.wrap, { bottom: Math.max(insets.bottom - 12, 12) }]}>
-      <View
+    <View pointerEvents="box-none" style={[styles.wrap, { bottom: Math.max(insets.bottom - 14, 12) }]}>
+      <Animated.View
         ref={bar}
         onLayout={(e) => {
           setWidth(e.nativeEvent.layout.width);
@@ -141,7 +132,7 @@ export default function TabBar({ tabs, active, onChange, scrollX, pageWidth }) {
             if (typeof x === 'number') live.current.left = x;
           });
         }}
-        style={styles.capsule}
+        style={[styles.capsule, { transform: [{ scale: grow(1.03) }] }]}
         accessibilityRole="tablist"
         {...pan.panHandlers}
       >
@@ -153,14 +144,9 @@ export default function TabBar({ tabs, active, onChange, scrollX, pageWidth }) {
             <BlurView tint="dark" intensity={50} style={StyleSheet.absoluteFill} />
           </View>
         )}
-        {tabW > 0 ? (
-          <Animated.View
-            pointerEvents="none"
-            style={[styles.bubble, { width: tabW, transform: [{ translateX: bubbleX }, { scale: drag.scale }] }]}
-          />
-        ) : null}
+        {tabW > 0 ? <Animated.View pointerEvents="none" style={[styles.bubble, bubble]} /> : null}
         {tabs.map((t, i) => {
-          const on = t.key === active;
+          const on = i === at;
           return (
             <View
               key={t.key}
@@ -171,14 +157,11 @@ export default function TabBar({ tabs, active, onChange, scrollX, pageWidth }) {
               onAccessibilityTap={() => onChange(t.key)}
               style={styles.tab}
             >
-              <Ionicons name={on ? t.icon : `${t.icon}-outline`} size={23} color={on ? colors.text : IDLE} />
-              <Text style={[styles.label, on && styles.labelOn]} maxFontSizeMultiplier={1.2} numberOfLines={1}>
-                {t.label}
-              </Text>
+              <Ionicons name={on ? t.icon : `${t.icon}-outline`} size={25} color={ICON} />
             </View>
           );
         })}
-      </View>
+      </Animated.View>
     </View>
   );
 }
@@ -196,8 +179,6 @@ const styles = StyleSheet.create({
     borderWidth: StyleSheet.hairlineWidth,
     borderColor: 'rgba(255, 255, 255, 0.18)',
   },
-  bubble: { position: 'absolute', top: PAD, left: 0, bottom: PAD, borderRadius: (HEIGHT - PAD * 2) / 2, backgroundColor: 'rgba(255, 255, 255, 0.13)' },
-  tab: { flex: 1, alignItems: 'center', justifyContent: 'center', gap: 2 },
-  label: { color: IDLE, fontSize: 10, fontWeight: '600' },
-  labelOn: { color: colors.text },
+  bubble: { position: 'absolute', top: PAD, left: 0, bottom: PAD, borderRadius: (HEIGHT - PAD * 2) / 2, borderWidth: StyleSheet.hairlineWidth },
+  tab: { flex: 1, alignItems: 'center', justifyContent: 'center' },
 });
