@@ -342,3 +342,16 @@ export function daysSinceTraining(training, day = dayKey()) {
     .pop();
   return last ? daysBetween(last, day) : null;
 }
+
+/** Every session with hard sets of an exercise, newest first: [{ day, sets, best }] (best = top set score). */
+export function exerciseHistory(training, name) {
+  return sessionDays(training)
+    .map((d) => {
+      const ex = training.sessions[d].exercises.find((e) => e.name === name && workSets(e).length);
+      if (!ex) return null;
+      const sets = workSets(ex);
+      return { day: d, sets, best: Math.max(...sets.map(setScore)) };
+    })
+    .filter(Boolean)
+    .reverse();
+}

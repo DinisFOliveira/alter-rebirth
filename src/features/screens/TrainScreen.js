@@ -9,6 +9,7 @@ import { useNow } from '../now';
 import { PR_XP, WORKOUT_XP } from '../progression';
 import { costPerWorkout } from '../life';
 import CaloriesView from '../CaloriesView';
+import ExerciseHistory from '../ExerciseHistory';
 import ExercisePicker from '../ExercisePicker';
 import ProgramSheet from '../ProgramSheet';
 import { ExerciseCard } from '../WorkoutLogger';
@@ -55,6 +56,7 @@ export default function TrainScreen() {
   const [rest, setRest] = useState(null); // { ex, since, target }
   const [picker, setPicker] = useState(null); // { mode: 'add' | 'swap', index }
   const [noteFor, setNoteFor] = useState(null);
+  const [historyFor, setHistoryFor] = useState(null);
   const [programs, setPrograms] = useState(null); // null, or { start }
   const [openDay, setOpenDay] = useState(null);
   const sinceLast = daysSinceTraining(training, today);
@@ -205,7 +207,13 @@ export default function TrainScreen() {
                       const last = lastTime(training, e.name, today);
                       const top = last ? last.sets.reduce((b, s) => ((s.kg || 0) > (b.kg || 0) || ((s.kg || 0) === (b.kg || 0) && s.reps > b.reps) ? s : b), last.sets[0]) : null;
                       return (
-                        <View key={`${e.name}-${i}`} style={styles.previewRow}>
+                        <Pressable
+                          key={`${e.name}-${i}`}
+                          onPress={() => setHistoryFor(e.name)}
+                          accessibilityRole="button"
+                          accessibilityHint="Shows its history and records"
+                          style={styles.previewRow}
+                        >
                           <View style={{ flex: 1 }}>
                             <Text style={styles.previewName} numberOfLines={1}>
                               {e.name}
@@ -216,7 +224,7 @@ export default function TrainScreen() {
                             {e.sets} × {repsLabel(e.reps || info.reps)}
                             {info.secs ? ' s' : ''}
                           </Text>
-                        </View>
+                        </Pressable>
                       );
                     })}
                     {chosen.exercises.length === 0 ? <Text style={styles.muted}>No exercises in this workout yet: edit the program.</Text> : null}
@@ -278,6 +286,7 @@ export default function TrainScreen() {
                   onRestDismiss={() => setRest(null)}
                   onSwap={() => setPicker({ mode: 'swap', index: i })}
                   onNote={() => setNoteFor(i)}
+                  onHistory={() => setHistoryFor(ex.name)}
                   onSetDone={(target) => setRest({ ex: i, since: Date.now(), target })}
                 />
               ))}
@@ -400,6 +409,7 @@ export default function TrainScreen() {
               />
             ) : null}
           </PageSheet>
+          <ExerciseHistory name={historyFor} training={training} onClose={() => setHistoryFor(null)} />
           <ProgramSheet
             visible={!!programs}
             start={programs?.start}

@@ -214,7 +214,7 @@ function SetRow({ set, label, type, prev, target, info, finished, name, onCommit
 }
 
 /** One exercise of today's workout: its tips and its set rows. */
-export function ExerciseCard({ ex, index, count, day, training, finished, rest, onRestChange, onRestDismiss, actions, onSwap, onNote, onSetDone }) {
+export function ExerciseCard({ ex, index, count, day, training, finished, rest, onRestChange, onRestDismiss, actions, onSwap, onNote, onHistory, onSetDone }) {
   const info = exerciseInfo(ex.name, training, ex);
   const last = lastTime(training, ex.name, day);
   const tip = suggestion(ex.name, last, info);
@@ -268,6 +268,7 @@ export function ExerciseCard({ ex, index, count, day, training, finished, rest, 
   const menu = () =>
     showActions(ex.name, [
       { label: 'Swap for another exercise', onPress: onSwap },
+      { label: 'History and records', onPress: onHistory },
       warmups.length ? { label: 'Add warm-up sets', onPress: () => actions.addWarmups(day, index, warmups) } : null,
       {
         label: ex.note ? 'Change the note' : 'Add a note',
@@ -281,7 +282,7 @@ export function ExerciseCard({ ex, index, count, day, training, finished, rest, 
   return (
     <View style={styles.card}>
       <View style={styles.head}>
-        <View style={{ flex: 1 }}>
+        <Pressable onPress={onHistory} accessibilityRole="button" accessibilityHint="Shows its history and records" style={{ flex: 1 }}>
           <Text style={styles.name}>
             {works.length && doneWork >= works.length ? '✅ ' : ''}
             {ex.name}
@@ -289,7 +290,7 @@ export function ExerciseCard({ ex, index, count, day, training, finished, rest, 
           <Text style={styles.meta}>
             {MUSCLES[info.muscle]?.label ?? 'Other'} · {info.reps[0]}–{info.reps[1]} {info.secs ? 'seconds' : 'reps'} · rest {clock(info.rest)}
           </Text>
-        </View>
+        </Pressable>
         {!finished ? (
           <Pressable onPress={menu} accessibilityRole="button" accessibilityLabel={`More options for ${ex.name}`} hitSlop={6} style={styles.more}>
             <Ionicons name="ellipsis-horizontal" size={22} color={colors.muted} />
