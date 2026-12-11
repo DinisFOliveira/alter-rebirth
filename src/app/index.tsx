@@ -27,9 +27,11 @@ import { computeXp, levelInfo, useStore } from '../features/store';
 import TabBar from '../features/TabBar';
 import { colors } from '../features/theme';
 
+// Icons whose filled form is the outline turned inside out, like Instagram's: the open tab is a
+// solid white shape with its detail cut out (a tick in a box, a pulse in a heart).
 const TABS = [
-  { key: 'today', label: 'Today', icon: 'checkmark-done', Screen: TodayScreen },
-  { key: 'train', label: 'Train', icon: 'barbell', Screen: TrainScreen },
+  { key: 'today', label: 'Today', icon: 'checkbox', Screen: TodayScreen },
+  { key: 'train', label: 'Train', icon: 'fitness', Screen: TrainScreen },
   { key: 'alter', label: 'Alter', icon: 'sparkles', Screen: AlterScreen },
   { key: 'money', label: 'Money', icon: 'wallet', Screen: MoneyScreen },
   { key: 'stats', label: 'Progress', icon: 'stats-chart', Screen: StatsScreen },
