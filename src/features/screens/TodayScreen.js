@@ -4,7 +4,7 @@ import * as Haptics from 'expo-haptics';
 import { Ionicons } from '@expo/vector-icons';
 import SuggestedHabits from '../SuggestedHabits';
 import { Button, Card, IconButton, KeyboardDoneBar, ProgressBar, PromptModal, Title, showActions } from '../components';
-import { colors, MIN_TAP, pixel, pixelBold, radius, numBold } from '../theme';
+import { colors, MIN_TAP, pixel, pixelBold, radius, numBold, TAB_BAR_SPACE } from '../theme';
 import { RULES, progression } from '../progression';
 import { addDays, dayKey, habitParts, habitStreak, habitWeekStreak, isWeekly, useStore, weeklyDoneDay } from '../store';
 import FocusSheet from '../FocusSheet';
@@ -531,7 +531,7 @@ const styles = StyleSheet.create({
   warningHot: { backgroundColor: '#2A1218', borderColor: colors.danger },
   warningTitle: { color: colors.text, fontSize: 15, fontWeight: '800' },
   warningText: { color: colors.text, fontSize: 13, lineHeight: 19, marginTop: 4 },
-  container: { padding: 20, paddingBottom: 40 },
+  container: { padding: 20, paddingBottom: TAB_BAR_SPACE },
   rowBetween: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center' },
   // The level card: the alter, its level and a segmented XP bar, outlined in the accent.
   levelCard: {

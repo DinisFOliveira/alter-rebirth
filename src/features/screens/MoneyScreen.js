@@ -24,7 +24,7 @@ import { useNow } from '../now';
 import { shortDate } from '../plan';
 import { parseNumber } from '../planUi';
 import { useStore } from '../store';
-import { colors, MIN_TAP, pixel, numBold, num } from '../theme';
+import { colors, MIN_TAP, pixel, numBold, num, TAB_BAR_SPACE } from '../theme';
 
 /** Confirm on the phone, confirm() in the browser (where Alert does nothing). */
 function ask(title, text, okLabel, onOk) {
@@ -50,7 +50,7 @@ export default function MoneyScreen() {
 
   return (
     <View style={{ flex: 1 }}>
-      <ScrollView contentContainerStyle={{ padding: 20, paddingBottom: 40 }} keyboardShouldPersistTaps="handled" keyboardDismissMode="on-drag">
+      <ScrollView contentContainerStyle={{ padding: 20, paddingBottom: TAB_BAR_SPACE }} keyboardShouldPersistTaps="handled" keyboardDismissMode="on-drag">
         <Title>Money</Title>
 
         {review ? <LastMonth review={review} /> : null}

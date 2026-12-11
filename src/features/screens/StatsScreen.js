@@ -7,7 +7,7 @@ import { progression } from '../progression';
 import QuitSection from '../QuitSection';
 import { isStale } from '../BackupCard';
 import SettingsSheet from '../SettingsSheet';
-import { colors, MIN_TAP, numBold, num } from '../theme';
+import { colors, MIN_TAP, numBold, num, TAB_BAR_SPACE } from '../theme';
 import { habitStreak, useStore } from '../store';
 import { isReviewed } from '../review';
 import { recentSessions } from '../training';
@@ -40,7 +40,7 @@ export default function StatsScreen() {
     .slice(0, 8);
 
   return (
-    <ScrollView contentContainerStyle={{ padding: 20, paddingBottom: 40 }}>
+    <ScrollView contentContainerStyle={{ padding: 20, paddingBottom: TAB_BAR_SPACE }}>
       <Title
         right={<IconButton icon="settings-outline" label="Settings" size={26} color={colors.accentText} onPress={() => setSettings(true)} />}
       >

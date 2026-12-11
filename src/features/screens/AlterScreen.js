@@ -5,7 +5,7 @@ import AlterAvatar from '../AlterAvatar';
 import ProgramCard from '../ProgramCard';
 import { STAGES, STATS, STAT_KEYS, computeStats, stageIndexFor } from '../alter';
 import { Card, ProgressBar, PromptModal } from '../components';
-import { colors, pixel, pixelBold, numBold } from '../theme';
+import { colors, pixel, pixelBold, numBold, TAB_BAR_SPACE } from '../theme';
 import { dayKey, useStore } from '../store';
 import { achievements, alterMood } from '../insights';
 import { progression } from '../progression';
@@ -32,7 +32,7 @@ export default function AlterScreen() {
 
   return (
     <View style={{ flex: 1 }}>
-      <ScrollView contentContainerStyle={{ padding: 20, paddingBottom: 40 }}>
+      <ScrollView contentContainerStyle={{ padding: 20, paddingBottom: TAB_BAR_SPACE }}>
         <View style={styles.hero}>
           <Pressable
             onPress={() => setRenaming(true)}

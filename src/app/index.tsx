@@ -1,21 +1,8 @@
-import { Ionicons } from '@expo/vector-icons';
 import { StatusBar } from 'expo-status-bar';
 import { useEffect, useRef, useState } from 'react';
-import {
-  Animated,
-  AppState,
-  type NativeScrollEvent,
-  type NativeSyntheticEvent,
-  Platform,
-  Pressable,
-  type ScrollViewInstance,
-  StyleSheet,
-  Text,
-  useWindowDimensions,
-  View,
-} from 'react-native';
+import { Animated, AppState, type NativeScrollEvent, type NativeSyntheticEvent, type ScrollViewInstance, StyleSheet, useWindowDimensions, View } from 'react-native';
 import { ScrollView as GestureScrollView } from 'react-native-gesture-handler';
-import { SafeAreaView, useSafeAreaInsets } from 'react-native-safe-area-context';
+import { SafeAreaView } from 'react-native-safe-area-context';
 
 import { stageIndexFor } from '../features/alter';
 import { nowHHMM } from '../features/clock';
@@ -37,6 +24,7 @@ import StatsScreen from '../features/screens/StatsScreen';
 import TodayScreen from '../features/screens/TodayScreen';
 import TrainScreen from '../features/screens/TrainScreen';
 import { computeXp, levelInfo, useStore } from '../features/store';
+import TabBar from '../features/TabBar';
 import { colors } from '../features/theme';
 
 const TABS = [
@@ -51,56 +39,6 @@ type TabKey = (typeof TABS)[number]['key'];
 
 /** Away from the app longer than this, and it opens on the alter again. */
 const COVER_AFTER_AWAY = 10 * 60 * 1000;
-
-const MARK_WIDTH = 22;
-
-type TabBarProps = {
-  active: TabKey;
-  onChange: (k: TabKey) => void;
-  /** How far the pages are scrolled, so the marker follows a swipe as it happens. */
-  scrollX: Animated.Value;
-  pageWidth: number;
-};
-
-function TabBar({ active, onChange, scrollX, pageWidth }: TabBarProps) {
-  const insets = useSafeAreaInsets();
-  // The bar is as wide as a page, so one page of scroll moves the marker by one tab.
-  const w = Math.max(pageWidth, 1);
-  const tabW = w / TABS.length;
-  const first = (tabW - MARK_WIDTH) / 2;
-  const markX = scrollX.interpolate({
-    inputRange: [0, w * (TABS.length - 1)],
-    outputRange: [first, first + tabW * (TABS.length - 1)],
-    extrapolate: 'clamp',
-  });
-  return (
-    <View style={[styles.tabBar, { paddingBottom: Math.max(insets.bottom, 10) }]} accessibilityRole="tablist">
-      {/* Expo Go on iOS can leave a strip under the app; the bar's colour carries on below its edge to cover it. */}
-      {Platform.OS === 'ios' ? <View pointerEvents="none" style={styles.tabBarBelow} /> : null}
-      {/* A short bar along the top edge marks the open tab, and slides with the pages. */}
-      <Animated.View pointerEvents="none" style={[styles.tabMark, { transform: [{ translateX: markX }] }]} />
-      {TABS.map((t, i) => {
-        const on = t.key === active;
-        const icon = (on ? t.icon : `${t.icon}-outline`) as keyof typeof Ionicons.glyphMap;
-        return (
-          <Pressable
-            key={t.key}
-            onPress={() => onChange(t.key)}
-            accessibilityRole="tab"
-            accessibilityLabel={`${t.label}, tab ${i + 1} of ${TABS.length}`}
-            aria-selected={on}
-            style={styles.tab}
-          >
-            <Ionicons name={icon} size={24} color={on ? colors.accentText : colors.muted} />
-            <Text style={[styles.tabLabel, on && { color: colors.accentText }]} maxFontSizeMultiplier={1.3}>
-              {t.label}
-            </Text>
-          </Pressable>
-        );
-      })}
-    </View>
-  );
-}
 
 export default function Home() {
   const { state, markStageSeen, finishTimer } = useStore();
@@ -280,7 +218,8 @@ export default function Home() {
           );
         })}
       </GestureScrollView>
-      <TabBar active={tab} onChange={openTab} scrollX={scrollX} pageWidth={pageSize.w} />
+      {/* Floats over the pages, like Macros: the pages run on under it. */}
+      <TabBar tabs={TABS} active={tab} onChange={openTab} scrollX={scrollX} pageWidth={pageSize.w} />
       {/* Always mounted; it only hides once you're in. */}
       <AlterCover shown={cover && !night} onOpen={openApp} />
       <NightMode />
@@ -312,25 +251,5 @@ export default function Home() {
 }
 
 const styles = StyleSheet.create({
-  tabBar: {
-    flexDirection: 'row',
-    backgroundColor: colors.card,
-    borderTopWidth: 1,
-    borderTopColor: colors.border,
-    paddingTop: 10,
-  },
-  tabBarBelow: { position: 'absolute', left: 0, right: 0, top: '100%', height: 300, backgroundColor: colors.card },
   pager: { flex: 1 },
-  tab: { flex: 1, alignItems: 'center', minHeight: 44 },
-  tabMark: {
-    position: 'absolute',
-    top: 0,
-    left: 0,
-    width: MARK_WIDTH,
-    height: 3,
-    borderBottomLeftRadius: 3,
-    borderBottomRightRadius: 3,
-    backgroundColor: colors.accentText,
-  },
-  tabLabel: { color: colors.muted, fontSize: 11, fontWeight: '600', marginTop: 3 },
 });

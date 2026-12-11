@@ -40,6 +40,9 @@ export const radius = 16;
 /** Minimum touch target, in points (Apple HIG). */
 export const MIN_TAP = 44;
 
+/** Room under a tab's content for the floating tab bar (index.tsx), so the end of a page can scroll out from under it. */
+export const TAB_BAR_SPACE = 120;
+
 function luminance(hex) {
   const h = hex.replace('#', '');
   if (h.length !== 6) return 0;

@@ -9,7 +9,7 @@ import { PR_XP, WORKOUT_XP } from '../progression';
 import { costPerWorkout } from '../life';
 import CaloriesView from '../CaloriesView';
 import { dayKey, useStore } from '../store';
-import { colors, MIN_TAP, textOn, num } from '../theme';
+import { colors, MIN_TAP, textOn, num, TAB_BAR_SPACE } from '../theme';
 import {
   MUSCLES,
   TRAINING_SPLITS,
@@ -276,7 +276,7 @@ export default function TrainScreen() {
 
   return (
     <ScrollView
-      contentContainerStyle={{ padding: 20, paddingBottom: 40 }}
+      contentContainerStyle={{ padding: 20, paddingBottom: TAB_BAR_SPACE }}
       keyboardShouldPersistTaps="handled"
       keyboardDismissMode="on-drag"
       automaticallyAdjustKeyboardInsets
