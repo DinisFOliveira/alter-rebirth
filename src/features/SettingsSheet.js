@@ -8,6 +8,7 @@ import { haircutStatus } from './life';
 import { useNow } from './now';
 import { parseNumber } from './planUi';
 import { currentVacation } from './wellbeing';
+import LevelsCard from './LevelsCard';
 import PlanFields from './PlanFields';
 import PlanSetupSheet from './PlanSetupSheet';
 import { isCustomPlan, planDays } from './plan';
@@ -117,6 +118,9 @@ function SettingsBody({ onClose }) {
             style={styles.input}
           />
         </Card>
+
+        <Text style={styles.section}>LEVELS</Text>
+        <LevelsCard />
 
         <Text style={styles.section}>TODAY</Text>
         <Card>

@@ -385,6 +385,34 @@ export function nextPhaseChange(state, day = dayKey()) {
   return { key: 'cut', day: minKey(rec.best, latest), sure: false };
 }
 
+/**
+ * Another phase of the plan, to look at without moving to it: its dates and its daily targets from
+ * today's maintenance and weight. `which` is a phase key, or an index in your own plan.
+ * `sure` is false while the cut's start is only the plan's best guess.
+ */
+export function phasePreview(state, which, day = dayKey()) {
+  const { plan } = state;
+  let phase;
+  let sure = true;
+  if (isCustomPlan(plan)) {
+    phase = planPhases(plan)[which];
+  } else {
+    const cycle = cycleFor(plan, day);
+    const now = phaseFor(plan, day);
+    const change = now.key === 'build' ? nextPhaseChange(state, day) : null;
+    const cutStart = change ? change.day : now.key === 'cut' ? now.since : phaseFor(plan, shift(cycle.end, -1)).since;
+    sure = which !== 'cut' || !change || change.sure || !!plan.cutStarts?.[cycle.key];
+    phase = {
+      build: { key: 'build', since: maxKey(cycle.start, plan.firstStart), until: shift(cutStart, -1) },
+      cut: { key: 'cut', since: cutStart, until: shift(cycle.end, -1) },
+      maintain: { key: 'maintain', since: cycle.end, until: shift(cycle.next, -1) },
+    }[which];
+  }
+  const info = phaseInfoFor(phase);
+  const kcal = round10(maintenanceOn(state, day).value + info.adjust);
+  return { info, since: phase.since, until: phase.until, sure, kcal, ...macrosFor(kcal, info.proteinPerKg, weightNear(state, day)) };
+}
+
 // ---------- InBody and the cut start ----------
 
 export function inbodyFor(state, cycle) {

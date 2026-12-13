@@ -1,10 +1,13 @@
 import React, { useState } from 'react';
 import { Pressable, StyleSheet, Text, View } from 'react-native';
 import Svg, { Circle } from 'react-native-svg';
-import { Card } from './components';
-import { PHASE_INFO, planPhases, shortDate } from './plan';
-import { STREAK_BLOCK, STREAK_XP, programStatus } from './program';
-import { RULES, progression } from './progression';
+import { Card, ProgressBar } from './components';
+import { daysBetween } from './dates';
+import { remaining } from './nutrition';
+import { PHASE_INFO, phasePreview, planPhases, shortDate } from './plan';
+import { fmt } from './planUi';
+import { programStatus } from './program';
+import { progression } from './progression';
 import { useNow } from './now';
 import { dayKey, useStore } from './store';
 import { colors, MIN_TAP, pixel, numBold } from './theme';
@@ -26,7 +29,7 @@ function Ring({ value, color, size = 120, stroke = 10, children, ...a11y }) {
           stroke={color}
           strokeWidth={stroke}
           fill="none"
-          strokeLinecap="round"
+          strokeLinecap={pct > 0 ? 'round' : 'butt'}
           strokeDasharray={`${c * pct} ${c}`}
           transform={`rotate(-90 ${size / 2} ${size / 2})`}
         />
@@ -39,7 +42,8 @@ function Ring({ value, color, size = 120, stroke = 10, children, ...a11y }) {
 /** The plan's cycle (the year plan's build, cut, maintain, or your own phases) on the Alter screen. */
 export default function ProgramCard() {
   const { state } = useStore();
-  const [showRules, setShowRules] = useState(false);
+  // The phase you tapped to look at (a key, or an index in your own plan); null is the one you're in.
+  const [picked, setPicked] = useState(null);
   const today = dayKey(useNow());
   const run = programStatus(state, today);
   const prog = progression(state, today);
@@ -53,19 +57,34 @@ export default function ProgramCard() {
     : run.after
       ? 'Your plan is complete'
       : `${run.phase.name} phase, day ${run.phaseDay}. Day ${run.day} of ${run.totalDays} in the ${run.custom ? 'plan' : 'cycle'}`;
-  // The block of 5 in progress: a block closed today stays full until tomorrow.
-  const justClosed = prog.todayPerfect && prog.streak > 0 && prog.streak % STREAK_BLOCK === 0;
-  const filled = justClosed ? STREAK_BLOCK : prog.streak % STREAK_BLOCK;
-  const left = STREAK_BLOCK - filled;
-  const nextBox = !justClosed && !prog.todayPerfect && !prog.todayVacation && run.coreCount > 0 ? filled : -1;
-  const streakNote =
-    run.coreCount === 0
-      ? `Pick core habits to start: ${STREAK_BLOCK} perfect days in a row give +${STREAK_XP} XP.`
-      : prog.todayVacation
-        ? 'On vacation: the streak is paused.'
-        : justClosed
-          ? `${prog.streak} in a row: +${STREAK_XP} XP today! The next ${STREAK_BLOCK} start tomorrow.`
-          : `${left} more perfect ${left === 1 ? 'day' : 'days'} in a row for +${STREAK_XP} XP`;
+
+  // Looking at another phase changes this card only: the plan and your calories stay as they are.
+  const here = run.pending || run.after ? null : run.custom ? run.phaseIndex : run.phaseKey;
+  const look = picked != null && picked !== here ? phasePreview(state, picked, today) : null;
+  const color = look ? look.info.color : run.phase.color;
+  const until = look ? daysBetween(today, look.since) : 0;
+  const pick = (which) => setPicked(which === here || which === picked ? null : which);
+  const shown = look ? picked : here;
+  const r = remaining(state, today);
+  const goal = look || r.targets;
+  const kcalGoal = look ? look.kcal : r.targets.kcal + r.exercise.kcal;
+  const segment = (which, info) => {
+    const on = which === shown;
+    return (
+      <Pressable
+        key={which}
+        onPress={() => pick(which)}
+        accessibilityRole="button"
+        accessibilityLabel={`${info.name} phase${which === here ? ', the one you are in' : ''}`}
+        accessibilityState={{ selected: on }}
+        style={({ pressed }) => [styles.seg, { borderColor: info.color }, on && { backgroundColor: info.color }, pressed && { opacity: 0.7 }]}
+      >
+        <Text numberOfLines={1} style={[styles.segText, { color: on ? '#0B0B12' : info.color }]}>
+          {info.name}
+        </Text>
+      </Pressable>
+    );
+  };
 
   return (
     <Card>
@@ -77,23 +96,38 @@ export default function ProgramCard() {
       </View>
 
       <View style={styles.main}>
-        <Ring value={ringValue} color={run.phase.color} accessible accessibilityLabel={ringLabel}>
+        <Ring
+          value={ringValue}
+          color={color}
+          accessible
+          accessibilityLabel={look ? `${look.info.name} phase, ${until > 0 ? `starts in ${until} days` : 'already over'}` : ringLabel}
+        >
           {/* The ring has a fixed size, so these labels grow only a little with larger text. */}
-          <Text style={[styles.dayLabel, { color: run.phase.color }]} maxFontSizeMultiplier={1.2}>
-            {run.pending ? 'STARTS IN' : run.after ? 'DONE' : run.phase.name.toUpperCase()}
+          <Text style={[styles.dayLabel, { color }]} maxFontSizeMultiplier={1.2}>
+            {look ? look.info.name.toUpperCase() : run.pending ? 'STARTS IN' : run.after ? 'DONE' : run.phase.name.toUpperCase()}
           </Text>
           <Text style={styles.day} maxFontSizeMultiplier={1.2}>
-            {run.pending ? run.startsIn : run.after ? run.totalDays : run.phaseDay}
+            {look ? (until > 0 ? until : '✓') : run.pending ? run.startsIn : run.after ? run.totalDays : run.phaseDay}
           </Text>
           <Text style={styles.of} maxFontSizeMultiplier={1.2}>
-            {run.pending ? (run.startsIn === 1 ? 'day' : 'days') : run.after ? 'days' : `${run.phaseDay === 1 ? 'day' : 'days'} in`}
+            {look
+              ? until > 0
+                ? `${until === 1 ? 'day' : 'days'} to go`
+                : 'done'
+              : run.pending
+                ? run.startsIn === 1
+                  ? 'day'
+                  : 'days'
+                : run.after
+                  ? 'days'
+                  : `${run.phaseDay === 1 ? 'day' : 'days'} in`}
           </Text>
         </Ring>
         <View style={{ flex: 1 }}>
-          <Text style={[styles.phase, { color: run.phase.color }]}>
-            {run.pending ? 'Not started yet' : run.after ? 'Plan complete' : `${run.phase.name} phase`}
+          <Text style={[styles.phase, { color }]}>
+            {look ? `${look.info.name} phase` : run.pending ? 'Not started yet' : run.after ? 'Plan complete' : `${run.phase.name} phase`}
           </Text>
-          {run.custom ? (
+          {run.custom && !look ? (
             <Text style={styles.phaseDesc}>
               {run.pending || run.after
                 ? 'Calories stay at maintenance.'
@@ -122,39 +156,15 @@ export default function ProgramCard() {
             );
           })}
         </View>
-      ) : phases ? (
-        <View
-          style={styles.timeline}
-          accessible
-          accessibilityLabel={`Your plan: ${phases.map((p) => `${PHASE_INFO[p.key].name} ${p.entry.days} days`).join(', ')}`}
-        >
-          {phases.map((p) => {
-            const info = PHASE_INFO[p.key];
-            const on = !run.pending && !run.after && p.index === run.phaseIndex;
-            return (
-              <View key={p.index} style={[styles.seg, { borderColor: info.color }, on && { backgroundColor: info.color }]}>
-                <Text numberOfLines={1} style={[styles.segText, { color: on ? '#0B0B12' : info.color }]}>
-                  {info.name}
-                </Text>
-              </View>
-            );
-          })}
-        </View>
       ) : (
-        <View style={styles.timeline} accessible accessibilityLabel="Cycle: build until the cut, cut until 31 May, maintain June to August">
-          {['build', 'cut', 'maintain'].map((k) => {
-            const on = k === run.phaseKey;
-            const info = PHASE_INFO[k];
-            return (
-              <View key={k} style={[styles.seg, { borderColor: info.color }, on && { backgroundColor: info.color }]}>
-                <Text style={[styles.segText, { color: on ? '#0B0B12' : info.color }]}>{info.name}</Text>
-              </View>
-            );
-          })}
+        <View style={styles.timeline}>
+          {phases ? phases.map((p) => segment(p.index, PHASE_INFO[p.key])) : ['build', 'cut', 'maintain'].map((k) => segment(k, PHASE_INFO[k]))}
         </View>
       )}
       <Text style={styles.timelineNote}>
-        {run.custom
+        {look
+          ? `${look.info.name} from ${look.sure ? '' : 'about '}${dateOf(look.since)} to ${dateOf(look.until)}`
+          : run.custom
           ? run.pending
             ? `Starts ${shortDate(run.cycle.start)} · ${run.totalDays} days, ${phases.length} ${phases.length === 1 ? 'phase' : 'phases'}`
             : run.after
@@ -167,6 +177,41 @@ export default function ProgramCard() {
               : 'Maintaining until 31 Aug · next build starts 1 Sep'}
       </Text>
 
+      {/* Today's food against your goal; for a phase you're only looking at, what its days would be. */}
+      <View style={[styles.main, styles.food]}>
+        <Ring
+          value={look ? 1 : r.food.kcal / Math.max(1, kcalGoal)}
+          color={color}
+          accessible
+          accessibilityLabel={look ? `${fmt(kcalGoal)} kcal a day` : `${fmt(r.food.kcal)} of ${fmt(kcalGoal)} kcal today`}
+        >
+          <Text style={[styles.dayLabel, { color }]} maxFontSizeMultiplier={1.2}>
+            KCAL
+          </Text>
+          <Text style={[styles.day, styles.kcal]} maxFontSizeMultiplier={1.2}>
+            {fmt(look ? kcalGoal : r.food.kcal)}
+          </Text>
+          <Text style={styles.of} maxFontSizeMultiplier={1.2}>
+            {look ? 'a day' : `of ${fmt(kcalGoal)}`}
+          </Text>
+        </Ring>
+        <View style={styles.macros}>
+          {[
+            ['Protein', r.food.protein, goal.protein],
+            ['Carbs', r.food.carbs, goal.carbs],
+            ['Fat', r.food.fat, goal.fat],
+          ].map(([label, got, want]) => (
+            <View key={label} accessible accessibilityLabel={look ? `${label}: ${fmt(want)} grams a day` : `${label}: ${fmt(got)} of ${fmt(want)} grams`}>
+              <View style={styles.macroRow}>
+                <Text style={[styles.macroName, { color }]}>{label}</Text>
+                <Text style={styles.macroValue}>{look ? `${fmt(want)} g` : `${fmt(got)} / ${fmt(want)} g`}</Text>
+              </View>
+              <ProgressBar value={look ? 1 : want ? got / want : 0} color={color} height={4} />
+            </View>
+          ))}
+        </View>
+      </View>
+
       <View style={[styles.today, run.todayDone && styles.todayDone]}>
         <Text style={styles.todayText}>
           {run.todayDone
@@ -176,33 +221,6 @@ export default function ProgramCard() {
               : `Today: ${run.todayCoreDone}/${run.coreCount} core habits done`}
         </Text>
       </View>
-
-      <View style={styles.streakHead}>
-        <Text style={styles.subTitle}>STREAK BONUS</Text>
-        {prog.streak > 0 ? (
-          <Text style={styles.streakCount}>
-            🔥 {prog.streak} {prog.streak === 1 ? 'day' : 'days'} in a row
-          </Text>
-        ) : null}
-      </View>
-      <View
-        style={styles.blocks}
-        accessible
-        accessibilityLabel={`Streak bonus: ${filled} of ${STREAK_BLOCK} perfect days in a row. ${streakNote}`}
-      >
-        {Array.from({ length: STREAK_BLOCK }, (_, i) => {
-          const on = i < filled;
-          const last = i === STREAK_BLOCK - 1;
-          return (
-            <View key={i} style={[styles.block, on && styles.blockOn, i === nextBox && styles.blockNext]}>
-              <Text style={[styles.blockText, last && !on && { color: colors.gold }]} maxFontSizeMultiplier={1.3}>
-                {on ? '🔥' : last ? `+${STREAK_XP}` : i + 1}
-              </Text>
-            </View>
-          );
-        })}
-      </View>
-      <Text style={styles.timelineNote}>{streakNote}</Text>
 
       {prog.events.length ? (
         <View style={{ marginTop: 14 }}>
@@ -223,32 +241,6 @@ export default function ProgramCard() {
         </View>
       ) : null}
 
-      <Pressable
-        onPress={() => setShowRules((v) => !v)}
-        accessibilityRole="button"
-        aria-expanded={showRules}
-        style={styles.rulesButton}
-      >
-        <Text style={styles.rulesButtonText}>{showRules ? 'Hide the rules' : 'How levels work'}</Text>
-      </Pressable>
-      {showRules ? (
-        <View style={styles.rules}>
-          {[
-            `A perfect day means every core habit is done (${run.coreCount} right now). Pick core habits from a habit's ⋯ menu.`,
-            `Perfect days in a row multiply that day's XP: +${Math.round(RULES.streakBonus * 100)}% per day, up to ×${RULES.maxMultiplier}.`,
-            `Every ${STREAK_BLOCK} perfect days in a row give +${STREAK_XP} XP. A missed day starts the count again; a minimum day or a vacation pauses it.`,
-            `A missed day costs ${RULES.missPenalty} XP, ${RULES.missPenalty * 2} for the second in a row, ${RULES.missPenalty * 3} for the third… It also resets your streak and gives you a strike.`,
-            `${RULES.strikesToRelapse} strikes = relapse: ${state.alterName} falls back to the start of the previous level, and can lose its evolution.`,
-            `${RULES.healAfter} perfect days in a row heal one strike.`,
-            'Each level up is a new alter, up to level 10. Each level needs more XP than the last. Today is only judged once it ends.',
-          ].map((t) => (
-            <Text key={t} style={styles.rule}>
-              • {t}
-            </Text>
-          ))}
-          {prog.lost ? <Text style={[styles.rule, { color: colors.danger }]}>XP lost so far: {prog.lost}</Text> : null}
-        </View>
-      ) : null}
     </Card>
   );
 }
@@ -262,8 +254,14 @@ const styles = StyleSheet.create({
   of: { color: colors.muted, fontSize: 12 },
   phase: { fontSize: 20, fontWeight: '800' },
   phaseDesc: { color: colors.muted, fontSize: 13, lineHeight: 19, marginTop: 4 },
+  food: { marginTop: 18 },
+  kcal: { fontSize: 28, lineHeight: 34 },
+  macros: { flex: 1, gap: 12 },
+  macroRow: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'baseline', marginBottom: 5 },
+  macroName: { fontSize: 14, fontWeight: '700' },
+  macroValue: { color: colors.text, fontSize: 13, ...numBold },
   timeline: { flexDirection: 'row', gap: 6, marginTop: 16 },
-  seg: { flex: 1, borderWidth: 1.5, borderRadius: 10, paddingVertical: 6, alignItems: 'center' },
+  seg: { flex: 1, minHeight: MIN_TAP, borderWidth: 1.5, borderRadius: 10, justifyContent: 'center', alignItems: 'center' },
   bar: { flexDirection: 'row', gap: 3, marginTop: 18, height: 10 },
   barSeg: { borderRadius: 5, overflow: 'hidden' },
   barSegOn: { transform: [{ scaleY: 1.4 }] },
@@ -273,28 +271,8 @@ const styles = StyleSheet.create({
   today: { marginTop: 14, backgroundColor: colors.cardAlt, borderRadius: 12, padding: 12 },
   todayDone: { backgroundColor: '#12241F' },
   todayText: { color: colors.text, fontWeight: '600', textAlign: 'center' },
-  streakHead: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'baseline', marginTop: 16, gap: 8 },
-  streakCount: { color: colors.fire, fontSize: 13, fontWeight: '800', marginBottom: 6 },
-  blocks: { flexDirection: 'row', gap: 6 },
-  block: {
-    flex: 1,
-    minHeight: 40,
-    alignItems: 'center',
-    justifyContent: 'center',
-    backgroundColor: colors.cardAlt,
-    borderRadius: 10,
-    borderWidth: 1.5,
-    borderColor: colors.cardAlt,
-  },
-  blockOn: { backgroundColor: '#2E1C10', borderColor: colors.fire },
-  blockNext: { borderColor: colors.fire, borderStyle: 'dashed' },
-  blockText: { color: colors.muted, fontSize: 14, fontWeight: '800', ...numBold },
   subTitle: { color: colors.muted, fontSize: 12, fontWeight: '800', letterSpacing: 1.2, marginBottom: 6, ...pixel },
   event: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', paddingVertical: 4, gap: 8 },
   eventText: { color: colors.text, fontSize: 13, flex: 1 },
   eventXp: { fontSize: 13, fontWeight: '800' },
-  rulesButton: { alignSelf: 'center', minHeight: MIN_TAP, justifyContent: 'center', paddingHorizontal: 16, marginTop: 6, marginBottom: -8 },
-  rulesButtonText: { color: colors.accentText, fontSize: 14, fontWeight: '700' },
-  rules: { marginTop: 8, gap: 6 },
-  rule: { color: colors.muted, fontSize: 13, lineHeight: 19 },
 });
