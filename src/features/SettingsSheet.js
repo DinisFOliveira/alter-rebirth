@@ -2,6 +2,7 @@ import React, { useState } from 'react';
 import { Alert, Linking, Platform, Pressable, ScrollView, StyleSheet, Switch, Text, TextInput, View } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
 import BackupCard from './BackupCard';
+import ChallengesCard from './ChallengesCard';
 import { Button, Card, IconButton, KEYBOARD_DONE, KeyboardDoneBar, PageSheet } from './components';
 import { addDays, dayKey } from './dates';
 import { haircutStatus } from './life';
@@ -121,6 +122,9 @@ function SettingsBody({ onClose }) {
 
         <Text style={styles.section}>LEVELS</Text>
         <LevelsCard />
+
+        <Text style={styles.section}>CHALLENGES</Text>
+        <ChallengesCard />
 
         <Text style={styles.section}>TODAY</Text>
         <Card>

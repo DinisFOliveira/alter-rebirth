@@ -1,7 +1,7 @@
 import React, { useState } from 'react';
 import { Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
-import { Card, IconButton, LinkList, ProgressBar, Title } from '../components';
+import { Card, IconButton, LinkList, Title } from '../components';
 import AttributeRow from '../AttributeRow';
 import { FoodWeek, PerfectCalendar, WeightChart } from '../ProgressCharts';
 import { progression } from '../progression';
@@ -9,11 +9,11 @@ import QuitSection from '../QuitSection';
 import { isStale } from '../BackupCard';
 import SettingsSheet from '../SettingsSheet';
 import { useBarScroll } from '../nav';
-import { colors, MIN_TAP, numBold, num, TAB_BAR_SPACE } from '../theme';
+import { colors, MIN_TAP, numBold, TAB_BAR_SPACE } from '../theme';
 import { habitStreak, useStore } from '../store';
 import { isReviewed } from '../review';
 import { recentSessions } from '../training';
-import { challenges, trendAlerts } from '../insights';
+import { trendAlerts } from '../insights';
 import { useNow } from '../now';
 import { dayKey } from '../dates';
 
@@ -34,7 +34,6 @@ export default function StatsScreen() {
   const today = dayKey(useNow());
   const prog = progression(state, today);
   const alerts = trendAlerts(state, today);
-  const goals = challenges(state, today);
   const journalCount = Object.values(state.journal).filter(isReviewed).length;
   const workouts = recentSessions(state.training, 10000).length;
   const streaks = state.habits
@@ -96,30 +95,6 @@ export default function StatsScreen() {
         <PerfectCalendar state={state} />
       </Card>
 
-      <Card>
-        <Text style={[styles.cardTitle, { marginBottom: 4 }]}>Challenges</Text>
-        {goals.map((g) => {
-          const done = g.best >= g.goal;
-          return (
-            <View key={g.key} style={styles.goal} accessible accessibilityLabel={`${g.title}: ${g.current} of ${g.goal} ${g.unit}${done ? ', completed' : ''}. Best ${g.best}.`}>
-              <View style={styles.goalHead}>
-                <Text style={styles.goalTitle}>
-                  {g.emoji} {g.title}
-                </Text>
-                <Text style={[styles.goalValue, done && { color: colors.accent2 }]}>
-                  {done ? '✓ ' : ''}
-                  {Math.min(g.current, g.goal)}/{g.goal}
-                </Text>
-              </View>
-              <ProgressBar value={Math.min(1, g.current / g.goal)} />
-              <Text style={styles.goalBest}>
-                {done ? `Done. Best run: ${g.best} ${g.unit}` : g.best ? `Best run: ${g.best} ${g.unit}` : 'Starts today'}
-              </Text>
-            </View>
-          );
-        })}
-      </Card>
-
       {streaks.length ? (
         <Card>
           <Text style={[styles.cardTitle, { marginBottom: 8 }]}>Top habit streaks</Text>
@@ -159,11 +134,6 @@ const styles = StyleSheet.create({
   alerts: { backgroundColor: '#2A2010', borderRadius: 14, padding: 14, marginBottom: 14, borderWidth: 1, borderColor: colors.fire, gap: 6 },
   alertTitle: { color: colors.text, fontSize: 15, fontWeight: '800' },
   alertText: { color: colors.text, fontSize: 13, lineHeight: 19 },
-  goal: { marginTop: 14, gap: 6 },
-  goalHead: { flexDirection: 'row', justifyContent: 'space-between', gap: 10 },
-  goalTitle: { color: colors.text, fontSize: 15, fontWeight: '600', flexShrink: 1 },
-  goalValue: { color: colors.text, fontSize: 15, fontWeight: '800', ...num },
-  goalBest: { color: colors.muted, fontSize: 12 },
   backup: { flexDirection: 'row', alignItems: 'center', gap: 10, minHeight: MIN_TAP, backgroundColor: '#2A2010', borderRadius: 14, paddingHorizontal: 14, paddingVertical: 10, marginBottom: 14, borderWidth: 1, borderColor: colors.fire },
   backupText: { color: colors.text, fontSize: 14, fontWeight: '600', flex: 1 },
   statRow: { flexDirection: 'row', gap: 10, marginBottom: 14 },
