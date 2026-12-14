@@ -20,6 +20,7 @@ const INFO = [
   'Minimum: a rough day where you did the minimum. It is not a miss.',
   'Partly done: some core habits done, but not all. It counts as missed.',
   'Days before you started, or without core habits, are not counted.',
+  'In Plan: green is perfect, dark green is a minimum day, grey is missed. The dark squares are still to come.',
 ];
 
 /** Your perfect days, three ways: a month's calendar, every day of the plan, or week by week. */
@@ -198,50 +199,55 @@ function CalendarView({ state }) {
   );
 }
 
-// Every day of the plan as a small square: filled once it is over, an outline while it is to come.
+// Every day of the plan as a small square. Days to come are only a faint shape.
 const SQUARE = {
-  perfect: { backgroundColor: colors.accent2, borderColor: colors.accent2 },
-  rest: { backgroundColor: '#2F5C94', borderColor: '#2F5C94' },
-  partial: { backgroundColor: '#8A6A24', borderColor: '#8A6A24' },
-  missed: { backgroundColor: '#8C2F42', borderColor: '#8C2F42' },
-  open: { borderColor: colors.accent2 },
-  future: { borderColor: colors.accent },
-  before: { borderColor: colors.border },
+  perfect: { backgroundColor: '#3FA66B' },
+  rest: { backgroundColor: '#245C40' },
+  partial: { backgroundColor: '#A9B0BE' },
+  missed: { backgroundColor: '#A9B0BE' },
+  open: { borderWidth: 1, borderColor: '#3FA66B' },
+  future: { backgroundColor: '#2B2F40' },
+  before: { backgroundColor: '#2B2F40' },
 };
 
-/** Squares in a row: few and large for a short plan, more and smaller for a long one. */
-const columnsFor = (days) => (days <= 42 ? 7 : days <= 100 ? 10 : days <= 200 ? 14 : 18);
-
-/** The whole plan at once, one square a day, with no dates on them. */
+/** The whole plan at once: one square a day, seven to a column, left to right. */
 function PlanView({ state }) {
   const today = dayKey(useNow());
   const cycle = cycleFor(state.plan, today);
   const total = daysBetween(cycle.start, cycle.next);
   const start = parseDay(cycle.start);
   const days = Array.from({ length: total }, (_, i) => dayStatus(state, dayKey(addDays(start, i)), today));
-  const cols = columnsFor(total);
-  const rows = Array.from({ length: Math.ceil(total / cols) }, (_, r) => Array.from({ length: cols }, (_, c) => days[r * cols + c] ?? null));
+  const cols = Array.from({ length: Math.ceil(total / 7) }, (_, c) => Array.from({ length: 7 }, (_, r) => days[c * 7 + r] ?? null));
   const perfect = days.filter((s) => s === 'perfect').length;
-  const left = days.filter((s) => s === 'future' || s === 'open').length;
-  const summary = `${perfect} perfect · ${left} ${left === 1 ? 'day' : 'days'} to go`;
+  // Today only counts once it is perfect or a minimum day: until then it is neither won nor missed.
+  const counted = days.filter((s) => s in NAMES && s !== 'future' && s !== 'open').length;
+  const left = days.filter((s) => s === 'future').length;
+  const name = isCustomPlan(state.plan) ? cycle.key : `Year plan ${cycle.key}`;
+  const gap = cols.length > 30 ? 1 : cols.length > 15 ? 2.5 : 4;
   return (
-    <View>
-      <Text style={styles.heading}>{isCustomPlan(state.plan) ? cycle.key : `Year plan ${cycle.key}`}</Text>
-      <Text style={styles.muted}>{summary}</Text>
-      <View style={styles.squares} accessible accessibilityLabel={`The ${total} days of your plan: ${summary}`}>
-        {rows.map((row, r) => (
-          <View key={r} style={styles.squareRow}>
-            {row.map((s, c) => (
-              <View key={c} style={[styles.square, { borderRadius: cols > 10 ? 3 : 6 }, s ? SQUARE[s] : styles.squareNone]} />
+    <View
+      style={styles.plan}
+      accessible
+      accessibilityLabel={`${name}: ${perfect} perfect days out of ${counted} so far, ${left} days to go`}
+    >
+      <View style={styles.planTitle}>
+        <View style={styles.planMark}>
+          <Text style={[styles.planText, { color: '#14161C' }]}>{perfect}</Text>
+        </View>
+        <Text style={styles.planText}>/ {counted} perfect days</Text>
+      </View>
+      <View style={[styles.planGrid, { gap }]}>
+        {cols.map((col, c) => (
+          <View key={c} style={[styles.planCol, { gap }]}>
+            {col.map((s, r) => (
+              <View key={r} style={[styles.square, { borderRadius: cols.length > 30 ? 1 : 4 }, s && SQUARE[s]]} />
             ))}
           </View>
         ))}
       </View>
-      <View style={styles.squareEnds}>
-        <Text style={styles.legendText}>{shortDate(cycle.start)}</Text>
-        <Text style={styles.legendText}>{shortDate(dayKey(addDays(start, total - 1)))}</Text>
-      </View>
-      <Legend items={['perfect', 'rest', 'partial', 'missed', 'open', 'future'].map((k) => ({ key: k, style: [styles.swatchLine, SQUARE[k]], text: NAMES[k] }))} />
+      <Text style={styles.planCaption}>
+        {name} · {left} {left === 1 ? 'day' : 'days'} to go
+      </Text>
     </View>
   );
 }
@@ -305,12 +311,15 @@ const styles = StyleSheet.create({
   legendItem: { flexDirection: 'row', alignItems: 'center', gap: 6 },
   legendText: { color: colors.muted, fontSize: 12 },
   swatch: { width: 12, height: 12, borderRadius: 3 },
-  swatchLine: { borderWidth: 1.5 },
-  squares: { gap: 4, marginTop: 12 },
-  squareRow: { flexDirection: 'row', gap: 4 },
-  square: { flex: 1, aspectRatio: 1, borderWidth: 1.5 },
-  squareNone: { borderColor: 'transparent' },
-  squareEnds: { flexDirection: 'row', justifyContent: 'space-between', marginTop: 6 },
+  plan: { alignItems: 'center', paddingTop: 16, paddingBottom: 4 },
+  planTitle: { flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', justifyContent: 'center', gap: 8 },
+  planMark: { backgroundColor: '#FFE27A', paddingHorizontal: 6, paddingVertical: 2, borderRadius: 3 },
+  planText: { color: colors.text, fontSize: 24, ...numBold },
+  planGrid: { width: '100%', flexDirection: 'row', justifyContent: 'center', marginTop: 16 },
+  // A short plan has few columns: the limit keeps its squares from growing huge.
+  planCol: { flex: 1, maxWidth: 26 },
+  square: { width: '100%', aspectRatio: 1 },
+  planCaption: { color: colors.muted, fontSize: 13, fontStyle: 'italic', marginTop: 16 },
   bars: { flexDirection: 'row', gap: 6, marginTop: 14 },
   barCol: { flex: 1, alignItems: 'center', gap: 6 },
   barValue: { color: colors.text, fontSize: 14, ...numBold },
