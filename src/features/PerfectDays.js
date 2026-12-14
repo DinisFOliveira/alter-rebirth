@@ -11,19 +11,24 @@ import { isRestDay } from './wellbeing';
 
 const VIEWS = [
   { key: 'calendar', label: 'Calendar', View: CalendarView },
-  { key: 'plan', label: 'Plan', View: PlanView },
   { key: 'weeks', label: 'Weeks', View: WeeksView },
+  { key: 'plan', label: 'Plan', View: PlanView },
 ];
 
+/** What each colour means, behind the ⓘ. */
 const INFO = [
-  'A perfect day means every core habit was done. Pick core habits from a habit\'s ⋯ menu in Today.',
-  'Minimum: a rough day where you did the minimum. It is not a miss.',
-  'Partly done: some core habits done, but not all. It counts as missed.',
-  'Days before you started, or without core habits, are not counted.',
-  'In Plan: green is perfect, dark green is a minimum day, grey is missed. The dark squares are still to come.',
+  ['perfect', 'Perfect: every core habit done. Pick core habits from a habit\'s ⋯ menu in Today.'],
+  ['rest', 'Minimum: a rough day where you did the minimum. It is not a miss.'],
+  ['partial', 'Partly done: some core habits done, but not all. It counts as missed.'],
+  ['missed', 'Missed: no core habits done.'],
+  ['empty', 'Empty: still to come, or before you started. Not counted.'],
 ];
 
-/** Your perfect days, three ways: a month's calendar, every day of the plan, or week by week. */
+/**
+ * Your perfect days, three ways: a month's calendar, week by week, or every day of the plan.
+ * The three lie on top of each other and only one shows, so the card is always as tall as the
+ * tallest and changing view never moves what is below it.
+ */
 export default function PerfectDays() {
   const { state, setPref } = useStore();
   const [info, setInfo] = useState(false);
@@ -54,14 +59,35 @@ export default function PerfectDays() {
       </View>
       {info ? (
         <View style={styles.infoBox}>
-          {INFO.map((line) => (
-            <Text key={line} style={styles.infoLine}>
-              • {line}
-            </Text>
+          {INFO.map(([k, text]) => (
+            <View key={k} style={styles.infoRow}>
+              <View style={[styles.swatch, { backgroundColor: CELL[k]?.bg || EMPTY }]}>
+                <Text style={styles.swatchMark} maxFontSizeMultiplier={1.2}>
+                  {CELL[k]?.mark}
+                </Text>
+              </View>
+              <Text style={styles.infoLine}>{text}</Text>
+            </View>
           ))}
         </View>
       ) : null}
-      <view.View state={state} />
+      <View style={styles.stack}>
+        {VIEWS.map((v, i) => {
+          const on = v === view;
+          return (
+            <View
+              key={v.key}
+              style={[styles.layer, i > 0 && styles.layerOver, !on && { opacity: 0 }]}
+              pointerEvents={on ? 'auto' : 'none'}
+              aria-hidden={!on}
+              accessibilityElementsHidden={!on}
+              importantForAccessibility={on ? 'auto' : 'no-hide-descendants'}
+            >
+              <v.View state={state} />
+            </View>
+          );
+        })}
+      </View>
     </View>
   );
 }
@@ -93,21 +119,11 @@ const CELL = {
   future: { bg: 'transparent', mark: '', label: 'not yet' },
 };
 
-const NAMES = { perfect: 'perfect', rest: 'minimum', partial: 'partly done', missed: 'missed', open: 'today', future: 'to come' };
+/** A day of the plan that has no result yet. */
+const EMPTY = '#262A3A';
 
-/** What each colour means. */
-function Legend({ items }) {
-  return (
-    <View style={styles.legend}>
-      {items.map((it) => (
-        <View key={it.key} style={styles.legendItem}>
-          <View style={[styles.swatch, it.style]} />
-          <Text style={styles.legendText}>{it.text}</Text>
-        </View>
-      ))}
-    </View>
-  );
-}
+/** Days that are over and count. */
+const COUNTED = ['perfect', 'rest', 'partial', 'missed'];
 
 /** A month as one number, so months can be counted and compared. */
 const monthOf = (key) => {
@@ -127,7 +143,8 @@ function CalendarView({ state }) {
   const count = new Date(first.getFullYear(), first.getMonth() + 1, 0).getDate();
   // Empty cells before the 1st and after the last day keep every day under its weekday.
   const lead = (first.getDay() + 6) % 7;
-  const weeks = Array.from({ length: Math.ceil((lead + count) / 7) }, (_, w) =>
+  // Never fewer than 5 rows, and a 6th shares their height: every month is equally tall.
+  const weeks = Array.from({ length: Math.max(5, Math.ceil((lead + count) / 7)) }, (_, w) =>
     Array.from({ length: 7 }, (_, k) => {
       const n = w * 7 + k - lead;
       return n >= 0 && n < count ? dayKey(addDays(first, n)) : null;
@@ -154,17 +171,17 @@ function CalendarView({ state }) {
     </Pressable>
   );
   return (
-    <View>
-      <View style={styles.calTop}>
-        <View style={{ flex: 1 }}>
-          <Text style={styles.calMonth} accessibilityLiveRegion="polite">
+    <View style={styles.fill}>
+      <View style={styles.head}>
+        {arrow(-1, 'chevron-back', 'Previous month', month <= oldest)}
+        <View style={styles.headText}>
+          <Text style={styles.title} accessibilityLiveRegion="polite">
             {first.toLocaleDateString('en-GB', { month: 'long', year: 'numeric' })}
           </Text>
           <Text style={styles.muted}>
             {counts.perfect} perfect · {counts.missed} missed{counts.rest ? ` · ${counts.rest} minimum` : ''}
           </Text>
         </View>
-        {arrow(-1, 'chevron-back', 'Previous month', month <= oldest)}
         {arrow(1, 'chevron-forward', 'Next month', month >= last)}
       </View>
       <View style={styles.calRow}>
@@ -174,41 +191,34 @@ function CalendarView({ state }) {
           </Text>
         ))}
       </View>
-      {weeks.map((week, w) => (
-        <View key={w} style={styles.calRow}>
-          {week.map((d, k) => {
-            if (!d) return <View key={k} style={styles.cell} />;
-            const s = dayStatus(state, d, today);
-            const c = CELL[s];
-            return (
-              <View
-                key={d}
-                style={[styles.cell, { backgroundColor: c.bg }, d === today && styles.cellToday]}
-                accessible
-                accessibilityLabel={`${shortDate(d)}: ${c.label}`}
-              >
-                <Text style={styles.cellDate}>{parseDay(d).getDate()}</Text>
-                <Text style={styles.cellMark}>{c.mark}</Text>
-              </View>
-            );
-          })}
-        </View>
-      ))}
-      <Legend items={['perfect', 'rest', 'partial', 'missed'].map((k) => ({ key: k, style: { backgroundColor: CELL[k].bg }, text: `${CELL[k].mark} ${NAMES[k]}` }))} />
+      <View style={styles.calGrid}>
+        {weeks.map((week, w) => (
+          <View key={w} style={styles.calWeek}>
+            {week.map((d, k) => {
+              if (!d) return <View key={k} style={styles.cell} />;
+              const s = dayStatus(state, d, today);
+              const c = CELL[s];
+              return (
+                <View
+                  key={d}
+                  style={[styles.cell, { backgroundColor: c.bg }, d === today && styles.cellToday]}
+                  accessible
+                  accessibilityLabel={`${shortDate(d)}: ${c.label}`}
+                >
+                  <Text style={styles.cellDate}>{parseDay(d).getDate()}</Text>
+                  <Text style={styles.cellMark}>{c.mark}</Text>
+                </View>
+              );
+            })}
+          </View>
+        ))}
+      </View>
     </View>
   );
 }
 
-// Every day of the plan as a small square. Days to come are only a faint shape.
-const SQUARE = {
-  perfect: { backgroundColor: '#3FA66B' },
-  rest: { backgroundColor: '#245C40' },
-  partial: { backgroundColor: '#A9B0BE' },
-  missed: { backgroundColor: '#A9B0BE' },
-  open: { borderWidth: 1, borderColor: '#3FA66B' },
-  future: { backgroundColor: '#2B2F40' },
-  before: { backgroundColor: '#2B2F40' },
-};
+/** Weeks in one strip of the plan. A longer plan is cut into two, so its squares stay large. */
+const STRIP = 14;
 
 /** The whole plan at once: one square a day, seven to a column, left to right. */
 function PlanView({ state }) {
@@ -216,44 +226,61 @@ function PlanView({ state }) {
   const cycle = cycleFor(state.plan, today);
   const total = daysBetween(cycle.start, cycle.next);
   const start = parseDay(cycle.start);
-  const days = Array.from({ length: total }, (_, i) => dayStatus(state, dayKey(addDays(start, i)), today));
-  const cols = Array.from({ length: Math.ceil(total / 7) }, (_, c) => Array.from({ length: 7 }, (_, r) => days[c * 7 + r] ?? null));
-  const perfect = days.filter((s) => s === 'perfect').length;
+  const days = Array.from({ length: total }, (_, i) => {
+    const date = addDays(start, i);
+    const key = dayKey(date);
+    return { date, key, status: dayStatus(state, key, today) };
+  });
+  const weeks = Math.ceil(total / 7);
+  const strips = weeks > STRIP ? 2 : 1;
+  const cols = Math.ceil(weeks / strips);
+  const grid = Array.from({ length: strips }, (_, s) =>
+    Array.from({ length: cols }, (_, c) => Array.from({ length: 7 }, (_, r) => days[(s * cols + c) * 7 + r] ?? null))
+  );
+  const perfect = days.filter((d) => d.status === 'perfect').length;
   // Today only counts once it is perfect or a minimum day: until then it is neither won nor missed.
-  const counted = days.filter((s) => s in NAMES && s !== 'future' && s !== 'open').length;
-  const left = days.filter((s) => s === 'future').length;
+  const counted = days.filter((d) => COUNTED.includes(d.status)).length;
+  const left = days.filter((d) => d.status === 'future').length;
   const name = isCustomPlan(state.plan) ? cycle.key : `Year plan ${cycle.key}`;
-  const gap = cols.length > 30 ? 1 : cols.length > 15 ? 2.5 : 4;
+  const toGo = `${left} ${left === 1 ? 'day' : 'days'} to go`;
   return (
-    <View
-      style={styles.plan}
-      accessible
-      accessibilityLabel={`${name}: ${perfect} perfect days out of ${counted} so far, ${left} days to go`}
-    >
-      <View style={styles.planTitle}>
-        <View style={styles.planMark}>
-          <Text style={[styles.planText, { color: '#14161C' }]}>{perfect}</Text>
+    <View style={styles.fill}>
+      <View style={styles.head}>
+        <View style={styles.headText}>
+          <Text style={styles.title}>
+            {perfect} of {counted} days perfect
+          </Text>
+          <Text style={styles.muted}>
+            {name} · {toGo}
+          </Text>
         </View>
-        <Text style={styles.planText}>/ {counted} perfect days</Text>
       </View>
-      <View style={[styles.planGrid, { gap }]}>
-        {cols.map((col, c) => (
-          <View key={c} style={[styles.planCol, { gap }]}>
-            {col.map((s, r) => (
-              <View key={r} style={[styles.square, { borderRadius: cols.length > 30 ? 1 : 4 }, s && SQUARE[s]]} />
+      <View style={styles.strips} accessible accessibilityLabel={`${name}: ${perfect} of ${counted} days perfect so far, ${toGo}`}>
+        {grid.map((strip, s) => (
+          <View key={s} style={styles.strip}>
+            {strip.map((week, c) => (
+              <View key={c} style={styles.stripWeek}>
+                {week.map((d, r) => (
+                  <View
+                    key={r}
+                    style={[
+                      styles.square,
+                      d && { backgroundColor: COUNTED.includes(d.status) ? CELL[d.status].bg : EMPTY },
+                      d?.key === today && styles.squareToday,
+                    ]}
+                  />
+                ))}
+              </View>
             ))}
           </View>
         ))}
       </View>
-      <Text style={styles.planCaption}>
-        {name} · {left} {left === 1 ? 'day' : 'days'} to go
-      </Text>
     </View>
   );
 }
 
 const WEEKS = 8;
-const BAR_H = 120;
+const BAR_H = 110;
 
 /** Perfect days in each of the last weeks, Monday to Sunday, as bars out of 7. */
 function WeeksView({ state }) {
@@ -267,11 +294,15 @@ function WeeksView({ state }) {
   });
   const best = Math.max(...weeks.map((w) => w.n));
   return (
-    <View>
-      <Text style={styles.heading}>This week: {weeks[WEEKS - 1].n} of 7 perfect</Text>
-      <Text style={styles.muted}>
-        Best of the last {WEEKS} weeks: {best} of 7
-      </Text>
+    <View style={styles.fill}>
+      <View style={styles.head}>
+        <View style={styles.headText}>
+          <Text style={styles.title}>This week: {weeks[WEEKS - 1].n} of 7 perfect</Text>
+          <Text style={styles.muted}>
+            Best of the last {WEEKS} weeks: {best} of 7
+          </Text>
+        </View>
+      </View>
       <View style={styles.bars}>
         {weeks.map((w, i) => {
           const now = i === WEEKS - 1;
@@ -300,38 +331,43 @@ const styles = StyleSheet.create({
   info: { width: 30, height: 30, borderRadius: 15, borderWidth: 1.5, borderColor: colors.muted, alignItems: 'center', justifyContent: 'center' },
   infoText: { color: colors.muted, fontSize: 15, marginTop: -1, ...pixelBold },
   infoBox: { backgroundColor: colors.cardAlt, borderRadius: 12, padding: 12, gap: 6, marginTop: 8, marginBottom: 4 },
-  infoLine: { color: colors.text, fontSize: 13, lineHeight: 19 },
+  infoRow: { flexDirection: 'row', gap: 10 },
+  infoLine: { flex: 1, color: colors.text, fontSize: 13, lineHeight: 19 },
+  swatch: { width: 20, height: 20, borderRadius: 5, alignItems: 'center', justifyContent: 'center' },
+  swatchMark: { color: colors.text, fontSize: 11, fontWeight: '800' },
   tabs: { flex: 1, flexDirection: 'row', backgroundColor: colors.cardAlt, borderRadius: 12, padding: 3 },
   tab: { flex: 1, minHeight: MIN_TAP - 6, alignItems: 'center', justifyContent: 'center', borderRadius: 9 },
   tabOn: { backgroundColor: colors.accent },
   tabText: { color: colors.muted, fontSize: 14, fontWeight: '700' },
-  heading: { color: colors.text, fontSize: 15, fontWeight: '700', marginTop: 8 },
-  muted: { color: colors.muted, fontSize: 12, lineHeight: 17, marginTop: 2 },
-  legend: { flexDirection: 'row', flexWrap: 'wrap', columnGap: 14, rowGap: 8, marginTop: 12 },
-  legendItem: { flexDirection: 'row', alignItems: 'center', gap: 6 },
-  legendText: { color: colors.muted, fontSize: 12 },
-  swatch: { width: 12, height: 12, borderRadius: 3 },
-  plan: { alignItems: 'center', paddingTop: 16, paddingBottom: 4 },
-  planTitle: { flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', justifyContent: 'center', gap: 8 },
-  planMark: { backgroundColor: '#FFE27A', paddingHorizontal: 6, paddingVertical: 2, borderRadius: 3 },
-  planText: { color: colors.text, fontSize: 24, ...numBold },
-  planGrid: { width: '100%', flexDirection: 'row', justifyContent: 'center', marginTop: 16 },
-  // A short plan has few columns: the limit keeps its squares from growing huge.
-  planCol: { flex: 1, maxWidth: 26 },
-  square: { width: '100%', aspectRatio: 1 },
-  planCaption: { color: colors.muted, fontSize: 13, fontStyle: 'italic', marginTop: 16 },
-  bars: { flexDirection: 'row', gap: 6, marginTop: 14 },
+  // The same title row in the three views, as tall as the calendar's arrows.
+  head: { minHeight: MIN_TAP, flexDirection: 'row', alignItems: 'center', gap: 8, marginTop: 8 },
+  headText: { flex: 1, alignItems: 'center' },
+  title: { color: colors.text, fontSize: 16, fontWeight: '700', textAlign: 'center' },
+  muted: { color: colors.muted, fontSize: 12, lineHeight: 17, marginTop: 2, textAlign: 'center' },
+  // Three layers in a row, the last two pulled back over the first: the row is as tall as the tallest.
+  stack: { flexDirection: 'row' },
+  layer: { width: '100%', flexShrink: 0 },
+  layerOver: { marginLeft: '-100%' },
+  fill: { flex: 1 },
+  strips: { flex: 1, justifyContent: 'center', gap: 12, marginTop: 10 },
+  strip: { flexDirection: 'row', justifyContent: 'center', gap: 3 },
+  // The limit keeps the squares of a short plan from growing huge.
+  stripWeek: { flex: 1, maxWidth: 22, gap: 3 },
+  square: { width: '100%', aspectRatio: 1, borderRadius: 3 },
+  squareToday: { borderWidth: 1.5, borderColor: colors.accentText },
+  bars: { flex: 1, flexDirection: 'row', gap: 6, marginTop: 10 },
   barCol: { flex: 1, alignItems: 'center', gap: 6 },
   barValue: { color: colors.text, fontSize: 14, ...numBold },
-  barTrack: { width: '100%', maxWidth: 28, height: BAR_H, borderRadius: 8, backgroundColor: colors.cardAlt, justifyContent: 'flex-end', overflow: 'hidden' },
+  barTrack: { width: '100%', maxWidth: 28, flex: 1, minHeight: BAR_H, borderRadius: 8, backgroundColor: colors.cardAlt, justifyContent: 'flex-end', overflow: 'hidden' },
   barFill: { backgroundColor: colors.accent2, borderRadius: 8 },
   barLabel: { color: colors.muted, fontSize: 10 },
-  calTop: { flexDirection: 'row', alignItems: 'center', gap: 8, marginTop: 8 },
-  calMonth: { color: colors.text, fontSize: 15, fontWeight: '700' },
   calArrow: { width: MIN_TAP, height: MIN_TAP, borderRadius: MIN_TAP / 2, backgroundColor: colors.cardAlt, alignItems: 'center', justifyContent: 'center' },
   calRow: { flexDirection: 'row', gap: 4, marginTop: 4 },
-  calHead: { flex: 1, textAlign: 'center', color: colors.muted, fontSize: 11, fontWeight: '700', marginTop: 8 },
-  cell: { flex: 1, aspectRatio: 1, borderRadius: 8, alignItems: 'center', justifyContent: 'center' },
+  // The days share the height that is left, so they are a little wider than tall.
+  calGrid: { flex: 1, minHeight: 166, gap: 4, marginTop: 4 },
+  calWeek: { flex: 1, flexDirection: 'row', gap: 4 },
+  calHead: { flex: 1, textAlign: 'center', color: colors.muted, fontSize: 11, fontWeight: '700', marginTop: 2 },
+  cell: { flex: 1, borderRadius: 8, alignItems: 'center', justifyContent: 'center' },
   cellToday: { borderWidth: 1.5, borderColor: colors.accentText },
   cellDate: { color: colors.muted, fontSize: 10, position: 'absolute', top: 3, left: 5 },
   cellMark: { color: colors.text, fontSize: 13, fontWeight: '800', marginTop: 6 },
