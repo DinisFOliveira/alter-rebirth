@@ -3,7 +3,8 @@ import { Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
 import { Card, IconButton, LinkList, Title } from '../components';
 import AttributeRow from '../AttributeRow';
-import { FoodWeek, PerfectCalendar, WeightChart } from '../ProgressCharts';
+import PerfectDays from '../PerfectDays';
+import { FoodWeek, WeightChart } from '../ProgressCharts';
 import { progression } from '../progression';
 import QuitSection from '../QuitSection';
 import { isStale } from '../BackupCard';
@@ -91,8 +92,7 @@ export default function StatsScreen() {
       </Card>
 
       <Card>
-        <Text style={styles.cardTitle}>Perfect days</Text>
-        <PerfectCalendar state={state} />
+        <PerfectDays />
       </Card>
 
       {streaks.length ? (

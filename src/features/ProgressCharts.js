@@ -1,14 +1,11 @@
 import React, { useState } from 'react';
 import { Pressable, StyleSheet, Text, View } from 'react-native';
-import { Ionicons } from '@expo/vector-icons';
 import Svg, { Circle, Line, Polyline, Text as SvgText } from 'react-native-svg';
 import { addDays, dayKey, parseDay } from './dates';
 import { PHASE_INFO, phaseFor, shortDate, trendStatus, weekAverage } from './plan';
 import { foodTargets } from './nutrition';
 import { fmt, fmtKg, fmtRate } from './planUi';
-import { coreIdsOn, hasCore, isPerfectDay } from './program';
-import { colors, MIN_TAP, numBold } from './theme';
-import { isRestDay } from './wellbeing';
+import { colors, numBold } from './theme';
 import { useNow } from './now';
 
 const DAYS = 42;
@@ -165,132 +162,6 @@ export function WeightChart({ state }) {
   );
 }
 
-/** How many months back the calendar goes, or to the month you started, if that is earlier. */
-const CAL_BACK = 12;
-const WEEKDAYS = ['M', 'T', 'W', 'T', 'F', 'S', 'S'];
-
-function dayStatus(state, d, today) {
-  if (d > today) return 'future';
-  const start = state.program?.startDay || today;
-  if (d < start) return 'before';
-  if (isPerfectDay(state, d)) return 'perfect';
-  if (isRestDay(state, d)) return 'rest';
-  if (d === today) return 'open';
-  if (!hasCore(state, d)) return 'before';
-  const core = coreIdsOn(state, d);
-  const done = (state.completions[d] || []).filter((id) => core.includes(id)).length;
-  return done > 0 ? 'partial' : 'missed';
-}
-
-const CELL = {
-  perfect: { bg: '#1D6B55', mark: '✓', label: 'perfect day' },
-  rest: { bg: '#1E3350', mark: '~', label: 'minimum day' },
-  partial: { bg: '#4A3A1A', mark: '–', label: 'some core habits, missed' },
-  missed: { bg: '#4A1B26', mark: '✕', label: 'missed' },
-  open: { bg: colors.cardAlt, mark: '•', label: 'today, still open' },
-  before: { bg: 'transparent', mark: '', label: 'before tracking' },
-  future: { bg: 'transparent', mark: '', label: 'not yet' },
-};
-
-/** A month as one number, so months can be counted and compared. */
-const monthOf = (key) => {
-  const d = parseDay(key);
-  return d.getFullYear() * 12 + d.getMonth();
-};
-
-/** One month from its 1st, Monday first: was every core habit done? The arrows change the month. */
-export function PerfectCalendar({ state }) {
-  const today = dayKey(useNow());
-  const [picked, setPicked] = useState(null); // a month (see monthOf); null is this one
-  const last = monthOf(today);
-  const oldest = Math.min(last - CAL_BACK, monthOf(state.program?.startDay || today));
-  const month = picked == null ? last : Math.min(last, Math.max(oldest, picked));
-  const go = (n) => setPicked(month + n >= last ? null : month + n);
-  const first = new Date(Math.floor(month / 12), month % 12, 1);
-  const count = new Date(first.getFullYear(), first.getMonth() + 1, 0).getDate();
-  // Empty cells before the 1st and after the last day keep every day under its weekday.
-  const lead = (first.getDay() + 6) % 7;
-  const weeks = Array.from({ length: Math.ceil((lead + count) / 7) }, (_, w) =>
-    Array.from({ length: 7 }, (_, k) => {
-      const n = w * 7 + k - lead;
-      return n >= 0 && n < count ? dayKey(addDays(first, n)) : null;
-    })
-  );
-  const counts = { perfect: 0, missed: 0, rest: 0 };
-  weeks.flat().forEach((d) => {
-    if (!d) return;
-    const s = dayStatus(state, d, today);
-    if (s === 'perfect') counts.perfect += 1;
-    if (s === 'rest') counts.rest += 1;
-    if (s === 'missed' || s === 'partial') counts.missed += 1;
-  });
-  const arrow = (n, icon, label, off) => (
-    <Pressable
-      onPress={() => go(n)}
-      disabled={off}
-      accessibilityRole="button"
-      accessibilityLabel={label}
-      accessibilityState={{ disabled: off }}
-      style={({ pressed }) => [styles.calArrow, off && { opacity: 0.3 }, pressed && { opacity: 0.6 }]}
-    >
-      <Ionicons name={icon} size={20} color={colors.text} />
-    </Pressable>
-  );
-  return (
-    <View>
-      <View style={styles.calTop}>
-        <View style={{ flex: 1 }}>
-          <Text style={styles.calMonth} accessibilityLiveRegion="polite">
-            {first.toLocaleDateString('en-GB', { month: 'long', year: 'numeric' })}
-          </Text>
-          <Text style={styles.muted}>
-            {counts.perfect} perfect · {counts.missed} missed{counts.rest ? ` · ${counts.rest} minimum` : ''}
-          </Text>
-        </View>
-        {arrow(-1, 'chevron-back', 'Previous month', month <= oldest)}
-        {arrow(1, 'chevron-forward', 'Next month', month >= last)}
-      </View>
-      <View style={styles.calRow}>
-        {WEEKDAYS.map((w, i) => (
-          <Text key={`${w}${i}`} style={styles.calHead}>
-            {w}
-          </Text>
-        ))}
-      </View>
-      {weeks.map((week, w) => (
-        <View key={w} style={styles.calRow}>
-          {week.map((d, k) => {
-            if (!d) return <View key={k} style={styles.cell} />;
-            const s = dayStatus(state, d, today);
-            const c = CELL[s];
-            return (
-              <View
-                key={d}
-                style={[styles.cell, { backgroundColor: c.bg }, d === today && styles.cellToday]}
-                accessible
-                accessibilityLabel={`${shortDate(d)}: ${c.label}`}
-              >
-                <Text style={styles.cellDate}>{parseDay(d).getDate()}</Text>
-                <Text style={styles.cellMark}>{c.mark}</Text>
-              </View>
-            );
-          })}
-        </View>
-      ))}
-      <View style={styles.legend}>
-        {['perfect', 'rest', 'partial', 'missed'].map((k) => (
-          <View key={k} style={styles.legendItem}>
-            <View style={[styles.swatch, { backgroundColor: CELL[k].bg }]} />
-            <Text style={styles.legendText}>
-              {CELL[k].mark} {k === 'partial' ? 'partly done' : k === 'rest' ? 'minimum' : k}
-            </Text>
-          </View>
-        ))}
-      </View>
-    </View>
-  );
-}
-
 /** Food over the last 7 finished days, against each day's target. */
 export function FoodWeek({ state }) {
   const now = useNow();
@@ -348,14 +219,4 @@ const styles = StyleSheet.create({
   legendText: { color: colors.muted, fontSize: 12 },
   dot: { width: 8, height: 8, borderRadius: 4 },
   lineKey: { width: 16, height: 2, borderRadius: 1 },
-  swatch: { width: 12, height: 12, borderRadius: 3 },
-  calTop: { flexDirection: 'row', alignItems: 'center', gap: 8, marginTop: 8 },
-  calMonth: { color: colors.text, fontSize: 15, fontWeight: '700' },
-  calArrow: { width: MIN_TAP, height: MIN_TAP, borderRadius: MIN_TAP / 2, backgroundColor: colors.cardAlt, alignItems: 'center', justifyContent: 'center' },
-  calRow: { flexDirection: 'row', gap: 4, marginTop: 4 },
-  calHead: { flex: 1, textAlign: 'center', color: colors.muted, fontSize: 11, fontWeight: '700', marginTop: 8 },
-  cell: { flex: 1, aspectRatio: 1, borderRadius: 8, alignItems: 'center', justifyContent: 'center' },
-  cellToday: { borderWidth: 1.5, borderColor: colors.accentText },
-  cellDate: { color: colors.muted, fontSize: 10, position: 'absolute', top: 3, left: 5 },
-  cellMark: { color: colors.text, fontSize: 13, fontWeight: '800', marginTop: 6 },
 });
