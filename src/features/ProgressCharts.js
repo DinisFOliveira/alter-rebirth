@@ -1,12 +1,13 @@
 import React, { useState } from 'react';
 import { Pressable, StyleSheet, Text, View } from 'react-native';
+import { Ionicons } from '@expo/vector-icons';
 import Svg, { Circle, Line, Polyline, Text as SvgText } from 'react-native-svg';
 import { addDays, dayKey, parseDay } from './dates';
 import { PHASE_INFO, phaseFor, shortDate, trendStatus, weekAverage } from './plan';
 import { foodTargets } from './nutrition';
 import { fmt, fmtKg, fmtRate } from './planUi';
 import { coreIdsOn, hasCore, isPerfectDay } from './program';
-import { colors, numBold } from './theme';
+import { colors, MIN_TAP, numBold } from './theme';
 import { isRestDay } from './wellbeing';
 import { useNow } from './now';
 
@@ -164,7 +165,8 @@ export function WeightChart({ state }) {
   );
 }
 
-const CAL_WEEKS = 6;
+/** How many months back the calendar goes, or to the month you started, if that is earlier. */
+const CAL_BACK = 12;
 const WEEKDAYS = ['M', 'T', 'W', 'T', 'F', 'S', 'S'];
 
 function dayStatus(state, d, today) {
@@ -190,26 +192,64 @@ const CELL = {
   future: { bg: 'transparent', mark: '', label: 'not yet' },
 };
 
-/** The last six weeks, Monday first: was every core habit done? */
+/** A month as one number, so months can be counted and compared. */
+const monthOf = (key) => {
+  const d = parseDay(key);
+  return d.getFullYear() * 12 + d.getMonth();
+};
+
+/** One month from its 1st, Monday first: was every core habit done? The arrows change the month. */
 export function PerfectCalendar({ state }) {
   const today = dayKey(useNow());
-  const t = parseDay(today);
-  const monday = addDays(t, -((t.getDay() + 6) % 7) - 7 * (CAL_WEEKS - 1));
-  const weeks = Array.from({ length: CAL_WEEKS }, (_, w) =>
-    Array.from({ length: 7 }, (_, i) => dayKey(addDays(monday, w * 7 + i)))
+  const [picked, setPicked] = useState(null); // a month (see monthOf); null is this one
+  const last = monthOf(today);
+  const oldest = Math.min(last - CAL_BACK, monthOf(state.program?.startDay || today));
+  const month = picked == null ? last : Math.min(last, Math.max(oldest, picked));
+  const go = (n) => setPicked(month + n >= last ? null : month + n);
+  const first = new Date(Math.floor(month / 12), month % 12, 1);
+  const count = new Date(first.getFullYear(), first.getMonth() + 1, 0).getDate();
+  // Empty cells before the 1st and after the last day keep every day under its weekday.
+  const lead = (first.getDay() + 6) % 7;
+  const weeks = Array.from({ length: Math.ceil((lead + count) / 7) }, (_, w) =>
+    Array.from({ length: 7 }, (_, k) => {
+      const n = w * 7 + k - lead;
+      return n >= 0 && n < count ? dayKey(addDays(first, n)) : null;
+    })
   );
   const counts = { perfect: 0, missed: 0, rest: 0 };
   weeks.flat().forEach((d) => {
+    if (!d) return;
     const s = dayStatus(state, d, today);
     if (s === 'perfect') counts.perfect += 1;
     if (s === 'rest') counts.rest += 1;
     if (s === 'missed' || s === 'partial') counts.missed += 1;
   });
+  const arrow = (n, icon, label, off) => (
+    <Pressable
+      onPress={() => go(n)}
+      disabled={off}
+      accessibilityRole="button"
+      accessibilityLabel={label}
+      accessibilityState={{ disabled: off }}
+      style={({ pressed }) => [styles.calArrow, off && { opacity: 0.3 }, pressed && { opacity: 0.6 }]}
+    >
+      <Ionicons name={icon} size={20} color={colors.text} />
+    </Pressable>
+  );
   return (
     <View>
-      <Text style={styles.muted}>
-        {counts.perfect} perfect · {counts.missed} missed{counts.rest ? ` · ${counts.rest} minimum` : ''} in the last {CAL_WEEKS} weeks
-      </Text>
+      <View style={styles.calTop}>
+        <View style={{ flex: 1 }}>
+          <Text style={styles.calMonth} accessibilityLiveRegion="polite">
+            {first.toLocaleDateString('en-GB', { month: 'long', year: 'numeric' })}
+          </Text>
+          <Text style={styles.muted}>
+            {counts.perfect} perfect · {counts.missed} missed{counts.rest ? ` · ${counts.rest} minimum` : ''}
+          </Text>
+        </View>
+        {arrow(-1, 'chevron-back', 'Previous month', month <= oldest)}
+        {arrow(1, 'chevron-forward', 'Next month', month >= last)}
+      </View>
       <View style={styles.calRow}>
         {WEEKDAYS.map((w, i) => (
           <Text key={`${w}${i}`} style={styles.calHead}>
@@ -217,9 +257,10 @@ export function PerfectCalendar({ state }) {
           </Text>
         ))}
       </View>
-      {weeks.map((week) => (
-        <View key={week[0]} style={styles.calRow}>
-          {week.map((d) => {
+      {weeks.map((week, w) => (
+        <View key={w} style={styles.calRow}>
+          {week.map((d, k) => {
+            if (!d) return <View key={k} style={styles.cell} />;
             const s = dayStatus(state, d, today);
             const c = CELL[s];
             return (
@@ -308,6 +349,9 @@ const styles = StyleSheet.create({
   dot: { width: 8, height: 8, borderRadius: 4 },
   lineKey: { width: 16, height: 2, borderRadius: 1 },
   swatch: { width: 12, height: 12, borderRadius: 3 },
+  calTop: { flexDirection: 'row', alignItems: 'center', gap: 8, marginTop: 8 },
+  calMonth: { color: colors.text, fontSize: 15, fontWeight: '700' },
+  calArrow: { width: MIN_TAP, height: MIN_TAP, borderRadius: MIN_TAP / 2, backgroundColor: colors.cardAlt, alignItems: 'center', justifyContent: 'center' },
   calRow: { flexDirection: 'row', gap: 4, marginTop: 4 },
   calHead: { flex: 1, textAlign: 'center', color: colors.muted, fontSize: 11, fontWeight: '700', marginTop: 8 },
   cell: { flex: 1, aspectRatio: 1, borderRadius: 8, alignItems: 'center', justifyContent: 'center' },
