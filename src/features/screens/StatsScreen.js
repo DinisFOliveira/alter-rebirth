@@ -58,19 +58,6 @@ export default function StatsScreen() {
         </Pressable>
       ) : null}
 
-      <Card>
-        <Text style={styles.cardTitle}>
-          Level {prog.level} · {prog.rank}
-        </Text>
-        <View style={{ marginVertical: 10 }}>
-          <ProgressBar value={prog.max ? 1 : prog.into / prog.need} color={colors.accentText} segments={10} />
-        </View>
-        <Text style={styles.muted}>
-          {prog.xp} total XP · {prog.max ? 'max level' : `${prog.need - prog.into} XP to next level`}
-          {prog.lost ? ` · ${prog.lost} XP lost to missed days` : ''}
-        </Text>
-      </Card>
-
       <AttributeRow />
 
       <View style={styles.statRow}>
@@ -169,7 +156,6 @@ export default function StatsScreen() {
 
 const styles = StyleSheet.create({
   cardTitle: { color: colors.text, fontSize: 17, fontWeight: '700' },
-  muted: { color: colors.muted, fontSize: 14 },
   alerts: { backgroundColor: '#2A2010', borderRadius: 14, padding: 14, marginBottom: 14, borderWidth: 1, borderColor: colors.fire, gap: 6 },
   alertTitle: { color: colors.text, fontSize: 15, fontWeight: '800' },
   alertText: { color: colors.text, fontSize: 13, lineHeight: 19 },

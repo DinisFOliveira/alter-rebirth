@@ -26,7 +26,6 @@ export default function AlterScreen() {
   const [pathOpen, setPathOpen] = useState(false);
   const stageIndex = stageIndexFor(lv.level);
   const stage = STAGES[stageIndex];
-  const next = STAGES[stageIndex + 1];
   const lastStrike = prog.strikes === RULES.strikesToRelapse - 1;
   const healNote = prog.healIn ? `${prog.healIn} perfect ${prog.healIn === 1 ? 'day' : 'days'} in a row ${prog.healIn === 1 ? 'heals' : 'heal'} a strike.` : '';
   const strikeNote = lastStrike ? `One more missed day and ${state.alterName} drops a level. ${healNote}`.trim() : healNote;
@@ -79,23 +78,16 @@ export default function AlterScreen() {
         <ProgramCard />
 
         <Card>
-          <View style={styles.rowBetween}>
-            <Text style={styles.cardTitle}>Next evolution</Text>
-            {/* The next alter stays a secret until it is reached. */}
-            {next ? <Text style={[styles.nextName, { color: colors.muted }]}>???</Text> : null}
+          <Text style={styles.cardTitle}>
+            Level {prog.level} · {prog.rank}
+          </Text>
+          <View style={{ marginVertical: 10 }}>
+            <ProgressBar value={prog.max ? 1 : prog.into / prog.need} color={colors.accentText} segments={10} />
           </View>
-          {next ? (
-            <>
-              <View style={{ marginVertical: 10 }}>
-                <ProgressBar value={lv.into / lv.need} color={colors.accentText} segments={10} />
-              </View>
-              <Text style={styles.muted}>
-                Level {next.minLevel} · {lv.need - lv.into} XP to go
-              </Text>
-            </>
-          ) : (
-            <Text style={[styles.muted, { marginTop: 8 }]}>Your alter has reached its final form. 👑</Text>
-          )}
+          <Text style={styles.muted}>
+            {prog.xp} total XP · {prog.max ? 'max level' : `${prog.need - prog.into} XP to next level`}
+            {prog.lost ? ` · ${prog.lost} XP lost to missed days` : ''}
+          </Text>
         </Card>
 
         <Modal visible={pathOpen} transparent animationType="fade" onRequestClose={() => setPathOpen(false)}>
@@ -158,7 +150,6 @@ const styles = StyleSheet.create({
   desc: { color: colors.muted, textAlign: 'center', fontSize: 15, lineHeight: 21, paddingHorizontal: 12 },
   rowBetween: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center' },
   cardTitle: { color: colors.text, fontSize: 17, fontWeight: '700' },
-  nextName: { fontSize: 15, fontWeight: '800' },
   muted: { color: colors.muted, fontSize: 14 },
   // The small ⓘ in the corner of the alter: opens the evolution path.
   info: {
