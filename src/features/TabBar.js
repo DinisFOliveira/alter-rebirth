@@ -25,6 +25,9 @@ const HEIGHT = 60;
 const ICON = '#F4F4F8';
 const SMALL = 0.83; // the bar's size while a page is scrolled down, like Instagram's
 
+/** How far from the screen's bottom the bar's top edge is, for things that float just above it. */
+export const tabBarTop = (insetBottom) => Math.max(insetBottom - 14, 12) + HEIGHT;
+
 const tick = () => Haptics.selectionAsync().catch(() => {});
 const spring = (value, toValue, speed = 22, bounciness = 5) => Animated.spring(value, { toValue, speed, bounciness, useNativeDriver: false });
 
@@ -134,7 +137,7 @@ export default function TabBar({ tabs, active, onChange, mini }) {
   };
 
   return (
-    <View pointerEvents="box-none" style={[styles.wrap, { bottom: Math.max(insets.bottom - 14, 12) }]}>
+    <View pointerEvents="box-none" style={[styles.wrap, { bottom: tabBarTop(insets.bottom) - HEIGHT }]}>
       <Animated.View
         onLayout={(e) => setWidth(e.nativeEvent.layout.width)}
         style={[styles.capsule, { transform: [{ scale: mini ? Animated.multiply(grow(1.03), mini.interpolate({ inputRange: [0, 1], outputRange: [1, SMALL] })) : grow(1.03) }] }]}

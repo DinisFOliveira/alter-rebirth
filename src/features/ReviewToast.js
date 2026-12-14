@@ -3,6 +3,7 @@ import { Animated, Easing, PanResponder, Platform, Pressable, StyleSheet, Text, 
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { Ionicons } from '@expo/vector-icons';
 import { REVIEW_XP } from './review';
+import { tabBarTop } from './TabBar';
 import { colors, pixel } from './theme';
 
 const native = Platform.OS !== 'web';
@@ -11,8 +12,9 @@ const SOFT = Easing.bezier(0.22, 1, 0.36, 1);
 const SHOW_MS = 7000;
 
 /**
- * A soft banner that slides down from the top after the opening alter, when the day isn't reviewed.
- * Tap it to open the review; swipe it up, tap ✕ or wait and it leaves. Missing a review costs nothing.
+ * A soft banner that rises above the tab bar after the opening alter, when the day isn't reviewed.
+ * Down there it never covers a screen's title or the buttons next to it.
+ * Tap it to open the review; swipe it down, tap ✕ or wait and it leaves. Missing a review costs nothing.
  */
 export default function ReviewToast({ yesterday = false, onReview, onClose }) {
   const insets = useSafeAreaInsets();
@@ -38,16 +40,16 @@ export default function ReviewToast({ yesterday = false, onReview, onClose }) {
 
   const [pan] = useState(() =>
     PanResponder.create({
-      onMoveShouldSetPanResponder: (_, g) => g.dy < -6,
+      onMoveShouldSetPanResponder: (_, g) => g.dy > 6,
       onPanResponderRelease: (_, g) => {
-        if (g.dy < -20) hide();
+        if (g.dy > 20) hide();
       },
     })
   );
 
-  const y = slide.interpolate({ inputRange: [0, 1], outputRange: [-140, 0] });
+  const y = slide.interpolate({ inputRange: [0, 1], outputRange: [40, 0] });
   return (
-    <Animated.View style={[styles.wrap, { top: insets.top + 8, opacity: slide, transform: [{ translateY: y }] }]} {...pan.panHandlers}>
+    <Animated.View style={[styles.wrap, { bottom: tabBarTop(insets.bottom) + 10, opacity: slide, transform: [{ translateY: y }] }]} {...pan.panHandlers}>
       <View style={styles.toast}>
         <Pressable
           onPress={() => hide(onReview)}
@@ -70,7 +72,7 @@ export default function ReviewToast({ yesterday = false, onReview, onClose }) {
 }
 
 const styles = StyleSheet.create({
-  // Absolute children ignore the safe area's padding, so the top inset is added by hand.
+  // Absolute children ignore the safe area's padding, so the bottom inset is added by hand.
   wrap: { position: 'absolute', left: 12, right: 12, zIndex: 40 },
   main: { flex: 1, flexDirection: 'row', alignItems: 'center', gap: 12, paddingVertical: 12, paddingLeft: 14 },
   toast: {
