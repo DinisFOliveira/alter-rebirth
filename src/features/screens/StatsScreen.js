@@ -2,6 +2,7 @@ import React, { useState } from 'react';
 import { Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
 import { Card, IconButton, LinkList, ProgressBar, Title } from '../components';
+import AttributeRow from '../AttributeRow';
 import { FoodWeek, PerfectCalendar, WeightChart } from '../ProgressCharts';
 import { progression } from '../progression';
 import QuitSection from '../QuitSection';
@@ -69,6 +70,8 @@ export default function StatsScreen() {
           {prog.lost ? ` · ${prog.lost} XP lost to missed days` : ''}
         </Text>
       </Card>
+
+      <AttributeRow />
 
       <View style={styles.statRow}>
         <Stat value={`🔥 ${prog.streak}`} label="perfect streak" color={colors.fire} />

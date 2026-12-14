@@ -3,10 +3,10 @@ import { Modal, Pressable, ScrollView, StyleSheet, Text, View } from 'react-nati
 import { Ionicons } from '@expo/vector-icons';
 import AlterAvatar from '../AlterAvatar';
 import ProgramCard from '../ProgramCard';
-import { STAGES, STATS, STAT_KEYS, computeStats, stageIndexFor } from '../alter';
+import { STAGES, stageIndexFor } from '../alter';
 import { Card, ProgressBar, PromptModal } from '../components';
 import { useBarScroll } from '../nav';
-import { colors, pixel, pixelBold, numBold, TAB_BAR_SPACE } from '../theme';
+import { colors, pixelBold, TAB_BAR_SPACE } from '../theme';
 import { dayKey, useStore } from '../store';
 import { alterMood } from '../insights';
 import { RULES, progression } from '../progression';
@@ -30,8 +30,6 @@ export default function AlterScreen() {
   const lastStrike = prog.strikes === RULES.strikesToRelapse - 1;
   const healNote = prog.healIn ? `${prog.healIn} perfect ${prog.healIn === 1 ? 'day' : 'days'} in a row ${prog.healIn === 1 ? 'heals' : 'heal'} a strike.` : '';
   const strikeNote = lastStrike ? `One more missed day and ${state.alterName} drops a level. ${healNote}`.trim() : healNote;
-  const stats = computeStats(state);
-  const maxStat = Math.max(10, ...STAT_KEYS.map((k) => stats[k]));
 
   return (
     <View style={{ flex: 1 }}>
@@ -100,29 +98,6 @@ export default function AlterScreen() {
           )}
         </Card>
 
-        <View style={styles.statRow}>
-          {STAT_KEYS.map((k) => {
-            const { label, icon, color } = STATS[k];
-            return (
-              <View
-                key={k}
-                accessible
-                accessibilityLabel={`${label}: ${stats[k]}`}
-                style={[styles.statBox, { borderColor: color, backgroundColor: `${color}14` }]}
-              >
-                <Text style={styles.statIcon}>{icon}</Text>
-                <Text style={[styles.statValue, { color }]}>{stats[k]}</Text>
-                <Text style={styles.statLabel} numberOfLines={1} adjustsFontSizeToFit>
-                  {label}
-                </Text>
-                <View style={styles.statTrack}>
-                  <View style={{ width: `${Math.min(1, stats[k] / maxStat) * 100}%`, height: '100%', backgroundColor: color }} />
-                </View>
-              </View>
-            );
-          })}
-        </View>
-
         <Modal visible={pathOpen} transparent animationType="fade" onRequestClose={() => setPathOpen(false)}>
           <View style={styles.backdrop}>
             {/* Tapping the dimmed area around the card closes it. */}
@@ -185,13 +160,6 @@ const styles = StyleSheet.create({
   cardTitle: { color: colors.text, fontSize: 17, fontWeight: '700' },
   nextName: { fontSize: 15, fontWeight: '800' },
   muted: { color: colors.muted, fontSize: 14 },
-  // Attributes: four outlined squares in one row, each in its attribute's color.
-  statRow: { flexDirection: 'row', gap: 8, marginBottom: 14 },
-  statBox: { flex: 1, aspectRatio: 1, borderWidth: 1.5, borderRadius: 14, alignItems: 'center', justifyContent: 'center', paddingHorizontal: 4, overflow: 'hidden' },
-  statIcon: { fontSize: 16 },
-  statValue: { fontSize: 22, marginTop: 2, ...numBold },
-  statLabel: { color: colors.text, fontSize: 11, marginTop: 1, ...pixel },
-  statTrack: { position: 'absolute', left: 0, right: 0, bottom: 0, height: 4, backgroundColor: 'rgba(255,255,255,0.08)' },
   // The small ⓘ in the corner of the alter: opens the evolution path.
   info: {
     position: 'absolute',
