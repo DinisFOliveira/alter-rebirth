@@ -1,0 +1,287 @@
+name: TestFlight
+
+# Every push to main (or a manual run) builds the iOS app on a GitHub macOS
+# runner, signs it with an App Store profile and uploads it to TestFlight.
+# Until every secret below is set the upload job reports what is missing and
+# stops without failing.
+#
+# Secrets:
+#   APPLE_TEAM_ID                  Apple Developer team ID
+#   APPLE_ASC_KEY_ID               App Store Connect API key ID
+#   APPLE_ASC_ISSUER_ID            App Store Connect API issuer ID
+#   APPLE_ASC_PRIVATE_KEY          contents of the AuthKey_<id>.p8 file
+#   IOS_DIST_CERT_P12              base64 of the Apple Distribution .p12
+#   IOS_DIST_CERT_PASSWORD         password of that .p12
+#   IOS_PROVISIONING_PROFILE       base64 of the App Store .mobileprovision
+
+on:
+  push:
+    branches: ["main"]
+    paths-ignore:
+      - "**/*.md"
+      - "LICENSE"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+# A newer push to main supersedes a build still in flight.
+concurrency:
+  group: testflight
+  cancel-in-progress: true
+
+jobs:
+  verify:
+    name: Typecheck and lint
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 24
+          cache: npm
+      - run: npm ci
+      - name: Typecheck
+        run: npx tsc --noEmit
+      - name: Lint
+        run: npx expo lint
+
+  testflight:
+    name: Upload to TestFlight
+    needs: verify
+    runs-on: macos-26
+    timeout-minutes: 60
+    env:
+      APPLE_TEAM_ID: ${{ secrets.APPLE_TEAM_ID }}
+    steps:
+      - name: Check signing setup
+        id: signing
+        shell: bash
+        env:
+          APPLE_ASC_KEY_ID: ${{ secrets.APPLE_ASC_KEY_ID }}
+          APPLE_ASC_ISSUER_ID: ${{ secrets.APPLE_ASC_ISSUER_ID }}
+          APPLE_ASC_PRIVATE_KEY: ${{ secrets.APPLE_ASC_PRIVATE_KEY }}
+          IOS_DIST_CERT_P12: ${{ secrets.IOS_DIST_CERT_P12 }}
+          IOS_DIST_CERT_PASSWORD: ${{ secrets.IOS_DIST_CERT_PASSWORD }}
+          IOS_PROVISIONING_PROFILE: ${{ secrets.IOS_PROVISIONING_PROFILE }}
+        run: |
+          missing=()
+          for name in APPLE_TEAM_ID APPLE_ASC_KEY_ID APPLE_ASC_ISSUER_ID \
+            APPLE_ASC_PRIVATE_KEY IOS_DIST_CERT_P12 IOS_DIST_CERT_PASSWORD \
+            IOS_PROVISIONING_PROFILE; do
+            if [[ -z "${!name}" ]]; then
+              missing+=("$name")
+            fi
+          done
+          if (( ${#missing[@]} > 0 )); then
+            echo "::notice::TestFlight upload is not set up (missing: ${missing[*]}). Nothing to do."
+            echo "ready=false" >> "$GITHUB_OUTPUT"
+          else
+            echo "ready=true" >> "$GITHUB_OUTPUT"
+          fi
+
+      - name: Check out code
+        if: steps.signing.outputs.ready == 'true'
+        uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+
+      - name: Select Xcode
+        if: steps.signing.outputs.ready == 'true'
+        uses: maxim-lobanov/setup-xcode@v1
+        with:
+          xcode-version: latest-stable
+
+      # Xcode's "Bundle React Native code and images" phase runs the Expo CLI
+      # under node.
+      - name: Set up Node
+        if: steps.signing.outputs.ready == 'true'
+        uses: actions/setup-node@v7
+        with:
+          node-version: 24
+          cache: npm
+
+      - name: Cache CocoaPods downloads
+        if: steps.signing.outputs.ready == 'true'
+        uses: actions/cache@v6
+        with:
+          path: ~/Library/Caches/CocoaPods
+          key: pods-${{ runner.os }}-${{ hashFiles('package-lock.json') }}
+          restore-keys: pods-${{ runner.os }}-
+
+      - name: Install dependencies
+        if: steps.signing.outputs.ready == 'true'
+        run: npm ci
+
+      - name: Import the distribution certificate
+        if: steps.signing.outputs.ready == 'true'
+        shell: bash
+        env:
+          P12_BASE64: ${{ secrets.IOS_DIST_CERT_P12 }}
+          P12_PASSWORD: ${{ secrets.IOS_DIST_CERT_PASSWORD }}
+        run: |
+          p12="$RUNNER_TEMP/distribution.p12"
+          KEYCHAIN_PATH="$RUNNER_TEMP/signing.keychain-db"
+          echo "KEYCHAIN_PATH=$KEYCHAIN_PATH" >> "$GITHUB_ENV"
+          echo "$P12_BASE64" | base64 --decode > "$p12"
+          keychain_password="$(openssl rand -hex 24)"
+
+          security create-keychain -p "$keychain_password" "$KEYCHAIN_PATH"
+          security set-keychain-settings -lut 21600 "$KEYCHAIN_PATH"
+          security unlock-keychain -p "$keychain_password" "$KEYCHAIN_PATH"
+          security import "$p12" -P "$P12_PASSWORD" -A -f pkcs12 -k "$KEYCHAIN_PATH"
+          security set-key-partition-list -S apple-tool:,apple: -k "$keychain_password" "$KEYCHAIN_PATH" >/dev/null
+          read -r -a existing_keychains <<< "$(security list-keychains -d user | tr -d '"' | xargs)"
+          security list-keychains -d user -s "$KEYCHAIN_PATH" "${existing_keychains[@]}"
+          rm -f "$p12"
+
+      - name: Install the provisioning profile
+        if: steps.signing.outputs.ready == 'true'
+        shell: bash
+        env:
+          PROFILE_BASE64: ${{ secrets.IOS_PROVISIONING_PROFILE }}
+        run: |
+          profile="$RUNNER_TEMP/app.mobileprovision"
+          echo "$PROFILE_BASE64" | base64 --decode > "$profile"
+          security cms -D -i "$profile" > "$RUNNER_TEMP/profile.plist"
+          uuid="$(/usr/libexec/PlistBuddy -c 'Print :UUID' "$RUNNER_TEMP/profile.plist")"
+          name="$(/usr/libexec/PlistBuddy -c 'Print :Name' "$RUNNER_TEMP/profile.plist")"
+          app_id="$(/usr/libexec/PlistBuddy -c 'Print :Entitlements:application-identifier' "$RUNNER_TEMP/profile.plist")"
+          bundle_id="$(node -p "require('./app.json').expo.ios.bundleIdentifier")"
+
+          if [[ "$app_id" != "$APPLE_TEAM_ID.$bundle_id" ]]; then
+            echo "::error::The profile is for $app_id, but the app is $APPLE_TEAM_ID.$bundle_id."
+            exit 1
+          fi
+
+          for dir in "$HOME/Library/MobileDevice/Provisioning Profiles" \
+            "$HOME/Library/Developer/Xcode/UserData/Provisioning Profiles"; do
+            mkdir -p "$dir"
+            cp "$profile" "$dir/$uuid.mobileprovision"
+          done
+          {
+            echo "PROFILE_NAME=$name"
+            echo "BUNDLE_ID=$bundle_id"
+          } >> "$GITHUB_ENV"
+
+      - name: Generate the native project
+        if: steps.signing.outputs.ready == 'true'
+        shell: bash
+        run: |
+          npx expo prebuild --platform ios --clean
+          project="$(basename ios/*.xcodeproj .xcodeproj)"
+          echo "IOS_PROJECT=$project" >> "$GITHUB_ENV"
+
+      # The build number has to grow with every upload, including re-runs.
+      # App Store builds take the production push environment.
+      - name: Set build number and push environment
+        if: steps.signing.outputs.ready == 'true'
+        shell: bash
+        run: |
+          /usr/libexec/PlistBuddy -c "Set :CFBundleVersion ${{ github.run_number }}.${{ github.run_attempt }}" \
+            "ios/$IOS_PROJECT/Info.plist"
+          entitlements="ios/$IOS_PROJECT/$IOS_PROJECT.entitlements"
+          if /usr/libexec/PlistBuddy -c "Print :aps-environment" "$entitlements" >/dev/null 2>&1; then
+            /usr/libexec/PlistBuddy -c "Set :aps-environment production" "$entitlements"
+          fi
+
+      # Only the app target takes the profile; passing one on the xcodebuild
+      # command line would apply it to every Pods target too.
+      - name: Sign the app target manually
+        if: steps.signing.outputs.ready == 'true'
+        shell: bash
+        run: |
+          ruby -e 'require "xcodeproj"' 2>/dev/null || gem install xcodeproj --no-document
+          ruby -r xcodeproj -e '
+            project = Xcodeproj::Project.open("ios/#{ENV.fetch("IOS_PROJECT")}.xcodeproj")
+            target = project.targets.find { |t| t.name == ENV.fetch("IOS_PROJECT") } or abort "No app target"
+            target.build_configurations.each do |config|
+              settings = config.build_settings
+              settings["CODE_SIGN_STYLE"] = "Manual"
+              settings["DEVELOPMENT_TEAM"] = ENV.fetch("APPLE_TEAM_ID")
+              settings["PROVISIONING_PROFILE_SPECIFIER"] = ENV.fetch("PROFILE_NAME")
+              settings["CODE_SIGN_IDENTITY"] = "Apple Distribution"
+              settings["CODE_SIGN_IDENTITY[sdk=iphoneos*]"] = "Apple Distribution"
+            end
+            project.save
+          '
+
+      - name: Archive
+        if: steps.signing.outputs.ready == 'true'
+        shell: bash
+        run: |
+          set -o pipefail
+          xcodebuild archive \
+            -workspace "ios/$IOS_PROJECT.xcworkspace" \
+            -scheme "$IOS_PROJECT" \
+            -configuration Release \
+            -destination "generic/platform=iOS" \
+            -archivePath "$RUNNER_TEMP/App.xcarchive" \
+            OTHER_CODE_SIGN_FLAGS="--keychain $KEYCHAIN_PATH" \
+            | tee "$RUNNER_TEMP/xcodebuild.log" \
+            | xcbeautify --renderer github-actions
+
+      - name: Upload to App Store Connect
+        if: steps.signing.outputs.ready == 'true'
+        shell: bash
+        env:
+          APPLE_ASC_KEY_ID: ${{ secrets.APPLE_ASC_KEY_ID }}
+          APPLE_ASC_ISSUER_ID: ${{ secrets.APPLE_ASC_ISSUER_ID }}
+          APPLE_ASC_PRIVATE_KEY: ${{ secrets.APPLE_ASC_PRIVATE_KEY }}
+        run: |
+          set -o pipefail
+          auth_key="$RUNNER_TEMP/AuthKey_$APPLE_ASC_KEY_ID.p8"
+          printf '%s\n' "$APPLE_ASC_PRIVATE_KEY" > "$auth_key"
+          chmod 600 "$auth_key"
+          cat > "$RUNNER_TEMP/ExportOptions.plist" <<PLIST
+          <?xml version="1.0" encoding="UTF-8"?>
+          <!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
+          <plist version="1.0">
+          <dict>
+            <key>method</key><string>app-store-connect</string>
+            <key>destination</key><string>upload</string>
+            <key>signingStyle</key><string>manual</string>
+            <key>teamID</key><string>${APPLE_TEAM_ID}</string>
+            <key>signingCertificate</key><string>Apple Distribution</string>
+            <key>manageAppVersionAndBuildNumber</key><false/>
+            <key>uploadSymbols</key><true/>
+            <key>provisioningProfiles</key>
+            <dict>
+              <key>${BUNDLE_ID}</key><string>${PROFILE_NAME}</string>
+            </dict>
+          </dict>
+          </plist>
+          PLIST
+          xcodebuild -exportArchive \
+            -archivePath "$RUNNER_TEMP/App.xcarchive" \
+            -exportPath "$RUNNER_TEMP/export" \
+            -exportOptionsPlist "$RUNNER_TEMP/ExportOptions.plist" \
+            -authenticationKeyPath "$auth_key" \
+            -authenticationKeyID "$APPLE_ASC_KEY_ID" \
+            -authenticationKeyIssuerID "$APPLE_ASC_ISSUER_ID" \
+            | tee -a "$RUNNER_TEMP/xcodebuild.log" \
+            | xcbeautify --renderer github-actions
+          rm -f "$auth_key"
+
+      - name: Upload build log
+        if: failure()
+        uses: actions/upload-artifact@v7
+        with:
+          name: xcodebuild-log
+          path: ${{ runner.temp }}/xcodebuild.log
+          if-no-files-found: ignore
+          retention-days: 7
+
+      - name: Remove signing material
+        if: always()
+        shell: bash
+        run: |
+          if [[ -n "${KEYCHAIN_PATH:-}" ]]; then
+            security delete-keychain "$KEYCHAIN_PATH" 2>/dev/null || true
+          fi
+          rm -f "$RUNNER_TEMP"/AuthKey_*.p8 "$RUNNER_TEMP/app.mobileprovision"
+          rm -f "$HOME/Library/MobileDevice/Provisioning Profiles/"*.mobileprovision
+          rm -f "$HOME/Library/Developer/Xcode/UserData/Provisioning Profiles/"*.mobileprovision
