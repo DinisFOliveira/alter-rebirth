@@ -1,7 +1,7 @@
 import React, { useState } from 'react';
 import { Pressable, StyleSheet, Text, TextInput, View } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
-import { EQUIPMENT, MUSCLES, exKey, guessMuscle, libraryName } from './exercises';
+import { EQUIPMENT, MUSCLES, exKey, guessMuscle, libraryName, sameMove } from './exercises';
 import { SheetScroll } from './sheets';
 import { allExercises } from './training';
 import { colors, MIN_TAP, textOn } from './theme';
@@ -11,8 +11,10 @@ const MUSCLE_KEYS = Object.keys(MUSCLES);
 /**
  * Search the exercise library (and the exercises you made), filter by muscle, or create a new one.
  * onPick(name, muscle) — muscle only for exercises that aren't in the library.
+ * `swapFor` { name, muscle }: the exercise being replaced. The ones that do the same job come first,
+ * then the rest of its muscle, then everything else.
  */
-export default function ExercisePicker({ training, title = 'Add exercise', onPick, onCancel, exclude = [] }) {
+export default function ExercisePicker({ training, title = 'Add exercise', onPick, onCancel, exclude = [], swapFor = null }) {
   const [query, setQuery] = useState('');
   const [muscle, setMuscle] = useState(null);
   const [creating, setCreating] = useState(null); // { name, muscle }
@@ -20,9 +22,22 @@ export default function ExercisePicker({ training, title = 'Add exercise', onPic
   const all = allExercises(training);
   const q = exKey(query);
   const words = q ? q.split(' ') : [];
+  // Swapping: 0 same movement, 1 same muscle, 2 the rest.
+  const rank = (e) => (!swapFor ? 2 : sameMove(e.name, swapFor.name) ? 0 : e.muscle === swapFor.muscle ? 1 : 2);
+  const taken = (e) => (swapFor && exclude.includes(e.name) ? 1 : 0);
   const shown = all
-    .filter((e) => (!muscle || e.muscle === muscle) && words.every((w) => exKey(e.name).includes(w)))
-    .sort((a, b) => MUSCLE_KEYS.indexOf(a.muscle) - MUSCLE_KEYS.indexOf(b.muscle) || a.name.localeCompare(b.name));
+    .filter((e) => e.name !== swapFor?.name && (!muscle || e.muscle === muscle) && words.every((w) => exKey(e.name).includes(w)))
+    .sort(
+      (a, b) =>
+        rank(a) - rank(b) ||
+        MUSCLE_KEYS.indexOf(a.muscle) - MUSCLE_KEYS.indexOf(b.muscle) ||
+        taken(a) - taken(b) ||
+        a.name.localeCompare(b.name)
+    );
+  const sectionOf = (e) => {
+    const label = MUSCLES[e.muscle]?.label ?? 'Other';
+    return [`Instead of ${swapFor?.name}`, `More ${label}`, label][rank(e)];
+  };
   const typed = query.trim().replace(/\s+/g, ' ');
   const known = typed ? libraryName(typed) || all.find((e) => exKey(e.name) === q)?.name : null;
 
@@ -136,7 +151,7 @@ export default function ExercisePicker({ training, title = 'Add exercise', onPic
       ) : null}
       {shown.length === 0 ? <Text style={styles.empty}>No exercise matches. Create it above.</Text> : null}
       {shown.map((e, i) => {
-        const head = !q && (i === 0 || shown[i - 1].muscle !== e.muscle) ? (MUSCLES[e.muscle]?.label ?? 'Other') : null;
+        const head = !q && (i === 0 || sectionOf(shown[i - 1]) !== sectionOf(e)) ? sectionOf(e) : null;
         const used = exclude.includes(e.name);
         return (
           <View key={e.name}>
@@ -155,7 +170,7 @@ export default function ExercisePicker({ training, title = 'Add exercise', onPic
                   {used ? ' · in this workout' : ''}
                 </Text>
               </View>
-              <Ionicons name="add" size={22} color={colors.accentText} />
+              <Ionicons name={swapFor ? 'swap-horizontal' : 'add'} size={22} color={colors.accentText} />
             </Pressable>
           </View>
         );

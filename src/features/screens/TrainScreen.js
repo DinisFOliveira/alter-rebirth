@@ -12,7 +12,7 @@ import CaloriesView from '../CaloriesView';
 import ExerciseHistory from '../ExerciseHistory';
 import ExercisePicker from '../ExercisePicker';
 import ProgramSheet from '../ProgramSheet';
-import { ExerciseCard } from '../WorkoutLogger';
+import { ExerciseCard, KeyboardKgBar } from '../WorkoutLogger';
 import { dayKey, useStore } from '../store';
 import { useBarScroll } from '../nav';
 import { colors, MIN_TAP, textOn, numBold, TAB_BAR_SPACE } from '../theme';
@@ -55,6 +55,7 @@ export default function TrainScreen() {
   const chosen = program.days.find((d) => d.id === (pick ?? suggested)) || program.days[0] || null;
   const [rest, setRest] = useState(null); // { ex, since, target }
   const [picker, setPicker] = useState(null); // { mode: 'add' | 'swap', index }
+  const swapping = picker?.mode === 'swap' ? session?.exercises[picker.index] : null;
   const [noteFor, setNoteFor] = useState(null);
   const [historyFor, setHistoryFor] = useState(null);
   const [programs, setPrograms] = useState(null); // null, or { start }
@@ -327,7 +328,7 @@ export default function TrainScreen() {
               {!session.finished ? (
                 <>
                   <Button label="+ Add exercise" outline color={colors.accentText} onPress={() => setPicker({ mode: 'add' })} />
-                  <Button label="Finish workout" color={colors.accent2} disabled={loggedSets === 0} onPress={finish} style={{ marginTop: 10, marginBottom: 14 }} />
+                  <Button label="Finish workout" color={colors.danger} disabled={loggedSets === 0} onPress={finish} style={{ marginTop: 10, marginBottom: 14 }} />
                 </>
               ) : null}
             </>
@@ -418,6 +419,7 @@ export default function TrainScreen() {
           </Card>
 
           <KeyboardDoneBar />
+          <KeyboardKgBar />
           <PromptModal
             visible={noteFor != null}
             title={noteFor != null && session?.exercises[noteFor] ? `Note for ${session.exercises[noteFor].name}` : 'Note'}
@@ -433,6 +435,7 @@ export default function TrainScreen() {
                 training={training}
                 title={picker.mode === 'swap' ? 'Swap exercise' : 'Add exercise'}
                 exclude={session ? session.exercises.map((e) => e.name) : []}
+                swapFor={swapping ? { name: swapping.name, muscle: exerciseInfo(swapping.name, training, swapping).muscle } : null}
                 onCancel={() => setPicker(null)}
                 onPick={(name, muscle) => {
                   if (picker.mode === 'swap') store.replaceExercise(today, picker.index, name, muscle);

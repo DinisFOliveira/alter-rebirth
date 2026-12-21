@@ -119,6 +119,31 @@ export const EXERCISES = {
   'Side plank': X('core', 20, 45, 0, 45, 'bodyweight', { secs: true }),
 };
 
+// Exercises that do the same job, so one can stand in for another when its machine is taken.
+const MOVES = [
+  ['Bench press', 'Dumbbell bench press', 'Machine chest press', 'Dips', 'Push-up'],
+  ['Incline bench press', 'Incline dumbbell press', 'Smith machine incline press'],
+  ['Chest fly', 'Pec deck', 'Dumbbell fly'],
+  ['Barbell row', 'Dumbbell row', 'T-bar row', 'Chest-supported row', 'Machine row', 'Seated cable row', 'Inverted row'],
+  ['Lat pulldown', 'Close-grip lat pulldown', 'Pull-up', 'Chin-up'],
+  ['Overhead press', 'Dumbbell shoulder press', 'Machine shoulder press', 'Arnold press', 'Pike push-up'],
+  ['Lateral raise', 'Cable lateral raise', 'Upright row'],
+  ['Rear delt fly', 'Reverse pec deck', 'Face pull'],
+  ['Biceps curl', 'Barbell curl', 'EZ-bar curl', 'Hammer curl', 'Incline dumbbell curl', 'Preacher curl', 'Cable curl'],
+  ['Triceps pushdown', 'Overhead triceps extension', 'Skull crusher', 'Close-grip bench press', 'Bench dip', 'Diamond push-up'],
+  ['Squat', 'Front squat', 'Hack squat', 'Smith machine squat', 'Leg press', 'Goblet squat', 'Bodyweight squat'],
+  ['Bulgarian split squat', 'Walking lunge', 'Step-up', 'Lunge'],
+  ['Deadlift', 'Romanian deadlift', 'Dumbbell Romanian deadlift', 'Single-leg Romanian deadlift', 'Good morning', 'Back extension', 'Kettlebell swing'],
+  ['Hip thrust', 'Glute bridge', 'Cable kickback', 'Hip abduction'],
+  ['Leg curl', 'Seated leg curl', 'Nordic curl'],
+  ['Calf raise', 'Seated calf raise', 'Single-leg calf raise'],
+  ['Cable crunch', 'Hanging leg raise', 'Crunch'],
+  ['Ab wheel rollout', 'Dead bug', 'Pallof press', 'Plank', 'Side plank'],
+];
+
+/** Do two exercises train the same movement? */
+export const sameMove = (a, b) => MOVES.some((m) => m.includes(a) && m.includes(b));
+
 /** Muscle groups for the weekly sets, in the order the app shows them. */
 export const MUSCLES = {
   chest: { label: 'Chest', target: 10 },

@@ -310,11 +310,13 @@ function Editor({ view, setView, training, onSave, onCancel }) {
 
   if (view.name === 'pick') {
     const day = draft.days[view.day];
+    const old = view.replace != null ? day.exercises[view.replace] : null;
     return (
       <ExercisePicker
         training={training}
         title={view.replace != null ? 'Swap exercise' : `Add to ${day.name}`}
         exclude={day.exercises.map((e) => e.name)}
+        swapFor={old ? { name: old.name, muscle: exerciseInfo(old.name, training, old).muscle } : null}
         onCancel={() => setView((v) => ({ ...v, name: 'edit' }))}
         onPick={(name, muscle) => {
           const info = exerciseInfo(name, training);

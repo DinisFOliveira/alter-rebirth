@@ -141,12 +141,16 @@ export function Title({ children, sub, right }) {
 /** Give number fields inputAccessoryViewID={KEYBOARD_DONE}: the iPhone number pad has no key to close it. */
 export const KEYBOARD_DONE = 'keyboard-done';
 
-/** A "Done" bar above the iPhone keyboard. Render one per screen or sheet (it does nothing elsewhere). */
-export function KeyboardDoneBar() {
+/**
+ * A "Done" bar above the iPhone keyboard. Render one per screen or sheet (it does nothing elsewhere).
+ * With another `id` and children, it's a bar of its own with extra buttons on the left.
+ */
+export function KeyboardDoneBar({ id = KEYBOARD_DONE, children }) {
   if (Platform.OS !== 'ios') return null;
   return (
-    <InputAccessoryView nativeID={KEYBOARD_DONE}>
+    <InputAccessoryView nativeID={id}>
       <View style={styles.doneBar}>
+        {children}
         <Pressable onPress={() => Keyboard.dismiss()} accessibilityRole="button" accessibilityLabel="Close the keyboard" style={styles.doneKey}>
           <Text style={styles.doneKeyText}>Done</Text>
         </Pressable>

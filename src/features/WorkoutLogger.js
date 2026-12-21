@@ -1,8 +1,8 @@
-import React, { useEffect, useState } from 'react';
-import { Alert, Pressable, StyleSheet, Text, TextInput, View } from 'react-native';
+import React, { useEffect, useRef, useState } from 'react';
+import { Alert, Platform, Pressable, StyleSheet, Text, TextInput, View } from 'react-native';
 import * as Haptics from 'expo-haptics';
 import { Ionicons } from '@expo/vector-icons';
-import { KEYBOARD_DONE, showActions } from './components';
+import { KEYBOARD_DONE, KeyboardDoneBar, showActions } from './components';
 import { MUSCLES } from './exercises';
 import { shortDate } from './plan';
 import { STALL_TIPS, bestE1rm, exerciseInfo, isStalled, lastTime, setScore, suggestion, warmupSets } from './training';
@@ -14,7 +14,8 @@ import { colors, MIN_TAP, num, numBold, textOn } from './theme';
  * Each row is a set to do. The weight and reps are filled in for you in grey (from last time and
  * progressive overload): tick ✓ to log them as they are, or type what you really did first.
  * Tap PREVIOUS to copy last time's set, the set number for warm-up / drop / failure or to delete,
- * RIR for the reps you had left. Ticking a set starts the rest timer under it.
+ * KG for its −2.5 / +2.5 buttons, RIR for the reps you had left. Ticking a set starts the rest timer
+ * under it.
  */
 
 const clock = (sec) => `${Math.floor(sec / 60)}:${String(Math.abs(sec) % 60).padStart(2, '0')}`;
@@ -26,10 +27,52 @@ const parse = (t, max) => {
   const n = Number(s);
   return Number.isFinite(n) && n >= 0 && n <= max ? n : undefined;
 };
+const KG_STEP = 2.5;
 const RIR_STEPS = [null, 0, 1, 2, 3, 4];
 const TYPE_LABEL = { warmup: 'W', drop: 'D', failure: 'F' };
 const TYPE_COLOR = { warmup: colors.fire, drop: colors.blue, failure: colors.danger };
 const TYPE_NAME = { warmup: 'warm-up', drop: 'drop set', failure: 'to failure' };
+
+// On the iPhone the −2.5 / +2.5 buttons sit in the bar above the keyboard (under the row the keyboard
+// could cover them). That bar is shared by every row, so the row you are on says how to step its weight.
+const IOS = Platform.OS === 'ios';
+const KEYBOARD_KG = 'keyboard-kg';
+let stepActive = null;
+const useActiveStep = (active, step) =>
+  useEffect(() => {
+    if (!active) return undefined;
+    stepActive = step;
+    return () => {
+      if (stepActive === step) stepActive = null;
+    };
+  }, [active, step]);
+
+function KgSteps({ onStep, of = '', style }) {
+  return (
+    <View style={[styles.kgSteps, style]}>
+      {[-KG_STEP, KG_STEP].map((by) => (
+        <Pressable
+          key={by}
+          onPress={() => onStep(by)}
+          accessibilityRole="button"
+          accessibilityLabel={`${KG_STEP} kilos ${by < 0 ? 'less' : 'more'}${of}`}
+          style={({ pressed }) => [styles.kgStep, { opacity: pressed ? 0.5 : 1 }]}
+        >
+          <Text style={styles.kgStepText}>{`${by < 0 ? '−' : '+'}${KG_STEP} kg`}</Text>
+        </Pressable>
+      ))}
+    </View>
+  );
+}
+
+/** The bar above the iPhone keyboard while you type a weight. Render one on the workout screen. */
+export function KeyboardKgBar() {
+  return (
+    <KeyboardDoneBar id={KEYBOARD_KG}>
+      <KgSteps onStep={(by) => stepActive?.(by)} style={styles.kgStepsBar} />
+    </KeyboardDoneBar>
+  );
+}
 
 /** Counts up from your last set, so you rest long enough (and not too long). */
 export function RestTimer({ since, target, onChange, onDismiss }) {
@@ -75,6 +118,19 @@ export function RestTimer({ since, target, onChange, onDismiss }) {
 function SetRow({ set, label, type, prev, target, info, finished, name, logKg, onCommit, onDone, onMenu }) {
   const [kgDraft, setKgDraft] = useState(null);
   const [repsDraft, setRepsDraft] = useState(null);
+  // Are you on the weight? On the web, tapping −2.5 / +2.5 leaves the field first, so wait a moment there.
+  const [kgOpen, setKgOpen] = useState(false);
+  const closing = useRef(null);
+  useEffect(() => () => clearTimeout(closing.current), []);
+  const openKg = () => {
+    clearTimeout(closing.current);
+    setKgOpen(true);
+  };
+  const closeKg = () => {
+    clearTimeout(closing.current);
+    if (IOS) setKgOpen(false);
+    else closing.current = setTimeout(() => setKgOpen(false), 250);
+  };
   const done = set.done !== false;
   const kgShown = kgDraft ?? kgText(set.kg);
   const repsShown = repsDraft ?? (set.reps != null ? String(set.reps) : '');
@@ -93,7 +149,20 @@ function SetRow({ set, label, type, prev, target, info, finished, name, logKg, o
     setRepsDraft(null);
   };
 
+  // From what is shown: typed, logged, or the grey suggestion.
+  const stepKg = (by) => {
+    openKg();
+    const from = parse(kgShown, 999) ?? target.kg ?? 0;
+    const kg = Math.max(0, Math.min(999, Math.round((from + by) * 100) / 100));
+    setKgDraft(null);
+    Haptics.selectionAsync().catch(() => {});
+    if (kg !== set.kg) onCommit({ kg });
+  };
+
+  useActiveStep(kgOpen, stepKg);
+
   const tick = () => {
+    if (!IOS) setKgOpen(false);
     if (done) {
       onCommit({ done: false });
       return;
@@ -149,6 +218,7 @@ function SetRow({ set, label, type, prev, target, info, finished, name, logKg, o
   const a11yName = type ? `${TYPE_NAME[type]} set` : `Set ${label}`;
 
   return (
+    <>
     <View style={[styles.row, done && styles.rowDone]}>
       <Pressable
         onPress={finished ? undefined : onMenu}
@@ -185,11 +255,13 @@ function SetRow({ set, label, type, prev, target, info, finished, name, logKg, o
           <TextInput
             value={kgShown}
             onChangeText={setKgDraft}
+            onFocus={openKg}
+            onBlur={closeKg}
             onEndEditing={commitKg}
             placeholder={target.kg != null ? kgText(target.kg) : '–'}
             placeholderTextColor={colors.muted}
             keyboardType="decimal-pad"
-            inputAccessoryViewID={KEYBOARD_DONE}
+            inputAccessoryViewID={KEYBOARD_KG}
             selectTextOnFocus
             maxLength={6}
             style={[styles.cKg, styles.input, done && styles.inputDone]}
@@ -259,6 +331,8 @@ function SetRow({ set, label, type, prev, target, info, finished, name, logKg, o
         </Pressable>
       )}
     </View>
+    {kgOpen && logKg && !finished && !IOS ? <KgSteps onStep={stepKg} of={`, ${a11yName}`} style={styles.kgStepsRow} /> : null}
+    </>
   );
 }
 
@@ -466,6 +540,11 @@ const styles = StyleSheet.create({
   repBtn: { width: 26, height: 36, alignItems: 'center', justifyContent: 'center' },
   repBtnWide: { width: 44 },
   cCheck: { width: 40 },
+  kgSteps: { flexDirection: 'row', gap: 8 },
+  kgStepsRow: { marginTop: 2, marginBottom: 6 },
+  kgStepsBar: { flex: 1, marginRight: 8 },
+  kgStep: { flex: 1, minHeight: MIN_TAP, borderRadius: 10, backgroundColor: colors.accentSoft, alignItems: 'center', justifyContent: 'center' },
+  kgStepText: { color: colors.accentText, fontSize: 15, ...numBold },
   setLabel: { color: colors.text, fontSize: 15, ...numBold },
   prev: { color: colors.muted, fontSize: 13, ...num },
   input: { height: 36, borderRadius: 8, backgroundColor: colors.cardAlt, color: colors.text, fontSize: 16, textAlign: 'center', paddingVertical: 0, ...numBold },
