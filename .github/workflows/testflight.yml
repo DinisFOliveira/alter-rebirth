@@ -12,7 +12,11 @@ name: TestFlight
 #   APPLE_ASC_PRIVATE_KEY          contents of the AuthKey_<id>.p8 file
 #   IOS_DIST_CERT_P12              base64 of the Apple Distribution .p12
 #   IOS_DIST_CERT_PASSWORD         password of that .p12
-#   IOS_PROVISIONING_PROFILE       base64 of the App Store .mobileprovision
+#   IOS_PROVISIONING_PROFILE       base64 of the app's App Store .mobileprovision
+#   IOS_WIDGET_PROVISIONING_PROFILE
+#                                  the same for the widgets' own App ID
+# Both App IDs need the App Groups capability with the group in app.json, and
+# their profiles have to be made after it is turned on.
 
 on:
   push:
@@ -67,11 +71,12 @@ jobs:
           IOS_DIST_CERT_P12: ${{ secrets.IOS_DIST_CERT_P12 }}
           IOS_DIST_CERT_PASSWORD: ${{ secrets.IOS_DIST_CERT_PASSWORD }}
           IOS_PROVISIONING_PROFILE: ${{ secrets.IOS_PROVISIONING_PROFILE }}
+          IOS_WIDGET_PROVISIONING_PROFILE: ${{ secrets.IOS_WIDGET_PROVISIONING_PROFILE }}
         run: |
           missing=()
           for name in APPLE_TEAM_ID APPLE_ASC_KEY_ID APPLE_ASC_ISSUER_ID \
             APPLE_ASC_PRIVATE_KEY IOS_DIST_CERT_P12 IOS_DIST_CERT_PASSWORD \
-            IOS_PROVISIONING_PROFILE; do
+            IOS_PROVISIONING_PROFILE IOS_WIDGET_PROVISIONING_PROFILE; do
             if [[ -z "${!name}" ]]; then
               missing+=("$name")
             fi
@@ -138,34 +143,49 @@ jobs:
           security list-keychains -d user -s "$KEYCHAIN_PATH" "${existing_keychains[@]}"
           rm -f "$p12"
 
-      - name: Install the provisioning profile
+      # One profile for the app and one for its widgets (a separate target with
+      # its own App ID). They share data through the App Group.
+      - name: Install the provisioning profiles
         if: steps.signing.outputs.ready == 'true'
         shell: bash
         env:
-          PROFILE_BASE64: ${{ secrets.IOS_PROVISIONING_PROFILE }}
+          APP_PROFILE_BASE64: ${{ secrets.IOS_PROVISIONING_PROFILE }}
+          WIDGET_PROFILE_BASE64: ${{ secrets.IOS_WIDGET_PROVISIONING_PROFILE }}
         run: |
-          profile="$RUNNER_TEMP/app.mobileprovision"
-          echo "$PROFILE_BASE64" | base64 --decode > "$profile"
-          security cms -D -i "$profile" > "$RUNNER_TEMP/profile.plist"
-          uuid="$(/usr/libexec/PlistBuddy -c 'Print :UUID' "$RUNNER_TEMP/profile.plist")"
-          name="$(/usr/libexec/PlistBuddy -c 'Print :Name' "$RUNNER_TEMP/profile.plist")"
-          app_id="$(/usr/libexec/PlistBuddy -c 'Print :Entitlements:application-identifier' "$RUNNER_TEMP/profile.plist")"
-          bundle_id="$(node -p "require('./app.json').expo.ios.bundleIdentifier")"
+          widgets="require('./app.json').expo.plugins.find((p) => p[0] === 'expo-widgets')[1]"
+          app_id="$(node -p "require('./app.json').expo.ios.bundleIdentifier")"
+          widget_id="$(node -p "$widgets.bundleIdentifier")"
+          group="$(node -p "$widgets.groupIdentifier")"
 
-          if [[ "$app_id" != "$APPLE_TEAM_ID.$bundle_id" ]]; then
-            echo "::error::The profile is for $app_id, but the app is $APPLE_TEAM_ID.$bundle_id."
-            exit 1
-          fi
-
-          for dir in "$HOME/Library/MobileDevice/Provisioning Profiles" \
-            "$HOME/Library/Developer/Xcode/UserData/Provisioning Profiles"; do
-            mkdir -p "$dir"
-            cp "$profile" "$dir/$uuid.mobileprovision"
-          done
-          {
-            echo "PROFILE_NAME=$name"
-            echo "BUNDLE_ID=$bundle_id"
-          } >> "$GITHUB_ENV"
+          # install <prefix> <secret> <base64> <bundle id>
+          install() {
+            local profile="$RUNNER_TEMP/$1.mobileprovision" plist="$RUNNER_TEMP/$1.plist"
+            echo "$3" | base64 --decode > "$profile"
+            security cms -D -i "$profile" > "$plist"
+            local uuid name found
+            uuid="$(/usr/libexec/PlistBuddy -c 'Print :UUID' "$plist")"
+            name="$(/usr/libexec/PlistBuddy -c 'Print :Name' "$plist")"
+            found="$(/usr/libexec/PlistBuddy -c 'Print :Entitlements:application-identifier' "$plist")"
+            if [[ "$found" != "$APPLE_TEAM_ID.$4" ]]; then
+              echo "::error::$2 is for $found, but it has to be for $APPLE_TEAM_ID.$4."
+              exit 1
+            fi
+            if ! /usr/libexec/PlistBuddy -c 'Print :Entitlements:com.apple.security.application-groups' "$plist" 2>/dev/null | grep -qwF "$group"; then
+              echo "::error::$2 has no App Group $group. Add the group to the App ID $4, then make the profile again."
+              exit 1
+            fi
+            for dir in "$HOME/Library/MobileDevice/Provisioning Profiles" \
+              "$HOME/Library/Developer/Xcode/UserData/Provisioning Profiles"; do
+              mkdir -p "$dir"
+              cp "$profile" "$dir/$uuid.mobileprovision"
+            done
+            {
+              echo "$1_PROFILE_NAME=$name"
+              echo "$1_BUNDLE_ID=$4"
+            } >> "$GITHUB_ENV"
+          }
+          install APP IOS_PROVISIONING_PROFILE "$APP_PROFILE_BASE64" "$app_id"
+          install WIDGET IOS_WIDGET_PROVISIONING_PROFILE "$WIDGET_PROFILE_BASE64" "$widget_id"
 
       - name: Generate the native project
         if: steps.signing.outputs.ready == 'true'
@@ -175,36 +195,45 @@ jobs:
           project="$(basename ios/*.xcodeproj .xcodeproj)"
           echo "IOS_PROJECT=$project" >> "$GITHUB_ENV"
 
-      # The build number has to grow with every upload, including re-runs.
+      # The build number has to grow with every upload, including re-runs, and
+      # the widgets must carry the same one as the app.
       # App Store builds take the production push environment.
       - name: Set build number and push environment
         if: steps.signing.outputs.ready == 'true'
         shell: bash
         run: |
-          /usr/libexec/PlistBuddy -c "Set :CFBundleVersion ${{ github.run_number }}.${{ github.run_attempt }}" \
-            "ios/$IOS_PROJECT/Info.plist"
+          for target in "$IOS_PROJECT" ExpoWidgetsTarget; do
+            /usr/libexec/PlistBuddy -c "Set :CFBundleVersion ${{ github.run_number }}.${{ github.run_attempt }}" \
+              "ios/$target/Info.plist"
+          done
           entitlements="ios/$IOS_PROJECT/$IOS_PROJECT.entitlements"
           if /usr/libexec/PlistBuddy -c "Print :aps-environment" "$entitlements" >/dev/null 2>&1; then
             /usr/libexec/PlistBuddy -c "Set :aps-environment production" "$entitlements"
           fi
 
-      # Only the app target takes the profile; passing one on the xcodebuild
-      # command line would apply it to every Pods target too.
-      - name: Sign the app target manually
+      # Only the app and widget targets take a profile; passing one on the
+      # xcodebuild command line would apply it to every Pods target too.
+      - name: Sign the app and widget targets manually
         if: steps.signing.outputs.ready == 'true'
         shell: bash
         run: |
           ruby -e 'require "xcodeproj"' 2>/dev/null || gem install xcodeproj --no-document
           ruby -r xcodeproj -e '
             project = Xcodeproj::Project.open("ios/#{ENV.fetch("IOS_PROJECT")}.xcodeproj")
-            target = project.targets.find { |t| t.name == ENV.fetch("IOS_PROJECT") } or abort "No app target"
-            target.build_configurations.each do |config|
-              settings = config.build_settings
-              settings["CODE_SIGN_STYLE"] = "Manual"
-              settings["DEVELOPMENT_TEAM"] = ENV.fetch("APPLE_TEAM_ID")
-              settings["PROVISIONING_PROFILE_SPECIFIER"] = ENV.fetch("PROFILE_NAME")
-              settings["CODE_SIGN_IDENTITY"] = "Apple Distribution"
-              settings["CODE_SIGN_IDENTITY[sdk=iphoneos*]"] = "Apple Distribution"
+            profiles = {
+              ENV.fetch("IOS_PROJECT") => ENV.fetch("APP_PROFILE_NAME"),
+              "ExpoWidgetsTarget" => ENV.fetch("WIDGET_PROFILE_NAME"),
+            }
+            profiles.each do |name, profile|
+              target = project.targets.find { |t| t.name == name } or abort "No target #{name}"
+              target.build_configurations.each do |config|
+                settings = config.build_settings
+                settings["CODE_SIGN_STYLE"] = "Manual"
+                settings["DEVELOPMENT_TEAM"] = ENV.fetch("APPLE_TEAM_ID")
+                settings["PROVISIONING_PROFILE_SPECIFIER"] = profile
+                settings["CODE_SIGN_IDENTITY"] = "Apple Distribution"
+                settings["CODE_SIGN_IDENTITY[sdk=iphoneos*]"] = "Apple Distribution"
+              end
             end
             project.save
           '
@@ -250,7 +279,8 @@ jobs:
             <key>uploadSymbols</key><true/>
             <key>provisioningProfiles</key>
             <dict>
-              <key>${BUNDLE_ID}</key><string>${PROFILE_NAME}</string>
+              <key>${APP_BUNDLE_ID}</key><string>${APP_PROFILE_NAME}</string>
+              <key>${WIDGET_BUNDLE_ID}</key><string>${WIDGET_PROFILE_NAME}</string>
             </dict>
           </dict>
           </plist>
@@ -282,6 +312,6 @@ jobs:
           if [[ -n "${KEYCHAIN_PATH:-}" ]]; then
             security delete-keychain "$KEYCHAIN_PATH" 2>/dev/null || true
           fi
-          rm -f "$RUNNER_TEMP"/AuthKey_*.p8 "$RUNNER_TEMP/app.mobileprovision"
+          rm -f "$RUNNER_TEMP"/AuthKey_*.p8 "$RUNNER_TEMP"/*.mobileprovision
           rm -f "$HOME/Library/MobileDevice/Provisioning Profiles/"*.mobileprovision
           rm -f "$HOME/Library/Developer/Xcode/UserData/Provisioning Profiles/"*.mobileprovision

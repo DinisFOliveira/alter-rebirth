@@ -45,6 +45,50 @@
           "cameraPermission": "Alter Rebirth uses the camera to scan food barcodes.",
           "recordAudioAndroid": false
         }
+      ],
+      [
+        "expo-widgets",
+        {
+          "bundleIdentifier": "com.kkiy.alterrebirth.ExpoWidgetsTarget",
+          "groupIdentifier": "group.com.kkiy.alterrebirth",
+          "widgets": [
+            {
+              "name": "ShortcutsWidget",
+              "displayName": "Shortcuts",
+              "description": "Log food, scan a barcode, quick add or weigh in.",
+              "ios": {
+                "supportedFamilies": [
+                  "systemSmall",
+                  "systemMedium"
+                ],
+                "contentMarginsDisabled": true
+              }
+            },
+            {
+              "name": "TodayWidget",
+              "displayName": "Today",
+              "description": "Calories left and macros eaten today.",
+              "ios": {
+                "supportedFamilies": [
+                  "systemSmall",
+                  "systemMedium"
+                ]
+              }
+            },
+            {
+              "name": "AlterWidget",
+              "displayName": "Your alter",
+              "description": "Your alter, as it is right now.",
+              "ios": {
+                "supportedFamilies": [
+                  "systemSmall",
+                  "systemLarge"
+                ],
+                "contentMarginsDisabled": true
+              }
+            }
+          ]
+        }
       ]
     ],
     "experiments": {

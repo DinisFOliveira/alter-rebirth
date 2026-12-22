@@ -9,6 +9,7 @@ import { nowHHMM } from '../features/clock';
 import AlterCover from '../features/AlterCover';
 import EvolutionModal from '../features/EvolutionModal';
 import { addDays, dayKey } from '../features/dates';
+import { foodLinkWaiting, justTappedWidget, onWidgetLink } from '../features/links';
 import { useNow } from '../features/now';
 import NightMode from '../features/NightMode';
 import { BarScrollContext, TabContext } from '../features/nav';
@@ -48,11 +49,12 @@ const CARD_RADIUS = 44;
 const COVER_AFTER_AWAY = 10 * 60 * 1000;
 
 export default function Home() {
-  const { state, markStageSeen, finishTimer } = useStore();
+  const { state, markStageSeen, finishTimer, setPref } = useStore();
   // The app opens on your alter: the big cover first, then the Alter tab underneath.
-  const [tab, setTab] = useState<TabKey>('alter');
+  // Opened from a food shortcut on the Home Screen, it goes straight to the diary in Train.
+  const [tab, setTab] = useState<TabKey>(() => (foodLinkWaiting() ? 'train' : 'alter'));
   // Tabs stay loaded once visited, so drafts and scroll positions survive switching.
-  const [visited, setVisited] = useState<TabKey[]>(['alter']);
+  const [visited, setVisited] = useState<TabKey[]>(() => [tab]);
   const index = TABS.findIndex((t) => t.key === tab);
 
   // The tabs are pages side by side: swipe left or right to move between them, or tap the tab bar.
@@ -165,14 +167,14 @@ export default function Home() {
     setTab(k);
     setVisited((v) => (v.includes(k) ? v : [...v, k]));
   };
-  const [cover, setCover] = useState(true);
+  const [cover, setCover] = useState(() => !foodLinkWaiting());
   // Coming back after a while counts as opening the app again; a quick look at another app doesn't.
   useEffect(() => {
     let awaySince = 0;
     const sub = AppState.addEventListener('change', (s) => {
       if (s === 'background') awaySince = Date.now();
       if (s !== 'active') return;
-      if (awaySince && Date.now() - awaySince > COVER_AFTER_AWAY) {
+      if (awaySince && Date.now() - awaySince > COVER_AFTER_AWAY && !justTappedWidget()) {
         setCover(true);
         setTab('alter');
         setVisited((v) => (v.includes('alter') ? v : [...v, 'alter']));
@@ -181,6 +183,21 @@ export default function Home() {
     });
     return () => sub.remove();
   }, []);
+  // A widget on the Home Screen was tapped. The food diary opens the sheet itself (CaloriesView).
+  const ready = !!state;
+  useEffect(() => {
+    if (!ready) return undefined;
+    return onWidgetLink('shell', (action: string) => {
+      const k: TabKey = action === 'alter' ? 'alter' : 'train';
+      if (k === 'train') {
+        setCover(false);
+        setPref('trainView', 'calories');
+      }
+      setTab(k);
+      setVisited((v) => (v.includes(k) ? v : [...v, k]));
+    });
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [ready]);
   const stage = state ? stageIndexFor(levelInfo(computeXp(state)).level) : 0;
   const seen = state?.seenStage ?? 0;
   // A relapse can cost an evolution; lower the "seen" stage so evolving again is celebrated again.

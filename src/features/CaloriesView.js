@@ -1,4 +1,4 @@
-import React, { useContext, useState } from 'react';
+import React, { useContext, useEffect, useState } from 'react';
 import * as Haptics from 'expo-haptics';
 import { Alert, Platform, Pressable, StyleSheet, Text, TextInput, View } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
@@ -9,6 +9,7 @@ import HoldMenu, { NativeHold } from './HoldMenu';
 import SwipeRow, { swipeA11y, useDeferredDelete } from './SwipeRow';
 import { addDays, parseDay } from './dates';
 import { proteinSuggestions } from './food';
+import { onWidgetLink } from './links';
 import GoalSetupSheet from './GoalSetupSheet';
 import { TabContext } from './nav';
 import { nowHHMM } from './clock';
@@ -72,6 +73,8 @@ export default function CaloriesView() {
     setSelecting(null);
   };
   const [adding, setAdding] = useState(null); // the time ('HH:MM') food is being added at
+  const [addStart, setAddStart] = useState('search'); // what the food sheet opens on
+  const [weighing, setWeighing] = useState(false);
   const [setup, setSetup] = useState(false);
   const [editing, setEditing] = useState(null); // diary entry
   const [saving, setSaving] = useState(null); // an hour's food to save as one of your meals
@@ -84,6 +87,31 @@ export default function CaloriesView() {
   const [burn, setBurn] = useState(null); // { name, kcal } while adding exercise
   // A deleted food waits a few seconds as an Undo row before it really goes.
   const deletes = useDeferredDelete(deleteDiary);
+
+  // The Home Screen shortcuts: today's diary, and on top of it the food sheet or the weight.
+  useEffect(() => {
+    let timer;
+    const stop = onWidgetLink('diary', (action) => {
+      setPicked(null);
+      setSelecting(null);
+      setWeighing(false);
+      clearTimeout(timer);
+      if (action === 'diary') return;
+      // A moment for the app to be on screen: iOS won't open a sheet over an app still arriving.
+      timer = setTimeout(() => {
+        if (action === 'weigh') {
+          setWeighing(true);
+          return;
+        }
+        setAddStart(action === 'log' ? 'search' : action);
+        setAdding(nowHHMM(new Date()));
+      }, 350);
+    });
+    return () => {
+      clearTimeout(timer);
+      stop();
+    };
+  }, []);
 
   const goal = state.nutrition?.goal;
   const r = remaining(state, day);
@@ -521,7 +549,19 @@ export default function CaloriesView() {
         </>
       ) : null}
 
-      <AddFoodSheet visible={!!adding} day={day} at={adding} today={today} oldest={oldest} logged={logged} onClose={() => setAdding(null)} />
+      <AddFoodSheet
+        visible={!!adding}
+        day={day}
+        at={adding}
+        start={addStart}
+        today={today}
+        oldest={oldest}
+        logged={logged}
+        onClose={() => {
+          setAdding(null);
+          setAddStart('search');
+        }}
+      />
       <GoalSetupSheet visible={setup} onClose={() => setSetup(false)} />
       <EntrySheet entry={editing} day={day} today={today} oldest={oldest} logged={logged} onClose={() => setEditing(null)} />
       <WhenSheet job={job} today={today} oldest={oldest} logged={logged} onClose={() => setJob(null)} />
@@ -546,6 +586,19 @@ export default function CaloriesView() {
         initial={note ? { text: note } : undefined}
         onSubmit={(text) => setDayNote(day, text)}
         onClose={() => setNoting(false)}
+      />
+      <PromptModal
+        visible={weighing}
+        title="Weigh in · today, in kg"
+        placeholder={lastKg ? `Last time ${fmtKg(lastKg)}` : 'e.g. 72.4'}
+        submitLabel="Save"
+        keyboardType="decimal-pad"
+        onSubmit={(text) => {
+          const kg = parseNumber(text, 30, 300);
+          if (kg) logWeight(today, Math.round(kg * 10) / 10);
+          else Alert.alert('That weight doesn’t look right', 'Type it in kilos, like 72.4.');
+        }}
+        onClose={() => setWeighing(false)}
       />
     </View>
   );

@@ -44,22 +44,23 @@ function confirmDelete(name, onOk) {
 /**
  * Add food eaten at `at` ('HH:MM'): search your foods, Portuguese dishes and products sold in Portugal (offline),
  * search the nutrition database and Open Food Facts online, scan a barcode, quick-add calories, or create a food.
+ * `start` opens it on 'search' (the default), 'scan' (the camera) or 'quick'.
  */
-export default function AddFoodSheet({ visible, day, at, today, oldest, logged, onClose }) {
+export default function AddFoodSheet({ visible, day, at, start, today, oldest, logged, onClose }) {
   return (
     <PageSheet visible={visible} onClose={onClose}>
-      <Body startDay={day} startAt={at} today={today} oldest={oldest} logged={logged} onClose={onClose} />
+      <Body key={start} startDay={day} startAt={at} start={start} today={today} oldest={oldest} logged={logged} onClose={onClose} />
     </PageSheet>
   );
 }
 
-function Body({ startDay, startAt, today, oldest, logged, onClose }) {
+function Body({ startDay, startAt, start, today, oldest, logged, onClose }) {
   const { state, addDiary, addCustomFood, deleteCustomFood } = useStore();
   // When it was eaten: starts at the hour you tapped (or now) and can change before adding.
   const [when, setWhen] = useState({ day: startDay, at: startAt });
   const { day, at } = when;
   const meal = mealForTime(at);
-  const [tab, setTab] = useState('search');
+  const [tab, setTab] = useState(start === 'quick' ? 'quick' : 'search');
   const [query, setQuery] = useState('');
   const [picked, setPicked] = useState(null); // a food, with the amount chosen below
   const [unit, setUnit] = useState('serving'); // 'serving' or 'grams'
@@ -67,7 +68,7 @@ function Body({ startDay, startAt, today, oldest, logged, onClose }) {
   const [added, setAdded] = useState(null); // the last thing added, for a short "✓"
   const [quick, setQuick] = useState({ kcal: '', protein: '', carbs: '', fat: '', name: '' });
   const [made, setMade] = useState(EMPTY_MADE);
-  const [scanning, setScanning] = useState(false);
+  const [scanning, setScanning] = useState(start === 'scan');
   const [lookup, setLookup] = useState(null); // { code, status: 'loading' | 'missing' | 'incomplete' | 'error', food? }
   const [online, setOnline] = useState(null); // { query, dnut: { status, items, error }, off: { ... } }
   const lookupId = useRef(0);

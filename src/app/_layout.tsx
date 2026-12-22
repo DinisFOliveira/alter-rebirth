@@ -9,6 +9,7 @@ import { NowProvider } from '../features/now';
 import { StoreProvider } from '../features/store';
 import { colors } from '../features/theme';
 import { WebAlertHost } from '../features/webAlert';
+import WidgetSync from '../features/WidgetSync';
 
 SplashScreen.preventAutoHideAsync();
 
@@ -48,6 +49,7 @@ export default function RootLayout() {
             />
           </Stack>
           <WebAlertHost />
+          <WidgetSync />
         </NowProvider>
       </StoreProvider>
     </SafeAreaProvider>
