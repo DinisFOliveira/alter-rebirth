@@ -1,5 +1,5 @@
 import React, { useState } from 'react';
-import { Alert, Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
+import { Alert, Pressable, StyleSheet, Text, View } from 'react-native';
 import { Button, Card, IconButton, KeyboardDoneBar, PageSheet } from './components';
 import { useNow } from './now';
 import PlanFields from './PlanFields';
@@ -22,6 +22,7 @@ import {
   weekAverage,
 } from './plan';
 import { addDays, dayKey, useStore } from './store';
+import { SheetScroll, SheetTitle } from './sheets';
 import { colors, MIN_TAP, pixel } from './theme';
 
 function Row({ label, value, color = colors.text }) {
@@ -106,17 +107,7 @@ function PlanBody({ onClose }) {
 
   return (
     <View style={styles.screen}>
-      <View style={styles.header}>
-        <View style={styles.headerSide} />
-        <Text style={styles.headerTitle} accessibilityRole="header">
-          {custom ? 'Your plan' : 'Year plan'}
-        </Text>
-        <Pressable onPress={onClose} style={[styles.headerSide, styles.done]} accessibilityRole="button" hitSlop={16}>
-          <Text style={styles.doneText}>Done</Text>
-        </Pressable>
-      </View>
-
-      <ScrollView contentContainerStyle={styles.body} keyboardShouldPersistTaps="handled" automaticallyAdjustKeyboardInsets>
+      <SheetScroll header={<SheetTitle onClose={onClose}>{custom ? 'Your plan' : 'Year plan'}</SheetTitle>} headerStyle={{ backgroundColor: colors.bg }} contentStyle={styles.body}>
         {/* Cycle */}
         <Text style={styles.section}>{custom ? `YOUR PLAN · ${state.plan.name.toUpperCase()}` : `CYCLE ${phase.cycle.key}`}</Text>
         {custom ? (
@@ -324,7 +315,7 @@ function PlanBody({ onClose }) {
           <Text style={[styles.small, { marginBottom: 10 }]}>Plan started {shortDate(state.plan.firstStart)}. Fix a number here if it was wrong.</Text>
           <PlanFields />
         </Card>
-      </ScrollView>
+      </SheetScroll>
       <KeyboardDoneBar />
     </View>
   );
@@ -332,18 +323,6 @@ function PlanBody({ onClose }) {
 
 const styles = StyleSheet.create({
   screen: { flex: 1, backgroundColor: colors.bg },
-  header: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    paddingHorizontal: 12,
-    paddingVertical: 6,
-    borderBottomWidth: StyleSheet.hairlineWidth,
-    borderBottomColor: colors.border,
-  },
-  headerSide: { width: 70, minHeight: MIN_TAP, justifyContent: 'center' },
-  headerTitle: { flex: 1, textAlign: 'center', color: colors.text, fontSize: 17, fontWeight: '700' },
-  done: { alignItems: 'flex-end' },
-  doneText: { color: colors.accentText, fontSize: 17, fontWeight: '700' },
   body: { padding: 20, paddingBottom: 48 },
   section: { color: colors.muted, fontSize: 13, fontWeight: '700', letterSpacing: 1.2, marginTop: 8, marginBottom: 8, ...pixel },
   phaseRow: {

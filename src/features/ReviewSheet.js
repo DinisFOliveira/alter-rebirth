@@ -1,8 +1,8 @@
 import React from 'react';
-import { Pressable, StyleSheet, Text, View } from 'react-native';
 import { PageSheet } from './components';
 import ReviewScreen from './screens/ReviewScreen';
-import { colors, MIN_TAP, pixelBold } from './theme';
+import { SheetTitle } from './sheets';
+import { pixelBold } from './theme';
 
 /** From this hour (2 hours before the day ends) opening the app reminds you to review. */
 export const REVIEW_FROM_HOUR = 22;
@@ -14,36 +14,15 @@ export const REVIEW_FROM_HOUR = 22;
 export default function ReviewSheet({ visible, day, onClose }) {
   return (
     <PageSheet visible={visible} onClose={onClose}>
-      {(
-        <View style={styles.screen}>
-          <View style={styles.header}>
-            <View style={styles.side} />
-            <Text style={styles.title} accessibilityRole="header">
-              Review
-            </Text>
-            <Pressable onPress={onClose} style={[styles.side, styles.done]} accessibilityRole="button" hitSlop={16}>
-              <Text style={styles.doneText}>Done</Text>
-            </Pressable>
-          </View>
-          <ReviewScreen key={day || 'today'} day={day} />
-        </View>
-      )}
+      <ReviewScreen
+        key={day || 'today'}
+        day={day}
+        header={
+          <SheetTitle onClose={onClose} style={{ fontSize: 20, ...pixelBold }}>
+            Review
+          </SheetTitle>
+        }
+      />
     </PageSheet>
   );
 }
-
-const styles = StyleSheet.create({
-  screen: { flex: 1, backgroundColor: colors.bg },
-  header: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    paddingHorizontal: 12,
-    paddingVertical: 6,
-    borderBottomWidth: StyleSheet.hairlineWidth,
-    borderBottomColor: colors.border,
-  },
-  side: { width: 70, minHeight: MIN_TAP, justifyContent: 'center' },
-  title: { flex: 1, textAlign: 'center', color: colors.text, fontSize: 20, ...pixelBold },
-  done: { alignItems: 'flex-end' },
-  doneText: { color: colors.accentText, fontSize: 17, fontWeight: '700' },
-});

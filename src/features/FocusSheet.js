@@ -6,6 +6,7 @@ import { Button, PageSheet } from './components';
 import { FOCUS_PRESETS, FOCUS_RANGE, breakMinutes, focusMinutes } from './life';
 import { FOCUS_XP } from './progression';
 import { dayKey, useStore } from './store';
+import { SheetTitle } from './sheets';
 import { colors, MIN_TAP, numBold } from './theme';
 
 const clock = (ms) => {
@@ -58,15 +59,7 @@ function FocusBody({ onClose }) {
 
   return (
     <View style={styles.screen}>
-      <View style={styles.header}>
-        <View style={styles.side} />
-        <Text style={styles.headerTitle} accessibilityRole="header">
-          Focus
-        </Text>
-        <Pressable onPress={onClose} style={[styles.side, { alignItems: 'flex-end' }]} accessibilityRole="button" hitSlop={16}>
-          <Text style={styles.done}>Done</Text>
-        </Pressable>
-      </View>
+      <SheetTitle onClose={onClose}>Focus</SheetTitle>
 
       <View style={styles.body}>
         <Text style={[styles.mode, { color: focus ? colors.accentText : colors.accent2 }]}>
@@ -153,10 +146,6 @@ function FocusBody({ onClose }) {
 
 const styles = StyleSheet.create({
   screen: { flex: 1, backgroundColor: colors.bg },
-  header: { flexDirection: 'row', alignItems: 'center', paddingHorizontal: 12, paddingVertical: 6, borderBottomWidth: StyleSheet.hairlineWidth, borderBottomColor: colors.border },
-  side: { width: 70, minHeight: MIN_TAP, justifyContent: 'center' },
-  headerTitle: { flex: 1, textAlign: 'center', color: colors.text, fontSize: 17, fontWeight: '700' },
-  done: { color: colors.accentText, fontSize: 17, fontWeight: '700' },
   body: { padding: 24, alignItems: 'stretch', marginTop: 30 },
   mode: { textAlign: 'center', fontSize: 14, fontWeight: '800', letterSpacing: 2 },
   time: { textAlign: 'center', color: colors.text, fontSize: 72, fontWeight: '800', marginTop: 6, ...numBold },

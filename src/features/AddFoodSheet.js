@@ -6,7 +6,7 @@ import BarcodeScanner from './BarcodeScanner';
 import { cleanCode, isPortugueseCode, validCode } from './barcode';
 import { Button, KEYBOARD_DONE, KeyboardDoneBar, PageSheet } from './components';
 import { WhenRow } from './diarySheets';
-import { SheetScroll } from './sheets';
+import { SheetScroll, SheetTitle } from './sheets';
 import { lookupBarcode, searchDeniz, searchOff } from './foodApi';
 import { QUICK_ADD, mealForTime, entryTotals, findFoodByCode, scaleFood, searchFoods, servingUnit, weightOf } from './nutrition';
 import { fmt, parseNumber } from './planUi';
@@ -189,17 +189,7 @@ function Body({ startDay, startAt, start, today, oldest, logged, onClose }) {
     pick(food, per100);
   };
 
-  const head = (
-      <View style={styles.header}>
-        <View style={styles.side} />
-        <Text style={styles.headerTitle} accessibilityRole="header">
-          Add food
-        </Text>
-        <Pressable onPress={onClose} style={[styles.side, { alignItems: 'flex-end' }]} accessibilityRole="button" hitSlop={16}>
-          <Text style={styles.done}>Done</Text>
-        </Pressable>
-      </View>
-  );
+  const head = <SheetTitle onClose={onClose}>Add food</SheetTitle>;
 
   return (
     <View style={styles.screen}>
@@ -639,10 +629,6 @@ function Num({ label, unit, value, onChange, bad }) {
 
 const styles = StyleSheet.create({
   screen: { flex: 1, backgroundColor: colors.bg },
-  header: { zIndex: 1, backgroundColor: colors.bg, flexDirection: 'row', alignItems: 'center', paddingHorizontal: 12, paddingVertical: 6, borderBottomWidth: StyleSheet.hairlineWidth, borderBottomColor: colors.border },
-  side: { width: 70, minHeight: MIN_TAP, justifyContent: 'center' },
-  headerTitle: { flex: 1, textAlign: 'center', color: colors.text, fontSize: 17, fontWeight: '700' },
-  done: { color: colors.accentText, fontSize: 17, fontWeight: '700' },
   tabs: { zIndex: 1, backgroundColor: colors.bg, flexDirection: 'row', gap: 6, paddingHorizontal: 16, paddingTop: 12 },
   when: { zIndex: 1, backgroundColor: colors.bg, paddingHorizontal: 16, paddingTop: 4, borderBottomWidth: StyleSheet.hairlineWidth, borderBottomColor: colors.border },
   tab: { flex: 1, minHeight: 40, borderRadius: 12, alignItems: 'center', justifyContent: 'center', backgroundColor: colors.cardAlt },

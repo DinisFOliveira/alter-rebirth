@@ -1,11 +1,11 @@
 import React from 'react';
-import { Pressable, StyleSheet, Text, View } from 'react-native';
+import { StyleSheet, Text, View } from 'react-native';
 import { PageSheet } from './components';
 import { MUSCLES } from './exercises';
 import { shortDate } from './plan';
-import { SheetScroll } from './sheets';
+import { SheetScroll, SheetTitle } from './sheets';
 import { exerciseHistory, exerciseInfo } from './training';
-import { colors, MIN_TAP, num, numBold } from './theme';
+import { colors, num, numBold } from './theme';
 
 const kg = (n) => `${Math.round(n * 10) / 10}`;
 const setText = (s, secs) => `${s.kg > 0 ? `${kg(s.kg)} × ` : ''}${s.reps}${secs ? ' s' : ''}`;
@@ -36,17 +36,7 @@ function History({ name, training, onClose }) {
   const last = values[values.length - 1];
   const change = values.length >= 2 && first > 0 ? Math.round(((last - first) / first) * 100) : null;
 
-  const header = (
-    <View style={styles.header}>
-      <View style={styles.side} />
-      <Text style={styles.headerTitle} numberOfLines={1} accessibilityRole="header">
-        {name}
-      </Text>
-      <Pressable onPress={onClose} style={[styles.side, { alignItems: 'flex-end' }]} accessibilityRole="button" hitSlop={12}>
-        <Text style={styles.link}>Done</Text>
-      </Pressable>
-    </View>
-  );
+  const header = <SheetTitle onClose={onClose}>{name}</SheetTitle>;
 
   return (
     <SheetScroll header={header} headerStyle={{ backgroundColor: colors.bg }} contentStyle={styles.body}>
@@ -112,10 +102,6 @@ function Stat({ label, value, sub }) {
 }
 
 const styles = StyleSheet.create({
-  header: { flexDirection: 'row', alignItems: 'center', paddingHorizontal: 12, paddingVertical: 6, borderBottomWidth: StyleSheet.hairlineWidth, borderBottomColor: colors.border, backgroundColor: colors.bg },
-  side: { width: 64, minHeight: MIN_TAP, justifyContent: 'center' },
-  headerTitle: { flex: 1, textAlign: 'center', color: colors.text, fontSize: 17, fontWeight: '700' },
-  link: { color: colors.accentText, fontSize: 17, fontWeight: '700' },
   body: { padding: 20, paddingBottom: 60 },
   meta: { color: colors.muted, fontSize: 14 },
   empty: { color: colors.muted, fontSize: 15, lineHeight: 21, marginTop: 20 },

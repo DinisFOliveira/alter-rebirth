@@ -1,5 +1,5 @@
 import React, { useState } from 'react';
-import { Alert, Linking, Platform, Pressable, ScrollView, StyleSheet, Switch, Text, TextInput, View } from 'react-native';
+import { Alert, Linking, Platform, Pressable, StyleSheet, Switch, Text, TextInput, View } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
 import BackupCard from './BackupCard';
 import ChallengesCard from './ChallengesCard';
@@ -17,6 +17,7 @@ import PlanSetupSheet from './PlanSetupSheet';
 import { isCustomPlan, planDays } from './plan';
 import RemindersCard from './RemindersCard';
 import { useStore } from './store';
+import { SheetScroll, SheetTitle } from './sheets';
 import { colors, MIN_TAP, pixel } from './theme';
 
 const DENIZ_SITE = 'https://nutrition.denizlg24.com/';
@@ -69,22 +70,7 @@ function SettingsBody({ onClose }) {
 
   return (
     <View style={styles.screen}>
-      <View style={styles.header}>
-        <View style={styles.headerSide} />
-        <Text style={styles.headerTitle} accessibilityRole="header">
-          Settings
-        </Text>
-        <Pressable onPress={onClose} style={[styles.headerSide, styles.done]} accessibilityRole="button" hitSlop={16}>
-          <Text style={styles.doneText}>Done</Text>
-        </Pressable>
-      </View>
-
-      <ScrollView
-        contentContainerStyle={styles.body}
-        keyboardShouldPersistTaps="handled"
-        keyboardDismissMode="on-drag"
-        automaticallyAdjustKeyboardInsets
-      >
+      <SheetScroll header={<SheetTitle onClose={onClose}>Settings</SheetTitle>} headerStyle={{ backgroundColor: colors.bg }} contentStyle={styles.body} keyboardDismissMode="on-drag">
         <Text style={styles.section}>YOUR PLAN</Text>
         <Card>
           <Pressable
@@ -265,7 +251,7 @@ function SettingsBody({ onClose }) {
           }
           style={{ marginTop: 10 }}
         />
-      </ScrollView>
+      </SheetScroll>
       <KeyboardDoneBar />
     </View>
   );
@@ -273,18 +259,6 @@ function SettingsBody({ onClose }) {
 
 const styles = StyleSheet.create({
   screen: { flex: 1, backgroundColor: colors.bg },
-  header: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    paddingHorizontal: 12,
-    paddingVertical: 6,
-    borderBottomWidth: StyleSheet.hairlineWidth,
-    borderBottomColor: colors.border,
-  },
-  headerSide: { width: 70, minHeight: MIN_TAP, justifyContent: 'center' },
-  headerTitle: { flex: 1, textAlign: 'center', color: colors.text, fontSize: 17, fontWeight: '700' },
-  done: { alignItems: 'flex-end' },
-  doneText: { color: colors.accentText, fontSize: 17, fontWeight: '700' },
   body: { padding: 20, paddingBottom: 48 },
   section: { color: colors.muted, fontSize: 13, fontWeight: '700', letterSpacing: 1.2, marginTop: 8, marginBottom: 8, ...pixel },
   label: { color: colors.text, fontSize: 15, fontWeight: '600' },
