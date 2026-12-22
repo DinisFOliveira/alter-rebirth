@@ -1,8 +1,8 @@
 import { useNavigation, useRouter } from 'expo-router';
 import { useEffect, useLayoutEffect, useRef, useSyncExternalStore } from 'react';
-import { Platform, ScrollView, View } from 'react-native';
+import { Keyboard, Platform, Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
 
-import { colors } from './theme';
+import { colors, MIN_TAP } from './theme';
 
 /**
  * Sheets are real iOS sheets (expo-router's sheet/[id] screen, a native form sheet), like Macros.
@@ -50,7 +50,7 @@ export function PageSheet({ visible, onClose, color = colors.bg, half = false, c
     router.push({ pathname: '/sheet/[id]', params: half ? { id, half: '1' } : { id } });
     return () => {
       open.current = null;
-      // Closed from here (Done, Cancel, a save): take the sheet down. Its content stays while it slides away.
+      // Closed from here (Done on the web, Cancel, a save): take the sheet down. Its content stays while it slides away.
       update(id, { closing: true });
       screens.get(id)?.goBack();
       setTimeout(() => {
@@ -80,7 +80,12 @@ export function SheetScreen({ id }) {
       return undefined;
     }
     screens.set(id, navigation);
+    // Swiping it down with the keyboard open: leave the field first, while it can still save what you typed.
+    const stop = navigation.addListener('transitionStart', (e) => {
+      if (e.data?.closing) Keyboard.dismiss();
+    });
     return () => {
+      stop();
       screens.delete(id);
       // Swiped down: tell the owner it closed.
       const now = sheets.get(id);
@@ -91,7 +96,7 @@ export function SheetScreen({ id }) {
     };
   }, [id, navigation]);
   return (
-    // On the iPhone the sheet's top edge is where you drag it, which can swallow a tap on Done or Cancel: start a little lower.
+    // On the iPhone the sheet's top edge is where you drag it, which can swallow a tap on Cancel or Save: start a little lower.
     <View style={{ flex: 1, backgroundColor: sheet?.color ?? colors.bg, paddingTop: Platform.OS === 'ios' ? 10 : 0 }}>{sheet?.children ?? null}</View>
   );
 }
@@ -112,3 +117,36 @@ export function SheetScroll({ header, headerStyle, contentStyle, children, ...re
     </View>
   );
 }
+
+/**
+ * The title on top of a sheet. There is no Done button: swiping the sheet down closes it. The browser
+ * can't swipe, so only there it gets one.
+ */
+export function SheetTitle({ children, onClose, style }) {
+  return (
+    <View style={titleStyles.header}>
+      <Text style={[titleStyles.title, style]} numberOfLines={1} accessibilityRole="header">
+        {children}
+      </Text>
+      {Platform.OS === 'web' ? (
+        <Pressable onPress={onClose} style={titleStyles.done} accessibilityRole="button">
+          <Text style={titleStyles.doneText}>Done</Text>
+        </Pressable>
+      ) : null}
+    </View>
+  );
+}
+
+const titleStyles = StyleSheet.create({
+  header: {
+    minHeight: MIN_TAP + 12,
+    justifyContent: 'center',
+    paddingHorizontal: 70,
+    backgroundColor: colors.bg,
+    borderBottomWidth: StyleSheet.hairlineWidth,
+    borderBottomColor: colors.border,
+  },
+  title: { textAlign: 'center', color: colors.text, fontSize: 17, fontWeight: '700' },
+  done: { position: 'absolute', right: 12, top: 0, bottom: 0, justifyContent: 'center' },
+  doneText: { color: colors.accentText, fontSize: 17, fontWeight: '700' },
+});

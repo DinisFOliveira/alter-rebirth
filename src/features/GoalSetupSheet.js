@@ -1,5 +1,5 @@
 import React, { useState } from 'react';
-import { Pressable, ScrollView, StyleSheet, Text, TextInput, View } from 'react-native';
+import { Pressable, StyleSheet, Text, TextInput, View } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
 import { Button, KEYBOARD_DONE, KeyboardDoneBar, PageSheet } from './components';
 import { addDays, dayKey } from './dates';
@@ -8,6 +8,7 @@ import { fmt, fmtKg, parseNumber } from './planUi';
 import { isCustomPlan, shortDate } from './plan';
 import { useNow } from './now';
 import { useStore } from './store';
+import { SheetScroll } from './sheets';
 import { colors, MIN_TAP, numBold } from './theme';
 
 /** Asks your goal, activity, weekly pace, body and weights, then shows the calories and macros. */
@@ -87,8 +88,8 @@ function Wizard({ onClose }) {
 
   const n = !plan && key === 'result' ? goalNumbers(goal) : null;
 
-  return (
-    <View style={styles.screen}>
+  const header = (
+    <>
       <View style={styles.header}>
         {step > 0 ? (
           <Pressable onPress={() => setStep((s) => s - 1)} style={styles.side} accessibilityRole="button" accessibilityLabel="Back" hitSlop={8}>
@@ -109,8 +110,12 @@ function Wizard({ onClose }) {
           <View key={s} style={[styles.dot, i <= step && { backgroundColor: colors.accentText }]} />
         ))}
       </View>
+    </>
+  );
 
-      <ScrollView contentContainerStyle={styles.body} keyboardShouldPersistTaps="handled" automaticallyAdjustKeyboardInsets>
+  return (
+    <View style={styles.screen}>
+      <SheetScroll header={header} headerStyle={styles.top} contentStyle={styles.body}>
         {key === 'aim' ? (
           <>
             <Text style={styles.q}>What is your goal?</Text>
@@ -264,7 +269,7 @@ function Wizard({ onClose }) {
         {['you', 'weight'].includes(key) ? (
           <Button label="Next" disabled={!canNext} onPress={() => setStep((s) => s + 1)} style={{ marginTop: 24 }} />
         ) : null}
-      </ScrollView>
+      </SheetScroll>
       <KeyboardDoneBar />
     </View>
   );
@@ -306,6 +311,7 @@ function Field({ label, unit, value, onChange, bad }) {
 
 const styles = StyleSheet.create({
   screen: { flex: 1, backgroundColor: colors.bg },
+  top: { backgroundColor: colors.bg, paddingBottom: 8 },
   header: { flexDirection: 'row', alignItems: 'center', paddingHorizontal: 12, paddingVertical: 6, borderBottomWidth: StyleSheet.hairlineWidth, borderBottomColor: colors.border },
   side: { width: 70, minHeight: MIN_TAP, justifyContent: 'center' },
   headerTitle: { flex: 1, textAlign: 'center', color: colors.text, fontSize: 17, fontWeight: '700' },

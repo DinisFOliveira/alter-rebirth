@@ -1,5 +1,5 @@
 import React, { useRef, useState } from 'react';
-import { Alert, Platform, Pressable, ScrollView, Share, StyleSheet, Text, TextInput, View } from 'react-native';
+import { Alert, Platform, Pressable, Share, StyleSheet, Text, TextInput, View } from 'react-native';
 import * as Clipboard from 'expo-clipboard';
 import * as DocumentPicker from 'expo-document-picker';
 import { File } from 'expo-file-system';
@@ -12,6 +12,7 @@ import { fmt, fmtKg, fmtRate } from './planUi';
 import { pdfToText } from './pdfText';
 import { programStatus } from './program';
 import { dayKey, useStore } from './store';
+import { SheetScroll, SheetTitle } from './sheets';
 import { colors, MIN_TAP, pixel, pixelBold } from './theme';
 import { libraryProgram } from './programs';
 
@@ -183,22 +184,12 @@ function SetupBody({ onClose }) {
 
   return (
     <View style={styles.screen}>
-      <View style={styles.header}>
-        <View style={styles.headerSide} />
-        <Text style={styles.headerTitle} accessibilityRole="header">
-          Your plan
-        </Text>
-        <Pressable onPress={onClose} style={[styles.headerSide, styles.done]} accessibilityRole="button" hitSlop={16}>
-          <Text style={styles.doneText}>Done</Text>
-        </Pressable>
-      </View>
-
-      <ScrollView
+      <SheetScroll
         ref={scroller}
-        contentContainerStyle={styles.body}
-        keyboardShouldPersistTaps="handled"
+        header={<SheetTitle onClose={onClose}>Your plan</SheetTitle>}
+        headerStyle={{ backgroundColor: colors.bg }}
+        contentStyle={styles.body}
         keyboardDismissMode="on-drag"
-        automaticallyAdjustKeyboardInsets
       >
         <Text style={styles.section}>NOW</Text>
         <Card>
@@ -328,7 +319,7 @@ function SetupBody({ onClose }) {
             }}
           />
         ) : null}
-      </ScrollView>
+      </SheetScroll>
       <KeyboardDoneBar />
     </View>
   );
@@ -478,18 +469,6 @@ function PlanPreview({ found, today, startToday, setStartToday, onApply, onLayou
 
 const styles = StyleSheet.create({
   screen: { flex: 1, backgroundColor: colors.bg },
-  header: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    paddingHorizontal: 12,
-    paddingVertical: 6,
-    borderBottomWidth: StyleSheet.hairlineWidth,
-    borderBottomColor: colors.border,
-  },
-  headerSide: { width: 70, minHeight: MIN_TAP, justifyContent: 'center' },
-  headerTitle: { flex: 1, textAlign: 'center', color: colors.text, fontSize: 17, fontWeight: '700' },
-  done: { alignItems: 'flex-end' },
-  doneText: { color: colors.accentText, fontSize: 17, fontWeight: '700' },
   body: { padding: 20, paddingBottom: 48 },
   section: { color: colors.muted, fontSize: 13, fontWeight: '700', letterSpacing: 1.2, marginTop: 8, marginBottom: 8, ...pixel },
   planName: { color: colors.text, fontSize: 20, ...pixelBold },

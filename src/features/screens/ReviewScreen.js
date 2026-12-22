@@ -1,7 +1,8 @@
 import React, { useEffect, useState } from 'react';
-import { Pressable, ScrollView, StyleSheet, Text, TextInput, View } from 'react-native';
+import { Pressable, StyleSheet, Text, TextInput, View } from 'react-native';
 import * as Haptics from 'expo-haptics';
 import { Button, Card, ProgressBar } from '../components';
+import { SheetScroll } from '../sheets';
 import { colors, MIN_TAP, pixel, textOn } from '../theme';
 import { dayKey, useStore } from '../store';
 import { programStatus } from '../program';
@@ -132,7 +133,8 @@ function Fact({ value, label, color = colors.text }) {
   );
 }
 
-export default function ReviewScreen({ day }) {
+/** The day's review. `header` is the sheet's title, pinned on top of the list. */
+export default function ReviewScreen({ day, header }) {
   const { state, saveJournal } = useStore();
   const now = useNow();
   const today = dayKey(now);
@@ -193,12 +195,7 @@ export default function ReviewScreen({ day }) {
     .slice(0, 7);
 
   return (
-    <ScrollView
-      contentContainerStyle={{ padding: 20, paddingBottom: 40 }}
-      keyboardShouldPersistTaps="handled"
-      keyboardDismissMode="interactive"
-      automaticallyAdjustKeyboardInsets
-    >
+    <SheetScroll header={header} headerStyle={{ backgroundColor: colors.bg }} contentStyle={{ padding: 20, paddingBottom: 40 }} keyboardDismissMode="interactive">
       <Card>
         {isPast ? (
           <Text style={styles.cardTitle}>Yesterday</Text>
@@ -350,7 +347,7 @@ export default function ReviewScreen({ day }) {
         );
       })}
       <SupportSheet visible={support} onClose={() => setSupport(false)} />
-    </ScrollView>
+    </SheetScroll>
   );
 }
 

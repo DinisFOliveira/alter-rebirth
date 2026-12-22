@@ -5,7 +5,7 @@ import { KEYBOARD_DONE, KeyboardDoneBar, PageSheet, showActions } from './compon
 import ExercisePicker from './ExercisePicker';
 import { MUSCLES } from './exercises';
 import { LEVELS, PLACES, PROGRAMS } from './programs';
-import { SheetScroll } from './sheets';
+import { SheetScroll, SheetTitle } from './sheets';
 import { useStore } from './store';
 import { activeProgram, exerciseInfo, fromLibrary, newId } from './training';
 import { colors, MIN_TAP, numBold, textOn } from './theme';
@@ -116,7 +116,7 @@ function Programs({ onClose, start }) {
 
   // ---------- Home ----------
   const library = PROGRAMS.filter((p) => (days == null || p.perWeek === days) && (place == null || p.place === place));
-  const header = <SheetHeader title="Programs" right="Done" onRight={onClose} />;
+  const header = <SheetTitle onClose={onClose}>Programs</SheetTitle>;
   const programMenu = (p) =>
     showActions(p.name, [
       { label: 'Edit', onPress: () => setView({ name: 'edit', draft: editOf(p.id), isNew: false }) },
