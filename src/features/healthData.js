@@ -73,10 +73,32 @@ export function stepGoal(name) {
   return n >= 500 && n <= 100000 ? Math.round(n) : null;
 }
 
-/** Today's step habits you've walked enough for and that aren't ticked yet. */
-export function stepsDone(state, today, steps) {
+/** The goal in a water habit's name, in ml: "Drink 3L of water" → 3000, "8 glasses of water" → 2000. Null for others. */
+export function waterGoal(name) {
+  if (!/\bwater\b/i.test(name || '')) return null;
+  const m = /(\d+(?:[.,]\d+)?)\s*(ml|cl|l|lit(?:er|re)s?|glass(?:es)?)\b/i.exec(name);
+  if (!m) return null;
+  const unit = m[2].toLowerCase();
+  const n = parseFloat(m[1].replace(',', '.')) * (unit === 'ml' ? 1 : unit === 'cl' ? 10 : unit[0] === 'g' ? 250 : 1000);
+  return n >= 250 && n <= 10000 ? Math.round(n) : null;
+}
+
+/** What Health counted today for a habit about steps or water: "6,240 steps", "1.75 L of water". Null for the rest. */
+export function countedToday(habit, counts, today) {
+  if (counts?.day !== today) return null;
+  if (stepGoal(habit.name)) return `${counts.steps.toLocaleString('en-US')} steps`;
+  // Nothing means you don't log water in Health, so there is nothing to show.
+  if (waterGoal(habit.name) && counts.water > 0) return `${Math.floor(counts.water / 10) / 100} L of water`;
+  return null;
+}
+
+/** Today's habits that the steps and water counted by Health complete, and that aren't ticked yet. */
+export function countedDone(state, today, { steps, water }) {
   const done = state.completions[today] || [];
-  return state.habits.filter((h) => !isWeekly(h) && !done.includes(h.id) && stepGoal(h.name) && steps >= stepGoal(h.name)).map((h) => h.id);
+  const reached = (goal, n) => goal != null && n >= goal;
+  return state.habits
+    .filter((h) => !isWeekly(h) && !done.includes(h.id) && (reached(stepGoal(h.name), steps) || reached(waterGoal(h.name), water)))
+    .map((h) => h.id);
 }
 
 /** A day's food totals to save, or null for a day with nothing logged. */

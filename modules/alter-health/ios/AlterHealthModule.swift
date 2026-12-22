@@ -3,6 +3,7 @@ import HealthKit
 
 private let bodyMass = HKQuantityType(.bodyMass)
 private let stepCount = HKQuantityType(.stepCount)
+private let dietaryWater = HKQuantityType(.dietaryWater)
 private let sleepAnalysis = HKCategoryType(.sleepAnalysis)
 private let dietaryEnergy = HKQuantityType(.dietaryEnergyConsumed)
 private let dietaryProtein = HKQuantityType(.dietaryProtein)
@@ -10,7 +11,7 @@ private let dietaryCarbs = HKQuantityType(.dietaryCarbohydrates)
 private let dietaryFat = HKQuantityType(.dietaryFatTotal)
 
 // Workouts are read only to skip one your watch already recorded.
-private let readTypes: Set<HKObjectType> = [bodyMass, stepCount, sleepAnalysis, HKObjectType.workoutType()]
+private let readTypes: Set<HKObjectType> = [bodyMass, stepCount, dietaryWater, sleepAnalysis, HKObjectType.workoutType()]
 private let writeTypes: Set<HKSampleType> = [
   dietaryEnergy, dietaryProtein, dietaryCarbs, dietaryFat, bodyMass, HKObjectType.workoutType(),
 ]
@@ -82,15 +83,12 @@ public class AlterHealthModule: Module {
 
     // Health adds up the iPhone and the watch without counting a step twice.
     AsyncFunction("readSteps") { (from: Double, to: Double) async throws -> Double in
-      do {
-        let result = try await HKStatisticsQueryDescriptor(
-          predicate: .quantitySample(type: stepCount, predicate: self.between(from, to)),
-          options: .cumulativeSum
-        ).result(for: self.store)
-        return result?.sumQuantity()?.doubleValue(for: .count()) ?? 0
-      } catch let error as HKError where error.code == .errorNoData {
-        return 0
-      }
+      try await self.total(stepCount, .count(), from, to)
+    }
+
+    // Water drunk, in millilitres.
+    AsyncFunction("readWater") { (from: Double, to: Double) async throws -> Double in
+      try await self.total(dietaryWater, .literUnit(with: .milli), from, to)
     }
 
     // A day's food as one total per nutrient; a zero takes away what was saved before.
@@ -171,6 +169,18 @@ public class AlterHealthModule: Module {
 
   private func between(_ from: Double, _ to: Double) -> NSPredicate {
     HKQuery.predicateForSamples(withStart: date(from), end: date(to))
+  }
+
+  private func total(_ type: HKQuantityType, _ unit: HKUnit, _ from: Double, _ to: Double) async throws -> Double {
+    do {
+      let result = try await HKStatisticsQueryDescriptor(
+        predicate: .quantitySample(type: type, predicate: between(from, to)),
+        options: .cumulativeSum
+      ).result(for: store)
+      return result?.sumQuantity()?.doubleValue(for: unit) ?? 0
+    } catch let error as HKError where error.code == .errorNoData {
+      return 0
+    }
   }
 
   private func canSave(_ type: HKSampleType) -> Bool {

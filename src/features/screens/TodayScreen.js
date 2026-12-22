@@ -17,7 +17,7 @@ import { programStatus } from '../program';
 import { useNow } from '../now';
 import SleepCard from '../SleepCard';
 import { useHealth } from '../health';
-import { stepGoal } from '../healthData';
+import { countedToday } from '../healthData';
 import SupportSheet from '../SupportSheet';
 import { BAD_DAY_EVERY, LOW_MOOD_DAYS, badDayAvailable, lowMoodDays, minimumIds } from '../wellbeing';
 
@@ -54,7 +54,7 @@ export default function TodayScreen() {
   // The page tells the tab bar how it scrolls, so the bar shrinks on the way down.
   const barScroll = useBarScroll();
   const { state, toggleHabit, togglePart, addHabit, updateHabit, deleteHabit, toggleCore, setBadDay, setPref } = useStore();
-  const { steps } = useHealth();
+  const { counts } = useHealth();
   const [toast, setToast] = useState(null); // { text }
   const [focusOpen, setFocusOpen] = useState(false);
   useEffect(() => {
@@ -195,11 +195,11 @@ export default function TodayScreen() {
     const core = coreSet.has(h.id);
     const { label: statLabel, color: statColor } = STATS[h.stat || 'discipline'];
     const parts = habitParts(h);
-    // Steps counted by Apple Health, on a habit like "Walk 10,000 steps".
-    const walked = steps?.day === today && stepGoal(h.name) ? steps.count.toLocaleString('en-US') : null;
+    // Steps or water counted by Apple Health, on a habit like "Walk 10,000 steps".
+    const counted = countedToday(h, counts, today);
     const a11yLabel = [
       h.name,
-      walked ? `${walked} steps today` : null,
+      counted ? `${counted} today` : null,
       core ? 'core habit' : null,
       h.id === focusId ? "today's focus" : null,
       weekly ? 'once a week' : null,
@@ -231,7 +231,7 @@ export default function TodayScreen() {
               <Text style={[styles.habitName, done && styles.habitNameDone]}>{h.name}</Text>
               {core ? <Text style={styles.core}>CORE</Text> : null}
             </View>
-            {walked ? <Text style={[styles.habitMeta, { color: colors.text }]}>{walked} steps today</Text> : null}
+            {counted ? <Text style={[styles.habitMeta, { color: colors.text }]}>{counted} today</Text> : null}
             <View style={styles.metaRow}>
               <Text style={styles.habitMeta}>
                 {weekly ? (done ? '✓ This week  ·  ' : 'Weekly  ·  ') : ''}

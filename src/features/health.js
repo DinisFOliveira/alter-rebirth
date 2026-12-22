@@ -1,5 +1,5 @@
 /**
- * Apple Health. Reads weigh-ins, sleep and today's steps; saves food, weigh-ins and workouts.
+ * Apple Health. Reads weigh-ins, sleep and today's steps and water; saves food, weigh-ins and workouts.
  *
  * The connection belongs to this iPhone, not to the app's data, so it has its own storage and is not
  * in the backups. Nothing read here leaves the phone.
@@ -11,7 +11,7 @@ import { AppState } from 'react-native';
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import { requireOptionalNativeModule } from 'expo';
 import { dayKey } from './dates';
-import { dayRange, foodToSave, lastDays, sleepByDay, stepsDone, weightsByDay, workoutToSave } from './healthData';
+import { countedDone, dayRange, foodToSave, lastDays, sleepByDay, weightsByDay, workoutToSave } from './healthData';
 
 const KEY = 'alter-rebirth-health';
 const WEIGHT_DAYS = 90;
@@ -22,8 +22,8 @@ const EMPTY = {
   on: false,
   lastSync: null,
   error: null,
-  steps: null, // { day, count }
-  ticked: null, // { day, ids }: habits ticked from steps, so unticking one sticks
+  counts: null, // { day, steps, water }: today's steps and water (ml)
+  ticked: null, // { day, ids }: habits ticked from the counts, so unticking one sticks
   seen: {}, // { day: kg } weigh-ins that came from Health: not saved back, and not brought back once deleted
   sent: { food: {}, weight: {}, workout: {} }, // { day: what was last saved }
 };
@@ -55,7 +55,7 @@ const subscribe = (l) => {
   return () => listeners.delete(l);
 };
 
-/** The connection: { on, lastSync, error, steps }. */
+/** The connection: { on, lastSync, error, counts }. */
 export const useHealth = () => useSyncExternalStore(subscribe, () => info, () => info);
 
 let native; // undefined until first asked for
@@ -76,11 +76,12 @@ const inWindow = (map, days) => Object.fromEntries(Object.entries(map).filter(([
 async function read(h, state, today, apply) {
   const now = Date.now();
   const since = (n) => dayRange(lastDays(today, n)[n - 1]).from;
-  const [weights, sleep, count] = await Promise.all([
+  const [weights, sleep, steps, water] = await Promise.all([
     h.readWeights(since(WEIGHT_DAYS), now).then(weightsByDay),
     // A night starts the evening before.
     h.readSleep(since(SLEEP_DAYS + 1), now).then(sleepByDay),
     h.readSteps(dayRange(today).from, now),
+    h.readWater(dayRange(today).from, now),
   ]);
 
   const seen = inWindow(info.seen, new Set(lastDays(today, WEIGHT_DAYS)));
@@ -96,10 +97,11 @@ async function read(h, state, today, apply) {
     if (!have || (have.from === 'health' && (have.bed !== night.bed || have.wake !== night.wake))) newSleep[day] = night;
   }
   const already = info.ticked?.day === today ? info.ticked.ids : [];
-  const ticks = stepsDone(state, today, count).filter((id) => !already.includes(id));
+  const counts = { day: today, steps: Math.round(steps), water: Math.round(water) };
+  const ticks = countedDone(state, today, counts).filter((id) => !already.includes(id));
 
   if (!info.on) return; // disconnected meanwhile
-  set({ seen, steps: { day: today, count: Math.round(count) }, ticked: { day: today, ids: [...already, ...ticks] } });
+  set({ seen, counts, ticked: { day: today, ids: [...already, ...ticks] } });
   if (Object.keys(newWeights).length || Object.keys(newSleep).length || ticks.length) {
     apply({ weights: newWeights, sleep: newSleep, ticks, today });
   }
@@ -182,7 +184,7 @@ export async function connectHealth() {
 /** Stops syncing. What is already in Health stays there. `forget` starts over, for when the app's data is erased. */
 export async function disconnectHealth({ forget = false } = {}) {
   await load();
-  set(forget ? EMPTY : { on: false, steps: null, error: null });
+  set(forget ? EMPTY : { on: false, counts: null, error: null });
 }
 
 /** Calls back when the app opens and every time it comes to the front. */

@@ -1107,7 +1107,7 @@ export function StoreProvider({ children }) {
     },
     /**
      * What Apple Health knew and the app didn't (see health.js): weigh-ins and nights by day, and today's
-     * habits done by walking. Never replaces what you logged yourself; ticks the same habits as logging it.
+     * habits done by steps or water. Never replaces what you logged yourself; ticks the same habits as logging it.
      */
     importHealth({ weights = {}, sleep = {}, ticks = [], today }) {
       update((s) => {
