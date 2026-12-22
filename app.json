@@ -12,7 +12,12 @@
       "bundleIdentifier": "com.kkiy.alterrebirth",
       "supportsTablet": false,
       "infoPlist": {
-        "ITSAppUsesNonExemptEncryption": false
+        "ITSAppUsesNonExemptEncryption": false,
+        "NSHealthShareUsageDescription": "Alter Rebirth reads your weight, sleep and steps, so you don't have to log them yourself.",
+        "NSHealthUpdateUsageDescription": "Alter Rebirth saves the food, weigh-ins and workouts you log, so your other apps can use them."
+      },
+      "entitlements": {
+        "com.apple.developer.healthkit": true
       }
     },
     "android": {

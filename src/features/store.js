@@ -1105,6 +1105,25 @@ export function StoreProvider({ children }) {
         return { sleep: next.sleep, completions: enough ? autoComplete(next, SLEEP_HABIT, day) : s.completions };
       });
     },
+    /**
+     * What Apple Health knew and the app didn't (see health.js): weigh-ins and nights by day, and today's
+     * habits done by walking. Never replaces what you logged yourself; ticks the same habits as logging it.
+     */
+    importHealth({ weights = {}, sleep = {}, ticks = [], today }) {
+      update((s) => {
+        const next = {
+          ...s,
+          body: { ...s.body, weights: { ...weights, ...s.body.weights } },
+          sleep: { ...s.sleep, ...Object.fromEntries(Object.entries(sleep).filter(([d]) => !s.sleep?.[d] || s.sleep[d].from === 'health')) },
+        };
+        if (weights[today] != null) next.completions = autoComplete(next, PLAN_HABITS.weighIn, today);
+        if (sleep[today] && sleepMinutes(next.sleep[today]) >= SLEEP_GOAL_MIN) next.completions = autoComplete(next, SLEEP_HABIT, today);
+        const list = next.completions[today] || [];
+        const add = today === dayKey() ? ticks.filter((id) => !list.includes(id)) : [];
+        const completions = add.length ? { ...next.completions, [today]: [...list, ...add] } : next.completions;
+        return { body: next.body, sleep: next.sleep, completions };
+      });
+    },
     /** Remembers the latest time the app was open in the small hours (automatic). */
     noteLateNight(day, hhmm) {
       update((s) => (s.lateNights?.[day] && s.lateNights[day] >= hhmm ? {} : { lateNights: { ...s.lateNights, [day]: hhmm } }));

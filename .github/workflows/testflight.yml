@@ -16,7 +16,8 @@ name: TestFlight
 #   IOS_WIDGET_PROVISIONING_PROFILE
 #                                  the same for the widgets' own App ID
 # Both App IDs need the App Groups capability with the group in app.json, and
-# their profiles have to be made after it is turned on.
+# their profiles have to be made after it is turned on. The app's App ID also
+# needs HealthKit.
 
 on:
   push:
@@ -185,6 +186,10 @@ jobs:
             } >> "$GITHUB_ENV"
           }
           install APP IOS_PROVISIONING_PROFILE "$APP_PROFILE_BASE64" "$app_id"
+          if [[ "$(/usr/libexec/PlistBuddy -c 'Print :Entitlements:com.apple.developer.healthkit' "$RUNNER_TEMP/APP.plist" 2>/dev/null)" != "true" ]]; then
+            echo "::error::IOS_PROVISIONING_PROFILE has no HealthKit. Turn HealthKit on in the App ID $app_id, then make the profile again."
+            exit 1
+          fi
           install WIDGET IOS_WIDGET_PROVISIONING_PROFILE "$WIDGET_PROFILE_BASE64" "$widget_id"
 
       - name: Generate the native project

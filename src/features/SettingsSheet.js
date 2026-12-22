@@ -5,6 +5,8 @@ import BackupCard from './BackupCard';
 import ChallengesCard from './ChallengesCard';
 import { Button, Card, IconButton, KEYBOARD_DONE, KeyboardDoneBar, PageSheet } from './components';
 import { addDays, dayKey } from './dates';
+import { disconnectHealth, healthAvailable } from './health';
+import HealthCard from './HealthCard';
 import { haircutStatus } from './life';
 import { useNow } from './now';
 import { parseNumber } from './planUi';
@@ -235,6 +237,13 @@ function SettingsBody({ onClose }) {
         <Text style={styles.section}>REMINDERS</Text>
         <RemindersCard />
 
+        {healthAvailable() ? (
+          <>
+            <Text style={styles.section}>APPLE HEALTH</Text>
+            <HealthCard />
+          </>
+        ) : null}
+
         <Text style={styles.section}>YOUR DATA</Text>
         <BackupCard />
         <Button
@@ -247,6 +256,8 @@ function SettingsBody({ onClose }) {
               'All habits, logs, workouts, timers, reviews and XP will be deleted. This cannot be undone.',
               'Erase',
               () => {
+                // Otherwise Health would fill the empty app again.
+                disconnectHealth({ forget: true });
                 resetAll();
                 onClose();
               }

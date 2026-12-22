@@ -98,7 +98,7 @@ export default function SleepCard({ onMinimumDay }) {
   const mins = minutesBetween(values.bed, values.wake);
   const set = (key) => (v) => setEdit({ ...values, [key]: v });
   const save = () => {
-    logSleep(today, values);
+    logSleep(today, { bed: values.bed, wake: values.wake });
     setEdit(null);
     setChanging(false);
   };

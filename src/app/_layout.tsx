@@ -5,6 +5,7 @@ import { useEffect } from 'react';
 import { GestureHandlerRootView } from 'react-native-gesture-handler';
 import { SafeAreaProvider } from 'react-native-safe-area-context';
 
+import HealthSync from '../features/HealthSync';
 import { NowProvider } from '../features/now';
 import { StoreProvider } from '../features/store';
 import { colors } from '../features/theme';
@@ -50,6 +51,7 @@ export default function RootLayout() {
           </Stack>
           <WebAlertHost />
           <WidgetSync />
+          <HealthSync />
         </NowProvider>
       </StoreProvider>
     </SafeAreaProvider>
