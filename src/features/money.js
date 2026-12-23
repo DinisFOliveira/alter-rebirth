@@ -111,6 +111,9 @@ const lastDayOf = (month) => {
   return `${month}-${String(daysInMonth(y, m)).padStart(2, '0')}`;
 };
 
+/** What a month's subscriptions charge, all of it: those are known even before you started logging. */
+const monthSubs = (state, month) => sum(subCharges(state, `${month}-01`, lastDayOf(month)));
+
 /** The first day with anything logged, or null. */
 const firstDay = perObject((money) => {
   const days = [...(money.log || []).map((e) => e.day), ...Object.keys(money.noSpend || {})];
@@ -126,7 +129,7 @@ export function monthStart(state, month, day = null) {
 
 /**
  * The budget of a month. The one you started logging in only gets its share from that day on, because nobody
- * knows what you had spent by then: 9 days of a €300 budget aren't €300.
+ * knows what you had spent by then: 9 days of a €300 budget aren't €300. Its subscriptions count in full.
  */
 export function monthBudget(state, month, day = null) {
   const budget = state.money?.budget;
@@ -136,20 +139,21 @@ export function monthBudget(state, month, day = null) {
   const last = lastDayOf(month);
   const free = Math.max(0, budget - sum(activeSubs(state)));
   const share = (daysBetween(from, last) + 1) / Number(last.slice(8));
-  return Math.round(free * share + sum(subCharges(state, from, last)));
+  return Math.round(free * share + monthSubs(state, month));
 }
 
 const PACE_DAYS = 7;
 
 /**
  * What you'll have kept of your income when the month ends: { amount, rate, by }. by 'pace': going on as you
- * have, once there's a week to go by; 'budget': before that, if you stay within it. null when it can't be known.
+ * have, once there's a week to go by (days that look forgotten don't count as free ones); 'budget': before
+ * that, if you stay within it. null when it can't be known.
  */
 function monthKeep(state, today, { income, budget, freeSpent, subs }) {
   if (!income) return null;
   const month = today.slice(0, 7);
   const days = Number(lastDayOf(month).slice(8));
-  const logged = daysBetween(monthStart(state, month, today), today) + 1;
+  const logged = daysBetween(monthStart(state, month, today), today) + 1 - forgottenIn(state, month, addDayKey(today, -1));
   const keep = (amount, by) => ({ amount, rate: amount / income, by });
   if (logged >= PACE_DAYS) return keep(income - subs - (freeSpent / logged) * days, 'pace');
   return budget ? keep(income - budget, 'budget') : null;
@@ -218,18 +222,17 @@ export function dayAllowance(state, day) {
   const from = monthStart(state, month, day);
   const last = lastDayOf(month);
   const before = sum(monthLog(state, day).filter((e) => e.day < day));
-  return (budget - sum(subCharges(state, from, last)) - before) / (daysBetween(day > from ? day : from, last) + 1);
+  return (budget - monthSubs(state, month) - before) / (daysBetween(day > from ? day : from, last) + 1);
 }
 
 const spentOn = (state, day) => sum(monthLog(state, day).filter((e) => e.day === day));
 
 const SILENT_DAYS = 3;
 
-/** How many days of a month that is over were in a stretch long enough to look forgotten. */
-function forgottenIn(state, month) {
+/** How many days of a month, up to `last`, were in a stretch long enough to look forgotten. */
+function forgottenIn(state, month, last = lastDayOf(month)) {
   let all = 0;
   let run = 0;
-  const last = lastDayOf(month);
   for (let d = monthStart(state, month); d <= last; d = addDayKey(d, 1)) {
     run = dayKind(state, d) === 'empty' ? run + 1 : 0;
     if (run === SILENT_DAYS) all += SILENT_DAYS;
@@ -284,7 +287,7 @@ export function dayKind(state, day) {
   const month = day.slice(0, 7);
   const from = monthStart(state, month);
   const last = lastDayOf(month);
-  const free = monthBudget(state, month) - sum(subCharges(state, from, last));
+  const free = monthBudget(state, month) - monthSubs(state, month);
   const soFar = sum(monthLog(state, day).filter((e) => e.day <= day));
   return soFar <= (free * (daysBetween(from, day) + 1)) / (daysBetween(from, last) + 1) ? 'under' : 'over';
 }
@@ -385,6 +388,7 @@ export function checkupPrompt(state, today) {
   const subs = activeSubs(state);
   const started = firstMoneyDay(state);
   const recent = started && started > `${shiftMonth(month, -2)}-01`;
+  const forgotten = started ? forgottenIn(state, month, addDayKey(today, -1)) : 0;
   return [
     'You are helping me spend better. Speak my language, be direct and kind, and keep it short. These are my numbers, from my own spending log.',
     '',
@@ -392,6 +396,7 @@ export function checkupPrompt(state, today) {
     state.money?.budget ? `Monthly budget: ${eur(state.money.budget)}` : null,
     recent ? `I only started logging on ${started}, so what I spent before that isn't here.` : null,
     `This month so far (day ${Number(today.slice(8))}): ${eur(m.spent)} (${m.cats.map((c) => `${catInfo(c.cat).label} ${eur(c.total)}`).join(', ') || 'nothing logged'})`,
+    forgotten ? `I logged nothing on ${forgotten} of those days and may have forgotten some spends.` : null,
     lines.some(Boolean) ? 'Before that:' : null,
     ...lines,
     subs.length ? `Fixed costs each month: ${subs.map((s) => `${s.name} ${eur(s.amount)}`).join(', ')}` : null,
@@ -413,12 +418,15 @@ export function checkupPrompt(state, today) {
 export function lastMonthReview(state, today) {
   if (Number(today.slice(8, 10)) > 7) return null;
   const first = addDayKey(`${today.slice(0, 7)}-01`, -1).slice(0, 7);
+  const started = firstMoneyDay(state);
+  // Subscriptions alone don't tell how a month went.
+  if (!started || started > lastDayOf(first)) return null;
   const spends = spendsBetween(state, `${first}-01`, lastDayOf(first));
   if (!spends.length) return null;
   const spent = sum(spends);
   const prevMonth = addDayKey(`${first}-01`, -1).slice(0, 7);
   // A month logged only in part can't be compared with a whole one.
-  const whole = (month) => monthStart(state, month).endsWith('-01');
+  const whole = (month) => started <= `${month}-01`;
   const before = whole(first) && whole(prevMonth) ? sum(spendsBetween(state, `${prevMonth}-01`, lastDayOf(prevMonth))) : 0;
   const budget = monthBudget(state, first);
   const forgotten = forgottenIn(state, first);
