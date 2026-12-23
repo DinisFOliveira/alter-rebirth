@@ -52,7 +52,7 @@ export default function BackupCard() {
       notify('Not a backup', picked.error);
       return;
     }
-    const when = picked.exportedAt ? new Date(picked.exportedAt).toLocaleDateString() : 'an unknown date';
+    const when = picked.exportedAt ? new Date(picked.exportedAt).toLocaleDateString('en-GB', { day: 'numeric', month: 'short', year: 'numeric' }) : 'an unknown date';
     const text = `Everything in the app now will be replaced by the backup from ${when}.`;
     if (Platform.OS === 'web') {
       if (window.confirm(`Restore this backup?\n\n${text}`)) restoreBackup(picked.state);
