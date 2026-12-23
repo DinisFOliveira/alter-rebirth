@@ -17,6 +17,7 @@ import {
   isCustomPlan,
   nextInbody,
   nextPhaseChange,
+  paceWord,
   planPhases,
   projectWeight,
   shortDate,
@@ -61,12 +62,13 @@ function BodyChange({ from, to }) {
   );
 }
 
-const TREND_TEXT = {
-  ok: ['On track', colors.accent2],
-  high: ['Too fast', colors.fire],
-  low: ['Too slow', colors.fire],
-  unknown: ['Not enough weigh-ins yet', colors.muted],
-};
+/** The 2-week trend in words, and their color. */
+function trendText(trend) {
+  if (trend.rate == null) return ['Not enough weigh-ins yet', colors.muted];
+  if (trend.status === 'ok') return ['On track', colors.accent2];
+  const word = paceWord(trend);
+  return [word[0].toUpperCase() + word.slice(1), colors.fire];
+}
 
 /** The whole plan (the year plan or your own): phases, targets, maintenance, weight trend, InBody and when to cut. */
 export default function PlanSheet({ visible, onClose }) {
@@ -85,6 +87,7 @@ function PlanBody({ onClose }) {
   const phase = t.phase;
   const m = t.maintenance;
   const trend = trendStatus(state, today);
+  const [trendWord, trendColor] = trendText(trend);
   const thisWeek = weekAverage(state.body, today);
   const lastWeek = weekAverage(state.body, dayKey(addDays(now, -7)));
   const custom = isCustomPlan(state.plan);
@@ -250,9 +253,9 @@ function PlanBody({ onClose }) {
             label="Last week (avg)"
             value={lastWeek ? `${fmtKg(lastWeek.kg)} kg${thisWeek ? `  (${fmtRate(thisWeek.kg - lastWeek.kg)})` : ''}` : '–'}
           />
-          <Row label="2-week trend" value={trend.rate == null ? '–' : fmtRate(trend.rate)} color={TREND_TEXT[trend.status][1]} />
-          <Text style={[styles.small, { color: TREND_TEXT[trend.status][1] }]}>
-            {TREND_TEXT[trend.status][0]} · aim {fmtRate(trend.range[0])} to {fmtRate(trend.range[1])}
+          <Row label="2-week trend" value={trend.rate == null ? '–' : fmtRate(trend.rate)} color={trendColor} />
+          <Text style={[styles.small, { color: trendColor }]}>
+            {trendWord} · aim {fmtRate(trend.range[0])} to {fmtRate(trend.range[1])}
           </Text>
           {projected != null ? <Row label={`At this rate on ${shortDate(change.day)}`} value={`≈ ${fmtKg(projected)} kg`} /> : null}
           {recentWeights.length ? (

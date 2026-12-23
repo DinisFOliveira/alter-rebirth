@@ -330,7 +330,7 @@ function LastMonth({ review: r }) {
         </Text>
       ) : null}
       {r.rate != null ? <Text style={ui.line}>Saved {r.forgotten ? 'up to ' : ''}{pct(Math.max(0, r.rate))} of what came in</Text> : null}
-      {r.forgotten ? <Text style={ui.small}>{r.forgotten} days had nothing logged. If you forgot some, it was more.</Text> : null}
+      {r.forgotten ? <Text style={ui.small}>{r.forgotten} days had nothing logged. If you forgot some, you spent more than this.</Text> : null}
     </Card>
   );
 }
