@@ -3,8 +3,8 @@ import WatchConnectivity
 
 /// The iPhone's side of the watch app (targets/watch). It lives as long as the app and keeps what comes in
 /// until JavaScript takes it: the watch can wake the app up before JavaScript is ready.
-final class WatchLink: NSObject, WCSessionDelegate {
-  static let shared = WatchLink()
+final class WatchBridge: NSObject, WCSessionDelegate {
+  static let shared = WatchBridge()
   var onAction: (() -> Void)?
 
   private let queue = DispatchQueue(label: "watch-link")
@@ -91,17 +91,17 @@ public class WatchLinkModule: Module {
     Events("onAction")
 
     OnCreate {
-      WatchLink.shared.onAction = { [weak self] in self?.sendEvent("onAction") }
-      WatchLink.shared.start()
+      WatchBridge.shared.onAction = { [weak self] in self?.sendEvent("onAction") }
+      WatchBridge.shared.start()
     }
 
     // What the watch shows, and the ids of its actions that are already in it.
     Function("send") { (json: String, done: [String]) in
-      WatchLink.shared.send(json, done)
+      WatchBridge.shared.send(json, done)
     }
 
     Function("takeActions") { () -> [String] in
-      WatchLink.shared.take()
+      WatchBridge.shared.take()
     }
   }
 }
