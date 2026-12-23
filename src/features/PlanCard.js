@@ -19,7 +19,7 @@ import {
   weekAverage,
 } from './plan';
 import { tipFor } from './tips';
-import { fmt, fmtKg, fmtRate } from './planUi';
+import { fmt, fmtKg, fmtRate, heldText } from './planUi';
 import { useNow } from './now';
 import { dayKey, useStore } from './store';
 import { colors, MIN_TAP, pixel, numBold } from './theme';
@@ -115,7 +115,7 @@ export default function PlanCard() {
       ) : null}
       {t.held?.day === today ? (
         <Text style={styles.note}>
-          📅 Monday check-in: still {fmt(t.kcal)} kcal. You ate about {fmt(t.held.eaten)} a day, so hit the target before it moves.
+          📅 Monday check-in: still {fmt(t.kcal)} kcal. {heldText(t.held)}
         </Text>
       ) : null}
       {inbody.due <= today ? <Text style={styles.note}>📏 InBody due{inbody.last ? '' : ': add your first result in the plan'}</Text> : null}

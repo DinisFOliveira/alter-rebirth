@@ -18,6 +18,7 @@ import { dayKey, daysBetween, shiftDay } from './dates';
 import { PLAN_HABITS, nameKey, presetFor } from './habitPresets';
 import { fromMin } from './clock';
 import { EXERCISES, MUSCLES, exKey, guessMuscle, libraryName, muscleOf } from './exercises';
+import { MIN_KCAL } from './plan';
 import { PROGRAMS, libraryProgram, programForSplit } from './programs';
 
 export const PLAN_APP = 'alter-rebirth-plan';
@@ -430,7 +431,6 @@ const hint = (list, name, fallback) => (list.find(([re]) => re.test(name.toLower
 const DEFAULT_KCAL = { build: 300, cut: -500, maintain: 0 };
 const KCAL_RANGE = { build: [0, 800], cut: [-1000, 0], maintain: [-250, 250] };
 const DEFAULT_PROTEIN = { build: 2.0, cut: 2.2, maintain: 1.8 };
-const MIN_KCAL = { male: 1500, female: 1200 };
 const LABEL = { build: 'Build', cut: 'Cut', maintain: 'Maintain' };
 
 /** The weekly weight change a calorie change leads to, as a range in kg/week. */
