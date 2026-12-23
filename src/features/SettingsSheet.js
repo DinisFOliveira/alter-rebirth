@@ -16,7 +16,7 @@ import { isCustomPlan, planDays, shortDate } from './plan';
 import RemindersCard from './RemindersCard';
 import { useStore } from './store';
 import { SheetScroll, SheetTitle } from './sheets';
-import { colors, MIN_TAP, pixel } from './theme';
+import { accentStyles, colors, MIN_TAP, pixel } from './theme';
 import { SOUND_CHOICES, playSound, soundOf } from './tickSound';
 
 const DENIZ_SITE = 'https://nutrition.denizlg24.com/';
@@ -282,7 +282,7 @@ function SettingsBody({ onClose }) {
   );
 }
 
-const styles = StyleSheet.create({
+const styles = accentStyles(() => ({
   screen: { flex: 1, backgroundColor: colors.bg },
   body: { padding: 20, paddingBottom: 48 },
   section: { color: colors.muted, fontSize: 13, fontWeight: '700', letterSpacing: 1.2, marginTop: 8, marginBottom: 8, ...pixel },
@@ -297,8 +297,8 @@ const styles = StyleSheet.create({
   link: { color: colors.accentText, fontSize: 15, fontWeight: '600' },
   chips: { flexDirection: 'row', flexWrap: 'wrap', gap: 8, marginTop: 10 },
   chip: { minHeight: MIN_TAP, justifyContent: 'center', paddingHorizontal: 14, borderRadius: 22, borderWidth: 1, borderColor: colors.border, backgroundColor: colors.cardAlt },
-  chipOn: { borderColor: colors.accent, backgroundColor: '#16264A' },
+  chipOn: { borderColor: colors.accent, backgroundColor: colors.accentSoft },
   chipText: { color: colors.muted, fontSize: 14, fontWeight: '600' },
   planRow: { flexDirection: 'row', alignItems: 'center', gap: 12, minHeight: MIN_TAP },
   planIcon: { width: 40, height: 40, borderRadius: 12, backgroundColor: colors.accentSoft, alignItems: 'center', justifyContent: 'center' },
-});
+}));

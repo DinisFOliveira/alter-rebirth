@@ -4,7 +4,7 @@ import * as Haptics from 'expo-haptics';
 import AlterAvatar from './AlterAvatar';
 import { STAGES } from './alter';
 import { Button } from './components';
-import { colors, pixel, pixelBold } from './theme';
+import { ACCENTS, colors, pixel, pixelBold } from './theme';
 
 const native = Platform.OS !== 'web';
 const POP = Easing.bezier(0.34, 1.56, 0.64, 1);
@@ -120,6 +120,7 @@ function Evolution({ s, stage, name, firstTime, onClose }) {
         <Text style={styles.level}>LEVEL {s.minLevel}</Text>
         <Text style={styles.desc}>{s.desc}</Text>
         {s.motivation ? <Text style={styles.motivation}>{s.motivation}</Text> : null}
+        {ACCENTS[stage] !== ACCENTS[stage - 1] ? <Text style={[styles.newColor, { color: s.color }]}>🎨 The app takes your new colour</Text> : null}
         <Button label="Continue" color={s.color} onPress={onClose} style={{ alignSelf: 'stretch', marginTop: 24 }} />
       </Animated.View>
 
@@ -145,5 +146,6 @@ const styles = StyleSheet.create({
   level: { color: colors.muted, fontSize: 12, letterSpacing: 2, marginTop: 2, ...pixel },
   desc: { color: 'rgba(255,255,255,0.75)', textAlign: 'center', fontSize: 16, lineHeight: 22, marginTop: 12 },
   motivation: { color: colors.text, textAlign: 'center', fontSize: 15, lineHeight: 21, fontWeight: '700', marginTop: 10 },
+  newColor: { fontSize: 14, fontWeight: '600', textAlign: 'center', marginTop: 14 },
   flash: { backgroundColor: '#FFFFFF' },
 });

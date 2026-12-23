@@ -18,7 +18,7 @@ import { dayKey, useStore } from '../store';
 import { PLAN_HABITS } from '../habitPresets';
 import { useBarScroll } from '../nav';
 import { remindRest } from '../reminders';
-import { colors, MIN_TAP, textOn, numBold, TAB_BAR_SPACE } from '../theme';
+import { accentStyles, colors, MIN_TAP, numBold, TAB_BAR_SPACE, textOn } from '../theme';
 import { showToast } from '../toast';
 import { isVacation } from '../wellbeing';
 import {
@@ -493,7 +493,7 @@ export default function TrainScreen() {
   );
 }
 
-const styles = StyleSheet.create({
+const styles = accentStyles(() => ({
   rowBetween: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center' },
   label: { color: colors.muted, fontSize: 11, fontWeight: '700', letterSpacing: 0.6 },
   programName: { color: colors.text, fontSize: 18, fontWeight: '800', marginTop: 2 },
@@ -523,4 +523,4 @@ const styles = StyleSheet.create({
   chevron: { color: colors.muted, fontSize: 16, paddingLeft: 10 },
   historySets: { color: colors.muted, fontSize: 13, lineHeight: 19, marginBottom: 4 },
   rule: { color: colors.muted, fontSize: 13, lineHeight: 19, marginTop: 6 },
-});
+}));

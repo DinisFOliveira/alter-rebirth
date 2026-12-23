@@ -1,16 +1,18 @@
 import React, { useContext, useState } from 'react';
-import { Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
+import { Pressable, ScrollView, Text, View } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
 import { Card, IconButton, Title } from '../components';
 import AttributeRow from '../AttributeRow';
+import MonthCards from '../MonthCards';
 import PerfectDays from '../PerfectDays';
+import YearPixels from '../YearPixels';
 import { FoodWeek, WeightChart } from '../ProgressCharts';
 import { progression } from '../progression';
 import QuitSection from '../QuitSection';
 import { isStale } from '../BackupCard';
 import SettingsSheet from '../SettingsSheet';
 import { TabContext, useBarScroll } from '../nav';
-import { colors, MIN_TAP, numBold, TAB_BAR_SPACE } from '../theme';
+import { accentStyles, colors, MIN_TAP, numBold, TAB_BAR_SPACE } from '../theme';
 import { habitStreak, useStore } from '../store';
 import { isReviewed } from '../review';
 import { recentSessions } from '../training';
@@ -40,6 +42,7 @@ export default function StatsScreen() {
     openTab?.('train');
   };
   const [settings, setSettings] = useState(false);
+  const [year, setYear] = useState(false);
   const today = dayKey(useNow());
   const prog = progression(state, today);
   const alerts = trendAlerts(state, today);
@@ -109,7 +112,14 @@ export default function StatsScreen() {
 
       <Card>
         <PerfectDays />
+        <Pressable onPress={() => setYear(true)} accessibilityRole="button" style={({ pressed }) => [styles.yearBtn, pressed && { opacity: 0.6 }]}>
+          <Ionicons name="grid" size={16} color={colors.accentText} />
+          <Text style={styles.yearText}>Year in pixels</Text>
+          <Ionicons name="chevron-forward" size={18} color={colors.muted} />
+        </Pressable>
       </Card>
+
+      <MonthCards today={today} />
 
       {streaks.length ? (
         <Card>
@@ -127,18 +137,21 @@ export default function StatsScreen() {
 
       <QuitSection />
 
+      <YearPixels visible={year} onClose={() => setYear(false)} />
       <SettingsSheet visible={settings} onClose={() => setSettings(false)} />
     </ScrollView>
   );
 }
 
-const styles = StyleSheet.create({
+const styles = accentStyles(() => ({
   cardTitle: { color: colors.text, fontSize: 17, fontWeight: '700' },
   alerts: { backgroundColor: '#2A2010', borderRadius: 14, padding: 14, marginBottom: 14, borderWidth: 1, borderColor: colors.fire, gap: 6 },
   alertTitle: { color: colors.text, fontSize: 15, fontWeight: '800' },
   alertText: { color: colors.text, fontSize: 13, lineHeight: 19 },
   backup: { flexDirection: 'row', alignItems: 'center', gap: 10, minHeight: MIN_TAP, backgroundColor: '#2A2010', borderRadius: 14, paddingHorizontal: 14, paddingVertical: 10, marginBottom: 14, borderWidth: 1, borderColor: colors.fire },
   backupText: { color: colors.text, fontSize: 14, fontWeight: '600', flex: 1 },
+  yearBtn: { flexDirection: 'row', alignItems: 'center', gap: 8, minHeight: MIN_TAP, marginTop: 10, marginBottom: -8 },
+  yearText: { color: colors.accentText, fontSize: 15, fontWeight: '600', flex: 1 },
   statRow: { flexDirection: 'row', gap: 10, marginBottom: 14 },
   stat: {
     flex: 1,
@@ -161,4 +174,4 @@ const styles = StyleSheet.create({
   },
   streakName: { color: colors.text, fontSize: 15, flex: 1 },
   streakValue: { fontWeight: '700' },
-});
+}));

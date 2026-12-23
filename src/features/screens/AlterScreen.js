@@ -2,6 +2,7 @@ import React, { useState } from 'react';
 import { Modal, Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
 import AlterAvatar from '../AlterAvatar';
+import Scenery, { sceneFor } from '../Scenery';
 import ProgramCard from '../ProgramCard';
 import { STAGES, stageIndexFor } from '../alter';
 import { Card, ProgressBar, PromptModal } from '../components';
@@ -24,6 +25,8 @@ export default function AlterScreen() {
   const lv = prog;
   const mood = alterMood(state, today, prog.todayPerfect, prog.missedYesterday);
   const [pathOpen, setPathOpen] = useState(false);
+  const [hero, setHero] = useState({ w: 0, h: 0 });
+  const scene = sceneFor(prog.streak);
   const stageIndex = stageIndexFor(lv.level);
   const stage = STAGES[stageIndex];
   const lastStrike = prog.strikes === RULES.strikesToRelapse - 1;
@@ -33,7 +36,11 @@ export default function AlterScreen() {
   return (
     <View style={{ flex: 1 }}>
       <ScrollView {...barScroll} contentContainerStyle={{ padding: 20, paddingBottom: TAB_BAR_SPACE }}>
-        <View style={styles.hero}>
+        <View style={styles.hero} onLayout={(e) => setHero({ w: e.nativeEvent.layout.width, h: e.nativeEvent.layout.height })}>
+          {/* The sky follows your perfect days in a row. */}
+          <View style={StyleSheet.absoluteFill} pointerEvents="none" accessibilityElementsHidden importantForAccessibility="no-hide-descendants">
+            <Scenery streak={prog.streak} width={hero.w} height={hero.h} tag="alter" />
+          </View>
           <Pressable
             onPress={() => setRenaming(true)}
             style={styles.nameRow}
@@ -42,7 +49,7 @@ export default function AlterScreen() {
             accessibilityLabel={`${state.alterName}. Rename your alter`}
           >
             <Text style={styles.name}>{state.alterName}</Text>
-            <Ionicons name="pencil" size={16} color={colors.muted} />
+            <Ionicons name="pencil" size={16} color="#D5D8E6" />
           </Pressable>
           <Text style={[styles.stage, { color: stage.color }]}>
             {stage.name.toUpperCase()} · LEVEL {lv.level}
@@ -60,6 +67,11 @@ export default function AlterScreen() {
               <Text style={styles.infoText}>i</Text>
             </Pressable>
           </View>
+          <Text style={styles.sceneText}>
+            🔥 {prog.streak} perfect {prog.streak === 1 ? 'day' : 'days'}
+            {scene.next ? ` · ${scene.nextName} in ${scene.next}` : ''}
+          </Text>
+        </View>
           {/* Strikes show only once you have one. */}
           {prog.strikes > 0 ? (
             <View
@@ -73,7 +85,6 @@ export default function AlterScreen() {
               <Text style={[styles.strikeNote, lastStrike && { color: colors.danger }]}>{strikeNote}</Text>
             </View>
           ) : null}
-        </View>
 
         <ProgramCard />
 
@@ -135,32 +146,35 @@ export default function AlterScreen() {
 }
 
 const styles = StyleSheet.create({
-  hero: { alignItems: 'center', marginBottom: 18 },
+  hero: { alignItems: 'center', marginBottom: 14, paddingTop: 18, paddingBottom: 16, borderRadius: 24, overflow: 'hidden', backgroundColor: '#07070F' },
   avatarBox: { alignSelf: 'stretch', alignItems: 'center' },
   // Under the alter, with room around it: the strikes and what they mean.
-  strikes: { alignItems: 'center', marginTop: 14, paddingHorizontal: 24 },
+  strikes: { alignItems: 'center', marginTop: 2, marginBottom: 18, paddingHorizontal: 24 },
   strikeIcons: { fontSize: 18, letterSpacing: 1 },
   strikeNote: { color: colors.muted, fontSize: 13, lineHeight: 18, textAlign: 'center', marginTop: 6 },
   nameRow: { flexDirection: 'row', alignItems: 'center', gap: 8 },
   name: { color: colors.text, fontSize: 30, fontWeight: '800', letterSpacing: 0, ...pixelBold },
-  stage: { fontSize: 13, fontWeight: '800', letterSpacing: 1.5, marginTop: 4 },
+  // A dark pill, so the stage's colour reads on any sky.
+  stage: { fontSize: 13, fontWeight: '800', letterSpacing: 1.5, marginTop: 6, paddingHorizontal: 12, paddingVertical: 4, borderRadius: 12, overflow: 'hidden', backgroundColor: 'rgba(8, 8, 16, 0.72)' },
+  sceneText: { color: '#F2F2F7', fontSize: 14, fontWeight: '600', marginTop: 4 },
   rowBetween: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center' },
   cardTitle: { color: colors.text, fontSize: 17, fontWeight: '700' },
   muted: { color: colors.muted, fontSize: 14 },
   // The small ⓘ in the corner of the alter: opens the evolution path.
   info: {
     position: 'absolute',
-    right: 4,
+    right: 14,
     bottom: 8,
     width: 30,
     height: 30,
     borderRadius: 15,
     borderWidth: 1.5,
-    borderColor: colors.muted,
+    borderColor: '#D5D8E6',
+    backgroundColor: 'rgba(8, 8, 16, 0.6)',
     alignItems: 'center',
     justifyContent: 'center',
   },
-  infoText: { color: colors.muted, fontSize: 15, marginTop: -1, ...pixelBold },
+  infoText: { color: '#F2F2F7', fontSize: 15, marginTop: -1, ...pixelBold },
   backdrop: { flex: 1, backgroundColor: 'rgba(0,0,0,0.6)', justifyContent: 'center', padding: 16 },
   pathCard: { backgroundColor: colors.card, borderRadius: 22, padding: 16, borderWidth: 1, borderColor: colors.border, gap: 14 },
   pathTitle: { color: colors.text, fontSize: 18, ...pixelBold },

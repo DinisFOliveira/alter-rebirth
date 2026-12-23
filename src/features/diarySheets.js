@@ -10,7 +10,7 @@ import { foodEmoji } from './foodEmoji';
 import { QUICK_ADD, entryTotals, mealForTime } from './nutrition';
 import { fmt, parseNumber } from './planUi';
 import { useStore } from './store';
-import { colors, MIN_TAP, num, numBold } from './theme';
+import { accentStyles, colors, MIN_TAP, num, numBold } from './theme';
 
 /** Macro colours (the same as Macros): calories, protein, carbs, fat, and a bar that has gone past its goal. */
 export const MACRO = { k: '#5F9DF7', p: '#FF8468', c: '#62BD8B', f: '#FFD15C', over: '#C4834A' };
@@ -556,7 +556,7 @@ function EntryBody({ entry, day, today, oldest, logged, onClose }) {
   );
 }
 
-const styles = StyleSheet.create({
+const styles = accentStyles(() => ({
   backdrop: { flex: 1, backgroundColor: 'rgba(0,0,0,0.6)' },
   sheet: { backgroundColor: colors.card, borderTopLeftRadius: 28, borderTopRightRadius: 28, paddingHorizontal: 20, paddingTop: 8, borderWidth: StyleSheet.hairlineWidth, borderColor: colors.borderHi },
   grabber: { alignSelf: 'center', width: 40, height: 5, borderRadius: 3, backgroundColor: colors.borderHi, marginBottom: 12 },
@@ -625,4 +625,4 @@ const styles = StyleSheet.create({
   copyBody: { paddingHorizontal: 20, paddingTop: 4, paddingBottom: 40 },
   // Like Macros: the day sits in the middle of the row, not against the edge.
   copyPill: { marginRight: 96 },
-});
+}));

@@ -13,7 +13,7 @@ import { pdfToText } from './pdfText';
 import { programStatus } from './program';
 import { dayKey, useStore } from './store';
 import { SheetScroll, SheetTitle } from './sheets';
-import { colors, MIN_TAP, pixel, pixelBold } from './theme';
+import { accentStyles, colors, MIN_TAP, pixel, pixelBold } from './theme';
 import { eur } from './money';
 import { libraryProgram } from './programs';
 
@@ -474,7 +474,7 @@ function PlanPreview({ found, today, startToday, setStartToday, onApply, onLayou
   );
 }
 
-const styles = StyleSheet.create({
+const styles = accentStyles(() => ({
   screen: { flex: 1, backgroundColor: colors.bg },
   body: { padding: 20, paddingBottom: 48 },
   section: { color: colors.muted, fontSize: 13, fontWeight: '700', letterSpacing: 1.2, marginTop: 8, marginBottom: 8, ...pixel },
@@ -518,7 +518,7 @@ const styles = StyleSheet.create({
   divider: { height: StyleSheet.hairlineWidth, backgroundColor: colors.border, marginVertical: 12 },
   chips: { flexDirection: 'row', flexWrap: 'wrap', gap: 8, marginTop: 10 },
   chip: { minHeight: MIN_TAP, justifyContent: 'center', paddingHorizontal: 14, borderRadius: 22, borderWidth: 1, borderColor: colors.border, backgroundColor: colors.cardAlt },
-  chipOn: { borderColor: colors.accent, backgroundColor: '#16264A' },
+  chipOn: { borderColor: colors.accent, backgroundColor: colors.accentSoft },
   chipText: { color: colors.muted, fontSize: 14, fontWeight: '600' },
   phaseRow: { flexDirection: 'row', alignItems: 'flex-start', gap: 10, paddingVertical: 5 },
   dot: { width: 10, height: 10, borderRadius: 5, marginTop: 5 },
@@ -534,4 +534,4 @@ const styles = StyleSheet.create({
   warnings: { marginTop: 12, backgroundColor: '#2A2112', borderRadius: 12, padding: 12, borderWidth: 1, borderColor: '#6B4E1F' },
   warnTitle: { color: colors.fire, fontSize: 13, fontWeight: '800', marginBottom: 4 },
   warnText: { color: colors.text, fontSize: 13, lineHeight: 19 },
-});
+}));

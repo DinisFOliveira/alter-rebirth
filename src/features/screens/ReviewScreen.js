@@ -1,9 +1,9 @@
 import React, { useContext, useEffect, useState } from 'react';
-import { Pressable, StyleSheet, Text, TextInput, View } from 'react-native';
+import { Pressable, Text, TextInput, View } from 'react-native';
 import * as Haptics from 'expo-haptics';
 import { Button, Card, ProgressBar } from '../components';
 import { SheetScroll } from '../sheets';
-import { colors, MIN_TAP, pixel, textOn } from '../theme';
+import { accentStyles, colors, MIN_TAP, pixel, textOn } from '../theme';
 import { dayKey, isWeekly, useStore } from '../store';
 import { dayKind, eur, spendsBetween } from '../money';
 import { TabContext } from '../nav';
@@ -403,7 +403,7 @@ export default function ReviewScreen({ day, header, onSaved }) {
   );
 }
 
-const styles = StyleSheet.create({
+const styles = accentStyles(() => ({
   summaryLine: { color: colors.text, fontSize: 13, lineHeight: 19, marginTop: 8 },
   moreBtn: { minHeight: MIN_TAP, justifyContent: 'center', alignItems: 'center', marginBottom: 14, borderRadius: 14, borderWidth: 1, borderColor: colors.border, borderStyle: 'dashed', paddingHorizontal: 12 },
   moreText: { color: colors.muted, fontSize: 14, fontWeight: '600', textAlign: 'center' },
@@ -460,4 +460,4 @@ const styles = StyleSheet.create({
     minHeight: 90,
     textAlignVertical: 'top',
   },
-});
+}));

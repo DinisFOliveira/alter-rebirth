@@ -1,12 +1,12 @@
 import React, { useState } from 'react';
-import { Pressable, StyleSheet, Text, View } from 'react-native';
+import { Pressable, Text, View } from 'react-native';
 import { Card } from './components';
 import { STREAK_BLOCK, STREAK_XP, programStatus } from './program';
 import { CORE_XP, EXTRA_MAX, FOCUS_MAX, FOCUS_STEP, FULL_WORKOUT, RULES, progression, ruleSetOn } from './progression';
 import { BAD_DAY_EVERY } from './wellbeing';
 import { useNow } from './now';
 import { dayKey, useStore } from './store';
-import { colors, MIN_TAP, numBold, pixel } from './theme';
+import { accentStyles, colors, MIN_TAP, numBold, pixel } from './theme';
 
 /** What the rules in use say about XP and missed days. */
 function rulesText(rules, name) {
@@ -110,7 +110,7 @@ export default function LevelsCard() {
   );
 }
 
-const styles = StyleSheet.create({
+const styles = accentStyles(() => ({
   streakHead: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'baseline', gap: 8 },
   streakCount: { color: colors.fire, fontSize: 13, fontWeight: '800', marginBottom: 6 },
   blocks: { flexDirection: 'row', gap: 6 },
@@ -133,4 +133,4 @@ const styles = StyleSheet.create({
   rulesButtonText: { color: colors.accentText, fontSize: 14, fontWeight: '700' },
   rules: { marginTop: 8, gap: 6 },
   rule: { color: colors.muted, fontSize: 13, lineHeight: 19 },
-});
+}));

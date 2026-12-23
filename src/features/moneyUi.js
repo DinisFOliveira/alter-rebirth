@@ -3,7 +3,7 @@ import { Alert, Pressable, StyleSheet, Text } from 'react-native';
 import { addDays, dayKey, parseDay } from './dates';
 import { daySummary, eur } from './money';
 import { shortDate } from './plan';
-import { colors, MIN_TAP, num, numBold, pixel } from './theme';
+import { accentStyles, colors, MIN_TAP, num, numBold, pixel } from './theme';
 
 /** Asks before something is deleted (in the browser, webAlert.js draws the question). */
 export const askDelete = (title, text, okLabel, onOk) =>
@@ -52,7 +52,7 @@ export function TextLink({ label, onPress, a11y, color }) {
   );
 }
 
-export const moneyStyles = StyleSheet.create({
+export const moneyStyles = accentStyles(() => ({
   kicker: { color: colors.accentText, fontSize: 12, fontWeight: '800', letterSpacing: 1.2, ...pixel },
   big: { color: colors.text, fontSize: 32, fontWeight: '800', marginTop: 4, ...numBold },
   line: { color: colors.text, fontSize: 14, lineHeight: 20, marginTop: 6 },
@@ -64,10 +64,10 @@ export const moneyStyles = StyleSheet.create({
   input: { minWidth: 0, backgroundColor: colors.cardAlt, color: colors.text, borderRadius: 12, padding: 12, fontSize: 16, marginTop: 10, minHeight: MIN_TAP },
   chips: { flexDirection: 'row', flexWrap: 'wrap', gap: 8, marginTop: 10 },
   chip: { minHeight: MIN_TAP, justifyContent: 'center', paddingHorizontal: 12, borderRadius: 22, borderWidth: 1, borderColor: colors.border, backgroundColor: colors.cardAlt },
-  chipOn: { borderColor: colors.accent, backgroundColor: '#16264A' },
+  chipOn: { borderColor: colors.accent, backgroundColor: colors.accentSoft },
   chipText: { color: colors.text, fontSize: 14, fontWeight: '600' },
   listRow: { flexDirection: 'row', alignItems: 'center', gap: 10, minHeight: MIN_TAP + 4, borderBottomWidth: StyleSheet.hairlineWidth, borderBottomColor: colors.border },
   listText: { color: colors.text, fontSize: 15, flex: 1 },
   listValue: { color: colors.text, fontSize: 15, fontWeight: '700', ...num },
   formBtns: { flexDirection: 'row', gap: 10, marginTop: 12 },
-});
+}));

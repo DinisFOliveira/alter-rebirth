@@ -1,5 +1,5 @@
 import React, { useState } from 'react';
-import { Pressable, StyleSheet, Text, View } from 'react-native';
+import { Pressable, Text, View } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
 import { addDays, dayKey, daysBetween, parseDay, shiftDay } from './dates';
 import { followsPlan } from './nutrition';
@@ -7,7 +7,7 @@ import { useNow } from './now';
 import { cycleFor, isCustomPlan, shortDate } from './plan';
 import { coreIdsOn, hasCore, isFirstDay, isPerfectDay } from './program';
 import { useStore } from './store';
-import { colors, MIN_TAP, numBold, pixelBold } from './theme';
+import { accentStyles, colors, MIN_TAP, numBold, pixelBold } from './theme';
 import { rulesOn } from './progression';
 import { isRestDay } from './wellbeing';
 
@@ -98,7 +98,7 @@ export default function PerfectDays() {
 const CAL_BACK = 12;
 const WEEKDAYS = ['M', 'T', 'W', 'T', 'F', 'S', 'S'];
 
-function dayStatus(state, d, today) {
+export function dayStatus(state, d, today) {
   if (d > today) return 'future';
   const start = state.program?.startDay || today;
   if (d < start) return 'before';
@@ -329,7 +329,7 @@ function WeeksView({ state }) {
   );
 }
 
-const styles = StyleSheet.create({
+const styles = accentStyles(() => ({
   top: { flexDirection: 'row', alignItems: 'center', gap: 10, marginBottom: 4 },
   // The same ⓘ as next to the alter.
   info: { width: 30, height: 30, borderRadius: 15, borderWidth: 1.5, borderColor: colors.muted, alignItems: 'center', justifyContent: 'center' },
@@ -375,4 +375,4 @@ const styles = StyleSheet.create({
   cellToday: { borderWidth: 1.5, borderColor: colors.accentText },
   cellDate: { color: colors.muted, fontSize: 10, position: 'absolute', top: 3, left: 5 },
   cellMark: { color: colors.text, fontSize: 13, fontWeight: '800', marginTop: 6 },
-});
+}));

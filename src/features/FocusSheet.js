@@ -1,5 +1,5 @@
 import React, { useEffect, useState } from 'react';
-import { Pressable, StyleSheet, Text, View } from 'react-native';
+import { Pressable, Text, View } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
 import * as Haptics from 'expo-haptics';
 import { Button, PageSheet } from './components';
@@ -7,7 +7,7 @@ import { FOCUS_PRESETS, FOCUS_RANGE, breakMinutes, focusMinutes } from './life';
 import { focusXp } from './progression';
 import { dayKey, useStore } from './store';
 import { SheetTitle } from './sheets';
-import { colors, MIN_TAP, numBold } from './theme';
+import { accentStyles, colors, MIN_TAP, numBold } from './theme';
 
 const clock = (ms) => {
   const s = Math.max(0, Math.ceil(ms / 1000));
@@ -150,7 +150,7 @@ function FocusBody({ onClose }) {
   );
 }
 
-const styles = StyleSheet.create({
+const styles = accentStyles(() => ({
   screen: { flex: 1, backgroundColor: colors.bg },
   body: { padding: 24, alignItems: 'stretch', marginTop: 30 },
   mode: { textAlign: 'center', fontSize: 14, fontWeight: '800', letterSpacing: 2 },
@@ -177,4 +177,4 @@ const styles = StyleSheet.create({
   hint: { color: colors.muted, fontSize: 14, lineHeight: 20, textAlign: 'center', marginTop: 16 },
   btn: { marginTop: 24 },
   count: { color: colors.muted, fontSize: 13, textAlign: 'center', marginTop: 18 },
-});
+}));

@@ -1,12 +1,12 @@
 import React, { useEffect, useRef, useState } from 'react';
-import { Alert, Platform, Pressable, StyleSheet, Text, TextInput, View } from 'react-native';
+import { Alert, Platform, Pressable, Text, TextInput, View } from 'react-native';
 import * as Haptics from 'expo-haptics';
 import { Ionicons } from '@expo/vector-icons';
 import { KEYBOARD_DONE, KeyboardDoneBar, showActions } from './components';
 import { MUSCLES } from './exercises';
 import { shortDate } from './plan';
 import { STALL_TIPS, bestE1rm, exerciseInfo, isStalled, lastTime, setScore, suggestion, warmupSets, weeksOff } from './training';
-import { colors, MIN_TAP, num, numBold, textOn } from './theme';
+import { accentStyles, colors, MIN_TAP, num, numBold, textOn } from './theme';
 import { showToast } from './toast';
 
 /**
@@ -519,7 +519,7 @@ export function ExerciseCard({ ex, index, count, day, training, finished, logKg 
   );
 }
 
-const styles = StyleSheet.create({
+const styles = accentStyles(() => ({
   card: { backgroundColor: colors.card, borderRadius: 18, borderWidth: 1, borderColor: colors.border, borderTopColor: colors.borderHi, padding: 12, marginBottom: 12 },
   head: { flexDirection: 'row', alignItems: 'center', marginRight: -6 },
   name: { color: colors.accentText, fontSize: 17, fontWeight: '700' },
@@ -574,4 +574,4 @@ const styles = StyleSheet.create({
   restFill: { height: 3, backgroundColor: colors.accentText },
   restBtn: { minWidth: 40, height: MIN_TAP, alignItems: 'center', justifyContent: 'center' },
   restBtnText: { color: colors.accentText, fontSize: 14, fontWeight: '700', ...num },
-});
+}));

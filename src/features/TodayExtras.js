@@ -1,5 +1,5 @@
 import React, { useContext } from 'react';
-import { Pressable, StyleSheet, Text, View } from 'react-native';
+import { Pressable, Text, View } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
 import { Button, Card, LinkList } from './components';
 import { weekToReview } from './insights';
@@ -12,7 +12,7 @@ import { celebrate } from './Party';
 import { COMEBACK_XP, SOCIAL_XP, progression } from './progression';
 import { shortDate } from './plan';
 import { dayKey, useStore } from './store';
-import { colors, MIN_TAP, pixel } from './theme';
+import { accentStyles, colors, MIN_TAP, pixel } from './theme';
 import { showToast } from './toast';
 import { sessionsPerWeek } from './training';
 
@@ -247,7 +247,7 @@ export function DayLinks({ today, now, onFocus, onMinimum, onSupport }) {
   );
 }
 
-const styles = StyleSheet.create({
+const styles = accentStyles(() => ({
   alterNote: { marginTop: -10, marginBottom: 14, gap: 4 },
   quitText: { color: colors.muted, fontSize: 13 },
   missCard: { backgroundColor: '#1F1A2E', borderRadius: 14, padding: 14, marginBottom: 14, borderWidth: 1, borderColor: colors.accentText },
@@ -268,4 +268,4 @@ const styles = StyleSheet.create({
   socialText: { color: colors.text, fontSize: 16, fontWeight: '600', lineHeight: 22, marginTop: 6 },
   socialDone: { flexDirection: 'row', alignItems: 'center', gap: 10, backgroundColor: colors.card, borderRadius: 14, paddingLeft: 14, paddingRight: 10, marginBottom: 10, borderWidth: 1, borderColor: colors.border },
   socialDoneText: { color: colors.text, fontSize: 13, lineHeight: 19, flex: 1, paddingVertical: 10 },
-});
+}));

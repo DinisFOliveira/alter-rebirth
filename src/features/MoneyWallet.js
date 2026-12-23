@@ -12,6 +12,7 @@ import { shortDate } from './plan';
 import { useStore } from './store';
 import { T212_FRESH, refreshT212 } from './t212';
 import { colors, MIN_TAP, num, numBold } from './theme';
+import SavingsJar from './SavingsJar';
 import { showToast } from './toast';
 import { amountIn, counts, kindInfo, staleDays, stepFor, stepReached, walletTotal, worthChange } from './wallet';
 import WorthChart from './WorthChart';
@@ -213,17 +214,22 @@ function Goals({ today, nowMs }) {
                 }
               />
             </View>
-            <ProgressBar value={g.saved / g.target} color={s.done ? colors.accent2 : colors.accent} height={8} />
-            <Text style={ui.small}>
-              {eur(g.saved)} of {eur(g.target)}
-              {s.done
-                ? ' · done!'
-                : s.late
-                  ? ` · the date passed, ${eur(s.left)} to go`
-                  : s.perWeek != null
-                    ? ` · ${eur(Math.ceil(s.perWeek))} a week until ${shortDate(g.by)}`
-                    : ` · ${eur(s.left)} to go`}
-            </Text>
+            <View style={styles.goalRow}>
+              <SavingsJar saved={g.saved} target={g.target} />
+              <View style={{ flex: 1 }}>
+                <Text style={styles.goalPart}>{s.done ? '100%' : `${Math.min(99, Math.floor((g.saved / g.target) * 100))}%`}</Text>
+                <Text style={ui.small}>
+                  {eur(g.saved)} of {eur(g.target)}
+                  {s.done
+                    ? ' · done!'
+                    : s.late
+                      ? ` · the date passed, ${eur(s.left)} to go`
+                      : s.perWeek != null
+                        ? ` · ${eur(Math.ceil(s.perWeek))} a week until ${shortDate(g.by)}`
+                        : ` · ${eur(s.left)} to go`}
+                </Text>
+              </View>
+            </View>
             {!s.done ? (
               <View style={[ui.chips, { marginTop: 4 }]}>
                 {kept >= 1 ? <Chip label={`Move the ${eur(kept)} you kept`} color={colors.accent2} onPress={() => add(g, kept, true)} /> : null}
@@ -423,5 +429,7 @@ const styles = StyleSheet.create({
   sub: { color: colors.muted, fontSize: 12, marginTop: 2 },
   result: { fontSize: 12, fontWeight: '600', ...num },
   goal: { marginTop: 12, gap: 6 },
+  goalRow: { flexDirection: 'row', alignItems: 'center', gap: 16 },
+  goalPart: { color: colors.text, fontSize: 26, ...numBold },
   goalName: { color: colors.text, fontSize: 15, fontWeight: '600', flex: 1, minHeight: MIN_TAP / 2 },
 });

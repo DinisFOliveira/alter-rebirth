@@ -8,7 +8,7 @@ import { LEVELS, PLACES, PROGRAMS } from './programs';
 import { SheetScroll, SheetTitle, useSheetLock } from './sheets';
 import { useStore } from './store';
 import { activeProgram, exerciseInfo, fromLibrary, newId } from './training';
-import { colors, MIN_TAP, numBold, textOn } from './theme';
+import { accentStyles, colors, MIN_TAP, numBold, textOn } from './theme';
 
 /**
  * Train → Workout → Change: the programs you can follow. Yours (to follow, edit, copy or delete),
@@ -496,7 +496,7 @@ function Editor({ view, setView, training, onSave, onCancel }) {
   );
 }
 
-const styles = StyleSheet.create({
+const styles = accentStyles(() => ({
   header: { flexDirection: 'row', alignItems: 'center', paddingHorizontal: 12, paddingVertical: 6, borderBottomWidth: StyleSheet.hairlineWidth, borderBottomColor: colors.border, backgroundColor: colors.bg },
   side: { width: 76, minHeight: MIN_TAP, justifyContent: 'center' },
   headerTitle: { flex: 1, textAlign: 'center', color: colors.text, fontSize: 17, fontWeight: '700' },
@@ -543,4 +543,4 @@ const styles = StyleSheet.create({
   repInput: { color: colors.text, fontSize: 16, backgroundColor: colors.cardAlt, borderRadius: 10, width: 46, height: 36, textAlign: 'center', ...numBold },
   addEx: { flexDirection: 'row', alignItems: 'center', gap: 4, minHeight: MIN_TAP, marginTop: 6 },
   addExText: { color: colors.accentText, fontSize: 15, fontWeight: '700' },
-});
+}));

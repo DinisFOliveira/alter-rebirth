@@ -20,7 +20,7 @@ import PlanCard from './PlanCard';
 import { NumberField, fmt, fmtKg, parseNumber } from './planUi';
 import { useNow } from './now';
 import { dayKey, useStore } from './store';
-import { colors, MIN_TAP, num, numBold } from './theme';
+import { accentStyles, colors, MIN_TAP, num, numBold } from './theme';
 import WeekStrip from './WeekStrip';
 
 const MAX_BACK = 60;
@@ -758,7 +758,7 @@ export function CaloriesMini() {
   );
 }
 
-const styles = StyleSheet.create({
+const styles = accentStyles(() => ({
   cardTitle: { color: colors.text, fontSize: 17, fontWeight: '700' },
   muted: { color: colors.muted, fontSize: 13, lineHeight: 19, marginTop: 4 },
   link: { color: colors.accentText, fontSize: 15, fontWeight: '700' },
@@ -847,4 +847,4 @@ const styles = StyleSheet.create({
   miniIcon: { width: 34, height: 34, borderRadius: 10, alignItems: 'center', justifyContent: 'center' },
   miniTitle: { color: colors.text, fontSize: 16, fontWeight: '800' },
   miniSub: { color: colors.muted, fontSize: 13, marginTop: 3 },
-});
+}));

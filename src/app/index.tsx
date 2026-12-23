@@ -40,7 +40,7 @@ import TrainScreen from '../features/screens/TrainScreen';
 import { computeXp, levelInfo, useStore } from '../features/store';
 import TabBar from '../features/TabBar';
 import { countSets, forgottenWorkout, sessionName } from '../features/training';
-import { colors } from '../features/theme';
+import { colors, setAccent } from '../features/theme';
 import ToastHost, { showToast } from '../features/toast';
 
 // Icons whose filled form is the outline turned inside out, like Instagram's: the open tab is a
@@ -337,6 +337,10 @@ export default function Home() {
   }, [remindKey]);
   if (!state) return <View style={{ flex: 1, backgroundColor: colors.bg }} />;
   const evolved = stage > seen;
+  // The app wears the colour of the alter you have seen: it changes as the level-up closes, and every screen
+  // is mounted again to pick it up.
+  const worn = Math.min(stage, seen);
+  setAccent(worn);
   // First time this alter is reached: it starts as a black silhouette. Reached again after a relapse: no silhouette.
   const firstTime = stage > Math.max(state.bestStage ?? 0, seen);
   // Every opening of the app (once the alter slides away) brings a soft reminder of a review left
@@ -395,7 +399,7 @@ export default function Home() {
               <Animated.View style={[styles.card, { width: pageSize.w - GAP, paddingTop: insets.top, borderRadius: corner }]}>
                 {visited.includes(key) ? (
                   <PageContext.Provider value={key}>
-                    <Screen />
+                    <Screen key={worn} />
                   </PageContext.Provider>
                 ) : null}
               </Animated.View>
@@ -404,11 +408,11 @@ export default function Home() {
         })}
       </GestureScrollView>
       {/* Floats over the pages, like Instagram: the pages run on under it. */}
-      <TabBar tabs={TABS} active={tab} onChange={openTab} mini={bar.mini} />
-      <ToastHost />
+      <TabBar key={`bar${worn}`} tabs={TABS} active={tab} onChange={openTab} mini={bar.mini} />
+      <ToastHost key={`toast${worn}`} />
       {/* Always mounted; it only hides once you're in. */}
-      <AlterCover shown={cover && !night} onOpen={openApp} />
-      <NightMode />
+      <AlterCover key={`cover${worn}`} shown={cover && !night} onOpen={openApp} />
+      <NightMode key={`night${worn}`} />
       {reviewToast ? (
         <ReviewToast
           yesterday={reviewToast !== today}
@@ -419,8 +423,8 @@ export default function Home() {
           onClose={() => setReviewToast(null)}
         />
       ) : null}
-      <ReviewSheet visible={reviewOpen} day={reviewDay} onClose={() => setReviewOpen(false)} />
-      <SpendSheet open={spend} onClose={() => setSpend(null)} />
+      <ReviewSheet key={`review${worn}`} visible={reviewOpen} day={reviewDay} onClose={() => setReviewOpen(false)} />
+      <SpendSheet key={`spend${worn}`} open={spend} onClose={() => setSpend(null)} />
       <PartyHost />
       {/* After the cover and any sheet, so the level-up isn't hidden under them. */}
       <EvolutionModal
