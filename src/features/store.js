@@ -536,6 +536,10 @@ export function StoreProvider({ children }) {
     markQuitCheered(quitId, at) {
       update((s) => ({ quits: s.quits.map((q) => (q.id === quitId ? { ...q, cheered: at } : q)) }));
     },
+    /** You had stopped before you added it here (or slipped without saying): the timer counts from then. */
+    setQuitStart(quitId, daysAgo) {
+      update((s) => ({ quits: s.quits.map((q) => (q.id === quitId ? { ...q, startedAt: Date.now() - daysAgo * 24 * 60 * 60 * 1000 } : q)) }));
+    },
     /** What a quit habit cost you per day (in €), for the money saved. */
     setQuitCost(quitId, perDay) {
       update((s) => ({ quits: s.quits.map((q) => (q.id === quitId ? { ...q, perDay } : q)) }));
