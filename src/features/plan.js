@@ -355,11 +355,25 @@ export function macrosFor(kcal, proteinPerKg, weight) {
   return { protein, fat, carbs };
 }
 
+/** The lightest healthy weight for a height (a BMI of 18.5), in kg. Nothing in the app helps you lose weight below it. */
+export const lowestKg = (heightCm) => Math.ceil(18.5 * (heightCm / 100) ** 2 * 2) / 2;
+
+const mondayOf = (day) => shift(day, -((parseDay(day).getDay() + 6) % 7));
+
+/** In a cut with nothing left to lose: last week's average was that weight already. With the height the app comes with nobody can tell. */
+function cutIsOver(state, day, info) {
+  const { heightCm } = state.plan;
+  if (!(info.adjust < 0) || !(heightCm > 0) || heightCm === DEFAULT_PLAN.heightCm) return false;
+  const kg = weekWeight(state.body, mondayOf(day));
+  return kg != null && kg <= lowestKg(heightCm);
+}
+
 /**
  * Today's targets. Calories start at maintenance + the phase adjustment and only change on
  * Mondays, by at most 150 kcal, when the 2-week weight trend is outside the phase's range and you
  * were eating about what the plan asks. `held` is the last Monday, when it stayed: because you weren't
  * (`eaten`), or because it was already as low (`limit` -1) or as high (1) as the plan goes.
+ * A cut that is over (`lightest`) holds your weight instead.
  */
 export function dayTargets(state, day = dayKey()) {
   const phase = phaseFor(state.plan, day);
@@ -381,11 +395,18 @@ export function dayTargets(state, day = dayKey()) {
     held = check.eaten || check.limit ? { day: m, eaten: check.eaten, limit: check.limit } : null;
   }
 
+  const lightest = cutIsOver(state, day, info);
+  if (lightest) {
+    kcal = Math.max(kcal, Math.round(maintenanceOn(state, mondayOf(day)).value / 10) * 10);
+    held = null;
+  }
+
   const weight = weightNear(state, phase.since, day);
   return {
     phase,
     info,
     kcal,
+    lightest,
     ...macrosFor(kcal, info.proteinPerKg, weight),
     weight,
     maintenance: maintenanceOn(state, day),
@@ -422,7 +443,8 @@ function mondayCheck(state, monday, kcal, info) {
 
 /** The 2-week trend right now, compared with the phase's range (or with your own: [low, high] kg a week). */
 export function trendStatus(state, day = dayKey(), own = null) {
-  const info = own ? { range: own } : phaseInfoFor(phaseFor(state.plan, day));
+  const phase = own ? { range: own } : phaseInfoFor(phaseFor(state.plan, day));
+  const info = !own && cutIsOver(state, day, phase) ? PHASE_INFO.maintain : phase;
   const rate = weightRate(state.body, shift(day, -13), shift(day, 1));
   if (rate == null) return { rate: null, status: 'unknown', range: info.range };
   const [lo, hi] = info.range;
