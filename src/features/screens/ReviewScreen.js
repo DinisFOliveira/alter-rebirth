@@ -15,7 +15,7 @@ import { useNow } from '../now';
 import { sleepBucket, sleepMinutes } from '../sleep';
 import { fmtDuration } from '../clock';
 import { weekWins } from '../insights';
-import { foodTargets } from '../nutrition';
+import { followsPlan, foodTargets } from '../nutrition';
 import { fmt } from '../planUi';
 import { countSets, prsOn, sessionName } from '../training';
 import SupportSheet from '../SupportSheet';
@@ -244,8 +244,8 @@ export default function ReviewScreen({ day, header, onSaved }) {
           <Fact value={`+${xpToday}`} label={isPast ? 'XP that day' : 'XP today'} color="#FFC845" />
           <Fact
             value={run.todayDone ? '✅' : `${run.todayCoreDone}/${run.coreCount}`}
-            label={`${run.phase.name} · day ${run.phaseDay}`}
-            color={run.phase.color}
+            label={followsPlan(state) ? `${run.phase.name} · day ${run.phaseDay}` : 'core habits'}
+            color={followsPlan(state) ? run.phase.color : colors.accentText}
           />
         </View>
         {summary.map((l) => (

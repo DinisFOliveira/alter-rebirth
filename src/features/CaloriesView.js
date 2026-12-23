@@ -264,6 +264,7 @@ export default function CaloriesView() {
       {!goal ? (
         <Card style={{ borderColor: colors.accentText }}>
           <Text style={styles.cardTitle}>🎯 Set your calorie goal</Text>
+          <Text style={styles.muted}>Until then the numbers below are a guess for anyone, not yours.</Text>
           <Button label="Set my goal" onPress={() => setSetup(true)} style={{ marginTop: 12 }} />
         </Card>
       ) : null}
@@ -314,7 +315,7 @@ export default function CaloriesView() {
       </View>
       <ProgressBar value={r.food.kcal / Math.max(1, t.kcal + r.exercise.kcal)} color={over ? colors.danger : MACRO.k} height={6} />
       <Text style={styles.goalLabel}>
-        {t.label}
+        {goal ? t.label : 'Not your numbers yet'}
         {r.exercise.kcal ? ` · includes ${fmt(r.exercise.kcal)} kcal from exercise` : ''}
       </Text>
       <View style={styles.macros}>
@@ -549,14 +550,12 @@ export default function CaloriesView() {
         </Card>
       ) : null}
 
-      {goal?.mode === 'plan' || !goal ? (
+      {goal?.mode === 'plan' ? (
         <>
           <PlanCard />
-          {goal ? (
-            <Pressable onPress={() => setSetup(true)} accessibilityRole="button" style={styles.changeGoal}>
-              <Text style={styles.link}>Change goal (lose, maintain or gain instead)</Text>
-            </Pressable>
-          ) : null}
+          <Pressable onPress={() => setSetup(true)} accessibilityRole="button" style={styles.changeGoal}>
+            <Text style={styles.link}>Change goal (lose, maintain or gain instead)</Text>
+          </Pressable>
         </>
       ) : null}
 

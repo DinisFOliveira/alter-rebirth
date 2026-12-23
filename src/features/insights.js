@@ -7,7 +7,7 @@ import { fmtDuration } from './clock';
 import { shiftDay } from './dates';
 import { dayKind, spendsBetween } from './money';
 import { phaseFor, weekAverage } from './plan';
-import { foodTargets } from './nutrition';
+import { followsPlan, foodTargets } from './nutrition';
 import { isPerfectDay } from './program';
 import { WINS, isReviewed } from './review';
 import { SLEEP_GOAL_MIN, lateNight, sleepMinutes } from './sleep';
@@ -146,7 +146,7 @@ export function trendAlerts(state, today) {
 
   const recent = weeks.slice(1);
   const under = recent.map((w) => {
-    if (state.nutrition?.goal?.mode === 'custom' || phaseFor(state.plan, w[0]).key !== 'build') return false;
+    if (!followsPlan(state) || phaseFor(state.plan, w[0]).key !== 'build') return false;
     const f = w.filter((d) => state.body.food[d]?.kcal > 0);
     if (f.length < 4) return false;
     const eaten = f.reduce((n, d) => n + state.body.food[d].kcal, 0) / f.length;
