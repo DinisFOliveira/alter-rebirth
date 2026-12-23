@@ -141,6 +141,8 @@ export default function CaloriesView() {
   // Your own goal, with the weight you have by now.
   const goalNow = goal?.mode === 'custom' ? goalOn(state, day) : null;
   const g = goalNow ? goalNumbers(goalNow) : null;
+  const leastKcal = g?.min ?? 1200;
+  const tooLittle = r.food.kcal < leastKcal;
   const log = dayLog(state, day);
   // Copy opens on the day before, like Macros (empty or not); any other day is a tap away.
   const copyLabel = `Copy from ${back === 0 ? 'yesterday' : 'the day before'}`;
@@ -544,7 +546,8 @@ export default function CaloriesView() {
         <View style={styles.projection} accessible>
           <Text style={styles.projText}>
             {'✓ Log finished. '}
-            {proj != null ? (
+            {/* No weight to look forward to on a day with far too little food: the warning below says why. */}
+            {tooLittle ? null : proj != null ? (
               <>
                 If every day were like this one, you would weigh about <Text style={styles.projKg}>{fmtKg(proj)} kg</Text> in 5 weeks.
               </>
@@ -552,9 +555,9 @@ export default function CaloriesView() {
               'Log your weight to see where days like this one lead.'
             )}
           </Text>
-          {r.food.kcal < (g?.min ?? 1200) ? (
+          {tooLittle ? (
             <Text style={styles.lowNote}>
-              ⚠️ That is under {fmt(g?.min ?? 1200)} kcal: too little to keep up for long. Eat closer to your goal so the progress lasts.
+              ⚠️ That is under {fmt(leastKcal)} kcal: too little to keep up for long. Eat closer to your goal so the progress lasts.
             </Text>
           ) : null}
           <Pressable onPress={() => finishDiary(day, false)} accessibilityRole="button" style={styles.change}>
