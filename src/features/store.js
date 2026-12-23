@@ -87,7 +87,7 @@ function makeDefaultState() {
     habits,
     archivedHabits: [], // deleted habits, kept so their past XP, stats and history stay right
     completions: {}, // { 'YYYY-MM-DD': [habitId, ...] }
-    quits: [], // [{ id, name, startedAt, bestMs, resets }]
+    quits: [], // [{ id, name, startedAt, bestMs, resets, cheered }]
     journal: {}, // daily reviews: { 'YYYY-MM-DD': entry } (see review.js)
     alterName: 'Your Alter',
     seenStage: 0, // highest evolution stage the user has already been shown
@@ -496,6 +496,10 @@ export function StoreProvider({ children }) {
         const slept = entry.reviewed && SLEEP_OPTIONS_7.includes(entry.sleep);
         return { journal: next.journal, completions: slept ? autoComplete(next, SLEEP_HABIT, day) : s.completions };
       });
+    },
+    /** The party for a milestone (by when it was reached) only comes once. */
+    markQuitCheered(quitId, at) {
+      update((s) => ({ quits: s.quits.map((q) => (q.id === quitId ? { ...q, cheered: at } : q)) }));
     },
     /** What a quit habit cost you per day (in €), for the money saved. */
     setQuitCost(quitId, perDay) {

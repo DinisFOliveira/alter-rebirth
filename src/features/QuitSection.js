@@ -4,20 +4,10 @@ import * as Haptics from 'expo-haptics';
 import { Button, Card, IconButton, ProgressBar, PromptModal, showActions } from './components';
 import { colors, pixelBold, numBold } from './theme';
 import { useStore } from './store';
-import { moneySaved } from './life';
+import { QUIT_MILESTONES as MILESTONES, moneySaved } from './life';
 import { parseNumber } from './planUi';
 
 const DAY = 24 * 60 * 60 * 1000;
-const MILESTONES = [
-  { days: 1, label: '1 day' },
-  { days: 3, label: '3 days' },
-  { days: 7, label: '1 week' },
-  { days: 14, label: '2 weeks' },
-  { days: 30, label: '1 month' },
-  { days: 90, label: '3 months' },
-  { days: 180, label: '6 months' },
-  { days: 365, label: '1 year' },
-];
 
 function splitDuration(ms) {
   const s = Math.max(0, Math.floor(ms / 1000));

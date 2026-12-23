@@ -8,6 +8,7 @@ import { REVIEW_XP, isReviewed } from './review';
 import { focusMinutes, haircutStatus, shortClean, socialThisWeek } from './life';
 import { daySummary, eur } from './money';
 import { fmt } from './planUi';
+import { celebrate } from './Party';
 import { COMEBACK_XP, SOCIAL_XP } from './progression';
 import { dayKey, useStore } from './store';
 import { colors, MIN_TAP, pixel } from './theme';
@@ -111,6 +112,10 @@ export function VacationBanner({ prog }) {
 export function SocialCard({ today }) {
   const { state, logSocial, undoSocial } = useStore();
   const s = socialThisWeek(state, today);
+  const log = (ok) => {
+    logSocial(today, s.challenge.key, ok);
+    celebrate({ key: `social-${today}`, emoji: '🗣️', title: ok ? 'Challenge done' : 'You went for it', sub: ok ? `+${SOCIAL_XP} XP` : `That's the whole point. +${SOCIAL_XP} XP` });
+  };
   if (s.done) {
     return (
       <View style={styles.socialDone}>
@@ -130,8 +135,8 @@ export function SocialCard({ today }) {
       </Text>
       <Text style={styles.socialText}>🗣️ {s.challenge.text}</Text>
       <View style={{ flexDirection: 'row', gap: 10, marginTop: 12 }}>
-        <Button label="✓ Did it" onPress={() => logSocial(today, s.challenge.key, true)} style={{ flex: 1 }} />
-        <Button label="Tried, went badly" outline color={colors.accentText} onPress={() => logSocial(today, s.challenge.key, false)} style={{ flex: 1 }} />
+        <Button label="✓ Did it" onPress={() => log(true)} style={{ flex: 1 }} />
+        <Button label="Tried, went badly" outline color={colors.accentText} onPress={() => log(false)} style={{ flex: 1 }} />
       </View>
     </Card>
   );

@@ -16,7 +16,9 @@ import { catInfo, eur, guessCat } from '../features/money';
 import { leftToday } from '../features/moneyUi';
 import NightMode from '../features/NightMode';
 import { BarScrollContext, PageContext, scrollPageToTop, TabContext } from '../features/nav';
-import PartyHost from '../features/Party';
+import { quitToCheer } from '../features/life';
+import PartyHost, { celebrate } from '../features/Party';
+import { FOCUS_XP } from '../features/progression';
 import { syncReminders } from '../features/reminders';
 import { reminderKey } from '../features/remindersConfig';
 import { isReviewed } from '../features/review';
@@ -57,7 +59,7 @@ const CARD_RADIUS = 44;
 const COVER_AFTER_AWAY = 10 * 60 * 1000;
 
 export default function Home() {
-  const { state, markStageSeen, finishTimer, finishHabitTimer, setPref, addSpend } = useStore();
+  const { state, markStageSeen, finishTimer, finishHabitTimer, setPref, addSpend, markQuitCheered } = useStore();
   // The app opens on your alter: the big cover first, then the Alter tab underneath.
   // Opened from a food shortcut or the habits on the Home Screen, it goes straight to them.
   const [tab, setTab] = useState<TabKey>(() => (waitingTab() as TabKey | null) ?? 'alter');
@@ -250,7 +252,12 @@ export default function Home() {
   // A focus timer that ended while the app was closed or on another screen is counted here.
   const timerOver = !!state?.timer && now.getTime() >= state.timer.endsAt;
   useEffect(() => {
-    if (timerOver) finishTimer();
+    if (!timerOver) return;
+    finishTimer();
+    // With the Focus sheet open, the sheet itself says so.
+    if (state?.timer?.mode !== 'focus' || sheetOpen) return;
+    const { startedAt, endsAt } = state.timer;
+    celebrate({ key: `focus-${endsAt}`, emoji: '⏱️', title: `${Math.round((endsAt - startedAt) / 60000)} min of focus`, sub: `+${FOCUS_XP} XP` });
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [timerOver]);
   // The same for a habit's countdown (Today counts it to the second while it is on screen).
@@ -262,6 +269,14 @@ export default function Home() {
   }, [habitTimerOver]);
   // At night the sleep screen opens the app instead of the cover; the cover would only sit under it.
   const night = NIGHT_SCREEN && !!state && !state.reminders?.nightOff && inNight(state, nowHHMM(now));
+  // A quit that reached a milestone gets its party once the app is in view.
+  const cheer = state && !night && !cover && !sheetOpen ? quitToCheer(state.quits, now.getTime()) : null;
+  useEffect(() => {
+    if (!cheer) return;
+    celebrate({ key: `quit-${cheer.id}-${cheer.at}`, emoji: '🛡️', title: `${cheer.label} clean`, sub: `${cheer.name}: you're winning this one.` });
+    markQuitCheered(cheer.id, cheer.at);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [cheer?.at]);
   // Set while rendering, not in an effect, so the cover never shows for a frame first.
   if (night && cover) setCover(false);
   const remindKey = state ? reminderKey(state, today) : null;
