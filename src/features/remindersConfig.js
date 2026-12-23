@@ -3,12 +3,13 @@
  * Reminders are scheduled one by one for the next days, so today's can be skipped once it's done.
  * state.reminders = { on, times: { key: 'HH:MM' }, off: { key: true } }
  */
+import { fromMin, shiftTime, toMin } from './clock';
 import { addDays, dayKey, parseDay } from './dates';
 import { bulkShortfall } from './food';
 import { runningTimer } from './habitTimers';
 import { nextInbody } from './plan';
 import { coreHabitIds, isPerfectDay } from './program';
-import { isReviewed } from './review';
+import { REVIEW_XP, isReviewed } from './review';
 import { hasWork, sessionsPerWeek, weekStart, weekVolume } from './training';
 import { haircutStatus } from './life';
 import { isRestDay, isVacation, minimumDone, minimumIds } from './wellbeing';
@@ -18,15 +19,34 @@ export const REMINDERS = [
   { key: 'train', label: 'Train (your usual days)', time: '17:30', title: '🏋️ Gym time', body: "Open Train: last time's numbers are waiting to be beaten." },
   { key: 'eat', label: 'Eat more (bulk, only if far behind)', time: '20:00', title: '🍽️ Calories to go', body: 'You are well short of today in the bulk.' },
   { key: 'food', label: 'Log food', time: '21:00', title: '📝 Log your food', body: 'Calories and protein for today. 30 seconds, and the plan stays accurate.' },
-  { key: 'review', label: 'Review the day', time: '22:00', title: '🌙 Review your day', body: 'Mood, sleep, wins: 30 seconds.' },
-  { key: 'core', label: 'Core check (only if missing)', time: '23:00', title: '⏳ One hour left', body: 'Check your core habits before midnight.' },
-  { key: 'bed', label: 'Wind down', time: '23:15', title: '😴 Phone down soon', body: 'Sleep is when the bulk turns into muscle. Aim for 7–9 hours.' },
+  { key: 'review', label: 'Review the day', time: '22:00', title: '🌙 Review your day', body: `Mood and energy: 30 seconds, +${REVIEW_XP} XP.` },
+  { key: 'core', label: 'Core check (only if missing)', time: '23:00', title: '⏳ Before today ends', body: 'Check your core habits before midnight.' },
+  { key: 'bed', label: 'Wind down', time: '23:15', title: '😴 Phone down soon', body: 'Muscle is built asleep. Aim for 7–9 hours.' },
 ];
 
 /** How many days ahead reminders are scheduled (iOS keeps at most 64). */
 export const DAYS_AHEAD = 8;
 
-export const timeOf = (settings, key) => settings.times?.[key] || REMINDERS.find((r) => r.key === key).time;
+/** Minutes before bed by which these have to come: a warning after you're asleep saves nothing. */
+const BEFORE_BED = { food: 90, core: 75, review: 60 };
+
+/** When a reminder goes out: the time you picked or, until you pick one, a usual time that fits your sleep. */
+export function timeOf(settings, key) {
+  const usual = settings.times?.[key] || REMINDERS.find((r) => r.key === key).time;
+  const sleep = settings.schedule;
+  if (settings.times?.[key] || !sleep) return usual;
+  if (key === 'weigh') return shiftTime(sleep.wake, 15);
+  if (!BEFORE_BED[key]) return usual;
+  const bed = toMin(sleep.bed) + (toMin(sleep.bed) < 12 * 60 ? 24 * 60 : 0); // 00:30 is after 23:00
+  return fromMin(Math.min(toMin(usual), bed - BEFORE_BED[key]));
+}
+
+/** The core check says how much of the day is left, whatever its time. */
+export function reminderTitle(r, settings) {
+  if (r.key !== 'core') return r.title;
+  const hours = Math.round((24 * 60 - toMin(timeOf(settings, 'core'))) / 60);
+  return hours > 12 ? r.title : `⏳ ${hours > 1 ? `${hours} hours` : hours ? 'One hour' : 'Minutes'} left today`;
+}
 
 const trainedOn = (state, day) => hasWork(state.training?.sessions?.[day]);
 
