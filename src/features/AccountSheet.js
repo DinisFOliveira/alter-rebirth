@@ -227,6 +227,7 @@ function T212Account({ account: a, live, onRefresh, onClose }) {
           {share != null ? ` (${share > 0 ? '+' : ''}${share.toFixed(1)}%)` : ''} on what you hold
         </Text>
       ) : null}
+      {a.demo ? <Text style={[ui.small, { textAlign: 'center' }]}>Practice money: it isn&apos;t in your wallet&apos;s total.</Text> : null}
       {live?.error ? (
         <Text style={styles.error} accessibilityLiveRegion="polite">
           {live.error}

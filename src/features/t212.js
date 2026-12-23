@@ -104,8 +104,12 @@ export function readAccount(summary, positions) {
 async function load(key) {
   const summary = await ask(key, 'account/summary');
   // The total is what matters: without the list of positions the account still works.
-  const positions = await ask(key, 'positions').catch(() => null);
-  return readAccount(summary, positions);
+  // A key that may not see them has none to show; any other failure passes.
+  const positions = await ask(key, 'positions').catch((e) => (e.code === 'scope' ? [] : null));
+  const account = { ...readAccount(summary, positions), demo: !!key.demo };
+  // No answer isn't an empty list: left out, the last one stays.
+  if (!Array.isArray(positions)) delete account.positions;
+  return account;
 }
 
 /** Tries a key and keeps it if it works. Returns the account. Throws a T212Error. */
@@ -115,7 +119,11 @@ export async function connectT212({ id, secret, demo }) {
   if (!cleanId || /[^\x21-\x7e]/.test(cleanId + cleanSecret)) throw new T212Error('key', 'That doesn’t look like a key. Copy it again from Trading 212.');
   const key = { id: cleanId, secret: cleanSecret, demo: !!demo };
   const account = await load(key);
-  await saveKey(key);
+  try {
+    await saveKey(key);
+  } catch {
+    throw new T212Error('net', 'The key works, but the iPhone couldn’t keep it. Try again.');
+  }
   return account;
 }
 
