@@ -13,6 +13,7 @@ import AsyncStorage from '@react-native-async-storage/async-storage';
 import { requireOptionalNativeModule } from 'expo';
 import { dayKey } from './dates';
 import { countedDone, dayRange, foodToSave, moodToSave, lastDays, scansToAdd, sleepByDay, weightsByDay, workoutToSave } from './healthData';
+import { read as readKey } from './saved';
 import { showToast } from './toast';
 
 const KEY = 'alter-rebirth-health';
@@ -42,7 +43,8 @@ function set(patch) {
 }
 
 function load() {
-  loaded ??= AsyncStorage.getItem(KEY)
+  // Not "disconnected" just because the iPhone is still locked: it waits (see saved.js).
+  loaded ??= readKey(KEY)
     .then((raw) => {
       if (!raw) return;
       const saved = JSON.parse(raw);
