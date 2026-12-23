@@ -35,6 +35,10 @@ export default function StatsScreen() {
   const barScroll = useBarScroll();
   const { state, setPref } = useStore();
   const openTab = useContext(TabContext);
+  const openTrain = (view) => {
+    setPref('trainView', view);
+    openTab?.('train');
+  };
   const [settings, setSettings] = useState(false);
   const today = dayKey(useNow());
   const prog = progression(state, today);
@@ -71,10 +75,7 @@ export default function StatsScreen() {
           value={workouts}
           label="workouts"
           color={colors.accent2}
-          onPress={() => {
-            setPref('trainView', 'workout');
-            openTab?.('train');
-          }}
+          onPress={() => openTrain('workout')}
         />
         <Stat value={journalCount} label="day reviews" color={colors.accentText} onPress={() => openTab?.('review')} />
       </View>
@@ -98,10 +99,12 @@ export default function StatsScreen() {
       </Card>
 
       <Card>
-        <Text style={styles.cardTitle}>Food, last 7 days</Text>
-        <View style={{ marginTop: 10 }}>
-          <FoodWeek state={state} />
-        </View>
+        <Pressable onPress={() => openTrain('calories')} accessibilityRole="button" accessibilityHint="Opens your food diary" style={({ pressed }) => pressed && { opacity: 0.7 }}>
+          <Text style={styles.cardTitle}>Food, last 7 days</Text>
+          <View style={{ marginTop: 10 }}>
+            <FoodWeek state={state} />
+          </View>
+        </Pressable>
       </Card>
 
       <Card>
