@@ -422,8 +422,9 @@ export function trendStatus(state, day = dayKey(), own = null) {
 export function paceWord({ rate, status, range: [lo, hi] }) {
   if (rate == null) return '';
   if (status === 'ok') return '✓';
-  if (lo < 0 && hi > 0) return rate > 0 ? 'gaining' : 'losing';
-  const way = hi > 0 ? 1 : -1;
+  // Around zero is holding, even when the edges aren't quite the same.
+  if (Math.abs(lo + hi) < 0.06) return rate > 0 ? 'gaining' : 'losing';
+  const way = Math.sign(lo + hi);
   if (rate * way < 0) return 'wrong way';
   return (status === 'high') === (way > 0) ? 'too fast' : 'too slow';
 }
