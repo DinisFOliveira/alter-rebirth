@@ -7,7 +7,7 @@ import { dayKey } from './dates';
 import { CATEGORIES } from './money';
 import { fmt } from './planUi';
 import { progression } from './progression';
-import { habitParts } from './store';
+import { habitParts, isWeekly, weeklyDoneDay } from './store';
 import { habitGroups, moneyProps, todayProps } from './widgetData';
 
 /** The day, already worded: the watch only draws it. No null or undefined in here. */
@@ -62,7 +62,7 @@ export const actionId = (json) => String(parse(json).id ?? '');
 function after(state, a, today) {
   // Days to come and odd values are ignored.
   if (!/^\d{4}-\d{2}-\d{2}$/.test(a.day) || a.day > today) return state;
-  const { day } = a;
+  let { day } = a;
   if (a.type === 'spend') {
     const amount = Math.round(a.amount * 100) / 100;
     if (!(amount > 0 && amount <= 10000) || !a.id || state.money.log.some((e) => e.id === a.id)) return state;
@@ -74,6 +74,8 @@ function after(state, a, today) {
   const [id, part] = splitKey(a.key);
   const habit = state.habits.find((h) => h.id === id);
   if (!habit) return state;
+  // Done on another day this week: that is the tick to take back, and there's no need for a second one.
+  if (isWeekly(habit)) day = weeklyDoneDay(state, id, day) || day;
   const list = state.completions[day] || [];
   const all = habitParts(habit)?.map((p) => p.key);
   let ticked = list.includes(id) ? all : state.parts?.[day]?.[id] || [];

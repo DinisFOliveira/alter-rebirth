@@ -3,6 +3,7 @@ import SwiftUI
 @main
 struct AlterWatchApp: App {
   @StateObject private var phone = PhoneLink()
+  @Environment(\.scenePhase) private var phase
 
   var body: some Scene {
     WindowGroup {
@@ -22,6 +23,9 @@ struct AlterWatchApp: App {
       .overlay { if phone.party { PartyView() } }
       .environmentObject(phone)
       .preferredColorScheme(.dark)
+      .onChange(of: phase) { _, now in
+        if now == .active { phone.refresh() }
+      }
     }
   }
 }

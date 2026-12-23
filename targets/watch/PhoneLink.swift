@@ -17,6 +17,8 @@ final class PhoneLink: NSObject, ObservableObject, WCSessionDelegate {
     let done: Bool
   }
 
+  /// Done before the link was ready, which takes a moment when the app opens.
+  private var early: [[String: Any]] = []
   private let store = UserDefaults.standard
   private let snapshotKey = "snapshot"
   private let pendingKey = "pending"
@@ -31,20 +33,32 @@ final class PhoneLink: NSObject, ObservableObject, WCSessionDelegate {
     WCSession.default.activate()
   }
 
-  static var today: String {
+  private static var dayFormat: DateFormatter {
     let format = DateFormatter()
     format.locale = Locale(identifier: "en_US_POSIX")
     format.calendar = Calendar(identifier: .gregorian)
     format.dateFormat = "yyyy-MM-dd"
-    return format.string(from: Date())
+    return format
   }
+
+  static var today: String { dayFormat.string(from: Date()) }
 
   /// The snapshot is from another day: its ticks and its money don't count any more.
   var isOld: Bool { snapshot?.day != Self.today }
 
+  /// It is from another week (they start on Monday): what was done once a week isn't done any more either.
+  private var isOldWeek: Bool {
+    guard let day = snapshot?.day, let date = Self.dayFormat.date(from: day) else { return true }
+    return !Calendar(identifier: .iso8601).isDate(date, equalTo: Date(), toGranularity: .weekOfYear)
+  }
+
+  /// The app came back to the screen: what it shows may be from yesterday.
+  func refresh() { objectWillChange.send() }
+
   func isDone(_ habit: Snapshot.Habit) -> Bool {
     if let tick = pending[habit.key], tick.day == Self.today { return tick.done }
-    return isOld && !habit.weekly ? false : habit.done
+    let old = habit.weekly ? isOldWeek : isOld
+    return !old && habit.done
   }
 
   /// Core habits done today, and how many there are. A habit in two parts counts once per part.
@@ -85,7 +99,11 @@ final class PhoneLink: NSObject, ObservableObject, WCSessionDelegate {
   /// At once when the iPhone is near (it wakes the app up), or as soon as it is.
   private func send(_ action: [String: Any]) {
     let session = WCSession.default
-    guard session.activationState == .activated, session.isReachable else {
+    guard session.activationState == .activated else {
+      early.append(action)
+      return
+    }
+    guard session.isReachable else {
       session.transferUserInfo(action)
       return
     }
@@ -106,7 +124,13 @@ final class PhoneLink: NSObject, ObservableObject, WCSessionDelegate {
   }
 
   func session(_ session: WCSession, activationDidCompleteWith state: WCSessionActivationState, error: Error?) {
-    if state == .activated { receive(session.receivedApplicationContext) }
+    guard state == .activated else { return }
+    receive(session.receivedApplicationContext)
+    DispatchQueue.main.async {
+      let waiting = self.early
+      self.early = []
+      waiting.forEach(self.send)
+    }
   }
 
   func session(_ session: WCSession, didReceiveApplicationContext context: [String: Any]) {
