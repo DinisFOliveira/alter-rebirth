@@ -1,5 +1,5 @@
 import React, { useContext, useState } from 'react';
-import { Pressable, StyleSheet, Text, TextInput, View } from 'react-native';
+import { Pressable, StyleSheet, Text, TextInput, useWindowDimensions, View } from 'react-native';
 import * as Clipboard from 'expo-clipboard';
 import * as Haptics from 'expo-haptics';
 import { Ionicons } from '@expo/vector-icons';
@@ -329,7 +329,8 @@ function LastMonth({ review: r }) {
           Biggest: {top.emoji} {top.label} ({eur(r.top.total)})
         </Text>
       ) : null}
-      {r.rate != null ? <Text style={ui.line}>Saved {pct(Math.max(0, r.rate))} of what came in</Text> : null}
+      {r.rate != null ? <Text style={ui.line}>Saved {r.forgotten ? 'up to ' : ''}{pct(Math.max(0, r.rate))} of what came in</Text> : null}
+      {r.forgotten ? <Text style={ui.small}>{r.forgotten} days had nothing logged. If you forgot some, it was more.</Text> : null}
     </Card>
   );
 }
@@ -346,6 +347,8 @@ function MonthCard({ m, budget, onEdit, onCat }) {
   const over = m.left != null && m.left < 0;
   const fast = !over && m.pace != null && m.pace > 0.05;
   const max = m.cats[0]?.total;
+  // The columns grow with the iPhone's text size.
+  const wider = Math.min(1.5, Math.max(1, useWindowDimensions().fontScale || 1));
   return (
     <Card>
       <Text style={ui.kicker}>{m.name.toUpperCase()}</Text>
@@ -378,13 +381,15 @@ function MonthCard({ m, budget, onEdit, onCat }) {
                 accessibilityHint="Shows these spends"
                 style={({ pressed }) => [styles.catRow, pressed && { opacity: 0.6 }]}
               >
-                <Text style={styles.catLabel} numberOfLines={1}>
+                <Text style={[styles.catLabel, { width: 110 * wider }]} numberOfLines={1} maxFontSizeMultiplier={1.5}>
                   {c.emoji} {c.label}
                 </Text>
                 <View style={styles.catTrack}>
                   <View style={[styles.catFill, { width: `${Math.max(3, (total / max) * 100)}%` }]} />
                 </View>
-                <Text style={styles.catValue}>{eur(total)}</Text>
+                <Text style={[styles.catValue, { width: 64 * wider }]} numberOfLines={1} maxFontSizeMultiplier={1.5}>
+                  {eur(total)}
+                </Text>
               </Pressable>
             );
           })}
@@ -550,10 +555,10 @@ const styles = StyleSheet.create({
   legendText: { color: colors.muted, fontSize: 12 },
   editRow: { flexDirection: 'row', flexWrap: 'wrap', gap: 16, marginTop: 4 },
   catRow: { flexDirection: 'row', alignItems: 'center', gap: 10, minHeight: 38 },
-  catLabel: { color: colors.text, fontSize: 13, width: 110 },
+  catLabel: { color: colors.text, fontSize: 13 },
   catTrack: { flex: 1, height: 10, borderRadius: 5, backgroundColor: colors.cardAlt, overflow: 'hidden' },
   catFill: { height: 10, borderRadius: 5, backgroundColor: colors.accentText },
-  catValue: { color: colors.text, fontSize: 13, fontWeight: '700', width: 64, textAlign: 'right', ...num },
+  catValue: { color: colors.text, fontSize: 13, fontWeight: '700', textAlign: 'right', ...num },
   bars: { flexDirection: 'row', alignItems: 'flex-end', height: CHART_H + 10, marginTop: 12, gap: 6, borderBottomWidth: 1, borderBottomColor: colors.border },
   barCol: { flex: 1, height: CHART_H + 10, justifyContent: 'flex-end' },
   bar: { borderTopLeftRadius: 4, borderTopRightRadius: 4, backgroundColor: colors.accentText },

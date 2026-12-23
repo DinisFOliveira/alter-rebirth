@@ -5,7 +5,7 @@ import { Ionicons } from '@expo/vector-icons';
 import { Button, Card, KEYBOARD_DONE, KeyboardDoneBar, LinkList, PageSheet } from './components';
 import { dayKey } from './dates';
 import { parseEuros } from './money';
-import { askDelete, dayName, moneyStyles as ui } from './moneyUi';
+import { askDelete, Chip, dayName, moneyStyles as ui } from './moneyUi';
 import { useNow } from './now';
 import { SheetScroll, SheetTitle } from './sheets';
 import { useStore } from './store';
@@ -32,10 +32,10 @@ export default function AccountSheet({ open, live, onRefresh, onClose }) {
   );
 }
 
-function Frame({ title, onClose, children }) {
+function Frame({ title, onClose, onBack, children }) {
   return (
     <View style={{ flex: 1, backgroundColor: colors.bg }}>
-      <SheetScroll header={<SheetTitle onClose={onClose}>{title}</SheetTitle>} headerStyle={{ backgroundColor: colors.bg }} contentStyle={styles.body} keyboardDismissMode="on-drag">
+      <SheetScroll header={<SheetTitle onClose={onClose} onBack={onBack}>{title}</SheetTitle>} headerStyle={{ backgroundColor: colors.bg }} contentStyle={styles.body} keyboardDismissMode="on-drag">
         {children}
       </SheetScroll>
       <KeyboardDoneBar />
@@ -46,8 +46,9 @@ function Frame({ title, onClose, children }) {
 function NewAccount({ onClose }) {
   const { state } = useStore();
   const [kind, setKind] = useState(null);
-  if (kind === 't212') return <ConnectT212 onClose={onClose} />;
-  if (kind) return <Form kind={kind} onClose={onClose} />;
+  const back = () => setKind(null);
+  if (kind === 't212') return <ConnectT212 onClose={onClose} onBack={back} />;
+  if (kind) return <Form kind={kind} onClose={onClose} onBack={back} />;
   const has = state.money.accounts.some((a) => a.kind === 't212');
   return (
     <Frame title="Add an account" onClose={onClose}>
@@ -66,13 +67,15 @@ function NewAccount({ onClose }) {
 }
 
 /** An account you keep by hand: a name and what it has now. */
-function Form({ account, kind, onClose }) {
+function Form({ account, kind, onClose, onBack }) {
   const { addAccount, updateAccount, deleteAccount } = useStore();
   const info = kindInfo(kind);
   const [name, setName] = useState(account?.name ?? (kind === 'cash' || kind === 'savings' || kind === 'crypto' ? info.label : ''));
-  const [value, setValue] = useState(account ? String(account.value) : '');
-  // Below zero is fine: an overdraft counts too.
-  const v = parseEuros(value, -10000000, 100000000);
+  const [value, setValue] = useState(account ? String(Math.abs(account.value)) : '');
+  // Below zero is fine, an overdraft counts too, but the number pad has no minus.
+  const [owed, setOwed] = useState(account?.value < 0);
+  const typed = parseEuros(value, -10000000, 100000000);
+  const v = owed && typed > 0 ? -typed : typed;
   const ready = v != null;
 
   const save = () => {
@@ -85,7 +88,7 @@ function Form({ account, kind, onClose }) {
   };
 
   return (
-    <Frame title={account ? account.name : info.label} onClose={onClose}>
+    <Frame title={account ? account.name : info.label} onClose={onClose} onBack={onBack}>
       <Card>
         <Text style={styles.label}>What it has now (€)</Text>
         <TextInput
@@ -100,6 +103,12 @@ function Form({ account, kind, onClose }) {
           accessibilityLabel="What it has now, in euros"
           style={[ui.input, styles.value]}
         />
+        {kind === 'bank' || kind === 'card' ? (
+          <View style={ui.chips}>
+            <Chip role="radio" on={!owed} label="I have it" onPress={() => setOwed(false)} />
+            <Chip role="radio" on={owed} label="I owe it" onPress={() => setOwed(true)} />
+          </View>
+        ) : null}
         <Text style={[styles.label, { marginTop: 16 }]}>Name</Text>
         <TextInput
           value={name}
@@ -137,7 +146,7 @@ const STEPS = [
   'Copy the key and the secret here. The secret is only shown once.',
 ];
 
-function ConnectT212({ onClose }) {
+function ConnectT212({ onClose, onBack }) {
   const { syncT212 } = useStore();
   const [id, setId] = useState('');
   const [secret, setSecret] = useState('');
@@ -160,7 +169,7 @@ function ConnectT212({ onClose }) {
 
   const field = { autoCapitalize: 'none', autoCorrect: false, spellCheck: false, autoComplete: 'off', textContentType: 'none', placeholderTextColor: colors.muted, style: ui.input };
   return (
-    <Frame title="Trading 212" onClose={onClose}>
+    <Frame title="Trading 212" onClose={onClose} onBack={busy ? undefined : onBack}>
       <Card>
         {STEPS.map((text, i) => (
           <View key={i} style={[styles.step, i > 0 && { marginTop: 12 }]}>
@@ -207,7 +216,7 @@ function T212Account({ account: a, live, onRefresh, onClose }) {
   const share = a.cost > 0 ? (a.result / a.cost) * 100 : null;
   // After a new phone or a restored backup the key isn't here; one can also be deleted in Trading 212.
   const noKey = ['none', 'key', 'scope'].includes(live?.code);
-  if (again) return <ConnectT212 onClose={onClose} />;
+  if (again) return <ConnectT212 onClose={onClose} onBack={() => setAgain(false)} />;
   return (
     <Frame title={a.name} onClose={onClose}>
       <Text style={styles.total}>{amountIn(a, a.value)}</Text>

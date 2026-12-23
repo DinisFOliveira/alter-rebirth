@@ -11,7 +11,7 @@ import { EMPTY_TRAINING, activeProgram, endOf, exerciseInfo, fromLibrary, makeSe
 import { EXERCISES } from './exercises';
 import { shiftTime } from './clock';
 import { SLEEP_GOAL_MIN, sleepMinutes } from './sleep';
-import { EMPTY_MONEY, subCharges } from './money';
+import { EMPTY_MONEY, guessCat, subCharges } from './money';
 import { moneySaved } from './life';
 import { walletTotal, withWorth } from './wallet';
 import { EMPTY_NUTRITION, QUICK_ADD, entryTime, entryTotals, foodTargets, mealForTime } from './nutrition';
@@ -979,9 +979,19 @@ export function StoreProvider({ children }) {
         const wish = s.money.wishes.find((w) => w.id === id);
         if (!wish) return {};
         const wishes = s.money.wishes.map((w) => (w.id === id ? { ...w, done, doneDay: day } : w));
-        const log = done === 'bought' ? [...s.money.log, { id: uid(), day, amount: wish.price, cat: 'other', wish: id }] : s.money.log;
+        const log = done === 'bought' ? [...s.money.log, { id: uid(), day, amount: wish.price, cat: guessCat(s, wish.name), note: wish.name, wish: id }] : s.money.log;
         return { money: { ...s.money, wishes, log } };
       });
+    },
+    /** Takes back a wish marked bought or skipped by mistake: it waits again, from the day it went in. */
+    reopenWish(id) {
+      update((s) => ({
+        money: {
+          ...s.money,
+          wishes: s.money.wishes.map((w) => (w.id === id ? { ...w, done: null, doneDay: null } : w)),
+          log: s.money.log.filter((e) => e.wish !== id),
+        },
+      }));
     },
     deleteWish(id) {
       update((s) => {
@@ -1115,6 +1125,10 @@ export function StoreProvider({ children }) {
     removeSet(day, exIndex, setIndex) {
       updateExercise(day, exIndex, (e) => ({ ...e, sets: e.sets.filter((_, j) => j !== setIndex) }));
     },
+    /** A set just deleted goes back where it was. */
+    putBackSet(day, exIndex, setIndex, set) {
+      updateExercise(day, exIndex, (e) => ({ ...e, sets: [...e.sets.slice(0, setIndex), set, ...e.sets.slice(setIndex)] }));
+    },
     /** Add an exercise to a session, with empty rows for its sets. */
     addExercise(day, name, muscle) {
       update((s) => {
@@ -1163,6 +1177,10 @@ export function StoreProvider({ children }) {
     },
     removeExercise(day, exIndex) {
       updateSession(day, (w) => ({ ...w, exercises: w.exercises.filter((_, i) => i !== exIndex) }));
+    },
+    /** An exercise just removed goes back where it was, sets and all. */
+    putBackExercise(day, exIndex, ex) {
+      updateSession(day, (w) => ({ ...w, exercises: [...w.exercises.slice(0, exIndex), ex, ...w.exercises.slice(exIndex)] }));
     },
     setExerciseNote(day, exIndex, note) {
       updateExercise(day, exIndex, (e) => ({ ...e, note: note || undefined }));
