@@ -3,7 +3,7 @@
  * one that updates itself (see t212.js).
  *
  * state.money.accounts = [{ id, name, kind, value, at }]     value in €; at: when it was last updated (ms)
- *   Trading 212 also has { currency, cash, cost, result, positions: [{ name, ticker, qty, value, result }] }
+ *   Trading 212 also has { currency, demo, cash, cost, result, positions: [{ name, ticker, qty, value, result }] }
  * state.money.worth = { day: total }                          the total at the end of each day it changed
  * state.money.told = { day: change }                          how much of that was adding or removing an account
  * state.money.stepSeen                                        the highest milestone already celebrated
@@ -27,7 +27,10 @@ const r2 = (n) => Math.round(n * 100) / 100;
 /** An account in another currency can't be added up with the rest. */
 export const inEuros = (a) => !a.currency || a.currency === 'EUR';
 
-export const walletTotal = (money) => r2((money?.accounts || []).filter(inEuros).reduce((n, a) => n + (a.value || 0), 0));
+/** A practice account shows its numbers, but the money isn't real. */
+export const counts = (a) => inEuros(a) && !a.demo;
+
+export const walletTotal = (money) => r2((money?.accounts || []).filter(counts).reduce((n, a) => n + (a.value || 0), 0));
 
 /** "€1,250" for euros, "1,250.40 GBP" for the rest. */
 export const amountIn = (account, n) => (inEuros(account) ? eur(n) : `${eur(n).replace('€', '')} ${account.currency}`);

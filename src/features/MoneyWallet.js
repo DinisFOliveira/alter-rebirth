@@ -13,7 +13,7 @@ import { useStore } from './store';
 import { T212_FRESH, refreshT212 } from './t212';
 import { colors, MIN_TAP, num, numBold } from './theme';
 import { showToast } from './toast';
-import { amountIn, inEuros, kindInfo, staleDays, stepFor, stepReached, walletTotal, worthChange } from './wallet';
+import { amountIn, counts, kindInfo, staleDays, stepFor, stepReached, walletTotal, worthChange } from './wallet';
 import WorthChart from './WorthChart';
 
 /** Money › Wallet: what you have, what you are saving for, and what you kept without trying. */
@@ -91,7 +91,7 @@ function Total({ money, today, onAdd }) {
   const total = walletTotal(money);
   const change = worthChange(money, today);
   const step = stepFor(total);
-  const foreign = money.accounts.filter((a) => !inEuros(a));
+  const left = money.accounts.filter((a) => !counts(a));
   return (
     <Card>
       <Text style={ui.kicker}>YOUR WALLET</Text>
@@ -112,7 +112,7 @@ function Total({ money, today, onAdd }) {
           </Text>
         </View>
       ) : null}
-      {foreign.length ? <Text style={ui.small}>Not in the total: {foreign.map((a) => `${a.name} (${a.currency})`).join(', ')}.</Text> : null}
+      {left.length ? <Text style={ui.small}>Not in the total: {left.map((a) => `${a.name} (${a.demo ? 'practice money' : a.currency})`).join(', ')}.</Text> : null}
     </Card>
   );
 }
