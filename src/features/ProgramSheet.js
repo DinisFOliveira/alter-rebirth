@@ -274,13 +274,17 @@ function Stepper({ value, min, max, onChange, label }) {
   );
 }
 
-/** A rep count field that keeps what you type until you leave it. */
-function RepField({ value, onCommit, label }) {
+/** A rep count field: it counts as you type (onType), and moves the other end of the range when you leave it. */
+function RepField({ value, onType, onCommit, label }) {
   const [text, setText] = useState(null);
   return (
     <TextInput
       value={text ?? String(value)}
-      onChangeText={setText}
+      onChangeText={(t) => {
+        setText(t);
+        const n = parseInt(t, 10);
+        if (n > 0 && n <= 300) onType(n);
+      }}
       onEndEditing={() => {
         const n = parseInt(text ?? '', 10);
         if (n > 0 && n <= 300) onCommit(n);
@@ -356,7 +360,10 @@ function Editor({ view, setView, training, onSave, onCancel }) {
       Alert.alert('Almost there', 'Give the program a name, and every workout a name and at least one exercise.');
       return;
     }
-    onSave({ ...draft, name: draft.name.trim().slice(0, 40), days: draft.days.map((d) => ({ ...d, name: d.name.trim().slice(0, 30) })) });
+    // Saved while still typing the reps, the two ends can be the wrong way round.
+    const inOrder = (e) => (e.reps?.[0] > e.reps?.[1] ? { ...e, reps: [e.reps[1], e.reps[0]] } : e);
+    const days = draft.days.map((d) => ({ ...d, name: d.name.trim().slice(0, 30), exercises: d.exercises.map(inOrder) }));
+    onSave({ ...draft, name: draft.name.trim().slice(0, 40), days });
   };
   const dayMenu = (i) =>
     showActions(draft.days[i].name || `Workout ${i + 1}`, [
@@ -447,12 +454,14 @@ function Editor({ view, setView, training, onSave, onCancel }) {
                     <RepField
                       value={reps[0]}
                       label={`Lowest ${info.secs ? 'seconds' : 'reps'} for ${e.name}`}
+                      onType={(n) => setEx(i, k, (x) => ({ ...x, reps: [n, (x.reps || reps)[1]] }))}
                       onCommit={(n) => setEx(i, k, (x) => ({ ...x, reps: [n, Math.max(n, (x.reps || reps)[1])] }))}
                     />
                     <Text style={styles.ctrlLabel}>–</Text>
                     <RepField
                       value={reps[1]}
                       label={`Highest ${info.secs ? 'seconds' : 'reps'} for ${e.name}`}
+                      onType={(n) => setEx(i, k, (x) => ({ ...x, reps: [(x.reps || reps)[0], n] }))}
                       onCommit={(n) => setEx(i, k, (x) => ({ ...x, reps: [Math.min(n, (x.reps || reps)[0]), n] }))}
                     />
                   </View>
