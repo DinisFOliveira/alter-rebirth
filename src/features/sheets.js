@@ -119,7 +119,10 @@ export function SheetScreen({ id }) {
   }, [id, navigation]);
   return (
     // On the iPhone the sheet's top edge is where you drag it, which can swallow a tap on Cancel or Save: start a little lower.
-    <View style={{ flex: 1, backgroundColor: sheet?.color ?? colors.bg, paddingTop: Platform.OS === 'ios' ? 10 : 0 }}>{sheet?.children ?? null}</View>
+    // Sliding away it takes no more taps: a double tap on Save would save twice.
+    <View pointerEvents={sheet?.closing ? 'none' : 'auto'} style={{ flex: 1, backgroundColor: sheet?.color ?? colors.bg, paddingTop: Platform.OS === 'ios' ? 10 : 0 }}>
+      {sheet?.children ?? null}
+    </View>
   );
 }
 
