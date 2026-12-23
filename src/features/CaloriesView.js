@@ -42,6 +42,9 @@ function ask(title, text, okLabel, onOk) {
   ]);
 }
 
+/** Kilos from one weigh-in to the next that are more likely a typo. */
+const ODD_KG = 4;
+
 const latestWeight = (state, upTo) => {
   const days = Object.keys(state.body.weights)
     .filter((d) => d <= upTo)
@@ -92,6 +95,16 @@ export default function CaloriesView() {
   const over = r.left < 0;
   const weight = state.body.weights[day];
   const lastKg = latestWeight(state, day);
+  // 87 typed for 78 would bend the trend, and the calories that follow it, for weeks.
+  const saveWeight = (kg) => {
+    const before = latestWeight(state, yesterday);
+    const off = kg != null && before != null ? kg - before : 0;
+    if (Math.abs(off) < ODD_KG) return logWeight(day, kg);
+    return Alert.alert(`${fmtKg(kg)} kg?`, `That's ${fmtKg(Math.abs(off))} kg ${off > 0 ? 'more' : 'less'} than your last weigh-in, ${fmtKg(before)} kg.`, [
+      { text: "No, it's a typo", style: 'cancel' },
+      { text: "Yes, it's right", onPress: () => logWeight(day, kg) },
+    ]);
+  };
   // Where days like this one lead: only once you say the day is fully logged, so it isn't half a day.
   const finished = !!state.nutrition?.done?.[day];
   const proj = finished ? projection(state, day, lastKg) : null;
@@ -429,7 +442,7 @@ export default function CaloriesView() {
 
       <View style={styles.weightRow}>
         <View style={{ flex: 1 }}>
-          <NumberField label={`Weight · ${dayLabel.toLowerCase()}`} unit="kg" value={weight} decimals={1} min={30} max={300} onCommit={(kg) => logWeight(day, kg)} />
+          <NumberField label={`Weight · ${dayLabel.toLowerCase()}`} unit="kg" value={weight} decimals={1} min={30} max={300} onCommit={saveWeight} />
         </View>
       </View>
 
