@@ -25,7 +25,7 @@
  */
 import { STAGES } from './alter';
 import { addDays, dayKey, daysBetween, parseDay } from './dates';
-import { STREAK_BLOCK, STREAK_XP, hasCore, isPerfectDay } from './program';
+import { STREAK_BLOCK, STREAK_XP, hasCore, isFirstDay, isPerfectDay } from './program';
 import { REVIEW_XP, isReviewed } from './review';
 import { prsOn } from './training';
 import { isRestDay, isVacation } from './wellbeing';
@@ -158,7 +158,7 @@ export function progression(state, today = dayKey()) {
         }
       } else if (isRestDay(state, d)) {
         events.push({ day: d, type: 'rest', xp: 0, text: 'Minimum day · no strike' });
-      } else {
+      } else if (!isFirstDay(state, d)) {
         streak = 0;
         healRun = 0;
         if (redemption) redemption.run = 0;
@@ -198,6 +198,8 @@ export function progression(state, today = dayKey()) {
     multiplier: multiplierFor(streak + 1),
     todayPerfect,
     todayRest,
+    // Nothing to lose yet: the day you start is never a miss.
+    firstDay: isFirstDay(state, today),
     strikes,
     healIn: strikes > 0 ? RULES.healAfter - healRun : null,
     lost,

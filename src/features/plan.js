@@ -268,6 +268,14 @@ export function weekAverage(body, day) {
   return vals.length ? { kg: vals.reduce((a, b) => a + b, 0) / vals.length, count: vals.length } : null;
 }
 
+/** Your average weight in the week before a Monday, or null with fewer than 2 weigh-ins. */
+export function weekWeight(body, monday) {
+  return once(body, `week ${monday}`, () => {
+    const days = daysWithin(body.weights, shift(monday, -7), monday);
+    return days.length < 2 ? null : days.reduce((n, d) => n + body.weights[d], 0) / days.length;
+  });
+}
+
 /**
  * The weigh-in closest to a day (within a week). Without one, the first weigh-in since then up to `until`
  * (you started using the app later), then the last one before; only then the plan's start weight.
@@ -284,8 +292,24 @@ export function weightNear(state, day, until = day) {
 }
 
 /**
+ * What you ate on each day with food in [from, to). A day under half of the usual one is most likely one you
+ * stopped logging after breakfast, so it's left out.
+ */
+function eatenDays(body, from, to) {
+  const kcals = daysWithin(body.food, from, to)
+    .map((k) => body.food[k].kcal)
+    .filter((kcal) => kcal > 0);
+  const usual = [...kcals].sort((a, b) => a - b)[Math.floor(kcals.length / 2)] || 0;
+  return kcals.filter((kcal) => kcal >= usual / 2);
+}
+const average = (list) => list.reduce((a, b) => a + b, 0) / list.length;
+
+/** Kcal per kg a day that a body can be holding its weight on. Outside of it, it's the log that is off. */
+const LIKELY = [20, 60];
+
+/**
  * Maintenance measured from the 28 days before `day`: average eaten minus the weight trend.
- * Needs at least 21 days of food and 14 weigh-ins; otherwise null.
+ * Needs at least 21 days of food and 14 weigh-ins, and a result a body can live on; otherwise null.
  */
 export function measuredMaintenance(state, day) {
   return once(state.body, `maintenance ${day}`, () => measure(state, day));
@@ -293,13 +317,14 @@ export function measuredMaintenance(state, day) {
 
 function measure(state, day) {
   const from = shift(day, -28);
-  const kcals = daysWithin(state.body.food, from, day)
-    .map((k) => state.body.food[k].kcal)
-    .filter((kcal) => kcal > 0);
+  const kcals = eatenDays(state.body, from, day);
   const rate = weightRate(state.body, from, day, 14);
   if (kcals.length < 21 || rate == null) return null;
-  const avgKcal = kcals.reduce((a, b) => a + b, 0) / kcals.length;
-  return { value: round10(avgKcal - (rate * KCAL_PER_KG) / 7), avgKcal: Math.round(avgKcal), rate, foodDays: kcals.length };
+  const avgKcal = average(kcals);
+  const value = round10(avgKcal - (rate * KCAL_PER_KG) / 7);
+  const perKg = value / weightNear(state, day);
+  if (perKg < LIKELY[0] || perKg > LIKELY[1]) return null;
+  return { value, avgKcal: Math.round(avgKcal), rate, foodDays: kcals.length };
 }
 
 /** Maintenance to use on a day: measured when possible, frozen for the first 14 days of a phase. */
@@ -360,10 +385,8 @@ export function dayTargets(state, day = dayKey()) {
 
 /** Average calories a day in [from, to), over the days with food; null with less than a week of them. */
 function averageEaten(body, from, to) {
-  const kcals = daysWithin(body.food, from, to)
-    .map((k) => body.food[k].kcal)
-    .filter((kcal) => kcal > 0);
-  return kcals.length < 7 ? null : Math.round(kcals.reduce((a, b) => a + b, 0) / kcals.length);
+  const kcals = eatenDays(body, from, to);
+  return kcals.length < 7 ? null : Math.round(average(kcals));
 }
 
 /** What the Monday check-in on `monday` decides, given the calorie target before it. */
