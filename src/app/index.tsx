@@ -18,6 +18,7 @@ import { BarScrollContext, PageContext, scrollPageToTop, TabContext } from '../f
 import { challengeToCheer } from '../features/insights';
 import { quitToCheer } from '../features/life';
 import PartyHost, { celebrate } from '../features/Party';
+import { shortDate } from '../features/plan';
 import { FOCUS_XP } from '../features/progression';
 import { syncReminders } from '../features/reminders';
 import { reminderKey } from '../features/remindersConfig';
@@ -35,6 +36,7 @@ import TodayScreen from '../features/screens/TodayScreen';
 import TrainScreen from '../features/screens/TrainScreen';
 import { computeXp, levelInfo, useStore } from '../features/store';
 import TabBar from '../features/TabBar';
+import { countSets, forgottenWorkout, sessionName } from '../features/training';
 import { colors } from '../features/theme';
 import ToastHost, { showToast } from '../features/toast';
 
@@ -59,7 +61,7 @@ const CARD_RADIUS = 44;
 const COVER_AFTER_AWAY = 10 * 60 * 1000;
 
 export default function Home() {
-  const { state, markStageSeen, finishTimer, finishHabitTimer, setPref, addSpend, markQuitCheered } = useStore();
+  const { state, markStageSeen, finishTimer, finishHabitTimer, setPref, addSpend, markQuitCheered, finishWorkout } = useStore();
   // The app opens on your alter: the big cover first, then the Alter tab underneath.
   const [tab, setTab] = useState<TabKey>('alter');
   // Tabs stay loaded once visited, so drafts and scroll positions survive switching.
@@ -271,6 +273,16 @@ export default function Home() {
     setPref('challengesCheered', [...(state?.prefs?.challengesCheered || []), won.key]);
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [won?.key]);
+  // A workout you forgot to finish counts anyway: only the sets you ticked, on its own day.
+  const forgotten = inView ? forgottenWorkout(state.training, now.getTime()) : null;
+  useEffect(() => {
+    if (!forgotten || !state) return;
+    const w = state.training.sessions[forgotten];
+    finishWorkout(forgotten, { tickedOnly: true });
+    const sets = countSets(w);
+    showToast(`💪 ${sessionName(w)} from ${forgotten === dayKey(addDays(now, -1)) ? 'yesterday' : shortDate(forgotten)} finished for you: ${sets} set${sets === 1 ? '' : 's'}`);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [forgotten]);
   // Set while rendering, not in an effect, so the cover never shows for a frame first.
   if (night && cover) setCover(false);
   const remindKey = state ? reminderKey(state, today) : null;

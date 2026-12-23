@@ -7,7 +7,7 @@ import { DEFAULT_CORE, HABIT_PARTS, PLAN_HABITS, PRESETS_VERSION, SKINCARE, SLEE
 import { withFinished, withToggled, without } from './habitTimers';
 import { DEFAULT_PLAN, EMPTY_BODY, cycleFor, isCustomPlan, shortDate } from './plan';
 import { forgetCopies, keepCopy, loadSaved, readUnread, save } from './saved';
-import { EMPTY_TRAINING, activeProgram, exerciseInfo, fromLibrary, makeSession, newExercise } from './training';
+import { EMPTY_TRAINING, activeProgram, endOf, exerciseInfo, fromLibrary, makeSession, newExercise } from './training';
 import { EXERCISES } from './exercises';
 import { shiftTime } from './clock';
 import { SLEEP_GOAL_MIN, sleepMinutes } from './sleep';
@@ -197,7 +197,10 @@ function migrate(saved) {
  * Only today: logging a past day fixes your numbers but never rewrites a judged day.
  */
 function autoComplete(s, habitName, day) {
-  if (day !== dayKey()) return s.completions;
+  return day === dayKey() ? tickNamed(s, habitName, day) : s.completions;
+}
+
+function tickNamed(s, habitName, day) {
   const habit = s.habits.find((h) => nameKey(h.name) === nameKey(habitName));
   const list = s.completions[day] || [];
   if (!habit || list.includes(habit.id)) return s.completions;
@@ -1065,7 +1068,11 @@ export function StoreProvider({ children }) {
     },
     /** Change a set (kg, reps, rir, type, done) of a session. */
     updateSet(day, exIndex, setIndex, patch) {
-      updateExercise(day, exIndex, (e) => ({ ...e, sets: e.sets.map((x, j) => (j === setIndex ? { ...x, ...patch } : x)) }));
+      updateSession(day, (w) => ({
+        ...w,
+        ...(patch.done ? { lastAt: Date.now() } : {}),
+        exercises: w.exercises.map((e, i) => (i === exIndex ? { ...e, sets: e.sets.map((x, j) => (j === setIndex ? { ...x, ...patch } : x)) } : e)),
+      }));
     },
     /** A new empty row at the end of an exercise (or a warm-up row at the start). */
     addSetRow(day, exIndex, warmup = false) {
@@ -1140,10 +1147,10 @@ export function StoreProvider({ children }) {
       updateExercise(day, exIndex, (e) => ({ ...e, note: note || undefined }));
     },
     /**
-     * Finishing a workout ticks "Gym". Rows you never ticked are dropped (filled-in ones
-     * count as done), and the exercises left with nothing go too.
+     * Finishing a workout ticks "Gym" on its day, even past midnight. Rows you never ticked are dropped (filled-in
+     * ones count as done, unless the app is the one finishing it: `tickedOnly`), and the exercises left with nothing go too.
      */
-    finishWorkout(day) {
+    finishWorkout(day, { tickedOnly = false } = {}) {
       update((s) => {
         const w = s.training.sessions[day];
         if (!w) return {};
@@ -1151,13 +1158,13 @@ export function StoreProvider({ children }) {
           .map((e) => ({
             ...e,
             sets: e.sets
-              .filter((x) => x.done !== false || (x.reps > 0 && x.kg != null))
+              .filter((x) => x.done !== false || (!tickedOnly && x.reps > 0 && x.kg != null))
               .map((x) => (x.done === false ? { ...x, done: true } : x)),
           }))
           .filter((e) => e.sets.length);
-        const finished = { ...w, exercises, finished: true, finishedAt: w.finishedAt || Date.now() };
+        const finished = { ...w, exercises, finished: true, finishedAt: w.finishedAt || endOf(w) };
         const training = { ...s.training, sessions: { ...s.training.sessions, [day]: finished } };
-        return { training, completions: autoComplete(s, PLAN_HABITS.gym, day) };
+        return { training, completions: tickNamed(s, PLAN_HABITS.gym, day) };
       });
     },
     reopenWorkout(day) {

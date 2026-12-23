@@ -37,6 +37,7 @@ import {
   sessionSummary,
   sessionsPerWeek,
   weekVolume,
+  workoutDay,
   workSets,
 } from '../training';
 
@@ -55,7 +56,9 @@ export default function TrainScreen() {
   const goal = state.nutrition?.goal;
   const cutting = goal?.mode === 'custom' ? goal.aim === 'lose' : !!goal && phaseFor(state.plan, today).key === 'cut';
   const program = activeProgram(training);
-  const session = training.sessions[today];
+  // A workout that goes past midnight stays open, on the day it started.
+  const day = workoutDay(training, now.getTime());
+  const session = training.sessions[day];
   const week = weekVolume(training, today);
   const suggested = nextDay(training, program, today);
   const [pick, setPick] = useState(null);
@@ -68,10 +71,10 @@ export default function TrainScreen() {
   const [programs, setPrograms] = useState(null); // null, or { start }
   const [openDay, setOpenDay] = useState(null);
   const sinceLast = daysSinceTraining(training, today);
-  const recent = recentSessions(training).filter((d) => d !== today || session?.finished);
+  const recent = recentSessions(training).filter((d) => d !== day || session?.finished);
   const loggedSets = countSets(session);
   const plannedSets = session ? session.exercises.reduce((n, e) => n + e.sets.filter((s) => s.type !== 'warmup').length, 0) : 0;
-  const prsToday = session ? prsOn(training, today) : [];
+  const prsToday = session ? prsOn(training, day) : [];
   // With the phone locked, a notification says when the rest is over and what comes next.
   const next = rest && session && !session.finished ? nextSet(session, rest.ex) : null;
   const restKey = next ? JSON.stringify({ endsAt: rest.since + rest.target * 1000, next }) : '';
@@ -95,7 +98,7 @@ export default function TrainScreen() {
 
   const start = (dayId, logKg = session?.logKg !== false) => {
     Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Medium).catch(() => {});
-    store.startWorkout(today, dayId, logKg);
+    store.startWorkout(day, dayId, logKg);
     setPick(null);
     setRest(null);
     setKeepToday([]);
@@ -129,7 +132,7 @@ export default function TrainScreen() {
   const askToSave = (s) =>
     Alert.alert(`Keep today's changes in ${program.name}?`, `Next time ${sessionName(s)} will have the exercises you did today.`, [
       { text: 'Just today', style: 'cancel' },
-      { text: 'Keep them', onPress: () => store.saveSessionToProgram(today) },
+      { text: 'Keep them', onPress: () => store.saveSessionToProgram(day) },
     ]);
 
   const finish = () => {
@@ -142,15 +145,15 @@ export default function TrainScreen() {
         {
           text: 'Finish',
           onPress: () => {
-            const { prs, sets } = sessionSummary(state.training, today);
+            const { prs, sets } = sessionSummary(state.training, day);
             celebrate({
-              key: `workout-${today}`,
+              key: `workout-${day}`,
               emoji: prs.length ? '🏆' : '💪',
               title: prs.length > 1 ? `${prs.length} new records` : prs.length ? 'New record' : 'Workout done',
               sub: `${prs.length === 1 ? `${prs[0]} · ` : ''}${sets} set${sets === 1 ? '' : 's'} · +${WORKOUT_XP + PR_XP * prs.length} XP`,
             });
             const changed = session.program === program.id && sessionDiffers(program, session);
-            store.finishWorkout(today);
+            store.finishWorkout(day);
             setRest(null);
             // Once the confetti is over.
             if (changed) setTimeout(() => askToSave(session), 3600);
@@ -169,12 +172,12 @@ export default function TrainScreen() {
         : []),
       !session.finished
         ? session.logKg === false
-          ? { label: 'Log the weights (kg)', onPress: () => store.setWorkoutLogKg(today, true) }
-          : { label: 'Just tick sets (no kg)', onPress: () => store.setWorkoutLogKg(today, false) }
+          ? { label: 'Log the weights (kg)', onPress: () => store.setWorkoutLogKg(day, true) }
+          : { label: 'Just tick sets (no kg)', onPress: () => store.setWorkoutLogKg(day, false) }
         : null,
-      session.finished ? { label: 'Reopen the workout', onPress: () => store.reopenWorkout(today) } : null,
+      session.finished ? { label: 'Reopen the workout', onPress: () => store.reopenWorkout(day) } : null,
       session.finished && session.program === program.id && sessionDiffers(program, session)
-        ? { label: `Keep today's exercises in ${program.name}`, onPress: () => store.saveSessionToProgram(today) }
+        ? { label: `Keep today's exercises in ${program.name}`, onPress: () => store.saveSessionToProgram(day) }
         : null,
       {
         label: 'Delete this workout',
@@ -182,7 +185,7 @@ export default function TrainScreen() {
         onPress: () =>
           Alert.alert('Delete the workout?', 'Every set logged today is removed.', [
             { text: 'Cancel', style: 'cancel' },
-            { text: 'Delete', style: 'destructive', onPress: () => store.deleteWorkout(today) },
+            { text: 'Delete', style: 'destructive', onPress: () => store.deleteWorkout(day) },
           ]),
       },
     ].filter(Boolean));
@@ -309,7 +312,7 @@ export default function TrainScreen() {
                     </Text>
                     <Text style={styles.muted}>
                       {session.finished
-                        ? `${loggedSets} sets · done for today. Eat, sleep, grow.`
+                        ? `${loggedSets} ${loggedSets === 1 ? 'set' : 'sets'} · done for today. Eat, sleep, grow.`
                         : `${minutes != null ? `${minutes} min · ` : ''}${loggedSets}/${plannedSets} sets · tick ✓ as you go`}
                     </Text>
                   </View>
@@ -332,7 +335,7 @@ export default function TrainScreen() {
                   ex={ex}
                   index={i}
                   count={session.exercises.length}
-                  day={today}
+                  day={day}
                   training={training}
                   finished={session.finished}
                   logKg={session.logKg !== false}
@@ -452,7 +455,7 @@ export default function TrainScreen() {
             placeholder="Seat height, grip, how it felt…"
             submitLabel="Save"
             initial={{ text: noteFor != null ? session?.exercises[noteFor]?.note || '' : '' }}
-            onSubmit={(text) => store.setExerciseNote(today, noteFor, text)}
+            onSubmit={(text) => store.setExerciseNote(day, noteFor, text)}
             onClose={() => setNoteFor(null)}
           />
           <PageSheet visible={!!picker} onClose={() => setPicker(null)}>
@@ -464,8 +467,8 @@ export default function TrainScreen() {
                 swapFor={swapping ? { name: swapping.name, muscle: exerciseInfo(swapping.name, training, swapping).muscle } : null}
                 onCancel={() => setPicker(null)}
                 onPick={(name, muscle) => {
-                  if (picker.mode === 'swap') store.replaceExercise(today, picker.index, name, muscle);
-                  else store.addExercise(today, name, muscle);
+                  if (picker.mode === 'swap') store.replaceExercise(day, picker.index, name, muscle);
+                  else store.addExercise(day, name, muscle);
                   setPicker(null);
                 }}
               />
