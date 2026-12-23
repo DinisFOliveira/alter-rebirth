@@ -548,11 +548,15 @@ export default function CaloriesView() {
           <Text style={styles.goalLine}>
             {weeklyLabel(g.weekly)} · {fmt(g.kcal)} kcal a day
           </Text>
-          {goalNow.reached ? <Text style={styles.noteStrong}>🎉 You got to {fmtKg(goal.goalKg)} kg. Now you eat to stay there.</Text> : null}
+          {goalNow.reached ? (
+            <Text style={styles.noteStrong}>
+              {goalNow.lightest ? 'That’s as light as is healthy for your height.' : `🎉 You got to ${fmtKg(goalNow.goalKg)} kg.`} Now you eat to stay there.
+            </Text>
+          ) : null}
           <Text style={styles.muted}>
             {`Burn before workouts ≈ ${fmt(g.maintenance)} kcal${goalNow.weightKg !== goal.weightKg ? ` at your ${fmtKg(goalNow.weightKg)} kg` : ''} · started at ${fmtKg(goal.weightKg)} kg`}
-            {goal.goalKg != null ? ` · goal ${fmtKg(goal.goalKg)} kg` : ''}
-            {goal.goalKg != null && lastKg != null && g.weekly ? ` · ${fmtKg(Math.abs(goal.goalKg - lastKg))} kg to go` : ''}
+            {goalNow.goalKg != null ? ` · goal ${fmtKg(goalNow.goalKg)} kg` : ''}
+            {goalNow.goalKg != null && lastKg != null && g.weekly ? ` · ${fmtKg(Math.abs(goalNow.goalKg - lastKg))} kg to go` : ''}
           </Text>
         </Card>
       ) : null}
