@@ -47,12 +47,15 @@ export const RULES = {
  *   streak's bonus instead of ending it. Focus counts by the minute, FOCUS_STEP minutes for 1 XP.
  * - fair: firm, and being one core habit short (of 3 or more) is no miss: the bonus slips SLIP days. The core habits
  *   share CORE_XP a day, the others give a little up to EXTRA_MAX, and a workout counts by its sets.
- * - gentle: fair, and nothing is ever taken away: no strikes, no relapses.
+ * - gentle: fair, and nothing is ever taken away: no strikes, no relapses. Under fair, a rough day (state.badDays,
+ *   one a week) goes by these.
  */
 const FIRST = { missCap: Infinity, relapseMax: Infinity, keepHalf: false, byMinute: false, shared: false, gentle: false };
 const FIRM = { ...FIRST, missCap: 3, relapseMax: 500, keepHalf: true, byMinute: true };
 const FAIR = { ...FIRM, shared: true };
-export const RULE_SETS = { first: FIRST, firm: FIRM, fair: FAIR, gentle: { ...FAIR, gentle: true } };
+const GENTLE = { ...FAIR, gentle: true };
+const ROUGH = { ...GENTLE, rough: true };
+export const RULE_SETS = { first: FIRST, firm: FIRM, fair: FAIR, gentle: GENTLE };
 /** The rules everyone moves to, from the day this version arrives. */
 export const NEW_RULES = 'fair';
 export const CORE_XP = 60;
@@ -62,10 +65,17 @@ export const SLIP = 3;
 export const FULL_WORKOUT = 8; // sets
 const MAX_PRS = 3;
 
-export function rulesOn(state, day) {
+/** The set of rules a day belongs to. */
+export function ruleSetOn(state, day) {
   let key = 'first';
   for (const e of state.program?.xpRules || []) if (e.from <= day) key = e.key;
   return RULE_SETS[key] || FIRST;
+}
+
+/** The rules that judge a day: its set's, or the gentle ones if you called it a rough day. */
+export function rulesOn(state, day) {
+  const set = ruleSetOn(state, day);
+  return set.shared && !set.gentle && state.badDays?.[day] ? ROUGH : set;
 }
 
 export const WORKOUT_XP = 25;
@@ -214,7 +224,7 @@ export function progression(state, today = dayKey()) {
           events.push({ day: d, type: 'heal', xp: 0, text: `${RULES.healAfter} perfect days healed a strike` });
         }
       } else if (isRestDay(state, d)) {
-        events.push({ day: d, type: 'rest', xp: 0, text: 'Minimum day · no strike' });
+        events.push({ day: d, type: 'rest', xp: 0, text: 'Rough day · no strike' });
       } else if (parts.near) {
         missesInRow = 0;
         power = Math.max(0, power - SLIP);
@@ -224,6 +234,11 @@ export function progression(state, today = dayKey()) {
         power = rules.keepHalf ? Math.floor(power / 2) : 0;
         healRun = 0;
         if (redemption) redemption.run = 0;
+        if (rules.rough) {
+          // The strikes you already had stay as they were.
+          events.push({ day: d, type: 'rest', xp: 0, text: 'Rough day · nothing lost' });
+          continue;
+        }
         if (rules.gentle) {
           strikes = 0;
           missesInRow = 0;

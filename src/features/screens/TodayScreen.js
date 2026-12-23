@@ -249,15 +249,15 @@ export default function TodayScreen() {
     const avail = badDayAvailable(state, today);
     if (!avail.ok) {
       ask(
-        'Minimum day used this week',
-        `You can take the next one in ${avail.inDays} day${avail.inDays === 1 ? '' : 's'}. Today, even one habit is a win: start with the easiest.`
+        'Rough day used this week',
+        `The next one is in ${avail.inDays} day${avail.inDays === 1 ? '' : 's'}. Today, even one habit is a win: start with the easiest.`
       );
       return;
     }
     ask(
-      'Switch to a minimum day?',
-      `All today asks is this: ${minimumNames(state)}. Do that and the day is not a miss: no strike, no XP lost. Your streak and multiplier just pause. One minimum day every ${BAD_DAY_EVERY} days.`,
-      'Switch',
+      'Call it a rough day?',
+      `Nothing can be lost today: no XP, no strike. If you can, do just this: ${minimumNames(state)}. Then your streak and multiplier only pause. One rough day every ${BAD_DAY_EVERY} days.`,
+      'Rough day',
       () => setBadDay(today, true)
     );
   };
@@ -283,13 +283,13 @@ export default function TodayScreen() {
       {away ? <AwayCard gap={away} today={today} /> : <NeverMissTwice prog={prog} />}
       <WeekSummaryCard today={today} now={now} />
 
-      {hour >= 17 && missingCore.length && !prog.todayVacation && !prog.todayPerfect && !prog.firstDay ? (
+      {hour >= 17 && missingCore.length && !badToday && !prog.todayVacation && !prog.todayPerfect && !prog.firstDay ? (
         <View style={[styles.warning, safe ? styles.warningCalm : hoursLeft <= 3 && styles.warningHot]} accessibilityRole="alert">
           <Text style={styles.warningTitle}>
             ⏳ {hoursLeft <= 1 ? 'Less than an hour' : `${hoursLeft} hours`} left {safe ? 'for a perfect day' : 'to save today'}
           </Text>
           <Text style={styles.warningText}>
-            Still to do: {missingCore.map((h) => h.name).join(', ')}.{badToday ? ' That is all today asks.' : ''}{' '}
+            Still to do: {missingCore.map((h) => h.name).join(', ')}.{' '}
             {safe
               ? `${prog.todayNear ? 'Today is safe already. ' : ''}Finish for ×${prog.multiplier.toFixed(2)} XP.`
               : prog.rules.shared && run.coreCount > 2
@@ -302,14 +302,14 @@ export default function TodayScreen() {
       {badToday ? (
         <View style={styles.minimum} accessibilityRole="summary">
           <View style={{ flex: 1 }}>
-            <Text style={styles.minimumTitle}>🌧️ Minimum day</Text>
+            <Text style={styles.minimumTitle}>🌧️ Rough day</Text>
             <Text style={styles.minimumText}>
               {prog.todayRest
-                ? 'Done. Today is safe: no strike. Rest, eat, sleep early.'
-                : `Just this: ${minimumNames(state)}. Everything else is a bonus.`}
+                ? 'Done, and your streak is safe too. Rest, eat, sleep early.'
+                : `Nothing can be lost today. If you can, just this: ${minimumNames(state)}. It keeps your streak too.`}
             </Text>
           </View>
-          <Pressable onPress={() => setBadDay(today, false)} accessibilityRole="button" accessibilityLabel="Undo minimum day" style={styles.undo}>
+          <Pressable onPress={() => setBadDay(today, false)} accessibilityRole="button" accessibilityLabel="Undo rough day" style={styles.undo}>
             <Text style={styles.link}>Undo</Text>
           </Pressable>
         </View>
@@ -361,9 +361,9 @@ export default function TodayScreen() {
               : prog.todayPerfect
               ? `🔥 Perfect day · earning ×${prog.multiplier.toFixed(2)} XP`
               : prog.todayRest
-              ? '🌧️ Minimum day done · no strike today'
+              ? '🌧️ Rough day · your streak is safe'
               : badToday
-              ? `🌧️ Minimum day: ${minimumNames(state)} keeps today safe`
+              ? '🌧️ Rough day · nothing can be lost'
               : run.coreCount === 0
               ? 'No core habits yet'
               : `Finish your ${run.coreCount === 1 ? 'core habit' : `${run.coreCount} core habits`} for ×${prog.multiplier.toFixed(2)} XP`}

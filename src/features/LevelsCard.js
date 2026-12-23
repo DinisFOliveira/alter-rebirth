@@ -2,7 +2,8 @@ import React, { useState } from 'react';
 import { Pressable, StyleSheet, Text, View } from 'react-native';
 import { Card } from './components';
 import { STREAK_BLOCK, STREAK_XP, programStatus } from './program';
-import { CORE_XP, EXTRA_MAX, FOCUS_MAX, FOCUS_STEP, FULL_WORKOUT, RULES, progression } from './progression';
+import { CORE_XP, EXTRA_MAX, FOCUS_MAX, FOCUS_STEP, FULL_WORKOUT, RULES, progression, ruleSetOn } from './progression';
+import { BAD_DAY_EVERY } from './wellbeing';
 import { useNow } from './now';
 import { dayKey, useStore } from './store';
 import { colors, MIN_TAP, numBold, pixel } from './theme';
@@ -26,6 +27,7 @@ function rulesText(rules, name) {
             ? `${RULES.strikesToRelapse} strikes = relapse: ${name} loses up to ${rules.relapseMax} XP, and can drop a level.`
             : `${RULES.strikesToRelapse} strikes = relapse: ${name} falls back to the start of the previous level, and can lose its evolution.`,
           `${RULES.healAfter} perfect days in a row heal one strike.`,
+          ...(rules.shared ? [`Call it a rough day on Today, once every ${BAD_DAY_EVERY} days, and nothing can be lost: no XP, no strike.`] : []),
         ]),
   ];
 }
@@ -93,8 +95,8 @@ export default function LevelsCard() {
           {[
             `A perfect day means every core habit is done (${run.coreCount} right now). Hold a habit's name in Today to make it core.`,
             `Perfect days in a row multiply that day's XP: +${Math.round(RULES.streakBonus * 100)}% per day, up to ×${RULES.maxMultiplier}.`,
-            `Every ${STREAK_BLOCK} perfect days in a row give +${STREAK_XP} XP. A missed day starts the count again; a minimum day or a vacation pauses it.`,
-            ...rulesText(prog.rules, state.alterName),
+            `Every ${STREAK_BLOCK} perfect days in a row give +${STREAK_XP} XP. A missed day starts the count again; a rough day with its few habits done or a vacation pauses it.`,
+            ...rulesText(ruleSetOn(state, today), state.alterName),
             'Each level up is a new alter, up to level 10. Each level needs more XP than the last. Today is only judged once it ends.',
           ].map((t) => (
             <Text key={t} style={styles.rule}>

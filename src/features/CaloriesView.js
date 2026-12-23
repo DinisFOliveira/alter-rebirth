@@ -216,7 +216,7 @@ export default function CaloriesView() {
       title: dayLabel,
       anchor: anchorOf(ev),
       items: [
-        { label: copyLabel, icon: 'documents-outline', onPress: () => setCopying(true) },
+        { label: 'Copy from another day', icon: 'documents-outline', onPress: () => setCopying(true) },
         ...(allIds.length ? [{ label: 'Select', icon: 'checkmark-circle-outline', onPress: () => setSelecting([]) }] : []),
         { label: note ? 'Edit note' : 'Add a note', icon: 'create-outline', onPress: () => setNoting(true) },
         ...(allIds.length ? [{ label: 'Save as one of my meals', icon: 'bookmark-outline', onPress: () => setSaving({ totals: r.diary.totals }) }] : []),

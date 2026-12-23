@@ -239,7 +239,7 @@ export function DayLinks({ today, now, onFocus, onMinimum, onSupport }) {
             }
           : null,
         onMinimum
-          ? { key: 'minimum', icon: 'rainy', color: colors.blue, label: 'Rough day?', sub: 'Switch to the minimum', onPress: onMinimum }
+          ? { key: 'minimum', icon: 'rainy', color: colors.blue, label: 'Rough day?', sub: 'Nothing can be lost', onPress: onMinimum }
           : null,
         onSupport ? { key: 'support', icon: 'heart', color: colors.danger, label: 'Need to talk to someone?', onPress: onSupport } : null,
       ]}

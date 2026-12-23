@@ -52,11 +52,11 @@ export default function SleepCard({ onMinimumDay }) {
     <View style={styles.late}>
       <Text style={styles.lateText}>
         You were still up at {late}. No guilt: just make today simpler. Water, food, an early night
-        {onMinimumDay ? ', and if it feels heavy, take the minimum day.' : '.'}
+        {onMinimumDay ? ', and if it feels heavy, call it a rough day.' : '.'}
       </Text>
       {onMinimumDay ? (
         <Pressable onPress={onMinimumDay} accessibilityRole="button" style={styles.lateLink}>
-          <Text style={styles.link}>🌧️ Switch to the minimum day</Text>
+          <Text style={styles.link}>🌧️ Call it a rough day</Text>
         </Pressable>
       ) : null}
     </View>
