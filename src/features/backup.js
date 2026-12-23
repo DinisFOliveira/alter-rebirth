@@ -12,9 +12,10 @@ const APP = 'alter-rebirth';
 
 export const backupName = () => `alter-rebirth-${dayKey()}.json`;
 
-export function makeBackup(state) {
-  return JSON.stringify({ app: APP, version: 1, exportedAt: new Date().toISOString(), state });
-}
+/** A backup of a saved state, given as the text it is saved as. */
+const wrap = (text) => `{"app":"${APP}","version":1,"exportedAt":"${new Date().toISOString()}","state":${text}}`;
+
+export const makeBackup = (state) => wrap(JSON.stringify(state));
 
 /** The saved state inside a backup, or an error message. */
 export function readBackup(text) {
@@ -32,8 +33,11 @@ export function readBackup(text) {
 }
 
 /** Opens the share sheet with the backup file (Save to Files, AirDrop, Mail…). */
-export async function shareBackup(state) {
-  const text = makeBackup(state);
+export const shareBackup = (state) => shareText(JSON.stringify(state));
+
+/** The same, for a state that is still text because it may not open. */
+export async function shareText(saved) {
+  const text = wrap(saved);
   if (Platform.OS === 'web') {
     const url = URL.createObjectURL(new Blob([text], { type: 'application/json' }));
     const a = document.createElement('a');
