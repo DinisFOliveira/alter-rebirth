@@ -8,7 +8,9 @@ import { dayKey, useStore } from '../store';
 import { dayKind, eur, spendsBetween } from '../money';
 import { TabContext } from '../nav';
 import { programStatus } from '../program';
+import { celebrate } from '../Party';
 import { progression } from '../progression';
+import { showToast } from '../toast';
 import { useNow } from '../now';
 import { sleepBucket, sleepMinutes } from '../sleep';
 import { fmtDuration } from '../clock';
@@ -30,6 +32,7 @@ import {
   dayProgress,
   isReviewed,
   labelFor,
+  reviewRun,
 } from '../review';
 
 const EMPTY = {
@@ -136,8 +139,8 @@ function Fact({ value, label, color = colors.text }) {
   );
 }
 
-/** The day's review. `header` is the sheet's title, pinned on top of the list. */
-export default function ReviewScreen({ day, header }) {
+/** The day's review. `header` is the sheet's title, pinned on top of the list; `onSaved` closes it. */
+export default function ReviewScreen({ day, header, onSaved }) {
   const { state, saveJournal, setNoSpend } = useStore();
   const openTab = useContext(TabContext);
   const now = useNow();
@@ -193,9 +196,24 @@ export default function ReviewScreen({ day, header }) {
   const canSave = draft.mood > 0;
   const onSave = () => {
     if (!canSave) return;
-    saveJournal(d, { ...saved, ...draft, sleep: sleepValue ?? null, reviewed: true });
+    const entry = { ...saved, ...draft, sleep: sleepValue ?? null, reviewed: true };
+    saveJournal(d, entry);
+    if (done) {
+      Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success).catch(() => {});
+      setJustSaved(true);
+      return;
+    }
+    // The first time, that's the day done: close, and show what it earned (a week of reviews gets a party).
+    const journal = { ...state.journal, [d]: entry };
+    const gain = `+${progression({ ...state, journal }, today).earned[d] - xpToday} XP`;
+    const run = reviewRun(journal, d);
+    onSaved?.();
+    if (run % 7 === 0 && draft.mood > LOW_MOOD) {
+      celebrate({ key: `review-${d}`, emoji: '🌙', title: `${run} reviews in a row`, sub: gain });
+      return;
+    }
     Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success).catch(() => {});
-    setJustSaved(true);
+    showToast(`🌙 ${run > 1 ? `${run} days reviewed in a row` : 'Day reviewed'} · ${gain}`);
   };
 
   const past = Object.entries(state.journal)

@@ -23,6 +23,7 @@ import ReviewSheet, { REVIEW_FROM_HOUR } from '../features/ReviewSheet';
 import ReviewToast from '../features/ReviewToast';
 import { NIGHT_SCREEN, inNight } from '../features/sleep';
 import { onSpendLink } from '../features/spendLink';
+import { useSheetOpen } from '../features/sheets';
 import SpendSheet from '../features/SpendSheet';
 import AlterScreen from '../features/screens/AlterScreen';
 import MoneyScreen from '../features/screens/MoneyScreen';
@@ -217,6 +218,7 @@ export default function Home() {
       showToast(`${catInfo(cat).emoji} ${eur(amount)}${place ? ` at ${place}` : ''}${leftToday(after, day)}`, { label: 'Change', onPress: () => setSpend({ entry: { ...entry, id } }) });
     };
   });
+  const sheetOpen = useSheetOpen();
   const ready = !!state;
   useEffect(() => (ready ? onSpendLink((s: Parameters<typeof heardSpend.current>[0]) => heardSpend.current(s)) : undefined), [ready]);
   const stage = state ? stageIndexFor(levelInfo(computeXp(state)).level) : 0;
@@ -337,9 +339,9 @@ export default function Home() {
       <ReviewSheet visible={reviewOpen} day={reviewDay} onClose={() => setReviewOpen(false)} />
       <SpendSheet open={spend} onClose={() => setSpend(null)} />
       <PartyHost />
-      {/* After the cover, so the level-up isn't hidden under it. */}
+      {/* After the cover and any sheet, so the level-up isn't hidden under them. */}
       <EvolutionModal
-        visible={evolved && !cover}
+        visible={evolved && !cover && !sheetOpen}
         firstTime={firstTime}
         stage={stage}
         name={state.alterName}

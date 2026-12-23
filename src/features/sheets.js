@@ -72,6 +72,14 @@ export function PageSheet({ visible, onClose, color = colors.bg, half = false, c
   return null;
 }
 
+/**
+ * Is a sheet open, or still sliding away? On the iPhone nothing else can come up over the app
+ * meanwhile, so a full-screen moment (the evolution) waits for this to be false.
+ */
+export function useSheetOpen() {
+  return useSyncExternalStore(subscribe, () => sheets.size > 0, () => false);
+}
+
 /** The content of the sheet screen sheet/[id]. */
 export function SheetScreen({ id }) {
   const navigation = useNavigation();
