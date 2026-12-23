@@ -196,17 +196,13 @@ export function Button({ label, onPress, color = colors.accent, outline = false,
   );
 }
 
+// Sheets are native iOS sheets: see sheets.js.
+export { PageSheet } from './sheets';
+
 /**
  * Bottom-sheet style prompt with a text field and optional emoji picker.
  * Pass `initial` ({ text, emoji, choice }) to edit an existing item.
  */
-/**
- * A page sheet that keeps its content (and a dark background) while it slides away,
- * so the iPhone never shows a white sheet for a moment. Each opening still starts fresh.
- */
-// Sheets are native iOS sheets now: see sheets.js.
-export { PageSheet } from './sheets';
-
 export function PromptModal({
   visible,
   title,
@@ -365,8 +361,8 @@ const styles = StyleSheet.create({
   doneKeyText: { color: colors.accentText, fontSize: 17, fontWeight: '700' },
   title: { color: colors.text, fontSize: 32, fontWeight: '800', letterSpacing: 0, ...pixelBold },
   sub: { color: colors.muted, fontSize: 15, marginTop: 4 },
-  button: { paddingVertical: 14, borderRadius: 14, alignItems: 'center' },
-  buttonText: { fontWeight: '700', fontSize: 16 },
+  button: { paddingVertical: 14, paddingHorizontal: 6, borderRadius: 14, alignItems: 'center', justifyContent: 'center' },
+  buttonText: { fontWeight: '700', fontSize: 16, textAlign: 'center' },
   backdrop: { flex: 1, backgroundColor: 'rgba(0,0,0,0.6)' },
   sheet: {
     backgroundColor: colors.card,
