@@ -31,8 +31,8 @@ function QuitCard({ quit, now, onReset, onMenu, onSetCost }) {
   const saved = moneySaved(quit, now);
   const { d, h, m, s } = splitDuration(elapsed);
   const next = MILESTONES.find((x) => x.days * DAY > elapsed);
-  const prevDays = [...MILESTONES].reverse().find((x) => x.days * DAY <= elapsed)?.days ?? 0;
-  const progress = next ? (elapsed - prevDays * DAY) / ((next.days - prevDays) * DAY) : 1;
+  // Counted from day one: a week clean is halfway to two weeks, not back at 0%.
+  const progress = next ? elapsed / (next.days * DAY) : 1;
   const reached = MILESTONES.filter((x) => x.days * DAY <= elapsed);
 
   return (

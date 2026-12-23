@@ -27,7 +27,7 @@ export default function ChallengesCard() {
             </View>
             <ProgressBar value={Math.min(1, g.current / g.goal)} />
             <Text style={styles.goalBest}>
-              {done ? `Done. Best run: ${g.best} ${g.unit}` : g.best ? `Best run: ${g.best} ${g.best === 1 ? g.unit.slice(0, -1) : g.unit}` : 'Starts today'}
+              {done ? `Done. Best run: ${g.best} ${g.unit}` : g.best ? `Best run: ${g.best} ${g.best === 1 ? g.unit.slice(0, -1) : g.unit}` : g.first}
             </Text>
           </View>
         );

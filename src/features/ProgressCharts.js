@@ -83,9 +83,6 @@ export function WeightChart({ state }) {
   });
   if (seg.length > 1) segments.push(seg);
 
-  const lastIdx = weights.map((w, i) => (w != null ? i : -1)).filter((i) => i >= 0);
-  const recent = lastIdx.slice(-5).reverse();
-
   // Tap anywhere on the chart: the nearest day with a weigh-in or an average is picked.
   const pick = (e) => {
     // The phone gives locationX; the browser's click only has offsetX.
@@ -158,9 +155,6 @@ export function WeightChart({ state }) {
           <Text style={styles.legendText}>7-day average</Text>
         </View>
       </View>
-      <Text style={[styles.muted, { marginTop: 6 }]}>
-        Recent: {recent.map((i) => `${shortDate(days[i])} ${fmtKg(weights[i])}`).join(' · ')}
-      </Text>
     </View>
   );
 }
