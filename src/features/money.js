@@ -110,6 +110,50 @@ const lastDayOf = (month) => {
   return `${month}-${String(daysInMonth(y, m)).padStart(2, '0')}`;
 };
 
+/** The first day with anything logged, or null. */
+const firstDay = perObject((money) => {
+  const days = [...(money.log || []).map((e) => e.day), ...Object.keys(money.noSpend || {})];
+  return days.length ? days.reduce((a, b) => (a < b ? a : b)) : null;
+});
+const firstMoneyDay = (state) => (state.money ? firstDay(state.money) : null);
+
+/** The day a month's log starts: the 1st, or the day you started logging if that was during it (`day` until then). */
+export function monthStart(state, month, day = null) {
+  const first = firstMoneyDay(state) || day;
+  return first && first.slice(0, 7) === month ? first : `${month}-01`;
+}
+
+/**
+ * The budget of a month. The one you started logging in only gets its share from that day on, because nobody
+ * knows what you had spent by then: 9 days of a €300 budget aren't €300.
+ */
+export function monthBudget(state, month, day = null) {
+  const budget = state.money?.budget;
+  if (!budget) return null;
+  const from = monthStart(state, month, day);
+  if (from.endsWith('-01')) return budget;
+  const last = lastDayOf(month);
+  const free = Math.max(0, budget - sum(activeSubs(state)));
+  const share = (daysBetween(from, last) + 1) / Number(last.slice(8));
+  return Math.round(free * share + sum(subCharges(state, from, last)));
+}
+
+const PACE_DAYS = 7;
+
+/**
+ * What you'll have kept of your income when the month ends: { amount, rate, by }. by 'pace': going on as you
+ * have, once there's a week to go by; 'budget': before that, if you stay within it. null when it can't be known.
+ */
+function monthKeep(state, today, { income, budget, freeSpent, subs }) {
+  if (!income) return null;
+  const month = today.slice(0, 7);
+  const days = Number(lastDayOf(month).slice(8));
+  const logged = daysBetween(monthStart(state, month, today), today) + 1;
+  const keep = (amount, by) => ({ amount, rate: amount / income, by });
+  if (logged >= PACE_DAYS) return keep(income - subs - (freeSpent / logged) * days, 'pace');
+  return budget ? keep(income - budget, 'budget') : null;
+}
+
 /** This month so far: spent, the budget left, what's left per day, what's still to be charged. */
 export function monthSummary(state, today) {
   const month = today.slice(0, 7);
@@ -119,27 +163,32 @@ export function monthSummary(state, today) {
   const spent = sum(spends);
   const upcoming = subCharges(state, addDayKey(today, 1), last);
   const comingSubs = sum(upcoming);
-  const budget = state.money?.budget || null;
+  const budget = monthBudget(state, month, today);
+  const subsSoFar = sum(spends.filter((e) => e.cat === 'subs'));
   const daysLeft = daysBetween(today, last) + 1; // today counts
   // What's left to spend freely: the budget minus spent and the subscriptions still to come.
   const left = budget != null ? budget - spent - comingSubs : null;
   const income = state.money?.income || null;
-  const saved = income != null ? income - spent - comingSubs : null;
+  const from = monthStart(state, month, today);
+  const freeSpent = spent - subsSoFar;
+  const freeBudget = budget - subsSoFar - comingSubs;
   return {
     month,
     name: monthName(today),
     spent,
-    subsSoFar: sum(spends.filter((e) => e.cat === 'subs')),
+    subsSoFar,
     comingSubs,
     budget,
+    // Set when the budget only counts from the day you started logging.
+    budgetFrom: budget != null && !from.endsWith('-01') ? from : null,
     left,
     daysLeft,
     perDay: left != null ? left / daysLeft : null,
-    // The share of the month already gone vs the share of the budget already spent.
-    pace: budget ? spent / budget - (daysBetween(first, today) + 1) / (daysBetween(first, last) + 1) : null,
+    // The share of the free budget already spent vs the share of the month already gone. Fixed costs stay
+    // out of it: rent on the 1st isn't going fast.
+    pace: freeBudget > 0 ? freeSpent / freeBudget - (daysBetween(from, today) + 1) / (daysBetween(from, last) + 1) : null,
     income,
-    saved,
-    rate: income ? saved / income : null,
+    keep: monthKeep(state, today, { income, budget: state.money?.budget, freeSpent, subs: Math.max(subsSoFar + comingSubs, sum(activeSubs(state))) }),
     cats: byCategory(spends),
     today: sum(spends.filter((e) => e.day === today)),
   };
@@ -162,13 +211,13 @@ const monthLog = (state, day) => (state.money?.log && byMonth(state.money.log)[d
  * day, shared by the days left (that one included). null without a budget.
  */
 export function dayAllowance(state, day) {
-  const budget = state.money?.budget;
-  if (!budget) return null;
   const month = day.slice(0, 7);
-  const first = `${month}-01`;
+  const budget = monthBudget(state, month, day);
+  if (!budget) return null;
+  const from = monthStart(state, month, day);
   const last = lastDayOf(month);
   const before = sum(monthLog(state, day).filter((e) => e.day < day));
-  return (budget - sum(subCharges(state, first, last)) - before) / (daysBetween(day, last) + 1);
+  return (budget - sum(subCharges(state, from, last)) - before) / (daysBetween(day > from ? day : from, last) + 1);
 }
 
 const spentOn = (state, day) => sum(monthLog(state, day).filter((e) => e.day === day));
@@ -200,16 +249,11 @@ export function dayKind(state, day) {
   if (allowance == null) return 'logged';
   if (spent <= Math.max(0, allowance) + 0.005) return 'under';
   const month = day.slice(0, 7);
+  const from = monthStart(state, month);
   const last = lastDayOf(month);
-  const free = state.money.budget - sum(subCharges(state, `${month}-01`, last));
+  const free = monthBudget(state, month) - sum(subCharges(state, from, last));
   const soFar = sum(monthLog(state, day).filter((e) => e.day <= day));
-  return soFar <= (free * Number(day.slice(8))) / Number(last.slice(8)) ? 'under' : 'over';
-}
-
-/** The first day with anything logged, or null. */
-function firstMoneyDay(state) {
-  const days = [...(state.money?.log || []).map((e) => e.day), ...Object.keys(state.money?.noSpend || {})];
-  return days.length ? days.reduce((a, b) => (a < b ? a : b)) : null;
+  return soFar <= (free * (daysBetween(from, day) + 1)) / (daysBetween(from, last) + 1) ? 'under' : 'over';
 }
 
 /** Days in a row within budget, and the best run. A day with nothing logged pauses it, one over ends it. */
@@ -306,11 +350,14 @@ export function checkupPrompt(state, today) {
   });
   const goals = (state.money?.goals || []).filter((g) => g.saved < g.target);
   const subs = activeSubs(state);
+  const started = firstMoneyDay(state);
+  const recent = started && started > `${shiftMonth(month, -2)}-01`;
   return [
     'You are helping me spend better. Speak my language, be direct and kind, and keep it short. These are my numbers, from my own spending log.',
     '',
     m.income ? `Comes in each month: ${eur(m.income)}` : null,
-    m.budget ? `Monthly budget: ${eur(m.budget)}` : null,
+    state.money?.budget ? `Monthly budget: ${eur(state.money.budget)}` : null,
+    recent ? `I only started logging on ${started}, so what I spent before that isn't here.` : null,
     `This month so far (day ${Number(today.slice(8))}): ${eur(m.spent)} (${m.cats.map((c) => `${catInfo(c.cat).label} ${eur(c.total)}`).join(', ') || 'nothing logged'})`,
     lines.some(Boolean) ? 'Before that:' : null,
     ...lines,
@@ -337,8 +384,10 @@ export function lastMonthReview(state, today) {
   if (!spends.length) return null;
   const spent = sum(spends);
   const prevMonth = addDayKey(`${first}-01`, -1).slice(0, 7);
-  const before = sum(spendsBetween(state, `${prevMonth}-01`, lastDayOf(prevMonth)));
-  const budget = state.money?.budget || null;
+  // A month logged only in part can't be compared with a whole one.
+  const whole = (month) => monthStart(state, month).endsWith('-01');
+  const before = whole(first) && whole(prevMonth) ? sum(spendsBetween(state, `${prevMonth}-01`, lastDayOf(prevMonth))) : 0;
+  const budget = monthBudget(state, first);
   const income = state.money?.income || null;
   return {
     name: monthName(`${first}-01`),
@@ -347,7 +396,7 @@ export function lastMonthReview(state, today) {
     underBudget: budget != null ? budget - spent : null,
     before: before || null,
     top: byCategory(spends)[0] || null,
-    rate: income ? (income - spent) / income : null,
+    rate: income && whole(first) ? (income - spent) / income : null,
   };
 }
 

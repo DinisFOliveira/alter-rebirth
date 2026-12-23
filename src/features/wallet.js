@@ -5,6 +5,7 @@
  * state.money.accounts = [{ id, name, kind, value, at }]     value in €; at: when it was last updated (ms)
  *   Trading 212 also has { currency, cash, cost, result, positions: [{ name, ticker, qty, value, result }] }
  * state.money.worth = { day: total }                          the total at the end of each day it changed
+ * state.money.told = { day: change }                          how much of that was adding or removing an account
  * state.money.stepSeen                                        the highest milestone already celebrated
  */
 import { addDays, dayKey, daysBetween, parseDay } from './dates';
@@ -44,14 +45,18 @@ export function stepFor(total) {
 
 /**
  * The money state after its accounts changed: today's total is kept for the chart. A change you made to the
- * accounts themselves (a new one, one removed) moves the milestones without celebrating them.
+ * accounts themselves (quiet: a new one, one removed; before: the total until then) moves the milestones
+ * without celebrating them, and isn't money you made or lost.
  */
-export function withWorth(money, today, { quiet = false } = {}) {
+export function withWorth(money, today, { quiet = false, before = 0 } = {}) {
   const total = walletTotal(money);
   const worth = { ...(money.worth || {}) };
   if (money.accounts?.length) worth[today] = total;
   else delete worth[today];
-  return { ...money, worth, stepSeen: quiet ? stepFor(total).from : money.stepSeen || 0 };
+  const next = { ...money, worth, stepSeen: quiet ? stepFor(total).from : money.stepSeen || 0 };
+  if (!quiet) return next;
+  const told = money.told || {};
+  return { ...next, told: { ...told, [today]: r2((told[today] || 0) + total - before) } };
 }
 
 /** The milestone just reached and not celebrated yet, or null. */
@@ -75,11 +80,16 @@ export function worthSeries(money, today, days = 90) {
   });
 }
 
-/** How the total changed over about a month: { by, since }, or null with less than a day to compare. */
+/**
+ * How the total changed over about a month: { by, since }, or null with less than a day to compare. Accounts
+ * added or removed in between don't count: that money was there all along.
+ */
 export function worthChange(money, today, days = 30) {
   const s = worthSeries(money, today, days + 1);
   if (s.length < 2) return null;
-  return { by: r2(s[s.length - 1].total - s[0].total), since: s[0].day };
+  const since = s[0].day;
+  const told = Object.entries(money.told || {}).reduce((n, [day, change]) => (day > since && day <= today ? n + change : n), 0);
+  return { by: r2(s[s.length - 1].total - s[0].total - told), since };
 }
 
 /** Days since an account was updated by hand, or null if it updates itself. */

@@ -21,17 +21,19 @@ export const SOCIAL_LADDER = [
   { key: 'ask-out', text: 'Ask for what you want: a number, a date, a favour. A no is still a win.' },
 ];
 
-/** This week's challenge, and how you did if it's already logged. */
+/** The harder half, which keeps going round once you've climbed them all. */
+const SOCIAL_AGAIN = SOCIAL_LADDER.slice(SOCIAL_LADDER.length / 2);
+
+/** This week's challenge, and how you did if it's already logged. `of` is null once the ladder is behind you. */
 export function socialThisWeek(state, today) {
   const log = state.social?.log || [];
   const monday = weekStart(today);
   const done = log.find((e) => e.day >= monday && e.day <= today) || null;
-  // Every attempt moves you up the ladder; the last rung repeats.
+  // Every attempt moves you up the ladder.
   const before = log.filter((e) => e.day < monday).length;
-  const challenge = done
-    ? SOCIAL_LADDER.find((c) => c.key === done.key) || SOCIAL_LADDER[0]
-    : SOCIAL_LADDER[Math.min(before, SOCIAL_LADDER.length - 1)];
-  return { challenge, done, step: Math.min(before, SOCIAL_LADDER.length - 1) + 1, of: SOCIAL_LADDER.length };
+  const next = SOCIAL_LADDER[before] || SOCIAL_AGAIN[(before - SOCIAL_LADDER.length) % SOCIAL_AGAIN.length];
+  const challenge = (done && SOCIAL_LADDER.find((c) => c.key === done.key)) || next;
+  return { challenge, done, step: before + 1, of: before < SOCIAL_LADDER.length ? SOCIAL_LADDER.length : null };
 }
 
 export const HAIRCUT_EVERY = 28;
@@ -67,10 +69,10 @@ export function costPerWorkout(state, today) {
 
 const DAY = 24 * 60 * 60 * 1000;
 
-/** Money a quit has saved since its last slip (null without a daily cost). */
+/** Money a quit has saved (null without a daily cost). A slip restarts the clock, not this: `kept` is from the runs before. */
 export function moneySaved(quit, nowMs) {
   if (!(quit.perDay > 0)) return null;
-  return Math.floor((nowMs - quit.startedAt) / DAY) * quit.perDay;
+  return (quit.kept || 0) + Math.floor((nowMs - quit.startedAt) / DAY) * quit.perDay;
 }
 
 /** Quit-timer milestones, in days. */
@@ -80,9 +82,12 @@ export const QUIT_MILESTONES = [
   { days: 7, label: '1 week' },
   { days: 14, label: '2 weeks' },
   { days: 30, label: '1 month' },
+  { days: 60, label: '2 months' },
   { days: 90, label: '3 months' },
   { days: 180, label: '6 months' },
+  { days: 270, label: '9 months' },
   { days: 365, label: '1 year' },
+  { days: 730, label: '2 years' },
 ];
 
 /** The next milestone of a quit after `nowMs`: { label, at } or null. */
