@@ -2,7 +2,7 @@ import React, { createContext, useContext, useEffect, useState } from 'react';
 import { Alert } from 'react-native';
 import { shareText } from './backup';
 import { addDays, dayKey, parseDay } from './dates';
-import { levelInfo, progression } from './progression';
+import { NEW_RULES, levelInfo, progression } from './progression';
 import { DEFAULT_CORE, HABIT_PARTS, PLAN_HABITS, PRESETS_VERSION, SKINCARE, SLEEP_HABIT, nameKey, withShortNames } from './habitPresets';
 import { withFinished, withToggled, without } from './habitTimers';
 import { DEFAULT_PLAN, EMPTY_BODY, cycleFor, isCustomPlan, shortDate } from './plan';
@@ -12,7 +12,7 @@ import { EXERCISES } from './exercises';
 import { shiftTime } from './clock';
 import { followNights, SLEEP_GOAL_MIN, sleepMinutes } from './sleep';
 import { EMPTY_MONEY, guessCat, subCharges } from './money';
-import { moneySaved } from './life';
+import { moneySaved, withBlock } from './life';
 import { forgetT212 } from './t212';
 import { counts, walletTotal, withWorth } from './wallet';
 import { EMPTY_NUTRITION, QUICK_ADD, entryTime, entryTotals, foodTargets, mealForTime } from './nutrition';
@@ -65,6 +65,7 @@ const makeProgram = (startDay, coreIds) => ({
   planCore: true,
   coreIds,
   coreHistory: [{ from: startDay, ids: coreIds }],
+  xpRules: [{ from: startDay, key: NEW_RULES }],
 });
 
 /** New core habits from today on; today's earlier change (if any) is replaced. */
@@ -115,6 +116,7 @@ function makeDefaultState() {
     social: { log: [] }, // social challenges: [{ day, key, ok }]
     haircut: null, // day of the last haircut
     focus: {}, // { day: focus blocks finished }
+    focusTime: {}, // { day: minutes in them }
     timer: null, // { mode: 'focus' | 'break', startedAt, endsAt } while a focus timer runs
     habitTimers: {}, // { habitId: { day, total, left, endsAt } } countdowns on habits, see habitTimers.js
     vacations: [], // [{ from, to }], see wellbeing.js
@@ -161,11 +163,13 @@ function migrate(saved) {
 
   // There is no onboarding any more: a state saved before finishing it gets a run straight away.
   let program = saved.program
-    ? over({ ...makeProgram(saved.program.startDay || dayKey(), saved.program.coreIds || []), planCore: false, judgeFrom: null }, saved.program)
+    ? over({ ...makeProgram(saved.program.startDay || dayKey(), saved.program.coreIds || []), planCore: false, judgeFrom: null, xpRules: null }, saved.program)
     : makeProgram(dayKey(), defaultCoreIds(habits));
   // The hard level rules (penalties, strikes) only judge days from when they arrived.
   if (!program.judgeFrom) program = { ...program, judgeFrom: dayKey() };
   delete program.hardMode;
+  // New XP rules count from the day they arrive: the past keeps what it earned and lost.
+  if (!program.xpRules) program = { ...program, xpRules: [{ from: dayKey(), key: NEW_RULES }] };
   // One time: the year plan's habits become the core habits (from today; past days keep their old core).
   if (!program.planCore) {
     const planCore = defaultCoreIds(habits);
@@ -612,8 +616,7 @@ export function StoreProvider({ children }) {
       update((s) => {
         if (!s.timer) return {};
         if (s.timer.mode !== 'focus') return { timer: null };
-        const day = dayKey(new Date(s.timer.endsAt));
-        return { timer: null, focus: { ...s.focus, [day]: (s.focus?.[day] || 0) + 1 } };
+        return { timer: null, ...withBlock(s, s.timer) };
       });
     },
     /** Starts, pauses or carries on the countdown of a habit with a time. */
@@ -641,6 +644,13 @@ export function StoreProvider({ children }) {
         vacations: (s.vacations || [])
           .filter((v) => v.to || v.from < day)
           .map((v) => (v.to ? v : { ...v, to: dayKey(addDays(parseDay(day), -1)) })),
+      }));
+    },
+    /** A break you tell about afterwards (see awayGap): those days weren't misses. `yes` false leaves them as they were. */
+    answerAway({ from, to }, yes) {
+      update((s) => ({
+        prefs: { ...s.prefs, awayAnswered: to },
+        ...(yes ? { vacations: [...(s.vacations || []).filter((v) => v.to), { from, to }, ...(s.vacations || []).filter((v) => !v.to)] } : {}),
       }));
     },
     // ----- Year plan logs -----

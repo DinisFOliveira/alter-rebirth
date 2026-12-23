@@ -11,7 +11,7 @@ import { lookupBarcode, searchDeniz, searchOff } from './foodApi';
 import { QUICK_ADD, mealForTime, entryTotals, findFoodByCode, macroKcal, oddLabel, scaleFood, searchFoods, servingUnit, weightOf } from './nutrition';
 import { fmt, parseNumber } from './planUi';
 import { useStore } from './store';
-import { colors, MIN_TAP, pixel, num as numStyle } from './theme';
+import { accentStyles, colors, MIN_TAP, num as numStyle, pixel } from './theme';
 
 const TABS = [
   { key: 'search', label: 'Search' },
@@ -664,7 +664,7 @@ function Num({ label, unit, value, onChange, bad, auto }) {
   );
 }
 
-const styles = StyleSheet.create({
+const styles = accentStyles(() => ({
   screen: { flex: 1, backgroundColor: colors.bg },
   tabs: { zIndex: 1, backgroundColor: colors.bg, flexDirection: 'row', gap: 6, paddingHorizontal: 16, paddingTop: 12 },
   when: { zIndex: 1, backgroundColor: colors.bg, paddingHorizontal: 16, paddingTop: 4, borderBottomWidth: StyleSheet.hairlineWidth, borderBottomColor: colors.border },
@@ -723,4 +723,4 @@ const styles = StyleSheet.create({
   input: { flex: 1, minWidth: 0, color: colors.text, fontSize: 17, fontWeight: '700', minHeight: 46 },
   unit: { color: colors.muted, fontSize: 13, fontWeight: '600' },
   text: { backgroundColor: colors.card, borderRadius: 12, borderWidth: 1, borderColor: colors.border, paddingHorizontal: 12, color: colors.text, fontSize: 16, minHeight: 46 },
-});
+}));

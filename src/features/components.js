@@ -14,7 +14,7 @@ import {
   TextInput,
   View,
 } from 'react-native';
-import { colors, MIN_TAP, pixelBold, radius, textOn } from './theme';
+import { accentStyles, colors, MIN_TAP, pixelBold, radius, textOn } from './theme';
 
 /**
  * Native action menu: an iOS action sheet, or an alert elsewhere.
@@ -321,7 +321,7 @@ function PromptSheet({ title, placeholder, emojis, choices, choiceLabel, submitL
   );
 }
 
-const styles = StyleSheet.create({
+const styles = accentStyles(() => ({
   card: {
     backgroundColor: colors.card,
     borderRadius: radius,
@@ -399,4 +399,4 @@ const styles = StyleSheet.create({
     backgroundColor: colors.cardAlt,
   },
   chipText: { color: colors.text, fontWeight: '600', fontSize: 14 },
-});
+}));

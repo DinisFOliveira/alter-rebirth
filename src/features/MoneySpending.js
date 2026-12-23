@@ -1,5 +1,5 @@
 import React, { useContext, useState } from 'react';
-import { Pressable, StyleSheet, Text, TextInput, useWindowDimensions, View } from 'react-native';
+import { Pressable, Text, TextInput, useWindowDimensions, View } from 'react-native';
 import * as Clipboard from 'expo-clipboard';
 import * as Haptics from 'expo-haptics';
 import { Ionicons } from '@expo/vector-icons';
@@ -29,7 +29,7 @@ import { shortDate } from './plan';
 import { cheerControl } from './SpendSheet';
 import SpendsSheet from './SpendsSheet';
 import { useStore } from './store';
-import { colors, MIN_TAP, num, numBold, pixel } from './theme';
+import { accentStyles, colors, MIN_TAP, num, numBold, pixel } from './theme';
 import { showToast } from './toast';
 
 /** Money › Spending: what today can still spend, how the month is going, and the fixed costs. */
@@ -238,7 +238,7 @@ const KIND = {
   zero: { bg: '#4A3B12', mark: '★', color: colors.gold, label: 'no-spend day' },
   under: { bg: '#14463A', mark: '✓', color: colors.accent2, label: 'within the budget' },
   over: { bg: '#4A1A28', mark: '!', color: colors.danger, label: 'over the pace' },
-  logged: { bg: '#1B3357', mark: '•', color: colors.accentText, label: 'spent' },
+  logged: { bg: '#1B3357', mark: '•', color: colors.blue, label: 'spent' },
   empty: { bg: colors.cardAlt, mark: '', color: colors.muted, label: 'nothing logged' },
   future: { bg: 'transparent', mark: '', color: colors.muted, label: 'to come' },
 };
@@ -536,7 +536,7 @@ function Subscriptions({ today }) {
   );
 }
 
-const styles = StyleSheet.create({
+const styles = accentStyles(() => ({
   unit: { color: colors.muted, fontSize: 16, fontWeight: '600' },
   safe: { flexDirection: 'row', alignItems: 'center', gap: 14 },
   hero: { color: colors.text, fontSize: 46, marginTop: 2, ...numBold },
@@ -570,4 +570,4 @@ const styles = StyleSheet.create({
   tipHead: { flexDirection: 'row', alignItems: 'center', gap: 6 },
   tipKicker: { color: colors.gold, fontSize: 11, fontWeight: '800', letterSpacing: 1.1, ...pixel },
   tipText: { color: colors.text, fontSize: 14, lineHeight: 20, marginTop: 6 },
-});
+}));

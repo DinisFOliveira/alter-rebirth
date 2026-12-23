@@ -8,7 +8,7 @@ import { LATE_FROM, LATE_TO, NIGHT_SCREEN, inNight } from './sleep';
 import SupportSheet from './SupportSheet';
 import { useNow } from './now';
 import { useStore } from './store';
-import { colors, num } from './theme';
+import { accentStyles, colors, num } from './theme';
 
 const MINUTE = 60 * 1000;
 const SNOOZE_MIN = 10;
@@ -73,7 +73,7 @@ export default function NightMode() {
   );
 }
 
-const styles = StyleSheet.create({
+const styles = accentStyles(() => ({
   overlay: { ...StyleSheet.absoluteFill, backgroundColor: '#05050A', paddingHorizontal: 28, zIndex: 50 },
   moon: { fontSize: 56, textAlign: 'center' },
   time: { color: colors.text, fontSize: 48, fontWeight: '200', textAlign: 'center', marginTop: 8, ...num },
@@ -81,4 +81,4 @@ const styles = StyleSheet.create({
   text: { color: colors.muted, fontSize: 15, lineHeight: 22, textAlign: 'center', marginTop: 10 },
   link: { minHeight: 44, justifyContent: 'center', marginTop: 8 },
   linkText: { color: colors.accentText, fontSize: 14, textAlign: 'center' },
-});
+}));

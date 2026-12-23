@@ -1,5 +1,5 @@
 import React, { useState } from 'react';
-import { Pressable, StyleSheet, Text, View } from 'react-native';
+import { Pressable, Text, View } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
 import { Card } from './components';
 import { daysBetween } from './dates';
@@ -22,7 +22,7 @@ import { tipFor } from './tips';
 import { LIGHTEST_TEXT, fmt, fmtKg, fmtRate, heldText } from './planUi';
 import { useNow } from './now';
 import { dayKey, useStore } from './store';
-import { colors, MIN_TAP, pixel, numBold } from './theme';
+import { accentStyles, colors, MIN_TAP, numBold, pixel } from './theme';
 
 /** The plan (the year plan or your own): today's phase, calories and macros, the weight trend and what's coming. */
 export default function PlanCard() {
@@ -160,7 +160,7 @@ function changeNote(change, days, custom) {
   return `${CHANGE_ICON[change.key]} Phase ${change.index + 1} (${name}) starts ${when}. ${PLAN_CHANGE_TEXT[change.key]}`;
 }
 
-const styles = StyleSheet.create({
+const styles = accentStyles(() => ({
   rateRow: { flexDirection: 'row', alignItems: 'center', gap: 8, marginTop: 10 },
   rateDot: { width: 10, height: 10, borderRadius: 5 },
   rateText: { color: colors.text, fontSize: 13, fontWeight: '600', flex: 1 },
@@ -177,4 +177,4 @@ const styles = StyleSheet.create({
   macroLabel: { color: colors.muted, fontSize: 12, marginTop: 1 },
   note: { color: colors.text, fontSize: 13, marginTop: 12, lineHeight: 19 },
   noteMuted: { color: colors.muted, fontSize: 12, marginTop: 12 },
-});
+}));

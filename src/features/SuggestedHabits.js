@@ -5,7 +5,7 @@ import { Ionicons } from '@expo/vector-icons';
 import { Card } from './components';
 import { HABIT_GROUPS, PLAN_HABITS, SLEEP_HABIT, nameKey } from './habitPresets';
 import { useStore } from './store';
-import { colors, MIN_TAP } from './theme';
+import { accentStyles, colors, MIN_TAP } from './theme';
 
 const toHabit = ([name, emoji, stat, o]) => ({ name, emoji, stat, per: o?.per });
 // Habits the app ticks for you (the plan card, a finished workout, a logged night).
@@ -146,11 +146,11 @@ export default function SuggestedHabits({ onCustom, startOpen = false }) {
   );
 }
 
-const styles = StyleSheet.create({
+const styles = accentStyles(() => ({
   // Dashed accent outline and a tint: a place to add habits, not another habit row.
-  card: { borderWidth: 1.5, borderStyle: 'dashed', borderColor: colors.accentText, backgroundColor: 'rgba(47, 111, 228, 0.08)' },
+  card: { borderWidth: 1.5, borderStyle: 'dashed', borderColor: colors.accentText, backgroundColor: colors.accentSoft },
   head: { flexDirection: 'row', alignItems: 'center', gap: 12, minHeight: MIN_TAP },
-  badge: { width: 38, height: 38, borderRadius: 19, alignItems: 'center', justifyContent: 'center', backgroundColor: 'rgba(47, 111, 228, 0.22)' },
+  badge: { width: 38, height: 38, borderRadius: 19, alignItems: 'center', justifyContent: 'center', backgroundColor: colors.accentSoft },
   title: { color: colors.text, fontSize: 17, fontWeight: '700' },
   sub: { color: colors.muted, fontSize: 13, marginTop: 2 },
   chipsWrap: { marginTop: 12, marginHorizontal: -18 },
@@ -176,4 +176,4 @@ const styles = StyleSheet.create({
   footer: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', marginTop: 4, gap: 10 },
   footBtn: { minHeight: MIN_TAP, justifyContent: 'center' },
   link: { color: colors.accentText, fontSize: 15, fontWeight: '700' },
-});
+}));

@@ -1,12 +1,12 @@
 import React, { useState } from 'react';
-import { Pressable, StyleSheet, Text, View } from 'react-native';
+import { Pressable, Text, View } from 'react-native';
 import { Button, Card } from './components';
 import { fmtDuration, minutesBetween, shiftTime } from './clock';
 import { dayKey } from './dates';
 import { guessSleep, lateNight, nightStart, sleepMinutes, sleepVerdict } from './sleep';
 import { useNow } from './now';
 import { useStore } from './store';
-import { colors, MIN_TAP, numBold, num } from './theme';
+import { accentStyles, colors, MIN_TAP, num, numBold } from './theme';
 
 const TONE = { good: colors.accent2, ok: colors.fire, low: colors.danger };
 
@@ -52,11 +52,11 @@ export default function SleepCard({ onMinimumDay }) {
     <View style={styles.late}>
       <Text style={styles.lateText}>
         You were still up at {late}. No guilt: just make today simpler. Water, food, an early night
-        {onMinimumDay ? ', and if it feels heavy, take the minimum day.' : '.'}
+        {onMinimumDay ? ', and if it feels heavy, call it a rough day.' : '.'}
       </Text>
       {onMinimumDay ? (
         <Pressable onPress={onMinimumDay} accessibilityRole="button" style={styles.lateLink}>
-          <Text style={styles.link}>🌧️ Switch to the minimum day</Text>
+          <Text style={styles.link}>🌧️ Call it a rough day</Text>
         </Pressable>
       ) : null}
     </View>
@@ -126,7 +126,7 @@ export default function SleepCard({ onMinimumDay }) {
   );
 }
 
-const styles = StyleSheet.create({
+const styles = accentStyles(() => ({
   rowBetween: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center' },
   title: { color: colors.text, fontSize: 17, fontWeight: '700' },
   change: { minHeight: MIN_TAP, minWidth: MIN_TAP, justifyContent: 'center', alignItems: 'flex-end' },
@@ -145,4 +145,4 @@ const styles = StyleSheet.create({
   late: { marginTop: 12, backgroundColor: '#1A1E2E', borderRadius: 12, padding: 12 },
   lateText: { color: colors.text, fontSize: 14, lineHeight: 20 },
   lateLink: { minHeight: MIN_TAP, justifyContent: 'center' },
-});
+}));

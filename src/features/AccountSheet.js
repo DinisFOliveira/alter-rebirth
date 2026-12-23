@@ -1,5 +1,5 @@
 import React, { useState } from 'react';
-import { ActivityIndicator, Linking, Pressable, StyleSheet, Switch, Text, TextInput, View } from 'react-native';
+import { ActivityIndicator, Linking, Pressable, Switch, Text, TextInput, View } from 'react-native';
 import * as Haptics from 'expo-haptics';
 import { Ionicons } from '@expo/vector-icons';
 import { Button, Card, KEYBOARD_DONE, KeyboardDoneBar, LinkList, PageSheet } from './components';
@@ -10,7 +10,7 @@ import { useNow } from './now';
 import { SheetScroll, SheetTitle } from './sheets';
 import { useStore } from './store';
 import { connectT212, forgetT212 } from './t212';
-import { colors, MIN_TAP, num, numBold } from './theme';
+import { accentStyles, colors, MIN_TAP, num, numBold } from './theme';
 import { ACCOUNT_KINDS, amountIn, kindInfo } from './wallet';
 
 const HELP = 'https://helpcentre.trading212.com/hc/en-us/articles/14584770928157-Trading-212-API-key';
@@ -277,7 +277,7 @@ function T212Account({ account: a, live, onRefresh, onClose }) {
   );
 }
 
-const styles = StyleSheet.create({
+const styles = accentStyles(() => ({
   body: { padding: 20, paddingBottom: 40 },
   label: { color: colors.text, fontSize: 15, fontWeight: '600' },
   value: { fontSize: 26, ...numBold },
@@ -291,4 +291,4 @@ const styles = StyleSheet.create({
   total: { color: colors.text, fontSize: 44, textAlign: 'center', ...numBold },
   result: { fontSize: 15, fontWeight: '600', textAlign: 'center', marginTop: 2, ...num },
   sub: { color: colors.muted, fontSize: 12, marginTop: 1 },
-});
+}));

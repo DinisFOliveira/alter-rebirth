@@ -4,7 +4,7 @@ import { Ionicons } from '@expo/vector-icons';
 import { useRestore } from './BackupCard';
 import { Card } from './components';
 import PlanSetupSheet from './PlanSetupSheet';
-import { colors, MIN_TAP } from './theme';
+import { accentStyles, colors, MIN_TAP } from './theme';
 
 function Way({ icon, title, sub, onPress, line }) {
   return (
@@ -41,7 +41,7 @@ export default function StartCard({ show }) {
   );
 }
 
-const styles = StyleSheet.create({
+const styles = accentStyles(() => ({
   card: { borderColor: colors.accent },
   head: { color: colors.text, fontSize: 19, fontWeight: '800', marginBottom: 6 },
   way: { minHeight: MIN_TAP + 16, flexDirection: 'row', alignItems: 'center', gap: 12, paddingVertical: 10 },
@@ -50,4 +50,4 @@ const styles = StyleSheet.create({
   title: { color: colors.text, fontSize: 16, fontWeight: '700' },
   sub: { color: colors.muted, fontSize: 14, marginTop: 1 },
   or: { color: colors.muted, fontSize: 14, marginTop: 8 },
-});
+}));

@@ -1,6 +1,6 @@
 import React, { useEffect, useState } from 'react';
 import { Alert, Modal, Platform, Pressable, StyleSheet, Text, View } from 'react-native';
-import { colors, MIN_TAP, radius } from './theme';
+import { accentStyles, colors, MIN_TAP, radius } from './theme';
 
 /**
  * In the browser Alert.alert does nothing, so every question in the app (start a workout, finish,
@@ -70,7 +70,7 @@ export function WebAlertHost() {
   );
 }
 
-const styles = StyleSheet.create({
+const styles = accentStyles(() => ({
   backdrop: { flex: 1, backgroundColor: 'rgba(0,0,0,0.6)', alignItems: 'center', justifyContent: 'center', padding: 32 },
   box: { width: '100%', maxWidth: 320, backgroundColor: colors.cardAlt, borderRadius: radius, borderWidth: 1, borderColor: colors.borderHi, overflow: 'hidden' },
   title: { color: colors.text, fontSize: 17, fontWeight: '700', textAlign: 'center', paddingTop: 18, paddingHorizontal: 18 },
@@ -78,4 +78,4 @@ const styles = StyleSheet.create({
   buttons: { marginTop: 16 },
   button: { minHeight: MIN_TAP, alignItems: 'center', justifyContent: 'center', borderTopWidth: StyleSheet.hairlineWidth, borderTopColor: colors.border },
   buttonText: { color: colors.accentText, fontSize: 16, fontWeight: '700' },
-});
+}));

@@ -4,7 +4,7 @@ import { useContext, useEffect, useLayoutEffect, useRef, useSyncExternalStore } 
 import { Keyboard, Platform, Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
 
 import { TabContext } from './nav';
-import { colors, MIN_TAP } from './theme';
+import { accentStyles, colors, MIN_TAP } from './theme';
 
 /**
  * Sheets are real iOS sheets (expo-router's sheet/[id] screen, a native form sheet), like Macros.
@@ -167,7 +167,7 @@ export function SheetTitle({ children, onClose, onBack, style }) {
   );
 }
 
-const titleStyles = StyleSheet.create({
+const titleStyles = accentStyles(() => ({
   header: {
     minHeight: MIN_TAP + 12,
     justifyContent: 'center',
@@ -180,4 +180,4 @@ const titleStyles = StyleSheet.create({
   back: { position: 'absolute', left: 4, top: 0, bottom: 0, width: MIN_TAP, alignItems: 'center', justifyContent: 'center' },
   done: { position: 'absolute', right: 12, top: 0, bottom: 0, justifyContent: 'center' },
   doneText: { color: colors.accentText, fontSize: 17, fontWeight: '700' },
-});
+}));
