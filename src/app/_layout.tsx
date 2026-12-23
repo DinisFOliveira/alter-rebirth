@@ -5,6 +5,7 @@ import { useEffect } from 'react';
 import { GestureHandlerRootView } from 'react-native-gesture-handler';
 import { SafeAreaProvider } from 'react-native-safe-area-context';
 
+import CrashScreen from '../features/CrashScreen';
 import HealthSync from '../features/HealthSync';
 import { NowProvider } from '../features/now';
 import { StoreProvider } from '../features/store';
@@ -17,6 +18,9 @@ SplashScreen.preventAutoHideAsync();
 
 // Opening the app straight on a sheet (a reload on the web) still puts the app underneath it.
 export const unstable_settings = { initialRouteName: 'index' };
+
+/** Shown in place of the app if it breaks, instead of closing it (see CrashScreen.js). */
+export { CrashScreen as ErrorBoundary };
 
 export default function RootLayout() {
   // The pixel font (features/theme.js). If it fails to load, the app still opens in the system font.

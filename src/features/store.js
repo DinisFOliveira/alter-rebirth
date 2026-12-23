@@ -1,10 +1,12 @@
 import React, { createContext, useContext, useEffect, useState } from 'react';
-import AsyncStorage from '@react-native-async-storage/async-storage';
+import { Alert } from 'react-native';
+import { shareText } from './backup';
 import { addDays, dayKey, parseDay } from './dates';
 import { levelInfo, progression } from './progression';
 import { DEFAULT_CORE, HABIT_PARTS, PLAN_HABITS, PRESETS_VERSION, SKINCARE, SLEEP_HABIT, nameKey, withShortNames } from './habitPresets';
 import { withFinished, withToggled, without } from './habitTimers';
-import { DEFAULT_PLAN, EMPTY_BODY, cycleFor, isCustomPlan } from './plan';
+import { DEFAULT_PLAN, EMPTY_BODY, cycleFor, isCustomPlan, shortDate } from './plan';
+import { forgetCopies, keepCopy, loadSaved, readUnread, save } from './saved';
 import { EMPTY_TRAINING, activeProgram, exerciseInfo, fromLibrary, makeSession, newExercise } from './training';
 import { EXERCISES } from './exercises';
 import { shiftTime } from './clock';
@@ -16,7 +18,6 @@ import { EMPTY_NUTRITION, QUICK_ADD, entryTime, entryTotals, foodTargets, mealFo
 
 export { addDays, dayKey };
 
-const STORAGE_KEY = 'alter-rebirth-state-v2';
 const DEFAULT_HABIT_XP = 10;
 
 const uid = () => Date.now().toString(36) + Math.random().toString(36).slice(2, 7);
@@ -372,17 +373,43 @@ function withCustom(training, name, muscle) {
   return { ...training, custom: { ...(training.custom || {}), [name]: { muscle } } };
 }
 
+/** The day's copy waits until the app has been open for a bit: one that breaks on opening isn't worth keeping. */
+const COPY_AFTER_MS = 30 * 1000;
+
+/** What was saved couldn't be read: say what is on screen instead, and offer the file. */
+function tellUnread(day) {
+  Alert.alert(
+    "Your latest data couldn't be read",
+    day
+      ? `This is how it was on ${shortDate(day)}. Nothing was deleted: you can save the file that didn't open.`
+      : "The app starts from zero, but nothing was deleted: save the file that didn't open. If you have a backup, restore it in Settings.",
+    [
+      { text: 'Save the file', onPress: () => readUnread().then((text) => text && shareText(text)).catch(() => {}) },
+      { text: 'OK', style: 'cancel' },
+    ]
+  );
+}
+
 export function StoreProvider({ children }) {
   const [state, setState] = useState(null);
 
   useEffect(() => {
-    AsyncStorage.getItem(STORAGE_KEY)
-      .then((raw) => setState(raw ? migrate(JSON.parse(raw)) : makeDefaultState()))
-      .catch(() => setState(makeDefaultState()));
+    let copying;
+    let gone = false;
+    loadSaved(migrate).then(({ state: found, from, text, day }) => {
+      if (gone) return;
+      setState(found || makeDefaultState());
+      if (from === 'saved') copying = setTimeout(() => keepCopy(text), COPY_AFTER_MS);
+      if (from === 'copy' || from === 'lost') tellUnread(from === 'copy' ? day : null);
+    });
+    return () => {
+      gone = true;
+      clearTimeout(copying);
+    };
   }, []);
 
   useEffect(() => {
-    if (state) AsyncStorage.setItem(STORAGE_KEY, JSON.stringify(state)).catch(() => {});
+    if (state) save(state);
   }, [state]);
 
   const update = (fn) => setState((s) => ({ ...s, ...fn(s) }));
@@ -1252,6 +1279,7 @@ export function StoreProvider({ children }) {
       update(() => ({ reminders }));
     },
     resetAll() {
+      forgetCopies();
       setState(makeDefaultState());
     },
   };

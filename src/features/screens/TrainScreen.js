@@ -3,7 +3,7 @@ import { Alert, Pressable, ScrollView, StyleSheet, Text, View } from 'react-nati
 import * as Haptics from 'expo-haptics';
 import { Ionicons } from '@expo/vector-icons';
 import { Button, Card, IconButton, KeyboardDoneBar, PageSheet, ProgressBar, PromptModal, Segments, Title, showActions } from '../components';
-import { shortDate } from '../plan';
+import { phaseFor, shortDate } from '../plan';
 import { fmt } from '../planUi';
 import { useNow } from '../now';
 import { celebrate } from '../Party';
@@ -53,6 +53,8 @@ export default function TrainScreen() {
   const now = useNow();
   const today = dayKey(now);
   const training = state.training;
+  const goal = state.nutrition?.goal;
+  const cutting = goal?.mode === 'custom' ? goal.aim === 'lose' : phaseFor(state.plan, today).key === 'cut';
   const program = activeProgram(training);
   const session = training.sessions[today];
   const week = weekVolume(training, today);
@@ -337,6 +339,7 @@ export default function TrainScreen() {
                   training={training}
                   finished={session.finished}
                   logKg={session.logKg !== false}
+                  cutting={cutting}
                   onSetCount={(n) => askPlanSets(ex.name, n)}
                   actions={store}
                   rest={rest?.ex === i ? rest : null}

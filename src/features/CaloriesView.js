@@ -124,7 +124,7 @@ export default function CaloriesView() {
   const finished = !!state.nutrition?.done?.[day];
   const proj = finished ? projection(state, day, lastKg) : null;
   const proteinLeft = t.protein - r.food.protein;
-  const ideas = back === 0 && r.food.kcal > 0 && proteinLeft > 0 ? proteinSuggestions(proteinLeft) : [];
+  const ideas = back === 0 && r.food.kcal > 0 && proteinLeft > 0 ? proteinSuggestions(proteinLeft, { own: state.nutrition.recent, kcalLeft: r.left }) : [];
   // Your own goal, with the weight you have by now.
   const goalNow = goal?.mode === 'custom' ? goalOn(state, day) : null;
   const g = goalNow ? goalNumbers(goalNow) : null;
@@ -371,7 +371,7 @@ export default function CaloriesView() {
             {ideas.map((i) => (
               <Pressable
                 key={i.key}
-                onPress={() => addDiary(day, mealForTime(nowAt), { name: i.text, serving: '', kcal: i.kcal, protein: i.protein, carbs: 0, fat: 0 }, 1, nowAt)}
+                onPress={() => addDiary(day, mealForTime(nowAt), i.food, i.servings, nowAt)}
                 accessibilityRole="button"
                 style={styles.idea}
               >

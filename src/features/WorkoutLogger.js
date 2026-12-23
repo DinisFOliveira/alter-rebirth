@@ -5,7 +5,7 @@ import { Ionicons } from '@expo/vector-icons';
 import { KEYBOARD_DONE, KeyboardDoneBar, showActions } from './components';
 import { MUSCLES } from './exercises';
 import { shortDate } from './plan';
-import { STALL_TIPS, bestE1rm, exerciseInfo, isStalled, lastTime, setScore, suggestion, warmupSets } from './training';
+import { STALL_TIPS, bestE1rm, exerciseInfo, isStalled, lastTime, setScore, suggestion, warmupSets, weeksOff } from './training';
 import { colors, MIN_TAP, num, numBold, textOn } from './theme';
 
 /**
@@ -342,11 +342,12 @@ function SetRow({ set, label, type, prev, target, info, finished, name, logKg, o
  * `logKg` false: a quick workout, sets are only ticked (no KG or RIR).
  * `onSetCount(n)` is told the new number of working sets after one is added or deleted.
  */
-export function ExerciseCard({ ex, index, count, day, training, finished, logKg = true, rest, onRestChange, onRestDismiss, actions, onSwap, onNote, onHistory, onSetDone, onSetCount }) {
+export function ExerciseCard({ ex, index, count, day, training, finished, logKg = true, cutting = false, rest, onRestChange, onRestDismiss, actions, onSwap, onNote, onHistory, onSetDone, onSetCount }) {
   const info = exerciseInfo(ex.name, training, ex);
   const last = lastTime(training, ex.name, day);
-  const tip = suggestion(ex.name, last, info);
-  const stalled = !finished && isStalled(training, ex.name, day);
+  const off = weeksOff(training, last, day);
+  const tip = suggestion(ex.name, last, info, { off, cutting });
+  const stalled = !finished && !off && !cutting && isStalled(training, ex.name, day);
   const best = bestE1rm(training, ex.name, day);
   const [low] = info.reps;
   const works = ex.sets.filter((s) => s.type !== 'warmup');
