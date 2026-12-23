@@ -27,6 +27,19 @@ export const REMINDERS = [
 /** How many days ahead reminders are scheduled (iOS keeps at most 64). */
 export const DAYS_AHEAD = 8;
 
+/** Days without opening the app after which the daily ones stop: six a day to someone who's away only gets them all turned off. */
+export const AWAY_AFTER = 3;
+export const AWAY_TIME = '19:00';
+
+/** One hello after a few days away and another after a week, instead; null on the other days. */
+export function awayReminder(state, daysAway) {
+  if (daysAway !== AWAY_AFTER && daysAway !== 7) return null;
+  const name = state.alterName || 'Your Alter';
+  return daysAway === 7
+    ? { title: `👋 ${name} is still here`, body: 'A week is nothing. Start again with your easiest habit.' }
+    : { title: `👋 ${name} is waiting`, body: 'A few days off happen. One tick today and you are back.' };
+}
+
 /** Minutes before bed by which these have to come: a warning after you're asleep saves nothing. */
 const BEFORE_BED = { food: 90, core: 75, review: 60 };
 
@@ -67,6 +80,7 @@ export const EXTRA_REMINDERS = [
   { key: 'quit', label: 'Quit milestones' },
   { key: 'haircut', label: 'Haircut due (10:00)' },
   { key: 'timer', label: 'Timers (focus, habits, rest between sets)' },
+  { key: 'away', label: `If you're away for days (${AWAY_TIME})` },
   { key: 'bills', label: 'Subscription charges (19:00, the day before)' },
 ];
 
@@ -128,6 +142,7 @@ export function reminderKey(state, today = dayKey()) {
   return JSON.stringify([
     today,
     s,
+    state.alterName,
     REMINDERS.map((r) => shouldRemind(r.key, state, today, today)),
     reminderBody(REMINDERS.find((r) => r.key === 'core'), state, today, today),
     reminderBody(REMINDERS.find((r) => r.key === 'eat'), state, today, today),
