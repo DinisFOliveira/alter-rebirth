@@ -1,5 +1,5 @@
 import React, { useEffect, useRef, useState } from 'react';
-import { Alert, Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
+import { Alert, Keyboard, Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
 import * as Haptics from 'expo-haptics';
 import { Ionicons } from '@expo/vector-icons';
 import { Button, Card, IconButton, KeyboardDoneBar, PageSheet, ProgressBar, PromptModal, Segments, Title, showActions } from '../components';
@@ -142,6 +142,7 @@ export default function TrainScreen() {
     ]);
 
   const finish = () => {
+    Keyboard.dismiss(); // a number still being typed counts too
     const pending = session.exercises.reduce((n, e) => n + e.sets.filter((s) => s.done === false && !(s.reps > 0 && s.kg != null)).length, 0);
     Alert.alert(
       'Finish the workout?',

@@ -132,15 +132,9 @@ function parseTime(text) {
   return `${String(h).padStart(2, '0')}:${String(m).padStart(2, '0')}`;
 }
 
-/** A time in a pill: tap it and type the new time. */
+/** A time in a pill: tap it and type the new time. It counts as you type: on the iPhone a button doesn't close the field first. */
 export function TimeInput({ value, onChange, label = 'Time eaten' }) {
   const [text, setText] = useState(null); // while typing
-  const commit = () => {
-    if (text == null) return;
-    const t = parseTime(text);
-    if (t) onChange(t);
-    setText(null);
-  };
   return (
     <TextInput
       value={text ?? value}
@@ -148,9 +142,10 @@ export function TimeInput({ value, onChange, label = 'Time eaten' }) {
       onChangeText={(v) => {
         const d = v.replace(/\D/g, '').slice(0, 4);
         setText(d.length > 2 ? `${d.slice(0, 2)}:${d.slice(2)}` : d);
+        const t = parseTime(d);
+        if (t) onChange(t);
       }}
-      onBlur={commit}
-      onSubmitEditing={commit}
+      onBlur={() => setText(null)}
       placeholder={value}
       placeholderTextColor={colors.muted}
       keyboardType="number-pad"

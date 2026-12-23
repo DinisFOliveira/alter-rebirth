@@ -1,6 +1,6 @@
 import { StatusBar } from 'expo-status-bar';
 import { useEffect, useRef, useState } from 'react';
-import { Animated, AppState, type NativeScrollEvent, type NativeSyntheticEvent, type ScrollViewInstance, StyleSheet, useWindowDimensions, View } from 'react-native';
+import { Animated, AppState, Keyboard, type NativeScrollEvent, type NativeSyntheticEvent, type ScrollViewInstance, StyleSheet, useWindowDimensions, View } from 'react-native';
 import { ScrollView as GestureScrollView } from 'react-native-gesture-handler';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
@@ -191,6 +191,8 @@ export default function Home() {
       scrollPageToTop(k);
       return;
     }
+    // The pages stay as you left them, so a field you were in would keep the keyboard up over the next one.
+    Keyboard.dismiss();
     setTab(k);
     setVisited((v) => (v.includes(k) ? v : [...v, k]));
   };
@@ -344,6 +346,7 @@ export default function Home() {
         horizontal
         pagingEnabled
         bounces={false}
+        keyboardDismissMode="on-drag"
         showsHorizontalScrollIndicator={false}
         scrollsToTop={false}
         keyboardShouldPersistTaps="handled"
