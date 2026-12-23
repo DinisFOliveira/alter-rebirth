@@ -440,11 +440,14 @@ export function rateTone(trend) {
   return gap <= 0.15 ? 'close' : 'off';
 }
 
-/** Your 7-day average weight on `toDay` if the current 2-week trend keeps going; null without a trend. */
+/**
+ * Your 7-day average weight on `toDay` if the current 2-week trend keeps going. Null without a trend, or with one
+ * far off the plan: that has to change first, and months of it add up to a weight nobody will get to.
+ */
 export function projectWeight(state, day, toDay) {
   const trend = trendStatus(state, day);
   const avg = weekAverage(state.body, day);
-  if (trend.rate == null || !avg) return null;
+  if (trend.rate == null || !avg || rateTone(trend) === 'off') return null;
   return avg.kg + (trend.rate * daysBetween(day, toDay)) / 7;
 }
 
