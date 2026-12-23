@@ -3,13 +3,13 @@ import { LayoutAnimation, Pressable, ScrollView, StyleSheet, Text, View } from '
 import * as Haptics from 'expo-haptics';
 import { Ionicons } from '@expo/vector-icons';
 import { Card } from './components';
-import { HABIT_GROUPS, PLAN_HABITS, nameKey } from './habitPresets';
+import { HABIT_GROUPS, PLAN_HABITS, SLEEP_HABIT, nameKey } from './habitPresets';
 import { useStore } from './store';
 import { colors, MIN_TAP } from './theme';
 
-const toHabit = ([name, emoji, stat, per]) => ({ name, emoji, stat, per });
-// Habits the app ticks for you (the plan card, a finished workout).
-const AUTO = new Set(Object.values(PLAN_HABITS).map(nameKey));
+const toHabit = ([name, emoji, stat, o]) => ({ name, emoji, stat, per: o?.per });
+// Habits the app ticks for you (the plan card, a finished workout, a logged night).
+const AUTO = new Set([...Object.values(PLAN_HABITS), SLEEP_HABIT].map(nameKey));
 const AREA_OF = Object.fromEntries(HABIT_GROUPS.map((g) => [g.key, g]));
 
 /**
@@ -84,9 +84,9 @@ export default function SuggestedHabits({ onCustom }) {
 
           <View style={styles.list}>
             {group.habits.map((h, i) => {
-              const [name, emoji, , per] = h;
+              const [name, emoji, , o] = h;
               const added = have.has(nameKey(name));
-              const notes = [per === 'week' ? 'once a week' : null, AUTO.has(nameKey(name)) ? 'ticks itself' : null].filter(Boolean);
+              const notes = [o?.note, o?.per === 'week' ? 'once a week' : null, AUTO.has(nameKey(name)) ? 'ticks itself' : null].filter(Boolean);
               // Only the plan mixes areas, so only there a row says which one it is, in the chips' words.
               const area = AREA_OF[group.areas?.[name]];
               return (

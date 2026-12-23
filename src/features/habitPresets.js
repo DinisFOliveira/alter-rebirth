@@ -1,33 +1,37 @@
 /**
  * Ready-made habits people can add in one tap, grouped by area.
- * Each habit is [name, emoji, stat] or [name, emoji, stat, 'week'] for a habit done once a week.
- * `since` is the preset version that added the group:
- * existing users get a group added once when the version goes up (see store.js migrate).
+ * Each habit is [name, emoji, stat, options]:
+ * - per: 'week' for a habit done once a week;
+ * - when: the part of the day it belongs to on Today ('morning' or 'evening'; without it, 'day');
+ * - note: how much or until when, shown in the suggestions so the name itself stays short;
+ * - was: its name in older versions, so habits, backups and plan codes that use it still match.
  */
-export const PRESETS_VERSION = 5; // v5: a clean start, habits are picked from the suggestions
+export const PRESETS_VERSION = 6; // v5: a clean start, habits are picked from the suggestions. v6: shorter names
 
 /**
- * Habits done in parts (morning and night): each part is one tap, and the habit counts as done
- * once every part is done.
+ * Habits done in parts (morning and night): each part is one tap in its own part of the day, and the
+ * habit counts as done once every part is done.
  */
 export const HABIT_PARTS = {
   skincare: [
-    { key: 'am', label: '☀️ AM' },
-    { key: 'pm', label: '🌙 PM' },
+    { key: 'am', label: 'morning', when: 'morning' },
+    { key: 'pm', label: 'night', when: 'evening' },
   ],
 };
 export const SKINCARE = 'Skincare';
 
 /** Habits the app ticks for you: logging numbers on the Today plan card, or finishing a workout on Train. */
 export const PLAN_HABITS = {
-  gym: 'Gym for 1 hour',
-  weighIn: 'Weigh in (fasted)',
-  logFood: 'Log my food',
-  protein: 'Hit my protein',
+  gym: 'Gym',
+  weighIn: 'Weigh in',
+  logFood: 'Log food',
+  protein: 'Protein',
 };
+/** Ticked by a logged night (or a review) of 7 h or more. */
+export const SLEEP_HABIT = 'Sleep 7+ h';
 
 /** Core habits for a fresh install: a day is "perfect" when all of these are done. */
-export const DEFAULT_CORE = [PLAN_HABITS.weighIn, PLAN_HABITS.logFood, PLAN_HABITS.protein, 'Take creatine'];
+export const DEFAULT_CORE = [PLAN_HABITS.weighIn, PLAN_HABITS.logFood, PLAN_HABITS.protein, 'Creatine'];
 
 export const HABIT_GROUPS = [
   {
@@ -36,9 +40,9 @@ export const HABIT_GROUPS = [
     emoji: '⚖️',
     since: 2,
     habits: [
-      [PLAN_HABITS.weighIn, '⚖️', 'discipline'],
-      [PLAN_HABITS.logFood, '📝', 'discipline'],
-      [PLAN_HABITS.protein, '🥩', 'body'],
+      [PLAN_HABITS.weighIn, '⚖️', 'discipline', { when: 'morning', note: 'before eating', was: 'Weigh in (fasted)' }],
+      [PLAN_HABITS.logFood, '📝', 'discipline', { was: 'Log my food' }],
+      [PLAN_HABITS.protein, '🥩', 'body', { note: "reach the day's target", was: 'Hit my protein' }],
     ],
     // The panel names the area each plan habit belongs to (keys of the groups below).
     areas: { [PLAN_HABITS.weighIn]: 'body', [PLAN_HABITS.logFood]: 'food', [PLAN_HABITS.protein]: 'food' },
@@ -49,14 +53,16 @@ export const HABIT_GROUPS = [
     title: 'Body',
     emoji: '💪',
     habits: [
-      ['Gym for 1 hour', '🏋️', 'body'],
-      ['Walk 10,000 steps', '🚶', 'body'],
-      ['Stretch 5 min', '🤸', 'body'],
-      ['Drink 3L of water', '💧', 'body'],
-      ['Hit my macros', '🍎', 'body'],
-      ['Take creatine', '🥤', 'body'],
-      ['Take vitamins', '💊', 'body'],
-      ['Progress photo', '📸', 'discipline'],
+      [PLAN_HABITS.gym, '🏋️', 'body', { was: 'Gym for 1 hour' }],
+      ['Cardio', '🏃', 'body', { note: '20 min' }],
+      ['10,000 steps', '🚶', 'body', { was: 'Walk 10,000 steps' }],
+      ['Stretch', '🤸', 'body', { note: '5 min', was: 'Stretch 5 min' }],
+      ['3L of water', '💧', 'body', { was: 'Drink 3L of water' }],
+      ['Macros', '🍎', 'body', { note: "reach the day's targets", was: 'Hit my macros' }],
+      ['Creatine', '🥤', 'body', { when: 'morning', was: 'Take creatine' }],
+      ['Vitamins', '💊', 'body', { when: 'morning', was: 'Take vitamins' }],
+      ['Omega-3', '🐟', 'body', { when: 'morning' }],
+      ['Progress photo', '📸', 'discipline', { when: 'morning' }],
     ],
   },
   {
@@ -65,12 +71,13 @@ export const HABIT_GROUPS = [
     title: 'Mind & spirit',
     emoji: '🧘',
     habits: [
-      ['Meditate 10 min', '🧘', 'spirit'],
-      ['Write in journal', '📓', 'spirit'],
-      ['Read for 20 min', '📖', 'mind'],
-      ['Learn a language 30 min', '🗣️', 'mind'],
-      ['Morning sunlight', '☀️', 'spirit'],
-      ['Sleep 7+ hours', '😴', 'body'],
+      ['Meditate', '🧘', 'spirit', { when: 'morning', note: '10 min', was: 'Meditate 10 min' }],
+      ['Journal', '📓', 'spirit', { when: 'evening', was: 'Write in journal' }],
+      ['Read', '📖', 'mind', { when: 'evening', note: '20 min', was: 'Read for 20 min' }],
+      ['Language', '🗣️', 'mind', { note: '30 min', was: 'Learn a language 30 min' }],
+      ['Hobby time', '🎨', 'mind', { note: '30 min' }],
+      ['Morning sunlight', '☀️', 'spirit', { when: 'morning' }],
+      [SLEEP_HABIT, '😴', 'body', { when: 'morning', was: 'Sleep 7+ hours' }],
     ],
   },
   {
@@ -79,11 +86,11 @@ export const HABIT_GROUPS = [
     title: 'Self-care',
     emoji: '🚿',
     habits: [
-      ['Skincare', '🧴', 'discipline'],
-      ['Brush your teeth', '🪥', 'body'],
-      ['Floss your teeth', '🦷', 'body'],
-      ['Shower', '🚿', 'body'],
-      ['Hair care', '💇', 'discipline'],
+      [SKINCARE, '🧴', 'discipline', { note: 'morning and night' }],
+      ['Brush teeth', '🪥', 'body', { when: 'morning', was: 'Brush your teeth' }],
+      ['Floss', '🦷', 'body', { when: 'evening', was: 'Floss your teeth' }],
+      ['Shower', '🚿', 'body', { when: 'morning' }],
+      ['Hair care', '💇', 'discipline', { when: 'morning' }],
     ],
   },
   {
@@ -92,10 +99,13 @@ export const HABIT_GROUPS = [
     title: 'Routine',
     emoji: '📋',
     habits: [
-      ['Keep my sleep schedule', '🛏️', 'discipline'],
-      ['Tidy up 10 min', '🧹', 'discipline'],
-      ['Do my #1 priority', '⭐', 'discipline'],
-      ['Plan tomorrow', '📋', 'mind'],
+      ['Make the bed', '🛌', 'discipline', { when: 'morning' }],
+      ['#1 priority', '⭐', 'discipline', { was: 'Do my #1 priority' }],
+      ['Tidy up', '🧹', 'discipline', { when: 'evening', note: '10 min', was: 'Tidy up 10 min' }],
+      ['Plan tomorrow', '📋', 'mind', { when: 'evening' }],
+      ['Sleep schedule', '🛏️', 'discipline', { when: 'evening', note: 'in bed on time', was: 'Keep my sleep schedule' }],
+      ['Laundry', '👕', 'discipline', { per: 'week' }],
+      ['Change the sheets', '🧼', 'discipline', { per: 'week' }],
     ],
   },
   // Presets v4: every habit from the 1000 ideas (IDEIAS.md).
@@ -105,13 +115,13 @@ export const HABIT_GROUPS = [
     title: 'Sleep & mornings',
     emoji: '🌙',
     habits: [
-      ['No phone in bed', '📵', 'discipline'],
-      ['Phone charges outside the bedroom', '🔌', 'discipline'],
-      ['No screens 30 min before bed', '📴', 'discipline'],
-      ['No phone in the first hour', '🌅', 'discipline'],
-      ['No caffeine after 15:00', '☕', 'body'],
-      ['Brain dump before bed', '🗒️', 'mind'],
-      ['Dark, cool bedroom', '🌡️', 'body'],
+      ['No phone in bed', '📵', 'discipline', { when: 'evening' }],
+      ['Phone out of the room', '🔌', 'discipline', { when: 'evening', note: 'charge it elsewhere', was: 'Phone charges outside the bedroom' }],
+      ['No late screens', '📴', 'discipline', { when: 'evening', note: '30 min before bed', was: 'No screens 30 min before bed' }],
+      ['Phone-free morning', '🌅', 'discipline', { when: 'morning', note: 'the first hour', was: 'No phone in the first hour' }],
+      ['No late caffeine', '☕', 'body', { note: 'none after 15:00', was: 'No caffeine after 15:00' }],
+      ['Brain dump', '🗒️', 'mind', { when: 'evening', note: 'before bed', was: 'Brain dump before bed' }],
+      ['Dark, cool room', '🌡️', 'body', { when: 'evening', was: 'Dark, cool bedroom' }],
     ],
   },
   {
@@ -120,14 +130,14 @@ export const HABIT_GROUPS = [
     title: 'Mood & mind',
     emoji: '💙',
     habits: [
-      ['Three good things today', '🙏', 'spirit'],
-      ['Talked to someone today', '💬', 'spirit'],
-      ['One kind gesture', '🤝', 'spirit'],
-      ['Breathe 2 min', '🌬️', 'spirit'],
-      ['10 min outside', '🌳', 'spirit'],
-      ['Free writing 5 min', '✍️', 'mind'],
-      ['Write down a win', '🏅', 'spirit'],
-      ['Cold shower', '🥶', 'discipline'],
+      ['3 good things', '🙏', 'spirit', { when: 'evening', note: 'from today', was: 'Three good things today' }],
+      ['Talk to someone', '💬', 'spirit', { was: 'Talked to someone today' }],
+      ['Kind gesture', '🤝', 'spirit', { was: 'One kind gesture' }],
+      ['Breathe', '🌬️', 'spirit', { note: '2 min', was: 'Breathe 2 min' }],
+      ['Get outside', '🌳', 'spirit', { note: '10 min', was: '10 min outside' }],
+      ['Free writing', '✍️', 'mind', { note: '5 min', was: 'Free writing 5 min' }],
+      ['Daily win', '🏅', 'spirit', { when: 'evening', note: 'write one down', was: 'Write down a win' }],
+      ['Cold shower', '🥶', 'discipline', { when: 'morning' }],
     ],
   },
   {
@@ -136,12 +146,14 @@ export const HABIT_GROUPS = [
     title: 'Food',
     emoji: '🥦',
     habits: [
-      ['Eat breakfast', '🍳', 'body'],
-      ['5 portions of fruit & veg', '🥦', 'body'],
-      ['Protein in every meal', '🍗', 'body'],
-      ['Protein snack before bed', '🥛', 'body'],
+      ['Breakfast', '🍳', 'body', { when: 'morning', was: 'Eat breakfast' }],
+      ['Fruit & veg', '🥦', 'body', { note: '5 portions', was: '5 portions of fruit & veg' }],
+      ['Protein every meal', '🍗', 'body', { was: 'Protein in every meal' }],
+      ['Bedtime protein', '🥛', 'body', { when: 'evening', was: 'Protein snack before bed' }],
       ['No fast food', '🍟', 'discipline'],
-      ['Meal prep', '🥡', 'discipline', 'week'],
+      ['No sugary drinks', '🧃', 'discipline'],
+      ['Meal prep', '🥡', 'discipline', { per: 'week' }],
+      ['Groceries', '🛒', 'discipline', { per: 'week' }],
     ],
   },
   {
@@ -150,15 +162,15 @@ export const HABIT_GROUPS = [
     title: 'Looks',
     emoji: '✨',
     habits: [
-      ['Sunscreen', '🌞', 'body'],
-      ['Shave / beard care', '🪒', 'discipline'],
+      ['Sunscreen', '🌞', 'body', { when: 'morning' }],
+      ['Shave / beard', '🪒', 'discipline', { when: 'morning', was: 'Shave / beard care' }],
       ['Posture check', '🧍', 'body'],
-      ['Neck & shoulder mobility', '🙆', 'body'],
-      ['Wash gym clothes right away', '🧺', 'discipline'],
-      ["Lay out tomorrow's clothes", '👔', 'discipline'],
-      ['Nails & hands care', '💅', 'discipline', 'week'],
-      ['Clean my sneakers', '👟', 'discipline', 'week'],
-      ['Sunday self-care reset', '🛁', 'discipline', 'week'],
+      ['Neck & shoulders', '🙆', 'body', { note: 'mobility', was: 'Neck & shoulder mobility' }],
+      ['Wash gym clothes', '🧺', 'discipline', { note: 'right away', was: 'Wash gym clothes right away' }],
+      ['Lay out clothes', '👔', 'discipline', { when: 'evening', note: 'for tomorrow', was: "Lay out tomorrow's clothes" }],
+      ['Nails & hands', '💅', 'discipline', { per: 'week', was: 'Nails & hands care' }],
+      ['Clean sneakers', '👟', 'discipline', { per: 'week', was: 'Clean my sneakers' }],
+      ['Sunday reset', '🛁', 'discipline', { per: 'week', note: 'self-care', was: 'Sunday self-care reset' }],
     ],
   },
   {
@@ -167,15 +179,15 @@ export const HABIT_GROUPS = [
     title: 'Focus & study',
     emoji: '🎯',
     habits: [
-      ['Hardest task first', '🐸', 'discipline'],
-      ['Write my 3 priorities', '🔝', 'mind'],
-      ['90 min deep work', '🎧', 'mind'],
-      ['Study 1 hour', '📚', 'mind'],
-      ['Practise an instrument', '🎸', 'mind'],
-      ['Write 300 words', '✏️', 'mind'],
-      ['2-minute tasks cleared', '⏱️', 'discipline'],
-      ['Weekly review', '🗂️', 'mind', 'week'],
-      ['Plan the week', '🗓️', 'mind', 'week'],
+      ['Hardest task first', '🐸', 'discipline', { when: 'morning' }],
+      ['3 priorities', '🔝', 'mind', { when: 'morning', note: 'write them down', was: 'Write my 3 priorities' }],
+      ['Deep work', '🎧', 'mind', { note: '90 min', was: '90 min deep work' }],
+      ['Study', '📚', 'mind', { note: '1 hour', was: 'Study 1 hour' }],
+      ['Instrument', '🎸', 'mind', { was: 'Practise an instrument' }],
+      ['Write', '✏️', 'mind', { note: '300 words', was: 'Write 300 words' }],
+      ['Quick tasks', '⏱️', 'discipline', { note: 'clear the 2-minute ones', was: '2-minute tasks cleared' }],
+      ['Weekly review', '🗂️', 'mind', { per: 'week' }],
+      ['Plan the week', '🗓️', 'mind', { per: 'week' }],
     ],
   },
   {
@@ -184,14 +196,14 @@ export const HABIT_GROUPS = [
     title: 'People',
     emoji: '👥',
     habits: [
-      ['Reply to friends the same day', '📱', 'spirit'],
-      ['Phone away when with people', '🙅', 'spirit'],
-      ['Call my family', '☎️', 'spirit', 'week'],
-      ['Go out with friends', '🍻', 'spirit', 'week'],
-      ['Family time', '👨‍👩‍👦', 'spirit', 'week'],
-      ['Send a thank-you message', '💌', 'spirit', 'week'],
-      ['Call a friend instead of texting', '📞', 'spirit', 'week'],
-      ['Invite someone to do something', '🙋', 'spirit', 'week'],
+      ['Reply to friends', '📱', 'spirit', { note: 'the same day', was: 'Reply to friends the same day' }],
+      ['Be present', '🙅', 'spirit', { note: 'phone away when with people', was: 'Phone away when with people' }],
+      ['Call family', '☎️', 'spirit', { per: 'week', was: 'Call my family' }],
+      ['See friends', '🍻', 'spirit', { per: 'week', was: 'Go out with friends' }],
+      ['Family time', '👨‍👩‍👦', 'spirit', { per: 'week' }],
+      ['Thank someone', '💌', 'spirit', { per: 'week', note: 'send a message', was: 'Send a thank-you message' }],
+      ['Call a friend', '📞', 'spirit', { per: 'week', note: 'instead of texting', was: 'Call a friend instead of texting' }],
+      ['Invite someone', '🙋', 'spirit', { per: 'week', was: 'Invite someone to do something' }],
     ],
   },
   {
@@ -200,11 +212,40 @@ export const HABIT_GROUPS = [
     title: 'Less phone',
     emoji: '📵',
     habits: [
-      ['Screen time under 2 hours', '📊', 'discipline'],
-      ['No Instagram or TikTok', '🚫', 'discipline'],
+      ['Low screen time', '📊', 'discipline', { note: 'under 2 hours', was: 'Screen time under 2 hours' }],
+      ['No Insta or TikTok', '🚫', 'discipline', { was: 'No Instagram or TikTok' }],
     ],
   },
 ];
 
-/** Lower-cased names, for "already added" checks. */
-export const nameKey = (name) => name.trim().toLowerCase();
+const lower = (name) => name.trim().toLowerCase();
+const ALL = HABIT_GROUPS.flatMap((g) => g.habits);
+const NEW_NAME = new Map(ALL.filter((h) => h[3]?.was).map((h) => [lower(h[3].was), h[0]]));
+
+/** Lower-cased names, for "already added" checks. An old preset name counts as the name it has now. */
+export const nameKey = (name) => lower(NEW_NAME.get(lower(name)) || name);
+
+const PRESETS = new Map(ALL.map((h) => [lower(h[0]), h]));
+/** The ready-made habit with this name (or old name), or undefined. */
+export const presetFor = (name) => PRESETS.get(nameKey(name));
+
+/** Habits still under an old preset name get the short one, unless another habit in the list already has it. */
+export function withShortNames(habits) {
+  const taken = new Set(habits.map((h) => lower(h.name)));
+  return habits.map((h) => {
+    const name = NEW_NAME.get(lower(h.name));
+    if (!name || taken.has(lower(name))) return h;
+    taken.add(lower(name));
+    return { ...h, name };
+  });
+}
+
+/** The part of the day a habit belongs to: the one you chose, its preset's, or a guess from its name. */
+export function whenOf(habit) {
+  if (habit.when) return habit.when;
+  const preset = presetFor(habit.name);
+  if (preset) return preset[3]?.when || 'day';
+  if (/\b(morning|breakfast|wake|waking|sunrise)\b/i.test(habit.name)) return 'morning';
+  if (/\b(evening|night|bed|bedtime|sleep|dinner)\b/i.test(habit.name)) return 'evening';
+  return 'day';
+}

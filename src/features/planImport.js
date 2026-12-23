@@ -15,7 +15,7 @@
  * change is listed in `warnings` so you see it before applying the plan.
  */
 import { addDays, dayKey, daysBetween, parseDay } from './dates';
-import { HABIT_GROUPS, PLAN_HABITS, nameKey } from './habitPresets';
+import { PLAN_HABITS, nameKey, presetFor } from './habitPresets';
 import { fromMin } from './clock';
 import { EXERCISES, MUSCLES, exKey, guessMuscle, libraryName, muscleOf } from './exercises';
 import { PROGRAMS, libraryProgram, programForSplit } from './programs';
@@ -129,7 +129,7 @@ ${EXAMPLE_NOTE}
   "sleep": {"wake": "07:30", "bed": "23:30"},
   "habits": [
     {"name": "${PLAN_HABITS.logFood}", "core": true},
-    {"name": "Read 20 min", "core": false}
+    {"name": "Read", "core": false}
   ],
   "quits": ["Smoking"],
   "money": {"gymMonthly": 30, "income": 900, "budget": 400},
@@ -377,9 +377,6 @@ const AUTO_NAMES = [
   [/(hit|reach|eat).*protein|protein (goal|target)/i, PLAN_HABITS.protein],
   [/^(go to the )?gym\b|^(work ?out|lift|train)\b/i, PLAN_HABITS.gym],
 ];
-
-const PRESETS = new Map();
-for (const g of HABIT_GROUPS) for (const h of g.habits) PRESETS.set(nameKey(h[0]), h);
 
 const EMOJI_HINTS = [
   [/water|drink|hydrat/, '💧'],
@@ -711,11 +708,11 @@ export function checkPlan(code, { today = dayKey(), current = {} } = {}) {
     name = short(name, 40);
     if (!name) continue;
     const auto = AUTO_NAMES.find(([re]) => re.test(name));
-    if (auto && !PRESETS.has(nameKey(name))) name = auto[1];
+    if (auto && !presetFor(name)) name = auto[1];
     if (seen.has(nameKey(name))) continue;
     seen.add(nameKey(name));
-    const preset = PRESETS.get(nameKey(name));
-    const weekly = preset ? preset[3] === 'week' : !!(h && typeof h === 'object' && (h.weekly === true || /week/i.test(String(h.per ?? h.frequency ?? ''))));
+    const preset = presetFor(name);
+    const weekly = preset ? preset[3]?.per === 'week' : !!(h && typeof h === 'object' && (h.weekly === true || /week/i.test(String(h.per ?? h.frequency ?? ''))));
     const coreAsked = !!(h && typeof h === 'object' && (h.core === true || h.core === 'true' || h.core === 'yes'));
     if (coreAsked && weekly) warn(`"${name}" is weekly, so it can't decide a day: not a core habit.`);
     habits.push({

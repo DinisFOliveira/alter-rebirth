@@ -1,0 +1,278 @@
+import React, { useState } from 'react';
+import { LayoutAnimation, Platform, Pressable, StyleSheet, Text, View } from 'react-native';
+import * as Haptics from 'expo-haptics';
+import { Ionicons } from '@expo/vector-icons';
+import HoldMenu, { NativeHold } from './HoldMenu';
+import { ProgressBar } from './components';
+import { STATS } from './alter';
+import { whenOf } from './habitPresets';
+import { useHealth } from './health';
+import { countedToday } from './healthData';
+import { habitParts, habitStreak, habitWeekStreak, isWeekly, useStore } from './store';
+import { colors, MIN_TAP, numBold } from './theme';
+
+const MOMENTS = [
+  { key: 'morning', title: 'Morning', icon: 'sunny', color: colors.gold },
+  { key: 'day', title: 'Daytime', icon: 'partly-sunny', color: colors.blue },
+  { key: 'evening', title: 'Evening', icon: 'moon', color: '#B57CFF' },
+  { key: 'week', title: 'This week', icon: 'calendar', color: colors.accent2 },
+];
+// On a minimum day the list is cut in two: what today asks, and the rest.
+const MINIMUM = [
+  { key: 'asks', title: 'Today asks', icon: 'rainy', color: colors.blue },
+  { key: 'bonus', title: 'Bonus', icon: 'add-circle', color: colors.muted },
+];
+const MOVES = [
+  { key: 'morning', label: 'Move to Morning', icon: 'sunny-outline', sf: 'sun.max' },
+  { key: 'day', label: 'Move to Daytime', icon: 'partly-sunny-outline', sf: 'cloud.sun' },
+  { key: 'evening', label: 'Move to Evening', icon: 'moon-outline', sf: 'moon' },
+];
+
+const ease = () => LayoutAnimation.configureNext(LayoutAnimation.Presets.easeInEaseOut);
+
+/**
+ * Today's habits by part of the day, one card for each. A part that is all done folds to one line; tapping
+ * its title opens or folds it. Tap a habit to tick it, hold it for its menu.
+ * isDone(habit), onToggle(habit), onPart(habit, part, isLast), coreAction(habit) => { label, onPress } | null
+ */
+export default function HabitList({ today, now, coreIds, dayIds, focusId, minimumDay, isDone, onToggle, onPart, coreAction, onEdit, onDelete }) {
+  const { state, setPref, updateHabit } = useStore();
+  const { counts } = useHealth();
+  const [folds, setFolds] = useState({}); // { 'day:group': folded } once you tap a title
+  const [menu, setMenu] = useState(null);
+
+  const isMain = (h) => coreIds.has(h.id) || dayIds.has(h.id) || h.id === focusId;
+  const canFilter = state.habits.some(isMain);
+  const coreOnly = canFilter && !!state.prefs?.coreOnly;
+  const shown = coreOnly ? state.habits.filter(isMain) : state.habits;
+  const hidden = state.habits.length - shown.length;
+  const doneCount = shown.filter(isDone).length;
+
+  // A habit done in parts gives one row for each part, in its own part of the day.
+  const rows = shown.flatMap((h) => {
+    const parts = habitParts(h);
+    const group = (when) => (minimumDay ? (dayIds.has(h.id) ? 'asks' : 'bonus') : isWeekly(h) ? 'week' : when);
+    if (!parts) return [{ key: h.id, habit: h, done: isDone(h), group: group(whenOf(h)) }];
+    const ticked = state.parts?.[today]?.[h.id] || [];
+    return parts.map((part) => ({
+      key: `${h.id}:${part.key}`,
+      habit: h,
+      part,
+      isLast: parts.every((p) => p.key === part.key || ticked.includes(p.key)),
+      done: isDone(h) || ticked.includes(part.key),
+      group: group(part.when),
+    }));
+  });
+  const groups = (minimumDay ? MINIMUM : MOMENTS)
+    .map((g) => ({ ...g, rows: rows.filter((r) => r.group === g.key) }))
+    .filter((g) => g.rows.length);
+
+  const menuItems = (h) => {
+    const core = coreAction(h);
+    // Weekly habits and habits done in parts have their place already.
+    const moves = isWeekly(h) || habitParts(h) ? [] : MOVES.filter((m) => m.key !== whenOf(h));
+    return [
+      core ? { ...core, icon: coreIds.has(h.id) ? 'star-outline' : 'star', sf: coreIds.has(h.id) ? 'star.slash' : 'star' } : null,
+      ...moves.map(({ key, ...m }) => ({
+        ...m,
+        onPress: () => {
+          ease();
+          updateHabit(h.id, { when: key });
+        },
+      })),
+      { label: 'Edit habit', icon: 'create-outline', sf: 'pencil', onPress: () => onEdit(h) },
+      { label: 'Delete habit', icon: 'trash-outline', sf: 'trash', destructive: true, onPress: () => onDelete(h) },
+    ].filter(Boolean);
+  };
+
+  const openMenu = (h, ev) => {
+    Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Medium).catch(() => {});
+    const y = ev?.nativeEvent?.pageY;
+    setMenu({ title: h.name, anchor: typeof y === 'number' ? { y: y - 24, height: 48 } : null, items: menuItems(h) });
+  };
+
+  return (
+    <View style={styles.wrap}>
+      <View style={styles.top}>
+        <Text style={styles.heading} accessibilityRole="header">
+          Habits
+        </Text>
+        <Text style={styles.count} accessibilityLabel={`${doneCount} of ${shown.length} done`}>
+          {doneCount}/{shown.length}
+        </Text>
+        <View style={{ flex: 1 }} />
+        {canFilter ? (
+          <Pressable
+            onPress={() => {
+              ease();
+              setPref('coreOnly', !coreOnly);
+            }}
+            hitSlop={6}
+            accessibilityRole="switch"
+            aria-checked={coreOnly}
+            accessibilityLabel="Show core habits only"
+            style={[styles.chip, coreOnly && styles.chipOn]}
+          >
+            <Ionicons name="star" size={12} color={coreOnly ? colors.text : colors.accentText} />
+            <Text style={[styles.chipText, coreOnly && { color: colors.text }]}>Core only</Text>
+          </Pressable>
+        ) : null}
+      </View>
+      <ProgressBar value={doneCount / shown.length} color={colors.accent2} height={6} />
+      {!coreOnly && doneCount === shown.length ? <Text style={styles.allDone}>Every habit done 🎉</Text> : null}
+
+      {groups.map((g) => {
+        const done = g.rows.filter((r) => r.done).length;
+        const complete = done === g.rows.length;
+        const foldKey = `${today}:${g.key}`;
+        const folded = folds[foldKey] ?? (complete || g.key === 'bonus');
+        return (
+          <View key={g.key} style={styles.card}>
+            <Pressable
+              onPress={() => {
+                ease();
+                setFolds((f) => ({ ...f, [foldKey]: !folded }));
+              }}
+              accessibilityRole="button"
+              aria-expanded={!folded}
+              accessibilityLabel={`${g.title}, ${done} of ${g.rows.length} done`}
+              style={styles.head}
+            >
+              <Ionicons name={g.icon} size={18} color={g.color} />
+              <Text style={styles.title}>{g.title}</Text>
+              {complete ? (
+                <Ionicons name="checkmark-circle" size={18} color={colors.accent2} />
+              ) : (
+                <Text style={styles.groupCount}>
+                  {done}/{g.rows.length}
+                </Text>
+              )}
+              <Ionicons name={folded ? 'chevron-down' : 'chevron-up'} size={16} color={colors.muted} />
+            </Pressable>
+            {folded
+              ? null
+              : g.rows.map((r, i) => (
+                  <NativeHold key={r.key} title={r.habit.name} items={menuItems(r.habit)}>
+                    <HabitRow
+                      row={r}
+                      first={i === 0}
+                      core={coreIds.has(r.habit.id)}
+                      focus={r.habit.id === focusId}
+                      // Both halves in one card (a minimum day): say which is which.
+                      showPart={!!r.part && g.rows.some((x) => x !== r && x.habit.id === r.habit.id)}
+                      streak={isWeekly(r.habit) ? habitWeekStreak(state, r.habit.id, now) : habitStreak(state, r.habit.id, now)}
+                      // Steps or water counted by Apple Health, on a habit like "10,000 steps".
+                      counted={countedToday(r.habit, counts, today)}
+                      actions={menuItems(r.habit)}
+                      onPress={() => (r.part ? onPart(r.habit, r.part.key, !r.done && r.isLast) : onToggle(r.habit))}
+                      onLongPress={Platform.OS === 'ios' ? undefined : (ev) => openMenu(r.habit, ev)}
+                    />
+                  </NativeHold>
+                ))}
+          </View>
+        );
+      })}
+
+      <Text style={styles.foot}>
+        {hidden ? `${hidden} more habit${hidden === 1 ? '' : 's'} hidden. ` : ''}Hold a habit to edit or move it.
+      </Text>
+      <HoldMenu menu={menu} onClose={() => setMenu(null)} />
+    </View>
+  );
+}
+
+/** One habit: its emoji on its attribute's colour, the name, the streak and the tick. */
+function HabitRow({ row, first, core, focus, showPart, streak, counted, actions, onPress, onLongPress, ...rest }) {
+  const { habit: h, part, done } = row;
+  const stat = STATS[h.stat || 'discipline'];
+  const unit = isWeekly(h) ? 'week' : 'day';
+  const label = [
+    h.name,
+    part?.label,
+    counted ? `${counted} today` : null,
+    core ? 'core habit' : null,
+    focus ? "today's focus" : null,
+    streak > 1 ? `${streak} ${unit} streak` : null,
+    `plus ${h.xp} XP, ${stat.label}`,
+  ];
+  return (
+    <Pressable
+      {...rest}
+      onPress={onPress}
+      // On the iPhone holding opens the system's own menu (NativeHold) instead.
+      onLongPress={onLongPress}
+      delayLongPress={350}
+      accessibilityRole="checkbox"
+      aria-checked={done}
+      accessibilityLabel={label.filter(Boolean).join(', ')}
+      accessibilityHint={done ? 'Double-tap to mark as not done' : 'Double-tap to mark as done'}
+      accessibilityActions={actions.map((a) => ({ name: a.label, label: a.label }))}
+      onAccessibilityAction={(ev) => actions.find((a) => a.label === ev.nativeEvent.actionName)?.onPress()}
+      style={({ pressed }) => [styles.row, pressed && { backgroundColor: colors.cardAlt }]}
+    >
+      <View style={[styles.tile, { backgroundColor: `${stat.color}24` }, done && styles.faded]}>
+        <Text style={styles.emoji}>{h.emoji}</Text>
+      </View>
+      <View style={[styles.body, !first && styles.line]}>
+        <View style={{ flex: 1 }}>
+          <View style={styles.nameRow}>
+            <Text style={[styles.name, done && { color: colors.muted }]} numberOfLines={2}>
+              {h.name}
+              {showPart ? ` · ${part.label}` : ''}
+            </Text>
+            {core ? <Ionicons name="star" size={12} color={colors.accentText} /> : null}
+          </View>
+          {counted ? <Text style={styles.counted}>{counted} today</Text> : null}
+          {focus ? <Text style={styles.focus}>{"Today's focus"}</Text> : null}
+        </View>
+        {streak > 2 ? <Text style={styles.streak}>🔥 {streak}</Text> : null}
+        <Ionicons name={done ? 'checkmark-circle' : 'ellipse-outline'} size={28} color={done ? colors.accent2 : colors.muted} />
+      </View>
+    </Pressable>
+  );
+}
+
+const styles = StyleSheet.create({
+  wrap: { marginTop: 10, marginBottom: 4 },
+  top: { flexDirection: 'row', alignItems: 'center', gap: 10, minHeight: MIN_TAP },
+  heading: { color: colors.text, fontSize: 22, fontWeight: '700' },
+  count: { color: colors.muted, fontSize: 17, marginTop: 2, ...numBold },
+  chip: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 6,
+    minHeight: 34,
+    paddingHorizontal: 12,
+    borderRadius: 17,
+    backgroundColor: colors.card,
+    borderWidth: 1,
+    borderColor: colors.border,
+  },
+  chipOn: { backgroundColor: colors.accent, borderColor: colors.accent },
+  chipText: { color: colors.muted, fontSize: 13, fontWeight: '700' },
+  allDone: { color: colors.accent2, fontSize: 14, fontWeight: '600', marginTop: 10 },
+  card: {
+    marginTop: 12,
+    borderRadius: 20,
+    backgroundColor: colors.card,
+    borderWidth: 1,
+    borderColor: colors.border,
+    borderTopColor: colors.borderHi,
+    overflow: 'hidden',
+  },
+  head: { flexDirection: 'row', alignItems: 'center', gap: 10, minHeight: 50, paddingHorizontal: 16 },
+  title: { flex: 1, color: colors.text, fontSize: 15, fontWeight: '700' },
+  groupCount: { color: colors.muted, fontSize: 14, ...numBold },
+  row: { flexDirection: 'row', alignItems: 'center', paddingLeft: 14 },
+  tile: { width: 38, height: 38, borderRadius: 12, alignItems: 'center', justifyContent: 'center' },
+  faded: { opacity: 0.45 },
+  emoji: { fontSize: 20 },
+  body: { flex: 1, flexDirection: 'row', alignItems: 'center', gap: 10, minHeight: 56, marginLeft: 12, paddingRight: 14, paddingVertical: 8 },
+  line: { borderTopWidth: StyleSheet.hairlineWidth, borderTopColor: colors.borderHi },
+  nameRow: { flexDirection: 'row', alignItems: 'center', gap: 6 },
+  name: { color: colors.text, fontSize: 17, fontWeight: '500', flexShrink: 1 },
+  focus: { color: colors.gold, fontSize: 13, fontWeight: '600', marginTop: 1 },
+  counted: { color: colors.muted, fontSize: 13, marginTop: 1 },
+  streak: { color: colors.muted, fontSize: 14, ...numBold },
+  foot: { color: colors.muted, fontSize: 13, textAlign: 'center', marginTop: 12, marginBottom: 8 },
+});

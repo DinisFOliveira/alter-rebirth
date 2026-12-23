@@ -65,7 +65,7 @@ export function sleepByDay(samples) {
   return Object.fromEntries(Object.entries(found).map(([day, b]) => [day, { bed: time(b.start), wake: time(b.end), from: 'health' }]));
 }
 
-/** The goal in a habit's name: "Walk 10,000 steps" → 10000, "8k steps" → 8000. Null for other habits. */
+/** The goal in a habit's name: "10,000 steps" → 10000, "8k steps" → 8000. Null for other habits. */
 export function stepGoal(name) {
   const m = /(\d+(?:[.,\s]\d{3})+|\d+(?:[.,]\d+)?)\s*(k)?\s*(?:\w+\s+)?steps\b/i.exec(name || '');
   if (!m) return null;
@@ -73,7 +73,7 @@ export function stepGoal(name) {
   return n >= 500 && n <= 100000 ? Math.round(n) : null;
 }
 
-/** The goal in a water habit's name, in ml: "Drink 3L of water" → 3000, "8 glasses of water" → 2000. Null for others. */
+/** The goal in a water habit's name, in ml: "3L of water" → 3000, "8 glasses of water" → 2000. Null for others. */
 export function waterGoal(name) {
   if (!/\bwater\b/i.test(name || '')) return null;
   const m = /(\d+(?:[.,]\d+)?)\s*(ml|cl|l|lit(?:er|re)s?|glass(?:es)?)\b/i.exec(name);
