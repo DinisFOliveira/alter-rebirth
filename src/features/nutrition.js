@@ -21,7 +21,7 @@ import { codeVariants } from './barcode';
 import { daysBetween, shiftDay } from './dates';
 import { countSets, weekStart } from './training';
 import { PT_DISHES, PT_PRODUCTS } from './foodsPT';
-import { MIN_KCAL, dayTargets, weekAverage, weekWeight } from './plan';
+import { MIN_KCAL, dayTargets, lowestKg, weekAverage, weekWeight } from './plan';
 
 export const EMPTY_NUTRITION = { goal: null, diary: {}, exercise: {}, foods: [], recent: [], done: {}, notes: {} };
 
@@ -99,9 +99,6 @@ export function goalNumbers(goal) {
 const AIM_COLOR = { lose: '#FF7A59', maintain: '#2BD9A6', gain: '#5CA8FF' };
 
 export const weeklyLabel = (w) => (w === 0 ? 'Maintain' : `${w < 0 ? 'Lose' : 'Gain'} ${Math.abs(w)} kg a week`);
-
-/** The lightest healthy weight for a height (a BMI of 18.5), in kg. No goal to lose weight goes below it. */
-export const lowestKg = (heightCm) => Math.ceil(18.5 * (heightCm / 100) ** 2 * 2) / 2;
 
 /**
  * Your own goal as it stands on `day`: from the first whole week on, with the weight of the week before
