@@ -10,10 +10,10 @@ import { colors, MIN_TAP, num, numBold, textOn } from './theme';
 
 /**
  * Logging a workout, one exercise per card, like a gym notebook:
- *   SET · PREVIOUS · KG · REPS · RIR · ✓
+ *   SET · LAST · KG · REPS · RIR · ✓
  * Each row is a set to do. The weight and reps are filled in for you in grey (from last time and
  * progressive overload): tick ✓ to log them as they are, or type what you really did first.
- * Tap PREVIOUS to copy last time's set, the set number for warm-up / drop / failure or to delete,
+ * Tap LAST to copy last time's set, the set number for warm-up / drop / failure or to delete,
  * KG for its −2.5 / +2.5 buttons, RIR for the reps you had left. Ticking a set starts the rest timer
  * under it.
  */
@@ -344,7 +344,7 @@ function SetRow({ set, label, type, prev, target, info, finished, name, logKg, o
  */
 export function ExerciseCard({ ex, index, count, day, training, finished, logKg = true, cutting = false, rest, onRestChange, onRestDismiss, actions, onSwap, onNote, onHistory, onSetDone, onSetCount }) {
   const info = exerciseInfo(ex.name, training, ex);
-  const last = lastTime(training, ex.name, day);
+  const last = lastTime(training, ex.name, day, { withKg: logKg });
   const off = weeksOff(training, last, day);
   const tip = suggestion(ex.name, last, info, { off, cutting });
   const stalled = !finished && !off && !cutting && isStalled(training, ex.name, day);
@@ -465,7 +465,7 @@ export function ExerciseCard({ ex, index, count, day, training, finished, logKg 
         <View style={styles.tHead} importantForAccessibility="no-hide-descendants" accessibilityElementsHidden>
           <Text style={[styles.cSet, styles.th]}>SET</Text>
           <Text style={[styles.cPrev, styles.th, { textAlign: 'left', paddingLeft: 4 }]} numberOfLines={1}>
-            {logKg ? 'LAST' : 'PREVIOUS'}
+            LAST
           </Text>
           {logKg ? <Text style={[styles.cKg, styles.th]}>{info.equip === 'bodyweight' ? '+KG' : 'KG'}</Text> : null}
           <Text style={[logKg ? styles.cReps : styles.cRepsWide, styles.th]}>{info.secs ? 'SECS' : 'REPS'}</Text>
@@ -535,12 +535,12 @@ const styles = StyleSheet.create({
   cPrev: { flex: 1, minWidth: 0, alignItems: 'flex-start', paddingLeft: 4 },
   cKg: { width: 56 },
   cReps: { width: 92 },
-  cRepsWide: { width: 150 },
+  cRepsWide: { flex: 1.6, maxWidth: 150, minWidth: 0 },
   cRir: { width: 32 },
   repsGroup: { flexDirection: 'row', alignItems: 'center' },
   repsInput: { flex: 1, minWidth: 0 },
   repBtn: { width: 26, height: 36, alignItems: 'center', justifyContent: 'center' },
-  repBtnWide: { width: 44 },
+  repBtnWide: { width: 44, flexShrink: 1, minWidth: 32 },
   cCheck: { width: 40 },
   kgSteps: { flexDirection: 'row', gap: 8 },
   kgStepsRow: { marginTop: 2, marginBottom: 6 },

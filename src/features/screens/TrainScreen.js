@@ -265,7 +265,7 @@ export default function TrainScreen() {
                   <View style={styles.preview}>
                     {chosen.exercises.map((e, i) => {
                       const info = exerciseInfo(e.name, training, e);
-                      const last = lastTime(training, e.name, today);
+                      const last = lastTime(training, e.name, today, { withKg: true });
                       const top = last ? last.sets.reduce((b, s) => ((s.kg || 0) > (b.kg || 0) || ((s.kg || 0) === (b.kg || 0) && s.reps > b.reps) ? s : b), last.sets[0]) : null;
                       return (
                         <Pressable
