@@ -20,8 +20,10 @@ export function NumberField({ label, unit, value, onCommit, min, max, decimals =
   const saved = value != null ? String(value) : '';
   // While you type, the field shows your draft; otherwise it always shows the saved value.
   const [draft, setDraft] = useState(null);
+  const [refused, setRefused] = useState(false); // what you typed was out of range, so the saved value came back
   const commit = () => {
     const n = draft == null ? undefined : parseNumber(draft, min, max);
+    setRefused(draft != null && n === undefined);
     setDraft(null);
     if (n === undefined) return;
     const rounded = n == null ? null : Math.round(n * 10 ** decimals) / 10 ** decimals;
@@ -34,7 +36,10 @@ export function NumberField({ label, unit, value, onCommit, min, max, decimals =
         <TextInput
           value={draft ?? saved}
           onChangeText={setDraft}
-          onFocus={() => setDraft(saved)}
+          onFocus={() => {
+            setDraft(saved);
+            setRefused(false);
+          }}
           onBlur={commit}
           keyboardType="decimal-pad"
           returnKeyType="done"
@@ -47,6 +52,11 @@ export function NumberField({ label, unit, value, onCommit, min, max, decimals =
         />
         <Text style={styles.unit}>{unit}</Text>
       </View>
+      {refused ? (
+        <Text style={styles.refused} accessibilityLiveRegion="polite">
+          From {min} to {max} {unit}
+        </Text>
+      ) : null}
     </View>
   );
 }
@@ -64,4 +74,5 @@ const styles = StyleSheet.create({
   },
   input: { flex: 1, color: colors.text, fontSize: 17, fontWeight: '700', paddingVertical: 8, minWidth: 0 },
   unit: { color: colors.muted, fontSize: 12, fontWeight: '600' },
+  refused: { color: colors.danger, fontSize: 12, marginTop: 4 },
 });
