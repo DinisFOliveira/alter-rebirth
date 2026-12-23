@@ -51,7 +51,7 @@ export default function MoneySpending({ today }) {
       <SafeCard today={today} onBudget={() => setEditing('budget')} />
       {review ? <LastMonth review={review} /> : null}
       <ControlCard today={today} onDay={(day) => setView({ day })} />
-      <MonthCard m={m} onEdit={setEditing} onCat={(cat) => setView({ cat })} />
+      <MonthCard m={m} budget={state.money.budget} onEdit={setEditing} onCat={(cat) => setView({ cat })} />
       <Weeks today={today} />
       <Subscriptions today={today} />
 
@@ -305,8 +305,15 @@ function LastMonth({ review: r }) {
   );
 }
 
+function keepText({ amount, rate, by }, income) {
+  if (by === 'budget') return amount > 0 ? `Within the budget you keep ${eur(amount)} (${pct(rate)}) of ${eur(income)}.` : 'Your budget is more than what comes in.';
+  // A guess, so no cents.
+  const about = eur(Math.abs(Math.round(amount)));
+  return amount >= 0 ? `At this pace you keep about ${about} (${pct(rate)}) of ${eur(income)}.` : `At this pace you spend about ${about} more than comes in.`;
+}
+
 /** The month against its budget, and where it went. Tap a category to see its spends. */
-function MonthCard({ m, onEdit, onCat }) {
+function MonthCard({ m, budget, onEdit, onCat }) {
   const over = m.left != null && m.left < 0;
   const fast = !over && m.pace != null && m.pace > 0.05;
   const max = m.cats[0]?.total;
@@ -327,11 +334,8 @@ function MonthCard({ m, onEdit, onCat }) {
         </View>
       ) : null}
       {m.comingSubs ? <Text style={ui.small}>🔁 {eur(m.comingSubs)} of fixed costs still to come, already counted.</Text> : null}
-      {m.rate != null ? (
-        <Text style={ui.small}>
-          {m.saved >= 0 ? `On track to keep ${eur(m.saved)} (${pct(m.rate)}) of ${eur(m.income)}.` : `Spending ${eur(-m.saved)} more than comes in.`}
-        </Text>
-      ) : null}
+      {m.budgetFrom ? <Text style={ui.small}>Your {eur(budget)} a month, counted from {shortDate(m.budgetFrom)}, when you started.</Text> : null}
+      {m.keep ? <Text style={ui.small}>{keepText(m.keep, m.income)}</Text> : null}
       {m.cats.length ? (
         <View style={{ marginTop: 8 }}>
           {m.cats.map(({ cat, total }) => {
@@ -358,7 +362,7 @@ function MonthCard({ m, onEdit, onCat }) {
         </View>
       ) : null}
       <View style={styles.editRow}>
-        <TextLink label={m.budget ? `Budget ${eur(m.budget)} ✎` : '＋ Monthly budget'} onPress={() => onEdit('budget')} />
+        <TextLink label={budget ? `Budget ${eur(budget)} ✎` : '＋ Monthly budget'} onPress={() => onEdit('budget')} />
         <TextLink label={m.income ? `Income ${eur(m.income)} ✎` : '＋ Income'} onPress={() => onEdit('income')} />
       </View>
     </Card>

@@ -10,7 +10,7 @@ import { EXERCISES } from './exercises';
 import { shiftTime } from './clock';
 import { SLEEP_GOAL_MIN, sleepMinutes } from './sleep';
 import { EMPTY_MONEY, subCharges } from './money';
-import { withWorth } from './wallet';
+import { walletTotal, withWorth } from './wallet';
 import { EMPTY_NUTRITION, QUICK_ADD, entryTime, entryTotals, foodTargets, mealForTime } from './nutrition';
 
 export { addDays, dayKey };
@@ -910,7 +910,7 @@ export function StoreProvider({ children }) {
     // --- The wallet (see wallet.js). Every change keeps today's total for the chart.
     addAccount({ name, kind, value }, today = dayKey()) {
       const account = { id: uid(), name, kind, value: cents(value), at: Date.now() };
-      update((s) => ({ money: withWorth({ ...s.money, accounts: [...s.money.accounts, account] }, today, { quiet: true }) }));
+      update((s) => ({ money: withWorth({ ...s.money, accounts: [...s.money.accounts, account] }, today, { quiet: true, before: walletTotal(s.money) }) }));
     },
     /** A new value (or name) for an account you keep by hand. */
     updateAccount(id, { name, value }, today = dayKey()) {
@@ -927,7 +927,7 @@ export function StoreProvider({ children }) {
       }));
     },
     deleteAccount(id, today = dayKey()) {
-      update((s) => ({ money: withWorth({ ...s.money, accounts: s.money.accounts.filter((a) => a.id !== id) }, today, { quiet: true }) }));
+      update((s) => ({ money: withWorth({ ...s.money, accounts: s.money.accounts.filter((a) => a.id !== id) }, today, { quiet: true, before: walletTotal(s.money) }) }));
     },
     /** What Trading 212 says now (see t212.js); the first time, the account is added. */
     syncT212(data, today = dayKey()) {
@@ -937,7 +937,7 @@ export function StoreProvider({ children }) {
         const accounts = had
           ? s.money.accounts.map((a) => (a.kind === 't212' ? { ...a, ...data, at } : a))
           : [{ id: uid(), name: 'Trading 212', kind: 't212', ...data, at }, ...s.money.accounts];
-        return { money: withWorth({ ...s.money, accounts }, today, { quiet: !had }) };
+        return { money: withWorth({ ...s.money, accounts }, today, { quiet: !had, before: walletTotal(s.money) }) };
       });
     },
     markStep(step) {
