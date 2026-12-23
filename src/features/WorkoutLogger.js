@@ -137,16 +137,17 @@ function SetRow({ set, label, type, prev, target, info, finished, name, logKg, o
   const repsShown = repsDraft ?? (set.reps != null ? String(set.reps) : '');
   const what = info.secs ? 'seconds' : 'reps';
 
+  // A set you did keeps its numbers: emptying one of its boxes brings the old one back.
   const commitKg = () => {
     if (kgDraft == null) return;
     const kg = parse(kgDraft, 999);
-    if (kg !== undefined && kg !== set.kg) onCommit({ kg: kg == null ? null : Math.round(kg * 100) / 100 });
+    if (kg !== undefined && kg !== set.kg && !(done && kg == null)) onCommit({ kg: kg == null ? null : Math.round(kg * 100) / 100 });
     setKgDraft(null);
   };
   const commitReps = () => {
     if (repsDraft == null) return;
     const reps = parse(repsDraft, 999);
-    if (reps !== undefined && reps !== set.reps) onCommit({ reps: reps == null ? null : Math.round(reps) });
+    if (reps !== undefined && reps !== set.reps && !(done && !(reps > 0))) onCommit({ reps: reps == null ? null : Math.round(reps) });
     setRepsDraft(null);
   };
 
