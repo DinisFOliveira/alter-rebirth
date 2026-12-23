@@ -4,7 +4,7 @@ import { Ionicons } from '@expo/vector-icons';
 import { addDays, dayKey, daysBetween, parseDay } from './dates';
 import { useNow } from './now';
 import { cycleFor, isCustomPlan, shortDate } from './plan';
-import { coreIdsOn, hasCore, isPerfectDay } from './program';
+import { coreIdsOn, hasCore, isFirstDay, isPerfectDay } from './program';
 import { useStore } from './store';
 import { colors, MIN_TAP, numBold, pixelBold } from './theme';
 import { isRestDay } from './wellbeing';
@@ -104,6 +104,7 @@ function dayStatus(state, d, today) {
   if (isRestDay(state, d)) return 'rest';
   if (d === today) return 'open';
   if (!hasCore(state, d)) return 'before';
+  if (isFirstDay(state, d)) return 'first';
   const core = coreIdsOn(state, d);
   const done = (state.completions[d] || []).filter((id) => core.includes(id)).length;
   return done > 0 ? 'partial' : 'missed';
@@ -115,6 +116,7 @@ const CELL = {
   partial: { bg: '#4A3A1A', mark: '–', label: 'some core habits, missed' },
   missed: { bg: '#4A1B26', mark: '✕', label: 'missed' },
   open: { bg: colors.cardAlt, mark: '•', label: 'today, still open' },
+  first: { bg: colors.cardAlt, mark: '⚑', label: 'the day you started' },
   before: { bg: 'transparent', mark: '', label: 'before tracking' },
   future: { bg: 'transparent', mark: '', label: 'not yet' },
 };

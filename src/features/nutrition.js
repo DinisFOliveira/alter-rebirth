@@ -19,9 +19,9 @@
  */
 import { codeVariants } from './barcode';
 import { shiftDay } from './dates';
-import { countSets } from './training';
+import { countSets, weekStart } from './training';
 import { PT_DISHES, PT_PRODUCTS } from './foodsPT';
-import { dayTargets } from './plan';
+import { dayTargets, weekWeight } from './plan';
 
 export const EMPTY_NUTRITION = { goal: null, diary: {}, exercise: {}, foods: [], recent: [], done: {}, notes: {} };
 
@@ -102,14 +102,36 @@ const AIM_COLOR = { lose: '#FF7A59', maintain: '#2BD9A6', gain: '#5CA8FF' };
 export const weeklyLabel = (w) => (w === 0 ? 'Maintain' : `${w < 0 ? 'Lose' : 'Gain'} ${Math.abs(w)} kg a week`);
 
 /**
+ * Your own goal as it stands on `day`: from the first whole week on, with the weight of the week before
+ * instead of the one you started at. Once you get to the weight you wanted (`reached`) it holds it, until
+ * you're a kilo away again.
+ */
+export function goalOn(state, day) {
+  const goal = state.nutrition?.goal;
+  if (goal?.mode !== 'custom' || !goal.set) return goal;
+  const way = Math.sign(goal.weekly || 0);
+  let weightKg = goal.weightKg;
+  let reached = false;
+  let monday = weekStart(shiftDay(goal.set, 13));
+  for (; monday <= day; monday = shiftDay(monday, 7)) {
+    const kg = weekWeight(state.body, monday);
+    if (kg == null) continue;
+    weightKg = Math.round(kg * 10) / 10;
+    const past = goal.goalKg != null && way ? way * (weightKg - goal.goalKg) : -Infinity;
+    reached = past >= 0 || (reached && past > -1);
+  }
+  return { ...goal, weightKg, reached, weekly: reached ? 0 : goal.weekly };
+}
+
+/**
  * The day's food targets: from the custom goal, or from the year plan (also the default before any
  * goal is set). `mode` says which; `plan` holds the year plan's targets when it's that one.
  */
 export function foodTargets(state, day) {
-  const goal = state.nutrition?.goal;
+  const goal = goalOn(state, day);
   if (goal?.mode === 'custom') {
     const g = goalNumbers(goal);
-    return { mode: 'custom', kcal: g.kcal, protein: g.protein, carbs: g.carbs, fat: g.fat, color: AIM_COLOR[goal.aim] || '#2BD9A6', label: weeklyLabel(g.weekly), maintenance: g.maintenance };
+    return { mode: 'custom', kcal: g.kcal, protein: g.protein, carbs: g.carbs, fat: g.fat, color: AIM_COLOR[goal.reached ? 'maintain' : goal.aim] || '#2BD9A6', label: weeklyLabel(g.weekly), maintenance: g.maintenance };
   }
   const t = dayTargets(state, day);
   return { mode: 'plan', kcal: t.kcal, protein: t.protein, carbs: t.carbs, fat: t.fat, color: t.info.color, label: `${t.info.name} phase`, maintenance: t.maintenance.value, plan: t };
