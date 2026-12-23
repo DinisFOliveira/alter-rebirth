@@ -87,6 +87,8 @@ jobs:
             echo "ready=false" >> "$GITHUB_OUTPUT"
           else
             echo "ready=true" >> "$GITHUB_OUTPUT"
+            # A secret pasted with a line break at the end would not match the profile.
+            echo "APPLE_TEAM_ID=$(tr -d '[:space:]' <<< "$APPLE_TEAM_ID")" >> "$GITHUB_ENV"
           fi
 
       - name: Check out code
@@ -267,6 +269,8 @@ jobs:
           APPLE_ASC_PRIVATE_KEY: ${{ secrets.APPLE_ASC_PRIVATE_KEY }}
         run: |
           set -o pipefail
+          APPLE_ASC_KEY_ID="$(tr -d '[:space:]' <<< "$APPLE_ASC_KEY_ID")"
+          APPLE_ASC_ISSUER_ID="$(tr -d '[:space:]' <<< "$APPLE_ASC_ISSUER_ID")"
           auth_key="$RUNNER_TEMP/AuthKey_$APPLE_ASC_KEY_ID.p8"
           printf '%s\n' "$APPLE_ASC_PRIVATE_KEY" > "$auth_key"
           chmod 600 "$auth_key"
