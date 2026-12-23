@@ -22,12 +22,11 @@ export const supported = Platform.OS === 'ios' || Platform.OS === 'android';
 if (supported) {
   // Show reminders even while the app is open.
   Notifications.setNotificationHandler({
-    handleNotification: async () => ({
-      shouldPlaySound: true,
-      shouldSetBadge: false,
-      shouldShowBanner: true,
-      shouldShowList: true,
-    }),
+    handleNotification: async ({ request }) => {
+      // The end of a rest already buzzes and turns green in the open app.
+      const show = !request.content.data?.rest;
+      return { shouldPlaySound: show, shouldSetBadge: false, shouldShowBanner: show, shouldShowList: show };
+    },
   });
 }
 
@@ -47,9 +46,25 @@ const at = (day, hhmm) => {
   return new Date(y, m - 1, d, h, min);
 };
 
+// The rest between sets rings too, so the phone can stay in your pocket. It isn't in the state: it lives
+// here, so scheduling everything again (which cancels it) can put it back.
+const REST_ID = 'rest';
+let rest = null; // { endsAt, next: { name, set, of } }
+
+async function scheduleRest() {
+  if (!rest || rest.endsAt <= Date.now()) return;
+  const { name, set, of } = rest.next;
+  await Notifications.scheduleNotificationAsync({
+    identifier: REST_ID,
+    content: { title: '💪 Rest over', body: `Next: ${name}, set ${set} of ${of}.`, data: { rest: true } },
+    trigger: { type: Notifications.SchedulableTriggerInputTypes.DATE, date: new Date(rest.endsAt) },
+  });
+}
+
 async function schedule(state) {
   const settings = state.reminders || {};
   await Notifications.cancelAllScheduledNotificationsAsync();
+  if (!settings.off?.timer) await scheduleRest();
   const now = new Date();
   const later = (date) => date > now;
   // The focus timer always rings when it ends (you started it), even with daily reminders off.
@@ -139,6 +154,16 @@ async function schedule(state) {
 
 // Syncs run one after another, so two quick changes can't interleave their cancel/schedule steps.
 let queue = Promise.resolve();
+
+/** Rings when the rest between sets ends; null when there's no rest to wait for. */
+export function remindRest(next, settings) {
+  rest = next;
+  if (!supported) return;
+  queue = queue
+    .then(() => Notifications.cancelScheduledNotificationAsync(REST_ID))
+    .then(() => (settings?.off?.timer ? null : scheduleRest()))
+    .catch(() => {});
+}
 
 /** Replaces every scheduled reminder with the ones `state` calls for. */
 export function syncReminders(state) {

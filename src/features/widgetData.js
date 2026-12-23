@@ -1,5 +1,6 @@
 import { STAGES, stageIndexFor } from './alter';
 import { MACRO } from './diarySheets';
+import { runningTimer } from './habitTimers';
 import { alterMood } from './insights';
 import { whenOf } from './habitPresets';
 import { iconFor } from './habitIcons';
@@ -120,6 +121,44 @@ export function streakProps(state, day, today) {
     done: todayCoreDone,
     total: coreCount,
     line: !coreCount ? 'No core habits yet' : todayCoreDone >= coreCount ? 'Perfect day ✓' : `${coreCount - todayCoreDone} to a perfect day`,
+  };
+}
+
+/** How long a finished countdown stays on the Lock Screen. */
+export const LIVE_LINGER_MS = 10 * 60 * 1000;
+
+/** The countdown to show on the Lock Screen: the rest between sets, then the focus timer, then a habit's. */
+export function liveTimer(state, rest) {
+  if (state.reminders?.off?.timer) return null;
+  if (rest) {
+    const { name, set, of } = rest.next;
+    return { title: 'Rest', over: 'Next set', line: `${name} · set ${set} of ${of}`, symbol: 'dumbbell.fill', color: colors.accentText, from: rest.from, to: rest.endsAt };
+  }
+  if (state.timer) {
+    const { mode, startedAt, endsAt } = state.timer;
+    const focus = mode === 'focus';
+    return {
+      title: focus ? 'Focus' : 'Break',
+      over: focus ? 'Block done' : 'Break over',
+      line: focus ? `${Math.round((endsAt - startedAt) / 60000)} min, one thing at a time` : 'Away from the screen',
+      symbol: focus ? 'brain.head.profile' : 'cup.and.saucer.fill',
+      color: focus ? colors.accentText : colors.fire,
+      from: startedAt,
+      to: endsAt,
+    };
+  }
+  const run = runningTimer(state);
+  const habit = run && state.habits.find((h) => h.id === run.id);
+  if (!habit) return null;
+  const { total } = state.habitTimers[run.id];
+  return {
+    title: habit.name,
+    over: `${habit.name} done`,
+    line: `${Math.round(total / 60000)} min`,
+    symbol: 'timer',
+    color: colors.accentText,
+    from: run.endsAt - total,
+    to: run.endsAt,
   };
 }
 

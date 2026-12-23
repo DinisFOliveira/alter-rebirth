@@ -11,6 +11,7 @@ import { StoreProvider } from '../features/store';
 import { colors } from '../features/theme';
 import { WebAlertHost } from '../features/webAlert';
 import WatchSync from '../features/WatchSync';
+import LiveTimer from '../features/LiveTimer';
 import WidgetSync from '../features/WidgetSync';
 
 SplashScreen.preventAutoHideAsync();
@@ -56,6 +57,7 @@ export default function RootLayout() {
           <WebAlertHost />
           <WidgetSync />
           <WatchSync />
+          <LiveTimer />
           <HealthSync />
         </NowProvider>
       </StoreProvider>

@@ -56,6 +56,14 @@ export const workSets = (ex) => (ex?.sets || []).filter(isWork);
 /** Hard sets logged in a session. */
 export const countSets = (session) => (session ? session.exercises.reduce((n, e) => n + workSets(e).length, 0) : 0);
 /** Did a session get any hard set? */
+/** The set to do after a rest: the next one of that exercise, or of the first exercise still open. Null when all are done. */
+export function nextSet(session, index) {
+  const list = session?.exercises || [];
+  const open = (ex) => ex?.sets.findIndex((s) => !isDone(s)) ?? -1;
+  const at = open(list[index]) >= 0 ? index : list.findIndex((ex) => open(ex) >= 0);
+  return at < 0 ? null : { name: list[at].name, set: open(list[at]) + 1, of: list[at].sets.length };
+}
+
 export const hasWork = (session) => !!session?.exercises?.some((e) => e.sets.some(isWork));
 
 /** Estimated one-rep max (Epley). */
