@@ -9,7 +9,8 @@ import { EMPTY_TRAINING, activeProgram, exerciseInfo, fromLibrary, makeSession, 
 import { EXERCISES } from './exercises';
 import { shiftTime } from './clock';
 import { followNights, SLEEP_GOAL_MIN, sleepMinutes } from './sleep';
-import { EMPTY_MONEY } from './money';
+import { EMPTY_MONEY, subCharges } from './money';
+import { withWorth } from './wallet';
 import { EMPTY_NUTRITION, QUICK_ADD, entryTime, entryTotals, foodTargets, mealForTime } from './nutrition';
 
 export { addDays, dayKey };
@@ -114,7 +115,7 @@ function makeDefaultState() {
     timer: null, // { mode: 'focus' | 'break', startedAt, endsAt } while a focus timer runs
     habitTimers: {}, // { habitId: { day, total, left, endsAt } } countdowns on habits, see habitTimers.js
     vacations: [], // [{ from, to }], see wellbeing.js
-    money: { ...EMPTY_MONEY }, // spends, budget, subscriptions, goals, wish list: see money.js
+    money: { ...EMPTY_MONEY }, // spends, budget, subscriptions, goals, wish list, wallet: see money.js and wallet.js
     nutrition: { ...EMPTY_NUTRITION }, // calorie goal, food diary, exercise: see nutrition.js
   };
 }
@@ -288,19 +289,6 @@ export function habitWeekStreak(state, habitId, now = new Date()) {
   return n;
 }
 
-/** Consecutive days with at least one habit completed. */
-export function activeStreak(state) {
-  const active = (k) => (state.completions[k] || []).length > 0;
-  let d = new Date();
-  if (!active(dayKey(d))) d = addDays(d, -1);
-  let n = 0;
-  while (active(dayKey(d))) {
-    n += 1;
-    d = addDays(d, -1);
-  }
-  return n;
-}
-
 // ---------- Provider ----------
 
 /** @type {React.Context<any>} */
@@ -345,12 +333,33 @@ function planExtras(s, p) {
   const schedule = p.sleep?.bed && p.sleep?.wake ? { bed: p.sleep.bed, wake: p.sleep.wake } : s.reminders?.schedule;
   if (p.sleep || p.training?.time) out.reminders = { ...s.reminders, times, schedule };
   if (p.money?.gymMonthly) out.prefs = { ...s.prefs, gymMonthly: p.money.gymMonthly };
-  if (p.money?.budget || p.money?.income) {
-    out.money = { ...s.money, ...(p.money.budget ? { budget: p.money.budget } : {}), ...(p.money.income ? { income: p.money.income } : {}) };
+  if (p.money) {
+    const { budget, income, fixed, goals } = p.money;
+    out.money = {
+      ...s.money,
+      ...(budget ? { budget } : {}),
+      ...(income ? { income } : {}),
+      // One you already have (by name) stays as it is.
+      subs: [...s.money.subs, ...fixed.filter((x) => !s.money.subs.some((y) => !y.until && nameKey(y.name) === nameKey(x.name))).map((x) => ({ ...x, id: uid(), since: dayKey() }))],
+      goals: [...s.money.goals, ...goals.filter((x) => !s.money.goals.some((y) => nameKey(y.name) === nameKey(x.name))).map((g) => ({ ...g, id: uid() }))],
+    };
   }
   if (p.alterName) out.alterName = p.alterName;
   return out;
 }
+
+const cents = (n) => Math.round(n * 100) / 100;
+const nextDayKey = (day) => dayKey(addDays(parseDay(day), 1));
+const dropDay = (days, day) => {
+  if (!days?.[day]) return days || {};
+  const next = { ...days };
+  delete next[day];
+  return next;
+};
+/** Has this subscription charged anything up to today? */
+const hasCharged = (sub, today) => subCharges({ money: { subs: [sub] } }, sub.since || '2020-01-01', today).length > 0;
+/** The subscription ends tonight: today's charge, if any, already happened. */
+const endSub = (sub, today) => ({ ...sub, until: nextDayKey(today) });
 
 /** Remembers an exercise you made up (not in the library) with its muscle group. */
 function withCustom(training, name, muscle) {
@@ -563,29 +572,6 @@ export function StoreProvider({ children }) {
     logFood(day, food) {
       update((s) => withFood(s, day, food));
     },
-    /** Adds a meal or a snack ({ kcal, protein }) to what's already logged that day. */
-    addFood(day, { kcal, protein }) {
-      update((s) => {
-        const was = s.body.food[day] || {};
-        return withFood(s, day, { kcal: (was.kcal || 0) + (kcal || 0), protein: (was.protein || 0) + (protein || 0) });
-      });
-    },
-    /**
-     * Undo a quick add: the day's food goes back to `before`, and "Log food" / "Protein"
-     * go back to how they were (`doneBefore`: the day's completed ids at the time).
-     */
-    restoreFood(day, before, doneBefore) {
-      update((s) => {
-        const food = { ...s.body.food };
-        if (before.kcal == null && before.protein == null) delete food[day];
-        else food[day] = { kcal: before.kcal ?? null, protein: before.protein ?? null };
-        const foodIds = s.habits
-          .filter((h) => [PLAN_HABITS.logFood, PLAN_HABITS.protein].some((n) => nameKey(n) === nameKey(h.name)))
-          .map((h) => h.id);
-        const list = (s.completions[day] || []).filter((id) => !foodIds.includes(id) || doneBefore.includes(id));
-        return { body: { ...s.body, food }, completions: { ...s.completions, [day]: list } };
-      });
-    },
     // ----- Calories: goal, diary, exercise, foods -----
 
     setNutritionGoal(goal) {
@@ -616,15 +602,6 @@ export function StoreProvider({ children }) {
     },
     deleteDiary(day, entryId) {
       update((s) => withDiary(s, day, diaryOf(s, day).filter((e) => e.id !== entryId)));
-    },
-    /** Copy a meal (or the whole day with `meal` null) from one day to another. */
-    copyMeal(fromDay, toDay, meal) {
-      update((s) => {
-        const from = diaryOf(s, fromDay).filter((e) => !meal || e.meal === meal);
-        if (!from.length) return {};
-        // Copies keep the time they were eaten at.
-        return withDiary(s, toDay, [...diaryOf(s, toDay), ...from.map((e) => ({ ...e, at: entryTime(e), id: uid() }))]);
-      });
     },
     /** Log the same food again, right after it, at the same time. */
     duplicateDiary(day, entryId) {
@@ -762,8 +739,9 @@ export function StoreProvider({ children }) {
             daysPerWeek: s.training.daysPerWeek ?? null,
             trainingSetup: { programs: s.training.programs ?? null, programId: s.training.programId ?? null, baseline: s.training.baseline ?? null },
             reminderTimes: s.reminders?.times ?? {},
+            schedule: s.reminders?.schedule ?? null,
             gymMonthly: s.prefs?.gymMonthly ?? null,
-            moneyPlan: { budget: s.money?.budget ?? null, income: s.money?.income ?? null },
+            moneyPlan: { budget: s.money.budget, income: s.money.income, subs: s.money.subs, goals: s.money.goals },
             alterName: s.alterName,
             habits: s.habits,
             archivedHabits: s.archivedHabits || [],
@@ -796,7 +774,7 @@ export function StoreProvider({ children }) {
             daysPerWeek: u.daysPerWeek ?? undefined,
             ...(u.trainingSetup ? { programs: u.trainingSetup.programs ?? [], programId: u.trainingSetup.programId, baseline: u.trainingSetup.baseline ?? undefined } : {}),
           },
-          ...(u.reminderTimes ? { reminders: { ...s.reminders, times: u.reminderTimes } } : {}),
+          ...(u.reminderTimes ? { reminders: { ...s.reminders, times: u.reminderTimes, ...('schedule' in u ? { schedule: u.schedule ?? undefined } : {}) } } : {}),
           ...('gymMonthly' in u ? { prefs: { ...s.prefs, gymMonthly: u.gymMonthly } } : {}),
           ...(u.moneyPlan ? { money: { ...s.money, ...u.moneyPlan } } : {}),
           ...(u.alterName ? { alterName: u.alterName } : {}),
@@ -829,19 +807,47 @@ export function StoreProvider({ children }) {
     setMoney(key, value) {
       update((s) => ({ money: { ...s.money, [key]: value } }));
     },
-    addSpend(day, amount, cat) {
+    /** A spend, with an optional note (where) and src ('pay' when Apple Pay logged it). Returns its id. */
+    addSpend(day, amount, cat, { note, src } = {}) {
       const id = uid();
-      update((s) => ({ money: { ...s.money, log: [...s.money.log, { id, day, amount, cat }] } }));
+      const entry = { id, day, amount, cat, ...(note ? { note } : {}), ...(src ? { src } : {}) };
+      update((s) => ({ money: { ...s.money, log: [...s.money.log, entry], noSpend: dropDay(s.money.noSpend, day) } }));
       return id;
+    },
+    updateSpend(id, patch) {
+      update((s) => ({
+        money: {
+          ...s.money,
+          log: s.money.log.map((e) => (e.id === id ? { ...e, ...patch } : e)),
+          noSpend: patch.day ? dropDay(s.money.noSpend, patch.day) : s.money.noSpend,
+        },
+      }));
     },
     deleteSpend(id) {
       update((s) => ({ money: { ...s.money, log: s.money.log.filter((e) => e.id !== id) } }));
     },
+    /** "I spent nothing that day" (or not any more). */
+    setNoSpend(day, on) {
+      update((s) => ({ money: { ...s.money, noSpend: on ? { ...s.money.noSpend, [day]: true } : dropDay(s.money.noSpend, day) } }));
+    },
     addSub({ name, amount, dayOfMonth }, today = dayKey()) {
       update((s) => ({ money: { ...s.money, subs: [...s.money.subs, { id: uid(), name, amount, dayOfMonth, since: today }] } }));
     },
-    deleteSub(id) {
-      update((s) => ({ money: { ...s.money, subs: s.money.subs.filter((x) => x.id !== id) } }));
+    /** A new price counts from tomorrow: what it charged before stays as it was. */
+    updateSub(id, { name, amount, dayOfMonth }, today = dayKey()) {
+      update((s) => {
+        const old = s.money.subs.find((x) => x.id === id);
+        if (!old) return {};
+        const next = { ...old, name, amount, dayOfMonth };
+        const split = amount !== old.amount && hasCharged(old, today);
+        return { money: { ...s.money, subs: s.money.subs.flatMap((x) => (x.id !== id ? [x] : split ? [endSub(old, today), { ...next, id: uid(), since: nextDayKey(today) }] : [next])) } };
+      });
+    },
+    /** Cancelled: it stops charging, and what it charged stays in your history. */
+    deleteSub(id, today = dayKey()) {
+      update((s) => ({
+        money: { ...s.money, subs: s.money.subs.flatMap((x) => (x.id !== id ? [x] : hasCharged(x, today) ? [endSub(x, today)] : [])) },
+      }));
     },
     addGoal({ name, target, by }) {
       update((s) => ({ money: { ...s.money, goals: [...s.money.goals, { id: uid(), name, target, saved: 0, by: by || null }] } }));
@@ -849,8 +855,21 @@ export function StoreProvider({ children }) {
     /** Puts money in (or takes it out of, with a negative amount) a goal. */
     addToGoal(id, amount) {
       update((s) => ({
-        money: { ...s.money, goals: s.money.goals.map((g) => (g.id === id ? { ...g, saved: Math.max(0, Math.round((g.saved + amount) * 100) / 100) } : g)) },
+        money: { ...s.money, goals: s.money.goals.map((g) => (g.id === id ? { ...g, saved: Math.max(0, cents(g.saved + amount)) } : g)) },
       }));
+    },
+    /** Money kept by itself (quits, skipped wishes) goes to a goal, once. */
+    moveKept(id, amount) {
+      update((s) => ({
+        money: {
+          ...s.money,
+          movedKept: cents((s.money.movedKept || 0) + amount),
+          goals: s.money.goals.map((g) => (g.id === id ? { ...g, saved: cents(g.saved + amount) } : g)),
+        },
+      }));
+    },
+    updateGoal(id, { name, target, by }) {
+      update((s) => ({ money: { ...s.money, goals: s.money.goals.map((g) => (g.id === id ? { ...g, name, target, by: by || null } : g)) } }));
     },
     deleteGoal(id) {
       update((s) => ({ money: { ...s.money, goals: s.money.goals.filter((g) => g.id !== id) } }));
@@ -870,6 +889,43 @@ export function StoreProvider({ children }) {
     },
     deleteWish(id) {
       update((s) => ({ money: { ...s.money, wishes: s.money.wishes.filter((w) => w.id !== id) } }));
+    },
+
+    // --- The wallet (see wallet.js). Every change keeps today's total for the chart.
+    addAccount({ name, kind, value }, today = dayKey()) {
+      const account = { id: uid(), name, kind, value: cents(value), at: Date.now() };
+      update((s) => ({ money: withWorth({ ...s.money, accounts: [...s.money.accounts, account] }, today, { quiet: true }) }));
+    },
+    /** A new value (or name) for an account you keep by hand. */
+    updateAccount(id, { name, value }, today = dayKey()) {
+      update((s) => ({
+        money: withWorth(
+          {
+            ...s.money,
+            accounts: s.money.accounts.map((a) =>
+              a.id !== id ? a : { ...a, name: name ?? a.name, ...(value == null ? {} : { value: cents(value), at: Date.now() }) }
+            ),
+          },
+          today
+        ),
+      }));
+    },
+    deleteAccount(id, today = dayKey()) {
+      update((s) => ({ money: withWorth({ ...s.money, accounts: s.money.accounts.filter((a) => a.id !== id) }, today, { quiet: true }) }));
+    },
+    /** What Trading 212 says now (see t212.js); the first time, the account is added. */
+    syncT212(data, today = dayKey()) {
+      update((s) => {
+        const had = s.money.accounts.some((a) => a.kind === 't212');
+        const at = Date.now();
+        const accounts = had
+          ? s.money.accounts.map((a) => (a.kind === 't212' ? { ...a, ...data, at } : a))
+          : [{ id: uid(), name: 'Trading 212', kind: 't212', ...data, at }, ...s.money.accounts];
+        return { money: withWorth({ ...s.money, accounts }, today, { quiet: !had }) };
+      });
+    },
+    markStep(step) {
+      update((s) => ({ money: { ...s.money, stepSeen: Math.max(s.money.stepSeen || 0, step) } }));
     },
     /** An InBody result; one per day, a new one on the same day replaces it. */
     addInbody({ day, fatPct, weight }) {
@@ -1070,9 +1126,6 @@ export function StoreProvider({ children }) {
         };
       });
     },
-    followProgram(id) {
-      update((s) => ({ training: { ...s.training, programId: id } }));
-    },
     deleteProgram(id) {
       update((s) => {
         const programs = (s.training.programs || []).filter((p) => p.id !== id);
@@ -1110,17 +1163,6 @@ export function StoreProvider({ children }) {
             programId: program.id,
           },
         };
-      });
-    },
-    /** An exercise you made up, with its muscle group. */
-    addCustomExercise(name, muscle) {
-      update((s) => ({ training: withCustom(s.training, name, muscle) }));
-    },
-    deleteCustomExercise(name) {
-      update((s) => {
-        const custom = { ...(s.training.custom || {}) };
-        delete custom[name];
-        return { training: { ...s.training, custom } };
       });
     },
     // ----- Sleep -----

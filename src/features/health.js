@@ -1,5 +1,6 @@
 /**
- * Apple Health. Reads weigh-ins, sleep and today's steps and water; saves food, weigh-ins and workouts.
+ * Apple Health. Reads weigh-ins, sleep and what today adds up to (steps, water, training, mindfulness,
+ * daylight); saves food, weigh-ins, workouts and the mood of your reviews.
  *
  * The connection belongs to this iPhone, not to the app's data, so it has its own storage and is not
  * in the backups. Nothing read here leaves the phone.
@@ -11,7 +12,7 @@ import { AppState } from 'react-native';
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import { requireOptionalNativeModule } from 'expo';
 import { dayKey } from './dates';
-import { countedDone, dayRange, foodToSave, lastDays, sleepByDay, weightsByDay, workoutToSave } from './healthData';
+import { countedDone, dayRange, foodToSave, moodToSave, lastDays, sleepByDay, weightsByDay, workoutToSave } from './healthData';
 
 const KEY = 'alter-rebirth-health';
 const WEIGHT_DAYS = 90;
@@ -22,10 +23,10 @@ const EMPTY = {
   on: false,
   lastSync: null,
   error: null,
-  counts: null, // { day, steps, water }: today's steps and water (ml)
+  counts: null, // { day, steps, water, strength, cardio, mindful, daylight }: today's, water in ml and the rest in minutes
   ticked: null, // { day, ids }: habits ticked from the counts, so unticking one sticks
   seen: {}, // { day: kg } weigh-ins that came from Health: not saved back, and not brought back once deleted
-  sent: { food: {}, weight: {}, workout: {} }, // { day: what was last saved }
+  sent: { food: {}, weight: {}, workout: {}, mood: {} }, // { day: what was last saved }
 };
 
 let info = EMPTY;
@@ -76,12 +77,16 @@ const inWindow = (map, days) => Object.fromEntries(Object.entries(map).filter(([
 async function read(h, state, today, apply) {
   const now = Date.now();
   const since = (n) => dayRange(lastDays(today, n)[n - 1]).from;
-  const [weights, sleep, steps, water] = await Promise.all([
+  const start = dayRange(today).from;
+  const [weights, sleep, steps, water, trained, mindful, daylight] = await Promise.all([
     h.readWeights(since(WEIGHT_DAYS), now).then(weightsByDay),
     // A night starts the evening before.
     h.readSleep(since(SLEEP_DAYS + 1), now).then(sleepByDay),
-    h.readSteps(dayRange(today).from, now),
-    h.readWater(dayRange(today).from, now),
+    h.readSteps(start, now),
+    h.readWater(start, now),
+    h.readWorkouts(start, now),
+    h.readMindful(start, now),
+    h.readDaylight(start, now),
   ]);
 
   const seen = inWindow(info.seen, new Set(lastDays(today, WEIGHT_DAYS)));
@@ -97,7 +102,15 @@ async function read(h, state, today, apply) {
     if (!have || (have.from === 'health' && (have.bed !== night.bed || have.wake !== night.wake))) newSleep[day] = night;
   }
   const already = info.ticked?.day === today ? info.ticked.ids : [];
-  const counts = { day: today, steps: Math.round(steps), water: Math.round(water) };
+  const counts = {
+    day: today,
+    steps: Math.round(steps),
+    water: Math.round(water),
+    strength: Math.round(trained.strength),
+    cardio: Math.round(trained.cardio),
+    mindful: Math.round(mindful),
+    daylight: Math.round(daylight),
+  };
   const ticks = countedDone(state, today, counts).filter((id) => !already.includes(id));
 
   if (!info.on) return; // disconnected meanwhile
@@ -140,6 +153,8 @@ async function save(h, state, today) {
     (day) => h.saveWeight(day, 0, 0)
   );
   await each('workout', (day) => workoutToSave(state, day), (day, w) => h.saveWorkout(day, w.from, w.to, w.name), (day) => h.deleteWorkout(day));
+  // Today's is saved as now; an older one as that evening.
+  await each('mood', (day) => moodToSave(state, day), (day, v) => h.saveMood(day, day === today ? Date.now() : dayRange(day).from + 21 * 60 * 60 * 1000, v), (day) => h.deleteMood(day));
 }
 
 let running = null;
@@ -177,8 +192,8 @@ export async function connectHealth() {
   await health()?.requestAuthorization();
   // Everything is saved again (you may have cleared Health), and what you took away meanwhile goes too.
   const stale = (map) => Object.fromEntries(Object.keys(map).map((day) => [day, '']));
-  const { food, weight, workout } = info.sent;
-  set({ on: true, lastSync: null, error: null, sent: { food: stale(food), weight: stale(weight), workout: stale(workout) } });
+  const { food, weight, workout, mood } = info.sent;
+  set({ on: true, lastSync: null, error: null, sent: { food: stale(food), weight: stale(weight), workout: stale(workout), mood: stale(mood) } });
 }
 
 /** Stops syncing. What is already in Health stays there. `forget` starts over, for when the app's data is erased. */

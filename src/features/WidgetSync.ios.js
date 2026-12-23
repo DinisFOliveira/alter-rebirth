@@ -8,7 +8,7 @@ import { HABIT_ICONS, VERSION as ICONS_VERSION } from './habitIcons';
 import { useHealth } from './health';
 import { useNow } from './now';
 import { useStore } from './store';
-import { alterLook, habitGroups, todayProps } from './widgetData';
+import { alterLook, habitGroups, moneyProps, streakProps, todayProps } from './widgetData';
 
 // Only the installed iPhone app has widgets: Expo Go doesn't, and the web gets WidgetSync.js instead.
 const HAS_WIDGETS = !!requireOptionalNativeModule('ExpoWidgets');
@@ -34,12 +34,17 @@ async function updateWidgets(state, today, counts) {
   const TodayWidget = require('../widgets/TodayWidget').default;
   const AlterWidget = require('../widgets/AlterWidget').default;
   const HabitsWidget = require('../widgets/HabitsWidget').default;
+  const MoneyWidget = require('../widgets/MoneyWidget').default;
+  const StreakWidget = require('../widgets/StreakWidget').default;
   require('../widgets/ShortcutsWidget');
 
   // Now, and what each of the next days starts with, so midnight passes without opening the app.
   const days = [1, 2, 3].map((n) => addDays(parseDay(today), n));
   const now = new Date();
   TodayWidget.updateTimeline([{ date: now, props: todayProps(state, today) }, ...days.map((date) => ({ date, props: todayProps(state, dayKey(date)) }))]);
+
+  MoneyWidget.updateTimeline([now, ...days].map((date) => ({ date, props: moneyProps(state, dayKey(date)) })));
+  StreakWidget.updateTimeline([now, days[0]].map((date) => ({ date, props: streakProps(state, dayKey(date), today) })));
 
   const looks = [
     { date: now, look: alterLook(state, today, today) },
@@ -78,7 +83,14 @@ export default function WidgetSync() {
     if (!HAS_WIDGETS || !state) return undefined;
     // A little after the last change, and only when something the widgets show is different.
     const id = setTimeout(() => {
-      const key = JSON.stringify([today, todayProps(state, today), alterLook(state, today, today), habitGroups(state, today, counts)]);
+      const key = JSON.stringify([
+        today,
+        todayProps(state, today),
+        alterLook(state, today, today),
+        habitGroups(state, today, counts),
+        moneyProps(state, today),
+        streakProps(state, today, today),
+      ]);
       if (key === shown.current) return;
       shown.current = key;
       updateWidgets(state, today, counts).catch(() => {

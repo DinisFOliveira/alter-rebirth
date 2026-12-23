@@ -5,13 +5,14 @@
  */
 import { fmtDuration } from './clock';
 import { addDays, dayKey, parseDay } from './dates';
+import { dayKind, spendsBetween } from './money';
 import { phaseFor, weekAverage } from './plan';
 import { foodTargets } from './nutrition';
-import { coreIdsOn, hasCore, isPerfectDay } from './program';
+import { isPerfectDay } from './program';
 import { WINS, isReviewed } from './review';
 import { SLEEP_GOAL_MIN, lateNight, sleepMinutes } from './sleep';
 import { hasWork, prsOn, sessionsPerWeek, weekStart } from './training';
-import { isRestDay, isVacation } from './wellbeing';
+import { isVacation } from './wellbeing';
 
 const shift = (key, n) => dayKey(addDays(parseDay(key), n));
 const plural = (n, word) => `${n} ${word}${n === 1 ? '' : 's'}`;
@@ -38,25 +39,6 @@ export function alterMood(state, today, perfectToday, missedYesterday) {
   if (late) return { key: 'tired', emoji: '😴', text: `Still awake at ${late} last night. Easy day, early night.` };
   if (missedYesterday) return { key: 'low', emoji: '🌧️', text: "Yesterday got away from us. Let's not miss twice." };
   return { key: 'calm', emoji: '🙂', text: 'Ready when you are.' };
-}
-
-/** One line from the Alter about yesterday. */
-export function alterLine(state, today) {
-  const y = shift(today, -1);
-  const start = state.program?.startDay || today;
-  if (y < start) return 'Day one together. Let’s see what we can do.';
-  if (isVacation(state, y)) return 'Vacation mode yesterday. Rest well, then we go again.';
-  const prs = prsOn(state.training, y);
-  if (!hasCore(state, y) && !prs.length) return 'Pick a few habits and choose your core ones. Then I start keeping score.';
-  if (prs.length) return `Yesterday: ${plural(prs.length, 'new record')} (${prs.join(', ')}). I'm still buzzing.`;
-  const perfect = isPerfectDay(state, y);
-  if (perfect && trained(state, y)) return 'Yesterday: every core habit and a workout. That is how a bulk is built.';
-  if (perfect) return 'Yesterday was perfect. Same again today?';
-  if (isRestDay(state, y)) return 'Yesterday you took the minimum instead of quitting. That counts.';
-  const core = coreIdsOn(state, y);
-  const done = (state.completions[y] || []).filter((id) => core.includes(id)).length;
-  if (done > 0) return `Yesterday: ${done}/${core.length} core habits. Close. Today we finish the set.`;
-  return 'Yesterday slipped. One day is nothing; two is a pattern. Today matters.';
 }
 
 // ---------- The week ----------
@@ -120,6 +102,8 @@ export function weekSummary(state, today) {
     weightChange: thisWeek && lastWeek ? thisWeek.kg - lastWeek.kg : null,
     reviews: days.filter((d) => isReviewed(state.journal[d])).length,
     days: days.length,
+    spent: spendsBetween(state, from, today).reduce((n, e) => n + e.amount, 0),
+    control: state.money?.budget ? days.filter((d) => ['under', 'zero'].includes(dayKind(state, d))).length : null,
   };
 }
 

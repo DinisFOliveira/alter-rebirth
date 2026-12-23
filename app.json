@@ -14,8 +14,8 @@
       "deploymentTarget": "17.0",
       "infoPlist": {
         "ITSAppUsesNonExemptEncryption": false,
-        "NSHealthShareUsageDescription": "Alter Rebirth reads your weight, sleep, steps and water, so you don't have to log them yourself.",
-        "NSHealthUpdateUsageDescription": "Alter Rebirth saves the food, weigh-ins and workouts you log, so your other apps can use them."
+        "NSHealthShareUsageDescription": "Alter Rebirth reads your weight, sleep, steps, water, workouts, mindful minutes and daylight, so you don't have to log them yourself.",
+        "NSHealthUpdateUsageDescription": "Alter Rebirth saves the food, weigh-ins, workouts and mood you log, so your other apps can use them."
       },
       "entitlements": {
         "com.apple.developer.healthkit": true
@@ -82,6 +82,17 @@
               }
             },
             {
+              "name": "MoneyWidget",
+              "displayName": "Money",
+              "description": "What is safe to spend today, and a button to log a spend.",
+              "ios": {
+                "supportedFamilies": [
+                  "systemSmall",
+                  "systemMedium"
+                ]
+              }
+            },
+            {
               "name": "AlterWidget",
               "displayName": "Your alter",
               "description": "Your alter, as it is right now.",
@@ -127,6 +138,18 @@
                   }
                 }
               }
+            },
+            {
+              "name": "StreakWidget",
+              "displayName": "Streak",
+              "description": "Your perfect streak and today's core habits, on the Lock Screen.",
+              "ios": {
+                "supportedFamilies": [
+                  "accessoryCircular",
+                  "accessoryRectangular",
+                  "accessoryInline"
+                ]
+              }
             }
           ]
         }
@@ -136,6 +159,12 @@
         {
           "enableBackgroundPlayback": false,
           "recordAudioAndroid": false
+        }
+      ],
+      [
+        "expo-secure-store",
+        {
+          "faceIDPermission": false
         }
       ]
     ],

@@ -36,7 +36,7 @@ export default function RemindersCard() {
     if (on) {
       const ok = await ensurePermission();
       if (!ok) {
-        Alert.alert('Notifications are off', 'Allow notifications for Expo Go in Settings to get reminders.', [
+        Alert.alert('Notifications are off', "Allow notifications for this app in the iPhone's Settings to get reminders.", [
           { text: 'Not now', style: 'cancel' },
           { text: 'Open Settings', onPress: () => Linking.openSettings() },
         ]);

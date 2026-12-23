@@ -135,9 +135,6 @@ export default function AlterScreen() {
 }
 
 const styles = StyleSheet.create({
-  bubble: { backgroundColor: colors.card, borderRadius: 16, padding: 12, borderWidth: 1, borderColor: colors.border, alignSelf: 'stretch', marginTop: 6 },
-  bubbleMood: { color: colors.text, fontSize: 14, fontWeight: '700', lineHeight: 20 },
-  bubbleLine: { color: colors.muted, fontSize: 14, lineHeight: 20, marginTop: 4 },
   hero: { alignItems: 'center', marginBottom: 18 },
   avatarBox: { alignSelf: 'stretch', alignItems: 'center' },
   // Under the alter, with room around it: the strikes and what they mean.
@@ -147,7 +144,6 @@ const styles = StyleSheet.create({
   nameRow: { flexDirection: 'row', alignItems: 'center', gap: 8 },
   name: { color: colors.text, fontSize: 30, fontWeight: '800', letterSpacing: 0, ...pixelBold },
   stage: { fontSize: 13, fontWeight: '800', letterSpacing: 1.5, marginTop: 4 },
-  desc: { color: colors.muted, textAlign: 'center', fontSize: 15, lineHeight: 21, paddingHorizontal: 12 },
   rowBetween: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center' },
   cardTitle: { color: colors.text, fontSize: 17, fontWeight: '700' },
   muted: { color: colors.muted, fontSize: 14 },

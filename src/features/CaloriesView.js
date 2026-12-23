@@ -771,7 +771,6 @@ const styles = StyleSheet.create({
   mealHead: { flexDirection: 'row', alignItems: 'center', gap: 8, minHeight: MIN_TAP },
   mealTitle: { flex: 1, color: colors.text, fontSize: 16, fontWeight: '800' },
   mealKcal: { color: colors.text, fontSize: 15, fontWeight: '700', ...num },
-  more: { width: 36, minHeight: MIN_TAP, alignItems: 'flex-end', justifyContent: 'center' },
   entry: { flexDirection: 'row', alignItems: 'center', gap: 12, minHeight: 72, paddingVertical: 10 },
   undoRow: { paddingLeft: 56 },
   undoName: { flex: 1, color: colors.muted, fontSize: 16, textDecorationLine: 'line-through' },

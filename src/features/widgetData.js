@@ -3,7 +3,8 @@ import { MACRO } from './diarySheets';
 import { alterMood } from './insights';
 import { whenOf } from './habitPresets';
 import { iconFor } from './habitIcons';
-import { stepGoal, waterGoal } from './healthData';
+import { minuteGoal, stepGoal, waterGoal } from './healthData';
+import { daySummary, eur, monthSummary } from './money';
 import { remaining } from './nutrition';
 import { fmt } from './planUi';
 import { programStatus } from './program';
@@ -60,7 +61,8 @@ export function habitGroups(state, day, counts) {
     if (counts?.day !== day) return 0;
     const steps = stepGoal(h.name);
     const water = waterGoal(h.name);
-    const part = steps ? counts.steps / steps : water ? counts.water / water : 0;
+    const timed = minuteGoal(h);
+    const part = steps ? counts.steps / steps : water ? counts.water / water : timed ? (counts[timed.count] || 0) / timed.min : 0;
     return Math.min(1, Math.round(part * 20) / 20);
   };
   const rows = state.habits.flatMap((h) => {
@@ -85,6 +87,41 @@ const mix = (a, b, part) =>
         .padStart(2, '0');
     })
     .join('')}`;
+
+const round = (n) => `€${fmt(Math.round(n))}`;
+
+/** What is safe to spend today and what the month has left. Without a budget: what you spent. */
+export function moneyProps(state, day) {
+  const d = daySummary(state, day);
+  const m = monthSummary(state, day);
+  if (d.left == null) {
+    return { title: 'SPENT TODAY', figure: eur(d.spent), caption: `${round(m.spent)} in ${m.name}`, progress: 0, color: colors.accentText, over: false };
+  }
+  const over = d.left < 0;
+  return {
+    title: over ? 'OVER TODAY' : 'SAFE TO SPEND',
+    figure: round(Math.abs(d.left)),
+    caption: m.left < 0 ? `${round(-m.left)} over in ${m.name}` : `${round(m.left)} left in ${m.name}`,
+    // How much of today's money is gone.
+    progress: d.allowance > 0 ? Math.min(1, Math.round((d.spent / d.allowance) * 50) / 50) : 1,
+    color: over ? colors.fire : colors.accent2,
+    over,
+  };
+}
+
+/** The perfect streak and how today's core habits are going, for the Lock Screen. */
+export function streakProps(state, day, today) {
+  const { coreCount, todayCoreDone } = programStatus(state, day);
+  const prog = progression(state, today);
+  // Tomorrow, the streak is worth keeping only if today was perfect.
+  const streak = day === today || prog.todayPerfect ? prog.streak : 0;
+  return {
+    streak,
+    done: todayCoreDone,
+    total: coreCount,
+    line: !coreCount ? 'No core habits yet' : todayCoreDone >= coreCount ? 'Perfect day ✓' : `${coreCount - todayCoreDone} to a perfect day`,
+  };
+}
 
 /** Which figure (see alterImages.js) and which glow. `day` is today, or tomorrow for what shows after midnight. */
 export function alterLook(state, day, today) {

@@ -239,8 +239,9 @@ function SetRow({ set, label, type, prev, target, info, finished, name, logKg, o
         accessibilityHint={prev && !finished && !done ? 'Copies it into this set' : undefined}
         style={[styles.cPrev, styles.cell]}
       >
-        <Text style={styles.prev} numberOfLines={1}>
-          {prev ? prev.text : '—'}
+        {/* Next to the kilos box there is no room for "69.75 × 8" on one line. */}
+        <Text style={[styles.prev, logKg && prev?.kg > 0 && styles.prevTwo]} numberOfLines={logKg ? 2 : 1}>
+          {!prev ? '—' : logKg ? prev.text.replace(' × ', '\n× ') : prev.text}
         </Text>
       </Pressable>
       {finished ? (
@@ -547,6 +548,7 @@ const styles = StyleSheet.create({
   kgStepText: { color: colors.accentText, fontSize: 15, ...numBold },
   setLabel: { color: colors.text, fontSize: 15, ...numBold },
   prev: { color: colors.muted, fontSize: 13, ...num },
+  prevTwo: { fontSize: 12, lineHeight: 15 },
   input: { height: 36, borderRadius: 8, backgroundColor: colors.cardAlt, color: colors.text, fontSize: 16, textAlign: 'center', paddingVertical: 0, ...numBold },
   inputDone: { backgroundColor: 'transparent' },
   rirBtn: { height: 36, borderRadius: 8, alignItems: 'center', justifyContent: 'center' },

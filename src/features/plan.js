@@ -114,8 +114,6 @@ export function nearestMonday(key) {
   return shift(key, offset);
 }
 
-export const isMonday = (key) => parseDay(key).getDay() === 1;
-
 /** Short date like "29 Mar". */
 export function shortDate(key) {
   return parseDay(key).toLocaleDateString('en-GB', { day: 'numeric', month: 'short' });
@@ -334,9 +332,9 @@ function mondayCheck(state, monday, kcal, info) {
   return { step, rate };
 }
 
-/** The 2-week trend right now, compared with the phase's range. */
-export function trendStatus(state, day = dayKey()) {
-  const info = phaseInfoFor(phaseFor(state.plan, day));
+/** The 2-week trend right now, compared with the phase's range (or with your own: [low, high] kg a week). */
+export function trendStatus(state, day = dayKey(), own = null) {
+  const info = own ? { range: own } : phaseInfoFor(phaseFor(state.plan, day));
   const rate = weightRate(state.body, shift(day, -13), shift(day, 1));
   if (rate == null) return { rate: null, status: 'unknown', range: info.range };
   const [lo, hi] = info.range;

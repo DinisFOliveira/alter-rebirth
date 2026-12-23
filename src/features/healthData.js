@@ -4,6 +4,8 @@
  */
 import { nowHHMM } from './clock';
 import { addDays, dayKey, parseDay } from './dates';
+import { PLAN_HABITS, nameKey } from './habitPresets';
+import { minutesOf } from './habitTimers';
 import { dayDiary } from './nutrition';
 import { isWeekly } from './store';
 import { sessionName } from './training';
@@ -83,21 +85,44 @@ export function waterGoal(name) {
   return n >= 250 && n <= 10000 ? Math.round(n) : null;
 }
 
-/** What Health counted today for a habit about steps or water: "6,240 steps", "1.75 L of water". Null for the rest. */
+const WORKOUT_MIN = 20; // a shorter workout doesn't tick Gym
+
+/** Habits other apps and the watch measure in minutes: which count, and how it reads. */
+const TIMED = [
+  { count: 'strength', says: 'training', is: (name) => nameKey(name) === nameKey(PLAN_HABITS.gym) || /\b(gym|weights|strength|lifting)\b/i.test(name), min: WORKOUT_MIN },
+  { count: 'cardio', says: 'cardio', is: (name) => /\b(cardio|run|running|jog|cycling|bike ride|swim|swimming)\b/i.test(name), min: 20 },
+  { count: 'mindful', says: 'mindfulness', is: (name) => /\b(meditate|meditation|breathe|breathing|mindfulness)\b/i.test(name), min: 5 },
+  { count: 'daylight', says: 'daylight', is: (name) => /\b(sunlight|daylight|get outside|outside)\b/i.test(name), min: 10 },
+];
+
+/** { count, says, min }: the minutes Health must count to tick a habit, or null for habits it can't measure. */
+export function minuteGoal(habit) {
+  const found = TIMED.find((t) => t.is(habit.name || ''));
+  return found ? { count: found.count, says: found.says, min: minutesOf(habit) || found.min } : null;
+}
+
+/** What Health counted today for a habit it measures: "6,240 steps", "1.75 L of water", "42 min of training". Null for the rest. */
 export function countedToday(habit, counts, today) {
   if (counts?.day !== today) return null;
   if (stepGoal(habit.name)) return `${counts.steps.toLocaleString('en-US')} steps`;
   // Nothing means you don't log water in Health, so there is nothing to show.
   if (waterGoal(habit.name) && counts.water > 0) return `${Math.floor(counts.water / 10) / 100} L of water`;
-  return null;
+  const timed = minuteGoal(habit);
+  const minutes = Math.floor((timed && counts[timed.count]) || 0);
+  return minutes ? `${minutes} min of ${timed.says}` : null;
 }
 
-/** Today's habits that the steps and water counted by Health complete, and that aren't ticked yet. */
-export function countedDone(state, today, { steps, water }) {
+/** Today's habits that what Health counted completes, and that aren't ticked yet. */
+export function countedDone(state, today, counts) {
+  const { steps, water } = counts;
   const done = state.completions[today] || [];
   const reached = (goal, n) => goal != null && n >= goal;
+  const timed = (h) => {
+    const goal = minuteGoal(h);
+    return !!goal && counts[goal.count] >= goal.min;
+  };
   return state.habits
-    .filter((h) => !isWeekly(h) && !done.includes(h.id) && (reached(stepGoal(h.name), steps) || reached(waterGoal(h.name), water)))
+    .filter((h) => !isWeekly(h) && !done.includes(h.id) && (reached(stepGoal(h.name), steps) || reached(waterGoal(h.name), water) || timed(h)))
     .map((h) => h.id);
 }
 
@@ -107,6 +132,12 @@ export function foodToSave(state, day) {
   if (!count) return null;
   const r = (n) => Math.round((n || 0) * 10) / 10;
   return { kcal: r(totals.kcal), protein: r(totals.protein), carbs: r(totals.carbs), fat: r(totals.fat) };
+}
+
+/** The mood of a day's review for Health, from -1 to 1, or null. */
+export function moodToSave(state, day) {
+  const mood = state.journal?.[day]?.mood;
+  return mood >= 1 && mood <= 5 ? (mood - 3) / 2 : null;
 }
 
 /** A finished workout to save, or null when there is none or its times make no sense (logged later). */

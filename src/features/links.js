@@ -2,12 +2,12 @@
  * Taps on the Home Screen widgets (src/widgets). They open links like alterrebirth://widget/scan,
  * which app/+native-intent.ts hands over here instead of treating them as screens.
  *
- * Three places listen: the shell (app/index.tsx) skips the cover and opens the right tab, the food
- * diary (CaloriesView) opens the sheet and Today scrolls to the habits. A tap waits for whoever isn't
+ * Three places listen: the shell (app/index.tsx) skips the cover, opens the right tab and the sheet to
+ * log a spend, the food diary (CaloriesView) opens the sheet and Today scrolls to the habits. A tap waits for whoever isn't
  * on screen yet.
  */
 const FOOD = ['diary', 'log', 'scan', 'quick', 'weigh'];
-const TABS = new Map([['alter', 'alter'], ['habits', 'today'], ...FOOD.map((a) => [a, 'train'])]);
+const TABS = new Map([['alter', 'alter'], ['habits', 'today'], ['money', 'money'], ['spend', 'money'], ['workout', 'train'], ...FOOD.map((a) => [a, 'train'])]);
 const listeners = { shell: null, diary: null, habits: null };
 const waiting = { shell: null, diary: null, habits: null };
 let tappedAt = 0;
@@ -19,7 +19,7 @@ export function openWidgetLink(url) {
   tappedAt = Date.now();
   give('shell', action);
   if (action === 'habits') give('habits', action);
-  else if (action !== 'alter') give('diary', action);
+  else if (FOOD.includes(action)) give('diary', action);
   return true;
 }
 

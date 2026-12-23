@@ -1,7 +1,8 @@
 import { useNavigation, useRouter } from 'expo-router';
-import { useEffect, useLayoutEffect, useRef, useSyncExternalStore } from 'react';
+import { useContext, useEffect, useLayoutEffect, useRef, useSyncExternalStore } from 'react';
 import { Keyboard, Platform, Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
 
+import { TabContext } from './nav';
 import { colors, MIN_TAP } from './theme';
 
 /**
@@ -32,12 +33,15 @@ function update(id, patch) {
 }
 
 /**
- * `half` opens it at about half the screen, pulled up to full height when needed.
+ * `half` opens it at about half the screen (or that share of it, like 0.8), pulled up to full height when needed.
  * On the iPhone a sheet's ScrollView is stretched over the whole sheet from its top edge
  * (react-native-screens), so a header must go inside it: use <SheetScroll header={...}>.
  */
-export function PageSheet({ visible, onClose, color = colors.bg, half = false, children }) {
+export function PageSheet({ visible, onClose, color = colors.bg, half = false, children: inside }) {
   const router = useRouter();
+  // The sheet's screen is outside the tabs: carry openTab over, so its buttons can use it too.
+  const openTab = useContext(TabContext);
+  const children = <TabContext.Provider value={openTab}>{inside}</TabContext.Provider>;
   const open = useRef(/** @type {string | null} */ (null));
   // Opening and closing follow `visible`.
   useLayoutEffect(() => {
@@ -47,7 +51,7 @@ export function PageSheet({ visible, onClose, color = colors.bg, half = false, c
     open.current = id;
     sheets.set(id, { children, color, onClose, closing: false });
     emit();
-    router.push({ pathname: '/sheet/[id]', params: half ? { id, half: '1' } : { id } });
+    router.push({ pathname: '/sheet/[id]', params: half ? { id, half: String(half === true ? 0.55 : half) } : { id } });
     return () => {
       open.current = null;
       // Closed from here (Done on the web, Cancel, a save): take the sheet down. Its content stays while it slides away.

@@ -37,7 +37,7 @@ export default function HealthCard() {
         {busy ? <ActivityIndicator color={colors.muted} /> : null}
         <Switch value={on} disabled={busy} onValueChange={toggle} trackColor={{ true: colors.accent }} accessibilityLabel="Connect to Health" />
       </View>
-      <Text style={styles.small}>Reads your weight, sleep, steps and water. Saves your food, weigh-ins and workouts.</Text>
+      <Text style={styles.small}>Reads weight, sleep, steps, water, Apple Watch workouts, mindfulness and daylight, and ticks the habits they complete. Saves your food, weigh-ins, workouts and mood.</Text>
       {problem ? <Text style={[styles.small, { color: colors.fire }]}>{problem}</Text> : null}
     </Card>
   );

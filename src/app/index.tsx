@@ -12,14 +12,19 @@ import { addDays, dayKey } from '../features/dates';
 import { runningTimer } from '../features/habitTimers';
 import { justTappedWidget, linkTab, onWidgetLink, waitingTab } from '../features/links';
 import { useNow } from '../features/now';
+import { catInfo, eur, guessCat } from '../features/money';
+import { leftToday } from '../features/moneyUi';
 import NightMode from '../features/NightMode';
-import { BarScrollContext, TabContext } from '../features/nav';
+import { BarScrollContext, PageContext, scrollPageToTop, TabContext } from '../features/nav';
+import PartyHost from '../features/Party';
 import { syncReminders } from '../features/reminders';
 import { reminderKey } from '../features/remindersConfig';
 import { isReviewed } from '../features/review';
 import ReviewSheet, { REVIEW_FROM_HOUR } from '../features/ReviewSheet';
 import ReviewToast from '../features/ReviewToast';
 import { NIGHT_SCREEN, inNight } from '../features/sleep';
+import { onSpendLink } from '../features/spendLink';
+import SpendSheet from '../features/SpendSheet';
 import AlterScreen from '../features/screens/AlterScreen';
 import MoneyScreen from '../features/screens/MoneyScreen';
 import StatsScreen from '../features/screens/StatsScreen';
@@ -28,6 +33,7 @@ import TrainScreen from '../features/screens/TrainScreen';
 import { computeXp, levelInfo, useStore } from '../features/store';
 import TabBar from '../features/TabBar';
 import { colors } from '../features/theme';
+import ToastHost, { showToast } from '../features/toast';
 
 // Icons whose filled form is the outline turned inside out, like Instagram's: the open tab is a
 // solid white shape with its detail cut out (a tick in a box, a pulse in a heart).
@@ -50,7 +56,7 @@ const CARD_RADIUS = 44;
 const COVER_AFTER_AWAY = 10 * 60 * 1000;
 
 export default function Home() {
-  const { state, markStageSeen, finishTimer, finishHabitTimer, setPref } = useStore();
+  const { state, markStageSeen, finishTimer, finishHabitTimer, setPref, addSpend } = useStore();
   // The app opens on your alter: the big cover first, then the Alter tab underneath.
   // Opened from a food shortcut or the habits on the Home Screen, it goes straight to them.
   const [tab, setTab] = useState<TabKey>(() => (waitingTab() as TabKey | null) ?? 'alter');
@@ -159,10 +165,22 @@ export default function Home() {
   const [reviewToast, setReviewToast] = useState<string | null>(null);
   // The day the sheet reviews; null is today.
   const [reviewDay, setReviewDay] = useState<string | null>(null);
-  const openTab = (k: TabKey | 'review') => {
+  // So is logging a spend: openTab('spend'), with what it starts from (see SpendSheet).
+  const [spend, setSpend] = useState<object | null>(null);
+  const openTab = (k: TabKey | 'review' | 'spend', what?: object) => {
+    if (k === 'spend') {
+      setSpend(what ?? {});
+      return;
+    }
     if (k === 'review') {
       setReviewDay(null);
       setReviewOpen(true);
+      return;
+    }
+    if (k === tab) {
+      // The open tab again: its page goes back to the top.
+      pager.current?.scrollTo({ x: index * pageW.current, y: 0, animated: true });
+      scrollPageToTop(k);
       return;
     }
     setTab(k);
@@ -192,12 +210,31 @@ export default function Home() {
     return onWidgetLink('shell', (action: string) => {
       const k = linkTab(action) as TabKey;
       if (k !== 'alter') setCover(false);
-      if (k === 'train') setPref('trainView', 'calories');
+      if (k === 'train') setPref('trainView', action === 'workout' ? 'workout' : 'calories');
+      if (action === 'spend') setSpend({});
       setTab(k);
       setVisited((v) => (v.includes(k) ? v : [...v, k]));
     });
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [ready]);
+  // A payment Shortcuts sent over: logged at once, unless the amount is missing or isn't in euros.
+  const heardSpend = useRef<(s: { amount: number | null; place: string; foreign: boolean }) => void>(() => {});
+  useEffect(() => {
+    heardSpend.current = ({ amount, place, foreign }) => {
+      if (!state) return;
+      if (!amount || foreign) {
+        setSpend({ note: place, ...(amount ? { amount } : {}) });
+        return;
+      }
+      const day = dayKey();
+      const cat = guessCat(state, place);
+      const entry = { day, amount, cat, note: place || undefined, src: 'pay' };
+      const id = addSpend(day, amount, cat, entry);
+      const after = { ...state, money: { ...state.money, log: [...state.money.log, { ...entry, id }] } };
+      showToast(`${catInfo(cat).emoji} ${eur(amount)}${place ? ` at ${place}` : ''}${leftToday(after, day)}`, { label: 'Change', onPress: () => setSpend({ entry: { ...entry, id } }) });
+    };
+  });
+  useEffect(() => (ready ? onSpendLink((s: Parameters<typeof heardSpend.current>[0]) => heardSpend.current(s)) : undefined), [ready]);
   const stage = state ? stageIndexFor(levelInfo(computeXp(state)).level) : 0;
   const seen = state?.seenStage ?? 0;
   // A relapse can cost an evolution; lower the "seen" stage so evolving again is celebrated again.
@@ -287,7 +324,11 @@ export default function Home() {
               importantForAccessibility={on ? 'auto' : 'no-hide-descendants'}
             >
               <Animated.View style={[styles.card, { width: pageSize.w - GAP, paddingTop: insets.top, borderRadius: corner }]}>
-                {visited.includes(key) ? <Screen /> : null}
+                {visited.includes(key) ? (
+                  <PageContext.Provider value={key}>
+                    <Screen />
+                  </PageContext.Provider>
+                ) : null}
               </Animated.View>
             </View>
           );
@@ -295,6 +336,7 @@ export default function Home() {
       </GestureScrollView>
       {/* Floats over the pages, like Instagram: the pages run on under it. */}
       <TabBar tabs={TABS} active={tab} onChange={openTab} mini={bar.mini} />
+      <ToastHost />
       {/* Always mounted; it only hides once you're in. */}
       <AlterCover shown={cover && !night} onOpen={openApp} />
       <NightMode />
@@ -309,6 +351,8 @@ export default function Home() {
         />
       ) : null}
       <ReviewSheet visible={reviewOpen} day={reviewDay} onClose={() => setReviewOpen(false)} />
+      <SpendSheet open={spend} onClose={() => setSpend(null)} />
+      <PartyHost />
       {/* After the cover, so the level-up isn't hidden under it. */}
       <EvolutionModal
         visible={evolved && !cover}

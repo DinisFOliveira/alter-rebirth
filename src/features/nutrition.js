@@ -382,8 +382,6 @@ const FOODS = [
   ...(AKA[name] ? { aka: AKA[name] } : {}),
 }));
 
-export const FOOD_LIST = FOODS;
-
 /** Lower case without accents, for searching ("Pão" finds "pao"). */
 export const norm = (s) =>
   String(s ?? '')

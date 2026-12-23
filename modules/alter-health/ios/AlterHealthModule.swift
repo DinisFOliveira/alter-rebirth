@@ -9,12 +9,25 @@ private let dietaryEnergy = HKQuantityType(.dietaryEnergyConsumed)
 private let dietaryProtein = HKQuantityType(.dietaryProtein)
 private let dietaryCarbs = HKQuantityType(.dietaryCarbohydrates)
 private let dietaryFat = HKQuantityType(.dietaryFatTotal)
+private let mindfulSession = HKCategoryType(.mindfulSession)
 
-// Workouts are read only to skip one your watch already recorded.
-private let readTypes: Set<HKObjectType> = [bodyMass, stepCount, dietaryWater, sleepAnalysis, HKObjectType.workoutType()]
-private let writeTypes: Set<HKSampleType> = [
-  dietaryEnergy, dietaryProtein, dietaryCarbs, dietaryFat, bodyMass, HKObjectType.workoutType(),
+private let strengthTraining: Set<HKWorkoutActivityType> = [.traditionalStrengthTraining, .functionalStrengthTraining, .coreTraining]
+private let cardioTraining: Set<HKWorkoutActivityType> = [
+  .running, .cycling, .swimming, .rowing, .elliptical, .stairClimbing, .stairs, .hiking, .jumpRope,
+  .highIntensityIntervalTraining, .mixedCardio, .soccer, .basketball, .tennis, .boxing, .kickboxing,
 ]
+
+private var readTypes: Set<HKObjectType> {
+  var types: Set<HKObjectType> = [bodyMass, stepCount, dietaryWater, sleepAnalysis, mindfulSession, HKObjectType.workoutType()]
+  if #available(iOS 17.0, *) { types.insert(HKQuantityType(.timeInDaylight)) }
+  return types
+}
+
+private var writeTypes: Set<HKSampleType> {
+  var types: Set<HKSampleType> = [dietaryEnergy, dietaryProtein, dietaryCarbs, dietaryFat, bodyMass, HKObjectType.workoutType()]
+  if #available(iOS 18.0, *) { types.insert(HKSampleType.stateOfMindType()) }
+  return types
+}
 
 /// Times cross to JavaScript as milliseconds since 1970, like Date.now().
 private func date(_ milliseconds: Double) -> Date {
@@ -91,6 +104,36 @@ public class AlterHealthModule: Module {
       try await self.total(dietaryWater, .literUnit(with: .milli), from, to)
     }
 
+    // Minutes trained according to the watch or other apps; this app's own workouts don't count.
+    AsyncFunction("readWorkouts") { (from: Double, to: Double) async throws -> [String: Double] in
+      let workouts = try await HKSampleQueryDescriptor(
+        predicates: [.workout(self.between(from, to))],
+        sortDescriptors: [SortDescriptor(\.startDate, order: .forward)]
+      ).result(for: self.store)
+      var strength = 0.0
+      var cardio = 0.0
+      for workout in workouts where !self.isOurs(workout) {
+        if strengthTraining.contains(workout.workoutActivityType) { strength += workout.duration / 60 }
+        if cardioTraining.contains(workout.workoutActivityType) { cardio += workout.duration / 60 }
+      }
+      return ["strength": strength, "cardio": cardio]
+    }
+
+    // Minutes of meditation and breathing.
+    AsyncFunction("readMindful") { (from: Double, to: Double) async throws -> Double in
+      let samples = try await HKSampleQueryDescriptor(
+        predicates: [.categorySample(type: mindfulSession, predicate: self.between(from, to))],
+        sortDescriptors: [SortDescriptor(\.startDate, order: .forward)]
+      ).result(for: self.store)
+      return samples.reduce(0) { $0 + $1.endDate.timeIntervalSince($1.startDate) } / 60
+    }
+
+    // Minutes in daylight, which only an Apple Watch measures.
+    AsyncFunction("readDaylight") { (from: Double, to: Double) async throws -> Double in
+      guard #available(iOS 17.0, *) else { return 0 }
+      return try await self.total(HKQuantityType(.timeInDaylight), .minute(), from, to)
+    }
+
     // A day's food as one total per nutrient; a zero takes away what was saved before.
     // Like the other two below, false means you haven't allowed it in Health.
     AsyncFunction("saveFood") {
@@ -163,6 +206,22 @@ public class AlterHealthModule: Module {
       let type = HKObjectType.workoutType()
       if !self.canSave(type) { return false }
       try await self.remove(type, "alter.workout.\(day)")
+      return true
+    }
+
+    // The day's mood from the review, from -1 (very low) to 1 (great). Health has moods since iOS 18.
+    AsyncFunction("saveMood") { (day: String, at: Double, valence: Double) async throws -> Bool in
+      guard #available(iOS 18.0, *), self.canSave(HKSampleType.stateOfMindType()) else { return false }
+      let sample = HKStateOfMind(
+        date: date(at), kind: .dailyMood, valence: valence, labels: [], associations: [],
+        metadata: metadata("alter.mood.\(day)"))
+      try await self.store.save(sample)
+      return true
+    }
+
+    AsyncFunction("deleteMood") { (day: String) async throws -> Bool in
+      guard #available(iOS 18.0, *), self.canSave(HKSampleType.stateOfMindType()) else { return false }
+      try await self.remove(HKSampleType.stateOfMindType(), "alter.mood.\(day)")
       return true
     }
   }

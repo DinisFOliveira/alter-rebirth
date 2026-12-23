@@ -27,8 +27,11 @@ export function WeightChart({ state }) {
     return a && a.count >= 3 ? a.kg : null;
   });
   const logged = weights.filter((w) => w != null);
-  const trend = trendStatus(state, today);
+  // With a calorie goal of your own, its pace is the target; the year plan's phase otherwise.
+  const goal = state.nutrition?.goal?.mode === 'custom' ? state.nutrition.goal : null;
+  const trend = trendStatus(state, today, goal ? [goal.weekly - 0.1, goal.weekly + 0.1] : null);
   const info = PHASE_INFO[phaseFor(state.plan, today).key];
+  const target = goal ? 'Goal' : `${info.name} target`;
   const nowAvg = weekAverage(state.body, today);
 
   const header = (
@@ -43,7 +46,7 @@ export function WeightChart({ state }) {
           {trend.status === 'ok' ? ' ✓' : trend.status === 'low' ? ' ↓ too slow' : trend.status === 'high' ? ' ↑ too fast' : ''}
         </Text>
         <Text style={[styles.muted, { textAlign: 'right' }]}>
-          {info.name} target {sign(trend.range[0])} to {sign(trend.range[1])} kg/week
+          {target} {sign(trend.range[0])} to {sign(trend.range[1])} kg/week
         </Text>
       </View>
     </View>

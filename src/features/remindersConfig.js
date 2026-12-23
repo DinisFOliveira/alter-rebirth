@@ -118,7 +118,7 @@ export function reminderKey(state, today = dayKey()) {
     haircutStatus(state, today)?.dueOn ?? null,
     state.timer?.endsAt ?? null,
     habitTimer,
-    (state.money?.subs || []).map((s) => [s.name, s.amount, s.dayOfMonth]),
+    (state.money?.subs || []).map((s) => [s.name, s.amount, s.dayOfMonth, s.until]),
     (state.vacations || []).length,
     !!state.badDays?.[today] && minimumDone(state, today),
   ]);
