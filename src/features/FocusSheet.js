@@ -43,6 +43,9 @@ function FocusBody({ onClose }) {
   const today = dayKey(new Date(nowMs));
   const blocks = state.focus?.[today] || 0;
   const total = timer ? timer.endsAt - timer.startedAt : 1;
+  // A block finished since the last start: say so, and offer the break first.
+  const [before, setBefore] = useState(blocks);
+  const finished = !timer && blocks > before;
   // A block that runs out while the sheet is open counts straight away.
   const over = !!timer && left <= 0;
   useEffect(() => {
@@ -54,6 +57,7 @@ function FocusBody({ onClose }) {
 
   const start = (mode) => {
     Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Medium).catch(() => {});
+    setBefore(blocks);
     startTimer(mode, mode === 'focus' ? focusMin : breakMin);
   };
 
@@ -62,8 +66,8 @@ function FocusBody({ onClose }) {
       <SheetTitle onClose={onClose}>Focus</SheetTitle>
 
       <View style={styles.body}>
-        <Text style={[styles.mode, { color: focus ? colors.accentText : colors.accent2 }]}>
-          {timer ? (focus ? 'FOCUS' : 'BREAK') : 'READY'}
+        <Text style={[styles.mode, { color: focus || (!timer && !finished) ? colors.accentText : colors.accent2 }]}>
+          {timer ? (focus ? 'FOCUS' : 'BREAK') : finished ? `BLOCK DONE ✓ +${FOCUS_XP} XP` : 'READY'}
         </Text>
         {timer ? (
           <Text style={styles.time} accessibilityLiveRegion="polite" accessibilityLabel={`${clock(left)} left`}>
@@ -131,8 +135,9 @@ function FocusBody({ onClose }) {
           <Button label={focus ? 'Stop (this block won’t count)' : 'Skip the break'} outline color={colors.muted} onPress={stopTimer} style={styles.btn} />
         ) : (
           <>
-            <Button label={`Start ${focusMin} min focus`} onPress={() => start('focus')} style={styles.btn} />
-            {blocks > 0 ? <Button label={`${breakMin} min break`} outline color={colors.accent2} onPress={() => start('break')} style={{ marginTop: 10 }} /> : null}
+            {finished ? <Button label={`Take a ${breakMin} min break`} color={colors.accent2} onPress={() => start('break')} style={styles.btn} /> : null}
+            <Button label={`Start ${focusMin} min focus`} outline={finished} color={finished ? colors.accentText : colors.accent} onPress={() => start('focus')} style={finished ? { marginTop: 10 } : styles.btn} />
+            {blocks > 0 && !finished ? <Button label={`${breakMin} min break`} outline color={colors.accent2} onPress={() => start('break')} style={{ marginTop: 10 }} /> : null}
           </>
         )}
 

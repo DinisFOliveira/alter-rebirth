@@ -8,9 +8,9 @@ import * as Notifications from 'expo-notifications';
 import { addDays, dayKey } from './dates';
 import { nextInbody } from './plan';
 import { runningTimer } from './habitTimers';
-import { haircutStatus, nextQuitMilestone } from './life';
+import { breakMinutes, haircutStatus, nextQuitMilestone } from './life';
 import { chargesOn, eur } from './money';
-import { DAYS_AHEAD, REMINDERS, reminderBody, shouldRemind, timeOf } from './remindersConfig';
+import { DAYS_AHEAD, REMINDERS, reminderBody, reminderTitle, shouldRemind, timeOf } from './remindersConfig';
 
 export { REMINDERS, timeOf } from './remindersConfig';
 export { shiftTime } from './clock';
@@ -58,7 +58,7 @@ async function schedule(state) {
     await Notifications.scheduleNotificationAsync({
       content: {
         title: focus ? '⏱️ Focus block done' : '☕ Break over',
-        body: focus ? 'Nice work. Take 5 minutes away from the screen.' : 'Ready for another block? Open the timer.',
+        body: focus ? `Nice work. Take ${breakMinutes((state.timer.endsAt - state.timer.startedAt) / 60000)} minutes away from the screen.` : 'Ready for another block? Open the timer.',
       },
       trigger: { type: Notifications.SchedulableTriggerInputTypes.DATE, date: new Date(state.timer.endsAt) },
     });
@@ -81,7 +81,7 @@ async function schedule(state) {
       const date = at(day, timeOf(settings, r.key));
       if (date <= now || !shouldRemind(r.key, state, day, today)) continue;
       await Notifications.scheduleNotificationAsync({
-        content: { title: r.title, body: reminderBody(r, state, day, today) },
+        content: { title: reminderTitle(r, settings), body: reminderBody(r, state, day, today) },
         trigger: { type: Notifications.SchedulableTriggerInputTypes.DATE, date },
       });
     }
