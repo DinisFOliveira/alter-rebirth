@@ -18,6 +18,7 @@
  */
 import { addDays, dayKey, daysBetween, parseDay } from './dates';
 import { BARBELL, EXERCISES, MUSCLES, exKey } from './exercises';
+import { perObject } from './memo';
 import { libraryProgram, programForSplit } from './programs';
 
 export { EXERCISES, MUSCLES };
@@ -299,16 +300,19 @@ export function sessionSummary(training, day) {
 }
 
 /** Exercises with a new record on a day (compared with every day before it). */
-export function prsOn(training, day) {
-  const s = training?.sessions?.[day];
-  if (!s) return [];
-  return s.exercises
-    .filter((ex) => {
-      const before = bestE1rm(training, ex.name, day);
-      return before > 0 && workSets(ex).some((set) => setScore(set) > before);
-    })
-    .map((ex) => ex.name);
-}
+export const prsOn = (training, day) => (training?.sessions?.[day] ? recordsByDay(training.sessions)[day] : []);
+
+/** Every session's records in one pass, oldest first: { day: [names] }. */
+const recordsByDay = perObject((sessions) => {
+  const best = Object.create(null);
+  const out = {};
+  for (const d of Object.keys(sessions).sort()) {
+    const { exercises } = sessions[d];
+    out[d] = exercises.filter((ex) => best[ex.name] > 0 && workSets(ex).some((set) => setScore(set) > best[ex.name])).map((ex) => ex.name);
+    for (const ex of exercises) for (const set of workSets(ex)) best[ex.name] = Math.max(best[ex.name] || 0, setScore(set));
+  }
+  return out;
+});
 
 export const STALL_SESSIONS = 3;
 

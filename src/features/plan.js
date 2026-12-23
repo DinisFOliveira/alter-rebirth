@@ -11,7 +11,8 @@
  *
  * All the maths the plan describes lives here, so the screens only show results.
  */
-import { addDays, dayKey, daysBetween, parseDay } from './dates';
+import { dayKey, daysBetween, parseDay, shiftDay } from './dates';
+import { perObject } from './memo';
 
 export const KCAL_PER_KG = 7700;
 /** Fat lost per week in the cut: 0.325 kg/week, about 90% of it fat. */
@@ -80,7 +81,7 @@ export const estimatedMaintenance = (plan) => Math.round((basalKcal(plan) * acti
 // ---------- Small helpers ----------
 
 const ymd = (y, m, d) => dayKey(new Date(y, m - 1, d));
-const shift = (key, n) => dayKey(addDays(parseDay(key), n));
+const shift = shiftDay;
 const minKey = (a, b) => (a < b ? a : b);
 const maxKey = (a, b) => (a > b ? a : b);
 const round10 = (n) => Math.round(n / 10) * 10;
@@ -215,15 +216,40 @@ export function phaseFor(plan, day = dayKey()) {
 
 // ---------- Weight and food ----------
 
-/** Weigh-ins in [from, to) as points with x in days from `from`. */
-function weightPoints(body, from, to) {
-  return Object.entries(body.weights)
-    .filter(([k]) => k >= from && k < to)
-    .map(([k, kg]) => ({ x: daysBetween(from, k), y: kg }));
+/** Works something out once per body: every day of a phase asks for the same Mondays. */
+const workedOut = perObject(() => new Map());
+function once(body, key, compute) {
+  const known = workedOut(body);
+  if (!known.has(key)) known.set(key, compute());
+  return known.get(key);
 }
+
+const sortedDays = perObject((byDay) => Object.keys(byDay).sort());
+
+/** The days in [from, to) that have something. Quick with years of data: the targets ask for this a lot. */
+function daysWithin(byDay, from, to) {
+  const days = sortedDays(byDay);
+  let lo = 0;
+  let hi = days.length;
+  while (lo < hi) {
+    const mid = (lo + hi) >> 1;
+    if (days[mid] < from) lo = mid + 1;
+    else hi = mid;
+  }
+  let end = lo;
+  while (end < days.length && days[end] < to) end += 1;
+  return days.slice(lo, end);
+}
+
+/** Weigh-ins in [from, to) as points with x in days from `from`. */
+const weightPoints = (body, from, to) => daysWithin(body.weights, from, to).map((k) => ({ x: daysBetween(from, k), y: body.weights[k] }));
 
 /** Weight trend in kg/week over [from, to), or null without enough weigh-ins. */
 export function weightRate(body, from, to, minPoints = 6) {
+  return once(body, `rate ${from} ${to} ${minPoints}`, () => trendBetween(body, from, to, minPoints));
+}
+
+function trendBetween(body, from, to, minPoints) {
   const pts = weightPoints(body, from, to);
   const days = daysBetween(from, to);
   // Needs weigh-ins in both halves of the window, so one odd day can't decide it.
@@ -242,14 +268,19 @@ export function weekAverage(body, day) {
   return vals.length ? { kg: vals.reduce((a, b) => a + b, 0) / vals.length, count: vals.length } : null;
 }
 
-/** The weigh-in closest to a day (within a week), else the plan's start weight. */
-export function weightNear(state, day) {
+/**
+ * The weigh-in closest to a day (within a week). Without one, the first weigh-in since then up to `until`
+ * (you started using the app later), then the last one before; only then the plan's start weight.
+ */
+export function weightNear(state, day, until = day) {
+  const days = Object.keys(state.body.weights).sort();
   let best = null;
-  for (const [k, kg] of Object.entries(state.body.weights)) {
+  for (const k of days) {
     const d = Math.abs(daysBetween(k, day));
-    if (d <= 7 && (!best || d < best.d)) best = { d, kg };
+    if (d <= 7 && (!best || d < best.d)) best = { d, k };
   }
-  return best ? best.kg : state.plan.startWeight;
+  const found = best?.k ?? days.find((k) => k > day && k <= until) ?? days.filter((k) => k < day && daysBetween(k, day) <= 60).pop();
+  return found ? state.body.weights[found] : state.plan.startWeight;
 }
 
 /**
@@ -257,10 +288,14 @@ export function weightNear(state, day) {
  * Needs at least 21 days of food and 14 weigh-ins; otherwise null.
  */
 export function measuredMaintenance(state, day) {
+  return once(state.body, `maintenance ${day}`, () => measure(state, day));
+}
+
+function measure(state, day) {
   const from = shift(day, -28);
-  const kcals = Object.entries(state.body.food)
-    .filter(([k, f]) => k >= from && k < day && f.kcal > 0)
-    .map(([, f]) => f.kcal);
+  const kcals = daysWithin(state.body.food, from, day)
+    .map((k) => state.body.food[k].kcal)
+    .filter((kcal) => kcal > 0);
   const rate = weightRate(state.body, from, day, 14);
   if (kcals.length < 21 || rate == null) return null;
   const avgKcal = kcals.reduce((a, b) => a + b, 0) / kcals.length;
@@ -287,7 +322,8 @@ export function macrosFor(kcal, proteinPerKg, weight) {
 
 /**
  * Today's targets. Calories start at maintenance + the phase adjustment and only change on
- * Mondays, by at most 150 kcal, when the 2-week weight trend is outside the phase's range.
+ * Mondays, by at most 150 kcal, when the 2-week weight trend is outside the phase's range and you
+ * were eating about what the plan asks. `held` is the last Monday, when it stayed because you weren't.
  */
 export function dayTargets(state, day = dayKey()) {
   const phase = phaseFor(state.plan, day);
@@ -295,6 +331,7 @@ export function dayTargets(state, day = dayKey()) {
   const start = maintenanceOn(state, phase.since);
   let kcal = round10(start.value + info.adjust);
   const changes = [];
+  let held = null;
 
   // Mondays at least 14 days into the phase, so the 2-week trend is all inside it.
   let m = nearestMonday(shift(phase.since, FREEZE_DAYS));
@@ -305,9 +342,10 @@ export function dayTargets(state, day = dayKey()) {
       kcal += check.step;
       changes.push({ day: m, step: check.step, rate: check.rate });
     }
+    held = check.eaten ? { day: m, eaten: check.eaten } : null;
   }
 
-  const weight = weightNear(state, phase.since);
+  const weight = weightNear(state, phase.since, day);
   return {
     phase,
     info,
@@ -316,7 +354,16 @@ export function dayTargets(state, day = dayKey()) {
     weight,
     maintenance: maintenanceOn(state, day),
     changes,
+    held,
   };
+}
+
+/** Average calories a day in [from, to), over the days with food; null with less than a week of them. */
+function averageEaten(body, from, to) {
+  const kcals = daysWithin(body.food, from, to)
+    .map((k) => body.food[k].kcal)
+    .filter((kcal) => kcal > 0);
+  return kcals.length < 7 ? null : Math.round(kcals.reduce((a, b) => a + b, 0) / kcals.length);
 }
 
 /** What the Monday check-in on `monday` decides, given the calorie target before it. */
@@ -326,6 +373,10 @@ function mondayCheck(state, monday, kcal, info) {
   const [lo, hi] = info.range;
   const dir = rate > hi ? -1 : rate < lo ? 1 : 0;
   if (!dir) return { step: 0, rate };
+  // Far under the target and too light, or far over it and too heavy: the target isn't the problem, and
+  // moving it every Monday would only run away from what you eat.
+  const eaten = averageEaten(state.body, shift(monday, -14), monday);
+  if (eaten != null && dir * (kcal - eaten) > MAX_WEEKLY_CHANGE) return { step: 0, rate, eaten };
   const desired = round10(maintenanceOn(state, monday).value + info.adjust);
   const diff = desired - kcal;
   const step = Math.sign(diff) === dir ? dir * Math.min(MAX_WEEKLY_CHANGE, Math.abs(diff)) : dir * MAX_WEEKLY_CHANGE;
