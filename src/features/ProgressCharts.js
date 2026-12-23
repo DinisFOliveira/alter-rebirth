@@ -2,9 +2,9 @@ import React, { useState } from 'react';
 import { Pressable, StyleSheet, Text, View } from 'react-native';
 import Svg, { Circle, Line, Polyline, Text as SvgText } from 'react-native-svg';
 import { addDays, dayKey, parseDay } from './dates';
-import { PHASE_INFO, paceWord, phaseFor, shortDate, trendStatus, weekAverage, wholeDays } from './plan';
-import { foodTargets, goalStatus } from './nutrition';
-import { fmt, fmtKg, fmtRate } from './planUi';
+import { PHASE_INFO, paceWord, phaseFor, shortDate, trendStatus, weekAverage } from './plan';
+import { goalStatus } from './nutrition';
+import { fmtKg, fmtRate } from './planUi';
 import { colors, numBold } from './theme';
 import { useNow } from './now';
 
@@ -158,58 +158,6 @@ export function WeightChart({ state }) {
           <Text style={styles.legendText}>7-day average</Text>
         </View>
       </View>
-    </View>
-  );
-}
-
-/** Food over the last 7 finished days, against each day's target. */
-export function FoodWeek({ state }) {
-  const now = useNow();
-  const rows = Array.from({ length: 7 }, (_, i) => dayKey(addDays(now, i - 7)));
-  const logged = rows.filter((d) => state.body.food[d]?.kcal > 0);
-  if (!logged.length) {
-    return <Text style={styles.muted}>Log what you eat in Train → Calories. This fills in after one day.</Text>;
-  }
-  let eaten = 0;
-  let target = 0;
-  let proteinHit = 0;
-  // A day you stopped logging after breakfast would drag the average down.
-  const whole = wholeDays(state.body, rows);
-  const cut = logged.length - whole.length;
-  for (const d of whole) {
-    const t = foodTargets(state, d);
-    eaten += state.body.food[d].kcal;
-    target += t.kcal;
-  }
-  for (const d of rows) {
-    const p = state.body.food[d]?.protein;
-    if (p != null && p >= foodTargets(state, d).protein) proteinHit += 1;
-  }
-  const hasGoal = !!state.nutrition?.goal; // before there's one, what you eat has nothing to be compared with
-  const avgEaten = eaten / whole.length;
-  const avgTarget = target / whole.length;
-  const diff = avgEaten - avgTarget;
-  const firstDay = rows[0];
-  return (
-    <View style={{ gap: 10 }}>
-      <View style={styles.headRow}>
-        <View>
-          <Text style={styles.big}>{fmt(avgEaten)}</Text>
-          <Text style={styles.muted}>avg kcal eaten</Text>
-        </View>
-        {hasGoal ? (
-          <View style={{ alignItems: 'flex-end' }}>
-            <Text style={[styles.trend, Math.abs(diff) <= 150 && { color: colors.accent2 }]}>
-              {Math.abs(diff) <= 150 ? 'On target ✓' : `${diff > 0 ? '+' : ''}${fmt(diff)} vs target`}
-            </Text>
-            <Text style={styles.muted}>target avg {fmt(avgTarget)}</Text>
-          </View>
-        ) : null}
-      </View>
-      <Text style={styles.muted}>
-        {logged.length}/7 days logged{cut ? ` (${cut} only in part, left out)` : ''}{hasGoal ? ` · protein hit ${proteinHit}/7 days` : ''} · since {shortDate(firstDay)}
-        {logged.length < 5 ? '. Log every day: the plan measures your real maintenance from it.' : ''}
-      </Text>
     </View>
   );
 }

@@ -23,8 +23,11 @@ export const PageContext = createContext(/** @type {string | null} */ (null));
 /** tab -> its main ScrollView */
 const pages = new Map();
 
+/** Down (or up) a tab's page to `y`, counted from the start of what's in it. */
+export const scrollPageTo = (key, y) => pages.get(key)?.scrollTo?.({ y: Math.max(0, y), animated: true });
+
 /** Back to the top of a tab's page: what tapping the open tab does on an iPhone. */
-export const scrollPageToTop = (key) => pages.get(key)?.scrollTo?.({ y: 0, animated: true });
+export const scrollPageToTop = (key) => scrollPageTo(key, 0);
 
 /** Spread on a page's main ScrollView: <ScrollView {...useBarScroll()}>. */
 export function useBarScroll() {
