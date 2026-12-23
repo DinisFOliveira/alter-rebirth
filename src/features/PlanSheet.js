@@ -5,7 +5,7 @@ import { DayGrid } from './diarySheets';
 import { useNow } from './now';
 import PlanFields from './PlanFields';
 import { daysBetween, parseDay } from './dates';
-import { NumberField, fmt, fmtKg, fmtRate, heldText } from './planUi';
+import { LIGHTEST_TEXT, NumberField, fmt, fmtKg, fmtRate, heldText } from './planUi';
 import {
   PHASE_INFO,
   activityOf,
@@ -222,6 +222,7 @@ function PlanBody({ onClose }) {
           <View style={styles.divider} />
           <Row label="Maintenance" value={`${fmt(m.value)} kcal`} />
           <Text style={styles.small}>{maintenanceText}</Text>
+          {t.lightest ? <Text style={[styles.small, { marginTop: 8 }]}>{LIGHTEST_TEXT}</Text> : null}
           {t.changes.length || t.held ? (
             <>
               <View style={styles.divider} />
