@@ -1,9 +1,10 @@
-import React, { useState } from 'react';
+import React, { useContext, useState } from 'react';
 import { Pressable, StyleSheet, Text, View } from 'react-native';
 import Svg, { Circle } from 'react-native-svg';
 import { Button, Card, ProgressBar } from './components';
 import GoalSetupSheet from './GoalSetupSheet';
 import { daysBetween } from './dates';
+import { TabContext } from './nav';
 import { goalStatus, remaining, weeklyLabel } from './nutrition';
 import { PHASE_INFO, phasePreview, planPhases, shortDate } from './plan';
 import { fmt, fmtKg } from './planUi';
@@ -82,6 +83,7 @@ function GoalTop({ goal, color }) {
 /** Your goal on the Alter screen: the plan's cycle (build, cut, maintain, or your own phases) or a weight you chose. */
 export default function ProgramCard() {
   const { state } = useStore();
+  const openTab = useContext(TabContext);
   const [setup, setSetup] = useState(false);
   // The phase you tapped to look at (a key, or an index in your own plan); null is the one you're in.
   const [picked, setPicked] = useState(null);
@@ -270,15 +272,15 @@ export default function ProgramCard() {
       </View>
       ) : null}
 
-      <View style={[styles.today, run.todayDone && styles.todayDone]}>
+      <Pressable onPress={() => openTab?.('today')} accessibilityRole="button" accessibilityHint="Opens today's habits" style={({ pressed }) => [styles.today, run.todayDone && styles.todayDone, pressed && { opacity: 0.7 }]}>
         <Text style={styles.todayText}>
           {run.todayDone
             ? '✅ Perfect day! All core habits done.'
             : run.coreCount === 0
-              ? 'No core habits yet'
-              : `Today: ${run.todayCoreDone}/${run.coreCount} core habits done`}
+              ? 'Pick your core habits ›'
+              : `Today: ${run.todayCoreDone}/${run.coreCount} core habits done ›`}
         </Text>
-      </View>
+      </Pressable>
 
       {prog.events.length ? (
         <View style={{ marginTop: 14 }}>
@@ -327,7 +329,7 @@ const styles = StyleSheet.create({
   barFill: { height: '100%' },
   segText: { fontSize: 13, fontWeight: '800' },
   timelineNote: { color: colors.muted, fontSize: 12, textAlign: 'center', marginTop: 8 },
-  today: { marginTop: 14, backgroundColor: colors.cardAlt, borderRadius: 12, padding: 12 },
+  today: { marginTop: 14, backgroundColor: colors.cardAlt, borderRadius: 12, padding: 12, minHeight: MIN_TAP, justifyContent: 'center' },
   todayDone: { backgroundColor: '#12241F' },
   todayText: { color: colors.text, fontWeight: '600', textAlign: 'center' },
   subTitle: { color: colors.muted, fontSize: 12, fontWeight: '800', letterSpacing: 1.2, marginBottom: 6, ...pixel },
