@@ -14,6 +14,7 @@ import { ensurePermission } from '../reminders';
 import FocusSheet from '../FocusSheet';
 import { AlterNote, AwayCard, DayLinks, HaircutNote, NeverMissTwice, SocialCard, VacationBanner, WeekSummaryCard } from '../TodayExtras';
 import DayRing from '../DayRing';
+import HabitIcon from '../HabitIcon';
 import { NewCardBanner } from '../MonthCards';
 import { alterMood } from '../insights';
 import { STAGES, STATS, STAT_KEYS, stageIndexFor } from '../alter';
@@ -386,9 +387,10 @@ export default function TodayScreen() {
                   accessibilityLabel={`${h.name}, core habit`}
                   style={[styles.pickChip, on && styles.pickChipOn]}
                 >
+                  <HabitIcon habit={h} size={28} style={on && { backgroundColor: colors.card }} />
                   <Text style={[styles.pickChipText, on && { color: colors.text }]}>
-                    {on ? '✓ ' : ''}
-                    {h.emoji} {h.name}
+                    {h.name}
+                    {on ? ' ✓' : ''}
                   </Text>
                 </Pressable>
               );
@@ -507,7 +509,7 @@ const styles = accentStyles(() => ({
   // The level card: the alter, its level and a segmented XP bar, outlined in the accent.
   cardTitle: { color: colors.text, fontSize: 17, fontWeight: '700' },
   pickWrap: { flexDirection: 'row', flexWrap: 'wrap', gap: 8, marginTop: 12 },
-  pickChip: { minHeight: MIN_TAP, justifyContent: 'center', paddingHorizontal: 12, borderRadius: 14, backgroundColor: colors.cardAlt, borderWidth: 1, borderColor: colors.border },
+  pickChip: { flexDirection: 'row', alignItems: 'center', gap: 8, minHeight: MIN_TAP, paddingLeft: 9, paddingRight: 13, borderRadius: 14, backgroundColor: colors.cardAlt, borderWidth: 1, borderColor: colors.border },
   pickChipOn: { backgroundColor: colors.accent, borderColor: colors.accent },
   pickChipText: { color: colors.muted, fontSize: 14, fontWeight: '700' },
   minimum: { flexDirection: 'row', alignItems: 'center', gap: 10, backgroundColor: '#14213A', borderRadius: 14, padding: 14, marginBottom: 14, borderWidth: 1, borderColor: '#2D4A78' },

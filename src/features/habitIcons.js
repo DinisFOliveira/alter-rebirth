@@ -1,9 +1,11 @@
 /**
- * The habits' icons for the Home Screen widget: solid white shapes, all of the same visual size, instead
- * of emojis. Where each one comes from is in assets/habits/CREDITS.md. After changing a picture, raise
+ * The habits' icons, on Today and on the Home Screen widget: solid white shapes, all of the same visual
+ * size, instead of emojis. Where each one comes from is in assets/habits/CREDITS.md. After changing a picture, raise
  * VERSION, so phones replace the copies they have. The habit `names` that need another icon than their
  * emoji's come first; an emoji that isn't here is shown by the widget itself, in greys.
  */
+import { presetFor } from './habitPresets';
+
 export const VERSION = 1;
 
 export const HABIT_ICONS = {
@@ -226,6 +228,13 @@ const EMOJIS = {
   '🍻': 'beer',
 };
 
+const plain = (emoji) => (emoji || '').replace(/\uFE0F/g, '');
+
 /** The icon of a habit (or of one half of it), or '' when it has none. Emojis come with or without U+FE0F. */
-export const iconFor = (habit, part) =>
-  PARTS[part] || NAMES[(habit.name || '').trim().toLowerCase()] || EMOJIS[(habit.emoji || '').replace(/\uFE0F/g, '')] || '';
+export function iconFor(habit, part) {
+  const name = (habit.name || '').trim().toLowerCase();
+  const emoji = plain(habit.emoji);
+  // A ready-made habit you gave another emoji shows that one.
+  const own = NAMES[name] && emoji === plain(presetFor(name)?.[1]) ? NAMES[name] : '';
+  return PARTS[part] || own || EMOJIS[emoji] || '';
+}

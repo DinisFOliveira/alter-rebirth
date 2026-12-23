@@ -3,6 +3,7 @@ import { Pressable, ScrollView, Text, View } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
 import { Card, IconButton, Title } from '../components';
 import AttributeRow from '../AttributeRow';
+import HabitIcon from '../HabitIcon';
 import MonthCards from '../MonthCards';
 import PerfectDays from '../PerfectDays';
 import YearPixels from '../YearPixels';
@@ -126,9 +127,8 @@ export default function StatsScreen() {
           <Text style={[styles.cardTitle, { marginBottom: 8 }]}>Top habit streaks</Text>
           {streaks.map(({ h, s }) => (
             <View key={h.id} style={styles.streakRow}>
-              <Text style={styles.streakName}>
-                {h.emoji}  {h.name}
-              </Text>
+              <HabitIcon habit={h} size={30} />
+              <Text style={styles.streakName}>{h.name}</Text>
               <Text style={[styles.streakValue, { color: colors.fire }]}>🔥 {s}</Text>
             </View>
           ))}
@@ -167,8 +167,9 @@ const styles = accentStyles(() => ({
   statLabel: { color: colors.muted, fontSize: 12, marginTop: 4, textAlign: 'center' },
   streakRow: {
     flexDirection: 'row',
-    justifyContent: 'space-between',
-    paddingVertical: 10,
+    alignItems: 'center',
+    gap: 10,
+    paddingVertical: 8,
     borderBottomWidth: 1,
     borderBottomColor: colors.border,
   },

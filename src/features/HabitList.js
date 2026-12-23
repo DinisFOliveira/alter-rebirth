@@ -2,6 +2,7 @@ import React, { useEffect, useState } from 'react';
 import { LayoutAnimation, Platform, Pressable, StyleSheet, Text, View } from 'react-native';
 import * as Haptics from 'expo-haptics';
 import { Ionicons } from '@expo/vector-icons';
+import HabitIcon from './HabitIcon';
 import HoldMenu, { NativeHold } from './HoldMenu';
 import HoldTick from './HoldTick';
 import { ProgressBar } from './components';
@@ -203,7 +204,7 @@ export default function HabitList({ today, now, coreIds, dayIds, focusId, minimu
   );
 }
 
-/** One habit: its emoji on its attribute's colour, the name, the streak, its timer and the circle that ticks it. */
+/** One habit: its icon in its attribute's colour, the name, the streak, its timer and the circle that ticks it. */
 function HabitRow({ row, first, core, focus, showPart, streak, counted, minutes, timerAt, hold, items, onTick, onShort, onTimer, onTimerEnd, onMenu }) {
   const { habit: h, done } = row;
   const [ms, setMs] = useState(() => Date.now());
@@ -291,9 +292,7 @@ function RowMain({ row, core, focus, showPart, streak, counted, timerText, count
       onAccessibilityAction={(ev) => items.find((a) => a.label === ev.nativeEvent.actionName)?.onPress()}
       style={({ pressed }) => [styles.main, pressed && { opacity: 0.6 }]}
     >
-      <View style={[styles.tile, { backgroundColor: `${stat.color}24` }, done && styles.faded]}>
-        <Text style={styles.emoji}>{h.emoji}</Text>
-      </View>
+      <HabitIcon habit={h} part={part?.key} style={done && styles.faded} />
       <View style={{ flex: 1 }}>
         <View style={styles.nameRow}>
           <Text style={[styles.name, done && { color: colors.muted }]} numberOfLines={2}>
@@ -344,9 +343,7 @@ const styles = accentStyles(() => ({
   groupCount: { color: colors.muted, fontSize: 14, ...numBold },
   row: { flexDirection: 'row', alignItems: 'center' },
   main: { flexDirection: 'row', alignItems: 'center', gap: 12, minHeight: 56, paddingLeft: 14, paddingVertical: 8 },
-  tile: { width: 38, height: 38, borderRadius: 12, alignItems: 'center', justifyContent: 'center' },
   faded: { opacity: 0.45 },
-  emoji: { fontSize: 20 },
   line: { position: 'absolute', top: 0, left: 64, right: 0, height: StyleSheet.hairlineWidth, backgroundColor: colors.borderHi },
   playArea: { width: MIN_TAP, alignSelf: 'stretch', alignItems: 'center', justifyContent: 'center' },
   play: { width: 32, height: 32, borderRadius: 16, alignItems: 'center', justifyContent: 'center', backgroundColor: colors.cardAlt, borderWidth: 1, borderColor: colors.borderHi },
