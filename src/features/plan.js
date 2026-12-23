@@ -322,7 +322,8 @@ export function macrosFor(kcal, proteinPerKg, weight) {
 
 /**
  * Today's targets. Calories start at maintenance + the phase adjustment and only change on
- * Mondays, by at most 150 kcal, when the 2-week weight trend is outside the phase's range.
+ * Mondays, by at most 150 kcal, when the 2-week weight trend is outside the phase's range and you
+ * were eating about what the plan asks. `held` is the last Monday, when it stayed because you weren't.
  */
 export function dayTargets(state, day = dayKey()) {
   const phase = phaseFor(state.plan, day);
@@ -330,6 +331,7 @@ export function dayTargets(state, day = dayKey()) {
   const start = maintenanceOn(state, phase.since);
   let kcal = round10(start.value + info.adjust);
   const changes = [];
+  let held = null;
 
   // Mondays at least 14 days into the phase, so the 2-week trend is all inside it.
   let m = nearestMonday(shift(phase.since, FREEZE_DAYS));
@@ -340,6 +342,7 @@ export function dayTargets(state, day = dayKey()) {
       kcal += check.step;
       changes.push({ day: m, step: check.step, rate: check.rate });
     }
+    held = check.eaten ? { day: m, eaten: check.eaten } : null;
   }
 
   const weight = weightNear(state, phase.since, day);
@@ -351,7 +354,16 @@ export function dayTargets(state, day = dayKey()) {
     weight,
     maintenance: maintenanceOn(state, day),
     changes,
+    held,
   };
+}
+
+/** Average calories a day in [from, to), over the days with food; null with less than a week of them. */
+function averageEaten(body, from, to) {
+  const kcals = daysWithin(body.food, from, to)
+    .map((k) => body.food[k].kcal)
+    .filter((kcal) => kcal > 0);
+  return kcals.length < 7 ? null : Math.round(kcals.reduce((a, b) => a + b, 0) / kcals.length);
 }
 
 /** What the Monday check-in on `monday` decides, given the calorie target before it. */
@@ -361,6 +373,10 @@ function mondayCheck(state, monday, kcal, info) {
   const [lo, hi] = info.range;
   const dir = rate > hi ? -1 : rate < lo ? 1 : 0;
   if (!dir) return { step: 0, rate };
+  // Far under the target and too light, or far over it and too heavy: the target isn't the problem, and
+  // moving it every Monday would only run away from what you eat.
+  const eaten = averageEaten(state.body, shift(monday, -14), monday);
+  if (eaten != null && dir * (kcal - eaten) > MAX_WEEKLY_CHANGE) return { step: 0, rate, eaten };
   const desired = round10(maintenanceOn(state, monday).value + info.adjust);
   const diff = desired - kcal;
   const step = Math.sign(diff) === dir ? dir * Math.min(MAX_WEEKLY_CHANGE, Math.abs(diff)) : dir * MAX_WEEKLY_CHANGE;

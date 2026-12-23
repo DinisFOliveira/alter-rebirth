@@ -113,6 +113,11 @@ export default function PlanCard() {
           {mondayChange.step} kcal (trend {fmtRate(mondayChange.rate)})
         </Text>
       ) : null}
+      {t.held?.day === today ? (
+        <Text style={styles.note}>
+          📅 Monday check-in: still {fmt(t.kcal)} kcal. You ate about {fmt(t.held.eaten)} a day, so hit the target before it moves.
+        </Text>
+      ) : null}
       {inbody.due <= today ? <Text style={styles.note}>📏 InBody due{inbody.last ? '' : ': add your first result in the plan'}</Text> : null}
       {rec && today >= rec.best ? (
         <Text style={[styles.note, { color: PHASE_INFO.cut.color }]}>✂️ The plan says start the cut now. Open the plan to start it.</Text>
