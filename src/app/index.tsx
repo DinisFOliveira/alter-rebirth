@@ -19,7 +19,7 @@ import { challengeToCheer } from '../features/insights';
 import { quitToCheer } from '../features/life';
 import PartyHost, { celebrate } from '../features/Party';
 import { shortDate } from '../features/plan';
-import { FOCUS_XP } from '../features/progression';
+import { blockXp } from '../features/progression';
 import { syncReminders } from '../features/reminders';
 import { reminderKey } from '../features/remindersConfig';
 import { isReviewed } from '../features/review';
@@ -244,7 +244,8 @@ export default function Home() {
     // With the Focus sheet open, the sheet itself says so.
     if (state?.timer?.mode !== 'focus' || sheetOpen) return;
     const { startedAt, endsAt } = state.timer;
-    celebrate({ key: `focus-${endsAt}`, emoji: '⏱️', title: `${Math.round((endsAt - startedAt) / 60000)} min of focus`, sub: `+${FOCUS_XP} XP` });
+    const xp = blockXp(state, state.timer);
+    celebrate({ key: `focus-${endsAt}`, emoji: '⏱️', title: `${Math.round((endsAt - startedAt) / 60000)} min of focus`, sub: xp ? `+${xp} XP` : "You're at today's most focus XP. It still counts." });
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [timerOver]);
   // The same for a habit's countdown (Today counts it to the second while it is on screen).

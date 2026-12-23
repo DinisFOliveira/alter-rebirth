@@ -12,7 +12,7 @@ import { EXERCISES } from './exercises';
 import { shiftTime } from './clock';
 import { SLEEP_GOAL_MIN, sleepMinutes } from './sleep';
 import { EMPTY_MONEY, guessCat, subCharges } from './money';
-import { moneySaved } from './life';
+import { moneySaved, withBlock } from './life';
 import { walletTotal, withWorth } from './wallet';
 import { EMPTY_NUTRITION, QUICK_ADD, entryTime, entryTotals, foodTargets, mealForTime } from './nutrition';
 
@@ -115,6 +115,7 @@ function makeDefaultState() {
     social: { log: [] }, // social challenges: [{ day, key, ok }]
     haircut: null, // day of the last haircut
     focus: {}, // { day: focus blocks finished }
+    focusTime: {}, // { day: minutes in them }
     timer: null, // { mode: 'focus' | 'break', startedAt, endsAt } while a focus timer runs
     habitTimers: {}, // { habitId: { day, total, left, endsAt } } countdowns on habits, see habitTimers.js
     vacations: [], // [{ from, to }], see wellbeing.js
@@ -583,8 +584,7 @@ export function StoreProvider({ children }) {
       update((s) => {
         if (!s.timer) return {};
         if (s.timer.mode !== 'focus') return { timer: null };
-        const day = dayKey(new Date(s.timer.endsAt));
-        return { timer: null, focus: { ...s.focus, [day]: (s.focus?.[day] || 0) + 1 } };
+        return { timer: null, ...withBlock(s, s.timer) };
       });
     },
     /** Starts, pauses or carries on the countdown of a habit with a time. */

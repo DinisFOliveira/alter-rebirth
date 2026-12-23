@@ -2,7 +2,7 @@ import React, { useState } from 'react';
 import { Pressable, StyleSheet, Text, View } from 'react-native';
 import { Card } from './components';
 import { STREAK_BLOCK, STREAK_XP, programStatus } from './program';
-import { CORE_XP, EXTRA_MAX, FULL_WORKOUT, RULES, progression } from './progression';
+import { CORE_XP, EXTRA_MAX, FOCUS_MAX, FOCUS_STEP, FULL_WORKOUT, RULES, progression } from './progression';
 import { useNow } from './now';
 import { dayKey, useStore } from './store';
 import { colors, MIN_TAP, numBold, pixel } from './theme';
@@ -17,6 +17,7 @@ function rulesText(rules, name) {
           `With 3 core habits or more, one left out is no strike: the multiplier only slips a little.`,
         ]
       : []),
+    ...(rules.byMinute ? [`Focus gives 1 XP for every ${FOCUS_STEP} minutes, up to ${FOCUS_MAX} XP a day.`] : []),
     ...(rules.gentle
       ? ['A missed day only cuts your multiplier in half. XP and levels are never lost.']
       : [

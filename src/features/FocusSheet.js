@@ -4,7 +4,7 @@ import { Ionicons } from '@expo/vector-icons';
 import * as Haptics from 'expo-haptics';
 import { Button, PageSheet } from './components';
 import { FOCUS_PRESETS, FOCUS_RANGE, breakMinutes, focusMinutes } from './life';
-import { FOCUS_XP } from './progression';
+import { focusXp } from './progression';
 import { dayKey, useStore } from './store';
 import { SheetTitle } from './sheets';
 import { colors, MIN_TAP, numBold } from './theme';
@@ -42,10 +42,11 @@ function FocusBody({ onClose }) {
   const focus = timer?.mode === 'focus';
   const today = dayKey(new Date(nowMs));
   const blocks = state.focus?.[today] || 0;
+  const xp = focusXp(state, today);
   const total = timer ? timer.endsAt - timer.startedAt : 1;
   // A block finished since the last start: say so, and offer the break first.
-  const [before, setBefore] = useState(blocks);
-  const finished = !timer && blocks > before;
+  const [before, setBefore] = useState({ blocks, xp });
+  const finished = !timer && blocks > before.blocks;
   // A block that runs out while the sheet is open counts straight away.
   const over = !!timer && left <= 0;
   useEffect(() => {
@@ -57,7 +58,7 @@ function FocusBody({ onClose }) {
 
   const start = (mode) => {
     Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Medium).catch(() => {});
-    setBefore(blocks);
+    setBefore({ blocks, xp });
     startTimer(mode, mode === 'focus' ? focusMin : breakMin);
   };
 
@@ -67,7 +68,7 @@ function FocusBody({ onClose }) {
 
       <View style={styles.body}>
         <Text style={[styles.mode, { color: focus || (!timer && !finished) ? colors.accentText : colors.accent2 }]}>
-          {timer ? (focus ? 'FOCUS' : 'BREAK') : finished ? `BLOCK DONE ✓ +${FOCUS_XP} XP` : 'READY'}
+          {timer ? (focus ? 'FOCUS' : 'BREAK') : finished ? `BLOCK DONE ✓${xp > before.xp ? ` +${xp - before.xp} XP` : ''}` : 'READY'}
         </Text>
         {timer ? (
           <Text style={styles.time} accessibilityLiveRegion="polite" accessibilityLabel={`${clock(left)} left`}>
@@ -142,7 +143,7 @@ function FocusBody({ onClose }) {
         )}
 
         <Text style={styles.count}>
-          {blocks ? `Today: ${blocks} block${blocks === 1 ? '' : 's'} · +${blocks * FOCUS_XP} XP` : 'No blocks yet today'}
+          {blocks ? `Today: ${blocks} block${blocks === 1 ? '' : 's'} · +${xp} XP` : 'No blocks yet today'}
         </Text>
       </View>
     </View>

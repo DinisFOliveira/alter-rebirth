@@ -26,6 +26,7 @@
  */
 import { STAGES } from './alter';
 import { addDays, dayKey, daysBetween, parseDay } from './dates';
+import { focusTimeOn, withBlock } from './life';
 import { STREAK_BLOCK, STREAK_XP, coreFor, hasCore, isFirstDay, isPerfectDay } from './program';
 import { REVIEW_XP, isReviewed } from './review';
 import { prsOn } from './training';
@@ -43,13 +44,13 @@ export const RULES = {
  * The sets of rules. program.xpRules = [{ from: day, key }] says which one counts from each day on, so new rules
  * never judge the past again; days before the first entry go by 'first'.
  * - firm: a miss costs at most three misses' worth and a relapse at most relapseMax XP, and a miss halves the
- *   streak's bonus instead of ending it.
+ *   streak's bonus instead of ending it. Focus counts by the minute, FOCUS_STEP minutes for 1 XP.
  * - fair: firm, and being one core habit short (of 3 or more) is no miss: the bonus slips SLIP days. The core habits
  *   share CORE_XP a day, the others give a little up to EXTRA_MAX, and a workout counts by its sets.
  * - gentle: fair, and nothing is ever taken away: no strikes, no relapses.
  */
-const FIRST = { missCap: Infinity, relapseMax: Infinity, keepHalf: false, shared: false, gentle: false };
-const FIRM = { ...FIRST, missCap: 3, relapseMax: 500, keepHalf: true };
+const FIRST = { missCap: Infinity, relapseMax: Infinity, keepHalf: false, byMinute: false, shared: false, gentle: false };
+const FIRM = { ...FIRST, missCap: 3, relapseMax: 500, keepHalf: true, byMinute: true };
 const FAIR = { ...FIRM, shared: true };
 export const RULE_SETS = { first: FIRST, firm: FIRM, fair: FAIR, gentle: { ...FAIR, gentle: true } };
 /** The rules everyone moves to, from the day this version arrives. */
@@ -71,8 +72,22 @@ export const WORKOUT_XP = 25;
 export const PR_XP = 10;
 export const COMEBACK_XP = 50;
 export const REDEEM_DAYS = 3;
-export const FOCUS_XP = 5;
+export const FOCUS_XP = 5; // a block, whatever its length, by the first rules
+export const FOCUS_STEP = 5;
+export const FOCUS_MAX = 50; // a day
 export const SOCIAL_XP = 40;
+
+/** What a day's focus blocks are worth. */
+export function focusXp(state, day) {
+  if (!rulesOn(state, day).byMinute) return FOCUS_XP * (state.focus?.[day] || 0);
+  return Math.min(FOCUS_MAX, Math.round(focusTimeOn(state, day) / FOCUS_STEP));
+}
+
+/** What finishing this focus timer adds. */
+export function blockXp(state, timer) {
+  const day = dayKey(new Date(timer.endsAt));
+  return focusXp({ ...state, ...withBlock(state, timer) }, day) - focusXp(state, day);
+}
 
 /** XP from what you did on a day, before any multiplier: habits, review, workout, focus, courage. */
 function dayParts(state, d, xpById, rules) {
@@ -86,7 +101,7 @@ function dayParts(state, d, xpById, rules) {
   const w = state.training?.sessions?.[d];
   const prs = w?.finished ? prsOn(state.training, d).length : 0;
   const workout = w?.finished ? workoutXp(w, prs, rules) : 0;
-  const focus = FOCUS_XP * (state.focus?.[d] || 0);
+  const focus = focusXp(state, d);
   const social = SOCIAL_XP * (state.social?.log || []).filter((e) => e.day === d).length;
   return { habits, workout, prs, extra: focus + social, near: rules.shared && core.length > 2 && coreDone === core.length - 1 };
 }
