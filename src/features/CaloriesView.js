@@ -13,7 +13,8 @@ import GoalSetupSheet from './GoalSetupSheet';
 import { TabContext } from './nav';
 import { nowHHMM } from './clock';
 import { foodEmoji } from './foodEmoji';
-import { QUICK_ADD, dayLog, entryTotals, goalNumbers, mealForTime, projection, remaining, weeklyLabel } from './nutrition';
+import { showToast } from './toast';
+import { QUICK_ADD, dayLog, entryTotals, goalNumbers, mealForTime, projection, remaining, usualMeal, weeklyLabel } from './nutrition';
 import PlanCard from './PlanCard';
 import { NumberField, fmt, fmtKg, parseNumber } from './planUi';
 import { useNow } from './now';
@@ -50,7 +51,7 @@ const latestWeight = (state, upTo) => {
 
 /** The calorie diary: goal − food + exercise = remaining, meals, exercise and your goal. */
 export default function CaloriesView() {
-  const { state, logWeight, addDiary, deleteDiary, deleteDiaryMany, duplicateDiary, moveDiary, addBurn, deleteBurn, saveMeal, finishDiary, setDayNote } = useStore();
+  const { state, logWeight, addDiary, deleteDiary, deleteDiaryMany, duplicateDiary, moveDiary, repeatDiary, addBurn, deleteBurn, saveMeal, finishDiary, setDayNote } = useStore();
   const now = useNow();
   const today = dayKey(now);
   const [picked, setPicked] = useState(null); // a day key; null is today
@@ -103,6 +104,13 @@ export default function CaloriesView() {
   const note = state.nutrition?.notes?.[day] || '';
   // New food goes in at the time it is now (on any day you look at).
   const nowAt = nowHHMM(now);
+  // What you usually eat at this time, ready to log.
+  const usual = back === 0 ? usualMeal(state, today, nowAt) : null;
+  const logUsual = () => {
+    const ids = repeatDiary(usual.picks, today, nowAt);
+    Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success).catch(() => {});
+    showToast(`🔁 Usual ${usual.meal} · ${fmt(usual.kcal)} kcal`, { label: 'Undo', onPress: () => deleteDiaryMany(today, ids) });
+  };
 
   const logged = (d) => !!state.nutrition?.diary?.[d]?.length;
   const allIds = log.flatMap((grp) => grp.entries.map((e) => e.id));
@@ -311,6 +319,21 @@ export default function CaloriesView() {
         ))}
       </View>
       {r.legacy ? <Text style={styles.note}>Logged before the diary: only the totals. Adding food turns them into a “Quick add”.</Text> : null}
+      {usual ? (
+        <View style={{ marginTop: 12 }}>
+          <Text style={styles.noteStrong}>🔁 Your usual {usual.meal}:</Text>
+          <View style={styles.ideas}>
+            <Pressable onPress={logUsual} accessibilityRole="button" style={styles.idea}>
+              <Text style={styles.ideaText} numberOfLines={2}>
+                + {usual.names.join(', ')}
+              </Text>
+              <Text style={styles.ideaMeta}>
+                {usual.protein} g · {fmt(usual.kcal)} kcal
+              </Text>
+            </Pressable>
+          </View>
+        </View>
+      ) : null}
       {ideas.length ? (
         <View style={{ marginTop: 12 }}>
           <Text style={styles.noteStrong}>🥩 {Math.round(proteinLeft)} g protein to go. Tap one to add it:</Text>

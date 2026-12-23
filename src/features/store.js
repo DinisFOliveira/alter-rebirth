@@ -640,6 +640,18 @@ export function StoreProvider({ children }) {
         return { ...s1, ...withDiary(s1, toDay, [...diaryOf(s1, toDay), ...moved]) };
       });
     },
+    /** Logs foods from other days ([{ day, id }]) again, at one time. Returns their new ids, for Undo. */
+    repeatDiary(picks, toDay, at) {
+      const ids = picks.map(() => uid());
+      update((s) => {
+        const again = picks.map((p, i) => {
+          const e = diaryOf(s, p.day).find((x) => x.id === p.id);
+          return e && { ...e, id: ids[i], at, meal: mealForTime(at) };
+        });
+        return withDiary(s, toDay, [...diaryOf(s, toDay), ...again.filter(Boolean)]);
+      });
+      return ids;
+    },
     /** Delete several foods at once. */
     deleteDiaryMany(day, entryIds) {
       const ids = new Set(entryIds);

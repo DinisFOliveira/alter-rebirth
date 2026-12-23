@@ -18,6 +18,7 @@
  * The day's totals also go to state.body.food[day] = { kcal, protein }, which the rest of the app reads.
  */
 import { codeVariants } from './barcode';
+import { shiftDay } from './dates';
 import { countSets } from './training';
 import { PT_DISHES, PT_PRODUCTS } from './foodsPT';
 import { dayTargets } from './plan';
@@ -151,6 +152,38 @@ export function entryTime(e) {
 export function mealForTime(hhmm) {
   const h = Number(String(hhmm).slice(0, 2));
   return h < 11 ? 'breakfast' : h < 16 ? 'lunch' : h < 18 ? 'snacks' : 'dinner';
+}
+
+const USUAL_DAYS = 14;
+const USUAL_TIMES = 3;
+
+/**
+ * What you keep eating at this time of day, to log with one tap: { meal, picks: [{ day, id }], names, kcal,
+ * protein }, or null. A food is usual when it was in this meal on at least 3 of the last 14 days and on half
+ * of the days with this meal logged. Nothing once this meal has food today.
+ */
+export function usualMeal(state, today, hhmm) {
+  if (hhmm < '05:00') return null;
+  const meal = mealForTime(hhmm);
+  const eaten = (day) => (state.nutrition?.diary?.[day] || []).filter((e) => mealForTime(entryTime(e)) === meal);
+  if (eaten(today).length) return null;
+  const foods = new Map(); // name and serving -> how many days, and the last time
+  let days = 0;
+  for (let i = 1; i <= USUAL_DAYS; i += 1) {
+    const day = shiftDay(today, -i);
+    const list = new Map(eaten(day).map((e) => [`${e.name}|${e.serving}`, e]));
+    if (list.size) days += 1;
+    for (const [key, entry] of list) {
+      if (entry.name === QUICK_ADD) continue;
+      const known = foods.get(key);
+      if (known) known.times += 1;
+      else foods.set(key, { times: 1, day, entry });
+    }
+  }
+  const usual = [...foods.values()].filter((f) => f.times >= USUAL_TIMES && f.times * 2 >= days);
+  if (!usual.length) return null;
+  const totals = addUp(usual.map((f) => f.entry));
+  return { meal, picks: usual.map((f) => ({ day: f.day, id: f.entry.id })), names: usual.map((f) => f.entry.name), kcal: totals.kcal, protein: Math.round(totals.protein) };
 }
 
 /** A day's food by the hour: [{ hour: 'HH:00', entries (each with at), totals }], earliest first. */
