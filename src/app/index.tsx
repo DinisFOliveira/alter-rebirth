@@ -20,6 +20,8 @@ import { challengeToCheer } from '../features/insights';
 import { weightToCheer } from '../features/nutrition';
 import { fmtKg } from '../features/planUi';
 import { quitToCheer } from '../features/life';
+import { cheerLine } from '../features/quitRules';
+import { blockHours } from '../features/focusRules';
 import PartyHost, { celebrate } from '../features/Party';
 import { shortDate } from '../features/plan';
 import { blockXp } from '../features/progression';
@@ -27,6 +29,7 @@ import { syncReminders } from '../features/reminders';
 import { reminderKey } from '../features/remindersConfig';
 import { isReviewed } from '../features/review';
 import HabitCheer from '../features/HabitCheer';
+import FocusCheer from '../features/FocusCheer';
 import ReviewSheet, { REVIEW_FROM_HOUR } from '../features/ReviewSheet';
 import ReviewToast from '../features/ReviewToast';
 import { NIGHT_SCREEN, inNight } from '../features/sleep';
@@ -280,6 +283,8 @@ export default function Home() {
     finishTimer();
     // With the Focus sheet open, the sheet itself says so.
     if (state?.timer?.mode !== 'focus' || sheetOpen) return;
+    // A round number of hours has a party of its own (FocusCheer).
+    if (blockHours(state, state.timer)) return;
     const { startedAt, endsAt } = state.timer;
     const xp = blockXp(state, state.timer);
     celebrate({ key: `focus-${endsAt}`, emoji: '⏱️', title: `${Math.round((endsAt - startedAt) / 60000)} min of focus`, sub: xp ? `+${xp} XP` : "You're at today's most focus XP. It still counts." });
@@ -299,7 +304,7 @@ export default function Home() {
   const cheer = inView ? quitToCheer(state.quits, now.getTime()) : null;
   useEffect(() => {
     if (!cheer) return;
-    celebrate({ key: `quit-${cheer.id}-${cheer.at}`, emoji: '🛡️', title: `${cheer.label} clean`, sub: `${cheer.name}: you're winning this one.` });
+    celebrate({ key: `quit-${cheer.id}-${cheer.at}`, emoji: '🛡️', title: `${cheer.label} clean`, sub: cheerLine(state?.quits.find((q: { id: string }) => q.id === cheer.id), cheer.label) });
     markQuitCheered(cheer.id, cheer.at);
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [cheer?.at]);
@@ -427,6 +432,7 @@ export default function Home() {
       <ReviewSheet key={`review${worn}`} visible={reviewOpen} day={reviewDay} onClose={() => setReviewOpen(false)} />
       <SpendSheet key={`spend${worn}`} open={spend} onClose={() => setSpend(null)} />
       <HabitCheer on={inView && !evolved} />
+      <FocusCheer on={inView && !evolved} />
       <PartyHost />
       {/* After the cover and any sheet, so the level-up isn't hidden under them. */}
       <EvolutionModal

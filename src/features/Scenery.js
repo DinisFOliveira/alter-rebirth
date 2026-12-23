@@ -44,7 +44,7 @@ const CLOUDS = [
 // Pines on the hill in front, out of the alter's way: [x, y of the foot, height].
 const PINES = [[0.03, 0.892, 0.05], [0.075, 0.88, 0.066], [0.125, 0.867, 0.045], [0.875, 0.872, 0.05], [0.925, 0.872, 0.07], [0.975, 0.872, 0.052]];
 
-export default function Scenery({ streak = 0, width, height, tag = '' }) {
+export default function Scenery({ streak = 0, width, height, tag = '', moonY = 0.3 }) {
   const s = sceneFor(streak);
   if (!(width > 0 && height > 0)) return null;
   const id = `${tag}sky${s.from}`;
@@ -64,7 +64,7 @@ export default function Scenery({ streak = 0, width, height, tag = '' }) {
       })
       .join(' ');
   const cloud = ([a, b, w, h]) => `M${x(a - w)} ${y(b)} Q${x(a - w * 0.4)} ${y(b - h * 0.6)} ${x(a - w * 0.1)} ${y(b - h)} Q${x(a + w * 0.4)} ${y(b - h * 1.3)} ${x(a + w)} ${y(b)} Q${x(a)} ${y(b + h * 0.7)} ${x(a - w)} ${y(b)} Z`;
-  const m = { x: 0.82 * width, y: 0.3 * height, r: unit * 0.055 };
+  const m = { x: 0.82 * width, y: moonY * height, r: unit * 0.055 };
   return (
     <Svg width={width} height={height}>
       <Defs>
