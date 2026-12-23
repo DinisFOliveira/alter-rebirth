@@ -74,7 +74,16 @@ function per100(n = {}) {
   const protein = num(n.proteins_100g);
   const carbs = num(n.carbohydrates_100g);
   const fat = num(n.fat_100g);
-  return { kcal, protein: protein ?? 0, carbs: carbs ?? 0, fat: fat ?? 0, partial: protein == null || carbs == null || fat == null };
+  // Volunteers type these in, and sometimes the calories are far below what the rest gives. The kilojoules
+  // can settle it; when they don't, nobody can tell which number is wrong (`odd`).
+  const given = 4 * (protein ?? 0) + 4 * (carbs ?? 0) + 9 * (fat ?? 0);
+  let odd = given > 40 && kcal < given * 0.5;
+  const fromKj = (num(n['energy-kj_100g']) ?? 0) / 4.184;
+  if (odd && Math.abs(fromKj - given) < given * 0.25) {
+    kcal = fromKj;
+    odd = false;
+  }
+  return { kcal, protein: protein ?? 0, carbs: carbs ?? 0, fat: fat ?? 0, partial: protein == null || carbs == null || fat == null, odd };
 }
 
 /**
@@ -107,6 +116,7 @@ export function fromOff(p) {
     fat: r1(v.fat * f),
     source: 'off',
     ...(v.partial ? { partial: true } : {}),
+    ...(v.odd ? { odd: true } : {}),
   };
 }
 
@@ -166,6 +176,9 @@ async function getJson(url, ms = 9000) {
   }
 }
 
+/** It answered, but not with foods. `down`: the trouble is on its side, not your internet. */
+const answered = (name, status) => Object.assign(new Error(`${name} answered ${status}`), { down: status >= 500 });
+
 const cache = new Map();
 const remember = (key, value) => {
   if (cache.size > 60) cache.delete(cache.keys().next().value);
@@ -196,7 +209,8 @@ export async function lookupBarcode(code) {
   const key = `code:${variants[0]}`;
   if (cache.has(key)) return cache.get(key);
   try {
-    const { status, json } = await getJson(`${DENIZ_API}/items/barcode/${variants[0]}`);
+    // You're holding the product: a slow answer isn't worth more than the other database's quick one.
+    const { status, json } = await getJson(`${DENIZ_API}/items/barcode/${variants[0]}`, 5000);
     const food = status === 200 && json?.success ? fromDeniz(json.data) : null;
     if (food) return remember(key, { food: { ...food, code: variants[0] } });
   } catch {
@@ -232,7 +246,7 @@ export async function searchOff(query) {
       `https://pt.openfoodfacts.org/cgi/search.pl?search_terms=${encodeURIComponent(q)}&search_simple=1&action=process&json=1&page_size=25&fields=${OFF_FIELDS}`
     ));
     hits = json?.products;
-    if (!Array.isArray(hits)) throw new Error(`Open Food Facts answered ${status}`);
+    if (!Array.isArray(hits)) throw answered('Open Food Facts', status);
   }
   return remember(key, unique(hits.map(fromOff).filter((f) => f && !f.incomplete)));
 }
@@ -249,6 +263,6 @@ export async function searchDeniz(query) {
   if (cache.has(key)) return cache.get(key);
   const { status, json } = await getJson(`${DENIZ_API}/items/search?q=${encodeURIComponent(q)}&lang=portuguese&limit=40&minScore=0.1`);
   if (status === 429) throw Object.assign(new Error('Too many searches'), { limit: true });
-  if (!json?.success || !Array.isArray(json.data)) throw new Error(`Nutrition API answered ${status}`);
+  if (!json?.success || !Array.isArray(json.data)) throw answered('Nutrition API', status);
   return remember(key, unique(json.data.map(fromDeniz).filter(Boolean)).slice(0, 25));
 }
