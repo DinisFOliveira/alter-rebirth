@@ -268,6 +268,14 @@ export function weekAverage(body, day) {
   return vals.length ? { kg: vals.reduce((a, b) => a + b, 0) / vals.length, count: vals.length } : null;
 }
 
+/** Your average weight in the week before a Monday, or null with fewer than 2 weigh-ins. */
+export function weekWeight(body, monday) {
+  return once(body, `week ${monday}`, () => {
+    const days = daysWithin(body.weights, shift(monday, -7), monday);
+    return days.length < 2 ? null : days.reduce((n, d) => n + body.weights[d], 0) / days.length;
+  });
+}
+
 /**
  * The weigh-in closest to a day (within a week). Without one, the first weigh-in since then up to `until`
  * (you started using the app later), then the last one before; only then the plan's start weight.

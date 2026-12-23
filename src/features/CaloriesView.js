@@ -14,7 +14,7 @@ import { TabContext } from './nav';
 import { nowHHMM } from './clock';
 import { foodEmoji } from './foodEmoji';
 import { showToast } from './toast';
-import { QUICK_ADD, dayLog, entryTotals, goalNumbers, mealForTime, projection, remaining, usualMeal, weeklyLabel } from './nutrition';
+import { QUICK_ADD, dayLog, entryTotals, goalNumbers, goalOn, mealForTime, projection, remaining, usualMeal, weeklyLabel } from './nutrition';
 import PlanCard from './PlanCard';
 import { NumberField, fmt, fmtKg, parseNumber } from './planUi';
 import { useNow } from './now';
@@ -97,7 +97,9 @@ export default function CaloriesView() {
   const proj = finished ? projection(state, day, lastKg) : null;
   const proteinLeft = t.protein - r.food.protein;
   const ideas = back === 0 && r.food.kcal > 0 && proteinLeft > 0 ? proteinSuggestions(proteinLeft) : [];
-  const g = goal?.mode === 'custom' ? goalNumbers(goal) : null;
+  // Your own goal, with the weight you have by now.
+  const goalNow = goal?.mode === 'custom' ? goalOn(state, day) : null;
+  const g = goalNow ? goalNumbers(goalNow) : null;
   const log = dayLog(state, day);
   // Copy opens on the day before, like Macros (empty or not); any other day is a tap away.
   const copyLabel = `Copy from ${back === 0 ? 'yesterday' : 'the day before'}`;
@@ -525,8 +527,9 @@ export default function CaloriesView() {
           <Text style={styles.goalLine}>
             {weeklyLabel(g.weekly)} · {fmt(g.kcal)} kcal a day
           </Text>
+          {goalNow.reached ? <Text style={styles.noteStrong}>🎉 You got to {fmtKg(goal.goalKg)} kg. Now you eat to stay there.</Text> : null}
           <Text style={styles.muted}>
-            {`Burn before workouts ≈ ${fmt(g.maintenance)} kcal · started at ${fmtKg(goal.weightKg)} kg`}
+            {`Burn before workouts ≈ ${fmt(g.maintenance)} kcal${goalNow.weightKg !== goal.weightKg ? ` at your ${fmtKg(goalNow.weightKg)} kg` : ''} · started at ${fmtKg(goal.weightKg)} kg`}
             {goal.goalKg != null ? ` · goal ${fmtKg(goal.goalKg)} kg` : ''}
             {goal.goalKg != null && lastKg != null && g.weekly ? ` · ${fmtKg(Math.abs(goal.goalKg - lastKg))} kg to go` : ''}
           </Text>
