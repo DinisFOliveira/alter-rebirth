@@ -8,6 +8,7 @@
  *   programId,                             the one you follow
  *   custom: { name: { muscle } },          exercises you created
  *   baseline: { name: { kg, reps } },      working weights from an imported plan, before your first log
+ *   cheered?: { lift: milestone },         the milestones already celebrated, see strength.js
  *   split?, daysPerWeek?                   from an imported plan, before programs existed
  * }
  * program = { id, name, from?, perWeek, days: [{ id, name, exercises: [{ name, sets, reps: [low, high], muscle? }] }] }
@@ -211,6 +212,20 @@ export function nextDay(training, program, day = dayKey()) {
   return program.days[(i + 1) % program.days.length].id;
 }
 
+/**
+ * A session once it's finished: rows you never ticked are dropped (filled-in ones count as done, unless
+ * `tickedOnly`: the app is the one finishing it), and the exercises left with nothing go too.
+ */
+export function closed(session, { tickedOnly = false } = {}) {
+  const exercises = session.exercises
+    .map((e) => ({
+      ...e,
+      sets: e.sets.filter((x) => x.done !== false || (!tickedOnly && x.reps > 0 && x.kg != null)).map((x) => (x.done === false ? { ...x, done: true } : x)),
+    }))
+    .filter((e) => e.sets.length);
+  return { ...session, exercises, finished: true, finishedAt: session.finishedAt || endOf(session) };
+}
+
 /** Did a session change its workout's exercises (added, removed, swapped or reordered)? */
 export function sessionDiffers(program, session) {
   const d = program?.days?.find((x) => x.id === session.day && session.program === program.id);
@@ -354,13 +369,21 @@ export function weekVolume(training, day = dayKey()) {
   return { sets, sessions, from };
 }
 
+/** What a session moved: kg × reps of its hard sets. Holds have seconds, not reps. */
+export const sessionKg = perObject((session) => {
+  let kg = 0;
+  for (const ex of session.exercises) {
+    if (EXERCISES[ex.name]?.secs) continue;
+    for (const set of ex.sets) if (isWork(set)) kg += (set.kg || 0) * (set.reps || 0);
+  }
+  return kg;
+});
+
 /** Totals for a session: hard sets, volume (kg × reps), new records and minutes it took. */
 export function sessionSummary(training, day) {
   const s = training.sessions[day];
-  let volume = 0;
-  for (const ex of s.exercises) for (const set of workSets(ex)) volume += (set.kg || 0) * set.reps;
   const minutes = s.startedAt && s.finishedAt ? Math.max(1, Math.round((s.finishedAt - s.startedAt) / 60000)) : null;
-  return { sets: countSets(s), volume: Math.round(volume), prs: prsOn(training, day), name: sessionName(s), minutes };
+  return { sets: countSets(s), volume: Math.round(sessionKg(s)), prs: prsOn(training, day), name: sessionName(s), minutes };
 }
 
 /** Exercises with a new record on a day (compared with every day before it). */

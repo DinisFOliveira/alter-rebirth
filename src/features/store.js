@@ -8,7 +8,8 @@ import { withFinished, withToggled, without } from './habitTimers';
 import { withTickTimes } from './tickTimes';
 import { DEFAULT_PLAN, EMPTY_BODY, cycleFor, isCustomPlan, shortDate } from './plan';
 import { forgetCopies, keepCopy, loadSaved, readUnread, save } from './saved';
-import { EMPTY_TRAINING, activeProgram, endOf, exerciseInfo, fromLibrary, makeSession, newExercise } from './training';
+import { withCheered } from './strength';
+import { EMPTY_TRAINING, activeProgram, closed, exerciseInfo, fromLibrary, makeSession, newExercise } from './training';
 import { EXERCISES } from './exercises';
 import { shiftTime } from './clock';
 import { SLEEP_GOAL_MIN, sleepMinutes } from './sleep';
@@ -1252,26 +1253,18 @@ export function StoreProvider({ children }) {
     setExerciseNote(day, exIndex, note) {
       updateExercise(day, exIndex, (e) => ({ ...e, note: note || undefined }));
     },
-    /**
-     * Finishing a workout ticks "Gym" on its day, even past midnight. Rows you never ticked are dropped (filled-in
-     * ones count as done, unless the app is the one finishing it: `tickedOnly`), and the exercises left with nothing go too.
-     */
-    finishWorkout(day, { tickedOnly = false } = {}) {
+    /** Finishing a workout ticks "Gym" on its day, even past midnight. `tickedOnly`: see closed() in training.js. */
+    finishWorkout(day, options) {
       update((s) => {
         const w = s.training.sessions[day];
         if (!w) return {};
-        const exercises = w.exercises
-          .map((e) => ({
-            ...e,
-            sets: e.sets
-              .filter((x) => x.done !== false || (!tickedOnly && x.reps > 0 && x.kg != null))
-              .map((x) => (x.done === false ? { ...x, done: true } : x)),
-          }))
-          .filter((e) => e.sets.length);
-        const finished = { ...w, exercises, finished: true, finishedAt: w.finishedAt || endOf(w) };
-        const training = { ...s.training, sessions: { ...s.training.sessions, [day]: finished } };
+        const training = { ...s.training, sessions: { ...s.training.sessions, [day]: closed(w, options) } };
         return { training, completions: tickNamed(s, PLAN_HABITS.gym, day) };
       });
+    },
+    /** Milestones that had their party (see strength.js): each one only gets one, ever. */
+    cheerLifts(milestones) {
+      update((s) => ({ training: { ...s.training, cheered: withCheered(s.training.cheered, milestones) } }));
     },
     reopenWorkout(day) {
       updateSession(day, (w) => ({ ...w, finished: false }));

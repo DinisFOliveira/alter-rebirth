@@ -1,0 +1,228 @@
+import React, { useState } from 'react';
+import { Pressable, StyleSheet, Text, View } from 'react-native';
+import Svg, { Defs, Ellipse, LinearGradient, Path, Stop } from 'react-native-svg';
+import { Ionicons } from '@expo/vector-icons';
+import { BODY_H, BODY_PATH, BODY_PLATES, BODY_W, EYES, JOINT_PATH, muscleAt } from './bodyMap';
+import { Card, ProgressBar } from './components';
+import { MUSCLES } from './exercises';
+import { dayName } from './moneyUi';
+import { shortDate } from './plan';
+import { daysFor, lastTrained, muscleLoad } from './strength';
+import { accentStyles, colors, MIN_TAP, numBold } from './theme';
+
+const EMPTY = '#2C2C42';
+
+/** A colour part of the way (0 to 1) to another. */
+const mix = (a, b, t) =>
+  `#${[1, 3, 5]
+    .map((i) =>
+      Math.round(parseInt(a.slice(i, i + 2), 16) * (1 - t) + parseInt(b.slice(i, i + 2), 16) * t)
+        .toString(16)
+        .padStart(2, '0')
+    )
+    .join('')}`;
+
+/** Too much is warm, also at the levels whose own colour is orange or gold. */
+const warm = () => (colors.accentText === colors.fire || colors.accentText === colors.gold ? colors.danger : colors.fire);
+const colorOf = (state) => (state === 'over' ? warm() : state === 'enough' ? colors.accentText : state === 'some' ? mix(colors.accent, colors.accentText, 0.3) : EMPTY);
+
+/** One side of the body. A plate fills from the bottom up; full it shines, and too much turns it warm. */
+function Side({ side, loads, picked, onPick, tag }) {
+  const [size, setSize] = useState(null); // only to know where a tap is
+  const plates = BODY_PLATES[side].map((p, i) => ({ ...p, id: `${tag}${side}${i}`, load: loads[p.muscle] || { state: 'none', part: 0 } }));
+  const tap = (e) => {
+    // The phone gives locationX; the browser's click only has offsetX.
+    const x = e.nativeEvent.locationX ?? e.nativeEvent.offsetX;
+    const y = e.nativeEvent.locationY ?? e.nativeEvent.offsetY;
+    if (size) onPick(muscleAt(side, (x / size.width) * BODY_W, (y / size.height) * BODY_H));
+  };
+  return (
+    <Pressable onPress={onPick ? tap : undefined} disabled={!onPick} onLayout={(e) => setSize(e.nativeEvent.layout)} style={styles.side}>
+      <Svg width="100%" height="100%" viewBox={`0 0 ${BODY_W} ${BODY_H}`} pointerEvents="none">
+        <Defs>
+          {plates.map(({ id, top, bottom, load }) => {
+            if (load.state === 'none') return null;
+            const color = colorOf(load.state);
+            const box = { id, gradientUnits: 'userSpaceOnUse', x1: 0, x2: 0, y1: top, y2: bottom };
+            // Never so little that it looks empty.
+            const level = 1 - Math.max(0.12, load.part);
+            return load.state === 'some' ? (
+              <LinearGradient key={id} {...box}>
+                <Stop offset={level} stopColor={mix(EMPTY, color, 0.3)} />
+                <Stop offset={level} stopColor={color} />
+              </LinearGradient>
+            ) : (
+              <LinearGradient key={id} {...box}>
+                <Stop offset={0} stopColor={mix(color, '#FFFFFF', 0.35)} />
+                <Stop offset={0.8} stopColor={color} />
+              </LinearGradient>
+            );
+          })}
+        </Defs>
+        <Path d={BODY_PATH} fill="#3A3A56" stroke="#3A3A56" strokeWidth={2.5} />
+        <Path d={BODY_PATH} fill="#1B1B29" />
+        <Path d={JOINT_PATH[side]} fill="#232335" />
+        {plates.map(({ id, d, muscle, load }) => (
+          <Path
+            key={id}
+            d={d}
+            fill={load.state === 'none' ? EMPTY : `url(#${id})`}
+            opacity={picked && picked !== muscle ? 0.35 : 1}
+            stroke={picked === muscle ? colors.text : 'none'}
+            strokeWidth={1.6}
+          />
+        ))}
+        {side === 'front' ? EYES.map(([x, y]) => <Ellipse key={x} cx={x} cy={y} rx={3.4} ry={2.5} fill="#FFFFFF" />) : null}
+      </Svg>
+    </Pressable>
+  );
+}
+
+/** The body from the front and the back. `loads`: { muscle: { state, part } } (see muscleLoad). `onPick(muscle or null)` is told what you tap. */
+export function BodyMap({ loads, picked = null, onPick, tag, width }) {
+  return (
+    <View style={[styles.bodies, width && { width }]}>
+      <Side side="front" loads={loads} picked={picked} onPick={onPick} tag={tag} />
+      <Side side="back" loads={loads} picked={picked} onPick={onPick} tag={tag} />
+    </View>
+  );
+}
+
+const KEYS = Object.keys(MUSCLES);
+const LEGEND = [
+  ['some', 'On the way'],
+  ['enough', 'Enough'],
+  ['over', 'Too much'],
+];
+const setsText = (n) => `${n} ${n === 1 ? 'set' : 'sets'}`;
+
+/** Train › Workout: this week's hard sets on a body. `week` comes from weekVolume, `next` is the program day that comes next. */
+export default function MuscleMap({ training, week, today, next }) {
+  const [picked, setPicked] = useState(null);
+  const [list, setList] = useState(false);
+  const loads = Object.fromEntries(KEYS.map((m) => [m, muscleLoad(m, week.sets[m])]));
+  const enough = KEYS.filter((m) => loads[m].part >= 1).length;
+  const last = lastTrained(training, today);
+  const none = KEYS.filter((m) => !week.sets[m]);
+
+  return (
+    <Card>
+      <View style={styles.rowBetween}>
+        <Text style={styles.title}>Muscles this week</Text>
+        <Text style={styles.count} accessibilityLabel={`${enough} of ${KEYS.length} muscles have enough sets`}>
+          {enough}
+          <Text style={styles.of}>/{KEYS.length}</Text>
+        </Text>
+      </View>
+      <View
+        accessible
+        accessibilityRole="image"
+        accessibilityLabel={`Sets this week. ${KEYS.map((m) => `${MUSCLES[m].label} ${week.sets[m]} of ${MUSCLES[m].target}`).join(', ')}`}
+        style={styles.map}
+      >
+        <BodyMap loads={loads} picked={picked} onPick={(m) => setPicked(m === picked ? null : m)} tag="week" />
+      </View>
+      <View style={styles.panel}>
+        {picked ? (
+          <Picked muscle={picked} sets={week.sets[picked]} load={loads[picked]} last={last[picked]} days={daysFor(training, picked)} next={next} today={today} />
+        ) : (
+          <>
+            <View style={styles.legend}>
+              {LEGEND.map(([state, label]) => (
+                <View key={state} style={styles.legendItem}>
+                  <View style={[styles.dot, { backgroundColor: colorOf(state) }]} />
+                  <Text style={styles.muted}>{label}</Text>
+                </View>
+              ))}
+            </View>
+            <Text style={[styles.muted, styles.center]} numberOfLines={2}>
+              {none.length === KEYS.length
+                ? `A new week since Monday ${shortDate(week.from)}. Tap a muscle to see when you last trained it.`
+                : none.length
+                  ? `Nothing yet for ${none.map((m) => MUSCLES[m].label.toLowerCase()).join(', ')}.`
+                  : 'Every muscle got something this week.'}
+            </Text>
+          </>
+        )}
+      </View>
+      <Pressable onPress={() => setList(!list)} accessibilityRole="button" aria-expanded={list} style={({ pressed }) => [styles.more, pressed && { opacity: 0.6 }]}>
+        <Text style={styles.moreText}>All the numbers</Text>
+        <Ionicons name={list ? 'chevron-up' : 'chevron-down'} size={16} color={colors.accentText} />
+      </Pressable>
+      {list ? (
+        <View style={styles.list}>
+          <Text style={styles.muted}>Since Monday {shortDate(week.from)} · aim 10–20 hard sets per muscle</Text>
+          {KEYS.map((key) => {
+            const { label, target } = MUSCLES[key];
+            const n = week.sets[key];
+            const { state } = loads[key];
+            return (
+              <View key={key} accessible accessibilityLabel={`${label}: ${n} of ${target} sets${last[key] ? `, last trained ${dayName(last[key], today)}` : ''}`}>
+                <View style={styles.rowBetween}>
+                  <Text style={styles.muscle}>{label}</Text>
+                  <Text style={[styles.muscleCount, loads[key].part >= 1 && { color: colorOf(state) }]}>
+                    {n} / {target}
+                    {state === 'over' ? ' · too many' : ''}
+                  </Text>
+                </View>
+                <ProgressBar value={n / target} color={colorOf(state)} height={6} />
+              </View>
+            );
+          })}
+        </View>
+      ) : null}
+    </Card>
+  );
+}
+
+const HINT = { none: 'Nothing yet this week', enough: 'Enough for this week', over: 'More than enough: let it rest' };
+
+/** The muscle you tapped: its sets, when it last worked, and the workouts that train it (★ is next). */
+function Picked({ muscle, sets, load, last, days, next, today }) {
+  const { label, target } = MUSCLES[muscle];
+  const when = last ? dayName(last, today) : null;
+  return (
+    <View accessible accessibilityLiveRegion="polite">
+      <View style={styles.rowBetween}>
+        <Text style={styles.pickedName} numberOfLines={1}>
+          {label}
+        </Text>
+        <Text style={styles.pickedSets}>
+          {sets}
+          <Text style={styles.of}> of {setsText(target)}</Text>
+        </Text>
+      </View>
+      <Text style={styles.muted} numberOfLines={1}>
+        {load.state === 'some' ? `${target - sets} more for enough` : HINT[load.state]}
+        {when ? ` · last trained ${when === shortDate(last) ? when : when.toLowerCase()}` : ' · never trained yet'}
+      </Text>
+      <Text style={styles.muted} numberOfLines={1}>
+        {days.length ? days.map((d) => `${d.name}${d.id === next ? ' ★' : ''} ${setsText(d.sets)}`).join(' · ') : 'Not in your program'}
+      </Text>
+    </View>
+  );
+}
+
+const styles = accentStyles(() => ({
+  rowBetween: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', gap: 10 },
+  title: { color: colors.text, fontSize: 17, fontWeight: '700' },
+  count: { color: colors.text, fontSize: 22, ...numBold },
+  of: { color: colors.muted, fontSize: 14, ...numBold },
+  muted: { color: colors.muted, fontSize: 13, lineHeight: 19 },
+  center: { textAlign: 'center' },
+  map: { marginTop: 8 },
+  bodies: { flexDirection: 'row', justifyContent: 'center' },
+  side: { flex: 1, maxWidth: 190, aspectRatio: BODY_W / BODY_H },
+  // It keeps its height, so nothing moves under your thumb as you tap from muscle to muscle.
+  panel: { minHeight: 66, justifyContent: 'center', marginTop: 10 },
+  legend: { flexDirection: 'row', justifyContent: 'center', gap: 16, marginBottom: 4 },
+  legendItem: { flexDirection: 'row', alignItems: 'center', gap: 6 },
+  dot: { width: 10, height: 10, borderRadius: 3 },
+  pickedName: { color: colors.text, fontSize: 17, fontWeight: '700', flexShrink: 1 },
+  pickedSets: { color: colors.text, fontSize: 20, ...numBold },
+  more: { flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 4, minHeight: MIN_TAP, marginBottom: -10, borderTopWidth: StyleSheet.hairlineWidth, borderTopColor: colors.border, marginTop: 8 },
+  moreText: { color: colors.accentText, fontSize: 15, fontWeight: '600' },
+  list: { gap: 10, marginTop: 10, paddingBottom: 6 },
+  muscle: { color: colors.text, fontSize: 14, fontWeight: '600', marginBottom: 4 },
+  muscleCount: { color: colors.muted, fontSize: 13, fontWeight: '700' },
+}));
