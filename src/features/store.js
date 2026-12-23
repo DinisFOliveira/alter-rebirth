@@ -2,7 +2,7 @@ import React, { createContext, useContext, useEffect, useState } from 'react';
 import { Alert } from 'react-native';
 import { shareText } from './backup';
 import { addDays, dayKey, parseDay } from './dates';
-import { levelInfo, progression } from './progression';
+import { NEW_RULES, levelInfo, progression } from './progression';
 import { DEFAULT_CORE, HABIT_PARTS, PLAN_HABITS, PRESETS_VERSION, SKINCARE, SLEEP_HABIT, nameKey, withShortNames } from './habitPresets';
 import { withFinished, withToggled, without } from './habitTimers';
 import { DEFAULT_PLAN, EMPTY_BODY, cycleFor, isCustomPlan, shortDate } from './plan';
@@ -64,6 +64,7 @@ const makeProgram = (startDay, coreIds) => ({
   planCore: true,
   coreIds,
   coreHistory: [{ from: startDay, ids: coreIds }],
+  xpRules: [{ from: startDay, key: NEW_RULES }],
 });
 
 /** New core habits from today on; today's earlier change (if any) is replaced. */
@@ -160,11 +161,13 @@ function migrate(saved) {
 
   // There is no onboarding any more: a state saved before finishing it gets a run straight away.
   let program = saved.program
-    ? over({ ...makeProgram(saved.program.startDay || dayKey(), saved.program.coreIds || []), planCore: false, judgeFrom: null }, saved.program)
+    ? over({ ...makeProgram(saved.program.startDay || dayKey(), saved.program.coreIds || []), planCore: false, judgeFrom: null, xpRules: null }, saved.program)
     : makeProgram(dayKey(), defaultCoreIds(habits));
   // The hard level rules (penalties, strikes) only judge days from when they arrived.
   if (!program.judgeFrom) program = { ...program, judgeFrom: dayKey() };
   delete program.hardMode;
+  // New XP rules count from the day they arrive: the past keeps what it earned and lost.
+  if (!program.xpRules) program = { ...program, xpRules: [{ from: dayKey(), key: NEW_RULES }] };
   // One time: the year plan's habits become the core habits (from today; past days keep their old core).
   if (!program.planCore) {
     const planCore = defaultCoreIds(habits);
@@ -609,6 +612,13 @@ export function StoreProvider({ children }) {
         vacations: (s.vacations || [])
           .filter((v) => v.to || v.from < day)
           .map((v) => (v.to ? v : { ...v, to: dayKey(addDays(parseDay(day), -1)) })),
+      }));
+    },
+    /** A break you tell about afterwards (see awayGap): those days weren't misses. `yes` false leaves them as they were. */
+    answerAway({ from, to }, yes) {
+      update((s) => ({
+        prefs: { ...s.prefs, awayAnswered: to },
+        ...(yes ? { vacations: [...(s.vacations || []).filter((v) => v.to), { from, to }, ...(s.vacations || []).filter((v) => !v.to)] } : {}),
       }));
     },
     // ----- Year plan logs -----

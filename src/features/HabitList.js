@@ -266,7 +266,7 @@ function RowMain({ row, core, focus, showPart, streak, timerText, counting, item
     core ? 'core habit' : null,
     focus ? "today's focus" : null,
     streak > 1 ? `${streak} ${unit} streak` : null,
-    `plus ${h.xp} XP, ${stat.label}`,
+    stat.label,
   ];
   return (
     <Pressable

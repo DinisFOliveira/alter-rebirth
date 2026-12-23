@@ -13,7 +13,7 @@ import { addDays, dayKey, isWeekly, useStore, weeklyDoneDay } from '../store';
 import { MAX_MINUTES, minutesOf, timerOf } from '../habitTimers';
 import { ensurePermission } from '../reminders';
 import FocusSheet from '../FocusSheet';
-import { AlterNote, DayLinks, HaircutNote, NeverMissTwice, SocialCard, VacationBanner, WeekSummaryCard } from '../TodayExtras';
+import { AlterNote, AwayCard, DayLinks, HaircutNote, NeverMissTwice, SocialCard, VacationBanner, WeekSummaryCard } from '../TodayExtras';
 import AlterAvatar from '../AlterAvatar';
 import { STAGES, STATS, STAT_KEYS, stageIndexFor } from '../alter';
 import { TabContext, useBarScroll } from '../nav';
@@ -27,7 +27,7 @@ import StartCard from '../StartCard';
 import BedtimeCard, { asksBedtime } from '../BedtimeCard';
 import SupportSheet from '../SupportSheet';
 import { showToast } from '../toast';
-import { BAD_DAY_EVERY, LOW_MOOD_DAYS, badDayAvailable, isVacation, lowMoodDays, minimumIds, minimumNames } from '../wellbeing';
+import { BAD_DAY_EVERY, LOW_MOOD_DAYS, awayGap, badDayAvailable, isVacation, lowMoodDays, minimumIds, minimumNames } from '../wellbeing';
 
 const HABIT_EMOJIS = [
   '💪', '🏋️', '🏃', '🤸', '💧', '🥗', '💊', '😴', '📚', '🗣️', '🧘', '☀️',
@@ -88,6 +88,7 @@ export default function TodayScreen() {
   const stageIndex = stageIndexFor(lv.level);
   const stage = STAGES[stageIndex];
   const run = programStatus(state, today);
+  const away = awayGap(state, today);
   const coreSet = new Set(run.coreIds);
   // The habit picked in last night's Review as today's focus.
   const focusId = state.journal[dayKey(addDays(now, -1))]?.focusHabit;
@@ -97,17 +98,17 @@ export default function TodayScreen() {
     prepareSound(sound);
   }, [sound]);
 
-  /** What ticking a habit earns, shown for a moment: "+10 XP", or with the perfect-day multiplier. */
+  /** What ticking a habit earns, shown for a moment: "+10 XP". */
   const xpToast = (habit) => {
     const after = [...doneToday, habit.id];
+    const gain = (progression({ ...state, completions: { ...state.completions, [today]: after } }, today).earned[today] ?? 0) - (prog.earned[today] ?? 0);
     const perfectAfter = !prog.todayVacation && run.coreIds.length > 0 && run.coreIds.every((id) => after.includes(id));
     const mult = prog.multiplier;
     if (perfectAfter && !prog.todayPerfect) {
       celebrate({ key: `perfect-${today}`, emoji: '🔥', title: 'Perfect day', sub: `All of today's XP ×${mult.toFixed(2)}` });
-    } else if (perfectAfter) {
-      showToast(`+${habit.xp} × ${mult.toFixed(2)} = +${Math.round(habit.xp * mult)} XP`);
     } else {
-      showToast(`+${habit.xp} XP`);
+      // The extras' XP for the day can be full already.
+      showToast(gain > 0 ? `+${gain} XP` : `✓ ${habit.name}`);
     }
   };
 
@@ -204,6 +205,8 @@ export default function TodayScreen() {
   // No core habits yet: pick them here (the card stays until you tap Done).
   const showCorePicker = state.habits.length > 0 && (run.coreCount === 0 || pickingCore);
   const coreChoices = state.habits.filter((h) => !isWeekly(h));
+  // With these rules today can't hurt any more: what's missing only makes it perfect.
+  const safe = !prog.missCost || prog.todayNear;
   const missingCore = state.habits.filter((h) => dayIds.has(h.id) && !doneToday.includes(h.id));
   const lowMood = lowMoodDays(state, today);
 
@@ -244,19 +247,21 @@ export default function TodayScreen() {
       <AlterNote now={now} />
 
       <VacationBanner prog={prog} />
-      <NeverMissTwice prog={prog} />
+      {away ? <AwayCard gap={away} today={today} /> : <NeverMissTwice prog={prog} />}
       <WeekSummaryCard today={today} now={now} />
 
       {hour >= 17 && missingCore.length && !prog.todayVacation && !prog.todayPerfect && !prog.firstDay ? (
-        <View style={[styles.warning, hoursLeft <= 3 && styles.warningHot]} accessibilityRole="alert">
+        <View style={[styles.warning, safe ? styles.warningCalm : hoursLeft <= 3 && styles.warningHot]} accessibilityRole="alert">
           <Text style={styles.warningTitle}>
-            ⏳ {hoursLeft <= 1 ? 'Less than an hour' : `${hoursLeft} hours`} left to save today
+            ⏳ {hoursLeft <= 1 ? 'Less than an hour' : `${hoursLeft} hours`} left {safe ? 'for a perfect day' : 'to save today'}
           </Text>
           <Text style={styles.warningText}>
-            Still to do: {missingCore.map((h) => h.name).join(', ')}.{badToday ? ' That is all today asks.' : ''} Miss it and you lose {prog.missCost} XP
-            {prog.missRelapses
-              ? ` and take strike ${RULES.strikesToRelapse}/${RULES.strikesToRelapse}: ${state.alterName} drops a level.`
-              : ` and take strike ${prog.strikes + 1}/${RULES.strikesToRelapse}.`}
+            Still to do: {missingCore.map((h) => h.name).join(', ')}.{badToday ? ' That is all today asks.' : ''}{' '}
+            {safe
+              ? `${prog.todayNear ? 'Today is safe already. ' : ''}Finish for ×${prog.multiplier.toFixed(2)} XP.`
+              : prog.rules.shared && run.coreCount > 2
+                ? `Leave one out and it's still no strike. Miss more and you lose ${prog.missCost} XP and take strike ${prog.strikes + 1}/${RULES.strikesToRelapse}.`
+                : `Miss it and you lose ${prog.missCost} XP and take strike ${prog.strikes + 1}/${RULES.strikesToRelapse}${prog.missRelapses ? `: a relapse` : ''}.`}
           </Text>
         </View>
       ) : null}
@@ -454,6 +459,7 @@ export default function TodayScreen() {
 
 const styles = StyleSheet.create({
   warning: { backgroundColor: '#2A2010', borderRadius: 14, padding: 14, marginBottom: 14, borderWidth: 1, borderColor: colors.fire },
+  warningCalm: { backgroundColor: colors.card, borderColor: colors.accentText },
   warningHot: { backgroundColor: '#2A1218', borderColor: colors.danger },
   warningTitle: { color: colors.text, fontSize: 15, fontWeight: '800' },
   warningText: { color: colors.text, fontSize: 13, lineHeight: 19, marginTop: 4 },

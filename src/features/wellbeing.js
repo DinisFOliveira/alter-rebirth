@@ -51,6 +51,32 @@ export const isVacation = (state, day) => (state.vacations || []).some((v) => da
 /** The vacation going on now, if any. */
 export const currentVacation = (state) => (state.vacations || []).find((v) => !v.to) || null;
 
+/** This many days in a row with nothing in them look like a break (ill, away), not like days that went badly. */
+export const AWAY_DAYS = 3;
+
+/**
+ * The days you were away, just before you came back: { from, to, days }, or null when there's nothing to ask.
+ * It is asked for up to 3 days, until prefs.awayAnswered says how that break counted.
+ */
+export function awayGap(state, today = dayKey()) {
+  const back = (n) => dayKey(addDays(parseDay(today), -n));
+  const start = state.program?.judgeFrom || today;
+  const empty = (d) =>
+    d > start &&
+    !isVacation(state, d) &&
+    !state.completions[d]?.length &&
+    !state.journal[d] &&
+    !state.training?.sessions?.[d] &&
+    !state.nutrition?.diary?.[d]?.length;
+  let end = 1;
+  while (end <= 3 && !empty(back(end))) end += 1;
+  if (end > 3) return null;
+  let days = 0;
+  while (empty(back(end + days))) days += 1;
+  const to = back(end);
+  return days >= AWAY_DAYS && state.prefs?.awayAnswered !== to ? { from: back(end + days - 1), to, days } : null;
+}
+
 /** Whether a minimum day can be used on `day`, and if not, in how many days. */
 export function badDayAvailable(state, day = dayKey()) {
   for (let i = 1; i < BAD_DAY_EVERY; i += 1) {

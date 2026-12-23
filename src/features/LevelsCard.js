@@ -2,10 +2,32 @@ import React, { useState } from 'react';
 import { Pressable, StyleSheet, Text, View } from 'react-native';
 import { Card } from './components';
 import { STREAK_BLOCK, STREAK_XP, programStatus } from './program';
-import { RULES, progression } from './progression';
+import { CORE_XP, EXTRA_MAX, FULL_WORKOUT, RULES, progression } from './progression';
 import { useNow } from './now';
 import { dayKey, useStore } from './store';
 import { colors, MIN_TAP, numBold, pixel } from './theme';
+
+/** What the rules in use say about XP and missed days. */
+function rulesText(rules, name) {
+  const { missPenalty: cost } = RULES;
+  return [
+    ...(rules.shared
+      ? [
+          `Your core habits share ${CORE_XP} XP a day, however many they are. The others give up to ${EXTRA_MAX} XP a day, and a workout counts in full from ${FULL_WORKOUT} sets.`,
+          `With 3 core habits or more, one left out is no strike: the multiplier only slips a little.`,
+        ]
+      : []),
+    ...(rules.gentle
+      ? ['A missed day only cuts your multiplier in half. XP and levels are never lost.']
+      : [
+          `A missed day costs ${cost} XP, ${cost * 2} for the second in a row${rules.missCap <= 3 ? ` and ${cost * 3} from the third on` : `, ${cost * 3} for the third…`}. It also ${rules.keepHalf ? 'cuts your multiplier in half' : 'resets your streak'} and gives you a strike.`,
+          rules.relapseMax < Infinity
+            ? `${RULES.strikesToRelapse} strikes = relapse: ${name} loses up to ${rules.relapseMax} XP, and can drop a level.`
+            : `${RULES.strikesToRelapse} strikes = relapse: ${name} falls back to the start of the previous level, and can lose its evolution.`,
+          `${RULES.healAfter} perfect days in a row heal one strike.`,
+        ]),
+  ];
+}
 
 /** The streak bonus and how levels work, in Settings. */
 export default function LevelsCard() {
@@ -71,9 +93,7 @@ export default function LevelsCard() {
             `A perfect day means every core habit is done (${run.coreCount} right now). Pick core habits from a habit's ⋯ menu.`,
             `Perfect days in a row multiply that day's XP: +${Math.round(RULES.streakBonus * 100)}% per day, up to ×${RULES.maxMultiplier}.`,
             `Every ${STREAK_BLOCK} perfect days in a row give +${STREAK_XP} XP. A missed day starts the count again; a minimum day or a vacation pauses it.`,
-            `A missed day costs ${RULES.missPenalty} XP, ${RULES.missPenalty * 2} for the second in a row, ${RULES.missPenalty * 3} for the third… It also resets your streak and gives you a strike.`,
-            `${RULES.strikesToRelapse} strikes = relapse: ${state.alterName} falls back to the start of the previous level, and can lose its evolution.`,
-            `${RULES.healAfter} perfect days in a row heal one strike.`,
+            ...rulesText(prog.rules, state.alterName),
             'Each level up is a new alter, up to level 10. Each level needs more XP than the last. Today is only judged once it ends.',
           ].map((t) => (
             <Text key={t} style={styles.rule}>
