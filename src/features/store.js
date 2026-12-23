@@ -10,7 +10,8 @@ import { EXERCISES } from './exercises';
 import { shiftTime } from './clock';
 import { followNights, SLEEP_GOAL_MIN, sleepMinutes } from './sleep';
 import { EMPTY_MONEY, subCharges } from './money';
-import { withWorth } from './wallet';
+import { moneySaved } from './life';
+import { walletTotal, withWorth } from './wallet';
 import { EMPTY_NUTRITION, QUICK_ADD, entryTime, entryTotals, foodTargets, mealForTime } from './nutrition';
 
 export { addDays, dayKey };
@@ -87,7 +88,7 @@ function makeDefaultState() {
     habits,
     archivedHabits: [], // deleted habits, kept so their past XP, stats and history stay right
     completions: {}, // { 'YYYY-MM-DD': [habitId, ...] }
-    quits: [], // [{ id, name, startedAt, bestMs, resets, cheered }]
+    quits: [], // [{ id, name, startedAt, bestMs, resets, cheered, perDay, kept }]
     journal: {}, // daily reviews: { 'YYYY-MM-DD': entry } (see review.js)
     alterName: 'Your Alter',
     seenStage: 0, // highest evolution stage the user has already been shown
@@ -356,6 +357,9 @@ const dropDay = (days, day) => {
   delete next[day];
   return next;
 };
+/** When something that kept you money is deleted, what it kept no longer counts as moved to a goal either. */
+const unmoved = (money, kept) => (kept > 0 && money.movedKept ? { ...money, movedKept: Math.max(0, cents(money.movedKept - kept)) } : money);
+
 /** Has this subscription charged anything up to today? */
 const hasCharged = (sub, today) => subCharges({ money: { subs: [sub] } }, sub.since || '2020-01-01', today).length > 0;
 /** The subscription ends tonight: today's charge, if any, already happened. */
@@ -482,12 +486,16 @@ export function StoreProvider({ children }) {
         quits: s.quits.map((q) => {
           if (q.id !== quitId) return q;
           const run = Date.now() - q.startedAt;
-          return { ...q, startedAt: Date.now(), bestMs: Math.max(q.bestMs, run), resets: q.resets + 1 };
+          const kept = cents(moneySaved(q, Date.now()) ?? q.kept ?? 0);
+          return { ...q, startedAt: Date.now(), bestMs: Math.max(q.bestMs, run), resets: q.resets + 1, ...(kept ? { kept } : {}) };
         }),
       }));
     },
     deleteQuit(quitId) {
-      update((s) => ({ quits: s.quits.filter((q) => q.id !== quitId) }));
+      update((s) => {
+        const quit = s.quits.find((q) => q.id === quitId);
+        return { quits: s.quits.filter((q) => q.id !== quitId), money: unmoved(s.money, quit && moneySaved(quit, Date.now())) };
+      });
     },
     /** Saving a review that says you slept 7 h or more ticks "Sleep 7+ h" (today only). */
     saveJournal(day, entry) {
@@ -904,13 +912,16 @@ export function StoreProvider({ children }) {
       });
     },
     deleteWish(id) {
-      update((s) => ({ money: { ...s.money, wishes: s.money.wishes.filter((w) => w.id !== id) } }));
+      update((s) => {
+        const wish = s.money.wishes.find((w) => w.id === id);
+        return { money: { ...unmoved(s.money, wish?.done === 'skipped' && wish.price), wishes: s.money.wishes.filter((w) => w.id !== id) } };
+      });
     },
 
     // --- The wallet (see wallet.js). Every change keeps today's total for the chart.
     addAccount({ name, kind, value }, today = dayKey()) {
       const account = { id: uid(), name, kind, value: cents(value), at: Date.now() };
-      update((s) => ({ money: withWorth({ ...s.money, accounts: [...s.money.accounts, account] }, today, { quiet: true }) }));
+      update((s) => ({ money: withWorth({ ...s.money, accounts: [...s.money.accounts, account] }, today, { quiet: true, before: walletTotal(s.money) }) }));
     },
     /** A new value (or name) for an account you keep by hand. */
     updateAccount(id, { name, value }, today = dayKey()) {
@@ -927,7 +938,7 @@ export function StoreProvider({ children }) {
       }));
     },
     deleteAccount(id, today = dayKey()) {
-      update((s) => ({ money: withWorth({ ...s.money, accounts: s.money.accounts.filter((a) => a.id !== id) }, today, { quiet: true }) }));
+      update((s) => ({ money: withWorth({ ...s.money, accounts: s.money.accounts.filter((a) => a.id !== id) }, today, { quiet: true, before: walletTotal(s.money) }) }));
     },
     /** What Trading 212 says now (see t212.js); the first time, the account is added. */
     syncT212(data, today = dayKey()) {
@@ -937,7 +948,7 @@ export function StoreProvider({ children }) {
         const accounts = had
           ? s.money.accounts.map((a) => (a.kind === 't212' ? { ...a, ...data, at } : a))
           : [{ id: uid(), name: 'Trading 212', kind: 't212', ...data, at }, ...s.money.accounts];
-        return { money: withWorth({ ...s.money, accounts }, today, { quiet: !had }) };
+        return { money: withWorth({ ...s.money, accounts }, today, { quiet: !had, before: walletTotal(s.money) }) };
       });
     },
     markStep(step) {
