@@ -65,9 +65,10 @@ export function WeekSummaryCard({ today, now }) {
   const rows = [
     ['flame', 'Perfect days', `${w.perfect}/${w.days}`, up.perfect],
     ['barbell', 'Workouts', `${w.workouts}/${sessionsPerWeek(state.training)}`, up.workouts],
-    ['nutrition', 'Protein hit', `${w.protein}/${w.days} days`, up.protein],
-    ['restaurant', 'Calories', w.avgKcal ? `${fmt(w.avgKcal)} avg · target ${fmt(w.avgTarget)}` : 'not logged'],
-    ['scale', 'Weight', w.weightChange != null ? `${w.weightChange > 0 ? '+' : ''}${w.weightChange.toFixed(2)} kg vs last week` : 'need weigh-ins'],
+    // What you didn't log this week isn't news.
+    w.avgKcal ? ['nutrition', 'Protein hit', `${w.protein}/${w.days} days`, up.protein] : null,
+    w.avgKcal ? ['restaurant', 'Calories', `${fmt(w.avgKcal)} avg · target ${fmt(w.avgTarget)}`] : null,
+    w.weightChange != null ? ['scale', 'Weight', `${w.weightChange > 0 ? '+' : ''}${w.weightChange.toFixed(2)} kg vs last week`] : null,
     ['moon', 'Reviews', `${w.reviews}/${w.days}`, up.reviews],
     w.spent ? ['wallet', 'Money', `${eur(w.spent)}${w.control != null ? ` · ${w.control}/${w.days} days in control` : ' spent'}`] : null,
   ].filter(Boolean);

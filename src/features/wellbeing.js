@@ -24,6 +24,15 @@ export function minimumIds(state) {
   return ids.length ? ids : (state.program?.coreIds || []).slice(0, 1);
 }
 
+/** Their names, for a sentence: "Weigh in and Log food". */
+export function minimumNames(state) {
+  const ids = minimumIds(state);
+  return state.habits
+    .filter((h) => ids.includes(h.id))
+    .map((h) => h.name)
+    .join(' and ');
+}
+
 export function minimumDone(state, day) {
   const done = state.completions[day] || [];
   const ids = minimumIds(state);
