@@ -696,7 +696,7 @@ export function CaloriesMini() {
         </Text>
         {goal ? (
           <Text style={styles.miniSub}>
-            {`${fmt(r.food.kcal)} eaten · protein ${Math.round(r.food.protein)}/${t.protein} g · ${t.label}`}
+            {`${fmt(r.food.kcal)} eaten · protein ${Math.round(r.food.protein)}/${t.protein} g`}
           </Text>
         ) : null}
       </View>

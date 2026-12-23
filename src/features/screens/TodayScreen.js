@@ -21,9 +21,11 @@ import { TabContext, useBarScroll } from '../nav';
 import { CaloriesMini } from '../CaloriesView';
 import { isPerfectDay, programStatus } from '../program';
 import { useNow } from '../now';
+import { isCustomPlan } from '../plan';
 import { celebrate } from '../Party';
 import SleepCard from '../SleepCard';
-import BedtimeCard from '../BedtimeCard';
+import StartCard from '../StartCard';
+import BedtimeCard, { asksBedtime } from '../BedtimeCard';
 import SupportSheet from '../SupportSheet';
 import { showToast } from '../toast';
 import { BAD_DAY_EVERY, LOW_MOOD_DAYS, badDayAvailable, isVacation, lowMoodDays, minimumIds } from '../wellbeing';
@@ -103,6 +105,9 @@ export default function TodayScreen() {
   const now = useNow();
   const today = dayKey(now);
   const doneToday = state.completions[today] || [];
+  // An empty app starts with one card. It stays while the first habits go in, so nothing jumps under your thumb.
+  const [wasEmpty] = useState(() => !state.habits.length);
+  const starting = wasEmpty && !isCustomPlan(state.plan) && !Object.keys(state.completions).some((d) => d < today);
   // Weekly habits count as done all week once they're done on any day since Monday.
   const isDone = (h) => (isWeekly(h) ? !!weeklyDoneDay(state, h.id, today) : doneToday.includes(h.id));
   const prog = progression(state, today);
@@ -308,8 +313,9 @@ export default function TodayScreen() {
         </Card>
       ) : null}
 
-      <BedtimeCard />
-      <SleepCard onMinimumDay={!badToday && !prog.todayPerfect ? askMinimum : undefined} />
+      <StartCard show={starting} />
+      {/* One question about sleep at a time. */}
+      {starting ? null : asksBedtime(state) ? <BedtimeCard /> : <SleepCard onMinimumDay={!badToday && !prog.todayPerfect ? askMinimum : undefined} />}
 
       <CaloriesMini />
 
@@ -415,16 +421,16 @@ export default function TodayScreen() {
       ) : null}
 
       <View style={{ marginTop: 8 }}>
-        <SuggestedHabits onCustom={() => setAdding(true)} />
+        <SuggestedHabits onCustom={() => setAdding(true)} startOpen={wasEmpty} />
       </View>
 
       <HaircutNote today={today} />
-      <SocialCard today={today} />
+      {starting ? null : <SocialCard today={today} />}
       <DayLinks
         today={today}
         now={now}
         onFocus={() => setFocusOpen(true)}
-        onMinimum={!badToday && !prog.todayPerfect && !prog.todayVacation ? askMinimum : undefined}
+        onMinimum={run.coreCount > 0 && !badToday && !prog.todayPerfect && !prog.todayVacation ? askMinimum : undefined}
         onSupport={rough || badToday ? () => setSupport(true) : undefined}
       />
       <FocusSheet visible={focusOpen} onClose={() => setFocusOpen(false)} />

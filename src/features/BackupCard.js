@@ -10,6 +10,8 @@ const DAY = 24 * 60 * 60 * 1000;
 /** Over two weeks since the last backup (or never)? */
 export const isStale = (ts) => !ts || Date.now() - ts > 14 * DAY;
 
+const notify = (title, text) => (Platform.OS === 'web' ? window.alert(`${title}\n\n${text}`) : Alert.alert(title, text));
+
 function age(ts) {
   if (!ts) return null;
   const days = Math.floor((Date.now() - ts) / DAY);
@@ -18,28 +20,10 @@ function age(ts) {
   return `${days} days ago`;
 }
 
-/** Save everything to a file you keep, and bring it back on a new phone. */
-export default function BackupCard() {
-  const { state, markBackedUp, restoreBackup } = useStore();
-  const [busy, setBusy] = useState(false);
-  const last = age(state.lastBackupAt);
-  const stale = isStale(state.lastBackupAt);
-
-  const notify = (title, text) => (Platform.OS === 'web' ? window.alert(`${title}\n\n${text}`) : Alert.alert(title, text));
-
-  const save = async () => {
-    setBusy(true);
-    try {
-      await shareBackup(state);
-      markBackedUp();
-    } catch (e) {
-      notify('Backup failed', String(e?.message || e));
-    } finally {
-      setBusy(false);
-    }
-  };
-
-  const restore = async () => {
+/** Picks a backup file and, once you confirm, replaces everything with it. */
+export function useRestore() {
+  const { restoreBackup } = useStore();
+  return async () => {
     let picked;
     try {
       picked = await pickBackup();
@@ -52,7 +36,7 @@ export default function BackupCard() {
       notify('Not a backup', picked.error);
       return;
     }
-    const when = picked.exportedAt ? new Date(picked.exportedAt).toLocaleDateString() : 'an unknown date';
+    const when = picked.exportedAt ? new Date(picked.exportedAt).toLocaleDateString('en-GB', { day: 'numeric', month: 'short', year: 'numeric' }) : 'an unknown date';
     const text = `Everything in the app now will be replaced by the backup from ${when}.`;
     if (Platform.OS === 'web') {
       if (window.confirm(`Restore this backup?\n\n${text}`)) restoreBackup(picked.state);
@@ -62,6 +46,27 @@ export default function BackupCard() {
       { text: 'Cancel', style: 'cancel' },
       { text: 'Restore', style: 'destructive', onPress: () => restoreBackup(picked.state) },
     ]);
+  };
+}
+
+/** Save everything to a file you keep, and bring it back on a new phone. */
+export default function BackupCard() {
+  const { state, markBackedUp } = useStore();
+  const restore = useRestore();
+  const [busy, setBusy] = useState(false);
+  const last = age(state.lastBackupAt);
+  const stale = isStale(state.lastBackupAt);
+
+  const save = async () => {
+    setBusy(true);
+    try {
+      await shareBackup(state);
+      markBackedUp();
+    } catch (e) {
+      notify('Backup failed', String(e?.message || e));
+    } finally {
+      setBusy(false);
+    }
   };
 
   return (

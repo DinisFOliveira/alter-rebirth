@@ -17,6 +17,7 @@ export default function ReviewSheet({ visible, day, onClose }) {
       <ReviewScreen
         key={day || 'today'}
         day={day}
+        onSaved={onClose}
         header={
           <SheetTitle onClose={onClose} style={{ fontSize: 20, ...pixelBold }}>
             Review
