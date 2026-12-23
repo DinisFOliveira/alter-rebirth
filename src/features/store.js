@@ -885,6 +885,23 @@ export function StoreProvider({ children }) {
     setNoSpend(day, on) {
       update((s) => ({ money: { ...s.money, noSpend: on ? { ...s.money.noSpend, [day]: true } : dropDay(s.money.noSpend, day) } }));
     },
+    /** Days you forgot to log: about how much they came to, shared out evenly (0: nothing). Returns what undoes it. */
+    fillDays(days, total) {
+      const each = Math.floor((total * 100) / days.length) / 100;
+      const entries = days
+        .map((day, i) => ({ id: uid(), day, amount: i ? each : cents(total - each * (days.length - 1)), cat: 'other', note: 'Estimate', est: true }))
+        .filter((e) => e.amount > 0);
+      const free = Object.fromEntries(days.filter((day) => !entries.some((e) => e.day === day)).map((day) => [day, true]));
+      update((s) => ({ money: { ...s.money, log: [...s.money.log, ...entries], noSpend: { ...s.money.noSpend, ...free } } }));
+      return () =>
+        update((s) => ({
+          money: {
+            ...s.money,
+            log: s.money.log.filter((e) => !entries.some((x) => x.id === e.id)),
+            noSpend: Object.keys(free).reduce(dropDay, s.money.noSpend),
+          },
+        }));
+    },
     addSub({ name, amount, dayOfMonth }, today = dayKey()) {
       update((s) => ({ money: { ...s.money, subs: [...s.money.subs, { id: uid(), name, amount, dayOfMonth, since: today }] } }));
     },
