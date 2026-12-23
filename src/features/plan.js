@@ -242,14 +242,19 @@ export function weekAverage(body, day) {
   return vals.length ? { kg: vals.reduce((a, b) => a + b, 0) / vals.length, count: vals.length } : null;
 }
 
-/** The weigh-in closest to a day (within a week), else the plan's start weight. */
-export function weightNear(state, day) {
+/**
+ * The weigh-in closest to a day (within a week). Without one, the first weigh-in since then up to `until`
+ * (you started using the app later), then the last one before; only then the plan's start weight.
+ */
+export function weightNear(state, day, until = day) {
+  const days = Object.keys(state.body.weights).sort();
   let best = null;
-  for (const [k, kg] of Object.entries(state.body.weights)) {
+  for (const k of days) {
     const d = Math.abs(daysBetween(k, day));
-    if (d <= 7 && (!best || d < best.d)) best = { d, kg };
+    if (d <= 7 && (!best || d < best.d)) best = { d, k };
   }
-  return best ? best.kg : state.plan.startWeight;
+  const found = best?.k ?? days.find((k) => k > day && k <= until) ?? days.filter((k) => k < day && daysBetween(k, day) <= 60).pop();
+  return found ? state.body.weights[found] : state.plan.startWeight;
 }
 
 /**
@@ -307,7 +312,7 @@ export function dayTargets(state, day = dayKey()) {
     }
   }
 
-  const weight = weightNear(state, phase.since);
+  const weight = weightNear(state, phase.since, day);
   return {
     phase,
     info,
