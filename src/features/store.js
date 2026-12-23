@@ -14,7 +14,7 @@ import { followNights, SLEEP_GOAL_MIN, sleepMinutes } from './sleep';
 import { EMPTY_MONEY, guessCat, subCharges } from './money';
 import { moneySaved } from './life';
 import { forgetT212 } from './t212';
-import { walletTotal, withWorth } from './wallet';
+import { counts, walletTotal, withWorth } from './wallet';
 import { EMPTY_NUTRITION, QUICK_ADD, entryTime, entryTotals, foodTargets, mealForTime } from './nutrition';
 
 export { addDays, dayKey };
@@ -1052,12 +1052,14 @@ export function StoreProvider({ children }) {
     /** What Trading 212 says now (see t212.js); the first time, the account is added. */
     syncT212(data, today = dayKey()) {
       update((s) => {
-        const had = s.money.accounts.some((a) => a.kind === 't212');
+        const had = s.money.accounts.find((a) => a.kind === 't212');
         const at = Date.now();
+        // From a practice account to the real one isn't money you made, just like a new account isn't.
+        const same = !!had && counts(had) === counts({ ...had, ...data });
         const accounts = had
           ? s.money.accounts.map((a) => (a.kind === 't212' ? { ...a, ...data, at } : a))
           : [{ id: uid(), name: 'Trading 212', kind: 't212', ...data, at }, ...s.money.accounts];
-        return { money: withWorth({ ...s.money, accounts }, today, { quiet: !had, before: walletTotal(s.money) }) };
+        return { money: withWorth({ ...s.money, accounts }, today, { quiet: !same, before: walletTotal(s.money) }) };
       });
     },
     markStep(step) {
