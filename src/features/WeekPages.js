@@ -58,7 +58,7 @@ export function Backdrop({ page, width, height }) {
   if (page.key === 'lights') {
     return (
       <>
-        <Scenery streak={page.streak} width={width} height={height} tag="week" />
+        <Scenery streak={page.streak} width={width} height={height} tag="week" moonY={0.42} />
         {/* The sky of a long streak is bright, with its sun next to the words. */}
         <View style={StyleSheet.absoluteFill}>
           <Svg width={width} height={height}>

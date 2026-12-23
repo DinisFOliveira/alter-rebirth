@@ -3,6 +3,7 @@ import { Pressable, ScrollView, Text, View } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
 import { Card, IconButton, Segments, Title } from '../components';
 import AttributeRow from '../AttributeRow';
+import FoodWeekCard from '../FoodWeekCard';
 import HabitGarden from '../HabitGarden';
 import HabitPage from '../HabitPage';
 import GoodCompany from '../GoodCompany';
@@ -12,7 +13,7 @@ import YearPixels from '../YearPixels';
 import MoodChart from '../MoodChart';
 import SleepChart from '../SleepChart';
 import LastWeek from '../WeekDoor';
-import { FoodWeek, WeightChart } from '../ProgressCharts';
+import { WeightChart } from '../ProgressCharts';
 import { progression } from '../progression';
 import QuitSection from '../QuitSection';
 import { isStale } from '../BackupCard';
@@ -137,14 +138,7 @@ export default function StatsScreen() {
             </View>
           </Card>
 
-          <Card>
-            <Pressable onPress={() => openTrain('calories')} accessibilityRole="button" accessibilityHint="Opens your food diary" style={({ pressed }) => pressed && { opacity: 0.7 }}>
-              <Text style={styles.cardTitle}>Food, last 7 days</Text>
-              <View style={{ marginTop: 10 }}>
-                <FoodWeek state={state} />
-              </View>
-            </Pressable>
-          </Card>
+          <FoodWeekCard today={today} onOpen={() => openTrain('calories')} />
         </>
       )}
 
