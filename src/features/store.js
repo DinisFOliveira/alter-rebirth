@@ -15,6 +15,8 @@ import { shiftTime } from './clock';
 import { SLEEP_GOAL_MIN, sleepMinutes } from './sleep';
 import { EMPTY_MONEY, guessCat, subCharges } from './money';
 import { moneySaved, withBlock } from './life';
+import { blockHours, withLeft } from './focusRules';
+import { cleanBefore } from './quitRules';
 import { withChecked, withoutSource, withSource } from './cryptoData';
 import { forgetT212 } from './t212';
 import { counts, walletTotal, withWorth } from './wallet';
@@ -94,7 +96,7 @@ function makeDefaultState() {
     habits,
     archivedHabits: [], // deleted habits, kept so their past XP, stats and history stay right
     completions: {}, // { 'YYYY-MM-DD': [habitId, ...] }
-    quits: [], // [{ id, name, startedAt, bestMs, resets, cheered, perDay, kept }]
+    quits: [], // [{ id, name, startedAt, bestMs, cleanMs, resets, cheered, perDay, kept }], see quitRules.js
     journal: {}, // daily reviews: { 'YYYY-MM-DD': entry } (see review.js)
     alterName: 'Your Alter',
     seenStage: 0, // highest evolution stage the user has already been shown
@@ -121,6 +123,7 @@ function makeDefaultState() {
     haircut: null, // day of the last haircut
     focus: {}, // { day: focus blocks finished }
     focusTime: {}, // { day: minutes in them }
+    focusLeft: {}, // { day: [{ n, p }] } blocks left early: which turn of the day, how far it got (see focusRules.js)
     timer: null, // { mode: 'focus' | 'break', startedAt, endsAt } while a focus timer runs
     habitTimers: {}, // { habitId: { day, total, left, endsAt } } countdowns on habits, see habitTimers.js
     vacations: [], // [{ from, to }], see wellbeing.js
@@ -561,13 +564,15 @@ export function StoreProvider({ children }) {
     addQuit(name) {
       update((s) => ({ quits: [...s.quits, { id: uid(), name, startedAt: Date.now(), bestMs: 0, resets: 0 }] }));
     },
-    resetQuit(quitId) {
+    /** A slip, today or `daysAgo`: a new run starts then. The best run, all the clean time (cleanMs) and the money kept stay. */
+    resetQuit(quitId, daysAgo = 0) {
       update((s) => ({
         quits: s.quits.map((q) => {
           if (q.id !== quitId) return q;
-          const run = Date.now() - q.startedAt;
-          const kept = cents(moneySaved(q, Date.now()) ?? q.kept ?? 0);
-          return { ...q, startedAt: Date.now(), bestMs: Math.max(q.bestMs, run), resets: q.resets + 1, ...(kept ? { kept } : {}) };
+          const at = Date.now() - daysAgo * 24 * 60 * 60 * 1000;
+          const run = Math.max(0, at - q.startedAt);
+          const kept = cents(moneySaved(q, at) ?? q.kept ?? 0);
+          return { ...q, startedAt: at, bestMs: Math.max(q.bestMs || 0, run), cleanMs: cleanBefore(q) + run, resets: (q.resets || 0) + 1, ...(kept ? { kept } : {}) };
         }),
       }));
     },
@@ -613,15 +618,17 @@ export function StoreProvider({ children }) {
       const now = Date.now();
       update(() => ({ timer: { mode, startedAt: now, endsAt: now + minutes * 60 * 1000 } }));
     },
+    /** Stopped before its end: the stars it drew stay in the week's sky. */
     stopTimer() {
-      update(() => ({ timer: null }));
+      update((s) => ({ timer: null, ...(s.timer?.mode === 'focus' ? withLeft(s, s.timer, Date.now()) : {}) }));
     },
-    /** A finished timer: a focus block counts for the day it ended on. */
+    /** A finished timer: a focus block counts for the day it ended on. A round number of hours waits for its party (FocusCheer). */
     finishTimer() {
       update((s) => {
         if (!s.timer) return {};
         if (s.timer.mode !== 'focus') return { timer: null };
-        return { timer: null, ...withBlock(s, s.timer) };
+        const hours = blockHours(s, s.timer);
+        return { timer: null, ...withBlock(s, s.timer), ...(hours ? { prefs: { ...s.prefs, focusParty: hours } } : {}) };
       });
     },
     /** Starts, pauses or carries on the countdown of a habit with a time. */

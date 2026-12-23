@@ -1,3 +1,4 @@
+import { cleanTotal } from './quitRules';
 import { isReviewed } from './review';
 
 // Alter ego: evolution stages (by level) and the four stats habits feed.
@@ -36,7 +37,7 @@ const DAY = 24 * 60 * 60 * 1000;
 
 /**
  * Stat points: +1 per habit completion (to that habit's stat),
- * +1 Spirit per daily review, +1 Discipline per full day free on a quit tracker.
+ * +1 Spirit per daily review, +1 Discipline per full clean day on a quit tracker (a slip takes none away).
  */
 export function computeStats(state, now = Date.now()) {
   const statById = Object.fromEntries([...(state.archivedHabits || []), ...state.habits].map((h) => [h.id, h.stat || 'discipline']));
@@ -51,7 +52,7 @@ export function computeStats(state, now = Date.now()) {
     if (isReviewed(entry)) points.spirit += 1;
   }
   for (const q of state.quits) {
-    points.discipline += Math.floor((now - q.startedAt) / DAY);
+    points.discipline += Math.floor(cleanTotal(q, now) / DAY);
   }
   return points;
 }
