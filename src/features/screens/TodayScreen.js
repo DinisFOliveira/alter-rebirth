@@ -20,9 +20,11 @@ import { TabContext, useBarScroll } from '../nav';
 import { CaloriesMini } from '../CaloriesView';
 import { isPerfectDay, programStatus } from '../program';
 import { useNow } from '../now';
+import { celebrate } from '../Party';
 import SleepCard from '../SleepCard';
 import BedtimeCard from '../BedtimeCard';
 import SupportSheet from '../SupportSheet';
+import { showToast } from '../toast';
 import { BAD_DAY_EVERY, LOW_MOOD_DAYS, badDayAvailable, isVacation, lowMoodDays, minimumIds } from '../wellbeing';
 
 const HABIT_EMOJIS = [
@@ -59,13 +61,7 @@ export default function TodayScreen() {
   const barScroll = useBarScroll();
   const { state, toggleHabit, togglePart, addHabit, updateHabit, deleteHabit, toggleCore, setBadDay, toggleHabitTimer, resetHabitTimer, finishHabitTimer } =
     useStore();
-  const [toast, setToast] = useState(null); // { text }
   const [focusOpen, setFocusOpen] = useState(false);
-  useEffect(() => {
-    if (!toast) return undefined;
-    const t = setTimeout(() => setToast(null), 2200);
-    return () => clearTimeout(t);
-  }, [toast]);
   const [support, setSupport] = useState(false);
   const [adding, setAdding] = useState(false);
   const [pickingCore, setPickingCore] = useState(false);
@@ -102,11 +98,11 @@ export default function TodayScreen() {
     const perfectAfter = !prog.todayVacation && run.coreIds.length > 0 && run.coreIds.every((id) => after.includes(id));
     const mult = prog.multiplier;
     if (perfectAfter && !prog.todayPerfect) {
-      setToast({ text: `🔥 Perfect day! All of today's XP ×${mult.toFixed(2)}` });
+      celebrate({ key: `perfect-${today}`, emoji: '🔥', title: 'Perfect day', sub: `All of today's XP ×${mult.toFixed(2)}` });
     } else if (perfectAfter) {
-      setToast({ text: `+${habit.xp} × ${mult.toFixed(2)} = +${Math.round(habit.xp * mult)} XP` });
+      showToast(`+${habit.xp} × ${mult.toFixed(2)} = +${Math.round(habit.xp * mult)} XP`);
     } else {
-      setToast({ text: `+${habit.xp} XP` });
+      showToast(`+${habit.xp} XP`);
     }
   };
 
@@ -164,7 +160,7 @@ export default function TodayScreen() {
     else toggleHabit(habit.id, yesterday);
     const after = { ...state, completions: { ...state.completions, [yesterday]: [...(state.completions[yesterday] || []), habit.id] } };
     const saved = !part && !isPerfectDay(state, yesterday) && isPerfectDay(after, yesterday);
-    setToast({ text: saved ? '🔥 Yesterday is a perfect day now' : `Counted for yesterday: ${habit.name}` });
+    showToast(saved ? '🔥 Yesterday is a perfect day now' : `Counted for yesterday: ${habit.name}`);
   };
 
   // Habits with a time: ▶ counts it down and ticks it at the end.
@@ -376,7 +372,7 @@ export default function TodayScreen() {
           onTimerEnd={onTimerEnd}
           onTimerReset={(h) => resetHabitTimer(h.id)}
           onMinutes={setTiming}
-          onShort={() => setToast({ text: 'Hold the circle until it fills' })}
+          onShort={() => showToast('Hold the circle until it fills')}
           coreAction={coreAction}
           onEdit={setEditing}
           onDelete={confirmDelete}
@@ -443,18 +439,11 @@ export default function TodayScreen() {
       />
       <YesterdaySheet asking={asking?.habit} onPick={onPickDay} onClose={() => setAsking(null)} />
     </ScrollView>
-    {toast ? (
-      <View pointerEvents="none" style={styles.toast} accessibilityLiveRegion="polite">
-        <Text style={styles.toastText}>{toast.text}</Text>
-      </View>
-    ) : null}
     </View>
   );
 }
 
 const styles = StyleSheet.create({
-  toast: { position: 'absolute', bottom: 16, alignSelf: 'center', backgroundColor: colors.cardAlt, borderRadius: 20, paddingHorizontal: 16, paddingVertical: 10, borderWidth: 1, borderColor: '#FFC845' },
-  toastText: { color: '#FFC845', fontSize: 15, fontWeight: '800' },
   warning: { backgroundColor: '#2A2010', borderRadius: 14, padding: 14, marginBottom: 14, borderWidth: 1, borderColor: colors.fire },
   warningHot: { backgroundColor: '#2A1218', borderColor: colors.danger },
   warningTitle: { color: colors.text, fontSize: 15, fontWeight: '800' },

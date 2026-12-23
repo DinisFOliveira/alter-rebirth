@@ -114,8 +114,6 @@ export function nearestMonday(key) {
   return shift(key, offset);
 }
 
-export const isMonday = (key) => parseDay(key).getDay() === 1;
-
 /** Short date like "29 Mar". */
 export function shortDate(key) {
   return parseDay(key).toLocaleDateString('en-GB', { day: 'numeric', month: 'short' });

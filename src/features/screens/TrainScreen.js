@@ -2,7 +2,7 @@ import React, { useState } from 'react';
 import { Alert, Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
 import * as Haptics from 'expo-haptics';
 import { Ionicons } from '@expo/vector-icons';
-import { Button, Card, IconButton, KeyboardDoneBar, PageSheet, ProgressBar, PromptModal, Title, showActions } from '../components';
+import { Button, Card, IconButton, KeyboardDoneBar, PageSheet, ProgressBar, PromptModal, Segments, Title, showActions } from '../components';
 import { shortDate } from '../plan';
 import { fmt } from '../planUi';
 import { useNow } from '../now';
@@ -166,22 +166,14 @@ export default function TrainScreen() {
       automaticallyAdjustKeyboardInsets
     >
       <Title sub={view === 'calories' ? undefined : `This week: ${week.sessions}/${sessionsPerWeek(training)} workouts`}>Train</Title>
-      <View style={styles.switch} accessibilityRole="tablist">
-        {[
+      <Segments
+        options={[
           ['workout', '🏋️ Workout'],
           ['calories', '🍽️ Calories'],
-        ].map(([k, label]) => (
-          <Pressable
-            key={k}
-            onPress={() => store.setPref('trainView', k)}
-            accessibilityRole="tab"
-            aria-selected={view === k}
-            style={[styles.switchBtn, view === k && styles.switchOn]}
-          >
-            <Text style={[styles.switchText, view === k && { color: colors.text }]}>{label}</Text>
-          </Pressable>
-        ))}
-      </View>
+        ]}
+        value={view}
+        onChange={(k) => store.setPref('trainView', k)}
+      />
       {view === 'calories' ? (
         <CaloriesView />
       ) : (
@@ -462,10 +454,6 @@ export default function TrainScreen() {
 }
 
 const styles = StyleSheet.create({
-  switch: { flexDirection: 'row', gap: 6, backgroundColor: colors.card, borderRadius: 14, padding: 4, marginBottom: 14, borderWidth: 1, borderColor: colors.border },
-  switchBtn: { flex: 1, minHeight: 40, borderRadius: 10, alignItems: 'center', justifyContent: 'center' },
-  switchOn: { backgroundColor: colors.accent },
-  switchText: { color: colors.muted, fontSize: 15, fontWeight: '700' },
   rowBetween: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center' },
   label: { color: colors.muted, fontSize: 11, fontWeight: '700', letterSpacing: 0.6 },
   programName: { color: colors.text, fontSize: 18, fontWeight: '800', marginTop: 2 },

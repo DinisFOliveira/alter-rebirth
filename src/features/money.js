@@ -2,11 +2,14 @@
  * Money (pure logic). No XP here: it's about seeing where the money goes.
  *
  * state.money = {
- *   log: [{ id, day, amount, cat }],             what you spent
+ *   log: [{ id, day, amount, cat, note, src }],  what you spent; note: where; src: 'pay' came from Apple Pay
+ *   noSpend: { day: true },                      days you said you spent nothing
  *   budget: number | null, income: number | null  per month, in €
- *   subs: [{ id, name, amount, dayOfMonth, since }]  charged every month from `since`
+ *   subs: [{ id, name, amount, dayOfMonth, since, until }]  charged every month from `since`; until: cancelled
  *   goals: [{ id, name, target, saved, by }]       `by` is an optional day
  *   wishes: [{ id, name, price, added, done, doneDay }]  done: null | 'bought' | 'skipped'
+ *   movedKept: number                             money kept that already went to a goal
+ *   accounts, worth, stepSeen                     your wallet: see wallet.js
  * }
  * Subscriptions aren't logged: their charges are worked out and added to every total.
  */
@@ -14,7 +17,7 @@ import { addDays, dayKey, daysBetween, parseDay } from './dates';
 import { moneySaved } from './life';
 import { weekStart } from './training';
 
-export const EMPTY_MONEY = { log: [], budget: null, income: null, subs: [], goals: [], wishes: [] };
+export const EMPTY_MONEY = { log: [], noSpend: {}, budget: null, income: null, subs: [], goals: [], wishes: [], movedKept: 0, accounts: [], worth: {}, stepSeen: 0 };
 
 export const CATEGORIES = [
   { key: 'food', emoji: '🍔', label: 'Food' },
@@ -31,11 +34,27 @@ export const catInfo = (key) => CATEGORIES.find((c) => c.key === key) || (key ==
 const MONTHS = ['January', 'February', 'March', 'April', 'May', 'June', 'July', 'August', 'September', 'October', 'November', 'December'];
 export const monthName = (day) => MONTHS[Number(day.slice(5, 7)) - 1];
 
-/** "€12", "€12.50". */
+/** "€12", "€12.50", "€1,250", "-€3". */
 export const eur = (n) => {
-  const v = Math.round((n || 0) * 100) / 100;
-  return `€${Math.abs(v % 1) > 0 ? v.toFixed(2) : v.toFixed(0)}`;
+  const v = Math.round(Math.abs(n || 0) * 100) / 100;
+  const [whole, cents] = v.toFixed(2).split('.');
+  return `${n < 0 && v > 0 ? '-' : ''}€${whole.replace(/\B(?=(\d{3})+$)/g, ',')}${cents === '00' ? '' : `.${cents}`}`;
 };
+
+/**
+ * Reads euros the way people type them: "12,5", "1.250", "1,250.50", "€1 250,50". '' is cleared (null);
+ * anything invalid is undefined. The last separator starts the cents only with one or two digits after it.
+ */
+export function parseEuros(text, min = 0, max = 100000000) {
+  const t = String(text ?? '').replace(/[\s€]/g, '');
+  if (!t) return null;
+  if (!/^-?[\d.,]*\d[\d.,]*$/.test(t)) return undefined;
+  const at = Math.max(t.lastIndexOf('.'), t.lastIndexOf(','));
+  const cents = at >= 0 && t.length - at - 1 <= 2 ? t.slice(at + 1) : '';
+  const whole = (at >= 0 && t.length - at - 1 <= 2 ? t.slice(0, at) : t).replace(/[-.,]/g, '');
+  const n = Number(`${t[0] === '-' ? '-' : ''}${whole || 0}.${cents || 0}`);
+  return n >= min && n <= max ? n : undefined;
+}
 
 /** The wish-list rule: wait this many days before buying. */
 export const WISH_WAIT = 30;
@@ -58,7 +77,7 @@ export function subCharges(state, from, to) {
   while (month <= to.slice(0, 7)) {
     for (const s of subs) {
       const day = chargeDay(s, month);
-      if (day >= from && day <= to && day >= (s.since || '0000')) {
+      if (day >= from && day <= to && day >= (s.since || '0000') && (!s.until || day < s.until)) {
         out.push({ id: `sub-${s.id}-${month}`, day, amount: s.amount, cat: 'subs', name: s.name });
       }
     }
@@ -127,6 +146,180 @@ export function monthSummary(state, today) {
 
 const addDayKey = (day, n) => dayKey(addDays(parseDay(day), n));
 
+// ---------- Day by day ----------
+
+/**
+ * What a day has to spend: the month's budget, minus its subscriptions and what was spent before that
+ * day, shared by the days left (that one included). null without a budget.
+ */
+export function dayAllowance(state, day) {
+  const budget = state.money?.budget;
+  if (!budget) return null;
+  const month = day.slice(0, 7);
+  const first = `${month}-01`;
+  const last = lastDayOf(month);
+  const before = sum((state.money.log || []).filter((e) => e.day >= first && e.day < day));
+  return (budget - sum(subCharges(state, first, last)) - before) / (daysBetween(day, last) + 1);
+}
+
+const spentOn = (state, day) => sum((state.money?.log || []).filter((e) => e.day === day));
+
+/** Today: what you can still spend, what you had this morning, and what tomorrow gets if you stop now. */
+export function daySummary(state, day) {
+  const allowance = dayAllowance(state, day);
+  const spent = spentOn(state, day);
+  const tomorrow = addDayKey(day, 1);
+  return {
+    allowance,
+    spent,
+    left: allowance == null ? null : allowance - spent,
+    noSpend: !spent && !!state.money?.noSpend?.[day],
+    // The first of the month starts a new budget.
+    tomorrow: allowance == null || tomorrow.slice(0, 7) !== day.slice(0, 7) ? null : dayAllowance(state, tomorrow),
+  };
+}
+
+/**
+ * How a day went: 'zero' (you said you spent nothing), 'under' (within what it had, or with the month
+ * still on pace after it, so what you saved before pays for the big shop), 'over', 'logged' (no budget
+ * to compare with) or 'empty' (nothing logged, so nobody knows).
+ */
+export function dayKind(state, day) {
+  const spent = spentOn(state, day);
+  if (!spent) return state.money?.noSpend?.[day] ? 'zero' : 'empty';
+  const allowance = dayAllowance(state, day);
+  if (allowance == null) return 'logged';
+  if (spent <= Math.max(0, allowance) + 0.005) return 'under';
+  const month = day.slice(0, 7);
+  const last = lastDayOf(month);
+  const free = state.money.budget - sum(subCharges(state, `${month}-01`, last));
+  const soFar = sum(state.money.log.filter((e) => e.day >= `${month}-01` && e.day <= day));
+  return soFar <= (free * Number(day.slice(8))) / Number(last.slice(8)) ? 'under' : 'over';
+}
+
+/** The first day with anything logged, or null. */
+function firstMoneyDay(state) {
+  const days = [...(state.money?.log || []).map((e) => e.day), ...Object.keys(state.money?.noSpend || {})];
+  return days.length ? days.reduce((a, b) => (a < b ? a : b)) : null;
+}
+
+/** Days in a row within budget, and the best run. A day with nothing logged pauses it, one over ends it. */
+export function controlRun(state, today) {
+  const first = firstMoneyDay(state);
+  let run = 0;
+  let best = 0;
+  if (!first || !state.money?.budget) return { run, best };
+  for (let d = first; d <= today; d = addDayKey(d, 1)) {
+    const k = dayKind(state, d);
+    if (k === 'under' || k === 'zero') run += 1;
+    else if (k === 'over') run = 0;
+    best = Math.max(best, run);
+  }
+  return { run, best };
+}
+
+/** Every day of today's month: { day, kind }, with 'future' for the ones to come. */
+export function monthDays(state, today) {
+  const month = today.slice(0, 7);
+  const n = Number(lastDayOf(month).slice(8));
+  return Array.from({ length: n }, (_, i) => {
+    const day = `${month}-${String(i + 1).padStart(2, '0')}`;
+    return { day, kind: day > today ? 'future' : dayKind(state, day) };
+  });
+}
+
+/** Spends you repeat (the same amount in the same place at least twice in 45 days), to log again in one tap. */
+export function usualSpends(state, today, max = 4) {
+  const from = addDayKey(today, -45);
+  const seen = new Map();
+  for (const e of state.money?.log || []) {
+    if (e.day < from || e.wish) continue;
+    const key = `${e.amount}|${e.cat}|${(e.note || '').toLowerCase()}`;
+    const was = seen.get(key);
+    seen.set(key, { amount: e.amount, cat: e.cat, note: e.note || null, n: (was?.n || 0) + 1, last: !was || e.day > was.last ? e.day : was.last });
+  }
+  return [...seen.values()]
+    .filter((e) => e.n >= 2)
+    .sort((a, b) => b.n - a.n || (a.last < b.last ? 1 : -1))
+    .slice(0, max);
+}
+
+// Places a payment names, and what they sell. Checked in order, on the name without accents.
+const PLACES = [
+  ['transport', /\b(uber(?! ?eats)|bolt(?! ?food)|cp|comboios|metro|carris|stcp|andante|navegante|galp|bp|repsol|prio|cepsa|via verde|flixbus|rede expressos|ryanair|tap|parking|parque)\b/],
+  ['gym', /\b(prozis|myprotein|gym|ginasio|fitness|solinca|holmes place|crossfit|bulk)\b|fitness/],
+  ['out', /\b(bar|pub|disco|discoteca|club|clube|lounge|cocktail|cervejaria)\b/],
+  ['food', /continente|pingo doce|lidl|aldi|mercadona|auchan|intermarche|minipreco|supermercado|mercado|padaria|pastelaria|cafe|restaurante|pizz|burger|mcdonald|kfc|kebab|sushi|taberna|tasca|starbucks|uber ?eats|bolt ?food|glovo|telepizza|h3|vitaminas/],
+  ['clothes', /\b(zara|pull ?& ?bear|pull and bear|bershka|primark|h ?& ?m|stradivarius|nike|adidas|jd|decathlon|foot ?locker|vinted|shein|springfield|sport zone)\b/],
+  ['fun', /\b(steam|playstation|psn|xbox|nintendo|netflix|spotify|cinema|cinemas|nos|fnac|worten|ticketline|bowling|twitch)\b/],
+];
+const plain = (s) => String(s || '').toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '');
+
+/** The category for a place: the one you gave it last time, or a guess from its name. */
+export function guessCat(state, note) {
+  const name = plain(note).trim();
+  if (!name) return 'other';
+  const log = state.money?.log || [];
+  for (let i = log.length - 1; i >= 0; i -= 1) if (log[i].note && plain(log[i].note).trim() === name) return log[i].cat;
+  return PLACES.find(([, re]) => re.test(name))?.[0] || 'other';
+}
+
+/** Logged spends newest first, grouped by day: [{ day, total, items }]. */
+export function spendDays(state, today, { month = null, cat = null } = {}) {
+  const from = month ? `${month}-01` : '0000';
+  const to = month ? (lastDayOf(month) < today ? lastDayOf(month) : today) : today;
+  const list = (month ? spendsBetween(state, from, to) : state.money?.log || []).filter((e) => !cat || e.cat === cat);
+  const by = new Map();
+  // Later in the log is later in the day.
+  for (let i = list.length - 1; i >= 0; i -= 1) {
+    const e = list[i];
+    if (!by.has(e.day)) by.set(e.day, []);
+    by.get(e.day).push(e);
+  }
+  return [...by.entries()].sort((a, b) => (a[0] < b[0] ? 1 : -1)).map(([day, items]) => ({ day, total: sum(items), items }));
+}
+
+/** The month before or after 'YYYY-MM'. */
+export function shiftMonth(month, by) {
+  const [y, m] = month.split('-').map(Number);
+  const d = new Date(y, m - 1 + by, 1);
+  return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}`;
+}
+
+/** The prompt for a check-up with an AI: this month and the last two in totals, nothing about who you are. */
+export function checkupPrompt(state, today) {
+  const month = today.slice(0, 7);
+  const m = monthSummary(state, today);
+  const lines = [2, 1].map((n) => {
+    const key = shiftMonth(month, -n);
+    const list = spendsBetween(state, `${key}-01`, lastDayOf(key));
+    return list.length ? `- ${monthName(`${key}-01`)}: ${eur(sum(list))} (${byCategory(list).map((c) => `${catInfo(c.cat).label} ${eur(c.total)}`).join(', ')})` : null;
+  });
+  const goals = (state.money?.goals || []).filter((g) => g.saved < g.target);
+  const subs = activeSubs(state);
+  return [
+    'You are helping me spend better. Speak my language, be direct and kind, and keep it short. These are my numbers, from my own spending log.',
+    '',
+    m.income ? `Comes in each month: ${eur(m.income)}` : null,
+    m.budget ? `Monthly budget: ${eur(m.budget)}` : null,
+    `This month so far (day ${Number(today.slice(8))}): ${eur(m.spent)} (${m.cats.map((c) => `${catInfo(c.cat).label} ${eur(c.total)}`).join(', ') || 'nothing logged'})`,
+    lines.some(Boolean) ? 'Before that:' : null,
+    ...lines,
+    subs.length ? `Fixed costs each month: ${subs.map((s) => `${s.name} ${eur(s.amount)}`).join(', ')}` : null,
+    goals.length ? `Saving for: ${goals.map((g) => `${g.name} (${eur(g.saved)} of ${eur(g.target)}${g.by ? ` by ${g.by}` : ''})`).join(', ')}` : null,
+    '',
+    'Do this:',
+    '1. Tell me the one thing in these numbers I should notice first.',
+    '2. Give me 3 small changes, each with the euros a month it would save. No generic advice: use my categories.',
+    '3. Tell me if my budget is realistic, and a better number if it is not.',
+    '4. If I am saving for something, say how much a week gets me there and when.',
+    '5. Ask me at most 2 questions if something is missing.',
+    'Do not recommend specific investments, and do not ask me for account numbers, passwords or keys.',
+  ]
+    .filter((l) => l != null)
+    .join('\n');
+}
+
 /** Last month in one look, shown during the first week of a new month. */
 export function lastMonthReview(state, today) {
   if (Number(today.slice(8, 10)) > 7) return null;
@@ -159,9 +352,26 @@ export function weeklyTotals(state, today, n = 8) {
   });
 }
 
+/** The subscriptions you still have: a cancelled one stays in the list for its past charges only. */
+export const activeSubs = (state) => (state.money?.subs || []).filter((s) => !s.until);
+
+/** Those subscriptions with the day each one charges next, soonest first. */
+export function nextCharges(state, today) {
+  const month = today.slice(0, 7);
+  const [y, m] = month.split('-').map(Number);
+  const after = m === 12 ? `${y + 1}-01` : `${y}-${String(m + 1).padStart(2, '0')}`;
+  return activeSubs(state)
+    .map((s) => {
+      const now = chargeDay(s, month);
+      const next = now >= today ? now : chargeDay(s, after);
+      return { ...s, next, inDays: daysBetween(today, next) };
+    })
+    .sort((a, b) => a.inDays - b.inDays);
+}
+
 /** Monthly and yearly cost of all subscriptions. */
 export function subsTotals(state) {
-  const monthly = sum(state.money?.subs || []);
+  const monthly = sum(activeSubs(state));
   return { monthly, yearly: monthly * 12 };
 }
 
@@ -195,7 +405,9 @@ export function autoSaved(state, nowMs) {
     .filter((q) => q.saved != null);
   const skipped = (state.money?.wishes || []).filter((w) => w.done === 'skipped');
   const wishes = sum(skipped.map((w) => ({ amount: w.price })));
-  return { quits, wishes, skippedCount: skipped.length, total: sum(quits.map((q) => ({ amount: q.saved }))) + wishes };
+  const total = sum(quits.map((q) => ({ amount: q.saved }))) + wishes;
+  // What hasn't gone to a goal yet.
+  return { quits, wishes, skippedCount: skipped.length, total, free: Math.max(0, Math.round((total - (state.money?.movedKept || 0)) * 100) / 100) };
 }
 
 export const MONEY_TIPS = [

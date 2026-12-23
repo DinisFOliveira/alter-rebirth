@@ -5,7 +5,7 @@
  * state.bedTaps = { wakeDay: 'HH:MM' }: when you tapped "Going to sleep" in night mode.
  */
 import { addDays, dayKey } from './dates';
-import { fromMin, inRange, minutesBetween, roundQuarter, shiftTime, toMin } from './clock';
+import { fromMin, inRange, minutesBetween, roundQuarter, shiftTime } from './clock';
 import { timeOf } from './remindersConfig';
 
 export const SLEEP_GOAL_MIN = 7 * 60;
@@ -99,5 +99,3 @@ export function sleepVerdict(mins, target) {
   };
 }
 
-/** True if the time is before noon-ish, i.e. it belongs to a morning. */
-export const isMorning = (hhmm) => toMin(hhmm) >= toMin('04:00') && toMin(hhmm) < toMin('14:00');

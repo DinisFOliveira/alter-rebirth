@@ -105,13 +105,6 @@ export function sessionsPerWeek(training) {
   return typeof n === 'number' && n >= 0 && n <= 7 ? n : 3;
 }
 
-/** Old splits, for labels in the plan import. */
-export const TRAINING_SPLITS = {
-  'upper-lower': { label: 'Upper/lower', days: 4 },
-  'full-body': { label: 'Full body', days: 3 },
-  ppl: { label: 'Push/pull/legs', days: 6 },
-};
-
 // Workouts saved before programs: their template's name.
 const LEGACY = {
   upperA: 'Upper A',

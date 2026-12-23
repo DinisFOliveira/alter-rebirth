@@ -126,6 +126,19 @@ export function LinkList({ items, style }) {
   );
 }
 
+/** Two halves of one page behind a switch, like Train's Workout and Calories. options: [[key, label]] */
+export function Segments({ options, value, onChange }) {
+  return (
+    <View style={styles.switch} accessibilityRole="tablist">
+      {options.map(([k, label]) => (
+        <Pressable key={k} onPress={() => onChange(k)} accessibilityRole="tab" aria-selected={value === k} style={[styles.switchBtn, value === k && styles.switchOn]}>
+          <Text style={[styles.switchText, value === k && { color: colors.text }]}>{label}</Text>
+        </Pressable>
+      ))}
+    </View>
+  );
+}
+
 export function Title({ children, sub, right }) {
   return (
     <View style={styles.titleRow}>
@@ -342,6 +355,10 @@ const styles = StyleSheet.create({
   listSub: { color: colors.muted, fontSize: 12, marginTop: 2 },
   listValue: { color: colors.muted, fontSize: 13, fontWeight: '600' },
   iconButton: { width: MIN_TAP, height: MIN_TAP, alignItems: 'center', justifyContent: 'center' },
+  switch: { flexDirection: 'row', gap: 6, backgroundColor: colors.card, borderRadius: 14, padding: 4, marginBottom: 14, borderWidth: 1, borderColor: colors.border },
+  switchBtn: { flex: 1, minHeight: 40, borderRadius: 10, alignItems: 'center', justifyContent: 'center' },
+  switchOn: { backgroundColor: colors.accent },
+  switchText: { color: colors.muted, fontSize: 15, fontWeight: '700' },
   titleRow: { flexDirection: 'row', alignItems: 'flex-start', marginBottom: 18 },
   doneBar: { flexDirection: 'row', justifyContent: 'flex-end', backgroundColor: colors.cardAlt, borderTopWidth: StyleSheet.hairlineWidth, borderTopColor: colors.border },
   doneKey: { minHeight: MIN_TAP, paddingHorizontal: 18, justifyContent: 'center' },

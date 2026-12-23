@@ -169,11 +169,6 @@ const styles = StyleSheet.create({
   macro: { flex: 1, backgroundColor: colors.cardAlt, borderRadius: 12, paddingVertical: 8, alignItems: 'center' },
   macroValue: { fontSize: 17, fontWeight: '800' },
   macroLabel: { color: colors.muted, fontSize: 12, marginTop: 1 },
-  fields: { flexDirection: 'row', gap: 8, marginTop: 8 },
-  dayRow: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', marginTop: 10 },
-  dayArrow: { width: MIN_TAP, height: MIN_TAP, alignItems: 'center', justifyContent: 'center' },
-  dayText: { color: colors.text, fontSize: 14, fontWeight: '700' },
-  barLabel: { color: colors.text, fontSize: 13, fontWeight: '600', marginBottom: 4 },
   note: { color: colors.text, fontSize: 13, marginTop: 12, lineHeight: 19 },
   noteMuted: { color: colors.muted, fontSize: 12, marginTop: 12 },
 });

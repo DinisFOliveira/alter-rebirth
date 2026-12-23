@@ -1,7 +1,7 @@
 import React, { useState } from 'react';
 import { Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
-import { Card, IconButton, LinkList, Title } from '../components';
+import { Card, IconButton, Title } from '../components';
 import AttributeRow from '../AttributeRow';
 import PerfectDays from '../PerfectDays';
 import { FoodWeek, WeightChart } from '../ProgressCharts';
@@ -111,19 +111,6 @@ export default function StatsScreen() {
 
       <QuitSection />
 
-      <LinkList
-        style={{ marginTop: 10 }}
-        items={[
-          {
-            key: 'settings',
-            icon: 'settings-outline',
-            color: colors.muted,
-            label: 'Settings',
-            sub: 'Vacation, gym, haircut, reminders, backup',
-            onPress: () => setSettings(true),
-          },
-        ]}
-      />
       <SettingsSheet visible={settings} onClose={() => setSettings(false)} />
     </ScrollView>
   );

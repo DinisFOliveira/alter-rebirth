@@ -1,10 +1,12 @@
-import React, { useEffect, useState } from 'react';
+import React, { useContext, useEffect, useState } from 'react';
 import { Pressable, StyleSheet, Text, TextInput, View } from 'react-native';
 import * as Haptics from 'expo-haptics';
 import { Button, Card, ProgressBar } from '../components';
 import { SheetScroll } from '../sheets';
 import { colors, MIN_TAP, pixel, textOn } from '../theme';
 import { dayKey, useStore } from '../store';
+import { dayKind, eur, spendsBetween } from '../money';
+import { TabContext } from '../nav';
 import { programStatus } from '../program';
 import { useNow } from '../now';
 import { sleepBucket, sleepMinutes } from '../sleep';
@@ -135,7 +137,8 @@ function Fact({ value, label, color = colors.text }) {
 
 /** The day's review. `header` is the sheet's title, pinned on top of the list. */
 export default function ReviewScreen({ day, header }) {
-  const { state, saveJournal } = useStore();
+  const { state, saveJournal, setNoSpend } = useStore();
+  const openTab = useContext(TabContext);
   const now = useNow();
   const today = dayKey(now);
   // The day being reviewed: today, or yesterday when it was left unreviewed.
@@ -173,9 +176,14 @@ export default function ReviewScreen({ day, header }) {
   const sessionSets = countSets(session);
   const prs = session ? prsOn(state.training, d) : [];
   const slept = sleepMinutes(state.sleep?.[d]);
+  // Money, if you use it: what the day took, or one tap to say it took nothing.
+  const usesMoney = !!state.money.budget || state.money.log.length > 0;
+  const kind = dayKind(state, d);
+  const spent = spendsBetween(state, d, d).reduce((n, e) => n + e.amount, 0);
   const summary = [
     food ? `🍽️ ${fmt(food.kcal || 0)} / ${fmt(target.kcal)} kcal · ${food.protein ?? 0} / ${target.protein} g protein` : isPast ? '🍽️ Food not logged' : '🍽️ Food not logged yet',
     sessionSets ? `🏋️ ${sessionName(session)} · ${sessionSets} sets${prs.length ? ` · 🏆 ${prs.join(', ')}` : ''}` : isPast ? '🏋️ No workout' : '🏋️ No workout today',
+    spent ? `💶 ${eur(spent)} spent${kind === 'under' ? ' · in control ✓' : ''}` : kind === 'zero' ? '💶 No-spend day ★' : null,
     slept != null ? `😴 ${fmtDuration(slept)} of sleep ${isPast ? 'the night before' : 'last night'}` : null,
   ].filter(Boolean);
   const wins = weekWins(state, d);
@@ -227,6 +235,16 @@ export default function ReviewScreen({ day, header }) {
           </Text>
         ))}
       </Card>
+
+      {usesMoney && kind === 'empty' ? (
+        <Card>
+          <Text style={styles.label}>{isPast ? 'Did you spend anything?' : 'Spent anything today?'}</Text>
+          <View style={{ flexDirection: 'row', gap: 10, marginTop: 12 }}>
+            <Button label="Nothing ✓" outline color={colors.accent2} onPress={() => setNoSpend(d, true)} style={{ flex: 1 }} />
+            <Button label="＋ Log it" outline color={colors.accentText} onPress={() => openTab?.('spend', { day: d })} style={{ flex: 1 }} />
+          </View>
+        </Card>
+      ) : null}
 
       <Card>
         <Rating title="How was your mood?" emojis={MOODS} labels={MOOD_LABELS} value={draft.mood} onChange={set('mood')} />
@@ -408,5 +426,4 @@ const styles = StyleSheet.create({
     minHeight: 90,
     textAlignVertical: 'top',
   },
-  noteHint: { color: colors.muted, fontSize: 12, marginTop: -4 },
 });
