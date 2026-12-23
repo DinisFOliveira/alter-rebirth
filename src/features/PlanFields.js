@@ -1,9 +1,9 @@
 import React from 'react';
-import { Pressable, StyleSheet, Text, View } from 'react-native';
+import { Pressable, Text, View } from 'react-native';
 import { estimatedMaintenance } from './plan';
 import { NumberField, fmt } from './planUi';
 import { useStore } from './store';
-import { colors, MIN_TAP } from './theme';
+import { accentStyles, colors, MIN_TAP } from './theme';
 
 // [key, label, unit, min, max, decimals]
 const FIELDS = [
@@ -58,9 +58,9 @@ export default function PlanFields() {
   );
 }
 
-const styles = StyleSheet.create({
+const styles = accentStyles(() => ({
   row: { flexDirection: 'row', gap: 8 },
   small: { color: colors.muted, fontSize: 13, lineHeight: 19 },
   use: { minHeight: MIN_TAP, justifyContent: 'center' },
   link: { color: colors.accentText, fontSize: 15, fontWeight: '600' },
-});
+}));

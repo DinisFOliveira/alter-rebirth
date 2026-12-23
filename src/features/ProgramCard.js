@@ -14,7 +14,8 @@ import { useNow } from './now';
 import { dayKey, useStore } from './store';
 import { colors, MIN_TAP, pixel, numBold } from './theme';
 
-const EVENT_ICON = { miss: '❌', relapse: '💀', heal: '💚', streak: '🔥', rest: '🌧️', workout: '🏋️', comeback: '💪', redeem: '🔁' };
+const EVENT_ICON = {
+  near: '🟡', miss: '❌', relapse: '💀', heal: '💚', streak: '🔥', rest: '🌧️', workout: '🏋️', comeback: '💪', redeem: '🔁' };
 
 function Ring({ value, color, size = 120, stroke = 10, children, ...a11y }) {
   const r = (size - stroke) / 2;

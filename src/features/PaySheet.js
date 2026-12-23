@@ -1,9 +1,9 @@
 import React, { useState } from 'react';
-import { Linking, Platform, StyleSheet, Text, View } from 'react-native';
+import { Linking, Platform, Text, View } from 'react-native';
 import * as Clipboard from 'expo-clipboard';
 import { Button, Card, PageSheet } from './components';
 import { SheetScroll, SheetTitle } from './sheets';
-import { colors, pixelBold } from './theme';
+import { accentStyles, colors, pixelBold } from './theme';
 
 const LINK = 'alterrebirth://spend?amount=AMOUNT&place=PLACE';
 const STEPS = [
@@ -53,7 +53,7 @@ function PayBody({ onClose }) {
   );
 }
 
-const styles = StyleSheet.create({
+const styles = accentStyles(() => ({
   body: { padding: 20, paddingBottom: 40 },
   lead: { color: colors.text, fontSize: 16, lineHeight: 23 },
   step: { flexDirection: 'row', gap: 12 },
@@ -61,4 +61,4 @@ const styles = StyleSheet.create({
   numText: { color: colors.accentText, fontSize: 15, ...pixelBold },
   stepText: { flex: 1, color: colors.text, fontSize: 15, lineHeight: 22 },
   note: { color: colors.muted, fontSize: 13, lineHeight: 19, marginTop: 14 },
-});
+}));

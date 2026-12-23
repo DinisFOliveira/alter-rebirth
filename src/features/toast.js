@@ -1,8 +1,8 @@
 import { useEffect, useSyncExternalStore } from 'react';
-import { Pressable, StyleSheet, Text, View } from 'react-native';
+import { Pressable, Text, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { tabBarTop } from './TabBar';
-import { colors, MIN_TAP } from './theme';
+import { accentStyles, colors, MIN_TAP } from './theme';
 
 /** One short message above the tab bar, on any tab: showToast('Logged', { label: 'Undo', onPress }). */
 let toast = null;
@@ -57,10 +57,10 @@ export default function ToastHost() {
   );
 }
 
-const styles = StyleSheet.create({
+const styles = accentStyles(() => ({
   wrap: { position: 'absolute', left: 16, right: 16, alignItems: 'center', zIndex: 45 },
   toast: { flexDirection: 'row', alignItems: 'center', gap: 4, minHeight: MIN_TAP, paddingLeft: 16, paddingRight: 16, borderRadius: 22, backgroundColor: colors.cardAlt, borderWidth: 1, borderColor: colors.gold },
   text: { color: colors.gold, fontSize: 15, fontWeight: '700', flexShrink: 1, paddingVertical: 8 },
   action: { minHeight: MIN_TAP, minWidth: MIN_TAP, paddingHorizontal: 8, marginRight: -8, justifyContent: 'center', alignItems: 'center' },
   actionText: { color: colors.accentText, fontSize: 15, fontWeight: '700' },
-});
+}));

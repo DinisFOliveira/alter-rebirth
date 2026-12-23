@@ -1,4 +1,51 @@
-import { Platform } from 'react-native';
+import { Platform, StyleSheet } from 'react-native';
+
+/**
+ * The app's highlight colour, one per level, so growing shows everywhere: `fill` is behind white text (over 4.5:1),
+ * `text` goes on dark cards, `soft` is a faint wash. The first levels are grey alters, so they keep the blue.
+ */
+const BLUE = { fill: '#2F6FE4', text: '#5CA8FF', soft: 'rgba(47, 111, 228, 0.14)' };
+export const ACCENTS = [
+  BLUE,
+  BLUE,
+  BLUE,
+  { fill: '#0C7489', text: '#3FD0E8', soft: 'rgba(63, 208, 232, 0.12)' },
+  { fill: '#5661E6', text: '#9AA5FF', soft: 'rgba(124, 140, 255, 0.14)' },
+  { fill: '#8A4BE0', text: '#B98AFF', soft: 'rgba(181, 124, 255, 0.14)' },
+  { fill: '#B23CC9', text: '#EA8CFF', soft: 'rgba(229, 124, 255, 0.13)' },
+  { fill: '#0A7D5E', text: '#2BD9A6', soft: 'rgba(43, 217, 166, 0.12)' },
+  { fill: '#B5530C', text: '#FF9F43', soft: 'rgba(255, 159, 67, 0.12)' },
+  { fill: '#8A6400', text: '#FFC845', soft: 'rgba(255, 200, 69, 0.12)' },
+];
+let accent = BLUE;
+
+/** Sets the highlight colour of a stage (0 to 9). app/index.tsx calls it, and mounts the screens again when it changes. */
+export function setAccent(stage) {
+  accent = ACCENTS[stage] ?? BLUE;
+}
+
+/**
+ * StyleSheet.create for styles with the highlight colour in them: made again when it changes.
+ * @template T
+ * @param {() => T} make
+ * @returns {T}
+ */
+export function accentStyles(make) {
+  let madeFor = null;
+  let sheet = null;
+  return new Proxy(
+    {},
+    {
+      get: (_, name) => {
+        if (madeFor !== accent) {
+          sheet = StyleSheet.create(make());
+          madeFor = accent;
+        }
+        return sheet[name];
+      },
+    }
+  );
+}
 
 export const colors = {
   bg: '#0B0B12',
@@ -9,12 +56,16 @@ export const colors = {
   borderHi: '#34344E',
   text: '#F2F2F7',
   muted: '#8E8EA0',
-  // Fill for buttons and highlights: white text on it passes 4.5:1.
-  accent: '#2F6FE4',
-  // Blue for text and small icons on dark backgrounds (7.2:1 on cards).
-  accentText: '#5CA8FF',
-  // A faint wash of the accent, for highlighted cards and selected rows.
-  accentSoft: 'rgba(47, 111, 228, 0.14)',
+  // Read these three while rendering or inside accentStyles: they follow your level.
+  get accent() {
+    return accent.fill;
+  },
+  get accentText() {
+    return accent.text;
+  },
+  get accentSoft() {
+    return accent.soft;
+  },
   accent2: '#2BD9A6',
   fire: '#FF9F43',
   gold: '#FFC845',

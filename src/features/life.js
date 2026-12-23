@@ -56,6 +56,18 @@ export const focusMinutes = (state) => state.prefs?.focusMin || FOCUS_MIN;
 /** Longer blocks earn a longer break. */
 export const breakMinutes = (focusMin) => (focusMin >= 50 ? 10 : BREAK_MIN);
 
+/** The minutes in a day's focus blocks. The ones from before minutes were kept count as FOCUS_MIN each. */
+export const focusTimeOn = (state, day) => state.focusTime?.[day] ?? FOCUS_MIN * (state.focus?.[day] || 0);
+
+/** `focus` and `focusTime` with a finished block in them: it counts for the day it ended on. */
+export function withBlock(state, { startedAt, endsAt }) {
+  const day = dayKey(new Date(endsAt));
+  return {
+    focus: { ...state.focus, [day]: (state.focus?.[day] || 0) + 1 },
+    focusTime: { ...state.focusTime, [day]: focusTimeOn(state, day) + Math.round((endsAt - startedAt) / 60000) },
+  };
+}
+
 /** Gym cost per workout this month: the monthly fee over the workouts so far (null without a fee). */
 export function costPerWorkout(state, today) {
   const fee = state.prefs?.gymMonthly;

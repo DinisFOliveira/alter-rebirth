@@ -10,7 +10,7 @@ import PlanFields from './PlanFields';
 import { useNow } from './now';
 import { useStore } from './store';
 import { SheetScroll } from './sheets';
-import { colors, MIN_TAP, numBold } from './theme';
+import { accentStyles, colors, MIN_TAP, numBold } from './theme';
 
 /** Asks your goal, activity, weekly pace, body and weights, then shows the calories and macros. */
 export default function GoalSetupSheet({ visible, onClose }) {
@@ -330,7 +330,7 @@ function Field({ label, unit, value, onChange, bad }) {
   );
 }
 
-const styles = StyleSheet.create({
+const styles = accentStyles(() => ({
   screen: { flex: 1, backgroundColor: colors.bg },
   top: { backgroundColor: colors.bg, paddingBottom: 8 },
   header: { flexDirection: 'row', alignItems: 'center', paddingHorizontal: 12, paddingVertical: 6, borderBottomWidth: StyleSheet.hairlineWidth, borderBottomColor: colors.border },
@@ -364,4 +364,4 @@ const styles = StyleSheet.create({
   macro: { flex: 1, backgroundColor: colors.card, borderRadius: 12, paddingVertical: 10, alignItems: 'center', borderWidth: 1, borderColor: colors.border },
   macroValue: { fontSize: 18, fontWeight: '800' },
   macroLabel: { color: colors.muted, fontSize: 12, marginTop: 2 },
-});
+}));

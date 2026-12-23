@@ -1,5 +1,5 @@
 import React from 'react';
-import { Alert, Linking, Pressable, StyleSheet, Switch, Text, View } from 'react-native';
+import { Alert, Linking, Pressable, Switch, Text, View } from 'react-native';
 import { Card } from './components';
 import { REMINDERS, ensurePermission, shiftTime, supported, timeOf } from './reminders';
 import { EXTRA_REMINDERS } from './remindersConfig';
@@ -7,7 +7,7 @@ import { useHealth } from './health';
 import { NIGHT_SCREEN, scheduleGuess, usualSleep, withSchedule } from './sleep';
 import { TimeStepper } from './SleepCard';
 import { useStore } from './store';
-import { colors, MIN_TAP, num } from './theme';
+import { accentStyles, colors, MIN_TAP, num } from './theme';
 
 function Stepper({ label, onPress, a11y }) {
   return (
@@ -145,7 +145,7 @@ export default function RemindersCard() {
   );
 }
 
-const styles = StyleSheet.create({
+const styles = accentStyles(() => ({
   row: { flexDirection: 'row', alignItems: 'center', gap: 12 },
   title: { color: colors.text, fontSize: 17, fontWeight: '700' },
   muted: { color: colors.muted, fontSize: 13, marginTop: 2 },
@@ -157,4 +157,4 @@ const styles = StyleSheet.create({
   timeText: { color: colors.text, fontSize: 15, fontWeight: '700', ...num, minWidth: 48, textAlign: 'center' },
   step: { width: MIN_TAP, height: MIN_TAP, alignItems: 'center', justifyContent: 'center' },
   stepText: { color: colors.accentText, fontSize: 22, fontWeight: '700' },
-});
+}));

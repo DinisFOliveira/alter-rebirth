@@ -1,5 +1,5 @@
 import React, { useState } from 'react';
-import { Pressable, StyleSheet, Text, View } from 'react-native';
+import { Pressable, Text, View } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
 import { addDays, dayKey, daysBetween, parseDay, shiftDay } from './dates';
 import { followsPlan } from './nutrition';
@@ -7,7 +7,8 @@ import { useNow } from './now';
 import { cycleFor, isCustomPlan, shortDate } from './plan';
 import { coreIdsOn, hasCore, isFirstDay, isPerfectDay } from './program';
 import { useStore } from './store';
-import { colors, MIN_TAP, numBold, pixelBold } from './theme';
+import { accentStyles, colors, MIN_TAP, numBold, pixelBold } from './theme';
+import { rulesOn } from './progression';
 import { isRestDay } from './wellbeing';
 
 const VIEWS = [
@@ -19,8 +20,8 @@ const VIEWS = [
 /** What each colour means, behind the ⓘ. */
 const INFO = [
   ['perfect', 'Perfect: every core habit done. Hold a habit\'s name in Today to make it core.'],
-  ['rest', 'Minimum: a rough day where you did the minimum. It is not a miss.'],
-  ['partial', 'Partly done: some core habits done, but not all. It counts as missed.'],
+  ['rest', 'Rough: a day you called rough. Nothing was lost.'],
+  ['partial', 'Partly done: some core habits done. One short, of 3 or more, is no strike.'],
   ['missed', 'Missed: no core habits done.'],
   ['empty', 'Empty: still to come, or before you started. Not counted.'],
 ];
@@ -97,12 +98,12 @@ export default function PerfectDays() {
 const CAL_BACK = 12;
 const WEEKDAYS = ['M', 'T', 'W', 'T', 'F', 'S', 'S'];
 
-function dayStatus(state, d, today) {
+export function dayStatus(state, d, today) {
   if (d > today) return 'future';
   const start = state.program?.startDay || today;
   if (d < start) return 'before';
   if (isPerfectDay(state, d)) return 'perfect';
-  if (isRestDay(state, d)) return 'rest';
+  if (isRestDay(state, d) || rulesOn(state, d).rough) return 'rest';
   if (d === today) return 'open';
   if (!hasCore(state, d)) return 'before';
   if (isFirstDay(state, d)) return 'first';
@@ -113,7 +114,7 @@ function dayStatus(state, d, today) {
 
 const CELL = {
   perfect: { bg: '#1D6B55', mark: '✓', label: 'perfect day' },
-  rest: { bg: '#1E3350', mark: '~', label: 'minimum day' },
+  rest: { bg: '#1E3350', mark: '~', label: 'rough day' },
   partial: { bg: '#4A3A1A', mark: '–', label: 'some core habits, missed' },
   missed: { bg: '#4A1B26', mark: '✕', label: 'missed' },
   open: { bg: colors.cardAlt, mark: '•', label: 'today, still open' },
@@ -182,7 +183,7 @@ function CalendarView({ state }) {
             {first.toLocaleDateString('en-GB', { month: 'long', year: 'numeric' })}
           </Text>
           <Text style={styles.muted}>
-            {counts.perfect} perfect · {counts.missed} missed{counts.rest ? ` · ${counts.rest} minimum` : ''}
+            {counts.perfect} perfect · {counts.missed} missed{counts.rest ? ` · ${counts.rest} rough` : ''}
           </Text>
         </View>
         {arrow(1, 'chevron-forward', 'Next month', month >= last)}
@@ -241,7 +242,7 @@ function PlanView({ state }) {
     Array.from({ length: cols }, (_, c) => Array.from({ length: 7 }, (_, r) => days[(s * cols + c) * 7 + r] ?? null))
   );
   const perfect = days.filter((d) => d.status === 'perfect').length;
-  // Today only counts once it is perfect or a minimum day: until then it is neither won nor missed.
+  // Today only counts once it is perfect or a rough day: until then it is neither won nor missed.
   const counted = days.filter((d) => COUNTED.includes(d.status)).length;
   const left = days.filter((d) => d.status === 'future').length;
   const name = !followsPlan(state) ? `${shortDate(cycle.start)} to ${shortDate(shiftDay(cycle.next, -1))}` : isCustomPlan(state.plan) ? cycle.key : `Year plan ${cycle.key}`;
@@ -328,7 +329,7 @@ function WeeksView({ state }) {
   );
 }
 
-const styles = StyleSheet.create({
+const styles = accentStyles(() => ({
   top: { flexDirection: 'row', alignItems: 'center', gap: 10, marginBottom: 4 },
   // The same ⓘ as next to the alter.
   info: { width: 30, height: 30, borderRadius: 15, borderWidth: 1.5, borderColor: colors.muted, alignItems: 'center', justifyContent: 'center' },
@@ -374,4 +375,4 @@ const styles = StyleSheet.create({
   cellToday: { borderWidth: 1.5, borderColor: colors.accentText },
   cellDate: { color: colors.muted, fontSize: 10, position: 'absolute', top: 3, left: 5 },
   cellMark: { color: colors.text, fontSize: 13, fontWeight: '800', marginTop: 6 },
-});
+}));

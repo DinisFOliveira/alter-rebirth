@@ -26,7 +26,7 @@ import {
 } from './plan';
 import { addDays, dayKey, useStore } from './store';
 import { SheetScroll, SheetTitle } from './sheets';
-import { colors, MIN_TAP, pixel } from './theme';
+import { accentStyles, colors, MIN_TAP, pixel } from './theme';
 
 function Row({ label, value, color = colors.text }) {
   return (
@@ -387,7 +387,7 @@ function PlanBody({ onClose }) {
   );
 }
 
-const styles = StyleSheet.create({
+const styles = accentStyles(() => ({
   screen: { flex: 1, backgroundColor: colors.bg },
   body: { padding: 20, paddingBottom: 48 },
   section: { color: colors.muted, fontSize: 13, fontWeight: '700', letterSpacing: 1.2, marginTop: 8, marginBottom: 8, ...pixel },
@@ -423,4 +423,4 @@ const styles = StyleSheet.create({
   fields: { flexDirection: 'row', gap: 8 },
   undo: { minHeight: MIN_TAP, justifyContent: 'center', alignSelf: 'center', marginTop: 4 },
   undoText: { color: colors.muted, fontSize: 13, textDecorationLine: 'underline' },
-});
+}));

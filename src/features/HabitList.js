@@ -11,7 +11,7 @@ import { countdown, minutesOf, runningTimer, timerOf } from './habitTimers';
 import { useHealth } from './health';
 import { countedToday } from './healthData';
 import { habitParts, habitStreak, habitWeekStreak, isWeekly, useStore } from './store';
-import { colors, MIN_TAP, numBold } from './theme';
+import { accentStyles, colors, MIN_TAP, numBold } from './theme';
 
 const MOMENTS = [
   { key: 'morning', title: 'Morning', icon: 'sunny', color: colors.gold },
@@ -273,7 +273,7 @@ function RowMain({ row, core, focus, showPart, streak, counted, timerText, count
     core ? 'core habit' : null,
     focus ? "today's focus" : null,
     streak > 1 ? `${streak} ${unit} streak` : null,
-    `plus ${h.xp} XP, ${stat.label}`,
+    stat.label,
   ];
   return (
     <Pressable
@@ -311,7 +311,7 @@ function RowMain({ row, core, focus, showPart, streak, counted, timerText, count
   );
 }
 
-const styles = StyleSheet.create({
+const styles = accentStyles(() => ({
   wrap: { marginTop: 10, marginBottom: 4 },
   top: { flexDirection: 'row', alignItems: 'center', gap: 10, minHeight: MIN_TAP },
   heading: { color: colors.text, fontSize: 22, fontWeight: '700' },
@@ -358,4 +358,4 @@ const styles = StyleSheet.create({
   counted: { color: colors.muted, fontSize: 13, marginTop: 1 },
   streak: { color: colors.muted, fontSize: 14, ...numBold },
   foot: { color: colors.muted, fontSize: 13, textAlign: 'center', marginTop: 12, marginBottom: 8 },
-});
+}));

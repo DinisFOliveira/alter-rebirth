@@ -1,10 +1,10 @@
 import React, { useEffect, useState } from 'react';
-import { Animated, Easing, PanResponder, Platform, Pressable, StyleSheet, Text, View } from 'react-native';
+import { Animated, Easing, PanResponder, Platform, Pressable, Text, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { Ionicons } from '@expo/vector-icons';
 import { REVIEW_XP } from './review';
 import { tabBarTop } from './TabBar';
-import { colors, pixel } from './theme';
+import { accentStyles, colors, pixel } from './theme';
 
 const native = Platform.OS !== 'web';
 const SOFT = Easing.bezier(0.22, 1, 0.36, 1);
@@ -71,7 +71,7 @@ export default function ReviewToast({ yesterday = false, onReview, onClose }) {
   );
 }
 
-const styles = StyleSheet.create({
+const styles = accentStyles(() => ({
   // Absolute children ignore the safe area's padding, so the bottom inset is added by hand.
   wrap: { position: 'absolute', left: 12, right: 12, zIndex: 40 },
   main: { flex: 1, flexDirection: 'row', alignItems: 'center', gap: 12, paddingVertical: 12, paddingLeft: 14 },
@@ -93,4 +93,4 @@ const styles = StyleSheet.create({
   title: { color: colors.text, fontSize: 15, fontWeight: '700' },
   sub: { color: colors.accentText, fontSize: 12, marginTop: 2, letterSpacing: 0.5, ...pixel },
   close: { width: 32, height: 32, alignItems: 'center', justifyContent: 'center' },
-});
+}));

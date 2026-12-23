@@ -1,5 +1,5 @@
 import React, { useContext } from 'react';
-import { Pressable, StyleSheet, Text, View } from 'react-native';
+import { Pressable, Text, View } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
 import { Button, Card, LinkList } from './components';
 import { weekToReview } from './insights';
@@ -9,9 +9,11 @@ import { focusMinutes, haircutStatus, shortClean, socialThisWeek } from './life'
 import { daySummary, eur } from './money';
 import { fmt } from './planUi';
 import { celebrate } from './Party';
-import { COMEBACK_XP, SOCIAL_XP } from './progression';
+import { COMEBACK_XP, SOCIAL_XP, progression } from './progression';
+import { shortDate } from './plan';
 import { dayKey, useStore } from './store';
-import { colors, MIN_TAP, pixel } from './theme';
+import { accentStyles, colors, MIN_TAP, pixel } from './theme';
+import { showToast } from './toast';
 import { sessionsPerWeek } from './training';
 
 /** How long you've been clean of your main vice. */
@@ -26,6 +28,34 @@ export function AlterNote({ now }) {
           🛡️ {quit.name}: <Text style={{ color: colors.fire, fontWeight: '700' }}>{shortClean(now.getTime() - quit.startedAt)}</Text> clean
         </Text>
       ) : null}
+    </View>
+  );
+}
+
+/** Back after days with nothing in them: was it a break? Then they weren't misses. */
+export function AwayCard({ gap, today }) {
+  const { state, answerAway } = useStore();
+  const answer = (yes) => {
+    if (yes) {
+      const after = progression({ ...state, vacations: [...(state.vacations || []), gap] }, today);
+      const before = progression(state, today);
+      const back = after.xp - before.xp;
+      // A level won back can bring its evolution, which is a party of its own.
+      if (after.level > before.level) showToast(`👋 Welcome back · level ${after.level} again`);
+      else celebrate({ key: `away-${gap.to}`, emoji: '👋', title: 'Welcome back', sub: back > 0 ? `+${fmt(back)} XP back` : 'Nothing lost. Pick up where you left off.' });
+    }
+    answerAway(gap, yes);
+  };
+  return (
+    <View style={styles.missCard} accessibilityRole="summary">
+      <Text style={styles.missTitle}>👋 Were you on a break?</Text>
+      <Text style={styles.missText}>
+        Nothing logged from {shortDate(gap.from)} to {shortDate(gap.to)}. Ill, away or resting: those {gap.days} days don&apos;t have to count as missed.
+      </Text>
+      <View style={{ flexDirection: 'row', gap: 10, marginTop: 12 }}>
+        <Button label="It was a break" onPress={() => answer(true)} style={{ flex: 1 }} />
+        <Button label="Count them" outline color={colors.muted} onPress={() => answer(false)} style={{ flex: 1 }} />
+      </View>
     </View>
   );
 }
@@ -209,7 +239,7 @@ export function DayLinks({ today, now, onFocus, onMinimum, onSupport }) {
             }
           : null,
         onMinimum
-          ? { key: 'minimum', icon: 'rainy', color: colors.blue, label: 'Rough day?', sub: 'Switch to the minimum', onPress: onMinimum }
+          ? { key: 'minimum', icon: 'rainy', color: colors.blue, label: 'Rough day?', sub: 'Nothing can be lost', onPress: onMinimum }
           : null,
         onSupport ? { key: 'support', icon: 'heart', color: colors.danger, label: 'Need to talk to someone?', onPress: onSupport } : null,
       ]}
@@ -217,7 +247,7 @@ export function DayLinks({ today, now, onFocus, onMinimum, onSupport }) {
   );
 }
 
-const styles = StyleSheet.create({
+const styles = accentStyles(() => ({
   alterNote: { marginTop: -10, marginBottom: 14, gap: 4 },
   quitText: { color: colors.muted, fontSize: 13 },
   missCard: { backgroundColor: '#1F1A2E', borderRadius: 14, padding: 14, marginBottom: 14, borderWidth: 1, borderColor: colors.accentText },
@@ -238,4 +268,4 @@ const styles = StyleSheet.create({
   socialText: { color: colors.text, fontSize: 16, fontWeight: '600', lineHeight: 22, marginTop: 6 },
   socialDone: { flexDirection: 'row', alignItems: 'center', gap: 10, backgroundColor: colors.card, borderRadius: 14, paddingLeft: 14, paddingRight: 10, marginBottom: 10, borderWidth: 1, borderColor: colors.border },
   socialDoneText: { color: colors.text, fontSize: 13, lineHeight: 19, flex: 1, paddingVertical: 10 },
-});
+}));
