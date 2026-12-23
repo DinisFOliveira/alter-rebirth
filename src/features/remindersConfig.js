@@ -8,7 +8,7 @@ import { addDays, dayKey, parseDay } from './dates';
 import { bulkShortfall } from './food';
 import { runningTimer } from './habitTimers';
 import { nextInbody } from './plan';
-import { coreHabitIds, isPerfectDay } from './program';
+import { coreHabitIds, isFirstDay, isPerfectDay } from './program';
 import { REVIEW_XP, isReviewed } from './review';
 import { hasWork, sessionsPerWeek, weekStart, weekVolume } from './training';
 import { haircutStatus } from './life';
@@ -114,7 +114,7 @@ export function reminderBody(r, state, day, today = dayKey()) {
     const done = state.completions[today] || [];
     const ids = state.badDays?.[today] ? minimumIds(state) : coreHabitIds(state);
     const missing = state.habits.filter((h) => ids.includes(h.id) && !done.includes(h.id)).map((h) => h.name);
-    if (missing.length) return `Still to do: ${missing.join(', ')}. Miss it and it's a strike.`;
+    if (missing.length) return `Still to do: ${missing.join(', ')}. ${isFirstDay(state, today) ? 'No strikes on your first day, but every tick is XP.' : "Miss it and it's a strike."}`;
   }
   return r.body;
 }

@@ -244,7 +244,7 @@ export default function TodayScreen() {
       <NeverMissTwice prog={prog} />
       <WeekSummaryCard today={today} now={now} />
 
-      {hour >= 17 && missingCore.length && !prog.todayVacation ? (
+      {hour >= 17 && missingCore.length && !prog.todayVacation && !prog.todayPerfect && !prog.firstDay ? (
         <View style={[styles.warning, hoursLeft <= 3 && styles.warningHot]} accessibilityRole="alert">
           <Text style={styles.warningTitle}>
             ⏳ {hoursLeft <= 1 ? 'Less than an hour' : `${hoursLeft} hours`} left to save today

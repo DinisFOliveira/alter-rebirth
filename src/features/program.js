@@ -31,11 +31,32 @@ export const coreFor = (state, day) => (day >= dayKey() ? coreHabitIds(state) : 
 /** A day with no core habits isn't judged: it can't be perfect and it isn't a miss. */
 export const hasCore = (state, day) => coreFor(state, day).length > 0;
 
-/** True when every core habit for that day was done. */
+/** The core habits until `day`, when that is a day you changed them; empty otherwise. */
+function coreBefore(state, day) {
+  const history = state.program?.coreHistory || [];
+  const i = history.findIndex((e) => e.from === day);
+  return i > 0 ? history[i - 1].ids : [];
+}
+
+/**
+ * True when every core habit for that day was done. On a day you changed them the old ones do too: adding
+ * one late doesn't spoil a day you had already finished.
+ */
 export function isPerfectDay(state, day) {
-  const core = coreFor(state, day);
   const done = state.completions[day] || [];
-  return core.length > 0 && core.every((id) => done.includes(id));
+  const all = (ids) => ids.length > 0 && ids.every((id) => done.includes(id));
+  return all(coreFor(state, day)) || all(coreBefore(state, day));
+}
+
+/**
+ * The day you started, or picked your first core habits. It can be perfect, but it's never a miss: you may
+ * have come at eleven at night.
+ */
+export function isFirstDay(state, day) {
+  const { judgeFrom, coreHistory = [] } = state.program || {};
+  if (day === judgeFrom) return true;
+  const i = coreHistory.findIndex((e) => e.from === day);
+  return i >= 0 && coreHistory[i].ids.length > 0 && !coreHistory[i - 1]?.ids.length;
 }
 
 /** Perfect and missed days in [from, to). */
@@ -45,8 +66,9 @@ function countDays(state, from, to) {
   const start = parseDay(from);
   const n = Math.max(0, daysBetween(from, to));
   for (let i = 0; i < n; i += 1) {
-    if (isPerfectDay(state, dayKey(addDays(start, i)))) successes += 1;
-    else missed += 1;
+    const day = dayKey(addDays(start, i));
+    if (isPerfectDay(state, day)) successes += 1;
+    else if (!isFirstDay(state, day)) missed += 1;
   }
   return { successes, missed };
 }
