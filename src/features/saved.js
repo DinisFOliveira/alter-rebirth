@@ -13,7 +13,7 @@ const UNREAD_KEY = `${KEY}-unread`; // what was there when it couldn't be read
 const RETRY_MS = 500;
 
 /** Reads a key. It asks again for as long as the phone says no: it may still be locked when the app starts. */
-async function read(key) {
+export async function read(key) {
   for (;;) {
     try {
       return await AsyncStorage.getItem(key);
