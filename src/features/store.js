@@ -5,6 +5,7 @@ import { addDays, dayKey, parseDay } from './dates';
 import { NEW_RULES, levelInfo, progression } from './progression';
 import { DEFAULT_CORE, HABIT_PARTS, PLAN_HABITS, PRESETS_VERSION, SKINCARE, SLEEP_HABIT, nameKey, withShortNames } from './habitPresets';
 import { withFinished, withToggled, without } from './habitTimers';
+import { withTickTimes } from './tickTimes';
 import { DEFAULT_PLAN, EMPTY_BODY, cycleFor, isCustomPlan, shortDate } from './plan';
 import { forgetCopies, keepCopy, loadSaved, readUnread, save } from './saved';
 import { EMPTY_TRAINING, activeProgram, endOf, exerciseInfo, fromLibrary, makeSession, newExercise } from './training';
@@ -114,6 +115,7 @@ function makeDefaultState() {
     meals: [], // favourite meals: [{ id, name, kcal, protein }]
     prefs: { coreOnly: false }, // Today shows only the core habits; gymMonthly (€), weekSeen
     parts: {}, // { day: { habitId: ['am', 'pm'] } } for habits done in parts
+    tickedAt: {}, // { day: { habitId: 'HH:MM' } } when today's habits were ticked, see tickTimes.js
     social: { log: [] }, // social challenges: [{ day, key, ok }]
     haircut: null, // day of the last haircut
     focus: {}, // { day: focus blocks finished }
@@ -460,7 +462,8 @@ export function StoreProvider({ children }) {
     if (state) save(state);
   }, [state]);
 
-  const update = (fn) => setState((s) => ({ ...s, ...fn(s) }));
+  // Whatever ticks a habit, the time it happened is noted here.
+  const update = (fn) => setState((s) => withTickTimes(s, { ...s, ...fn(s) }));
   const updateSession = (day, fn) =>
     update((s) => {
       const w = s.training.sessions[day];

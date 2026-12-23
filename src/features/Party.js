@@ -6,7 +6,8 @@ import { colors, numBold, pixelBold } from './theme';
 /**
  * A few seconds of confetti for something you earned: a perfect day, a goal reached, a round number in
  * your wallet. celebrate({ key, emoji, title, sub }) from anywhere; each `key` only once while the app
- * is open. It never blocks a touch, and with Reduce Motion on only the message shows.
+ * is open, and two at once come one after the other. It never blocks a touch, and with Reduce Motion on
+ * only the message shows.
  */
 const PIECES = 44;
 const FALL_MS = 2600;
@@ -14,6 +15,7 @@ const SHOW_MS = 3200;
 const COLORS = [colors.accent2, colors.accentText, colors.gold, colors.fire, colors.danger, '#B57CFF'];
 
 let party = null;
+const waiting = [];
 const seen = new Set();
 const listeners = new Set();
 const set = (next) => {
@@ -28,14 +30,22 @@ const subscribe = (l) => {
 export function celebrate(what) {
   if (seen.has(what.key)) return;
   seen.add(what.key);
-  Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success).catch(() => {});
+  if (party) waiting.push(what);
+  else start(what);
+}
+
+function start(what) {
+  if (what) Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success).catch(() => {});
   set(what);
 }
+
+/** Is there a party on? Something that can wait for its end asks here. */
+export const usePartyOn = () => useSyncExternalStore(subscribe, () => !!party, () => false);
 
 /** Rendered once, in app/index.tsx. */
 export default function PartyHost() {
   const now = useSyncExternalStore(subscribe, () => party, () => null);
-  return now ? <Party key={now.key} what={now} onEnd={() => party === now && set(null)} /> : null;
+  return now ? <Party key={now.key} what={now} onEnd={() => party === now && start(waiting.shift() ?? null)} /> : null;
 }
 
 const rand = (lo, hi) => lo + Math.random() * (hi - lo);

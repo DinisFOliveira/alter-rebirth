@@ -3,7 +3,9 @@ import { Pressable, ScrollView, Text, View } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
 import { Card, IconButton, Title } from '../components';
 import AttributeRow from '../AttributeRow';
-import HabitIcon from '../HabitIcon';
+import HabitGarden from '../HabitGarden';
+import HabitPage from '../HabitPage';
+import GoodCompany from '../GoodCompany';
 import MonthCards from '../MonthCards';
 import PerfectDays from '../PerfectDays';
 import YearPixels from '../YearPixels';
@@ -14,7 +16,7 @@ import { isStale } from '../BackupCard';
 import SettingsSheet from '../SettingsSheet';
 import { TabContext, useBarScroll } from '../nav';
 import { accentStyles, colors, MIN_TAP, numBold, TAB_BAR_SPACE } from '../theme';
-import { habitStreak, useStore } from '../store';
+import { useStore } from '../store';
 import { isReviewed } from '../review';
 import { recentSessions } from '../training';
 import { trendAlerts } from '../insights';
@@ -44,16 +46,12 @@ export default function StatsScreen() {
   };
   const [settings, setSettings] = useState(false);
   const [year, setYear] = useState(false);
+  const [habit, setHabit] = useState(null); // the habit whose page is open
   const today = dayKey(useNow());
   const prog = progression(state, today);
   const alerts = trendAlerts(state, today);
   const journalCount = Object.values(state.journal).filter(isReviewed).length;
   const workouts = recentSessions(state.training, 10000).length;
-  const streaks = state.habits
-    .map((h) => ({ h, s: habitStreak(state, h.id) }))
-    .filter((x) => x.s > 0)
-    .sort((a, b) => b.s - a.s)
-    .slice(0, 8);
 
   return (
     <ScrollView {...barScroll} contentContainerStyle={{ padding: 20, paddingBottom: TAB_BAR_SPACE }}>
@@ -122,21 +120,12 @@ export default function StatsScreen() {
 
       <MonthCards today={today} />
 
-      {streaks.length ? (
-        <Card>
-          <Text style={[styles.cardTitle, { marginBottom: 8 }]}>Top habit streaks</Text>
-          {streaks.map(({ h, s }) => (
-            <View key={h.id} style={styles.streakRow}>
-              <HabitIcon habit={h} size={30} />
-              <Text style={styles.streakName}>{h.name}</Text>
-              <Text style={[styles.streakValue, { color: colors.fire }]}>🔥 {s}</Text>
-            </View>
-          ))}
-        </Card>
-      ) : null}
+      <HabitGarden today={today} onOpen={setHabit} />
+      <GoodCompany today={today} onOpen={setHabit} />
 
       <QuitSection />
 
+      <HabitPage habit={habit} onClose={() => setHabit(null)} />
       <YearPixels visible={year} onClose={() => setYear(false)} />
       <SettingsSheet visible={settings} onClose={() => setSettings(false)} />
     </ScrollView>
@@ -165,14 +154,4 @@ const styles = accentStyles(() => ({
   },
   statValue: { fontSize: 22, fontWeight: '800', ...numBold },
   statLabel: { color: colors.muted, fontSize: 12, marginTop: 4, textAlign: 'center' },
-  streakRow: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 10,
-    paddingVertical: 8,
-    borderBottomWidth: 1,
-    borderBottomColor: colors.border,
-  },
-  streakName: { color: colors.text, fontSize: 15, flex: 1 },
-  streakValue: { fontWeight: '700' },
 }));
