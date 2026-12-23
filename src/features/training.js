@@ -215,11 +215,23 @@ export function bestE1rm(training, name, day = dayKey()) {
 
 const fmtKgNum = (kg) => `${Math.round(kg * 100) / 100}`;
 
+const BREAK_DAYS = 14;
+const LONG_BREAK_DAYS = 28;
+
+/** Weeks without any workout since the last time you did an exercise (0 if you kept training). */
+export function weeksOff(training, last, day = dayKey()) {
+  if (!last?.day) return 0;
+  const days = sessionDays(training).filter((d) => d >= last.day && d < day && hasWork(training.sessions[d]));
+  const longest = [...days, day].reduce((n, d, i, all) => (i ? Math.max(n, daysBetween(all[i - 1], d)) : 0), 0);
+  return longest >= BREAK_DAYS ? Math.floor(longest / 7) : 0;
+}
+
 /**
- * Progressive overload: what to aim for today, from last time.
+ * Progressive overload: what to aim for today, from last time. After some weeks `off` it eases you back in,
+ * and while `cutting` holding your strength is the aim.
  * Returns { text, kg (the weight to use, null if unknown), reps (the reps to aim for), up }.
  */
-export function suggestion(name, last, info = exerciseInfo(name)) {
+export function suggestion(name, last, info = exerciseInfo(name), { off = 0, cutting = false } = {}) {
   const [low, high] = info.reps;
   const unit = info.secs ? ' s' : ' reps';
   if (!last) {
@@ -237,6 +249,13 @@ export function suggestion(name, last, info = exerciseInfo(name)) {
   const top = last.sets.filter((s) => (s.kg || 0) === topKg);
   const best = Math.max(...top.map((s) => s.reps));
   const allTop = top.every((s) => s.reps >= high);
+  if (off) {
+    const back = `${off} weeks off`;
+    if (!(topKg > 0)) return { text: `${back}: stop ${info.secs ? 'well before your limit' : '3 reps early'} today. It comes back fast.`, kg: topKg, reps: Math.min(best, low) };
+    const step = info.step || 2.5;
+    const kg = Math.max(step, Math.floor((topKg * (off * 7 >= LONG_BREAK_DAYS ? 0.8 : 0.9)) / step) * step);
+    return { text: `${back}: start at ${fmtKgNum(kg)} kg. You'll be back at ${fmtKgNum(topKg)} in no time.`, kg, reps: low };
+  }
   if (allTop && info.step > 0) {
     const kg = Math.round((topKg + info.step) * 100) / 100;
     return { text: `You hit ${high}${unit} on every set: go up to ${fmtKgNum(kg)} kg.`, kg, reps: low, up: true };
@@ -249,6 +268,7 @@ export function suggestion(name, last, info = exerciseInfo(name)) {
     return { text: `Get every set to ${high}${unit}${topKg > 0 ? ` at ${fmtKgNum(topKg)} kg` : ''}, then ${topKg > 0 ? 'the weight goes up' : 'make it harder'}.`, kg: topKg, reps: high };
   }
   const what = topKg > 0 ? `${fmtKgNum(topKg)} kg × ${best}` : info.secs ? `${best} s` : `${best} reps`;
+  if (cutting) return { text: `Match ${what}. Holding your strength while you cut is the win.`, kg: topKg, reps: best };
   return { text: `Beat ${what}: one more${info.secs ? ' second' : ' rep'} on at least one set.`, kg: topKg, reps: best };
 }
 
@@ -322,7 +342,7 @@ export const STALL_SESSIONS = 3;
 
 /**
  * Stalled: the last 3 times you did this exercise (before `day`), none beat the best from before
- * them. Needs 4 sessions of it.
+ * them. Needs 4 sessions of it. Building back up after dropping the weight isn't a stall.
  */
 export function isStalled(training, name, day = dayKey()) {
   const tops = sessionDays(training)
@@ -332,7 +352,8 @@ export function isStalled(training, name, day = dayKey()) {
     .map((ex) => Math.max(...workSets(ex).map(setScore)));
   if (tops.length < STALL_SESSIONS + 1) return false;
   const before = Math.max(...tops.slice(0, -STALL_SESSIONS));
-  return Math.max(...tops.slice(-STALL_SESSIONS)) <= before;
+  const recent = tops.slice(-STALL_SESSIONS);
+  return Math.max(...recent) <= before && recent[STALL_SESSIONS - 1] <= recent[0];
 }
 
 /** What to change when a lift has stalled. */
