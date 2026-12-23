@@ -22,19 +22,21 @@ export default function MoneyWallet({ now, today }) {
   const { accounts } = state.money;
   const [open, setOpen] = useState(null); // {} to add an account, { id } for one of yours
   const t212 = accounts.find((a) => a.kind === 't212');
-  const [live, setLive] = useState(/** @type {{ busy: boolean, error: string | null, code?: string }} */ ({ busy: false, error: null }));
+  const [last, setLast] = useState(/** @type {{ busy: boolean, error: string | null, code?: string, at?: number }} */ ({ busy: false, error: null }));
+  const at = t212?.at;
+  // What went wrong is old news once there are newer numbers, like after connecting again with a new key.
+  const live = last.error && last.at !== at ? { busy: last.busy, error: null } : last;
 
   const refresh = async () => {
-    setLive({ busy: true, error: null });
+    setLast({ busy: true, error: null });
     try {
       syncT212(await refreshT212());
-      setLive({ busy: false, error: null });
+      setLast({ busy: false, error: null });
     } catch (e) {
-      setLive({ busy: false, error: e.message, code: e.code });
+      setLast({ busy: false, error: e.message, code: e.code, at });
     }
   };
   // Trading 212 updates by itself when you open the page or come back to the app.
-  const at = t212?.at;
   useEffect(() => {
     if (!at) return undefined;
     const check = () => Date.now() - at > T212_FRESH && refresh();
@@ -173,11 +175,14 @@ function Goals({ today, nowMs }) {
     setForm(null);
   };
   const add = (g, amount, move = false) => {
-    if (move) moveKept(g.id, amount);
-    else addToGoal(g.id, amount);
+    const put = move ? moveKept : addToGoal;
+    put(g.id, amount);
+    // Taking out more than it has stops at 0, so only what really moved is put back.
+    const undo = { label: 'Undo', onPress: () => put(g.id, -Math.max(amount, -g.saved)) };
     if (g.saved < g.target && g.saved + amount >= g.target) {
       celebrate({ key: `goal-${g.id}`, emoji: '🎯', title: `${g.name}: done!`, sub: `${eur(g.target)} saved. That was all you.` });
-    } else showToast(`${amount > 0 ? '+' : ''}${eur(amount)} · ${g.name}`);
+      showToast(`+${eur(amount)} · ${g.name}`, undo);
+    } else showToast(`${amount > 0 ? '+' : ''}${eur(amount)} · ${g.name}`, undo);
   };
 
   return (
@@ -289,7 +294,7 @@ function Goals({ today, nowMs }) {
 
 /** Want something? Wait 30 days. Skipping it counts as money kept. */
 function Wishes({ today }) {
-  const { state, addWish, resolveWish, deleteWish } = useStore();
+  const { state, addWish, resolveWish, reopenWish, deleteWish } = useStore();
   const wishes = state.money.wishes.filter((w) => !w.done);
   const [form, setForm] = useState(null); // { name, price } while adding one
   const p = form ? parseEuros(form.price, 0.01, 1000000) : null;
@@ -300,8 +305,14 @@ function Wishes({ today }) {
     addWish({ name: form.name.trim().slice(0, 30), price: p }, today);
     setForm(null);
   };
+  const undo = (w) => ({ label: 'Undo', onPress: () => reopenWish(w.id) });
+  const buy = (w) => {
+    resolveWish(w.id, 'bought', today);
+    showToast(`🛍️ ${w.name} · ${eur(w.price)} logged`, undo(w));
+  };
   const skip = (w) => {
     resolveWish(w.id, 'skipped', today);
+    showToast(`👋 ${w.name} is off the list`, undo(w));
     celebrate({ key: `wish-${w.id}`, emoji: '👋', title: `${eur(w.price)} kept`, sub: `You didn't need "${w.name}".` });
   };
 
@@ -331,7 +342,7 @@ function Wishes({ today }) {
             {s.ready ? null : <ProgressBar value={1 - s.wait / WISH_WAIT} color={colors.gold} height={6} />}
             <Text style={ui.small}>{s.ready ? `${WISH_WAIT} days passed. Still want it?` : `Wait ${s.wait} more day${s.wait === 1 ? '' : 's'} (until ${shortDate(s.readyOn)})`}</Text>
             <View style={[ui.chips, { marginTop: 4 }]}>
-              {s.ready ? <Chip label="🛍️ Bought it" a11y={`Bought ${w.name}`} onPress={() => resolveWish(w.id, 'bought', today)} /> : null}
+              {s.ready ? <Chip label="🛍️ Bought it" a11y={`Bought ${w.name}`} onPress={() => buy(w)} /> : null}
               <Chip label={`👋 Don't need it (+${eur(w.price)} kept)`} a11y={`Don't need ${w.name}`} color={colors.accent2} onPress={() => skip(w)} />
             </View>
           </View>

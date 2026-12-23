@@ -217,7 +217,7 @@ export default function ProgramCard() {
             ? `Building since ${shortDate(run.phaseSince)} · the cut ends 31 May`
             : run.phaseKey === 'cut'
               ? `Cutting since ${shortDate(run.phaseSince)} · ends 31 May`
-              : 'Maintaining until 31 Aug · next build starts 1 Sep'}
+              : 'Maintaining until 31 Aug · next build starts 1 Sept'}
       </Text>
     </>
   );

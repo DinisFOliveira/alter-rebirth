@@ -149,12 +149,12 @@ export function reminderKey(state, today = dayKey()) {
     weekVolume(state.training, today).sessions,
     usualTrainingDays(state, today) ? [...usualTrainingDays(state, today)] : null,
     nextInbody(state, today).due,
-    (state.quits || []).map((q) => q.startedAt),
+    (state.quits || []).map((q) => [q.name, q.startedAt]),
     haircutStatus(state, today)?.dueOn ?? null,
     state.timer?.endsAt ?? null,
     habitTimer,
     (state.money?.subs || []).map((s) => [s.name, s.amount, s.dayOfMonth, s.until]),
-    (state.vacations || []).length,
+    (state.vacations || []).map((v) => [v.from, v.to]),
     !!state.badDays?.[today] && minimumDone(state, today),
   ]);
 }

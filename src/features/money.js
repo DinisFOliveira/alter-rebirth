@@ -225,6 +225,19 @@ const spentOn = (state, day) => sum(monthLog(state, day).filter((e) => e.day ===
 
 const SILENT_DAYS = 3;
 
+/** How many days of a month that is over were in a stretch long enough to look forgotten. */
+function forgottenIn(state, month) {
+  let all = 0;
+  let run = 0;
+  const last = lastDayOf(month);
+  for (let d = monthStart(state, month); d <= last; d = addDayKey(d, 1)) {
+    run = dayKind(state, d) === 'empty' ? run + 1 : 0;
+    if (run === SILENT_DAYS) all += SILENT_DAYS;
+    else if (run > SILENT_DAYS) all += 1;
+  }
+  return all;
+}
+
 /**
  * The days of this month right before `day` with nothing logged and nothing said, oldest first, when there are
  * enough of them in a row to look forgotten instead of free.
@@ -408,6 +421,7 @@ export function lastMonthReview(state, today) {
   const whole = (month) => monthStart(state, month).endsWith('-01');
   const before = whole(first) && whole(prevMonth) ? sum(spendsBetween(state, `${prevMonth}-01`, lastDayOf(prevMonth))) : 0;
   const budget = monthBudget(state, first);
+  const forgotten = forgottenIn(state, first);
   const income = state.money?.income || null;
   return {
     name: monthName(`${first}-01`),
@@ -416,6 +430,8 @@ export function lastMonthReview(state, today) {
     underBudget: budget != null ? budget - spent : null,
     before: before || null,
     top: byCategory(spends)[0] || null,
+    // With days nobody logged, that is the most it can have been.
+    forgotten,
     rate: income && whole(first) ? (income - spent) / income : null,
   };
 }

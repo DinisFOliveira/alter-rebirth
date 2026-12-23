@@ -46,6 +46,9 @@ const EMPTY = {
   focusHabit: null,
 };
 
+// What you wrote and didn't save, { day, draft }: the sheet closes with a swipe, and it's there when you come back.
+let unsaved = null;
+
 /** An optional free-text answer. */
 function Note({ title, placeholder, value, onChange }) {
   return (
@@ -149,11 +152,11 @@ export default function ReviewScreen({ day, header, onSaved }) {
   const d = day || today;
   const isPast = d !== today;
   const saved = state.journal[d];
-  const [draft, setDraft] = useState(() => ({ ...EMPTY, ...(saved?.reviewed ? saved : { mood: saved?.mood ?? 0 }) }));
+  const [draft, setDraft] = useState(() => (unsaved?.day === d ? unsaved.draft : { ...EMPTY, ...(saved?.reviewed ? saved : { mood: saved?.mood ?? 0 }) }));
   const [justSaved, setJustSaved] = useState(false);
   const [support, setSupport] = useState(false);
   // The 30-second review is mood + energy (+ sleep, already filled in). The rest is optional.
-  const hasExtras = !!(saved?.time?.length || saved?.wins?.length || saved?.improve || saved?.upset || saved?.focusHabit);
+  const hasExtras = [saved, draft].some((e) => !!(e?.time?.length || e?.wins?.length || e?.improve || e?.upset || e?.focusHabit));
   const [more, setMore] = useState(hasExtras);
   // The sleep you logged this morning answers the sleep question, also when you correct it later.
   const loggedSleep = sleepBucket(sleepMinutes(state.sleep?.[d]));
@@ -165,7 +168,11 @@ export default function ReviewScreen({ day, header, onSaved }) {
     return () => clearTimeout(t);
   }, [justSaved]);
 
-  const set = (key) => (v) => setDraft((prev) => ({ ...prev, [key]: v }));
+  const set = (key) => (v) => {
+    const next = { ...draft, [key]: v };
+    unsaved = { day: d, draft: next };
+    setDraft(next);
+  };
   const done = isReviewed(saved);
 
   // What today looked like, worked out from the rest of the app.
@@ -199,6 +206,7 @@ export default function ReviewScreen({ day, header, onSaved }) {
   const onSave = () => {
     if (!canSave) return;
     const entry = { ...saved, ...draft, sleep: sleepValue ?? null, reviewed: true };
+    unsaved = null;
     saveJournal(d, entry);
     if (done) {
       Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success).catch(() => {});

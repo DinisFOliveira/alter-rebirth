@@ -5,7 +5,7 @@ import { Ionicons } from '@expo/vector-icons';
 import { Button, Card, KEYBOARD_DONE, KeyboardDoneBar, LinkList, PageSheet } from './components';
 import { dayKey } from './dates';
 import { parseEuros } from './money';
-import { askDelete, dayName, moneyStyles as ui } from './moneyUi';
+import { askDelete, Chip, dayName, moneyStyles as ui } from './moneyUi';
 import { useNow } from './now';
 import { SheetScroll, SheetTitle } from './sheets';
 import { useStore } from './store';
@@ -70,9 +70,11 @@ function Form({ account, kind, onClose }) {
   const { addAccount, updateAccount, deleteAccount } = useStore();
   const info = kindInfo(kind);
   const [name, setName] = useState(account?.name ?? (kind === 'cash' || kind === 'savings' || kind === 'crypto' ? info.label : ''));
-  const [value, setValue] = useState(account ? String(account.value) : '');
-  // Below zero is fine: an overdraft counts too.
-  const v = parseEuros(value, -10000000, 100000000);
+  const [value, setValue] = useState(account ? String(Math.abs(account.value)) : '');
+  // Below zero is fine, an overdraft counts too, but the number pad has no minus.
+  const [owed, setOwed] = useState(account?.value < 0);
+  const typed = parseEuros(value, -10000000, 100000000);
+  const v = owed && typed > 0 ? -typed : typed;
   const ready = v != null;
 
   const save = () => {
@@ -100,6 +102,12 @@ function Form({ account, kind, onClose }) {
           accessibilityLabel="What it has now, in euros"
           style={[ui.input, styles.value]}
         />
+        {kind === 'bank' || kind === 'card' ? (
+          <View style={ui.chips}>
+            <Chip role="radio" on={!owed} label="I have it" onPress={() => setOwed(false)} />
+            <Chip role="radio" on={owed} label="I owe it" onPress={() => setOwed(true)} />
+          </View>
+        ) : null}
         <Text style={[styles.label, { marginTop: 16 }]}>Name</Text>
         <TextInput
           value={name}

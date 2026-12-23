@@ -80,6 +80,15 @@ export function useSheetOpen() {
   return useSyncExternalStore(subscribe, () => sheets.size > 0, () => false);
 }
 
+/** Inside a sheet: while `on`, swiping down doesn't close it, so half-finished changes aren't lost by accident. It needs its own way out. */
+export function useSheetLock(on) {
+  const navigation = useNavigation();
+  useEffect(() => {
+    navigation.setOptions({ gestureEnabled: !on });
+    return () => navigation.setOptions({ gestureEnabled: true });
+  }, [on, navigation]);
+}
+
 /** The content of the sheet screen sheet/[id]. */
 export function SheetScreen({ id }) {
   const navigation = useNavigation();
