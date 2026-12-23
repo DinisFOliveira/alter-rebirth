@@ -1,0 +1,60 @@
+name: TestFlight retry
+
+# GitHub sometimes has no free macOS runner: the upload job waits 15 minutes and is
+# dropped before its first step. This runs it again until it gets one. A build that
+# really started and failed is left alone, and so is one replaced by a newer push.
+
+on:
+  workflow_run:
+    workflows: ["TestFlight"]
+    types: [completed]
+    branches: ["main"]
+
+permissions:
+  actions: write
+
+concurrency:
+  group: testflight-retry
+
+jobs:
+  retry:
+    name: Run it again if no Mac was free
+    if: github.event.workflow_run.conclusion == 'failure' && github.event.workflow_run.event != 'pull_request'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 350
+    env:
+      GH_TOKEN: ${{ github.token }}
+      GH_REPO: ${{ github.repository }}
+      RUN_ID: ${{ github.event.workflow_run.id }}
+    steps:
+      - name: Retry
+        shell: bash
+        run: |
+          run="repos/$GH_REPO/actions/runs/$RUN_ID"
+          pause="${PAUSE:-60}"
+          for try in $(seq 1 20); do
+            # Wait for the attempt to end (a failed request counts as not ended yet).
+            until [[ "$(gh api "$run" --jq .status || true)" == "completed" ]]; do sleep "$pause"; done
+
+            conclusion="$(gh api "$run" --jq .conclusion)"
+            if [[ "$conclusion" != "failure" ]]; then
+              echo "The build ended as: $conclusion."
+              exit 0
+            fi
+            # Jobs dropped while waiting for a runner have no steps.
+            dropped="$(gh api "$run/jobs" --jq '[.jobs[] | select(.conclusion != "success" and .conclusion != "skipped")] | length > 0 and all(.[]; (.steps | length) == 0)')"
+            if [[ "$dropped" != "true" ]]; then
+              echo "The build started and failed: running it again won't help."
+              exit 0
+            fi
+            latest="$(gh api "repos/$GH_REPO/actions/workflows/testflight.yml/runs?branch=main&per_page=1" --jq '.workflow_runs[0].id')"
+            if [[ "$latest" != "$RUN_ID" ]]; then
+              echo "A newer build took its place."
+              exit 0
+            fi
+
+            echo "No macOS runner was free. Running it again ($try)."
+            gh run rerun "$RUN_ID" --failed || gh run rerun "$RUN_ID"
+            sleep "$pause"
+          done
+          echo "::warning::Still no macOS runner. Run the TestFlight workflow again later."
