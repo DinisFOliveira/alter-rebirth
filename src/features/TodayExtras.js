@@ -135,7 +135,7 @@ export function SocialCard({ today }) {
   return (
     <Card>
       <Text style={styles.kicker}>
-        THIS WEEK&apos;S CHALLENGE · {s.step}/{s.of}
+        THIS WEEK&apos;S CHALLENGE · {s.of ? `${s.step}/${s.of}` : `No. ${s.step}`}
       </Text>
       <Text style={styles.socialText}>🗣️ {s.challenge.text}</Text>
       <View style={{ flexDirection: 'row', gap: 10, marginTop: 12 }}>

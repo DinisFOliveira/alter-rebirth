@@ -5,6 +5,7 @@ import { Button, Card, IconButton, ProgressBar, PromptModal, showActions } from 
 import { colors, pixelBold, numBold } from './theme';
 import { useStore } from './store';
 import { QUIT_MILESTONES as MILESTONES, moneySaved } from './life';
+import { eur } from './money';
 import { parseNumber } from './planUi';
 
 const DAY = 24 * 60 * 60 * 1000;
@@ -86,7 +87,7 @@ function QuitCard({ quit, now, onReset, onMenu, onSetCost }) {
 
         {saved != null ? (
           <Text style={styles.money} accessibilityLabel={`${saved.toFixed(2)} euros saved`}>
-            💶 €{saved.toFixed(saved % 1 ? 2 : 0)} saved <Text style={styles.meta}>(€{quit.perDay}/day)</Text>
+            💶 {eur(saved)} saved <Text style={styles.meta}>({eur(quit.perDay)}/day)</Text>
           </Text>
         ) : (
           <Button label="What did it cost you today?" outline color={colors.muted} onPress={onSetCost} style={{ marginTop: 12 }} />
@@ -114,7 +115,7 @@ export default function QuitSection() {
   }, []);
 
   const confirmReset = (q) =>
-    Alert.alert('Reset the timer?', "It's okay — what matters is starting again. Your best run is saved.", [
+    Alert.alert('Reset the timer?', `It's okay — what matters is starting again. Your best run ${q.perDay ? 'and the money you kept are' : 'is'} saved.`, [
       { text: 'Cancel', style: 'cancel' },
       {
         text: 'Reset',
