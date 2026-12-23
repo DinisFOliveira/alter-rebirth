@@ -1,4 +1,4 @@
-import React, { useContext, useEffect, useState } from 'react';
+import React, { useCallback, useContext, useEffect, useRef, useState } from 'react';
 import { Alert, LayoutAnimation, Platform, Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
 import * as Haptics from 'expo-haptics';
 import { Ionicons } from '@expo/vector-icons';
@@ -16,6 +16,8 @@ import FocusSheet from '../FocusSheet';
 import { AlterNote, DayLinks, HaircutNote, NeverMissTwice, SocialCard, VacationBanner, WeekSummaryCard } from '../TodayExtras';
 import AlterAvatar from '../AlterAvatar';
 import { STAGES, STATS, STAT_KEYS, stageIndexFor } from '../alter';
+import { PLAN_HABITS, nameKey } from '../habitPresets';
+import { goTo, onTap } from '../links';
 import { TabContext, useBarScroll } from '../nav';
 import { CaloriesMini } from '../CaloriesView';
 import { isPerfectDay, programStatus } from '../program';
@@ -64,6 +66,33 @@ export default function TodayScreen() {
   const { state, toggleHabit, togglePart, addHabit, updateHabit, deleteHabit, toggleCore, setBadDay, toggleHabitTimer, resetHabitTimer, finishHabitTimer, setPref } =
     useStore();
   const [focusOpen, setFocusOpen] = useState(false);
+  // Opened from a reminder or the habits widget: straight to them, past the cards on top. The first time, the page
+  // still has to be laid out, so onLayout does it.
+  const page = useRef(null);
+  const barRef = barScroll.ref;
+  const setPage = useCallback(
+    (view) => {
+      page.current = view;
+      barRef?.(view);
+    },
+    [barRef]
+  );
+  const habitsY = useRef(null);
+  const toHabits = useRef(false);
+  const showHabits = () => {
+    if (!toHabits.current || habitsY.current === null) return;
+    toHabits.current = false;
+    page.current?.scrollTo({ y: Math.max(0, habitsY.current - 8), animated: false });
+  };
+  useEffect(
+    () =>
+      onTap('habits', () => {
+        toHabits.current = true;
+        showHabits();
+      }),
+    []
+  );
+  useEffect(() => onTap('focus', () => setFocusOpen(true)), []);
   const [support, setSupport] = useState(false);
   const [adding, setAdding] = useState(false);
   const [pickingCore, setPickingCore] = useState(false);
@@ -102,12 +131,15 @@ export default function TodayScreen() {
     const after = [...doneToday, habit.id];
     const perfectAfter = !prog.todayVacation && run.coreIds.length > 0 && run.coreIds.every((id) => after.includes(id));
     const mult = prog.multiplier;
+    // Ticking "Weigh in" isn't telling the plan what the scale said.
+    const weighed = nameKey(habit.name) !== nameKey(PLAN_HABITS.weighIn) || state.body.weights[today] != null;
+    const ask = weighed ? null : { label: 'Log the weight', onPress: () => goTo('weigh') };
     if (perfectAfter && !prog.todayPerfect) {
       celebrate({ key: `perfect-${today}`, emoji: '🔥', title: 'Perfect day', sub: `All of today's XP ×${mult.toFixed(2)}` });
     } else if (perfectAfter) {
-      showToast(`+${habit.xp} × ${mult.toFixed(2)} = +${Math.round(habit.xp * mult)} XP`);
+      showToast(`+${habit.xp} × ${mult.toFixed(2)} = +${Math.round(habit.xp * mult)} XP`, ask);
     } else {
-      showToast(`+${habit.xp} XP`);
+      showToast(`+${habit.xp} XP`, ask);
     }
   };
 
@@ -235,6 +267,7 @@ export default function TodayScreen() {
     <View style={{ flex: 1 }}>
     <ScrollView
       {...barScroll}
+      ref={setPage}
       contentContainerStyle={styles.container}
       keyboardShouldPersistTaps="handled"
       keyboardDismissMode="on-drag"
@@ -367,6 +400,12 @@ export default function TodayScreen() {
       ) : null}
 
       {state.habits.length ? (
+        <View
+          onLayout={(e) => {
+            habitsY.current = e.nativeEvent.layout.y;
+            showHabits();
+          }}
+        >
         <HabitList
           today={today}
           now={now}
@@ -386,6 +425,7 @@ export default function TodayScreen() {
           onEdit={setEditing}
           onDelete={confirmDelete}
         />
+        </View>
       ) : null}
 
       <View style={{ marginTop: 8 }}>
