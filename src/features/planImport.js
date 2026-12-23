@@ -14,7 +14,7 @@
  * Anything missing gets a sensible value, anything unsafe is brought back into range, and every
  * change is listed in `warnings` so you see it before applying the plan.
  */
-import { addDays, dayKey, daysBetween, parseDay } from './dates';
+import { dayKey, daysBetween, shiftDay } from './dates';
 import { PLAN_HABITS, nameKey, presetFor } from './habitPresets';
 import { fromMin } from './clock';
 import { EXERCISES, MUSCLES, exKey, guessMuscle, libraryName, muscleOf } from './exercises';
@@ -342,7 +342,7 @@ const num = (v) => {
 const clamp = (v, lo, hi) => Math.min(hi, Math.max(lo, v));
 const round = (v, step = 1) => Number((Math.round(v / step) * step).toFixed(6));
 const r2 = (v) => Math.round(v * 100) / 100;
-const shift = (key, n) => dayKey(addDays(parseDay(key), n));
+const shift = shiftDay;
 const short = (s, max) => String(s).replace(/\s+/g, ' ').trim().slice(0, max);
 
 function phaseType(t) {
