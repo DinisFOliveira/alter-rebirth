@@ -478,7 +478,7 @@ export default function CaloriesView() {
 
       <View style={styles.weightRow}>
         <View style={{ flex: 1 }}>
-          <NumberField label={`Weight · ${dayLabel.toLowerCase()}`} unit="kg" value={weight} decimals={1} min={30} max={300} onCommit={saveWeight} />
+          <NumberField key={day} label={`Weight · ${dayLabel.toLowerCase()}`} unit="kg" value={weight} decimals={1} min={30} max={300} onCommit={saveWeight} />
         </View>
       </View>
 

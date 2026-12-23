@@ -1,4 +1,4 @@
-import React, { useState } from 'react';
+import React, { useEffect, useRef, useState } from 'react';
 import { StyleSheet, Text, TextInput, View } from 'react-native';
 import { KEYBOARD_DONE } from './components';
 import { colors, MIN_TAP } from './theme';
@@ -23,27 +23,42 @@ export function parseNumber(text, min, max) {
   return Number.isFinite(n) && n >= min && n <= max ? n : undefined;
 }
 
-/** A small numeric field that saves when you leave it. */
-export function NumberField({ label, unit, value, onCommit, min, max, decimals = 0 }) {
+/**
+ * A small numeric field that saves when you leave it, or as you type with `live`: for a form with its own
+ * button, because on the iPhone tapping that button doesn't leave the field.
+ */
+export function NumberField({ label, unit, value, onCommit, min, max, decimals = 0, live = false }) {
   const saved = value != null ? String(value) : '';
   // While you type, the field shows your draft; otherwise it always shows the saved value.
   const [draft, setDraft] = useState(null);
   const [refused, setRefused] = useState(false); // what you typed was out of range, so the saved value came back
-  const commit = () => {
-    const n = draft == null ? undefined : parseNumber(draft, min, max);
-    setRefused(draft != null && n === undefined);
-    setDraft(null);
-    if (n === undefined) return;
+  const save = (n) => {
     const rounded = n == null ? null : Math.round(n * 10 ** decimals) / 10 ** decimals;
     if (rounded !== (value ?? null)) onCommit(rounded);
   };
+  const commit = () => {
+    if (draft == null) return;
+    const n = parseNumber(draft, min, max);
+    setRefused(n === undefined);
+    setDraft(null);
+    if (n !== undefined && !live) save(n);
+  };
+  // Gone while you were typing (another day, a button that closes the form): it saves what you typed.
+  const leave = useRef(commit);
+  useEffect(() => {
+    leave.current = commit;
+  });
+  useEffect(() => () => leave.current(), []);
   return (
     <View style={styles.field}>
       <Text style={styles.fieldLabel}>{label}</Text>
       <View style={styles.inputWrap}>
         <TextInput
           value={draft ?? saved}
-          onChangeText={setDraft}
+          onChangeText={(v) => {
+            setDraft(v);
+            if (live) save(parseNumber(v, min, max));
+          }}
           onFocus={() => {
             setDraft(saved);
             setRefused(false);
