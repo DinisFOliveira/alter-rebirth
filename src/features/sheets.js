@@ -1,3 +1,4 @@
+import { Ionicons } from '@expo/vector-icons';
 import { useNavigation, useRouter } from 'expo-router';
 import { useContext, useEffect, useLayoutEffect, useRef, useSyncExternalStore } from 'react';
 import { Keyboard, Platform, Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
@@ -141,14 +142,19 @@ export function SheetScroll({ header, headerStyle, contentStyle, children, ...re
 
 /**
  * The title on top of a sheet. There is no Done button: swiping the sheet down closes it. The browser
- * can't swipe, so only there it gets one.
+ * can't swipe, so only there it gets one. `onBack` puts an arrow on the left, for a second step.
  */
-export function SheetTitle({ children, onClose, style }) {
+export function SheetTitle({ children, onClose, onBack, style }) {
   return (
     <View style={titleStyles.header}>
       <Text style={[titleStyles.title, style]} numberOfLines={1} accessibilityRole="header">
         {children}
       </Text>
+      {onBack ? (
+        <Pressable onPress={onBack} style={titleStyles.back} accessibilityRole="button" accessibilityLabel="Back">
+          <Ionicons name="chevron-back" size={24} color={colors.accentText} />
+        </Pressable>
+      ) : null}
       {Platform.OS === 'web' ? (
         <Pressable onPress={onClose} style={titleStyles.done} accessibilityRole="button">
           <Text style={titleStyles.doneText}>Done</Text>
@@ -168,6 +174,7 @@ const titleStyles = StyleSheet.create({
     borderBottomColor: colors.border,
   },
   title: { textAlign: 'center', color: colors.text, fontSize: 17, fontWeight: '700' },
+  back: { position: 'absolute', left: 4, top: 0, bottom: 0, width: MIN_TAP, alignItems: 'center', justifyContent: 'center' },
   done: { position: 'absolute', right: 12, top: 0, bottom: 0, justifyContent: 'center' },
   doneText: { color: colors.accentText, fontSize: 17, fontWeight: '700' },
 });

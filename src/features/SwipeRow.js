@@ -3,6 +3,7 @@ import * as Haptics from 'expo-haptics';
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { AppState, Pressable, StyleSheet, Text, View } from 'react-native';
 import ReanimatedSwipeable from 'react-native-gesture-handler/ReanimatedSwipeable';
+import Animated, { useAnimatedStyle } from 'react-native-reanimated';
 
 import { colors } from './theme';
 
@@ -23,28 +24,34 @@ export default function SwipeRow({ actions, bg = colors.bg, children }) {
       dragOffsetFromLeftEdge={NO_DRAG}
       overshootRight={false}
       onSwipeableWillOpen={() => Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light).catch(() => {})}
-      renderRightActions={(_progress, _translation, methods) => (
-        <View style={styles.actions}>
-          {actions.map((a) => (
-            <Pressable
-              key={a.label}
-              accessibilityRole="button"
-              accessibilityLabel={a.label}
-              onPress={() => {
-                methods.close();
-                a.onPress();
-              }}
-              style={[styles.action, { backgroundColor: a.destructive ? colors.danger : '#5B5B70' }]}
-            >
-              <Ionicons name={a.icon} size={20} color="#fff" />
-              <Text style={styles.label}>{a.label}</Text>
-            </Pressable>
-          ))}
-        </View>
-      )}
+      renderRightActions={(progress, _translation, methods) => <Actions actions={actions} progress={progress} close={methods.close} />}
     >
       <View style={{ backgroundColor: bg }}>{children}</View>
     </ReanimatedSwipeable>
+  );
+}
+
+/** The buttons under the row. Out of sight until it moves: their red showed as a thin line around it. */
+function Actions({ actions, progress, close }) {
+  const shown = useAnimatedStyle(() => ({ opacity: progress.value > 0 ? 1 : 0 }));
+  return (
+    <Animated.View style={[styles.actions, shown]}>
+      {actions.map((a) => (
+        <Pressable
+          key={a.label}
+          accessibilityRole="button"
+          accessibilityLabel={a.label}
+          onPress={() => {
+            close();
+            a.onPress();
+          }}
+          style={[styles.action, { backgroundColor: a.destructive ? colors.danger : '#5B5B70' }]}
+        >
+          <Ionicons name={a.icon} size={20} color="#fff" />
+          <Text style={styles.label}>{a.label}</Text>
+        </Pressable>
+      ))}
+    </Animated.View>
   );
 }
 
