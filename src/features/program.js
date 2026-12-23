@@ -1,7 +1,7 @@
 // The run follows the plan (the year plan, or your own from Settings → Your plan) instead of a fixed number of days.
 // A day is "perfect" when every core habit was completed that day.
 
-import { addDays, dayKey, daysBetween, parseDay } from './dates';
+import { dayKey, daysBetween } from './dates';
 import { isCustomPlan, phaseFor, phaseInfoFor } from './plan';
 
 /** Every STREAK_BLOCK perfect days in a row give STREAK_XP bonus XP (see progression.js). */
@@ -59,32 +59,13 @@ export function isFirstDay(state, day) {
   return i >= 0 && coreHistory[i].ids.length > 0 && !coreHistory[i - 1]?.ids.length;
 }
 
-/** Perfect and missed days in [from, to). */
-function countDays(state, from, to) {
-  let successes = 0;
-  let missed = 0;
-  const start = parseDay(from);
-  const n = Math.max(0, daysBetween(from, to));
-  for (let i = 0; i < n; i += 1) {
-    const day = dayKey(addDays(start, i));
-    if (isPerfectDay(state, day)) successes += 1;
-    else if (!isFirstDay(state, day)) missed += 1;
-  }
-  return { successes, missed };
-}
-
 /** Everything the UI needs about the current cycle. */
 export function programStatus(state, today = dayKey()) {
   const core = coreHabitIds(state);
-  const tracked = state.program?.startDay || state.plan.firstStart;
   const phase = phaseFor(state.plan, today);
   const cycle = phase.cycle;
-
-  const from = tracked > cycle.start ? tracked : cycle.start;
-  const counts = countDays(state, from, today);
   const doneToday = state.completions[today] || [];
   const todayDone = isPerfectDay(state, today);
-  const successes = counts.successes + (todayDone ? 1 : 0);
 
   const totalDays = daysBetween(cycle.start, cycle.next);
   return {
@@ -102,8 +83,6 @@ export function programStatus(state, today = dayKey()) {
     phaseDay: Math.max(1, daysBetween(phase.since, today) + 1),
     day: Math.min(totalDays, Math.max(1, daysBetween(cycle.start, today) + 1)),
     totalDays,
-    successes,
-    missed: counts.missed,
     todayDone,
     todayCoreDone: core.filter((id) => doneToday.includes(id)).length,
     coreCount: core.length,

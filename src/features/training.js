@@ -195,11 +195,17 @@ export function dayIndexOf(program, session) {
   return program.days.findIndex((d) => exKey(d.name) === name);
 }
 
-/** The next workout of your program after your last session before `day` (the first one after a change). */
+/** A workout of your own, outside any program (see makeSession). */
+const isFree = (session) => session.program === null;
+
+/**
+ * The next workout of your program after your last session before `day` (the first one after a change). A
+ * workout of your own in between doesn't lose your place.
+ */
 export function nextDay(training, program, day = dayKey()) {
   if (!program?.days?.length) return null;
   const last = sessionDays(training)
-    .filter((d) => d < day && hasWork(training.sessions[d]))
+    .filter((d) => d < day && hasWork(training.sessions[d]) && !isFree(training.sessions[d]))
     .pop();
   const i = last ? dayIndexOf(program, training.sessions[last]) : -1;
   return program.days[(i + 1) % program.days.length].id;
