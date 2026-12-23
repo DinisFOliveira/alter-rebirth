@@ -3,6 +3,7 @@ import { LayoutAnimation, Pressable, ScrollView, StyleSheet, Text, View } from '
 import * as Haptics from 'expo-haptics';
 import { Ionicons } from '@expo/vector-icons';
 import { Card } from './components';
+import HabitIcon from './HabitIcon';
 import { HABIT_GROUPS, PLAN_HABITS, SLEEP_HABIT, nameKey } from './habitPresets';
 import { useStore } from './store';
 import { accentStyles, colors, MIN_TAP } from './theme';
@@ -84,7 +85,7 @@ export default function SuggestedHabits({ onCustom, startOpen = false }) {
 
           <View style={styles.list}>
             {group.habits.map((h, i) => {
-              const [name, emoji, , o] = h;
+              const [name, emoji, stat, o] = h;
               const added = have.has(nameKey(name));
               const notes = [o?.note, o?.per === 'week' ? 'once a week' : null, AUTO.has(nameKey(name)) ? 'ticks itself' : null].filter(Boolean);
               // Only the plan mixes areas, so only there a row says which one it is, in the chips' words.
@@ -100,7 +101,7 @@ export default function SuggestedHabits({ onCustom, startOpen = false }) {
                   aria-disabled={added}
                   style={({ pressed }) => [styles.row, i > 0 && styles.rowLine, pressed && { opacity: 0.7 }]}
                 >
-                  <Text style={styles.emoji}>{emoji}</Text>
+                  <HabitIcon habit={{ name, emoji, stat }} size={34} style={added && { opacity: 0.45 }} />
                   <View style={{ flex: 1 }}>
                     <Text style={[styles.name, added && { color: colors.muted }]}>{name}</Text>
                     {area || notes.length ? (
@@ -169,7 +170,6 @@ const styles = accentStyles(() => ({
   list: { marginTop: 12, backgroundColor: colors.cardAlt, borderRadius: 14, overflow: 'hidden' },
   row: { flexDirection: 'row', alignItems: 'center', gap: 12, paddingHorizontal: 12, minHeight: 58, paddingVertical: 8 },
   rowLine: { borderTopWidth: StyleSheet.hairlineWidth, borderTopColor: colors.border },
-  emoji: { fontSize: 22, width: 30, textAlign: 'center' },
   name: { color: colors.text, fontSize: 15, fontWeight: '600' },
   stat: { color: colors.muted, fontSize: 12, fontWeight: '700', marginTop: 2 },
   added: { color: colors.muted, fontSize: 13, fontWeight: '600' },
