@@ -53,7 +53,7 @@ export default function TrainScreen() {
   const today = dayKey(now);
   const training = state.training;
   const goal = state.nutrition?.goal;
-  const cutting = goal?.mode === 'custom' ? goal.aim === 'lose' : phaseFor(state.plan, today).key === 'cut';
+  const cutting = goal?.mode === 'custom' ? goal.aim === 'lose' : !!goal && phaseFor(state.plan, today).key === 'cut';
   const program = activeProgram(training);
   const session = training.sessions[today];
   const week = weekVolume(training, today);
