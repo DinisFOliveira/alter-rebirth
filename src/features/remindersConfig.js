@@ -66,7 +66,7 @@ export const EXTRA_REMINDERS = [
   { key: 'inbody', label: 'InBody day (9:00)' },
   { key: 'quit', label: 'Quit milestones' },
   { key: 'haircut', label: 'Haircut due (10:00)' },
-  { key: 'timer', label: 'Focus or habit timer done' },
+  { key: 'timer', label: 'Timers (focus, habits, rest between sets)' },
   { key: 'bills', label: 'Subscription charges (19:00, the day before)' },
 ];
 

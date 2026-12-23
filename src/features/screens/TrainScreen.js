@@ -17,6 +17,7 @@ import { ExerciseCard, KeyboardKgBar } from '../WorkoutLogger';
 import { dayKey, useStore } from '../store';
 import { PLAN_HABITS } from '../habitPresets';
 import { useBarScroll } from '../nav';
+import { remindRest } from '../reminders';
 import { colors, MIN_TAP, textOn, numBold, TAB_BAR_SPACE } from '../theme';
 import { showToast } from '../toast';
 import {
@@ -28,6 +29,7 @@ import {
   exerciseInfo,
   lastTime,
   nextDay,
+  nextSet,
   prsOn,
   recentSessions,
   sessionDiffers,
@@ -68,6 +70,13 @@ export default function TrainScreen() {
   const loggedSets = countSets(session);
   const plannedSets = session ? session.exercises.reduce((n, e) => n + e.sets.filter((s) => s.type !== 'warmup').length, 0) : 0;
   const prsToday = session ? prsOn(training, today) : [];
+  // With the phone locked, a notification says when the rest is over and what comes next.
+  const next = rest && session && !session.finished ? nextSet(session, rest.ex) : null;
+  const restKey = next ? JSON.stringify({ endsAt: rest.since + rest.target * 1000, next }) : '';
+  const restSettings = state.reminders;
+  useEffect(() => {
+    remindRest(restKey ? JSON.parse(restKey) : null, restSettings);
+  }, [restKey, restSettings]);
   // A set that beats your record says so the moment you tick it.
   const records = prsToday.join('|');
   const known = useRef(records);
