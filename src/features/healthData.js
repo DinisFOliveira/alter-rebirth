@@ -3,7 +3,7 @@
  * see health.js for that.
  */
 import { nowHHMM } from './clock';
-import { addDays, dayKey, parseDay } from './dates';
+import { addDays, dayKey, daysBetween, parseDay } from './dates';
 import { PLAN_HABITS, nameKey } from './habitPresets';
 import { minutesOf } from './habitTimers';
 import { dayDiary } from './nutrition';
@@ -31,6 +31,27 @@ export function weightsByDay(samples) {
   for (const { at, kg } of samples) {
     const day = dayKey(new Date(at));
     if (out[day] == null && kg >= 30 && kg <= 300) out[day] = Math.round(kg * 10) / 10;
+  }
+  return out;
+}
+
+/** Days between two scans: the plan reads them every two weeks, and a scale's daily guesses would only add noise. */
+const SCAN_GAP = 14;
+
+/**
+ * Body fat readings that count as an InBody result: [{ day, fatPct, weight }]. Never within two weeks of a scan
+ * you already have, never without a weigh-in that day, and never one from `seen` (days brought in before,
+ * so a deleted one stays deleted).
+ */
+export function scansToAdd(samples, { weights, inbody, seen = [], from }) {
+  const have = inbody.map((m) => m.day);
+  const out = [];
+  for (const { at, pct } of samples) {
+    const day = dayKey(new Date(at));
+    const weight = weights[day];
+    if (day < from || weight == null || pct < 3 || pct > 60 || seen.includes(day)) continue;
+    if ([...have, ...out.map((m) => m.day)].some((d) => Math.abs(daysBetween(d, day)) < SCAN_GAP)) continue;
+    out.push({ day, fatPct: Math.round(pct * 10) / 10, weight });
   }
   return out;
 }

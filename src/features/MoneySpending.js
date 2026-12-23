@@ -208,7 +208,7 @@ function SafeCard({ today, onBudget }) {
 const KIND = {
   zero: { bg: '#4A3B12', mark: '★', color: colors.gold, label: 'no-spend day' },
   under: { bg: '#14463A', mark: '✓', color: colors.accent2, label: 'within the budget' },
-  over: { bg: '#4A1A28', mark: '!', color: colors.danger, label: 'ahead of the budget' },
+  over: { bg: '#4A1A28', mark: '!', color: colors.danger, label: 'over the pace' },
   logged: { bg: '#1B3357', mark: '•', color: colors.accentText, label: 'spent' },
   empty: { bg: colors.cardAlt, mark: '', color: colors.muted, label: 'nothing logged' },
   future: { bg: 'transparent', mark: '', color: colors.muted, label: 'to come' },

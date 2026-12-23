@@ -201,10 +201,16 @@ export function challenges(state, today) {
   const weigh = dayRun((d) => weighed(state, d), today, first);
   const weeks = trainingWeeks(state, today, first);
   return [
-    { key: 'protein30', emoji: '🥩', title: '30 days of protein', unit: 'days', goal: 30, ...protein },
-    { key: 'weigh14', emoji: '⚖️', title: '14 mornings on the scale', unit: 'days', goal: 14, ...weigh },
-    { key: 'train4w', emoji: '🗓️', title: `4 weeks of ${Math.max(1, sessionsPerWeek(state.training))} workouts`, unit: 'weeks', goal: 4, ...weeks },
+    { key: 'protein30', emoji: '🥩', title: '30 days of protein', unit: 'days', goal: 30, first: 'Hit your protein today to start', ...protein },
+    { key: 'weigh14', emoji: '⚖️', title: '14 mornings on the scale', unit: 'days', goal: 14, first: 'Starts with your next weigh-in', ...weigh },
+    { key: 'train4w', emoji: '🗓️', title: `4 weeks of ${Math.max(1, sessionsPerWeek(state.training))} workouts`, unit: 'weeks', goal: 4, first: 'Starts with your first full week', ...weeks },
   ];
+}
+
+/** A challenge finished today or yesterday that hasn't had its party yet, or null. Each one has it once. */
+export function challengeToCheer(state, today) {
+  const cheered = state.prefs?.challengesCheered || [];
+  return challenges(state, today).find((c) => (c.current === c.goal || c.current === c.goal + 1) && !cheered.includes(c.key)) || null;
 }
 
 /** Every achievement and whether it's unlocked. `prog` is progression(state, today). */

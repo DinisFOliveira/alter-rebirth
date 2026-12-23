@@ -1,5 +1,5 @@
 /**
- * Apple Health. Reads weigh-ins, sleep and what today adds up to (steps, water, training, mindfulness,
+ * Apple Health. Reads weigh-ins, body fat, sleep and what today adds up to (steps, water, training, mindfulness,
  * daylight); saves food, weigh-ins, workouts and the mood of your reviews.
  *
  * The connection belongs to this iPhone, not to the app's data, so it has its own storage and is not
@@ -12,7 +12,8 @@ import { AppState } from 'react-native';
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import { requireOptionalNativeModule } from 'expo';
 import { dayKey } from './dates';
-import { countedDone, dayRange, foodToSave, moodToSave, lastDays, sleepByDay, weightsByDay, workoutToSave } from './healthData';
+import { countedDone, dayRange, foodToSave, moodToSave, lastDays, scansToAdd, sleepByDay, weightsByDay, workoutToSave } from './healthData';
+import { showToast } from './toast';
 
 const KEY = 'alter-rebirth-health';
 const WEIGHT_DAYS = 90;
@@ -25,6 +26,7 @@ const EMPTY = {
   error: null,
   counts: null, // { day, steps, water, strength, cardio, mindful, daylight }: today's, water in ml and the rest in minutes
   ticked: null, // { day, ids }: habits ticked from the counts, so unticking one sticks
+  scans: [], // days whose body fat was brought in, so one you delete doesn't come back
   seen: {}, // { day: kg } weigh-ins that came from Health: not saved back, and not brought back once deleted
   sent: { food: {}, weight: {}, workout: {}, mood: {} }, // { day: what was last saved }
 };
@@ -78,8 +80,9 @@ async function read(h, state, today, apply) {
   const now = Date.now();
   const since = (n) => dayRange(lastDays(today, n)[n - 1]).from;
   const start = dayRange(today).from;
-  const [weights, sleep, steps, water, trained, mindful, daylight] = await Promise.all([
+  const [weights, fat, sleep, steps, water, trained, mindful, daylight] = await Promise.all([
     h.readWeights(since(WEIGHT_DAYS), now).then(weightsByDay),
+    h.readBodyFat(since(WEIGHT_DAYS), now),
     // A night starts the evening before.
     h.readSleep(since(SLEEP_DAYS + 1), now).then(sleepByDay),
     h.readSteps(start, now),
@@ -96,6 +99,12 @@ async function read(h, state, today, apply) {
     if (have == null && seen[day] !== kg) newWeights[day] = kg;
     if (have == null || have === kg) seen[day] = kg;
   }
+  const scans = scansToAdd(fat, {
+    weights: { ...weights, ...state.body.weights },
+    inbody: state.body.inbody || [],
+    seen: info.scans,
+    from: state.plan.firstStart,
+  });
   const newSleep = {};
   for (const [day, night] of Object.entries(sleep)) {
     const have = state.sleep?.[day];
@@ -114,10 +123,11 @@ async function read(h, state, today, apply) {
   const ticks = countedDone(state, today, counts).filter((id) => !already.includes(id));
 
   if (!info.on) return; // disconnected meanwhile
-  set({ seen, counts, ticked: { day: today, ids: [...already, ...ticks] } });
-  if (Object.keys(newWeights).length || Object.keys(newSleep).length || ticks.length) {
-    apply({ weights: newWeights, sleep: newSleep, ticks, today });
+  set({ seen, scans: [...info.scans, ...scans.map((m) => m.day)], counts, ticked: { day: today, ids: [...already, ...ticks] } });
+  if (Object.keys(newWeights).length || Object.keys(newSleep).length || scans.length || ticks.length) {
+    apply({ weights: newWeights, scans, sleep: newSleep, ticks, today });
   }
+  if (scans.length) showToast(`📏 ${scans[scans.length - 1].fatPct}% body fat, from Health. It's in your plan.`);
 }
 
 /** Saves the days that changed since last time. */

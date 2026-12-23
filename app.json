@@ -14,7 +14,7 @@
       "deploymentTarget": "17.0",
       "infoPlist": {
         "ITSAppUsesNonExemptEncryption": false,
-        "NSHealthShareUsageDescription": "Alter Rebirth reads your weight, sleep, steps, water, workouts, mindful minutes and daylight, so you don't have to log them yourself.",
+        "NSHealthShareUsageDescription": "Alter Rebirth reads your weight, body fat, sleep, steps, water, workouts, mindful minutes and daylight, so you don't have to log them yourself.",
         "NSHealthUpdateUsageDescription": "Alter Rebirth saves the food, weigh-ins, workouts and mood you log, so your other apps can use them."
       },
       "entitlements": {
