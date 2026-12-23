@@ -129,7 +129,7 @@ export function weekToReview(state, today, now) {
   return { monday, week, up };
 }
 
-/** Warnings when something has been sliding for weeks. At most 3, most important first. */
+/** Warnings when something has been sliding for weeks. At most 3, most important first. Weeks with a vacation in them don't count. */
 export function trendAlerts(state, today) {
   const alerts = [];
   const thisMonday = weekStart(today);
@@ -137,16 +137,17 @@ export function trendAlerts(state, today) {
   const weeks = [3, 2, 1].map((n) => weekDays(shift(thisMonday, -7 * n), shift(thisMonday, -7 * n + 6)));
   const started = state.program?.startDay || today;
   const tracked = (w) => w[0] >= started;
+  const away = (days) => days.some((d) => isVacation(state, d));
 
   const protein = weeks.map((w) => w.filter((d) => proteinHit(state, d)).length);
   const hadFood = weeks.every((w) => w.some((d) => state.body.food[d]?.protein != null));
-  if (hadFood && protein[0] > protein[1] && protein[1] > protein[2] && protein[2] < 5) {
+  if (hadFood && !weeks.some(away) && protein[0] > protein[1] && protein[1] > protein[2] && protein[2] < 5) {
     alerts.push({ key: 'protein', text: `🥩 Protein days fell three weeks in a row (${protein.join(' → ')} of 7).` });
   }
 
   const recent = weeks.slice(1);
   const under = recent.map((w) => {
-    if (!followsPlan(state) || phaseFor(state.plan, w[0]).key !== 'build') return false;
+    if (away(w) || !followsPlan(state) || phaseFor(state.plan, w[0]).key !== 'build') return false;
     const f = w.filter((d) => state.body.food[d]?.kcal > 0);
     if (f.length < 4) return false;
     const eaten = f.reduce((n, d) => n + state.body.food[d].kcal, 0) / f.length;
@@ -157,7 +158,7 @@ export function trendAlerts(state, today) {
 
   const sessions = recent.map((w) => w.filter((d) => trained(state, d)).length);
   const perWeek = sessionsPerWeek(state.training);
-  if (recent.every(tracked) && sessions.every((n) => n < perWeek - 1)) {
+  if (recent.every(tracked) && !recent.some(away) && sessions.every((n) => n < perWeek - 1)) {
     alerts.push({ key: 'train', text: `🏋️ ${sessions.join(' and ')} workouts the last two weeks. The plan wants ${perWeek}.` });
   }
 
@@ -170,7 +171,7 @@ export function trendAlerts(state, today) {
 
   const weighIns = last7.filter((d) => weighed(state, d)).length;
   const everWeighed = Object.keys(state.body.weights).some((d) => d < last7[0]);
-  if (everWeighed && weighIns < 3) {
+  if (everWeighed && !away(last7) && weighIns < 3) {
     alerts.push({ key: 'weigh', text: `⚖️ Only ${weighIns} weigh-in${weighIns === 1 ? '' : 's'} this week. The plan needs them to adjust your calories.` });
   }
   return alerts.slice(0, 3);
