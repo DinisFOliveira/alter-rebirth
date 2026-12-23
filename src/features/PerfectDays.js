@@ -18,7 +18,7 @@ const VIEWS = [
 
 /** What each colour means, behind the ⓘ. */
 const INFO = [
-  ['perfect', 'Perfect: every core habit done. Pick core habits from a habit\'s ⋯ menu in Today.'],
+  ['perfect', 'Perfect: every core habit done. Hold a habit\'s name in Today to make it core.'],
   ['rest', 'Minimum: a rough day where you did the minimum. It is not a miss.'],
   ['partial', 'Partly done: some core habits done, but not all. It counts as missed.'],
   ['missed', 'Missed: no core habits done.'],
