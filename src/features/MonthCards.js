@@ -53,7 +53,7 @@ function CardArt({ card, width, back = false, svgRef }) {
         <>
           {text(40, monthName(card.month).toUpperCase(), 21, color)}
           {text(57, `${card.month.slice(0, 4)} · No. ${card.no}`, 12, '#C4C4D6', PLAIN)}
-          <G transform="translate(30 48) scale(0.9)">
+          <G transform="translate(38 55) scale(0.82)">
             <AlterFigure stage={card.stage} mood={card.tier.key === 'legendary' ? 'fire' : 'calm'} tag={`card${id}`} />
           </G>
           {text(228, `Level ${card.level} · ${card.rank}`, 14, s.color, PLAIN, 'bold')}

@@ -103,7 +103,7 @@ function Evolution({ s, stage, name, firstTime, onClose }) {
 
       <Animated.View style={[styles.stage, { opacity: a.appear, transform: [{ translateX: x }, { rotate: tilt }, { scale: revealed ? a.pop : 1 }] }]}>
         {/* A soft light behind the figure: the black silhouette stands out, and it trembles even when there is none. */}
-        <View style={[styles.halo, { backgroundColor: revealed ? `${s.color}26` : 'rgba(255,255,255,0.07)' }]} />
+        <View style={[styles.halo, { backgroundColor: revealed ? `${s.color}26` : 'rgba(255,255,255,0.12)' }]} />
         {revealed ? (
           <AlterAvatar stage={stage} size={260} />
         ) : firstTime ? (
@@ -139,7 +139,8 @@ const styles = StyleSheet.create({
   },
   kicker: { color: 'rgba(255,255,255,0.6)', letterSpacing: 3, fontSize: 13, ...pixel },
   stage: { width: 280, height: 280, alignItems: 'center', justifyContent: 'center', marginVertical: 8 },
-  halo: { position: 'absolute', width: 240, height: 240, borderRadius: 120 },
+  // Wider than the wings, or a black alter would be lost in the dark.
+  halo: { position: 'absolute', width: 296, height: 296, borderRadius: 148 },
   info: { alignSelf: 'stretch', alignItems: 'center' },
   title: { color: '#fff', fontSize: 26, textAlign: 'center', ...pixelBold },
   stageName: { fontSize: 30, marginTop: 6, ...pixelBold },
