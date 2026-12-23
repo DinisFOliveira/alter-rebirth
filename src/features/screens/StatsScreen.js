@@ -1,4 +1,4 @@
-import React, { useState } from 'react';
+import React, { useContext, useState } from 'react';
 import { Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
 import { Card, IconButton, Title } from '../components';
@@ -9,7 +9,7 @@ import { progression } from '../progression';
 import QuitSection from '../QuitSection';
 import { isStale } from '../BackupCard';
 import SettingsSheet from '../SettingsSheet';
-import { useBarScroll } from '../nav';
+import { TabContext, useBarScroll } from '../nav';
 import { colors, MIN_TAP, numBold, TAB_BAR_SPACE } from '../theme';
 import { habitStreak, useStore } from '../store';
 import { isReviewed } from '../review';
@@ -18,21 +18,23 @@ import { trendAlerts } from '../insights';
 import { useNow } from '../now';
 import { dayKey } from '../dates';
 
-function Stat({ value, label, color = colors.text }) {
+/** A number that opens where it comes from. */
+function Stat({ value, label, color = colors.text, onPress }) {
   return (
-    <View style={styles.stat} accessible accessibilityLabel={`${value} ${label}`}>
+    <Pressable onPress={onPress} accessibilityRole="button" accessibilityLabel={`${value} ${label}`} style={({ pressed }) => [styles.stat, pressed && { opacity: 0.7 }]}>
       <Text style={[styles.statValue, { color }]} numberOfLines={1} adjustsFontSizeToFit>
         {value}
       </Text>
       <Text style={styles.statLabel}>{label}</Text>
-    </View>
+    </Pressable>
   );
 }
 
 export default function StatsScreen() {
   // The page tells the tab bar how it scrolls, so the bar shrinks on the way down.
   const barScroll = useBarScroll();
-  const { state } = useStore();
+  const { state, setPref } = useStore();
+  const openTab = useContext(TabContext);
   const [settings, setSettings] = useState(false);
   const today = dayKey(useNow());
   const prog = progression(state, today);
@@ -64,9 +66,17 @@ export default function StatsScreen() {
       <AttributeRow />
 
       <View style={styles.statRow}>
-        <Stat value={`🔥 ${prog.streak}`} label="perfect streak" color={colors.fire} />
-        <Stat value={workouts} label="workouts" color={colors.accent2} />
-        <Stat value={journalCount} label="day reviews" color={colors.accentText} />
+        <Stat value={`🔥 ${prog.streak}`} label="perfect streak" color={colors.fire} onPress={() => openTab?.('alter')} />
+        <Stat
+          value={workouts}
+          label="workouts"
+          color={colors.accent2}
+          onPress={() => {
+            setPref('trainView', 'workout');
+            openTab?.('train');
+          }}
+        />
+        <Stat value={journalCount} label="day reviews" color={colors.accentText} onPress={() => openTab?.('review')} />
       </View>
 
       {alerts.length ? (

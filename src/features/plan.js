@@ -416,6 +416,19 @@ export function trendStatus(state, day = dayKey(), own = null) {
 }
 
 /**
+ * The trend in words: '✓', or 'too slow', 'too fast' or 'wrong way' for where you're going. A cut goes
+ * down, so there a rate under the range is the fast one. Holding, it says which way you drift.
+ */
+export function paceWord({ rate, status, range: [lo, hi] }) {
+  if (rate == null) return '';
+  if (status === 'ok') return '✓';
+  if (lo < 0 && hi > 0) return rate > 0 ? 'gaining' : 'losing';
+  const way = hi > 0 ? 1 : -1;
+  if (rate * way < 0) return 'wrong way';
+  return (status === 'high') === (way > 0) ? 'too fast' : 'too slow';
+}
+
+/**
  * How far the 2-week trend is from the phase's range: 'good' inside it, 'close' within
  * 0.15 kg/week of it, 'off' further out, 'unknown' without enough weigh-ins.
  */
