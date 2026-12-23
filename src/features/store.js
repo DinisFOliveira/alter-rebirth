@@ -1194,6 +1194,10 @@ export function StoreProvider({ children }) {
         return { body: next.body, sleep: next.sleep, completions, reminders: followNights(next) };
       });
     },
+    /** What was ticked or logged on the Apple Watch (see watchData.js): `change(state)` gives what is new. */
+    applyWatch(change) {
+      update(change);
+    },
     /** Remembers the latest time the app was open in the small hours (automatic). */
     noteLateNight(day, hhmm) {
       update((s) => (s.lateNights?.[day] && s.lateNights[day] >= hhmm ? {} : { lateNights: { ...s.lateNights, [day]: hhmm } }));

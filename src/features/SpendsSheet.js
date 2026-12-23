@@ -88,7 +88,7 @@ function SpendRow({ e, onPress }) {
   const c = catInfo(e.cat);
   const fixed = e.cat === 'subs';
   const name = e.name || e.note || c.label;
-  const sub = [name !== c.label ? c.label : null, e.src === 'pay' ? 'Apple Pay' : null].filter(Boolean).join(' · ');
+  const sub = [name !== c.label ? c.label : null, e.src === 'pay' ? 'Apple Pay' : e.src === 'watch' ? 'Apple Watch' : null].filter(Boolean).join(' · ');
   return (
     <Pressable
       onPress={onPress}

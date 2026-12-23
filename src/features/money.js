@@ -2,7 +2,7 @@
  * Money (pure logic). No XP here: it's about seeing where the money goes.
  *
  * state.money = {
- *   log: [{ id, day, amount, cat, note, src }],  what you spent; note: where; src: 'pay' came from Apple Pay
+ *   log: [{ id, day, amount, cat, note, src }],  what you spent; note: where; src: 'pay' came from Apple Pay, 'watch' from the Apple Watch
  *   noSpend: { day: true },                      days you said you spent nothing
  *   budget: number | null, income: number | null  per month, in €
  *   subs: [{ id, name, amount, dayOfMonth, since, until }]  charged every month from `since`; until: cancelled

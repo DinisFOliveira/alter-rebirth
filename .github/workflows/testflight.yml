@@ -15,9 +15,10 @@ name: TestFlight
 #   IOS_PROVISIONING_PROFILE       base64 of the app's App Store .mobileprovision
 #   IOS_WIDGET_PROVISIONING_PROFILE
 #                                  the same for the widgets' own App ID
-# Both App IDs need the App Groups capability with the group in app.json, and
-# their profiles have to be made after it is turned on. The app's App ID also
-# needs HealthKit.
+#   IOS_WATCH_PROVISIONING_PROFILE the same for the watch app's own App ID
+# The app's and the widgets' App IDs need the App Groups capability with the
+# group in app.json, and their profiles have to be made after it is turned on.
+# The app's App ID also needs HealthKit; the watch app's needs nothing extra.
 
 on:
   push:
@@ -73,11 +74,13 @@ jobs:
           IOS_DIST_CERT_PASSWORD: ${{ secrets.IOS_DIST_CERT_PASSWORD }}
           IOS_PROVISIONING_PROFILE: ${{ secrets.IOS_PROVISIONING_PROFILE }}
           IOS_WIDGET_PROVISIONING_PROFILE: ${{ secrets.IOS_WIDGET_PROVISIONING_PROFILE }}
+          IOS_WATCH_PROVISIONING_PROFILE: ${{ secrets.IOS_WATCH_PROVISIONING_PROFILE }}
         run: |
           missing=()
           for name in APPLE_TEAM_ID APPLE_ASC_KEY_ID APPLE_ASC_ISSUER_ID \
             APPLE_ASC_PRIVATE_KEY IOS_DIST_CERT_P12 IOS_DIST_CERT_PASSWORD \
-            IOS_PROVISIONING_PROFILE IOS_WIDGET_PROVISIONING_PROFILE; do
+            IOS_PROVISIONING_PROFILE IOS_WIDGET_PROVISIONING_PROFILE \
+            IOS_WATCH_PROVISIONING_PROFILE; do
             if [[ -z "${!name}" ]]; then
               missing+=("$name")
             fi
@@ -146,14 +149,16 @@ jobs:
           security list-keychains -d user -s "$KEYCHAIN_PATH" "${existing_keychains[@]}"
           rm -f "$p12"
 
-      # One profile for the app and one for its widgets (a separate target with
-      # its own App ID). They share data through the App Group.
+      # One profile for the app, one for its widgets and one for the watch app
+      # (separate targets with their own App IDs). The app and the widgets share
+      # data through the App Group.
       - name: Install the provisioning profiles
         if: steps.signing.outputs.ready == 'true'
         shell: bash
         env:
           APP_PROFILE_BASE64: ${{ secrets.IOS_PROVISIONING_PROFILE }}
           WIDGET_PROFILE_BASE64: ${{ secrets.IOS_WIDGET_PROVISIONING_PROFILE }}
+          WATCH_PROFILE_BASE64: ${{ secrets.IOS_WATCH_PROVISIONING_PROFILE }}
         run: |
           widgets="require('./app.json').expo.plugins.find((p) => p[0] === 'expo-widgets')[1]"
           app_id="$(node -p "require('./app.json').expo.ios.bundleIdentifier")"
@@ -173,7 +178,7 @@ jobs:
               echo "::error::$2 is for $found, but it has to be for $APPLE_TEAM_ID.$4."
               exit 1
             fi
-            if ! /usr/libexec/PlistBuddy -c 'Print :Entitlements:com.apple.security.application-groups' "$plist" 2>/dev/null | grep -qwF "$group"; then
+            if [[ "$1" != WATCH ]] && ! /usr/libexec/PlistBuddy -c 'Print :Entitlements:com.apple.security.application-groups' "$plist" 2>/dev/null | grep -qwF "$group"; then
               echo "::error::$2 has no App Group $group. Add the group to the App ID $4, then make the profile again."
               exit 1
             fi
@@ -193,6 +198,7 @@ jobs:
             exit 1
           fi
           install WIDGET IOS_WIDGET_PROVISIONING_PROFILE "$WIDGET_PROFILE_BASE64" "$widget_id"
+          install WATCH IOS_WATCH_PROVISIONING_PROFILE "$WATCH_PROFILE_BASE64" "$app_id.watchkitapp"
 
       - name: Generate the native project
         if: steps.signing.outputs.ready == 'true'
@@ -213,14 +219,18 @@ jobs:
             /usr/libexec/PlistBuddy -c "Set :CFBundleVersion ${{ github.run_number }}.${{ github.run_attempt }}" \
               "ios/$target/Info.plist"
           done
+          {
+            echo "APP_BUILD=${{ github.run_number }}.${{ github.run_attempt }}"
+            echo "APP_VERSION=$(node -p "require('./app.json').expo.version")"
+          } >> "$GITHUB_ENV"
           entitlements="ios/$IOS_PROJECT/$IOS_PROJECT.entitlements"
           if /usr/libexec/PlistBuddy -c "Print :aps-environment" "$entitlements" >/dev/null 2>&1; then
             /usr/libexec/PlistBuddy -c "Set :aps-environment production" "$entitlements"
           fi
 
-      # Only the app and widget targets take a profile; passing one on the
+      # Only the app, widget and watch targets take a profile; passing one on the
       # xcodebuild command line would apply it to every Pods target too.
-      - name: Sign the app and widget targets manually
+      - name: Sign the app, widget and watch targets manually
         if: steps.signing.outputs.ready == 'true'
         shell: bash
         run: |
@@ -230,6 +240,7 @@ jobs:
             profiles = {
               ENV.fetch("IOS_PROJECT") => ENV.fetch("APP_PROFILE_NAME"),
               "ExpoWidgetsTarget" => ENV.fetch("WIDGET_PROFILE_NAME"),
+              "AlterWatch" => ENV.fetch("WATCH_PROFILE_NAME"),
             }
             profiles.each do |name, profile|
               target = project.targets.find { |t| t.name == name } or abort "No target #{name}"
@@ -240,6 +251,10 @@ jobs:
                 settings["PROVISIONING_PROFILE_SPECIFIER"] = profile
                 settings["CODE_SIGN_IDENTITY"] = "Apple Distribution"
                 settings["CODE_SIGN_IDENTITY[sdk=iphoneos*]"] = "Apple Distribution"
+                next unless name == "AlterWatch"
+                # Apple refuses a watch app whose version is not the iPhone app one.
+                settings["MARKETING_VERSION"] = ENV.fetch("APP_VERSION")
+                settings["CURRENT_PROJECT_VERSION"] = ENV.fetch("APP_BUILD")
               end
             end
             project.save
@@ -290,6 +305,7 @@ jobs:
             <dict>
               <key>${APP_BUNDLE_ID}</key><string>${APP_PROFILE_NAME}</string>
               <key>${WIDGET_BUNDLE_ID}</key><string>${WIDGET_PROFILE_NAME}</string>
+              <key>${WATCH_BUNDLE_ID}</key><string>${WATCH_PROFILE_NAME}</string>
             </dict>
           </dict>
           </plist>
