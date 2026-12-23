@@ -6,6 +6,7 @@
  * { reviewed: true, mood, energy: 1-5, sleep: option key, time: [], wins: [] (option keys),
  *   improve, upset: optional text, focusHabit: habit id }
  */
+import { addDays, dayKey, parseDay } from './dates';
 
 export const REVIEW_XP = 15;
 
@@ -68,4 +69,11 @@ export function dayProgress(now = new Date()) {
     hoursLeft: Math.floor(minsLeft / 60),
     minsLeft: minsLeft % 60,
   };
+}
+
+/** Days reviewed in a row, ending with `day`. */
+export function reviewRun(journal, day) {
+  let run = 0;
+  while (isReviewed(journal[dayKey(addDays(parseDay(day), -run))])) run += 1;
+  return run;
 }

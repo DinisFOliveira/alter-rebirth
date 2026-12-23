@@ -104,6 +104,7 @@ export function progression(state, today = dayKey()) {
   let pendingComeback = false;
   let comebacks = 0;
   let redemption = null; // { lost, run } after a relapse
+  const earned = {}; // XP each day gave, bonuses included (what a miss took isn't in here)
 
   const days = Math.max(0, daysBetween(first, today));
   for (let i = 0; i <= days; i += 1) {
@@ -114,6 +115,7 @@ export function progression(state, today = dayKey()) {
     const ruled = d >= judgeFrom && !vacation && hasCore(state, d);
     const perfect = d >= startDay && !vacation && isPerfectDay(state, d);
     const mult = ruled && perfect ? multiplierFor(streak + 1) : 1;
+    const before = xp;
     xp += Math.round(parts.habits * mult) + parts.workout + parts.extra;
     if (parts.workout && d < today) {
       events.push({ day: d, type: 'workout', xp: parts.workout, text: `Workout${parts.prs ? ` · ${parts.prs} PR${parts.prs === 1 ? '' : 's'}` : ''}` });
@@ -142,6 +144,7 @@ export function progression(state, today = dayKey()) {
       xp += STREAK_XP;
       events.push({ day: d, type: 'streak', xp: STREAK_XP, text: `${streak + 1} perfect days in a row` });
     }
+    earned[d] = xp - before;
 
     if (ruled && d < today) {
       if (perfect) {
@@ -203,6 +206,7 @@ export function progression(state, today = dayKey()) {
     missRelapses: strikes + 1 >= RULES.strikesToRelapse,
     events: events.slice(-8).reverse(),
     judgeFrom,
+    earned,
     todayVacation,
     missedYesterday,
     lastEvent,
