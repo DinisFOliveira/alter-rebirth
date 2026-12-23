@@ -19,6 +19,8 @@ import { SheetScroll, SheetTitle } from './sheets';
 import { accentStyles, colors, MIN_TAP, pixel } from './theme';
 import { SOUND_CHOICES, playSound, soundOf } from './tickSound';
 
+const DemoCard = __DEV__ ? require('./DemoCard').default : null; // never in a build
+
 const DENIZ_SITE = 'https://nutrition.denizlg24.com/';
 
 /** Everything you set once: your plan, the Alter's name, meals, Today, reminders and your data. */
@@ -70,6 +72,9 @@ function SettingsBody({ onClose }) {
   return (
     <View style={styles.screen}>
       <SheetScroll header={<SheetTitle onClose={onClose}>Settings</SheetTitle>} headerStyle={{ backgroundColor: colors.bg }} contentStyle={styles.body} keyboardDismissMode="on-drag">
+        {DemoCard ? <Text style={styles.section}>DEMO DATA</Text> : null}
+        {DemoCard ? <DemoCard /> : null}
+
         <Text style={styles.section}>YOUR PLAN</Text>
         <Card>
           <Pressable
