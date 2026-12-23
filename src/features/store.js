@@ -129,19 +129,28 @@ const STAT_BY_EMOJI = {
   '🧘': 'spirit', '🙏': 'spirit',
 };
 
-/** Bring a saved state up to date. */
+/**
+ * Saved values over their defaults. One that came out empty (null) or as a list instead of an object, from
+ * an old or hand-edited backup, is left out so it can't break the app; where the default is null it may be.
+ */
+function over(defaults, saved) {
+  const isList = Array.isArray;
+  const fits = (v, d) => d == null || (v != null && (typeof d !== 'object' || (typeof v === 'object' && isList(v) === isList(d))));
+  return { ...defaults, ...Object.fromEntries(Object.entries(saved || {}).filter(([k, v]) => fits(v, defaults[k]))) };
+}
+
+/** Bring a saved state up to date. It throws without a list of habits: that's no backup of this app. */
 function migrate(saved) {
   const state = {
-    ...makeDefaultState(),
-    ...saved,
-    plan: { ...DEFAULT_PLAN, ...saved.plan },
-    body: { ...EMPTY_BODY, ...saved.body },
-    training: { ...EMPTY_TRAINING, ...saved.training },
-    reminders: { on: false, times: {}, off: {}, ...saved.reminders },
-    prefs: { coreOnly: false, ...saved.prefs },
-    money: { ...EMPTY_MONEY, ...saved.money },
+    ...over(makeDefaultState(), saved),
+    plan: over(DEFAULT_PLAN, saved.plan),
+    body: over(EMPTY_BODY, saved.body),
+    training: over(EMPTY_TRAINING, saved.training),
+    reminders: over({ on: false, times: {}, off: {} }, saved.reminders),
+    prefs: over({ coreOnly: false }, saved.prefs),
+    money: over(EMPTY_MONEY, saved.money),
     // Saved before the diary existed: you were already on the year plan.
-    nutrition: { ...EMPTY_NUTRITION, goal: { mode: 'plan' }, ...saved.nutrition },
+    nutrition: { ...over(EMPTY_NUTRITION, saved.nutrition), goal: saved.nutrition?.goal === undefined ? { mode: 'plan' } : saved.nutrition.goal },
   };
   let habits = saved.habits.map((h) => (h.stat ? h : { ...h, stat: STAT_BY_EMOJI[h.emoji] || 'discipline' }));
 
@@ -151,7 +160,7 @@ function migrate(saved) {
 
   // There is no onboarding any more: a state saved before finishing it gets a run straight away.
   let program = saved.program
-    ? { ...makeProgram(saved.program.startDay, saved.program.coreIds), planCore: false, ...saved.program }
+    ? over({ ...makeProgram(saved.program.startDay || dayKey(), saved.program.coreIds || []), planCore: false, judgeFrom: null }, saved.program)
     : makeProgram(dayKey(), defaultCoreIds(habits));
   // The hard level rules (penalties, strikes) only judge days from when they arrived.
   if (!program.judgeFrom) program = { ...program, judgeFrom: dayKey() };
@@ -189,7 +198,7 @@ function migrate(saved) {
     archivedHabits = withShortNames(archivedHabits);
   }
 
-  return { ...state, habits, archivedHabits, program, presetsVersion: PRESETS_VERSION, social: { log: [], ...saved.social } };
+  return { ...state, habits, archivedHabits, program, presetsVersion: PRESETS_VERSION, social: over({ log: [] }, saved.social) };
 }
 
 /**

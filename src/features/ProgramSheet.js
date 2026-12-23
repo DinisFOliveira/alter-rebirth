@@ -5,7 +5,7 @@ import { KEYBOARD_DONE, KeyboardDoneBar, PageSheet, showActions } from './compon
 import ExercisePicker from './ExercisePicker';
 import { MUSCLES } from './exercises';
 import { LEVELS, PLACES, PROGRAMS } from './programs';
-import { SheetScroll, SheetTitle } from './sheets';
+import { SheetScroll, SheetTitle, useSheetLock } from './sheets';
 import { useStore } from './store';
 import { activeProgram, exerciseInfo, fromLibrary, newId } from './training';
 import { colors, MIN_TAP, numBold, textOn } from './theme';
@@ -296,6 +296,16 @@ function RepField({ value, onCommit, label }) {
 
 function Editor({ view, setView, training, onSave, onCancel }) {
   const draft = view.draft;
+  const [original] = useState(() => JSON.stringify(draft));
+  const changed = JSON.stringify(draft) !== original;
+  useSheetLock(changed);
+  const cancel = () =>
+    !changed
+      ? onCancel()
+      : Alert.alert('Discard your changes?', 'The program stays as it was.', [
+          { text: 'Keep editing', style: 'cancel' },
+          { text: 'Discard', style: 'destructive', onPress: onCancel },
+        ]);
   const setDraft = (fn) => setView((v) => ({ ...v, draft: fn(v.draft) }));
   const setDay = (i, fn) => setDraft((p) => ({ ...p, days: p.days.map((d, j) => (j === i ? fn(d) : d)) }));
   const setEx = (i, k, fn) => setDay(i, (d) => ({ ...d, exercises: d.exercises.map((e, j) => (j === k ? fn(e) : e)) }));
@@ -372,7 +382,7 @@ function Editor({ view, setView, training, onSave, onCancel }) {
     ].filter(Boolean));
   };
 
-  const header = <SheetHeader left="Cancel" onLeft={onCancel} title={view.isNew ? 'New program' : 'Edit program'} right="Save" onRight={save} />;
+  const header = <SheetHeader left="Cancel" onLeft={cancel} title={view.isNew ? 'New program' : 'Edit program'} right="Save" onRight={save} />;
   return (
     <>
       <SheetScroll header={header} headerStyle={{ backgroundColor: colors.bg }} contentStyle={styles.body}>
