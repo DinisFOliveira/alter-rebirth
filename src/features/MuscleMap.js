@@ -24,7 +24,7 @@ const mix = (a, b, t) =>
 
 /** Too much is warm, also at the levels whose own colour is orange or gold. */
 const warm = () => (colors.accentText === colors.fire || colors.accentText === colors.gold ? colors.danger : colors.fire);
-const colorOf = (state) => (state === 'over' ? warm() : state === 'enough' ? colors.accentText : state === 'some' ? mix(colors.accent, colors.accentText, 0.3) : EMPTY);
+const colorOf = (state) => (state === 'over' ? warm() : state === 'enough' ? mix(colors.accentText, '#FFFFFF', 0.4) : state === 'some' ? mix(colors.accent, colors.accentText, 0.3) : EMPTY);
 
 /** One side of the body. A plate fills from the bottom up; full it shines, and too much turns it warm. */
 function Side({ side, loads, picked, onPick, tag }) {
@@ -111,7 +111,7 @@ export default function MuscleMap({ training, week, today, next }) {
         <Text style={styles.title}>Muscles this week</Text>
         <Text style={styles.count} accessibilityLabel={`${enough} of ${KEYS.length} muscles have enough sets`}>
           {enough}
-          <Text style={styles.of}>/{KEYS.length}</Text>
+          <Text style={styles.of}>/{KEYS.length} enough</Text>
         </Text>
       </View>
       <View

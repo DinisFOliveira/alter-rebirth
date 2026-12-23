@@ -223,7 +223,7 @@ function End({ page, story, width, height, top, bottom, still, onClose }) {
       </View>
       <Arrive at={900} still={still} style={styles.buttons}>
         <Button label="Share" outline color={colors.accentText} onPress={share} style={{ flex: 1 }} />
-        <Button label="Done" onPress={onClose} style={{ flex: 1 }} />
+        <Button label="Let's go" onPress={onClose} style={{ flex: 1 }} />
       </Arrive>
     </View>
   );

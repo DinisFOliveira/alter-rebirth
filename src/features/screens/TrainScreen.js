@@ -20,7 +20,7 @@ import WorkoutDone from '../WorkoutDone';
 import { ExerciseCard, KeyboardKgBar } from '../WorkoutLogger';
 import { addDays, dayKey, useStore } from '../store';
 import { PLAN_HABITS } from '../habitPresets';
-import { useBarScroll } from '../nav';
+import { scrollPageToTop, useBarScroll } from '../nav';
 import { remindRest } from '../reminders';
 import { accentStyles, colors, MIN_TAP, numBold, TAB_BAR_SPACE, textOn } from '../theme';
 import { showToast } from '../toast';
@@ -106,6 +106,7 @@ export default function TrainScreen() {
   useEffect(() => {
     if (!done || !finishing.current) return;
     finishing.current = false;
+    scrollPageToTop('train'); // the report is up there
     const { prs, sets } = sessionSummary(training, day);
     const fresh = freshMilestones(training, weights, day);
     const xp = `+${WORKOUT_XP + PR_XP * prs.length} XP`;

@@ -1,7 +1,7 @@
 import React, { useContext, useState } from 'react';
 import { Pressable, ScrollView, Text, View } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
-import { Card, IconButton, Title } from '../components';
+import { Card, IconButton, Segments, Title } from '../components';
 import AttributeRow from '../AttributeRow';
 import HabitGarden from '../HabitGarden';
 import HabitPage from '../HabitPage';
@@ -50,6 +50,7 @@ export default function StatsScreen() {
   const [settings, setSettings] = useState(false);
   const [year, setYear] = useState(false);
   const [habit, setHabit] = useState(null); // the habit whose page is open
+  const view = state.prefs?.progressView === 'health' ? 'health' : 'habits';
   const today = dayKey(useNow());
   const prog = progression(state, today);
   const alerts = trendAlerts(state, today);
@@ -96,41 +97,56 @@ export default function StatsScreen() {
         </View>
       ) : null}
 
-      <Card>
-        <Text style={styles.cardTitle}>Weight</Text>
-        <View style={{ marginTop: 10 }}>
-          <WeightChart state={state} />
-        </View>
-      </Card>
+      <Segments
+        options={[
+          ['habits', 'Habits'],
+          ['health', 'Health'],
+        ]}
+        value={view}
+        onChange={(k) => setPref('progressView', k)}
+      />
 
-      <Card>
-        <Pressable onPress={() => openTrain('calories')} accessibilityRole="button" accessibilityHint="Opens your food diary" style={({ pressed }) => pressed && { opacity: 0.7 }}>
-          <Text style={styles.cardTitle}>Food, last 7 days</Text>
-          <View style={{ marginTop: 10 }}>
-            <FoodWeek state={state} />
-          </View>
-        </Pressable>
-      </Card>
+      {view === 'habits' ? (
+        <>
+          <HabitGarden today={today} onOpen={setHabit} />
+          <GoodCompany today={today} onOpen={setHabit} />
+          <LastWeek />
 
-      <SleepChart />
-      <MoodChart />
-      <LastWeek />
+          <Card>
+            <PerfectDays />
+            <Pressable onPress={() => setYear(true)} accessibilityRole="button" style={({ pressed }) => [styles.yearBtn, pressed && { opacity: 0.6 }]}>
+              <Ionicons name="grid" size={16} color={colors.accentText} />
+              <Text style={styles.yearText}>Year in pixels</Text>
+              <Ionicons name="chevron-forward" size={18} color={colors.muted} />
+            </Pressable>
+          </Card>
 
-      <Card>
-        <PerfectDays />
-        <Pressable onPress={() => setYear(true)} accessibilityRole="button" style={({ pressed }) => [styles.yearBtn, pressed && { opacity: 0.6 }]}>
-          <Ionicons name="grid" size={16} color={colors.accentText} />
-          <Text style={styles.yearText}>Year in pixels</Text>
-          <Ionicons name="chevron-forward" size={18} color={colors.muted} />
-        </Pressable>
-      </Card>
+          <MonthCards today={today} />
 
-      <MonthCards today={today} />
+          <QuitSection />
+        </>
+      ) : (
+        <>
+          <SleepChart />
+          <MoodChart />
 
-      <HabitGarden today={today} onOpen={setHabit} />
-      <GoodCompany today={today} onOpen={setHabit} />
+          <Card>
+            <Text style={styles.cardTitle}>Weight</Text>
+            <View style={{ marginTop: 10 }}>
+              <WeightChart state={state} />
+            </View>
+          </Card>
 
-      <QuitSection />
+          <Card>
+            <Pressable onPress={() => openTrain('calories')} accessibilityRole="button" accessibilityHint="Opens your food diary" style={({ pressed }) => pressed && { opacity: 0.7 }}>
+              <Text style={styles.cardTitle}>Food, last 7 days</Text>
+              <View style={{ marginTop: 10 }}>
+                <FoodWeek state={state} />
+              </View>
+            </Pressable>
+          </Card>
+        </>
+      )}
 
       <HabitPage habit={habit} onClose={() => setHabit(null)} />
       <YearPixels visible={year} onClose={() => setYear(false)} />
