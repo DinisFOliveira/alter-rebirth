@@ -1,59 +1,59 @@
 import React, { useState } from 'react';
-import { ActivityIndicator, Linking, Pressable, Switch, Text, TextInput, View } from 'react-native';
+import { ActivityIndicator, Linking, Pressable, StyleSheet, Switch, Text, TextInput, View } from 'react-native';
 import * as Haptics from 'expo-haptics';
-import { Ionicons } from '@expo/vector-icons';
-import { Button, Card, KEYBOARD_DONE, KeyboardDoneBar, LinkList, PageSheet } from './components';
+import Frame, { accountStyles as styles, Safe, Steps, updatedText } from './AccountFrame';
+import { Button, Card, KEYBOARD_DONE, LinkList, PageSheet } from './components';
+import CryptoAccount, { AddCoins } from './CryptoAccount';
 import { dayKey } from './dates';
 import { parseEuros } from './money';
-import { askDelete, Chip, dayName, moneyStyles as ui } from './moneyUi';
+import { askDelete, Chip, moneyStyles as ui } from './moneyUi';
 import { useNow } from './now';
-import { SheetScroll, SheetTitle } from './sheets';
 import { useStore } from './store';
 import { connectT212, forgetT212 } from './t212';
-import { accentStyles, colors, MIN_TAP, num, numBold } from './theme';
+import { colors, MIN_TAP, num } from './theme';
 import { ACCOUNT_KINDS, amountIn, kindInfo } from './wallet';
 
 const HELP = 'https://helpcentre.trading212.com/hc/en-us/articles/14584770928157-Trading-212-API-key';
 
-/** Add an account ({}), or see and change one of yours ({ id }). null keeps it closed. */
-export default function AccountSheet({ open, live, onRefresh, onClose }) {
+/**
+ * Add an account ({}), or see and change one of yours ({ id }). null keeps it closed. `live`: how the last
+ * update of the ones that update themselves went, by kind, with its own refresh().
+ */
+export default function AccountSheet({ open, live, onClose }) {
   const { state } = useStore();
   const account = open?.id ? state.money.accounts.find((a) => a.id === open.id) : null;
   return (
     <PageSheet visible={!!open} onClose={onClose}>
       {!open ? null : account?.kind === 't212' ? (
-        <T212Account account={account} live={live} onRefresh={onRefresh} onClose={onClose} />
+        <T212Account account={account} live={live.t212} onRefresh={live.t212.refresh} onClose={onClose} />
+      ) : account?.kind === 'tangem' ? (
+        <CryptoAccount account={account} live={live.tangem} onRefresh={live.tangem.refresh} onClose={onClose} />
       ) : account ? (
         <Form account={account} kind={account.kind} onClose={onClose} />
       ) : (
-        <NewAccount onClose={onClose} />
+        <NewAccount live={live} onClose={onClose} />
       )}
     </PageSheet>
   );
 }
 
-function Frame({ title, onClose, onBack, children }) {
-  return (
-    <View style={{ flex: 1, backgroundColor: colors.bg }}>
-      <SheetScroll header={<SheetTitle onClose={onClose} onBack={onBack}>{title}</SheetTitle>} headerStyle={{ backgroundColor: colors.bg }} contentStyle={styles.body} keyboardDismissMode="on-drag">
-        {children}
-      </SheetScroll>
-      <KeyboardDoneBar />
-    </View>
-  );
-}
-
-function NewAccount({ onClose }) {
+function NewAccount({ live, onClose }) {
   const { state } = useStore();
   const [kind, setKind] = useState(null);
   const back = () => setKind(null);
   if (kind === 't212') return <ConnectT212 onClose={onClose} onBack={back} />;
+  const tangem = state.money.accounts.find((a) => a.kind === 'tangem');
+  if (kind === 'tangem') {
+    // Its first coin is in: from here on it's the wallet itself.
+    if (tangem) return <CryptoAccount account={tangem} live={live.tangem} onRefresh={live.tangem.refresh} onClose={onClose} />;
+    return <AddCoins onDone={() => {}} onClose={onClose} onBack={back} />;
+  }
   if (kind) return <Form kind={kind} onClose={onClose} onBack={back} />;
-  const has = state.money.accounts.some((a) => a.kind === 't212');
+  const has = state.money.accounts.map((a) => a.kind);
   return (
     <Frame title="Add an account" onClose={onClose}>
       <LinkList
-        items={ACCOUNT_KINDS.filter((k) => !(has && k.key === 't212')).map((k) => ({
+        items={ACCOUNT_KINDS.filter((k) => !(k.auto && has.includes(k.key))).map((k) => ({
           key: k.key,
           icon: k.icon,
           color: k.color,
@@ -70,7 +70,7 @@ function NewAccount({ onClose }) {
 function Form({ account, kind, onClose, onBack }) {
   const { addAccount, updateAccount, deleteAccount } = useStore();
   const info = kindInfo(kind);
-  const [name, setName] = useState(account?.name ?? (kind === 'cash' || kind === 'savings' || kind === 'crypto' ? info.label : ''));
+  const [name, setName] = useState(account?.name ?? (kind === 'cash' || kind === 'savings' ? info.label : kind === 'crypto' ? 'Crypto' : ''));
   const [value, setValue] = useState(account ? String(Math.abs(account.value)) : '');
   // Below zero is fine, an overdraft counts too, but the number pad has no minus.
   const [owed, setOwed] = useState(account?.value < 0);
@@ -140,7 +140,7 @@ function Form({ account, kind, onClose, onBack }) {
   );
 }
 
-const STEPS = [
+const T212_STEPS = [
   'In the Trading 212 app, open the menu ☰, then Settings and API (Beta).',
   'Make a new key. Turn on only “Account data” and “Portfolio”, and leave every order permission off.',
   'Copy the key and the secret here. The secret is only shown once.',
@@ -171,12 +171,7 @@ function ConnectT212({ onClose, onBack }) {
   return (
     <Frame title="Trading 212" onClose={onClose} onBack={busy ? undefined : onBack}>
       <Card>
-        {STEPS.map((text, i) => (
-          <View key={i} style={[styles.step, i > 0 && { marginTop: 12 }]}>
-            <Text style={styles.stepNum}>{i + 1}</Text>
-            <Text style={styles.stepText}>{text}</Text>
-          </View>
-        ))}
+        <Steps items={T212_STEPS} />
         <Pressable onPress={() => Linking.openURL(HELP).catch(() => {})} accessibilityRole="link" style={ui.editBtn}>
           <Text style={ui.link}>Trading 212&apos;s own guide ›</Text>
         </Pressable>
@@ -186,7 +181,7 @@ function ConnectT212({ onClose, onBack }) {
         <TextInput value={id} onChangeText={setId} placeholder="Paste the key" accessibilityLabel="API key" {...field} />
         <Text style={[styles.label, { marginTop: 16 }]}>Secret</Text>
         <TextInput value={secret} onChangeText={setSecret} placeholder="Paste the secret" secureTextEntry accessibilityLabel="API secret" {...field} />
-        <View style={styles.demo}>
+        <View style={own.demo}>
           <Text style={[styles.label, { flex: 1 }]}>Practice account</Text>
           <Switch value={demo} onValueChange={setDemo} trackColor={{ true: colors.accent }} accessibilityLabel="Practice account" />
         </View>
@@ -197,12 +192,7 @@ function ConnectT212({ onClose, onBack }) {
         </Text>
       ) : null}
       <Button label={busy ? 'Connecting…' : 'Connect'} onPress={connect} disabled={busy || !id.trim()} />
-      <View style={styles.safe}>
-        <Ionicons name="lock-closed" size={16} color={colors.accent2} />
-        <Text style={styles.safeText}>
-          The key stays in this iPhone&apos;s Keychain. It is never in a backup and goes nowhere but Trading 212. The app only reads: it has no way to buy or sell.
-        </Text>
-      </View>
+      <Safe>The key stays in this iPhone&apos;s Keychain. It is never in a backup and goes nowhere but Trading 212. The app only reads: it has no way to buy or sell.</Safe>
     </Frame>
   );
 }
@@ -211,8 +201,6 @@ function T212Account({ account: a, live, onRefresh, onClose }) {
   const { deleteAccount } = useStore();
   const today = dayKey(useNow());
   const [again, setAgain] = useState(false);
-  const day = dayKey(new Date(a.at));
-  const updated = `${day === today ? 'at' : `${dayName(day, today)},`} ${new Date(a.at).toLocaleTimeString('en-GB', { hour: '2-digit', minute: '2-digit' })}`;
   const share = a.cost > 0 ? (a.result / a.cost) * 100 : null;
   // After a new phone or a restored backup the key isn't here; one can also be deleted in Trading 212.
   const noKey = ['none', 'key', 'scope'].includes(live?.code);
@@ -221,7 +209,7 @@ function T212Account({ account: a, live, onRefresh, onClose }) {
     <Frame title={a.name} onClose={onClose}>
       <Text style={styles.total}>{amountIn(a, a.value)}</Text>
       {a.result ? (
-        <Text style={[styles.result, { color: a.result > 0 ? colors.accent2 : colors.danger }]}>
+        <Text style={[own.result, { color: a.result > 0 ? colors.accent2 : colors.danger }]}>
           {a.result > 0 ? '+' : ''}
           {amountIn(a, a.result)}
           {share != null ? ` (${share > 0 ? '+' : ''}${share.toFixed(1)}%)` : ''} on what you hold
@@ -257,7 +245,7 @@ function T212Account({ account: a, live, onRefresh, onClose }) {
             </View>
           </View>
         ))}
-        <Text style={[ui.small, { marginTop: 10 }]}>Updated {updated}. It goes up and down every day: what counts is the long run.</Text>
+        <Text style={[ui.small, { marginTop: 10 }]}>{updatedText(a.at, today)}. It goes up and down every day: what counts is the long run.</Text>
       </Card>
       {live?.busy ? <ActivityIndicator color={colors.muted} style={{ height: 50 }} /> : <Button label={noKey ? 'Connect again' : 'Update now'} onPress={noKey ? () => setAgain(true) : onRefresh} />}
       <Button
@@ -277,18 +265,7 @@ function T212Account({ account: a, live, onRefresh, onClose }) {
   );
 }
 
-const styles = accentStyles(() => ({
-  body: { padding: 20, paddingBottom: 40 },
-  label: { color: colors.text, fontSize: 15, fontWeight: '600' },
-  value: { fontSize: 26, ...numBold },
-  step: { flexDirection: 'row', gap: 10 },
-  stepNum: { color: colors.accentText, fontSize: 15, width: 16, lineHeight: 22, ...numBold },
-  stepText: { flex: 1, color: colors.text, fontSize: 15, lineHeight: 22 },
+const own = StyleSheet.create({
   demo: { flexDirection: 'row', alignItems: 'center', minHeight: MIN_TAP, marginTop: 14 },
-  error: { color: colors.danger, fontSize: 14, lineHeight: 20, marginBottom: 12, textAlign: 'center' },
-  safe: { flexDirection: 'row', gap: 10, marginTop: 16 },
-  safeText: { flex: 1, color: colors.muted, fontSize: 13, lineHeight: 19 },
-  total: { color: colors.text, fontSize: 44, textAlign: 'center', ...numBold },
   result: { fontSize: 15, fontWeight: '600', textAlign: 'center', marginTop: 2, ...num },
-  sub: { color: colors.muted, fontSize: 12, marginTop: 1 },
-}));
+});

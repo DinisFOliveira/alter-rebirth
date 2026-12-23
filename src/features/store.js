@@ -13,6 +13,7 @@ import { shiftTime } from './clock';
 import { SLEEP_GOAL_MIN, sleepMinutes } from './sleep';
 import { EMPTY_MONEY, guessCat, subCharges } from './money';
 import { moneySaved, withBlock } from './life';
+import { withChecked, withoutSource, withSource } from './cryptoData';
 import { forgetT212 } from './t212';
 import { counts, walletTotal, withWorth } from './wallet';
 import { EMPTY_NUTRITION, QUICK_ADD, entryTime, entryTotals, foodTargets, mealForTime } from './nutrition';
@@ -1071,6 +1072,30 @@ export function StoreProvider({ children }) {
           : [{ id: uid(), name: 'Trading 212', kind: 't212', ...data, at }, ...s.money.accounts];
         return { money: withWorth({ ...s.money, accounts }, today, { quiet: !same, before: walletTotal(s.money) }) };
       });
+    },
+    /** Coins in the Tangem wallet (see cryptoData.js), followed or typed; the first ones add the account. */
+    addCoins(source, prices, today = dayKey()) {
+      update((s) => {
+        const at = Date.now();
+        const had = s.money.accounts.find((a) => a.kind === 'tangem');
+        const next = { ...withSource(had || { id: uid(), name: 'Tangem', kind: 'tangem', prices: {}, sources: [] }, { ...source, id: uid() }, prices), at };
+        const accounts = had ? s.money.accounts.map((a) => (a === had ? next : a)) : [...s.money.accounts, next];
+        // Coins you had all along aren't money you made. A typed amount you change is.
+        const quiet = !source.coin || !had?.sources.some((x) => x.coin === source.coin);
+        return { money: withWorth({ ...s.money, accounts }, today, { quiet, before: walletTotal(s.money) }) };
+      });
+    },
+    removeCoins(id, today = dayKey()) {
+      update((s) => {
+        const accounts = s.money.accounts.map((a) => (a.kind === 'tangem' ? withoutSource(a, id) : a)).filter((a) => a.kind !== 'tangem' || a.sources.length);
+        return { money: withWorth({ ...s.money, accounts }, today, { quiet: true, before: walletTotal(s.money) }) };
+      });
+    },
+    /** What the blockchains and the prices say now (see crypto.js). */
+    syncCoins(checked, today = dayKey()) {
+      update((s) => ({
+        money: withWorth({ ...s.money, accounts: s.money.accounts.map((a) => (a.kind === 'tangem' ? { ...withChecked(a, checked), at: Date.now() } : a)) }, today),
+      }));
     },
     markStep(step) {
       update((s) => ({ money: { ...s.money, stepSeen: Math.max(s.money.stepSeen || 0, step) } }));

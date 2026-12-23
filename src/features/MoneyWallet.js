@@ -3,6 +3,7 @@ import { ActivityIndicator, AppState, Pressable, StyleSheet, Text, TextInput, Vi
 import { Ionicons } from '@expo/vector-icons';
 import AccountSheet from './AccountSheet';
 import { Button, Card, IconButton, KEYBOARD_DONE, ProgressBar, PromptModal, showActions } from './components';
+import { checkWallet, CRYPTO_FRESH } from './crypto';
 import { addDays, dayKey, parseDay } from './dates';
 import { costPerWorkout } from './life';
 import { WISH_WAIT, autoSaved, eur, goalStatus, parseEuros, wishStatus } from './money';
@@ -17,35 +18,46 @@ import { showToast } from './toast';
 import { amountIn, counts, kindInfo, staleDays, stepFor, stepReached, walletTotal, worthChange } from './wallet';
 import WorthChart from './WorthChart';
 
-/** Money › Wallet: what you have, what you are saving for, and what you kept without trying. */
-export default function MoneyWallet({ now, today }) {
-  const { state, syncT212, markStep } = useStore();
-  const { accounts } = state.money;
-  const [open, setOpen] = useState(null); // {} to add an account, { id } for one of yours
-  const t212 = accounts.find((a) => a.kind === 't212');
-  const [last, setLast] = useState(/** @type {{ busy: boolean, error: string | null, code?: string, at?: number }} */ ({ busy: false, error: null }));
-  const at = t212?.at;
-  // What went wrong is old news once there are newer numbers, like after connecting again with a new key.
-  const live = last.error && last.at !== at ? { busy: last.busy, error: null } : last;
-
+/**
+ * An account that updates itself, when you open the page or come back to the app: how the last time went and
+ * refresh() to do it now. `at`: when its numbers are from. `load` may return a note about what didn't come.
+ */
+function useLive(at, fresh, load) {
+  const [last, setLast] = useState(/** @type {{ busy: boolean, error: string | null, code?: string, at?: number, note?: string | null }} */ ({ busy: false, error: null }));
   const refresh = async () => {
     setLast({ busy: true, error: null });
     try {
-      syncT212(await refreshT212());
-      setLast({ busy: false, error: null });
+      setLast({ busy: false, error: null, note: await load() });
     } catch (e) {
       setLast({ busy: false, error: e.message, code: e.code, at });
     }
   };
-  // Trading 212 updates by itself when you open the page or come back to the app.
   useEffect(() => {
     if (!at) return undefined;
-    const check = () => Date.now() - at > T212_FRESH && refresh();
+    const check = () => Date.now() - at > fresh && refresh();
     check();
     const sub = AppState.addEventListener('change', (s) => s === 'active' && check());
     return () => sub.remove();
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [at]);
+  // What went wrong is old news once there are newer numbers, like after connecting again with a new key.
+  return { ...(last.error && last.at !== at ? { busy: last.busy, error: null } : last), refresh };
+}
+
+/** Money › Wallet: what you have, what you are saving for, and what you kept without trying. */
+export default function MoneyWallet({ now, today }) {
+  const { state, syncT212, syncCoins, markStep } = useStore();
+  const { accounts } = state.money;
+  const [open, setOpen] = useState(null); // {} to add an account, { id } for one of yours
+  const tangem = accounts.find((a) => a.kind === 'tangem');
+  const live = {
+    t212: useLive(accounts.find((a) => a.kind === 't212')?.at, T212_FRESH, async () => syncT212(await refreshT212())),
+    tangem: useLive(tangem?.at, CRYPTO_FRESH, async () => {
+      const now = await checkWallet(tangem);
+      syncCoins(now);
+      return now.missed.length ? `No answer about ${now.missed.join(', ')}: that part is from before.` : null;
+    }),
+  };
 
   // A round number in the wallet, once.
   const step = stepReached(state.money);
@@ -65,14 +77,14 @@ export default function MoneyWallet({ now, today }) {
             <TextLink label="＋ Account" onPress={() => setOpen({})} />
           </View>
           {accounts.map((a) => (
-            <AccountRow key={a.id} account={a} today={today} live={a.kind === 't212' ? live : null} onPress={() => setOpen({ id: a.id })} />
+            <AccountRow key={a.id} account={a} today={today} live={live[a.kind]} onPress={() => setOpen({ id: a.id })} />
           ))}
         </Card>
       ) : null}
       <Goals today={today} nowMs={now.getTime()} />
       <Wishes today={today} />
       <Kept nowMs={now.getTime()} today={today} />
-      <AccountSheet open={open} live={live} onRefresh={refresh} onClose={() => setOpen(null)} />
+      <AccountSheet open={open} live={live} onClose={() => setOpen(null)} />
     </>
   );
 }
@@ -84,7 +96,7 @@ function Total({ money, today, onAdd }) {
       <Card>
         <Text style={ui.kicker}>YOUR WALLET</Text>
         <Text style={[ui.line, { fontSize: 16, lineHeight: 23 }]}>See everything you have in one number, and watch it grow.</Text>
-        <Text style={ui.small}>Trading 212 updates by itself. A bank account, Revolut or cash you update when you like.</Text>
+        <Text style={ui.small}>Trading 212 and Tangem update by themselves. A bank account, Revolut or cash you update when you like.</Text>
         <Button label="＋ Add an account" onPress={onAdd} style={{ marginTop: 14 }} />
       </Card>
     );
