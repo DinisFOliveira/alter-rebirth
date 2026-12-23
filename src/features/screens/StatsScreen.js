@@ -9,6 +9,9 @@ import GoodCompany from '../GoodCompany';
 import MonthCards from '../MonthCards';
 import PerfectDays from '../PerfectDays';
 import YearPixels from '../YearPixels';
+import MoodChart from '../MoodChart';
+import SleepChart from '../SleepChart';
+import LastWeek from '../WeekDoor';
 import { FoodWeek, WeightChart } from '../ProgressCharts';
 import { progression } from '../progression';
 import QuitSection from '../QuitSection';
@@ -108,6 +111,10 @@ export default function StatsScreen() {
           </View>
         </Pressable>
       </Card>
+
+      <SleepChart />
+      <MoodChart />
+      <LastWeek />
 
       <Card>
         <PerfectDays />

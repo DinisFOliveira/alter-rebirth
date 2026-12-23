@@ -1,8 +1,6 @@
 import React, { useEffect, useRef, useState } from 'react';
-import { Animated, Easing, Platform, Pressable, ScrollView, Share, StyleSheet, Text, View } from 'react-native';
-import { File, Paths } from 'expo-file-system';
+import { Animated, Easing, Platform, Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
 import * as Haptics from 'expo-haptics';
-import * as Sharing from 'expo-sharing';
 import { Ionicons } from '@expo/vector-icons';
 import Svg, { Defs, G, LinearGradient, Rect, Stop, Text as SvgText } from 'react-native-svg';
 import { AlterFigure } from './AlterAvatar';
@@ -10,6 +8,7 @@ import { STAGES } from './alter';
 import { Button, Card } from './components';
 import { daysBetween } from './dates';
 import { cardLines, monthCards, monthName, newCard } from './cardRules';
+import { shareDrawing } from './shareDrawing';
 import { PageSheet, SheetScroll, SheetTitle } from './sheets';
 import { useStore } from './store';
 import { accentStyles, colors, fonts, MIN_TAP, num, pixelBold } from './theme';
@@ -65,22 +64,9 @@ function CardArt({ card, width, back = false, svgRef }) {
   );
 }
 
-async function share(svg, card) {
+function share(svg, card) {
   const message = `My ${monthName(card.month, true)}: ${cardLines(card).join(', ')}. Level ${card.level}, ${card.rank}.`;
-  try {
-    if (Platform.OS === 'web' || !svg?.toDataURL || !(await Sharing.isAvailableAsync())) throw new Error('no picture here');
-    const png = await new Promise((done, fail) => {
-      setTimeout(() => fail(new Error('took too long')), 4000);
-      svg.toDataURL(done, { width: W * 4, height: H * 4 });
-    });
-    const file = new File(Paths.cache, `alter-${card.month}.png`);
-    file.create({ overwrite: true });
-    await file.write(Uint8Array.from(atob(png.replace(/^data:[^,]*,/, '').replace(/\s/g, '')), (c) => c.charCodeAt(0)));
-    await Sharing.shareAsync(file.uri, { mimeType: 'image/png', UTI: 'public.png' });
-  } catch {
-    // Without the picture, the words will do.
-    await Share.share({ message }).catch(() => {});
-  }
+  return shareDrawing(svg, { name: `alter-${card.month}`, width: W * 4, height: H * 4, message });
 }
 
 /** One card, big. A new one lies face down until you turn it. */

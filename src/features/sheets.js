@@ -81,6 +81,23 @@ export function useSheetOpen() {
   return useSyncExternalStore(subscribe, () => sheets.size > 0, () => false);
 }
 
+/** For a full-screen moment of its own (the week's story): while it is up it counts as a sheet, so nothing else comes over it. */
+export function useFullScreen(on) {
+  useEffect(() => {
+    if (!on) return undefined;
+    seq += 1;
+    const id = `f${seq}`;
+    sheets.set(id, {});
+    emit();
+    return () => {
+      setTimeout(() => {
+        sheets.delete(id);
+        emit();
+      }, 600);
+    };
+  }, [on]);
+}
+
 /** Inside a sheet: while `on`, swiping down doesn't close it, so half-finished changes aren't lost by accident. It needs its own way out. */
 export function useSheetLock(on) {
   const navigation = useNavigation();
