@@ -1252,9 +1252,10 @@ export function StoreProvider({ children }) {
     markBackedUp() {
       update(() => ({ lastBackupAt: Date.now() }));
     },
-    /** Replaces everything with a backup's state (brought up to date like any saved state). */
+    /** Replaces everything with a backup's state (brought up to date like any saved state). It throws, and changes nothing, if the backup is damaged. */
     restoreBackup(saved) {
-      setState(migrate(saved));
+      const next = migrate(saved);
+      setState(next);
     },
     setReminders(reminders) {
       update(() => ({ reminders }));

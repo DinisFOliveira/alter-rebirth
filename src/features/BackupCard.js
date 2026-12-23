@@ -22,7 +22,19 @@ function age(ts) {
 
 /** Picks a backup file and, once you confirm, replaces everything with it. */
 export function useRestore() {
-  const { restoreBackup } = useStore();
+  const { state, restoreBackup } = useStore();
+  const restore = (saved) => {
+    try {
+      restoreBackup(saved);
+    } catch {
+      return notify('This backup is damaged', 'Nothing changed: your data is as it was.');
+    }
+    // The wrong file is easy to pick, and it replaces everything.
+    return Alert.alert('Backup restored', 'Not the one you wanted? You can still go back to what you had.', [
+      { text: 'Undo', onPress: () => restoreBackup(state) },
+      { text: 'OK', style: 'cancel' },
+    ]);
+  };
   return async () => {
     let picked;
     try {
@@ -39,12 +51,12 @@ export function useRestore() {
     const when = picked.exportedAt ? new Date(picked.exportedAt).toLocaleDateString('en-GB', { day: 'numeric', month: 'short', year: 'numeric' }) : 'an unknown date';
     const text = `Everything in the app now will be replaced by the backup from ${when}.`;
     if (Platform.OS === 'web') {
-      if (window.confirm(`Restore this backup?\n\n${text}`)) restoreBackup(picked.state);
+      if (window.confirm(`Restore this backup?\n\n${text}`)) restore(picked.state);
       return;
     }
     Alert.alert('Restore this backup?', text, [
       { text: 'Cancel', style: 'cancel' },
-      { text: 'Restore', style: 'destructive', onPress: () => restoreBackup(picked.state) },
+      { text: 'Restore', style: 'destructive', onPress: () => restore(picked.state) },
     ]);
   };
 }
