@@ -244,6 +244,10 @@ export function suggestion(name, last, info = exerciseInfo(name)) {
   if (allTop) {
     return { text: `You hit ${high}${unit} on every set: make it harder (slower, or a harder version) or keep adding.`, kg: topKg, reps: best, up: true };
   }
+  // The best set is there already: now it's the others' turn.
+  if (best >= high) {
+    return { text: `Get every set to ${high}${unit}${topKg > 0 ? ` at ${fmtKgNum(topKg)} kg` : ''}, then ${topKg > 0 ? 'the weight goes up' : 'make it harder'}.`, kg: topKg, reps: high };
+  }
   const what = topKg > 0 ? `${fmtKgNum(topKg)} kg × ${best}` : info.secs ? `${best} s` : `${best} reps`;
   return { text: `Beat ${what}: one more${info.secs ? ' second' : ' rep'} on at least one set.`, kg: topKg, reps: best };
 }
