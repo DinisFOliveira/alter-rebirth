@@ -13,6 +13,7 @@ import { shiftTime } from './clock';
 import { SLEEP_GOAL_MIN, sleepMinutes } from './sleep';
 import { EMPTY_MONEY, guessCat, subCharges } from './money';
 import { moneySaved } from './life';
+import { forgetT212 } from './t212';
 import { walletTotal, withWorth } from './wallet';
 import { EMPTY_NUTRITION, QUICK_ADD, entryTime, entryTotals, foodTargets, mealForTime } from './nutrition';
 
@@ -225,6 +226,23 @@ function goesBy(s, habitName, day, was, is) {
   const habit = s.habits.find((h) => nameKey(h.name) === nameKey(habitName));
   const list = s.completions[day] || [];
   return habit && list.includes(habit.id) ? { ...s.completions, [day]: list.filter((id) => id !== habit.id) } : s.completions;
+}
+
+/** Habits just added that tick themselves: what you had already logged today counts. */
+function caughtUp(s, added) {
+  const day = dayKey();
+  const food = s.body.food[day];
+  const logged = {
+    [PLAN_HABITS.weighIn]: s.body.weights[day] != null,
+    [PLAN_HABITS.logFood]: food?.kcal != null,
+    [PLAN_HABITS.protein]: food?.protein != null && food.protein >= foodTargets(s, day).protein,
+    [PLAN_HABITS.gym]: !!s.training.sessions[day]?.finished,
+    [SLEEP_HABIT]: sleepMinutes(s.sleep?.[day]) >= SLEEP_GOAL_MIN,
+  };
+  const names = new Set(added.map((h) => nameKey(h.name)));
+  return Object.keys(logged)
+    .filter((name) => logged[name] && names.has(nameKey(name)))
+    .reduce((completions, name) => tickNamed({ ...s, completions }, name, day), s.completions);
 }
 
 /**
@@ -499,7 +517,8 @@ export function StoreProvider({ children }) {
           fresh.push(reviveOrMake(archived, [h.name, h.emoji, h.stat, h.per]));
         }
         const back = new Set(fresh.map((h) => h.id));
-        return { habits: [...s.habits, ...fresh], archivedHabits: archived.filter((h) => !back.has(h.id)) };
+        const habits = [...s.habits, ...fresh];
+        return { habits, archivedHabits: archived.filter((h) => !back.has(h.id)), completions: caughtUp({ ...s, habits }, fresh) };
       });
     },
     updateHabit(habitId, changes) {
@@ -809,7 +828,7 @@ export function StoreProvider({ children }) {
         const newQuits = p.quits
           .filter((q) => !have.has(nameKey(q.name)))
           .map(({ name, since, perDay }) => ({ id: uid(), name, startedAt: since && since < today ? parseDay(since).getTime() : Date.now(), bestMs: 0, resets: 0, ...(perDay ? { perDay } : {}) }));
-        return {
+        const next = {
           plan,
           yearPlan: isCustomPlan(s.plan) ? s.yearPlan : s.plan,
           planUndo: {
@@ -838,6 +857,7 @@ export function StoreProvider({ children }) {
           training: planTraining(s.training, p.training),
           ...planExtras(s, p),
         };
+        return { ...next, completions: caughtUp({ ...s, ...next }, habits.filter((h) => !s.habits.includes(h))) };
       });
     },
     /** Puts back everything the last imported plan replaced (offered on the day it was imported). */
@@ -845,7 +865,11 @@ export function StoreProvider({ children }) {
       update((s) => {
         const u = s.planUndo;
         if (!u) return {};
+        // The habits it brought go, and what they ticked today with them.
+        const known = new Set([...u.habits, ...u.archivedHabits].map((h) => h.id));
+        const today = dayKey();
         return {
+          completions: { ...s.completions, [today]: (s.completions[today] || []).filter((id) => known.has(id)) },
           plan: u.plan,
           yearPlan: u.yearPlan,
           planUndo: null,
@@ -1326,8 +1350,10 @@ export function StoreProvider({ children }) {
     setReminders(reminders) {
       update(() => ({ reminders }));
     },
+    /** Everything goes, also what isn't in the state: the copies on this iPhone and the Trading 212 key. */
     resetAll() {
       forgetCopies();
+      forgetT212();
       setState(makeDefaultState());
     },
   };

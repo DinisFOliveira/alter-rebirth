@@ -60,7 +60,7 @@ export function weekWins(state, today) {
   const prs = [...new Set(days.flatMap((d) => prsOn(state.training, d)))];
   if (prs.length) wins.push(`🏆 New records: ${prs.join(', ')}`);
   const protein = days.filter((d) => proteinHit(state, d)).length;
-  if (protein) wins.push(`🥩 Protein hit on ${plural(protein, 'day')}`);
+  if (protein && state.nutrition?.goal) wins.push(`🥩 Protein hit on ${plural(protein, 'day')}`);
   const weigh = days.filter((d) => weighed(state, d)).length;
   if (weigh >= 3) wins.push(`⚖️ Weighed in ${weigh}/${days.length} days`);
   const sleep = days.filter((d) => sleptWell(state, d)).length;
@@ -141,7 +141,7 @@ export function trendAlerts(state, today) {
 
   const protein = weeks.map((w) => w.filter((d) => proteinHit(state, d)).length);
   const hadFood = weeks.every((w) => w.some((d) => state.body.food[d]?.protein != null));
-  if (hadFood && !weeks.some(away) && protein[0] > protein[1] && protein[1] > protein[2] && protein[2] < 5) {
+  if (hadFood && state.nutrition?.goal && !weeks.some(away) && protein[0] > protein[1] && protein[1] > protein[2] && protein[2] < 5) {
     alerts.push({ key: 'protein', text: `🥩 Protein days fell three weeks in a row (${protein.join(' → ')} of 7).` });
   }
 

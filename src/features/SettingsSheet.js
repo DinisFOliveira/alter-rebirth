@@ -266,7 +266,7 @@ function SettingsBody({ onClose }) {
           onPress={() =>
             ask(
               'Erase everything?',
-              'All habits, logs, workouts, timers, reviews and XP will be deleted. This cannot be undone.',
+              'Habits, food, workouts, money, reviews and XP will be deleted, and Trading 212 disconnected. This cannot be undone.',
               'Erase',
               () => {
                 resetAll();
