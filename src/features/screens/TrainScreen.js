@@ -65,7 +65,7 @@ export default function TrainScreen() {
   const suggested = nextDay(training, program, today);
   const [pick, setPick] = useState(null);
   const chosen = program.days.find((d) => d.id === (pick ?? suggested)) || program.days[0] || null;
-  const [rest, setRest] = useState(null); // { ex, since, target }
+  const [rest, setRest] = useState(null); // { ex, name, since, target }
   const [picker, setPicker] = useState(null); // { mode: 'add' | 'swap', index }
   const swapping = picker?.mode === 'swap' ? session?.exercises[picker.index] : null;
   const [noteFor, setNoteFor] = useState(null);
@@ -78,7 +78,9 @@ export default function TrainScreen() {
   const plannedSets = session ? session.exercises.reduce((n, e) => n + e.sets.filter((s) => s.type !== 'warmup').length, 0) : 0;
   const prsToday = session ? prsOn(training, day) : [];
   // With the phone locked, a notification says when the rest is over and what comes next.
-  const next = rest && session && !session.finished ? nextSet(session, rest.ex) : null;
+  // The rest goes with its exercise when you move, swap or remove one.
+  const restAt = !rest || !session ? -1 : session.exercises[rest.ex]?.name === rest.name ? rest.ex : session.exercises.findIndex((e) => e.name === rest.name);
+  const next = restAt >= 0 && !session.finished ? nextSet(session, restAt) : null;
   const restKey = next ? JSON.stringify({ from: rest.since, endsAt: rest.since + rest.target * 1000, next }) : '';
   const restSettings = state.reminders;
   useEffect(() => {
@@ -346,13 +348,13 @@ export default function TrainScreen() {
                   cutting={cutting}
                   onSetCount={(n) => askPlanSets(ex.name, n)}
                   actions={store}
-                  rest={rest?.ex === i ? rest : null}
+                  rest={restAt === i ? rest : null}
                   onRestChange={(target) => setRest((r) => (r ? { ...r, target } : r))}
                   onRestDismiss={() => setRest(null)}
                   onSwap={() => setPicker({ mode: 'swap', index: i })}
                   onNote={() => setNoteFor(i)}
                   onHistory={() => setHistoryFor(ex.name)}
-                  onSetDone={(target) => setRest({ ex: i, since: Date.now(), target })}
+                  onSetDone={(target) => setRest({ ex: i, name: ex.name, since: Date.now(), target })}
                 />
               ))}
 
