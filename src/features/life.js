@@ -91,6 +91,19 @@ export function nextQuitMilestone(quit, nowMs) {
   return m ? { label: m.label, at: quit.startedAt + m.days * DAY } : null;
 }
 
+/**
+ * A milestone reached in the last two days that hasn't had its party yet: { id, name, label, at } or null.
+ * An older one is old news: a party a week late would feel off.
+ */
+export function quitToCheer(quits, nowMs) {
+  for (const q of quits) {
+    const m = [...QUIT_MILESTONES].reverse().find((x) => q.startedAt + x.days * DAY <= nowMs);
+    const at = m ? q.startedAt + m.days * DAY : 0;
+    if (m && nowMs - at < 2 * DAY && q.cheered !== at) return { id: q.id, name: q.name, label: m.label, at };
+  }
+  return null;
+}
+
 /** "12d 4h", "5h 20m" or "18m". */
 export function shortClean(ms) {
   const s = Math.max(0, Math.floor(ms / 1000));
