@@ -12,6 +12,7 @@ export const REVIEW_XP = 15;
 
 export const MOODS = ['😞', '😕', '😐', '🙂', '😄'];
 export const MOOD_LABELS = ['very low', 'low', 'okay', 'good', 'great'];
+export const MOOD_COLORS = ['#8C2F45', '#C0603A', '#C9A83A', '#6DB35A', '#2BD9A6'];
 
 export const ENERGY = ['😩', '🥱', '🙂', '💪', '⚡'];
 export const ENERGY_LABELS = ['drained', 'tired', 'normal', 'energized', 'on fire'];

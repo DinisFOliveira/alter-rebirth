@@ -26,6 +26,7 @@ import { blockXp } from '../features/progression';
 import { syncReminders } from '../features/reminders';
 import { reminderKey } from '../features/remindersConfig';
 import { isReviewed } from '../features/review';
+import HabitCheer from '../features/HabitCheer';
 import ReviewSheet, { REVIEW_FROM_HOUR } from '../features/ReviewSheet';
 import ReviewToast from '../features/ReviewToast';
 import { NIGHT_SCREEN, inNight } from '../features/sleep';
@@ -425,6 +426,7 @@ export default function Home() {
       ) : null}
       <ReviewSheet key={`review${worn}`} visible={reviewOpen} day={reviewDay} onClose={() => setReviewOpen(false)} />
       <SpendSheet key={`spend${worn}`} open={spend} onClose={() => setSpend(null)} />
+      <HabitCheer on={inView && !evolved} />
       <PartyHost />
       {/* After the cover and any sheet, so the level-up isn't hidden under them. */}
       <EvolutionModal

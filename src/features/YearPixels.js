@@ -5,7 +5,7 @@ import { Segments } from './components';
 import { dayKey, parseDay } from './dates';
 import { useNow } from './now';
 import { dayStatus } from './PerfectDays';
-import { MOODS } from './review';
+import { MOOD_COLORS, MOODS } from './review';
 import { PageSheet, SheetScroll, SheetTitle } from './sheets';
 import { useStore } from './store';
 import { colors, MIN_TAP, num, numBold } from './theme';
@@ -18,7 +18,6 @@ const DAYS = {
   away: { color: '#5A5A78', label: 'Away' },
   missed: { color: '#7A2A3C', label: 'Missed' },
 };
-const MOOD = ['#8C2F45', '#C0603A', '#C9A83A', '#6DB35A', '#2BD9A6'];
 const EMPTY = '#1E1E2E';
 const GAP = 2;
 const SIDE = 22; // the day numbers on the left
@@ -56,7 +55,7 @@ function Body({ onClose }) {
       const day = dayKey(new Date(m.getFullYear(), m.getMonth(), y + 1));
       const mood = state.journal[day]?.mood;
       const status = day <= today && isVacation(state, day) ? 'away' : dayStatus(state, day, today);
-      return { day, x, y, status, mood, color: by === 'mood' ? (MOOD[mood - 1] ?? EMPTY) : (DAYS[status]?.color ?? EMPTY) };
+      return { day, x, y, status, mood, color: by === 'mood' ? (MOOD_COLORS[mood - 1] ?? EMPTY) : (DAYS[status]?.color ?? EMPTY) };
     })
   );
   const pick = (e) => {
@@ -69,7 +68,7 @@ function Body({ onClose }) {
   };
   const on = cells.find((c) => c.day === picked);
   const count = (key) => cells.filter((c) => (by === 'mood' ? c.mood === key : c.status === key)).length;
-  const legend = by === 'mood' ? MOODS.map((m, i) => ({ key: i + 1, color: MOOD[i], label: m })) : Object.entries(DAYS).map(([key, d]) => ({ key, ...d }));
+  const legend = by === 'mood' ? MOODS.map((m, i) => ({ key: i + 1, color: MOOD_COLORS[i], label: m })) : Object.entries(DAYS).map(([key, d]) => ({ key, ...d }));
   const span = `${months[0].toLocaleDateString('en-GB', { month: 'short', year: 'numeric' })} to ${months[11].toLocaleDateString('en-GB', { month: 'short', year: 'numeric' })}`;
   const done = (state.completions[picked] || []).length;
   return (

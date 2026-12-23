@@ -49,6 +49,21 @@ const weekDays = (from, to) => {
   return out;
 };
 
+/** Habits (by their emoji) that say the same as a win in the review. */
+const WIN_HABITS = { moved: ['🏋️', '🏃', '🚶'], water: ['💧'] };
+
+/** The wins of a day the app already knows about: its review starts with them ticked. */
+export function foundWins(state, day) {
+  const done = state.completions?.[day] || [];
+  const habit = (key) => (state.habits || []).some((h) => WIN_HABITS[key].includes(h.emoji) && done.includes(h.id));
+  return [
+    isPerfectDay(state, day) ? 'promise' : null,
+    trained(state, day) || habit('moved') ? 'moved' : null,
+    state.nutrition?.goal && proteinHit(state, day) ? 'ate' : null,
+    habit('water') ? 'water' : null,
+  ].filter(Boolean);
+}
+
 /** The week's wins so far (Monday to today), gathered from everything you logged. */
 export function weekWins(state, today) {
   const days = weekDays(weekStart(today), today);
@@ -69,9 +84,12 @@ export function weekWins(state, today) {
   if (focus) wins.push(`⏱️ ${plural(focus, 'focus block')}`);
   const social = (state.social?.log || []).filter((e) => e.day >= days[0] && e.day <= today);
   if (social.length) wins.push(`🗣️ Social challenge done${social.some((e) => !e.ok) ? ' (and you went for it anyway)' : ''}`);
-  // Wins ticked in your reviews, most frequent first.
+  // Wins ticked in your reviews, most frequent first. The ones the app found are above already, as numbers.
   const counts = {};
-  for (const d of days) for (const w of state.journal[d]?.wins || []) counts[w] = (counts[w] || 0) + 1;
+  for (const d of days) {
+    const found = foundWins(state, d);
+    for (const w of state.journal[d]?.wins || []) if (!found.includes(w)) counts[w] = (counts[w] || 0) + 1;
+  }
   Object.entries(counts)
     .sort((a, b) => b[1] - a[1])
     .slice(0, 3)
