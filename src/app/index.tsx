@@ -17,6 +17,8 @@ import { leftToday } from '../features/moneyUi';
 import NightMode from '../features/NightMode';
 import { BarScrollContext, PageContext, scrollPageToTop, TabContext } from '../features/nav';
 import { challengeToCheer } from '../features/insights';
+import { weightToCheer } from '../features/nutrition';
+import { fmtKg } from '../features/planUi';
 import { quitToCheer } from '../features/life';
 import PartyHost, { celebrate } from '../features/Party';
 import { shortDate } from '../features/plan';
@@ -62,7 +64,7 @@ const CARD_RADIUS = 44;
 const COVER_AFTER_AWAY = 10 * 60 * 1000;
 
 export default function Home() {
-  const { state, markStageSeen, finishTimer, finishHabitTimer, setPref, addSpend, markQuitCheered, finishWorkout } = useStore();
+  const { state, markStageSeen, finishTimer, finishHabitTimer, setPref, addSpend, markQuitCheered, finishWorkout, setNutritionGoal } = useStore();
   // The app opens on your alter: the big cover first, then the Alter tab underneath.
   // Opened from a food shortcut or the habits on the Home Screen, it goes straight to them.
   const [tab, setTab] = useState<TabKey>(() => (waitingTab() as TabKey | null) ?? 'alter');
@@ -289,6 +291,14 @@ export default function Home() {
     setPref('challengesCheered', [...(state?.prefs?.challengesCheered || []), won.key]);
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [won?.key]);
+  // And the weight you were after, once for each goal.
+  const weight = inView && !cheer && !won ? weightToCheer(state, today) : null;
+  useEffect(() => {
+    if (!weight) return;
+    celebrate({ key: `weight-${weight.kg}`, emoji: '⚖️', title: `You got to ${fmtKg(weight.kg)} kg`, sub: `${fmtKg(weight.moved)} kg ${weight.lost ? 'lost' : 'gained'}. Now you eat to stay there.` });
+    setNutritionGoal({ ...state?.nutrition.goal, cheered: true });
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [weight?.kg]);
   // A workout you forgot to finish counts anyway: only the sets you ticked, on its own day.
   const forgotten = inView ? forgottenWorkout(state.training, now.getTime()) : null;
   useEffect(() => {
