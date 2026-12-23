@@ -176,8 +176,8 @@ export function progression(state, today = dayKey()) {
           lost += drop;
           strikes = 0;
           pendingComeback = true;
-          redemption = { lost: drop, run: 0 };
-          events.push({ day: d, type: 'relapse', xp: -drop, text: `Relapse · level ${from} → ${to}` });
+          redemption = drop > 0 ? { lost: drop, run: 0 } : null; // nothing taken, nothing to win back
+          events.push({ day: d, type: 'relapse', xp: -drop, text: to < from ? `Relapse · level ${from} → ${to}` : 'Relapse' });
         }
       }
     }

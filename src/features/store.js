@@ -11,7 +11,7 @@ import { EMPTY_TRAINING, activeProgram, endOf, exerciseInfo, fromLibrary, makeSe
 import { EXERCISES } from './exercises';
 import { shiftTime } from './clock';
 import { followNights, SLEEP_GOAL_MIN, sleepMinutes } from './sleep';
-import { EMPTY_MONEY, subCharges } from './money';
+import { EMPTY_MONEY, guessCat, subCharges } from './money';
 import { moneySaved } from './life';
 import { walletTotal, withWorth } from './wallet';
 import { EMPTY_NUTRITION, QUICK_ADD, entryTime, entryTotals, foodTargets, mealForTime } from './nutrition';
@@ -129,19 +129,28 @@ const STAT_BY_EMOJI = {
   '🧘': 'spirit', '🙏': 'spirit',
 };
 
-/** Bring a saved state up to date. */
+/**
+ * Saved values over their defaults. One that came out empty (null) or as a list instead of an object, from
+ * an old or hand-edited backup, is left out so it can't break the app; where the default is null it may be.
+ */
+function over(defaults, saved) {
+  const isList = Array.isArray;
+  const fits = (v, d) => d == null || (v != null && (typeof d !== 'object' || (typeof v === 'object' && isList(v) === isList(d))));
+  return { ...defaults, ...Object.fromEntries(Object.entries(saved || {}).filter(([k, v]) => fits(v, defaults[k]))) };
+}
+
+/** Bring a saved state up to date. It throws without a list of habits: that's no backup of this app. */
 function migrate(saved) {
   const state = {
-    ...makeDefaultState(),
-    ...saved,
-    plan: { ...DEFAULT_PLAN, ...saved.plan },
-    body: { ...EMPTY_BODY, ...saved.body },
-    training: { ...EMPTY_TRAINING, ...saved.training },
-    reminders: { on: false, times: {}, off: {}, ...saved.reminders },
-    prefs: { coreOnly: false, ...saved.prefs },
-    money: { ...EMPTY_MONEY, ...saved.money },
+    ...over(makeDefaultState(), saved),
+    plan: over(DEFAULT_PLAN, saved.plan),
+    body: over(EMPTY_BODY, saved.body),
+    training: over(EMPTY_TRAINING, saved.training),
+    reminders: over({ on: false, times: {}, off: {} }, saved.reminders),
+    prefs: over({ coreOnly: false }, saved.prefs),
+    money: over(EMPTY_MONEY, saved.money),
     // Saved before the diary existed: you were already on the year plan.
-    nutrition: { ...EMPTY_NUTRITION, goal: { mode: 'plan' }, ...saved.nutrition },
+    nutrition: { ...over(EMPTY_NUTRITION, saved.nutrition), goal: saved.nutrition?.goal === undefined ? { mode: 'plan' } : saved.nutrition.goal },
   };
   let habits = saved.habits.map((h) => (h.stat ? h : { ...h, stat: STAT_BY_EMOJI[h.emoji] || 'discipline' }));
 
@@ -151,7 +160,7 @@ function migrate(saved) {
 
   // There is no onboarding any more: a state saved before finishing it gets a run straight away.
   let program = saved.program
-    ? { ...makeProgram(saved.program.startDay, saved.program.coreIds), planCore: false, ...saved.program }
+    ? over({ ...makeProgram(saved.program.startDay || dayKey(), saved.program.coreIds || []), planCore: false, judgeFrom: null }, saved.program)
     : makeProgram(dayKey(), defaultCoreIds(habits));
   // The hard level rules (penalties, strikes) only judge days from when they arrived.
   if (!program.judgeFrom) program = { ...program, judgeFrom: dayKey() };
@@ -189,7 +198,7 @@ function migrate(saved) {
     archivedHabits = withShortNames(archivedHabits);
   }
 
-  return { ...state, habits, archivedHabits, program, presetsVersion: PRESETS_VERSION, social: { log: [], ...saved.social } };
+  return { ...state, habits, archivedHabits, program, presetsVersion: PRESETS_VERSION, social: over({ log: [] }, saved.social) };
 }
 
 /**
@@ -960,9 +969,19 @@ export function StoreProvider({ children }) {
         const wish = s.money.wishes.find((w) => w.id === id);
         if (!wish) return {};
         const wishes = s.money.wishes.map((w) => (w.id === id ? { ...w, done, doneDay: day } : w));
-        const log = done === 'bought' ? [...s.money.log, { id: uid(), day, amount: wish.price, cat: 'other', wish: id }] : s.money.log;
+        const log = done === 'bought' ? [...s.money.log, { id: uid(), day, amount: wish.price, cat: guessCat(s, wish.name), note: wish.name, wish: id }] : s.money.log;
         return { money: { ...s.money, wishes, log } };
       });
+    },
+    /** Takes back a wish marked bought or skipped by mistake: it waits again, from the day it went in. */
+    reopenWish(id) {
+      update((s) => ({
+        money: {
+          ...s.money,
+          wishes: s.money.wishes.map((w) => (w.id === id ? { ...w, done: null, doneDay: null } : w)),
+          log: s.money.log.filter((e) => e.wish !== id),
+        },
+      }));
     },
     deleteWish(id) {
       update((s) => {
@@ -1096,6 +1115,10 @@ export function StoreProvider({ children }) {
     removeSet(day, exIndex, setIndex) {
       updateExercise(day, exIndex, (e) => ({ ...e, sets: e.sets.filter((_, j) => j !== setIndex) }));
     },
+    /** A set just deleted goes back where it was. */
+    putBackSet(day, exIndex, setIndex, set) {
+      updateExercise(day, exIndex, (e) => ({ ...e, sets: [...e.sets.slice(0, setIndex), set, ...e.sets.slice(setIndex)] }));
+    },
     /** Add an exercise to a session, with empty rows for its sets. */
     addExercise(day, name, muscle) {
       update((s) => {
@@ -1144,6 +1167,10 @@ export function StoreProvider({ children }) {
     },
     removeExercise(day, exIndex) {
       updateSession(day, (w) => ({ ...w, exercises: w.exercises.filter((_, i) => i !== exIndex) }));
+    },
+    /** An exercise just removed goes back where it was, sets and all. */
+    putBackExercise(day, exIndex, ex) {
+      updateSession(day, (w) => ({ ...w, exercises: [...w.exercises.slice(0, exIndex), ex, ...w.exercises.slice(exIndex)] }));
     },
     setExerciseNote(day, exIndex, note) {
       updateExercise(day, exIndex, (e) => ({ ...e, note: note || undefined }));
