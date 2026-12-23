@@ -13,8 +13,9 @@
  * }
  * Subscriptions aren't logged: their charges are worked out and added to every total.
  */
-import { addDays, dayKey, daysBetween, parseDay } from './dates';
+import { daysBetween, shiftDay } from './dates';
 import { moneySaved } from './life';
+import { perObject } from './memo';
 import { weekStart } from './training';
 
 export const EMPTY_MONEY = { log: [], noSpend: {}, budget: null, income: null, subs: [], goals: [], wishes: [], movedKept: 0, accounts: [], worth: {}, stepSeen: 0 };
@@ -144,7 +145,15 @@ export function monthSummary(state, today) {
   };
 }
 
-const addDayKey = (day, n) => dayKey(addDays(parseDay(day), n));
+const addDayKey = shiftDay;
+
+/** The spends of each month, so looking at one day doesn't go through years of them. */
+const byMonth = perObject((log) => {
+  const out = {};
+  for (const e of log) (out[e.day.slice(0, 7)] ??= []).push(e);
+  return out;
+});
+const monthLog = (state, day) => (state.money?.log && byMonth(state.money.log)[day.slice(0, 7)]) || [];
 
 // ---------- Day by day ----------
 
@@ -158,11 +167,11 @@ export function dayAllowance(state, day) {
   const month = day.slice(0, 7);
   const first = `${month}-01`;
   const last = lastDayOf(month);
-  const before = sum((state.money.log || []).filter((e) => e.day >= first && e.day < day));
+  const before = sum(monthLog(state, day).filter((e) => e.day < day));
   return (budget - sum(subCharges(state, first, last)) - before) / (daysBetween(day, last) + 1);
 }
 
-const spentOn = (state, day) => sum((state.money?.log || []).filter((e) => e.day === day));
+const spentOn = (state, day) => sum(monthLog(state, day).filter((e) => e.day === day));
 
 /** Today: what you can still spend, what you had this morning, and what tomorrow gets if you stop now. */
 export function daySummary(state, day) {
@@ -193,7 +202,7 @@ export function dayKind(state, day) {
   const month = day.slice(0, 7);
   const last = lastDayOf(month);
   const free = state.money.budget - sum(subCharges(state, `${month}-01`, last));
-  const soFar = sum(state.money.log.filter((e) => e.day >= `${month}-01` && e.day <= day));
+  const soFar = sum(monthLog(state, day).filter((e) => e.day <= day));
   return soFar <= (free * Number(day.slice(8))) / Number(last.slice(8)) ? 'under' : 'over';
 }
 

@@ -4,7 +4,7 @@
  * achievements and the self-counting challenges.
  */
 import { fmtDuration } from './clock';
-import { addDays, dayKey, parseDay } from './dates';
+import { shiftDay } from './dates';
 import { dayKind, spendsBetween } from './money';
 import { phaseFor, weekAverage } from './plan';
 import { foodTargets } from './nutrition';
@@ -14,7 +14,7 @@ import { SLEEP_GOAL_MIN, lateNight, sleepMinutes } from './sleep';
 import { hasWork, prsOn, sessionsPerWeek, weekStart } from './training';
 import { isVacation } from './wellbeing';
 
-const shift = (key, n) => dayKey(addDays(parseDay(key), n));
+const shift = shiftDay;
 const plural = (n, word) => `${n} ${word}${n === 1 ? '' : 's'}`;
 const trained = (state, d) => hasWork(state.training?.sessions?.[d]);
 const proteinHit = (state, d) => {
@@ -194,23 +194,43 @@ function firstDay(state, today) {
   return first;
 }
 
+const CHALLENGES = [
+  { key: 'protein30', emoji: '🥩', title: '30 days of protein', unit: 'days', goal: 30, first: 'Hit your protein today to start' },
+  { key: 'weigh14', emoji: '⚖️', title: '14 mornings on the scale', unit: 'days', goal: 14, first: 'Starts with your next weigh-in' },
+  { key: 'train4w', emoji: '🗓️', unit: 'weeks', goal: 4, first: 'Starts with your first full week' },
+];
+const challengeTitle = (c, state) => c.title ?? `${c.goal} weeks of ${Math.max(1, sessionsPerWeek(state.training))} workouts`;
+
 /** The three challenges that count themselves from what you already log. */
 export function challenges(state, today) {
   const first = firstDay(state, today);
-  const protein = dayRun((d) => proteinHit(state, d), today, first);
-  const weigh = dayRun((d) => weighed(state, d), today, first);
-  const weeks = trainingWeeks(state, today, first);
-  return [
-    { key: 'protein30', emoji: '🥩', title: '30 days of protein', unit: 'days', goal: 30, first: 'Hit your protein today to start', ...protein },
-    { key: 'weigh14', emoji: '⚖️', title: '14 mornings on the scale', unit: 'days', goal: 14, first: 'Starts with your next weigh-in', ...weigh },
-    { key: 'train4w', emoji: '🗓️', title: `4 weeks of ${Math.max(1, sessionsPerWeek(state.training))} workouts`, unit: 'weeks', goal: 4, first: 'Starts with your first full week', ...weeks },
-  ];
+  const runs = {
+    protein30: dayRun((d) => proteinHit(state, d), today, first),
+    weigh14: dayRun((d) => weighed(state, d), today, first),
+    train4w: trainingWeeks(state, today, first),
+  };
+  return CHALLENGES.map((c) => ({ ...c, title: challengeTitle(c, state), ...runs[c.key] }));
 }
 
-/** A challenge finished today or yesterday that hasn't had its party yet, or null. Each one has it once. */
+/**
+ * A challenge finished today or yesterday that hasn't had its party yet, or null. Each one has it once.
+ * Asked on every change, so it counts back from today and stops at the first gap.
+ */
 export function challengeToCheer(state, today) {
   const cheered = state.prefs?.challengesCheered || [];
-  return challenges(state, today).find((c) => (c.current === c.goal || c.current === c.goal + 1) && !cheered.includes(c.key)) || null;
+  const justWon = (goal, test) => {
+    let run = test(today) ? 1 : 0;
+    for (let d = shift(today, -1); run <= goal + 1 && test(d); d = shift(d, -1)) run += 1;
+    return run === goal || run === goal + 1;
+  };
+  const won = (c) => {
+    if (cheered.includes(c.key)) return false;
+    if (c.key === 'protein30') return justWon(c.goal, (d) => proteinHit(state, d));
+    if (c.key === 'weigh14') return justWon(c.goal, (d) => weighed(state, d));
+    const weeks = trainingWeeks(state, today, shift(today, -7 * (c.goal + 2))).current;
+    return weeks === c.goal || weeks === c.goal + 1;
+  };
+  return CHALLENGES.map((c) => ({ ...c, title: challengeTitle(c, state) })).find(won) || null;
 }
 
 /** Every achievement and whether it's unlocked. `prog` is progression(state, today). */

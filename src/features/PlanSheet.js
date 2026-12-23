@@ -179,7 +179,7 @@ function PlanBody({ onClose }) {
           <View style={styles.divider} />
           <Row label="Maintenance" value={`${fmt(m.value)} kcal`} />
           <Text style={styles.small}>{maintenanceText}</Text>
-          {t.changes.length ? (
+          {t.changes.length || t.held ? (
             <>
               <View style={styles.divider} />
               <Text style={styles.label}>Monday adjustments this phase</Text>
@@ -189,6 +189,11 @@ function PlanBody({ onClose }) {
                   {c.step} kcal (trend {fmtRate(c.rate)})
                 </Text>
               ))}
+              {t.held ? (
+                <Text style={styles.small}>
+                  {shortDate(t.held.day)}: kept at {fmt(t.kcal)}. You ate about {fmt(t.held.eaten)} a day: hit the target first.
+                </Text>
+              ) : null}
             </>
           ) : (
             <Text style={[styles.small, { marginTop: 8 }]}>

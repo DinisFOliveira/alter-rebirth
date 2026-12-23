@@ -17,7 +17,15 @@ export function parseDay(key) {
   return new Date(y, m - 1, d);
 }
 
-/** Whole calendar days from one day key to another (DST-safe). */
-export function daysBetween(fromKey, toKey) {
-  return Math.round((parseDay(toKey).getTime() - parseDay(fromKey).getTime()) / 86400000);
+// Counting days needs no time zone. In UTC every day has 24 hours, and it's much quicker than local dates.
+const DAY = 86400000;
+const utc = (key) => Date.UTC(Number(key.slice(0, 4)), Number(key.slice(5, 7)) - 1, Number(key.slice(8, 10)));
+
+/** Whole calendar days from one day key to another. */
+export const daysBetween = (fromKey, toKey) => (utc(toKey) - utc(fromKey)) / DAY;
+
+/** The day key `n` days later (or earlier, when negative). */
+export function shiftDay(key, n) {
+  const d = new Date(utc(key) + n * DAY);
+  return `${d.getUTCFullYear()}-${pad(d.getUTCMonth() + 1)}-${pad(d.getUTCDate())}`;
 }
