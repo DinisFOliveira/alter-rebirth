@@ -82,10 +82,13 @@ export function weekWins(state, today) {
   return wins;
 }
 
-/** The Sunday summary of the week (Monday to today). */
+/** The summary of the week that `today` is in, up to it. The days before you started don't count; null if they're all of them. */
 export function weekSummary(state, today) {
-  const from = weekStart(today);
+  const monday = weekStart(today);
+  const first = firstDay(state, today);
+  const from = first > monday ? first : monday;
   const days = weekDays(from, today);
+  if (!days.length) return null;
   const food = days.filter((d) => state.body.food[d]?.kcal > 0);
   const avgKcal = food.length ? food.reduce((n, d) => n + state.body.food[d].kcal, 0) / food.length : null;
   const avgTarget = food.length ? food.reduce((n, d) => n + foodTargets(state, d).kcal, 0) / food.length : null;
@@ -105,6 +108,25 @@ export function weekSummary(state, today) {
     spent: spendsBetween(state, from, today).reduce((n, e) => n + e.amount, 0),
     control: state.money?.budget ? days.filter((d) => ['under', 'zero'].includes(dayKind(state, d))).length : null,
   };
+}
+
+const SUMMARY_FROM_H = 18;
+
+/**
+ * The week to look back on, for the card on Today: this one from Sunday evening, or the last one all Monday.
+ * { monday, week, up } or null; up: how many more (or fewer) than the week before, once there's a whole one.
+ */
+export function weekToReview(state, today, now) {
+  const weekday = now.getDay();
+  const end = weekday === 0 && now.getHours() >= SUMMARY_FROM_H ? today : weekday === 1 ? shift(today, -1) : null;
+  if (!end || firstDay(state, today) > end) return null;
+  const monday = weekStart(end);
+  if (state.prefs?.weekSeen === monday) return null;
+  const before = shift(monday, -1);
+  const last = firstDay(state, today) <= weekStart(before) ? weekSummary(state, before) : null;
+  const week = weekSummary(state, end);
+  const up = last ? Object.fromEntries(['perfect', 'workouts', 'protein', 'reviews'].map((k) => [k, week[k] - last[k]])) : {};
+  return { monday, week, up };
 }
 
 /** Warnings when something has been sliding for weeks. At most 3, most important first. */

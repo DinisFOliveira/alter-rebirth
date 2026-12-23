@@ -2,7 +2,7 @@ import React, { useContext } from 'react';
 import { Pressable, StyleSheet, Text, View } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
 import { Button, Card, LinkList } from './components';
-import { weekSummary } from './insights';
+import { weekToReview } from './insights';
 import { TabContext } from './nav';
 import { REVIEW_XP, isReviewed } from './review';
 import { focusMinutes, haircutStatus, shortClean, socialThisWeek } from './life';
@@ -12,7 +12,7 @@ import { celebrate } from './Party';
 import { COMEBACK_XP, SOCIAL_XP } from './progression';
 import { dayKey, useStore } from './store';
 import { colors, MIN_TAP, pixel } from './theme';
-import { sessionsPerWeek, weekStart } from './training';
+import { sessionsPerWeek } from './training';
 
 /** How long you've been clean of your main vice. */
 export function AlterNote({ now }) {
@@ -56,19 +56,19 @@ export function NeverMissTwice({ prog }) {
   );
 }
 
-/** Sunday: the week in one card, until you tap "Got it". */
+/** From Sunday evening: the week in one card, next to the one before, until you tap "Got it". */
 export function WeekSummaryCard({ today, now }) {
   const { state, setPref } = useStore();
-  const monday = weekStart(today);
-  if (now.getDay() !== 0 || state.prefs?.weekSeen === monday) return null;
-  const w = weekSummary(state, today);
+  const look = weekToReview(state, today, now);
+  if (!look) return null;
+  const { monday, week: w, up } = look;
   const rows = [
-    ['flame', 'Perfect days', `${w.perfect}/${w.days}`],
-    ['barbell', 'Workouts', `${w.workouts}/${sessionsPerWeek(state.training)}`],
-    ['nutrition', 'Protein hit', `${w.protein}/${w.days} days`],
+    ['flame', 'Perfect days', `${w.perfect}/${w.days}`, up.perfect],
+    ['barbell', 'Workouts', `${w.workouts}/${sessionsPerWeek(state.training)}`, up.workouts],
+    ['nutrition', 'Protein hit', `${w.protein}/${w.days} days`, up.protein],
     ['restaurant', 'Calories', w.avgKcal ? `${fmt(w.avgKcal)} avg · target ${fmt(w.avgTarget)}` : 'not logged'],
     ['scale', 'Weight', w.weightChange != null ? `${w.weightChange > 0 ? '+' : ''}${w.weightChange.toFixed(2)} kg vs last week` : 'need weigh-ins'],
-    ['moon', 'Reviews', `${w.reviews}/${w.days}`],
+    ['moon', 'Reviews', `${w.reviews}/${w.days}`, up.reviews],
     w.spent ? ['wallet', 'Money', `${eur(w.spent)}${w.control != null ? ` · ${w.control}/${w.days} days in control` : ' spent'}`] : null,
   ].filter(Boolean);
   return (
@@ -77,16 +77,20 @@ export function WeekSummaryCard({ today, now }) {
         <Ionicons name="stats-chart" size={16} color={colors.accentText} />
         <Text style={styles.kicker}>YOUR WEEK</Text>
       </View>
-      {rows.map(([icon, label, value]) => (
-        <View key={label} style={styles.row} accessible accessibilityLabel={`${label}: ${value}`}>
+      {w.perfect === 7 ? <Text style={styles.weekBig}>Seven out of seven. A perfect week.</Text> : null}
+      {rows.map(([icon, label, value, by]) => (
+        <View key={label} style={styles.row} accessible accessibilityLabel={`${label}: ${value}${by ? `, ${Math.abs(by)} ${by > 0 ? 'more' : 'fewer'} than last week` : ''}`}>
           <View style={styles.rowStart}>
             <Ionicons name={icon} size={15} color={colors.muted} />
             <Text style={styles.rowLabel}>{label}</Text>
           </View>
-          <Text style={styles.rowValue}>{value}</Text>
+          <Text style={styles.rowValue}>
+            {by ? <Text style={{ color: by > 0 ? colors.accent2 : colors.muted }}>{`${by > 0 ? '↑' : '↓'}${Math.abs(by)}  `}</Text> : null}
+            {value}
+          </Text>
         </View>
       ))}
-      <Button label="Got it · new week tomorrow" outline color={colors.accentText} onPress={() => setPref('weekSeen', monday)} style={{ marginTop: 12 }} />
+      <Button label={now.getDay() === 0 ? 'Got it · new week tomorrow' : 'Got it · on to this week'} outline color={colors.accentText} onPress={() => setPref('weekSeen', monday)} style={{ marginTop: 12 }} />
     </Card>
   );
 }
@@ -220,6 +224,7 @@ const styles = StyleSheet.create({
   missText: { color: colors.text, fontSize: 13, lineHeight: 19, marginTop: 4 },
   titleRow: { flexDirection: 'row', alignItems: 'center', gap: 8, marginBottom: 8 },
   row: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', paddingVertical: 5, gap: 10 },
+  weekBig: { color: colors.text, fontSize: 16, fontWeight: '700', marginTop: 8, marginBottom: 4 },
   rowStart: { flexDirection: 'row', alignItems: 'center', gap: 8 },
   rowLabel: { color: colors.muted, fontSize: 14 },
   rowValue: { color: colors.text, fontSize: 14, fontWeight: '700', flexShrink: 1, textAlign: 'right' },
