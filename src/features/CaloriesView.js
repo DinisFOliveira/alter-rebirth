@@ -87,7 +87,7 @@ export default function CaloriesView() {
   const [job, setJob] = useState(null); // moving or copying food to another day
   const [selecting, setSelecting] = useState(null); // ids picked in select mode; null when not selecting
   const [calendar, setCalendar] = useState(false);
-  const [copying, setCopying] = useState(false); // picking foods from another day to copy here
+  const [copying, setCopying] = useState(null); // copying foods here: from the day 'before', or from 'any' day, picked first
   const [burn, setBurn] = useState(null); // { name, kcal } while adding exercise
   // A deleted food waits a few seconds as an Undo row before it really goes.
   const deletes = useDeferredDelete(deleteDiary);
@@ -216,7 +216,7 @@ export default function CaloriesView() {
       title: dayLabel,
       anchor: anchorOf(ev),
       items: [
-        { label: 'Copy from another day', icon: 'documents-outline', onPress: () => setCopying(true) },
+        { label: 'Copy from another day', icon: 'documents-outline', onPress: () => setCopying('any') },
         ...(allIds.length ? [{ label: 'Select', icon: 'checkmark-circle-outline', onPress: () => setSelecting([]) }] : []),
         { label: note ? 'Edit note' : 'Add a note', icon: 'create-outline', onPress: () => setNoting(true) },
         ...(allIds.length ? [{ label: 'Save as one of my meals', icon: 'bookmark-outline', onPress: () => setSaving({ totals: r.diary.totals }) }] : []),
@@ -464,7 +464,7 @@ export default function CaloriesView() {
             label={copyLabel}
             outline
             color={colors.text}
-            onPress={() => setCopying(true)}
+            onPress={() => setCopying('before')}
             style={[styles.emptyBtn, { marginTop: 10 }]}
           />
         </View>
@@ -618,7 +618,7 @@ export default function CaloriesView() {
       <EntrySheet entry={editing} day={day} today={today} oldest={oldest} logged={logged} onClose={() => setEditing(null)} />
       <WhenSheet job={job} today={today} oldest={oldest} logged={logged} onClose={() => setJob(null)} />
       <DayPickerSheet visible={calendar} selected={day} today={today} oldest={oldest} logged={logged} onPick={pick} onClose={() => setCalendar(false)} />
-      <CopySheet visible={copying} from={yesterday} to={day} today={today} oldest={oldest} logged={logged} onClose={() => setCopying(false)} />
+      <CopySheet visible={!!copying} pickDay={copying === 'any'} from={yesterday} to={day} today={today} oldest={oldest} logged={logged} onClose={() => setCopying(null)} />
       <HoldMenu menu={menu} onClose={() => setMenu(null)} />
       <PromptModal
         visible={!!saving}

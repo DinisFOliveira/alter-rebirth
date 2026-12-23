@@ -269,7 +269,7 @@ export default function TodayScreen() {
   const left = missingCore.length;
   const strikes = prog.strikes ? `  ·  ${'❌'.repeat(prog.strikes)} ${prog.strikes}/${RULES.strikesToRelapse} strikes` : '';
   const ringLine = !state.habits.length
-    ? 'Pick your first habits'
+    ? 'Pick your habits'
     : run.coreCount === 0
       ? 'No core habits yet'
       : prog.todayPerfect

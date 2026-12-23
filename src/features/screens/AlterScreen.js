@@ -69,7 +69,7 @@ export default function AlterScreen() {
           </View>
           <Text style={styles.sceneText}>
             🔥 {prog.streak} perfect {prog.streak === 1 ? 'day' : 'days'}
-            {scene.next ? ` · ${scene.nextName} in ${scene.next}` : ''}
+            {scene.next ? ` · ${scene.nextName} in ${scene.next} ${scene.next === 1 ? 'day' : 'days'}` : ''}
           </Text>
         </View>
           {/* Strikes show only once you have one. */}

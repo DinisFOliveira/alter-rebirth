@@ -7,10 +7,10 @@ import Svg, { Circle, Defs, LinearGradient, Path, RadialGradient, Rect, Stop } f
  */
 const SCENES = [
   { from: 0, name: 'night', sky: ['#07070F', '#0D0D1C', '#17172E'], land: ['#0F0F1D', '#0A0A14'], stars: 26, sun: null },
-  { from: 1, name: 'the last of the night', sky: ['#0A0A18', '#16143A', '#33265C'], land: ['#151330', '#0C0B1C'], stars: 18, sun: null },
+  { from: 1, name: 'first light', sky: ['#0A0A18', '#16143A', '#33265C'], land: ['#151330', '#0C0B1C'], stars: 18, sun: null },
   { from: 3, name: 'dawn', sky: ['#110F28', '#3A2458', '#8A4168'], land: ['#1D1536', '#100C20'], stars: 9, sun: { x: 0.78, y: 0.74, r: 0.1, color: '#FFB27A' } },
   { from: 7, name: 'sunrise', sky: ['#1A1436', '#8A3F6E', '#FF9F43'], land: ['#2A1A3C', '#150E24'], stars: 4, sun: { x: 0.79, y: 0.6, r: 0.11, color: '#FFE0A0' } },
-  { from: 14, name: 'morning', sky: ['#1B2A5A', '#4C74BE', '#FFD9A0'], land: ['#23406B', '#142645'], stars: 0, sun: { x: 0.81, y: 0.42, r: 0.1, color: '#FFF0C2' } },
+  { from: 14, name: 'a clear morning', sky: ['#1B2A5A', '#4C74BE', '#FFD9A0'], land: ['#23406B', '#142645'], stars: 0, sun: { x: 0.81, y: 0.42, r: 0.1, color: '#FFF0C2' } },
   { from: 30, name: 'a golden day', sky: ['#0E2A63', '#3F8FD6', '#FFE08A'], land: ['#B8791F', '#5E3A0C'], stars: 0, sun: { x: 0.82, y: 0.27, r: 0.1, color: '#FFE89A' } },
 ];
 

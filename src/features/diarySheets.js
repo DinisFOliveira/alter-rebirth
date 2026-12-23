@@ -258,10 +258,10 @@ function WhenBody({ job, today, oldest, logged, onClose }) {
  * Copy foods from another day, like Macros: pick the day, tick the foods, Copy.
  * Everything starts ticked; each copy keeps its time of day.
  */
-export function CopySheet({ visible, from, to, today, oldest, logged, onClose }) {
+export function CopySheet({ visible, pickDay = false, from, to, today, oldest, logged, onClose }) {
   return (
     <PageSheet visible={visible} onClose={onClose} color={colors.card} half>
-      {visible ? <CopyBody start={from} to={to} today={today} oldest={oldest} logged={logged} onClose={onClose} /> : null}
+      {visible ? <CopyBody start={from} pickFirst={pickDay} to={to} today={today} oldest={oldest} logged={logged} onClose={onClose} /> : null}
     </PageSheet>
   );
 }
@@ -279,10 +279,10 @@ const toLabel = (day, today) => {
   return parseDay(day).toLocaleDateString('en-GB', { weekday: 'short', day: 'numeric', month: 'short' }).replace(',', '');
 };
 
-function CopyBody({ start, to, today, oldest, logged, onClose }) {
+function CopyBody({ start, pickFirst, to, today, oldest, logged, onClose }) {
   const { state, moveDiary } = useStore();
   const [from, setFrom] = useState(start);
-  const [open, setOpen] = useState(false);
+  const [open, setOpen] = useState(pickFirst); // the calendar
   const list = [...(state.nutrition?.diary?.[from] || [])].sort((a, b) => (a.at || '').localeCompare(b.at || ''));
   const [off, setOff] = useState(() => new Set()); // the foods you un-ticked
   const picked = list.filter((e) => !off.has(e.id));
@@ -331,6 +331,7 @@ function CopyBody({ start, to, today, oldest, logged, onClose }) {
           <Text style={styles.whenLabel}>From</Text>
           <Pressable onPress={() => setOpen((o) => !o)} accessibilityRole="button" accessibilityLabel={`Copy from ${shortDay(from)}`} style={[styles.pillBox, styles.copyPill, open && styles.pillOpen]}>
             <Text style={styles.pillText}>{shortDay(from)}</Text>
+            <Ionicons name={open ? 'chevron-up' : 'chevron-down'} size={16} color={colors.accentText} style={{ marginLeft: 6 }} />
           </Pressable>
         </View>
         {open ? <DayGrid selected={from} today={today} oldest={oldest} logged={logged} onPick={pickDay} /> : null}
@@ -624,5 +625,5 @@ const styles = accentStyles(() => ({
   copyEmpty: { color: colors.muted, fontSize: 16, marginTop: 14 },
   copyBody: { paddingHorizontal: 20, paddingTop: 4, paddingBottom: 40 },
   // Like Macros: the day sits in the middle of the row, not against the edge.
-  copyPill: { marginRight: 96 },
+  copyPill: { marginRight: 96, flexDirection: 'row', alignItems: 'center' },
 }));
