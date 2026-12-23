@@ -9,7 +9,7 @@
  *     body: { sex, age, heightCm, weightKg, fatPct, goalFatPct, maintenance },
  *     training: { daysPerWeek, program: library key | { name, days: [{ name, exercises: [{ name, sets, reps }] }] },
  *                 time: 'HH:MM', lifts: [{ exercise, kg, reps }] },   (version 1 had split instead of program)
- *     sleep: { wake, bed }, habits: [{ name, core, weekly }], quits: [name],
+ *     sleep: { wake, bed }, habits: [{ name, core, weekly }], quits: [name, or { name, since, perDay }],
  *     money: { gymMonthly, income, budget, fixed: [{ name, amount, day }], goals: [{ name, target, saved, by }] }, alterName }
  * Anything missing gets a sensible value, anything unsafe is brought back into range, and every
  * change is listed in `warnings` so you see it before applying the plan.
@@ -71,7 +71,7 @@ Round 5 · Food
 
 Round 6 · Habits and quits
 14. Daily habits I want (for example water, reading, steps, stretching, journaling, skincare), and the 2 to 5 that make a day "perfect": my core habits.
-15. Anything I want to quit (for example smoking, vaping, porn, sugar, endless scrolling, gambling).
+15. Anything I want to quit (for example smoking, vaping, porn, sugar, endless scrolling, gambling): if I've already stopped, since when, and about how much it cost me a day.
 
 Round 7 · Money (I can skip it)
 16. What comes in each month, and how much I want to spend in total (fixed costs included). If I don't know, help me find a number I can keep: list what I usually spend and suggest a budget.
@@ -135,7 +135,7 @@ ${EXAMPLE_NOTE}
     {"name": "${PLAN_HABITS.logFood}", "core": true},
     {"name": "Read", "core": false}
   ],
-  "quits": ["Smoking"],
+  "quits": [{"name": "Smoking", "since": "2026-12-20", "perDay": 4.5}],
   "money": {
     "gymMonthly": 30, "income": 900, "budget": 400,
     "fixed": [
@@ -159,7 +159,7 @@ About the code:
 - "lifts": only the working weights I told you, in kg (0 for bodyweight, like pull-ups). An empty list if I gave none.
 - Times are 24-hour HH:MM.
 - "money" is in euros a month. "budget" is everything I spend, fixed costs included. "fixed" lists each fixed cost once, the gym too, with its "day" of the month (1 to 31). In "goals", "by" is a date or null. Put null or an empty list for anything I skipped.
-- Habit and quit names in English and short. "core": true marks the 2 to 5 core habits. Add "weekly": true for a habit done once a week.
+- Habit and quit names in English and short. "core": true marks the 2 to 5 core habits. In "quits", "since" is the day I stopped (null if I haven't yet) and "perDay" what it cost me a day in euros (null if nothing). Add "weekly": true for a habit done once a week.
 
 After the PDF, also put the same code in the chat in a code block, so I can copy it. If you can't make files, give me the whole plan in the chat with the code in a code block.
 
@@ -774,7 +774,10 @@ export function checkPlan(code, { today = dayKey(), current = {} } = {}) {
   const quits = [];
   for (const q of (Array.isArray(code.quits) ? code.quits : []).slice(0, 10)) {
     const name = short(typeof q === 'string' ? q : q && typeof q === 'object' ? q.name || '' : '', 40);
-    if (name && !quits.some((x) => nameKey(x) === nameKey(name))) quits.push(name);
+    if (!name || quits.some((x) => nameKey(x.name) === nameKey(name))) continue;
+    const since = dateOf(q.since);
+    const perDay = num(q.perDay);
+    quits.push({ name, since: since && since <= today && since > '1950' ? since : null, perDay: perDay > 0 && perDay <= 1000 ? Math.round(perDay * 100) / 100 : null });
   }
 
   const name = short(typeof code.name === 'string' && code.name.trim() ? code.name : 'My plan', 32);

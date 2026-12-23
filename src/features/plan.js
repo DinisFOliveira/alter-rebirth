@@ -488,14 +488,24 @@ export function phasePreview(state, which, day = dayKey()) {
 
 // ---------- InBody and the cut start ----------
 
-export function inbodyFor(state, cycle) {
+function inbodyFor(state, cycle) {
   return (state.body.inbody || [])
     .filter((m) => m.day >= cycle.start && m.day < cycle.end)
     .sort((a, b) => (a.day < b.day ? -1 : 1));
 }
 
+/** Every InBody result, oldest first. */
+export const allInbody = (state) => [...(state.body.inbody || [])].sort((a, b) => (a.day < b.day ? -1 : 1));
+
+/** What changed between two InBody results, in kg: { lean, fat }. Lean is muscle and the water in it. */
+export function bodyChange(from, to) {
+  const fatOf = (x) => (x.weight * x.fatPct) / 100;
+  const fat = fatOf(to) - fatOf(from);
+  return { lean: to.weight - from.weight - fat, fat };
+}
+
 export function nextInbody(state, day = dayKey()) {
-  const all = [...(state.body.inbody || [])].sort((a, b) => (a.day < b.day ? -1 : 1));
+  const all = allInbody(state);
   if (!all.length) return { due: day, last: null };
   const last = all[all.length - 1];
   return { due: shift(last.day, 14), last };

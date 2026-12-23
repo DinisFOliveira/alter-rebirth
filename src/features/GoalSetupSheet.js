@@ -5,7 +5,8 @@ import { Button, KEYBOARD_DONE, KeyboardDoneBar, PageSheet } from './components'
 import { addDays, dayKey } from './dates';
 import { ACTIVITIES, AIMS, SPLITS, WEEKLY, goalNumbers, weeklyLabel } from './nutrition';
 import { fmt, fmtKg, parseNumber } from './planUi';
-import { isCustomPlan, shortDate } from './plan';
+import { DEFAULT_PLAN, isCustomPlan, shortDate } from './plan';
+import PlanFields from './PlanFields';
 import { useNow } from './now';
 import { useStore } from './store';
 import { SheetScroll } from './sheets';
@@ -20,9 +21,12 @@ export default function GoalSetupSheet({ visible, onClose }) {
   );
 }
 
+/** What the plan knows about you, or nothing while it's still the number everyone starts with. */
+const known = (state, key) => (state.plan[key] === DEFAULT_PLAN[key] ? null : state.plan[key]);
+
 const latestWeight = (state) => {
   const days = Object.keys(state.body.weights).sort();
-  return days.length ? state.body.weights[days[days.length - 1]] : state.plan.startWeight;
+  return days.length ? state.body.weights[days[days.length - 1]] : known(state, 'startWeight');
 };
 
 function Wizard({ onClose }) {
@@ -35,8 +39,8 @@ function Wizard({ onClose }) {
     activity: saved?.activity || 'sedentary',
     weekly: saved?.weekly ?? -0.5,
     sex: saved?.sex || 'male',
-    age: String(saved?.age ?? state.plan.age ?? ''),
-    height: String(saved?.heightCm ?? state.plan.heightCm ?? ''),
+    age: String(saved?.age ?? known(state, 'age') ?? ''),
+    height: String(saved?.heightCm ?? known(state, 'heightCm') ?? ''),
     weight: String(saved?.weightKg ?? latestWeight(state) ?? ''),
     goalKg: saved?.goalKg != null ? String(saved.goalKg) : '',
     split: saved?.split || 'protein',
@@ -143,7 +147,13 @@ function Wizard({ onClose }) {
                 ? 'Calories follow the phase you are in, as your plan sets them. Every Monday they move by up to 150 kcal if your weight trend is off. Protein is set per kg of body weight.'
                 : 'Calories follow the phase you are in: build from September, cut until 31 May, maintain over the summer. Every Monday they move by up to 150 kcal if your weight trend is off. Protein is set per kg of body weight.'}
             </Text>
-            <Text style={styles.sub}>Your plan’s numbers (weight, height, age, maintenance) are in the Plan card under Calories.</Text>
+            {isCustomPlan(state.plan) ? null : (
+              <View style={{ marginTop: 16 }}>
+                <Text style={styles.label}>Your numbers</Text>
+                <Text style={[styles.sub, { marginBottom: 12 }]}>The calories start from these, so make them yours.</Text>
+                <PlanFields />
+              </View>
+            )}
             <Button label={isCustomPlan(state.plan) ? 'Use my plan' : 'Use my year plan'} onPress={finish} style={{ marginTop: 20 }} />
           </>
         ) : null}

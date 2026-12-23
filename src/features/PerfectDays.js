@@ -1,7 +1,8 @@
 import React, { useState } from 'react';
 import { Pressable, StyleSheet, Text, View } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
-import { addDays, dayKey, daysBetween, parseDay } from './dates';
+import { addDays, dayKey, daysBetween, parseDay, shiftDay } from './dates';
+import { followsPlan } from './nutrition';
 import { useNow } from './now';
 import { cycleFor, isCustomPlan, shortDate } from './plan';
 import { coreIdsOn, hasCore, isFirstDay, isPerfectDay } from './program';
@@ -41,7 +42,7 @@ export default function PerfectDays() {
             const on = v === view;
             return (
               <Pressable key={v.key} onPress={() => setPref('perfectView', v.key)} accessibilityRole="tab" aria-selected={on} style={[styles.tab, on && styles.tabOn]}>
-                <Text style={[styles.tabText, on && { color: colors.text }]}>{v.label}</Text>
+                <Text style={[styles.tabText, on && { color: colors.text }]}>{v.key === 'plan' && !followsPlan(state) ? 'Year' : v.label}</Text>
               </Pressable>
             );
           })}
@@ -243,7 +244,7 @@ function PlanView({ state }) {
   // Today only counts once it is perfect or a minimum day: until then it is neither won nor missed.
   const counted = days.filter((d) => COUNTED.includes(d.status)).length;
   const left = days.filter((d) => d.status === 'future').length;
-  const name = isCustomPlan(state.plan) ? cycle.key : `Year plan ${cycle.key}`;
+  const name = !followsPlan(state) ? `${shortDate(cycle.start)} to ${shortDate(shiftDay(cycle.next, -1))}` : isCustomPlan(state.plan) ? cycle.key : `Year plan ${cycle.key}`;
   const toGo = `${left} ${left === 1 ? 'day' : 'days'} to go`;
   return (
     <View style={styles.fill}>

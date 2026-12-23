@@ -451,7 +451,7 @@ function PlanPreview({ found, today, startToday, setStartToday, onApply, onLayou
             </Text>
           </View>
         ) : null}
-        {p.quits.length ? <Line label="Quitting">{p.quits.join(' · ')}</Line> : null}
+        {p.quits.length ? <Line label="Quitting">{p.quits.map((q) => (q.since ? `${q.name} (since ${shortDate(q.since)})` : q.name)).join(' · ')}</Line> : null}
 
         {found.warnings.length ? (
           <View style={styles.warnings}>
