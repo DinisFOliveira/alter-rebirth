@@ -175,7 +175,9 @@ export default function ReviewScreen({ day, header, onSaved }) {
   const run = programStatus(state, d);
   // Food, training and sleep, already summed up from the rest of the app.
   const food = state.body.food[d];
-  const target = foodTargets(state, d);
+  // No goal yet: only what was eaten, not somebody else's target.
+  const target = state.nutrition?.goal ? foodTargets(state, d) : null;
+  const of = (want) => (target ? ` / ${want}` : '');
   const session = state.training.sessions[d];
   const sessionSets = countSets(session);
   const prs = session ? prsOn(state.training, d) : [];
@@ -185,8 +187,8 @@ export default function ReviewScreen({ day, header, onSaved }) {
   const kind = dayKind(state, d);
   const spent = spendsBetween(state, d, d).reduce((n, e) => n + e.amount, 0);
   const summary = [
-    food ? `🍽️ ${fmt(food.kcal || 0)} / ${fmt(target.kcal)} kcal · ${food.protein ?? 0} / ${target.protein} g protein` : isPast ? '🍽️ Food not logged' : '🍽️ Food not logged yet',
-    sessionSets ? `🏋️ ${sessionName(session)} · ${sessionSets} sets${prs.length ? ` · 🏆 ${prs.join(', ')}` : ''}` : isPast ? '🏋️ No workout' : '🏋️ No workout today',
+    food ? `🍽️ ${fmt(food.kcal || 0)}${of(fmt(target?.kcal ?? 0))} kcal · ${food.protein ?? 0}${of(target?.protein)} g protein` : isPast ? '🍽️ Food not logged' : '🍽️ Food not logged yet',
+    sessionSets ? `🏋️ ${sessionName(session)} · ${sessionSets} ${sessionSets === 1 ? 'set' : 'sets'}${prs.length ? ` · 🏆 ${prs.join(', ')}` : ''}` : isPast ? '🏋️ No workout' : '🏋️ No workout today',
     spent ? `💶 ${eur(spent)} spent${kind === 'under' ? ' · in control ✓' : ''}` : kind === 'zero' ? '💶 No-spend day ★' : null,
     slept != null ? `😴 ${fmtDuration(slept)} of sleep ${isPast ? 'the night before' : 'last night'}` : null,
   ].filter(Boolean);

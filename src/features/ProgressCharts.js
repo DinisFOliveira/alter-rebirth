@@ -181,6 +181,7 @@ export function FoodWeek({ state }) {
     const p = state.body.food[d]?.protein;
     if (p != null && p >= foodTargets(state, d).protein) proteinHit += 1;
   }
+  const hasGoal = !!state.nutrition?.goal; // before there's one, what you eat has nothing to be compared with
   const avgEaten = eaten / logged.length;
   const avgTarget = target / logged.length;
   const diff = avgEaten - avgTarget;
@@ -192,15 +193,17 @@ export function FoodWeek({ state }) {
           <Text style={styles.big}>{fmt(avgEaten)}</Text>
           <Text style={styles.muted}>avg kcal eaten</Text>
         </View>
-        <View style={{ alignItems: 'flex-end' }}>
-          <Text style={[styles.trend, Math.abs(diff) <= 150 && { color: colors.accent2 }]}>
-            {Math.abs(diff) <= 150 ? 'On target ✓' : `${diff > 0 ? '+' : ''}${fmt(diff)} vs target`}
-          </Text>
-          <Text style={styles.muted}>target avg {fmt(avgTarget)}</Text>
-        </View>
+        {hasGoal ? (
+          <View style={{ alignItems: 'flex-end' }}>
+            <Text style={[styles.trend, Math.abs(diff) <= 150 && { color: colors.accent2 }]}>
+              {Math.abs(diff) <= 150 ? 'On target ✓' : `${diff > 0 ? '+' : ''}${fmt(diff)} vs target`}
+            </Text>
+            <Text style={styles.muted}>target avg {fmt(avgTarget)}</Text>
+          </View>
+        ) : null}
       </View>
       <Text style={styles.muted}>
-        {logged.length}/7 days logged · protein hit {proteinHit}/7 days · since {shortDate(firstDay)}
+        {logged.length}/7 days logged{hasGoal ? ` · protein hit ${proteinHit}/7 days` : ''} · since {shortDate(firstDay)}
         {logged.length < 5 ? '. Log every day: the plan measures your real maintenance from it.' : ''}
       </Text>
     </View>

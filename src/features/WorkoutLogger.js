@@ -344,7 +344,7 @@ function SetRow({ set, label, type, prev, target, info, finished, name, logKg, o
  */
 export function ExerciseCard({ ex, index, count, day, training, finished, logKg = true, cutting = false, rest, onRestChange, onRestDismiss, actions, onSwap, onNote, onHistory, onSetDone, onSetCount }) {
   const info = exerciseInfo(ex.name, training, ex);
-  const last = lastTime(training, ex.name, day);
+  const last = lastTime(training, ex.name, day, { withKg: logKg });
   const off = weeksOff(training, last, day);
   const tip = suggestion(ex.name, last, info, { off, cutting });
   const stalled = !finished && !off && !cutting && isStalled(training, ex.name, day);
