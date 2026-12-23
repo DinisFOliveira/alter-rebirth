@@ -130,7 +130,7 @@ function SettingsBody({ onClose }) {
           <View style={styles.switchRow}>
             <View style={{ flex: 1 }}>
               <Text style={styles.label}>Hold to tick a habit</Text>
-              <Text style={styles.small}>So a stray tap never ticks one. Off, a tap is enough.</Text>
+              <Text style={styles.small}>So a stray tap never ticks one. Off, a tap on the circle is enough.</Text>
             </View>
             <Switch
               value={state.prefs?.holdTick !== false}

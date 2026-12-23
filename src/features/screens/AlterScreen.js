@@ -56,7 +56,7 @@ export default function AlterScreen() {
           </Text>
           {/* The ⓘ sits in the alter's corner, whatever shows under it. */}
           <View style={styles.avatarBox}>
-            <AlterAvatar stage={stageIndex} size={240} mood={mood.key} />
+            <AlterAvatar stage={stageIndex} size={240} mood={mood.key} label={`${state.alterName}, a level ${lv.level} alter`} />
             <Pressable
               onPress={() => setPathOpen(true)}
               style={styles.info}
@@ -119,7 +119,7 @@ export default function AlterScreen() {
                   // Once unlocked, an alter stays unlocked, even after a relapse.
                   const unlocked = i <= Math.max(stageIndex, state.bestStage ?? 0);
                   return (
-                    <View key={st.name} style={[styles.pathItem, unlocked && { borderColor: st.color }]}>
+                    <View key={st.name} style={[styles.pathItem, unlocked ? { borderColor: st.color } : styles.pathLocked]}>
                       <AlterAvatar stage={i} size={48} animated={false} locked={!unlocked} />
                       {unlocked ? null : <Ionicons name="lock-closed" size={11} color={colors.muted} style={styles.pathLock} />}
                       <Text style={[styles.pathName, unlocked && { color: st.color }]}>{unlocked ? st.name : '???'}</Text>
@@ -190,6 +190,8 @@ const styles = StyleSheet.create({
     borderWidth: 1,
     borderColor: colors.border,
   },
+  // Lighter, so the black silhouette shows.
+  pathLocked: { backgroundColor: colors.borderHi, borderColor: colors.borderHi },
   pathLock: { position: 'absolute', top: 6, right: 6 },
   pathName: { color: colors.muted, fontSize: 10, fontWeight: '700', marginTop: 2 },
   pathLevel: { color: colors.muted, fontSize: 10, marginTop: 1 },

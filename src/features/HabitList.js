@@ -3,6 +3,7 @@ import { LayoutAnimation, Platform, Pressable, StyleSheet, Text, View } from 're
 import * as Haptics from 'expo-haptics';
 import { Ionicons } from '@expo/vector-icons';
 import HabitIcon from './HabitIcon';
+import HabitPage from './HabitPage';
 import HoldMenu, { NativeHold } from './HoldMenu';
 import HoldTick from './HoldTick';
 import { ProgressBar } from './components';
@@ -35,8 +36,8 @@ const ease = () => LayoutAnimation.configureNext(LayoutAnimation.Presets.easeInE
 
 /**
  * Today's habits by part of the day, one card for each. A part that is all done folds to one line; tapping
- * its title opens or folds it. Hold a habit's circle to tick it (or tap it, with prefs.holdTick off), hold its
- * name for the menu; ▶ counts down a habit that has a time.
+ * its title opens or folds it. Hold a habit's circle to tick it (or tap it, with prefs.holdTick off), tap its
+ * name for its page, hold it for the menu; ▶ counts down a habit that has a time.
  * isDone(habit), onToggle(habit), onPart(habit, part, isLast), coreAction(habit) => { label, onPress } | null
  */
 export default function HabitList({ today, now, coreIds, dayIds, focusId, minimumDay, isDone, onToggle, onPart, onTimer, onTimerEnd, onTimerReset, onMinutes, onShort, coreAction, onEdit, onDelete }) {
@@ -44,6 +45,7 @@ export default function HabitList({ today, now, coreIds, dayIds, focusId, minimu
   const { counts } = useHealth();
   const [folds, setFolds] = useState({}); // { 'day:group': folded } once you tap a title
   const [menu, setMenu] = useState(null);
+  const [page, setPage] = useState(null); // the habit whose page is open
 
   const hold = state.prefs?.holdTick !== false;
   const running = runningTimer(state)?.id;
@@ -79,6 +81,7 @@ export default function HabitList({ today, now, coreIds, dayIds, focusId, minimu
     // Weekly habits and habits done in parts have their place already.
     const moves = isWeekly(h) || habitParts(h) ? [] : MOVES.filter((m) => m.key !== whenOf(h));
     return [
+      { label: 'See how it grows', icon: 'leaf-outline', sf: 'leaf', onPress: () => setPage(h) },
       core ? { ...core, icon: coreIds.has(h.id) ? 'star-outline' : 'star', sf: coreIds.has(h.id) ? 'star.slash' : 'star' } : null,
       ...moves.map(({ key, ...m }) => ({
         ...m,
@@ -189,6 +192,7 @@ export default function HabitList({ today, now, coreIds, dayIds, focusId, minimu
                       onTimer={() => onTimer(h)}
                       onTimerEnd={() => onTimerEnd(h)}
                       onMenu={(ev) => openMenu(h, ev)}
+                      onOpen={() => setPage(h)}
                     />
                   );
                 })}
@@ -197,15 +201,16 @@ export default function HabitList({ today, now, coreIds, dayIds, focusId, minimu
       })}
 
       <Text style={styles.foot}>
-        {hidden ? `${hidden} more habit${hidden === 1 ? '' : 's'} hidden. ` : ''}{hold ? 'Hold a circle to tick it, or a name to edit it.' : 'Hold a habit to edit or move it.'}
+        {hidden ? `${hidden} more habit${hidden === 1 ? '' : 's'} hidden. ` : ''}{hold ? 'Hold a circle to tick it. Tap a name to see it grow.' : 'Tap a name to see it grow, hold it to edit.'}
       </Text>
       <HoldMenu menu={menu} onClose={() => setMenu(null)} />
+      <HabitPage habit={page} onClose={() => setPage(null)} />
     </View>
   );
 }
 
 /** One habit: its icon in its attribute's colour, the name, the streak, its timer and the circle that ticks it. */
-function HabitRow({ row, first, core, focus, showPart, streak, counted, minutes, timerAt, hold, items, onTick, onShort, onTimer, onTimerEnd, onMenu }) {
+function HabitRow({ row, first, core, focus, showPart, streak, counted, minutes, timerAt, hold, items, onTick, onShort, onTimer, onTimerEnd, onMenu, onOpen }) {
   const { habit: h, done } = row;
   const [ms, setMs] = useState(() => Date.now());
   const timer = timerAt(ms);
@@ -238,7 +243,7 @@ function HabitRow({ row, first, core, focus, showPart, streak, counted, minutes,
             timerText={timerText}
             counting={counting}
             items={items}
-            onPress={hold ? onShort : onTick}
+            onPress={onOpen}
             onTick={onTick}
             onLongPress={Platform.OS === 'ios' ? undefined : onMenu}
           />
@@ -261,7 +266,7 @@ function HabitRow({ row, first, core, focus, showPart, streak, counted, minutes,
   );
 }
 
-/** The part of a row that opens the menu when held. Screen readers tick the habit from here, without holding. */
+/** The part of a row that opens the habit's page, or the menu when held. Screen readers tick the habit from here, without holding. */
 function RowMain({ row, core, focus, showPart, streak, counted, timerText, counting, items, onPress, onTick, onLongPress, ...rest }) {
   const { habit: h, part, done } = row;
   const stat = STATS[h.stat || 'discipline'];

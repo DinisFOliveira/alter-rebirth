@@ -3,7 +3,7 @@
  * One per level (1-10) and look of the eyes. Made from AlterAvatar.js: after changing how an alter
  * looks, make them again and raise VERSION, so phones replace the copies they have.
  */
-export const VERSION = 1;
+export const VERSION = 2;
 
 export const ALTER_IMAGES = {
   '1-calm': require('../../assets/alter/1-calm.png'),

@@ -1,7 +1,7 @@
-import React, { useContext } from 'react';
+import React, { useContext, useState } from 'react';
 import { Pressable, Text, View } from 'react-native';
-import { Ionicons } from '@expo/vector-icons';
 import { Button, Card, LinkList } from './components';
+import { shiftDay } from './dates';
 import { weekToReview } from './insights';
 import { TabContext } from './nav';
 import { REVIEW_XP, isReviewed } from './review';
@@ -14,7 +14,7 @@ import { shortDate } from './plan';
 import { dayKey, useStore } from './store';
 import { accentStyles, colors, MIN_TAP, pixel } from './theme';
 import { showToast } from './toast';
-import { sessionsPerWeek } from './training';
+import { WeekDoor } from './WeekDoor';
 
 /** How long you've been clean of your main vice. */
 export function AlterNote({ now }) {
@@ -86,44 +86,13 @@ export function NeverMissTwice({ prog }) {
   );
 }
 
-/** From Sunday evening: the week in one card, next to the one before, until you tap "Got it". */
+/** From Sunday evening, and all Monday: your week is ready as a story, until you have looked at it. */
 export function WeekSummaryCard({ today, now }) {
   const { state, setPref } = useStore();
   const look = weekToReview(state, today, now);
-  if (!look) return null;
-  const { monday, week: w, up } = look;
-  const rows = [
-    ['flame', 'Perfect days', `${w.perfect}/${w.days}`, up.perfect],
-    ['barbell', 'Workouts', `${w.workouts}/${sessionsPerWeek(state.training)}`, up.workouts],
-    // What you didn't log this week isn't news.
-    w.avgKcal && state.nutrition?.goal ? ['nutrition', 'Protein hit', `${w.protein}/${w.days} days`, up.protein] : null,
-    w.avgKcal ? ['restaurant', 'Calories', `${fmt(w.avgKcal)} avg${state.nutrition?.goal ? ` · target ${fmt(w.avgTarget)}` : ''}`] : null,
-    w.weightChange != null ? ['scale', 'Weight', `${w.weightChange > 0 ? '+' : ''}${w.weightChange.toFixed(2)} kg vs last week`] : null,
-    ['moon', 'Reviews', `${w.reviews}/${w.days}`, up.reviews],
-    w.spent ? ['wallet', 'Money', `${eur(w.spent)}${w.control != null ? ` · ${w.control}/${w.days} days in control` : ' spent'}`] : null,
-  ].filter(Boolean);
-  return (
-    <Card style={{ borderColor: colors.accentText, backgroundColor: colors.accentSoft }}>
-      <View style={styles.titleRow}>
-        <Ionicons name="stats-chart" size={16} color={colors.accentText} />
-        <Text style={styles.kicker}>YOUR WEEK</Text>
-      </View>
-      {w.perfect === 7 ? <Text style={styles.weekBig}>Seven out of seven. A perfect week.</Text> : null}
-      {rows.map(([icon, label, value, by]) => (
-        <View key={label} style={styles.row} accessible accessibilityLabel={`${label}: ${value}${by ? `, ${Math.abs(by)} ${by > 0 ? 'more' : 'fewer'} than last week` : ''}`}>
-          <View style={styles.rowStart}>
-            <Ionicons name={icon} size={15} color={colors.muted} />
-            <Text style={styles.rowLabel}>{label}</Text>
-          </View>
-          <Text style={styles.rowValue}>
-            {by ? <Text style={{ color: by > 0 ? colors.accent2 : colors.muted }}>{`${by > 0 ? '↑' : '↓'}${Math.abs(by)}  `}</Text> : null}
-            {value}
-          </Text>
-        </View>
-      ))}
-      <Button label={now.getDay() === 0 ? 'Got it · new week tomorrow' : 'Got it · on to this week'} outline color={colors.accentText} onPress={() => setPref('weekSeen', monday)} style={{ marginTop: 12 }} />
-    </Card>
-  );
+  const [monday, setMonday] = useState(null); // the week whose door was here last: closing its story marks it seen
+  if (look && look.monday !== monday) setMonday(look.monday);
+  return <WeekDoor end={look ? shiftDay(look.monday, 6) : null} title="Your week is ready" onSeen={() => setPref('weekSeen', monday)} />;
 }
 
 /** Vacation mode is on: say so, with a way out. */
@@ -253,12 +222,6 @@ const styles = accentStyles(() => ({
   missCard: { backgroundColor: '#1F1A2E', borderRadius: 14, padding: 14, marginBottom: 14, borderWidth: 1, borderColor: colors.accentText },
   missTitle: { color: colors.text, fontSize: 15, fontWeight: '800' },
   missText: { color: colors.text, fontSize: 13, lineHeight: 19, marginTop: 4 },
-  titleRow: { flexDirection: 'row', alignItems: 'center', gap: 8, marginBottom: 8 },
-  row: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', paddingVertical: 5, gap: 10 },
-  weekBig: { color: colors.text, fontSize: 16, fontWeight: '700', marginTop: 8, marginBottom: 4 },
-  rowStart: { flexDirection: 'row', alignItems: 'center', gap: 8 },
-  rowLabel: { color: colors.muted, fontSize: 14 },
-  rowValue: { color: colors.text, fontSize: 14, fontWeight: '700', flexShrink: 1, textAlign: 'right' },
   vacation: { flexDirection: 'row', alignItems: 'center', gap: 10, backgroundColor: '#10282A', borderRadius: 14, padding: 14, marginBottom: 14, borderWidth: 1, borderColor: '#1F6B66' },
   vacationTitle: { color: colors.text, fontSize: 15, fontWeight: '800' },
   vacationText: { color: colors.text, fontSize: 13, lineHeight: 19, marginTop: 3 },

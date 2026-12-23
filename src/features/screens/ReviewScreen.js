@@ -14,7 +14,7 @@ import { showToast } from '../toast';
 import { useNow } from '../now';
 import { sleepBucket, sleepMinutes } from '../sleep';
 import { fmtDuration } from '../clock';
-import { weekWins } from '../insights';
+import { foundWins, weekWins } from '../insights';
 import { followsPlan, foodTargets } from '../nutrition';
 import { fmt } from '../planUi';
 import { countSets, prsOn, sessionName } from '../training';
@@ -152,11 +152,13 @@ export default function ReviewScreen({ day, header, onSaved }) {
   const d = day || today;
   const isPast = d !== today;
   const saved = state.journal[d];
-  const [draft, setDraft] = useState(() => (unsaved?.day === d ? unsaved.draft : { ...EMPTY, ...(saved?.reviewed ? saved : { mood: saved?.mood ?? 0 }) }));
+  // A new review starts with the wins the app already knows about.
+  const found = foundWins(state, d);
+  const [draft, setDraft] = useState(() => (unsaved?.day === d ? unsaved.draft : { ...EMPTY, ...(saved?.reviewed ? saved : { mood: saved?.mood ?? 0, wins: found }) }));
   const [justSaved, setJustSaved] = useState(false);
   const [support, setSupport] = useState(false);
   // The 30-second review is mood + energy (+ sleep, already filled in). The rest is optional.
-  const hasExtras = [saved, draft].some((e) => !!(e?.time?.length || e?.wins?.length || e?.improve || e?.upset || e?.focusHabit));
+  const hasExtras = [saved, draft].some((e) => !!(e?.time?.length || e?.wins?.some?.((w) => !found.includes(w)) || e?.improve || e?.upset || e?.focusHabit));
   const [more, setMore] = useState(hasExtras);
   // The sleep you logged this morning answers the sleep question, also when you correct it later.
   const loggedSleep = sleepBucket(sleepMinutes(state.sleep?.[d]));
@@ -294,6 +296,7 @@ export default function ReviewScreen({ day, header, onSaved }) {
       {!more ? (
         <Pressable onPress={() => setMore(true)} accessibilityRole="button" aria-expanded={false} style={styles.moreBtn}>
           <Text style={styles.moreText}>＋ Add more: time, wins, notes</Text>
+          {draft.wins.length ? <Text style={styles.moreSub}>{`${draft.wins.length} ${draft.wins.length === 1 ? 'win' : 'wins'} already ticked for you`}</Text> : null}
         </Pressable>
       ) : null}
 
@@ -405,8 +408,9 @@ export default function ReviewScreen({ day, header, onSaved }) {
 
 const styles = accentStyles(() => ({
   summaryLine: { color: colors.text, fontSize: 13, lineHeight: 19, marginTop: 8 },
-  moreBtn: { minHeight: MIN_TAP, justifyContent: 'center', alignItems: 'center', marginBottom: 14, borderRadius: 14, borderWidth: 1, borderColor: colors.border, borderStyle: 'dashed', paddingHorizontal: 12 },
+  moreBtn: { minHeight: MIN_TAP, paddingVertical: 8, justifyContent: 'center', alignItems: 'center', marginBottom: 14, borderRadius: 14, borderWidth: 1, borderColor: colors.border, borderStyle: 'dashed', paddingHorizontal: 12 },
   moreText: { color: colors.muted, fontSize: 14, fontWeight: '600', textAlign: 'center' },
+  moreSub: { color: colors.accent2, fontSize: 13, marginTop: 2, textAlign: 'center' },
   winLine: { color: colors.text, fontSize: 14, lineHeight: 22 },
   supportLink: { minHeight: MIN_TAP, justifyContent: 'center', marginTop: -4, marginBottom: 6 },
   supportText: { color: '#5CA8FF', fontSize: 14, fontWeight: '600' },
