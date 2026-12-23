@@ -49,14 +49,15 @@ export const PHASE_INFO = {
   },
 };
 
+/** Example numbers to start from: yours go in the Year plan sheet and stay on the phone. */
 export const DEFAULT_PLAN = {
   firstStart: '2026-12-01',
-  startWeight: 61,
-  startFatPct: 15,
-  heightCm: 170,
-  age: 22,
-  maintenance: 2400, // basal ~1570 kcal × 1.55 (see estimatedMaintenance), until measured
-  targetFatPct: 11, // for information only
+  startWeight: 70,
+  startFatPct: 18,
+  heightCm: 175,
+  age: 25,
+  maintenance: 2600, // basal ~1674 kcal × 1.55 (see estimatedMaintenance), until measured
+  targetFatPct: 12, // for information only
   cutStarts: {}, // { [cycleKey]: 'YYYY-MM-DD' } once the cut has been started
 };
 
