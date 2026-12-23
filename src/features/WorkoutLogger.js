@@ -7,6 +7,7 @@ import { MUSCLES } from './exercises';
 import { shortDate } from './plan';
 import { STALL_TIPS, bestE1rm, exerciseInfo, isStalled, lastTime, setScore, suggestion, warmupSets, weeksOff } from './training';
 import { colors, MIN_TAP, num, numBold, textOn } from './theme';
+import { showToast } from './toast';
 
 /**
  * Logging a workout, one exercise per card, like a gym notebook:
@@ -395,6 +396,7 @@ export function ExerciseCard({ ex, index, count, day, training, finished, logKg 
         destructive: true,
         onPress: () => {
           actions.removeSet(day, index, j);
+          showToast('Set deleted', { label: 'Undo', onPress: () => actions.putBackSet(day, index, j, s) });
           if (s.type !== 'warmup') onSetCount?.(works.length - 1);
         },
       },
@@ -412,7 +414,14 @@ export function ExerciseCard({ ex, index, count, day, training, finished, logKg 
       },
       index > 0 ? { label: 'Move up', onPress: () => actions.moveExercise(day, index, -1) } : null,
       index < count - 1 ? { label: 'Move down', onPress: () => actions.moveExercise(day, index, 1) } : null,
-      { label: 'Remove exercise', destructive: true, onPress: () => actions.removeExercise(day, index) },
+      {
+        label: 'Remove exercise',
+        destructive: true,
+        onPress: () => {
+          actions.removeExercise(day, index);
+          showToast(`${ex.name} removed`, { label: 'Undo', onPress: () => actions.putBackExercise(day, index, ex) });
+        },
+      },
     ].filter(Boolean));
 
   return (

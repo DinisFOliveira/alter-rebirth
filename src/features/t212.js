@@ -125,7 +125,10 @@ export function refreshT212() {
   running ??= (async () => {
     const key = await savedKey();
     if (!key) throw new T212Error('none', 'The key isn’t on this iPhone. Connect Trading 212 again.');
-    return load(key);
+    const account = await load(key);
+    // Disconnected while it was on its way: the account doesn't come back.
+    if (!(await savedKey())) throw new T212Error('none', 'Trading 212 is disconnected.');
+    return account;
   })().finally(() => {
     running = null;
   });
