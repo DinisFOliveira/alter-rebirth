@@ -1,5 +1,5 @@
 import React, { useState } from 'react';
-import { Alert, Pressable, StyleSheet, Text, View } from 'react-native';
+import { Alert, Keyboard, Pressable, StyleSheet, Text, View } from 'react-native';
 import { Button, Card, IconButton, KeyboardDoneBar, PageSheet } from './components';
 import { DayGrid } from './diarySheets';
 import { useNow } from './now';
@@ -131,6 +131,7 @@ function PlanBody({ onClose }) {
   };
 
   const saveInbody = () => {
+    Keyboard.dismiss();
     if (fatPct == null || ibWeight == null) return;
     addInbody({ day: ibDay, fatPct, weight: ibWeight });
     setFatPct(null);
@@ -305,8 +306,8 @@ function PlanBody({ onClose }) {
             <DayGrid selected={ibDay} today={today} oldest={dayKey(addDays(now, -365))} logged={(d) => scans.some((x) => x.day === d)} onPick={pickScanDay} />
           ) : null}
           <View style={[styles.fields, { marginTop: 10 }]}>
-            <NumberField label="Body fat" unit="%" value={fatPct} decimals={1} min={3} max={60} onCommit={setFatPct} />
-            <NumberField label="Weight" unit="kg" value={ibWeight} decimals={1} min={30} max={250} onCommit={setIbWeight} />
+            <NumberField label="Body fat" unit="%" value={fatPct} decimals={1} min={3} max={60} live onCommit={setFatPct} />
+            <NumberField label="Weight" unit="kg" value={ibWeight} decimals={1} min={30} max={250} live onCommit={setIbWeight} />
           </View>
           <Button
             label={ibDay === today ? "Save today's InBody" : `Save the InBody of ${shortDate(ibDay)}`}
