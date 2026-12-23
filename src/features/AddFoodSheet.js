@@ -255,7 +255,9 @@ function Body({ startDay, startAt, today, oldest, logged, onClose }) {
                 <Text style={styles.meta}>
                   1 serving = {picked.serving} · {fmt(picked.kcal)} kcal{SOURCES[picked.source] ? ` · ${SOURCES[picked.source]}` : ''}
                 </Text>
-                {picked.partial ? <Text style={styles.warn}>Some values are missing on this product. Check the label.</Text> : null}
+                {picked.partial || picked.odd ? (
+                  <Text style={styles.warn}>{picked.partial ? 'Some values are missing on this product.' : 'These numbers don’t add up.'} Check the label.</Text>
+                ) : null}
 
                 {gramsKnown ? (
                   <View style={styles.unitRow} accessibilityRole="radiogroup">
@@ -576,15 +578,20 @@ function LookupCard({ lookup, onCreate, onScan, onRetry, onClose }) {
   );
 }
 
-/** Online results, one section per database. */
+const DOWN = 'This database is down right now. It’s nothing on your side: try again later.';
+
+/** Online results, one section per database. One that failed goes last, out of the way of the other's. */
 function OnlineResults({ online, onPick, onRetry }) {
   const denizError = online.dnut.error?.limit
     ? 'Too many searches in a minute. Wait a moment and try again.'
     : Platform.OS === 'web'
       ? 'This database only answers the iPhone app, not a browser.'
-      : 'The nutrition database didn’t answer. Check the internet and try again.';
+      : online.dnut.error?.down
+        ? DOWN
+        : 'The nutrition database didn’t answer. Check the internet and try again.';
+  const failed = online.dnut.status === 'error' && online.off.status !== 'error';
   return (
-    <>
+    <View style={{ flexDirection: failed ? 'column-reverse' : 'column' }}>
       <Source
         title="NUTRITION DATABASE · PER 100 G"
         part={online.dnut}
@@ -597,11 +604,11 @@ function OnlineResults({ online, onPick, onRetry }) {
         title="OPEN FOOD FACTS · SOLD IN PORTUGAL"
         part={online.off}
         empty="No product sold in Portugal matches. Try other words, a brand, or scan the barcode."
-        error="Open Food Facts didn’t answer. Check the internet and try again."
+        error={online.off.error?.down ? DOWN : 'Open Food Facts didn’t answer. Check the internet and try again.'}
         onPick={onPick}
         onRetry={onRetry}
       />
-    </>
+    </View>
   );
 }
 
