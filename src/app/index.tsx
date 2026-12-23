@@ -10,7 +10,7 @@ import AlterCover from '../features/AlterCover';
 import EvolutionModal from '../features/EvolutionModal';
 import { addDays, dayKey } from '../features/dates';
 import { runningTimer } from '../features/habitTimers';
-import { justTappedWidget, linkTab, onWidgetLink, waitingTab } from '../features/links';
+import { justTapped, onTap, tabFor, waitingTab } from '../features/links';
 import { useNow } from '../features/now';
 import { catInfo, eur, guessCat } from '../features/money';
 import { leftToday } from '../features/moneyUi';
@@ -66,7 +66,7 @@ const COVER_AFTER_AWAY = 10 * 60 * 1000;
 export default function Home() {
   const { state, markStageSeen, finishTimer, finishHabitTimer, setPref, addSpend, markQuitCheered, finishWorkout, setNutritionGoal } = useStore();
   // The app opens on your alter: the big cover first, then the Alter tab underneath.
-  // Opened from a food shortcut or the habits on the Home Screen, it goes straight to them.
+  // Opened from a notification or a shortcut on the Home Screen, it goes straight to what was tapped.
   const [tab, setTab] = useState<TabKey>(() => (waitingTab() as TabKey | null) ?? 'alter');
   // Tabs stay loaded once visited, so drafts and scroll positions survive switching.
   const [visited, setVisited] = useState<TabKey[]>(() => [tab]);
@@ -203,7 +203,7 @@ export default function Home() {
     const sub = AppState.addEventListener('change', (s) => {
       if (s === 'background') awaySince = Date.now();
       if (s !== 'active') return;
-      if (awaySince && Date.now() - awaySince > COVER_AFTER_AWAY && !justTappedWidget()) {
+      if (awaySince && Date.now() - awaySince > COVER_AFTER_AWAY && !justTapped()) {
         setCover(true);
         setTab('alter');
         setVisited((v) => (v.includes('alter') ? v : [...v, 'alter']));
@@ -212,19 +212,35 @@ export default function Home() {
     });
     return () => sub.remove();
   }, []);
-  // A widget on the Home Screen was tapped. The food diary opens the sheet itself (CaloriesView),
-  // and Today scrolls to the habits.
+  // A notification or a widget on the Home Screen was tapped (see links.js). The food diary opens its sheet
+  // itself (CaloriesView), and Today scrolls to the habits.
   const ready = !!state;
   useEffect(() => {
     if (!ready) return undefined;
-    return onWidgetLink('shell', (action: string) => {
-      const k = linkTab(action) as TabKey;
+    let timer: ReturnType<typeof setTimeout>;
+    const stop = onTap('shell', (action: string, about?: string) => {
+      const k = tabFor(action) as TabKey;
       if (k !== 'alter') setCover(false);
       if (k === 'train') setPref('trainView', action === 'workout' ? 'workout' : 'calories');
-      if (action === 'spend') setSpend({});
       setTab(k);
       setVisited((v) => (v.includes(k) ? v : [...v, k]));
+      clearTimeout(timer);
+      if (action !== 'spend' && action !== 'review') return;
+      // A moment for the app to be on screen: iOS won't open a sheet over an app still arriving.
+      timer = setTimeout(() => {
+        if (action === 'spend') {
+          setSpend({});
+          return;
+        }
+        // Last night's reminder, tapped after midnight, is about the day that just ended.
+        setReviewDay(about === dayKey(addDays(new Date(), -1)) ? about : null);
+        setReviewOpen(true);
+      }, 350);
     });
+    return () => {
+      clearTimeout(timer);
+      stop();
+    };
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [ready]);
   // A payment Shortcuts sent over: logged at once, unless the amount is missing or isn't in euros.

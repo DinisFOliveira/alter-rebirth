@@ -16,7 +16,8 @@ import FocusSheet from '../FocusSheet';
 import { AlterNote, DayLinks, HaircutNote, NeverMissTwice, SocialCard, VacationBanner, WeekSummaryCard } from '../TodayExtras';
 import AlterAvatar from '../AlterAvatar';
 import { STAGES, STATS, STAT_KEYS, stageIndexFor } from '../alter';
-import { onWidgetLink } from '../links';
+import { PLAN_HABITS, nameKey } from '../habitPresets';
+import { goTo, onTap } from '../links';
 import { TabContext, useBarScroll } from '../nav';
 import { CaloriesMini } from '../CaloriesView';
 import { isPerfectDay, programStatus } from '../program';
@@ -65,7 +66,7 @@ export default function TodayScreen() {
   const { state, toggleHabit, togglePart, addHabit, updateHabit, deleteHabit, toggleCore, setBadDay, toggleHabitTimer, resetHabitTimer, finishHabitTimer, setPref } =
     useStore();
   const [focusOpen, setFocusOpen] = useState(false);
-  // Opened from the habits widget: straight to them, past the cards on top. The first time, the page
+  // Opened from a reminder or the habits widget: straight to them, past the cards on top. The first time, the page
   // still has to be laid out, so onLayout does it.
   const page = useRef(null);
   const barRef = barScroll.ref;
@@ -85,12 +86,13 @@ export default function TodayScreen() {
   };
   useEffect(
     () =>
-      onWidgetLink('habits', () => {
+      onTap('habits', () => {
         toHabits.current = true;
         showHabits();
       }),
     []
   );
+  useEffect(() => onTap('focus', () => setFocusOpen(true)), []);
   const [support, setSupport] = useState(false);
   const [adding, setAdding] = useState(false);
   const [pickingCore, setPickingCore] = useState(false);
@@ -129,12 +131,15 @@ export default function TodayScreen() {
     const after = [...doneToday, habit.id];
     const perfectAfter = !prog.todayVacation && run.coreIds.length > 0 && run.coreIds.every((id) => after.includes(id));
     const mult = prog.multiplier;
+    // Ticking "Weigh in" isn't telling the plan what the scale said.
+    const weighed = nameKey(habit.name) !== nameKey(PLAN_HABITS.weighIn) || state.body.weights[today] != null;
+    const ask = weighed ? null : { label: 'Log the weight', onPress: () => goTo('weigh') };
     if (perfectAfter && !prog.todayPerfect) {
       celebrate({ key: `perfect-${today}`, emoji: '🔥', title: 'Perfect day', sub: `All of today's XP ×${mult.toFixed(2)}` });
     } else if (perfectAfter) {
-      showToast(`+${habit.xp} × ${mult.toFixed(2)} = +${Math.round(habit.xp * mult)} XP`);
+      showToast(`+${habit.xp} × ${mult.toFixed(2)} = +${Math.round(habit.xp * mult)} XP`, ask);
     } else {
-      showToast(`+${habit.xp} XP`);
+      showToast(`+${habit.xp} XP`, ask);
     }
   };
 

@@ -270,7 +270,7 @@ function PlanBody({ onClose }) {
               ))}
             </View>
           ) : (
-            <Text style={[styles.small, { marginTop: 8 }]}>Log your fasted weight every morning on the Today tab.</Text>
+            <Text style={[styles.small, { marginTop: 8 }]}>Log your fasted weight every morning in Train → Calories.</Text>
           )}
         </Card>
 

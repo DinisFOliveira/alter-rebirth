@@ -9,7 +9,7 @@ import HoldMenu, { NativeHold } from './HoldMenu';
 import SwipeRow, { swipeA11y, useDeferredDelete } from './SwipeRow';
 import { addDays, parseDay } from './dates';
 import { proteinSuggestions } from './food';
-import { onWidgetLink } from './links';
+import { onTap } from './links';
 import GoalSetupSheet from './GoalSetupSheet';
 import { TabContext } from './nav';
 import { nowHHMM } from './clock';
@@ -92,10 +92,10 @@ export default function CaloriesView() {
   // A deleted food waits a few seconds as an Undo row before it really goes.
   const deletes = useDeferredDelete(deleteDiary);
 
-  // The Home Screen shortcuts: today's diary, and on top of it the food sheet or the weight.
+  // Reminders and the Home Screen shortcuts: today's diary, and on top of it the food sheet or the weight.
   useEffect(() => {
     let timer;
-    const stop = onWidgetLink('diary', (action) => {
+    const stop = onTap('diary', (action) => {
       setPicked(null);
       setSelecting(null);
       setWeighing(false);
@@ -647,7 +647,8 @@ export default function CaloriesView() {
         keyboardType="decimal-pad"
         onSubmit={(text) => {
           const kg = parseNumber(text, 30, 300);
-          if (kg) logWeight(today, Math.round(kg * 10) / 10);
+          // The diary is on today when this opens, so it's today's weight.
+          if (kg) saveWeight(Math.round(kg * 10) / 10);
           else Alert.alert('That weight doesn’t look right', 'Type it in kilos, like 72.4.');
         }}
         onClose={() => setWeighing(false)}
