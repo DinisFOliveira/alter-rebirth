@@ -2,8 +2,8 @@ import React, { useState } from 'react';
 import { Pressable, StyleSheet, Text, View } from 'react-native';
 import Svg, { Circle, Line, Polyline, Text as SvgText } from 'react-native-svg';
 import { addDays, dayKey, parseDay } from './dates';
-import { PHASE_INFO, phaseFor, shortDate, trendStatus, weekAverage } from './plan';
-import { foodTargets } from './nutrition';
+import { PHASE_INFO, paceWord, phaseFor, shortDate, trendStatus, weekAverage } from './plan';
+import { foodTargets, goalStatus } from './nutrition';
 import { fmt, fmtKg, fmtRate } from './planUi';
 import { colors, numBold } from './theme';
 import { useNow } from './now';
@@ -27,9 +27,10 @@ export function WeightChart({ state }) {
     return a && a.count >= 3 ? a.kg : null;
   });
   const logged = weights.filter((w) => w != null);
-  // With a calorie goal of your own, its pace is the target; the year plan's phase otherwise.
-  const goal = state.nutrition?.goal?.mode === 'custom' ? state.nutrition.goal : null;
+  // With a calorie goal of your own, its pace is the target (none once you're there); the year plan's phase otherwise.
+  const goal = goalStatus(state, today);
   const trend = trendStatus(state, today, goal ? [goal.weekly - 0.1, goal.weekly + 0.1] : null);
+  const pace = paceWord(trend);
   const info = PHASE_INFO[phaseFor(state.plan, today).key];
   const target = goal ? 'Goal' : `${info.name} target`;
   const nowAvg = weekAverage(state.body, today);
@@ -43,7 +44,7 @@ export function WeightChart({ state }) {
       <View style={{ alignItems: 'flex-end', flex: 1 }}>
         <Text style={styles.trend}>
           {trend.rate == null ? 'Trend: need more weigh-ins' : fmtRate(trend.rate)}
-          {!state.nutrition?.goal ? '' : trend.status === 'ok' ? ' ✓' : trend.status === 'low' ? ' ↓ too slow' : trend.status === 'high' ? ' ↑ too fast' : ''}
+          {state.nutrition?.goal && pace ? `${pace === '✓' ? '' : ' ·'} ${pace}` : ''}
         </Text>
         {state.nutrition?.goal ? (
           <Text style={[styles.muted, { textAlign: 'right' }]}>
