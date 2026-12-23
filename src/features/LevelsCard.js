@@ -91,7 +91,7 @@ export default function LevelsCard() {
       {showRules ? (
         <View style={styles.rules}>
           {[
-            `A perfect day means every core habit is done (${run.coreCount} right now). Pick core habits from a habit's ⋯ menu.`,
+            `A perfect day means every core habit is done (${run.coreCount} right now). Hold a habit's name in Today to make it core.`,
             `Perfect days in a row multiply that day's XP: +${Math.round(RULES.streakBonus * 100)}% per day, up to ×${RULES.maxMultiplier}.`,
             `Every ${STREAK_BLOCK} perfect days in a row give +${STREAK_XP} XP. A missed day starts the count again; a minimum day or a vacation pauses it.`,
             ...rulesText(prog.rules, state.alterName),

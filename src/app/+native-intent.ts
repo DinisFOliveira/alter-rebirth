@@ -1,7 +1,8 @@
+import { openWidgetLink } from '../features/links';
 import { openSpendLink } from '../features/spendLink';
 
-/** A spend from Apple Pay is an action, not a screen: the app stays (or opens) on its one screen. */
+/** Links from the widgets, and spends from Apple Pay, are actions, not screens: the app stays (or opens) on its one screen. */
 export function redirectSystemPath({ path, initial }: { path: string; initial: boolean }) {
-  if (openSpendLink(path)) return initial ? '/' : null;
+  if (openWidgetLink(path) || openSpendLink(path)) return initial ? '/' : null;
   return path;
 }
