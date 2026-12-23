@@ -315,7 +315,7 @@ const styles = StyleSheet.create({
   food: { marginTop: 18 },
   kcal: { fontSize: 28, lineHeight: 34 },
   macros: { flex: 1, gap: 12 },
-  macroRow: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'baseline', marginBottom: 5 },
+  macroRow: { flexDirection: 'row', flexWrap: 'wrap', justifyContent: 'space-between', alignItems: 'baseline', columnGap: 8, marginBottom: 5 },
   macroName: { fontSize: 14, fontWeight: '700' },
   macroValue: { color: colors.text, fontSize: 13, ...numBold },
   timeline: { flexDirection: 'row', gap: 6, marginTop: 16 },

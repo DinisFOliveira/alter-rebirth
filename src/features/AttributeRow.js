@@ -38,7 +38,7 @@ export default function AttributeRow() {
 const styles = StyleSheet.create({
   // Attributes: four outlined squares in one row, each in its attribute's color.
   statRow: { flexDirection: 'row', gap: 8, marginBottom: 14 },
-  statBox: { flex: 1, aspectRatio: 1, borderWidth: 1.5, borderRadius: 14, alignItems: 'center', justifyContent: 'center', paddingHorizontal: 4, overflow: 'hidden' },
+  statBox: { flex: 1, minHeight: 80, paddingVertical: 6, borderWidth: 1.5, borderRadius: 14, alignItems: 'center', justifyContent: 'center', paddingHorizontal: 4, overflow: 'hidden' },
   statIcon: { fontSize: 16 },
   statValue: { fontSize: 22, marginTop: 2, ...numBold },
   statLabel: { color: colors.text, fontSize: 11, marginTop: 1, ...pixel },

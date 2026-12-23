@@ -27,8 +27,8 @@ function History({ name, training, onClose }) {
   let best = null;
   for (const h of list) for (const s of h.sets) if (!best || (weighted ? (s.kg || 0) * (1 + s.reps / 30) : s.reps) > best.score) best = { ...s, day: h.day, score: weighted ? (s.kg || 0) * (1 + s.reps / 30) : s.reps };
   const heaviest = weighted ? Math.max(...list.flatMap((h) => h.sets.map((s) => s.kg || 0))) : null;
-  // The last 12 sessions, oldest first, as bars.
-  const bars = list.slice(0, 12).reverse();
+  // The last 12 sessions, oldest first, as bars. The ones only ticked have no weight to draw.
+  const bars = (weighted ? list.filter((h) => h.sets.some((s) => s.kg > 0)) : list).slice(0, 12).reverse();
   const values = bars.map((h) => (weighted ? h.best : Math.max(...h.sets.map((s) => s.reps))));
   const max = Math.max(1, ...values);
   const min = Math.min(...values, max);

@@ -67,7 +67,7 @@ export function WeekSummaryCard({ today, now }) {
     ['barbell', 'Workouts', `${w.workouts}/${sessionsPerWeek(state.training)}`, up.workouts],
     // What you didn't log this week isn't news.
     w.avgKcal ? ['nutrition', 'Protein hit', `${w.protein}/${w.days} days`, up.protein] : null,
-    w.avgKcal ? ['restaurant', 'Calories', `${fmt(w.avgKcal)} avg · target ${fmt(w.avgTarget)}`] : null,
+    w.avgKcal ? ['restaurant', 'Calories', `${fmt(w.avgKcal)} avg${state.nutrition?.goal ? ` · target ${fmt(w.avgTarget)}` : ''}`] : null,
     w.weightChange != null ? ['scale', 'Weight', `${w.weightChange > 0 ? '+' : ''}${w.weightChange.toFixed(2)} kg vs last week`] : null,
     ['moon', 'Reviews', `${w.reviews}/${w.days}`, up.reviews],
     w.spent ? ['wallet', 'Money', `${eur(w.spent)}${w.control != null ? ` · ${w.control}/${w.days} days in control` : ' spent'}`] : null,

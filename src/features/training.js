@@ -71,6 +71,7 @@ export const hasWork = (session) => !!session?.exercises?.some((e) => e.sets.som
 export const e1rm = (kg, reps) => (reps > 0 ? kg * (1 + reps / 30) : 0);
 /** How good a set is, to find records: the estimated 1RM, or reps for bodyweight sets (any weight beats them). */
 export const setScore = (s) => (s.kg > 0 ? e1rm(s.kg, s.reps) : (s.reps || 0) / 1000);
+const isKgScore = (score) => score >= 1;
 
 // ---------- Programs ----------
 
@@ -215,14 +216,20 @@ export function sessionDiffers(program, session) {
 
 /**
  * Your hard sets for an exercise the last time you did it before `day`. Never done yet: the working
- * weight your imported plan gave for it ({ day: null, baseline: true }), or null.
+ * weight your imported plan gave for it ({ day: null, baseline: true }), or null. `withKg`: the last time you
+ * logged the weight, if you ever did, so a workout that was only ticked doesn't hide it.
  */
-export function lastTime(training, name, day = dayKey()) {
-  const days = sessionDays(training).filter((d) => d < day).reverse();
-  for (const d of days) {
+export function lastTime(training, name, day = dayKey(), { withKg = false } = {}) {
+  let ticked = null;
+  for (const d of sessionDays(training).reverse()) {
+    if (d >= day) continue;
     const ex = training.sessions[d].exercises.find((e) => e.name === name && workSets(e).length);
-    if (ex) return { day: d, sets: workSets(ex) };
+    if (!ex) continue;
+    const found = { day: d, sets: workSets(ex) };
+    if (!withKg || found.sets.some((s) => s.kg != null)) return found;
+    ticked = ticked || found;
   }
+  if (ticked) return ticked;
   const b = training?.baseline?.[name];
   return b && b.reps > 0 ? { day: null, sets: [{ kg: b.kg || 0, reps: b.reps }], baseline: true } : null;
 }
@@ -372,11 +379,13 @@ export const STALL_SESSIONS = 3;
  * them. Needs 4 sessions of it. Building back up after dropping the weight isn't a stall.
  */
 export function isStalled(training, name, day = dayKey()) {
-  const tops = sessionDays(training)
+  const all = sessionDays(training)
     .filter((d) => d < day)
     .map((d) => training.sessions[d].exercises.find((e) => e.name === name && workSets(e).length))
     .filter(Boolean)
     .map((ex) => Math.max(...workSets(ex).map(setScore)));
+  // Workouts that were only ticked say nothing about the weight.
+  const tops = all.some(isKgScore) ? all.filter(isKgScore) : all;
   if (tops.length < STALL_SESSIONS + 1) return false;
   const before = Math.max(...tops.slice(0, -STALL_SESSIONS));
   const recent = tops.slice(-STALL_SESSIONS);
