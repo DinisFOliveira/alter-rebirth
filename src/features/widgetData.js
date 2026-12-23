@@ -17,10 +17,12 @@ import { colors } from './theme';
 
 export function todayProps(state, day) {
   const r = remaining(state, day);
-  const goal = r.targets.kcal + r.exercise.kcal;
+  // Before you set a goal there is nothing to be left of: only what you ate.
+  const set = !!state.nutrition?.goal;
+  const goal = set ? r.targets.kcal + r.exercise.kcal : 0;
   const macro = (label, key, color) => {
     const eaten = r.food[key] || 0;
-    const target = r.targets[key] || 0;
+    const target = set ? r.targets[key] || 0 : 0;
     return {
       label,
       short: label[0],
@@ -30,10 +32,10 @@ export function todayProps(state, day) {
     };
   };
   return {
-    figure: fmt(Math.abs(r.left)),
-    caption: r.left < 0 ? 'kcal over' : 'kcal left',
+    figure: fmt(set ? Math.abs(r.left) : r.food.kcal),
+    caption: !set ? 'kcal eaten' : r.left < 0 ? 'kcal over' : 'kcal left',
     progress: goal > 0 ? r.food.kcal / goal : 0,
-    color: r.left < 0 ? MACRO.over : MACRO.k,
+    color: set && r.left < 0 ? MACRO.over : MACRO.k,
     macros: [macro('Protein', 'protein', MACRO.p), macro('Carbs', 'carbs', MACRO.c), macro('Fat', 'fat', MACRO.f)],
   };
 }

@@ -7,7 +7,7 @@ import { DEFAULT_CORE, HABIT_PARTS, PLAN_HABITS, PRESETS_VERSION, SKINCARE, SLEE
 import { withFinished, withToggled, without } from './habitTimers';
 import { DEFAULT_PLAN, EMPTY_BODY, cycleFor, isCustomPlan, shortDate } from './plan';
 import { forgetCopies, keepCopy, loadSaved, readUnread, save } from './saved';
-import { EMPTY_TRAINING, activeProgram, exerciseInfo, fromLibrary, makeSession, newExercise } from './training';
+import { EMPTY_TRAINING, activeProgram, endOf, exerciseInfo, fromLibrary, makeSession, newExercise } from './training';
 import { EXERCISES } from './exercises';
 import { shiftTime } from './clock';
 import { followNights, SLEEP_GOAL_MIN, sleepMinutes } from './sleep';
@@ -197,7 +197,10 @@ function migrate(saved) {
  * Only today: logging a past day fixes your numbers but never rewrites a judged day.
  */
 function autoComplete(s, habitName, day) {
-  if (day !== dayKey()) return s.completions;
+  return day === dayKey() ? tickNamed(s, habitName, day) : s.completions;
+}
+
+function tickNamed(s, habitName, day) {
   const habit = s.habits.find((h) => nameKey(h.name) === nameKey(habitName));
   const list = s.completions[day] || [];
   if (!habit || list.includes(habit.id)) return s.completions;
@@ -620,16 +623,18 @@ export function StoreProvider({ children }) {
     setNutritionGoal(goal) {
       update((s) => ({ nutrition: { ...s.nutrition, goal } }));
     },
-    /** Log a food to a meal, eaten at `at` ('HH:MM'): `servings` of it. It also goes to the top of your recent foods. */
+    /** Log a food to a meal, eaten at `at` ('HH:MM'): `servings` of it. It also goes to the top of your recent foods. Returns its id. */
     addDiary(day, meal, food, servings = 1, at = null) {
+      const id = uid();
       update((s) => {
-        const entry = { id: uid(), meal, ...(at ? { at } : {}), servings, ...foodFields(food) };
+        const entry = { id, meal, ...(at ? { at } : {}), servings, ...foodFields(food) };
         const next = withDiary(s, day, [...diaryOf(s, day), entry]);
         if (food.name === QUICK_ADD) return next;
-        const recentFood = { id: `r-${uid()}`, ...foodFields(food) };
+        const recentFood = { id: `r-${uid()}`, ...foodFields(food), ...(servings !== 1 ? { last: servings } : {}) };
         const recent = [recentFood, ...(s.nutrition.recent || []).filter((f) => !sameFood(f, food))].slice(0, 25);
         return { ...next, nutrition: { ...next.nutrition, recent } };
       });
+      return id;
     },
     /** Mark a day as fully logged (shows where days like it lead), or not. */
     finishDiary(day, on = true) {
@@ -885,6 +890,23 @@ export function StoreProvider({ children }) {
     setNoSpend(day, on) {
       update((s) => ({ money: { ...s.money, noSpend: on ? { ...s.money.noSpend, [day]: true } : dropDay(s.money.noSpend, day) } }));
     },
+    /** Days you forgot to log: about how much they came to, shared out evenly (0: nothing). Returns what undoes it. */
+    fillDays(days, total) {
+      const each = Math.floor((total * 100) / days.length) / 100;
+      const entries = days
+        .map((day, i) => ({ id: uid(), day, amount: i ? each : cents(total - each * (days.length - 1)), cat: 'other', note: 'Estimate', est: true }))
+        .filter((e) => e.amount > 0);
+      const free = Object.fromEntries(days.filter((day) => !entries.some((e) => e.day === day)).map((day) => [day, true]));
+      update((s) => ({ money: { ...s.money, log: [...s.money.log, ...entries], noSpend: { ...s.money.noSpend, ...free } } }));
+      return () =>
+        update((s) => ({
+          money: {
+            ...s.money,
+            log: s.money.log.filter((e) => !entries.some((x) => x.id === e.id)),
+            noSpend: Object.keys(free).reduce(dropDay, s.money.noSpend),
+          },
+        }));
+    },
     addSub({ name, amount, dayOfMonth }, today = dayKey()) {
       update((s) => ({ money: { ...s.money, subs: [...s.money.subs, { id: uid(), name, amount, dayOfMonth, since: today }] } }));
     },
@@ -1048,7 +1070,11 @@ export function StoreProvider({ children }) {
     },
     /** Change a set (kg, reps, rir, type, done) of a session. */
     updateSet(day, exIndex, setIndex, patch) {
-      updateExercise(day, exIndex, (e) => ({ ...e, sets: e.sets.map((x, j) => (j === setIndex ? { ...x, ...patch } : x)) }));
+      updateSession(day, (w) => ({
+        ...w,
+        ...(patch.done ? { lastAt: Date.now() } : {}),
+        exercises: w.exercises.map((e, i) => (i === exIndex ? { ...e, sets: e.sets.map((x, j) => (j === setIndex ? { ...x, ...patch } : x)) } : e)),
+      }));
     },
     /** A new empty row at the end of an exercise (or a warm-up row at the start). */
     addSetRow(day, exIndex, warmup = false) {
@@ -1123,10 +1149,10 @@ export function StoreProvider({ children }) {
       updateExercise(day, exIndex, (e) => ({ ...e, note: note || undefined }));
     },
     /**
-     * Finishing a workout ticks "Gym". Rows you never ticked are dropped (filled-in ones
-     * count as done), and the exercises left with nothing go too.
+     * Finishing a workout ticks "Gym" on its day, even past midnight. Rows you never ticked are dropped (filled-in
+     * ones count as done, unless the app is the one finishing it: `tickedOnly`), and the exercises left with nothing go too.
      */
-    finishWorkout(day) {
+    finishWorkout(day, { tickedOnly = false } = {}) {
       update((s) => {
         const w = s.training.sessions[day];
         if (!w) return {};
@@ -1134,13 +1160,13 @@ export function StoreProvider({ children }) {
           .map((e) => ({
             ...e,
             sets: e.sets
-              .filter((x) => x.done !== false || (x.reps > 0 && x.kg != null))
+              .filter((x) => x.done !== false || (!tickedOnly && x.reps > 0 && x.kg != null))
               .map((x) => (x.done === false ? { ...x, done: true } : x)),
           }))
           .filter((e) => e.sets.length);
-        const finished = { ...w, exercises, finished: true, finishedAt: w.finishedAt || Date.now() };
+        const finished = { ...w, exercises, finished: true, finishedAt: w.finishedAt || endOf(w) };
         const training = { ...s.training, sessions: { ...s.training.sessions, [day]: finished } };
-        return { training, completions: autoComplete(s, PLAN_HABITS.gym, day) };
+        return { training, completions: tickNamed(s, PLAN_HABITS.gym, day) };
       });
     },
     reopenWorkout(day) {

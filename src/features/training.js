@@ -11,7 +11,7 @@
  *   split?, daysPerWeek?                   from an imported plan, before programs existed
  * }
  * program = { id, name, from?, perWeek, days: [{ id, name, exercises: [{ name, sets, reps: [low, high], muscle? }] }] }
- * session = { program, day, name, finished, startedAt, finishedAt?,
+ * session = { program, day, name, finished, startedAt, lastAt? (the last set ticked), finishedAt?,
  *             exercises: [{ name, muscle?, planned, reps?, sets: [{ kg, reps, rir?, type?, done? }] }] }
  * A set with done: false is a row not ticked yet; type 'warmup' sets don't count as hard sets.
  * Sessions saved before this (template, sets without `done`) still read the same.
@@ -56,7 +56,6 @@ export const isWork = (s) => s.done !== false && s.type !== 'warmup';
 export const workSets = (ex) => (ex?.sets || []).filter(isWork);
 /** Hard sets logged in a session. */
 export const countSets = (session) => (session ? session.exercises.reduce((n, e) => n + workSets(e).length, 0) : 0);
-/** Did a session get any hard set? */
 /** The set to do after a rest: the next one of that exercise, or of the first exercise still open. Null when all are done. */
 export function nextSet(session, index) {
   const list = session?.exercises || [];
@@ -65,6 +64,7 @@ export function nextSet(session, index) {
   return at < 0 ? null : { name: list[at].name, set: open(list[at]) + 1, of: list[at].sets.length };
 }
 
+/** Did a session get any hard set? */
 export const hasWork = (session) => !!session?.exercises?.some((e) => e.sets.some(isWork));
 
 /** Estimated one-rep max (Epley). */
@@ -155,6 +155,33 @@ export function makeSession(program, dayId) {
 }
 
 const sessionDays = (training) => Object.keys(training?.sessions || {}).sort();
+
+const HOUR = 60 * 60 * 1000;
+const OPEN_FOR = 6 * HOUR;
+
+/** The day of the workout you're in: today, or yesterday while one started before midnight is still going (or ended after it). */
+export function workoutDay(training, nowMs = Date.now()) {
+  const now = new Date(nowMs);
+  const today = dayKey(now);
+  if (training?.sessions?.[today]) return today;
+  const yesterday = dayKey(addDays(now, -1));
+  const s = training?.sessions?.[yesterday];
+  if (!s?.startedAt || nowMs - s.startedAt > OPEN_FOR) return today;
+  return !s.finished || (s.finishedAt && dayKey(new Date(s.finishedAt)) === today) ? yesterday : today;
+}
+
+/** The last week's workout with sets ticked that you never finished, once it can't still be going: its day, or null. */
+export function forgottenWorkout(training, nowMs = Date.now()) {
+  const today = dayKey(new Date(nowMs));
+  const going = workoutDay(training, nowMs);
+  const from = dayKey(addDays(new Date(nowMs), -7));
+  return sessionDays(training).find((d) => d >= from && d < today && d !== going && training.sessions[d].finished === false && hasWork(training.sessions[d])) ?? null;
+}
+
+const STILL_THERE = 30 * 60 * 1000;
+
+/** When a workout ended: now, or at the last set if you only remembered to finish it later. */
+export const endOf = (session, nowMs = Date.now()) => (session.lastAt && nowMs - session.lastAt > STILL_THERE ? session.lastAt : nowMs);
 
 /** Which workout of a program a session was: its index in the program's days, or -1. */
 export function dayIndexOf(program, session) {

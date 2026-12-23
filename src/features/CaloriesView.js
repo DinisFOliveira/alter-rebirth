@@ -120,7 +120,7 @@ export default function CaloriesView() {
   const goal = state.nutrition?.goal;
   const r = remaining(state, day);
   const t = r.targets;
-  const over = r.left < 0;
+  const over = !!goal && r.left < 0;
   const weight = state.body.weights[day];
   const lastKg = latestWeight(state, day);
   // 87 typed for 78 would bend the trend, and the calories that follow it, for weeks.
@@ -137,7 +137,7 @@ export default function CaloriesView() {
   const finished = !!state.nutrition?.done?.[day];
   const proj = finished ? projection(state, day, lastKg) : null;
   const proteinLeft = t.protein - r.food.protein;
-  const ideas = back === 0 && r.food.kcal > 0 && proteinLeft > 0 ? proteinSuggestions(proteinLeft, { own: state.nutrition.recent, kcalLeft: r.left }) : [];
+  const ideas = goal && back === 0 && r.food.kcal > 0 && proteinLeft > 0 ? proteinSuggestions(proteinLeft, { own: state.nutrition.recent, kcalLeft: r.left }) : [];
   // Your own goal, with the weight you have by now.
   const goalNow = goal?.mode === 'custom' ? goalOn(state, day) : null;
   const g = goalNow ? goalNumbers(goalNow) : null;
@@ -292,7 +292,7 @@ export default function CaloriesView() {
       {!goal ? (
         <Card style={{ borderColor: colors.accentText }}>
           <Text style={styles.cardTitle}>🎯 Set your calorie goal</Text>
-          <Text style={styles.muted}>Until then the numbers below are a guess for anyone, not yours.</Text>
+          <Text style={styles.muted}>Then you see how much is left each day. Until then, only what you eat.</Text>
           <Button label="Set my goal" onPress={() => setSetup(true)} style={{ marginTop: 12 }} />
         </Card>
       ) : null}
@@ -331,38 +331,43 @@ export default function CaloriesView() {
       <View
         style={styles.kcalRow}
         accessible
-        accessibilityLabel={`${fmt(r.food.kcal)} of ${fmt(t.kcal + r.exercise.kcal)} kcal, ${over ? `${fmt(-r.left)} over` : `${fmt(r.left)} left`}`}
+        accessibilityLabel={goal ? `${fmt(r.food.kcal)} of ${fmt(t.kcal + r.exercise.kcal)} kcal, ${over ? `${fmt(-r.left)} over` : `${fmt(r.left)} left`}` : `${fmt(r.food.kcal)} kcal eaten`}
       >
         <View style={styles.kcalEaten}>
           <Text style={styles.kcalBig}>{fmt(r.food.kcal)}</Text>
-          <Text style={styles.kcalOf}>/ {fmt(t.kcal + r.exercise.kcal)} kcal</Text>
+          <Text style={styles.kcalOf}>{goal ? `/ ${fmt(t.kcal + r.exercise.kcal)} kcal` : 'kcal eaten'}</Text>
         </View>
-        <Text style={[styles.kcalLeft, over && { color: colors.danger }]}>
-          {fmt(Math.abs(r.left))} {over ? 'over' : 'left'}
-        </Text>
+        {goal ? (
+          <Text style={[styles.kcalLeft, over && { color: colors.danger }]}>
+            {fmt(Math.abs(r.left))} {over ? 'over' : 'left'}
+          </Text>
+        ) : null}
       </View>
-      <ProgressBar value={r.food.kcal / Math.max(1, t.kcal + r.exercise.kcal)} color={over ? colors.danger : MACRO.k} height={6} />
-      <Text style={styles.goalLabel}>
-        {goal ? t.label : 'Not your numbers yet'}
-        {r.exercise.kcal ? ` · includes ${fmt(r.exercise.kcal)} kcal from exercise` : ''}
-      </Text>
+      {goal ? (
+        <>
+          <ProgressBar value={r.food.kcal / Math.max(1, t.kcal + r.exercise.kcal)} color={over ? colors.danger : MACRO.k} height={6} />
+          <Text style={styles.goalLabel}>
+            {t.label}
+            {r.exercise.kcal ? ` · includes ${fmt(r.exercise.kcal)} kcal from exercise` : ''}
+          </Text>
+        </>
+      ) : null}
       <View style={styles.macros}>
         {[
           ['PROTEIN', r.food.protein, t.protein, MACRO.p],
           ['CARBS', r.food.carbs, t.carbs, MACRO.c],
           ['FAT', r.food.fat, t.fat, MACRO.f],
         ].map(([label, got, want, color]) => (
-          <View key={label} style={styles.macro} accessible accessibilityLabel={`${label.toLowerCase()}: ${Math.round(got)} of ${want} grams`}>
+          <View key={label} style={styles.macro} accessible accessibilityLabel={`${label.toLowerCase()}: ${Math.round(got)}${goal ? ` of ${want}` : ''} grams`}>
             <Text style={styles.macroLabel}>{label}</Text>
             <View style={styles.macroValueRow}>
               <Text style={styles.macroValue}>{Math.round(got)}</Text>
-              <Text style={styles.macroOf}>/ {want} g</Text>
+              <Text style={styles.macroOf}>{goal ? `/ ${want} g` : 'g'}</Text>
             </View>
-            <ProgressBar value={want ? got / want : 0} color={want && got > want * 1.05 ? MACRO.over : color} height={4} />
+            {goal ? <ProgressBar value={want ? got / want : 0} color={want && got > want * 1.05 ? MACRO.over : color} height={4} /> : null}
           </View>
         ))}
       </View>
-      {r.legacy ? <Text style={styles.note}>Logged before the diary: only the totals. Adding food turns them into a “Quick add”.</Text> : null}
       {usual ? (
         <View style={{ marginTop: 12 }}>
           <Text style={styles.noteStrong}>🔁 Your usual {usual.meal}:</Text>
@@ -448,8 +453,10 @@ export default function CaloriesView() {
       ) : (
         <View style={styles.empty}>
           <Ionicons name="restaurant-outline" size={40} color={colors.muted} />
-          <Text style={styles.emptyTitle}>Nothing logged</Text>
-          <Text style={styles.emptyText}>Add what you ate, or copy from a day you’ve already logged.</Text>
+          <Text style={styles.emptyTitle}>{r.legacy ? 'Only the totals' : 'Nothing logged'}</Text>
+          <Text style={styles.emptyText}>
+            {r.legacy ? 'This day has no list of foods. Add one and the totals stay as a “Quick add”.' : 'Add what you ate, or copy from a day you’ve already logged.'}
+          </Text>
           <Button label="＋  Add food" onPress={() => setAdding(nowAt)} style={styles.emptyBtn} />
           <Button
             label={copyLabel}

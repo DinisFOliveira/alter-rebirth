@@ -30,8 +30,9 @@ export default function WeekStrip({ state, selected, today, oldest, onPick }) {
         const on = d === selected;
         const off = d > today || d < oldest;
         const r = off ? null : remaining(state, d);
-        const goal = r ? r.targets.kcal + r.exercise.kcal : 0;
-        const pct = r && goal ? Math.min(1, r.food.kcal / goal) : 0;
+        // Before you set a goal there's nothing to compare with: a full ring means something was logged.
+        const goal = r && state.nutrition?.goal ? r.targets.kcal + r.exercise.kcal : 0;
+        const pct = goal ? Math.min(1, r.food.kcal / goal) : r?.food.kcal ? 1 : 0;
         const over = r && goal ? r.food.kcal > goal * 1.05 : false;
         const date = parseDay(d);
         const name = date.toLocaleDateString('en-GB', { weekday: 'long', day: 'numeric', month: 'long' });
@@ -42,7 +43,7 @@ export default function WeekStrip({ state, selected, today, oldest, onPick }) {
             disabled={off}
             accessibilityRole="button"
             accessibilityState={{ selected: on, disabled: off }}
-            accessibilityLabel={r ? `${name}, ${Math.round(r.food.kcal)} of ${goal} kcal` : name}
+            accessibilityLabel={r ? `${name}, ${Math.round(r.food.kcal)}${goal ? ` of ${goal}` : ''} kcal` : name}
             style={styles.day}
           >
             <Text style={[styles.letter, on && { color: colors.text }]}>{LETTERS[i]}</Text>

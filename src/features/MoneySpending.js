@@ -113,10 +113,17 @@ function Ring({ value, color, children }) {
 
 /** The number that matters today, and the quickest ways to log. */
 function SafeCard({ today, onBudget }) {
-  const { state, addSpend, deleteSpend, setNoSpend } = useStore();
+  const { state, addSpend, deleteSpend, setNoSpend, fillDays } = useStore();
+  const [filling, setFilling] = useState(false);
   const openTab = useContext(TabContext);
   const d = daySummary(state, today);
   const usual = usualSpends(state, today);
+  const forgot = d.silent.length;
+  const fill = (total) => {
+    Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Medium).catch(() => {});
+    const undo = fillDays(d.silent, total);
+    showToast(total ? `${eur(total)} over ${forgot} days` : `★ ${forgot} no-spend days`, { label: 'Undo', onPress: undo });
+  };
   const over = d.left != null && d.left < 0;
   const share = d.allowance > 0 ? d.left / d.allowance : 0;
   const color = over ? colors.danger : share < 0.35 ? colors.fire : colors.accent2;
@@ -179,6 +186,28 @@ function SafeCard({ today, onBudget }) {
           </Ring>
         </View>
       )}
+
+      {forgot ? (
+        <View style={styles.forgot}>
+          <Text style={ui.small}>{`Nothing logged for ${forgot} days, so they count as normal ones. About how much was it?`}</Text>
+          <View style={styles.forgotRow}>
+            <TextLink label="Add a total" onPress={() => setFilling(true)} />
+            <TextLink label="I spent nothing" onPress={() => fill(0)} />
+          </View>
+        </View>
+      ) : null}
+      <PromptModal
+        visible={filling}
+        title={`About how much in those ${forgot} days? (€)`}
+        placeholder="e.g. 60, subscriptions aside"
+        submitLabel="Save"
+        keyboardType="decimal-pad"
+        onSubmit={(text) => {
+          const v = parseEuros(text, 0, 100000);
+          if (v !== undefined) fill(v || 0);
+        }}
+        onClose={() => setFilling(false)}
+      />
 
       <View style={styles.actions}>
         <Button label="＋ Spend" onPress={() => openTab?.('spend')} style={{ flex: 1 }} />
@@ -509,6 +538,8 @@ const styles = StyleSheet.create({
   ring: { width: RING, height: RING, alignItems: 'center', justifyContent: 'center' },
   ringValue: { color: colors.text, fontSize: 17, ...numBold },
   ringLabel: { color: colors.muted, fontSize: 11 },
+  forgot: { backgroundColor: colors.cardAlt, borderRadius: 12, paddingHorizontal: 12, paddingTop: 8, marginTop: 12 },
+  forgotRow: { flexDirection: 'row', gap: 24 },
   actions: { flexDirection: 'row', gap: 10, marginTop: 14 },
   week: { flexDirection: 'row', gap: 6, marginTop: 6 },
   weekday: { flex: 1, textAlign: 'center', color: colors.muted, fontSize: 11, fontWeight: '700', marginTop: 6 },
