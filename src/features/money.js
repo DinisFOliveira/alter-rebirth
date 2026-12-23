@@ -2,7 +2,8 @@
  * Money (pure logic). No XP here: it's about seeing where the money goes.
  *
  * state.money = {
- *   log: [{ id, day, amount, cat, note, src }],  what you spent; note: where; src: 'pay' came from Apple Pay
+ *   log: [{ id, day, amount, cat, note, src, est }],  what you spent; note: where; src: 'pay' came from Apple Pay;
+ *                                                est: its share of a total for days you forgot
  *   noSpend: { day: true },                      days you said you spent nothing
  *   budget: number | null, income: number | null  per month, in €
  *   subs: [{ id, name, amount, dayOfMonth, since, until }]  charged every month from `since`; until: cancelled
@@ -222,18 +223,37 @@ export function dayAllowance(state, day) {
 
 const spentOn = (state, day) => sum(monthLog(state, day).filter((e) => e.day === day));
 
-/** Today: what you can still spend, what you had this morning, and what tomorrow gets if you stop now. */
+const SILENT_DAYS = 3;
+
+/**
+ * The days of this month right before `day` with nothing logged and nothing said, oldest first, when there are
+ * enough of them in a row to look forgotten instead of free.
+ */
+export function silentDays(state, day) {
+  if (!state.money?.budget) return [];
+  const from = monthStart(state, day.slice(0, 7), day);
+  const days = [];
+  for (let d = addDayKey(day, -1); d >= from && dayKind(state, d) === 'empty'; d = addDayKey(d, -1)) days.unshift(d);
+  return days.length >= SILENT_DAYS ? days : [];
+}
+
+/**
+ * Today: what you can still spend, what you had this morning, and what tomorrow gets if you stop now. Days you
+ * forgot to log (`silent`) count as if each had spent its share: three weeks of silence aren't €300 saved.
+ */
 export function daySummary(state, day) {
-  const allowance = dayAllowance(state, day);
+  const silent = silentDays(state, day);
+  const allowance = dayAllowance(state, silent[0] || day);
   const spent = spentOn(state, day);
-  const tomorrow = addDayKey(day, 1);
+  const after = daysBetween(day, lastDayOf(day.slice(0, 7))); // days left once today is over
   return {
     allowance,
     spent,
+    silent,
     left: allowance == null ? null : allowance - spent,
     noSpend: !spent && !!state.money?.noSpend?.[day],
     // The first of the month starts a new budget.
-    tomorrow: allowance == null || tomorrow.slice(0, 7) !== day.slice(0, 7) ? null : dayAllowance(state, tomorrow),
+    tomorrow: allowance == null || !after ? null : silent.length ? (allowance * (after + 1) - spent) / after : dayAllowance(state, addDayKey(day, 1)),
   };
 }
 
@@ -286,7 +306,7 @@ export function usualSpends(state, today, max = 4) {
   const from = addDayKey(today, -45);
   const seen = new Map();
   for (const e of state.money?.log || []) {
-    if (e.day < from || e.wish) continue;
+    if (e.day < from || e.wish || e.est) continue;
     const key = `${e.amount}|${e.cat}|${(e.note || '').toLowerCase()}`;
     const was = seen.get(key);
     seen.set(key, { amount: e.amount, cat: e.cat, note: e.note || null, n: (was?.n || 0) + 1, last: !was || e.day > was.last ? e.day : was.last });

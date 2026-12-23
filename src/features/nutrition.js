@@ -10,7 +10,7 @@
  *          at = 'HH:MM' it was eaten, older entries go by when they were logged)
  *   exercise: { [day]: [{ id, name, kcal }] },
  *   foods: [food],    foods you created (with a barcode when you scanned one)
- *   recent: [food]    the last foods you logged
+ *   recent: [food]    the last foods you logged; `last`: how many servings, when it wasn't one
  *   done: { [day]: true }                                        days you marked as fully logged
  *   notes: { [day]: 'text' }                                     a note for the day
  * }
@@ -174,6 +174,15 @@ const r1 = (n) => Math.round(n * 10) / 10;
 export const entryTotals = (e) => {
   const n = e.servings ?? 1;
   return { kcal: Math.round(e.kcal * n), protein: r1((e.protein || 0) * n), carbs: r1((e.carbs || 0) * n), fat: r1((e.fat || 0) * n) };
+};
+
+/** The calories macros add up to: 4 a gram of protein and carbs, 9 of fat. */
+export const macroKcal = (f) => Math.round(4 * (f.protein || 0) + 4 * (f.carbs || 0) + 9 * (f.fat || 0));
+
+/** Do a label's calories and macros disagree by so much that one was mistyped? (Fibre and alcohol explain small gaps.) */
+export const oddLabel = (f) => {
+  const sum = macroKcal(f);
+  return sum > 0 && f.kcal != null && Math.abs(sum - f.kcal) > Math.max(40, 0.35 * Math.max(sum, f.kcal));
 };
 
 const addUp = (list) =>
