@@ -13,8 +13,9 @@ export const LOW_MOOD = 2; // moods 1–2 are "very low" and "low"
 export const LOW_MOOD_DAYS = 3;
 
 export const SUPPORT_LINES = [
+  { name: 'National support line', detail: 'Psychologists and nurses, free, 24 h', tel: '1411', show: '1411' },
   { name: 'SNS 24', detail: 'Health line with psychological support, 24 h', tel: '808242424', show: '808 24 24 24' },
-  { name: 'SOS Voz Amiga', detail: 'Someone to talk to when you feel alone', tel: '213544545', show: '213 544 545' },
+  { name: 'SOS Voz Amiga', detail: 'Someone to talk to when you feel alone, every day 15:30 to 00:30', tel: '213544545', show: '213 544 545' },
   { name: '112', detail: 'Emergency: if you are in danger', tel: '112', show: '112' },
 ];
 
