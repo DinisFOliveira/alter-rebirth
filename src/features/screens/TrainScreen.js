@@ -20,6 +20,7 @@ import { useBarScroll } from '../nav';
 import { remindRest } from '../reminders';
 import { colors, MIN_TAP, textOn, numBold, TAB_BAR_SPACE } from '../theme';
 import { showToast } from '../toast';
+import { isVacation } from '../wellbeing';
 import {
   MUSCLES,
   WEEKLY_MAX,
@@ -211,7 +212,7 @@ export default function TrainScreen() {
         <CaloriesView />
       ) : (
         <>
-          {!session && sinceLast != null && sinceLast >= 3 ? (
+          {!session && sinceLast != null && sinceLast >= 3 && !isVacation(state, today) ? (
             <View style={styles.nudge}>
               <Text style={styles.nudgeText}>{sinceLast} days since your last workout. Muscle is built and kept by training: get in there today.</Text>
             </View>
