@@ -128,6 +128,15 @@ export function goalOn(state, day) {
   return { ...goal, goalKg: goal.goalKg == null ? null : to, weightKg, reached, lightest, weekly: reached ? 0 : goal.weekly };
 }
 
+/** The weight you wanted, reached and not celebrated yet: { kg, moved, lost } or null. */
+export function weightToCheer(state, day) {
+  const goal = state.nutrition?.goal;
+  if (goal?.mode !== 'custom' || goal.goalKg == null || goal.cheered) return null;
+  const now = goalOn(state, day);
+  if (!now.reached || now.lightest) return null;
+  return { kg: goal.goalKg, moved: Math.abs(goal.goalKg - goal.weightKg), lost: goal.goalKg < goal.weightKg };
+}
+
 /** Do your calories follow the plan (the year plan, or one you imported)? Not with a goal of your own, nor before you set any. */
 export const followsPlan = (state) => state.nutrition?.goal?.mode === 'plan';
 
@@ -147,6 +156,7 @@ export function goalStatus(state, day) {
   return {
     aim: goal.aim,
     reached: !!goal.reached,
+    lightest: !!goal.lightest,
     weekly,
     from,
     now,
