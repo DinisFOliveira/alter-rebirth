@@ -43,15 +43,18 @@ function Ring({ value, color, size = 120, stroke = 10, children, ...a11y }) {
 
 /** Your own goal in place of the plan's phases: how far you've come and how long is left. */
 function GoalTop({ goal, color }) {
-  const { from, now, to, done, weeks, days, reached } = goal;
-  const way = Math.sign(goal.weekly) || 1;
+  const { from, now, to, done, weeks, days, reached, lightest } = goal;
+  // Once you're there the pace is 0, so which way it went comes from the two weights.
+  const way = Math.sign(goal.weekly) || Math.sign((to ?? now) - from) || 1;
   const moved = Math.max(0, way * (now - from));
-  const title = reached ? 'Goal reached' : goal.weekly ? weeklyLabel(goal.weekly) : 'Hold your weight';
-  const text = reached
-    ? `You're at ${fmtKg(to)} kg. Calories hold you there.`
-    : to != null
-      ? `${fmtKg(now)} kg now, ${fmtKg(to)} kg ${weeks ? `in about ${weeks} ${weeks === 1 ? 'week' : 'weeks'}` : 'to get to'}`
-      : `${fmtKg(now)} kg now, ${fmtKg(from)} kg at the start`;
+  const title = lightest ? 'Time to hold' : reached ? 'Goal reached' : goal.weekly ? weeklyLabel(goal.weekly) : 'Hold your weight';
+  const text = lightest
+    ? `${fmtKg(now)} kg is as light as is healthy for your height. Calories hold you there.`
+    : reached
+      ? `You're at ${fmtKg(to)} kg. Calories hold you there.`
+      : to != null
+        ? `${fmtKg(now)} kg now, ${fmtKg(to)} kg ${weeks ? `in about ${weeks} ${weeks === 1 ? 'week' : 'weeks'}` : 'to get to'}`
+        : `${fmtKg(now)} kg now, ${fmtKg(from)} kg at the start`;
   return (
     <>
       <View style={styles.header}>
