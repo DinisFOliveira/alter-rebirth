@@ -118,6 +118,11 @@
                         }
                       ],
                       "default": "all"
+                    },
+                    "names": {
+                      "title": "Group names",
+                      "type": "boolean",
+                      "default": false
                     }
                   }
                 }

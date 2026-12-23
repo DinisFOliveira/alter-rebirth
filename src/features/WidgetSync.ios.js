@@ -4,6 +4,7 @@ import { Asset } from 'expo-asset';
 import { File } from 'expo-file-system';
 import { ALTER_IMAGES, VERSION } from './alterImages';
 import { addDays, dayKey, parseDay } from './dates';
+import { HABIT_ICONS, VERSION as ICONS_VERSION } from './habitIcons';
 import { useHealth } from './health';
 import { useNow } from './now';
 import { useStore } from './store';
@@ -12,12 +13,13 @@ import { alterLook, habitGroups, todayProps } from './widgetData';
 // Only the installed iPhone app has widgets: Expo Go doesn't, and the web gets WidgetSync.js instead.
 const HAS_WIDGETS = !!requireOptionalNativeModule('ExpoWidgets');
 
-/** Puts a figure in the folder the widgets can read (once) and gives its address; '' if it can't. */
-async function sharedFigure(folder, figure) {
+/** Puts a picture in the folder the widgets can read (once) and gives its address; '' if it can't. */
+async function sharedPicture(folder, name, picture) {
+  if (!folder || !picture) return '';
   try {
-    const file = new File(folder, `alter-v${VERSION}-${figure}.png`);
+    const file = new File(folder, `${name}.png`);
     if (!file.exists) {
-      const asset = await Asset.fromModule(ALTER_IMAGES[figure]).downloadAsync();
+      const asset = await Asset.fromModule(picture).downloadAsync();
       await new File(asset.localUri || asset.uri).copy(file);
     }
     return file.uri;
@@ -45,13 +47,24 @@ async function updateWidgets(state, today, counts) {
   ];
   const entries = [];
   for (const { date, look } of looks) {
-    const image = widgetsDirectory ? await sharedFigure(widgetsDirectory, look.figure) : '';
+    const image = await sharedPicture(widgetsDirectory, `alter-v${VERSION}-${look.figure}`, ALTER_IMAGES[look.figure]);
     entries.push({ date, props: { image, label: look.label, glow: look.glow } });
   }
   AlterWidget.updateTimeline(entries);
 
+  const habitDays = [now, ...days].map((date) => ({ date, groups: habitGroups(state, dayKey(date), counts) }));
+  const icons = {};
+  for (const { icon } of habitDays.flatMap((d) => d.groups).flatMap((g) => g.habits)) {
+    if (icon) icons[icon] ??= await sharedPicture(widgetsDirectory, `habit-v${ICONS_VERSION}-${icon}`, HABIT_ICONS[icon]);
+  }
   HabitsWidget.updateTimeline(
-    [now, ...days].map((date) => ({ date, props: { groups: habitGroups(state, dayKey(date), counts), empty: 'No habits yet. Tap to add some.' } }))
+    habitDays.map(({ date, groups }) => ({
+      date,
+      props: {
+        groups: groups.map((g) => ({ ...g, habits: g.habits.map((h) => ({ ...h, icon: icons[h.icon] || '' })) })),
+        empty: 'No habits yet. Tap to add some.',
+      },
+    }))
   );
 }
 

@@ -2,7 +2,7 @@ import { STAGES, stageIndexFor } from './alter';
 import { MACRO } from './diarySheets';
 import { alterMood } from './insights';
 import { whenOf } from './habitPresets';
-import { symbolFor } from './habitSymbols';
+import { iconFor } from './habitIcons';
 import { stepGoal, waterGoal } from './healthData';
 import { remaining } from './nutrition';
 import { fmt } from './planUi';
@@ -51,7 +51,7 @@ function initials(name) {
 
 /**
  * The day's habits in the same groups as the Today tab (HabitList). `counts` is what Apple Health has
- * counted today: it fills the ring of habits like "10,000 steps".
+ * counted today: it fills the ring of habits like "10,000 steps". `icon` is a name in habitIcons.js.
  */
 export function habitGroups(state, day, counts) {
   const core = programStatus(state, day).coreIds;
@@ -66,11 +66,11 @@ export function habitGroups(state, day, counts) {
   const rows = state.habits.flatMap((h) => {
     const weekly = isWeekly(h);
     const done = weekly ? !!weeklyDoneDay(state, h.id, day) : doneIds.includes(h.id);
-    const dot = { key: h.id, symbol: symbolFor(h.emoji), emoji: h.emoji || '⭐', short: initials(h.name), done, core: core.includes(h.id), progress: progress(h) };
+    const dot = { key: h.id, icon: iconFor(h), emoji: h.emoji || '⭐', short: initials(h.name), done, core: core.includes(h.id), progress: progress(h) };
     const parts = habitParts(h);
     if (!parts) return [{ dot, group: weekly ? 'week' : whenOf(h) }];
     const ticked = state.parts?.[day]?.[h.id] || [];
-    return parts.map((p) => ({ dot: { ...dot, key: `${h.id}:${p.key}`, done: done || ticked.includes(p.key) }, group: weekly ? 'week' : p.when }));
+    return parts.map((p) => ({ dot: { ...dot, key: `${h.id}:${p.key}`, icon: iconFor(h, p.key), done: done || ticked.includes(p.key) }, group: weekly ? 'week' : p.when }));
   });
   return MOMENTS.map(([key, title]) => ({ title, habits: rows.filter((r) => r.group === key).map((r) => r.dot) })).filter((g) => g.habits.length);
 }

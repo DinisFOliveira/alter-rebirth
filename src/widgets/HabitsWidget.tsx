@@ -12,6 +12,8 @@ import {
   monospacedDigit,
   multilineTextAlignment,
   opacity,
+  renderingMode,
+  resizable,
   rotationEffect,
   strokeBorder,
   widgetURL,
@@ -19,10 +21,10 @@ import {
 import { createWidget, type WidgetEnvironment } from 'expo-widgets';
 
 /**
- * One circle. `symbol` is the icon to draw, '' for an emoji without one; `progress` is how far steps or
- * water are, 0 for the other habits.
+ * One circle. `icon` is the file:// address of its picture, '' to show the emoji; `progress` is how far
+ * steps or water are, 0 for the other habits.
  */
-export type HabitDot = { key: string; symbol: string; emoji: string; short: string; done: boolean; core: boolean; progress: number };
+export type HabitDot = { key: string; icon: string; emoji: string; short: string; done: boolean; core: boolean; progress: number };
 
 /** One day, worked out by the app (features/widgetData.js). Never null: iOS can't store it. */
 export type HabitsProps = {
@@ -32,11 +34,11 @@ export type HabitsProps = {
 };
 
 /** What "Edit Widget" offers (app.json). */
-export type HabitsOptions = { habits: 'all' | 'core' };
+export type HabitsOptions = { habits: 'all' | 'core'; names: boolean };
 
 /**
- * Today's habits as circles that fill up, in the app's four parts of the day. It can show the core
- * habits alone: hold the widget and tap Edit Widget.
+ * Today's habits as circles that fill up, in the app's four parts of the day. Edit Widget
+ * (hold the widget) can leave only the core habits, or name the groups.
  */
 function Habits(props: HabitsProps, env: WidgetEnvironment<HabitsOptions>) {
   'widget';
@@ -53,43 +55,36 @@ function Habits(props: HabitsProps, env: WidgetEnvironment<HabitsOptions>) {
 
   const all = groups.flatMap((g) => g.habits);
   const most = Math.max(0, ...groups.map((g) => g.habits.length));
+  const named = !!options && options.names === true;
   // Two columns of three for each part of the day, three columns when one is longer. One row of
   // groups has room for bigger circles.
   const oneRow = groups.length <= 2;
   const columns = !oneRow && most > 6 ? 3 : 2;
   const rows = oneRow ? 5 : 3;
-  const size = oneRow ? (most > 6 ? 50 : 62) : 40;
+  const size = oneRow ? (most > 6 ? 50 : 62) : named || columns === 3 ? 40 : 44;
   const gap = 6;
-  const line = 3;
+  const line = size * 0.08;
   const around = Math.PI * (size - line);
 
+  // Done, a circle is solid white with its icon in black. In one colour that would hide the icon.
+  const ink = (h: HabitDot) => (h.done && !oneColour ? '#1C1C1E' : '#FFFFFF');
+  const ring = (content: string, part?: number) => (
+    <Circle
+      modifiers={[
+        foregroundStyle('#00000000'),
+        strokeBorder({ content, shape: 'circle', style: part ? { lineWidth: line, dash: [part * around, around] } : { lineWidth: line } }),
+        rotationEffect(-90),
+      ]}
+    />
+  );
   const circle = (h: HabitDot) => (
     <ZStack key={h.key} modifiers={[frame({ width: size, height: size })]}>
-      <Circle modifiers={[foregroundStyle(h.done ? '#14A37F' : '#FFFFFF0F'), ...(oneColour ? [opacity(h.done ? 0.4 : 0.1)] : [])]} />
-      {h.done ? null : (
-        <Circle modifiers={[foregroundStyle('#00000000'), strokeBorder({ content: '#FFFFFF47', shape: 'circle', style: { lineWidth: line } })]} />
-      )}
-      {!h.done && h.progress > 0 ? (
-        <Circle
-          modifiers={[
-            foregroundStyle('#00000000'),
-            strokeBorder({ content: '#2BD9A6', shape: 'circle', style: { lineWidth: line, lineCap: 'round', dash: [Math.min(0.97, h.progress) * around, around] } }),
-            rotationEffect(-90),
-          ]}
-        />
-      ) : null}
-      {h.symbol ? (
-        <Image systemName={h.symbol as any} modifiers={[font({ size: Math.round(size * 0.42), weight: 'medium' }), foregroundStyle('#FFFFFF')]} />
+      {h.done ? <Circle modifiers={[foregroundStyle('#FFFFFF'), opacity(oneColour ? 0.35 : 1)]} /> : ring('#FFFFFF4D')}
+      {!h.done && h.progress > 0 ? ring('#FFFFFF', h.progress) : null}
+      {h.icon ? (
+        <Image uiImage={h.icon} modifiers={[renderingMode('template'), resizable(), foregroundStyle(ink(h)), frame({ width: size, height: size })]} />
       ) : (
-        <Text
-          modifiers={[
-            font({ size: Math.round(size * (oneColour ? 0.34 : 0.45)), weight: 'semibold', design: 'rounded' }),
-            foregroundStyle('#FFFFFF'),
-            lineLimit(1),
-            minimumScaleFactor(0.6),
-            grayscale(1),
-          ]}
-        >
+        <Text modifiers={[font({ size: Math.round(size * (oneColour ? 0.34 : 0.45)), weight: 'semibold', design: 'rounded' }), foregroundStyle(ink(h)), lineLimit(1), grayscale(1)]}>
           {oneColour ? h.short : h.emoji}
         </Text>
       )}
@@ -123,12 +118,14 @@ function Habits(props: HabitsProps, env: WidgetEnvironment<HabitsOptions>) {
     }
     return (
       <VStack key={g.title} alignment="leading" spacing={gap}>
+        {named ? (
         <HStack spacing={4}>
           <Text modifiers={[font({ size: 11, weight: 'semibold' }), foregroundStyle('#EBEBF599'), lineLimit(1), minimumScaleFactor(0.8)]}>{g.title}</Text>
-          <Text modifiers={[font({ size: 11, weight: 'semibold', design: 'rounded' }), monospacedDigit(), foregroundStyle(done === g.habits.length ? '#2BD9A6' : '#EBEBF54D'), lineLimit(1)]}>
+          <Text modifiers={[font({ size: 11, weight: 'semibold', design: 'rounded' }), monospacedDigit(), foregroundStyle(done === g.habits.length ? '#FFFFFF' : '#EBEBF54D'), lineLimit(1)]}>
             {`${done}/${g.habits.length}`}
           </Text>
         </HStack>
+        ) : null}
         {lines}
       </VStack>
     );
@@ -151,7 +148,7 @@ function Habits(props: HabitsProps, env: WidgetEnvironment<HabitsOptions>) {
 
   const pairs = [groups.slice(0, 2), groups.slice(2)].filter((p) => p.length);
   return (
-    <VStack spacing={14} modifiers={root}>
+    <VStack spacing={named ? 14 : 22} modifiers={root}>
       {pairs.map((pair) => (
         <HStack key={pair[0].title} alignment="top" spacing={0}>
           {pair.map((g) => (
