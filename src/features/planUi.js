@@ -5,6 +5,14 @@ import { colors, MIN_TAP } from './theme';
 
 export const fmt = (n) => Math.round(n).toLocaleString('en-GB');
 export const fmtKg = (n) => (Math.round(n * 10) / 10).toFixed(1);
+/** Why the Monday check-in left the calories where they were (`held` in plan.js). */
+export const heldText = ({ eaten, limit }) =>
+  eaten
+    ? `You ate about ${fmt(eaten)} a day: hit the target before it moves.`
+    : limit < 0
+      ? "It's as low as the plan goes. If the scale still won't move, log every bite for two weeks: oil, sauces and drinks count."
+      : "It's as high as the plan goes. If the scale still won't move, log every meal for two weeks, so the plan can see what you need.";
+
 export const fmtRate = (r) => `${r > 0 ? '+' : ''}${r.toFixed(2)} kg/week`;
 
 /** Parses "61,4" or "61.4"; '' means cleared (null); anything invalid is undefined. */

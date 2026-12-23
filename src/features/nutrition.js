@@ -21,7 +21,7 @@ import { codeVariants } from './barcode';
 import { daysBetween, shiftDay } from './dates';
 import { countSets, weekStart } from './training';
 import { PT_DISHES, PT_PRODUCTS } from './foodsPT';
-import { dayTargets, weekAverage, weekWeight } from './plan';
+import { MIN_KCAL, dayTargets, weekAverage, weekWeight } from './plan';
 
 export const EMPTY_NUTRITION = { goal: null, diary: {}, exercise: {}, foods: [], recent: [], done: {}, notes: {} };
 
@@ -64,7 +64,6 @@ export const SPLITS = [
 ];
 
 const KCAL_PER_KG = 7700;
-const MIN_KCAL = { male: 1500, female: 1200 };
 const round10 = (n) => Math.round(n / 10) * 10;
 
 /** Calories burned at rest (Mifflin–St Jeor). */

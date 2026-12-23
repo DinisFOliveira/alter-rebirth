@@ -5,7 +5,7 @@ import { DayGrid } from './diarySheets';
 import { useNow } from './now';
 import PlanFields from './PlanFields';
 import { daysBetween, parseDay } from './dates';
-import { NumberField, fmt, fmtKg, fmtRate } from './planUi';
+import { NumberField, fmt, fmtKg, fmtRate, heldText } from './planUi';
 import {
   PHASE_INFO,
   activityOf,
@@ -233,7 +233,7 @@ function PlanBody({ onClose }) {
               ))}
               {t.held ? (
                 <Text style={styles.small}>
-                  {shortDate(t.held.day)}: kept at {fmt(t.kcal)}. You ate about {fmt(t.held.eaten)} a day: hit the target first.
+                  {shortDate(t.held.day)}: kept at {fmt(t.kcal)}. {heldText(t.held)}
                 </Text>
               ) : null}
             </>
