@@ -10,6 +10,11 @@ const COPY_KEY = `${KEY}-copy`;
 const COPY_DAY_KEY = `${KEY}-copy-day`;
 const UNREAD_KEY = `${KEY}-unread`; // what was there when it couldn't be read
 
+// Only in development (Expo Go and localhost): made-up data to try the app with, in a place of its own. Yours is
+// never touched by it, and a build has none of this (see demo.js).
+const DEMO_KEY = `${KEY}-demo`;
+const DEMO_OFF_KEY = `${KEY}-demo-off`;
+
 const RETRY_MS = 500;
 
 /** Reads a key. It asks again for as long as the phone says no: it may still be locked when the app starts. */
@@ -38,6 +43,7 @@ function open(text, migrate) {
  * What can't be read is never thrown away: see readUnread.
  */
 export async function loadSaved(migrate) {
+  if (__DEV__ && (await demoOn())) return loadDemo(migrate);
   const text = await read(KEY);
   const state = open(text, migrate);
   if (state) return { state, from: 'saved', text };
@@ -47,7 +53,23 @@ export async function loadSaved(migrate) {
   return { state: null, from: text ? 'lost' : 'new' };
 }
 
-export const save = (state) => AsyncStorage.setItem(KEY, JSON.stringify(state)).catch(() => {});
+/** state.demo marks the made-up data, so it can't end up over yours whatever was switched meanwhile. */
+export const save = (state) => AsyncStorage.setItem(__DEV__ && state.demo ? DEMO_KEY : KEY, JSON.stringify(state)).catch(() => {});
+
+const demoOn = async () => !(await read(DEMO_OFF_KEY));
+
+/** New every day, and whenever there is more to show; during the day it keeps what you do with it. */
+async function loadDemo(migrate) {
+  const { DEMO_VERSION, demoState } = require('./demo');
+  const stamp = `${DEMO_VERSION} ${dayKey()}`;
+  const kept = open(await read(DEMO_KEY), migrate);
+  return { state: kept?.demo === stamp ? kept : demoState(migrate, stamp), from: 'demo' };
+}
+
+/** Made-up data on or off, from the next start of the app. */
+export const setDemo = (on) => (on ? AsyncStorage.removeItem(DEMO_OFF_KEY) : AsyncStorage.setItem(DEMO_OFF_KEY, '1'));
+/** Other made-up data from the next start of the app. */
+export const newDemo = () => AsyncStorage.removeItem(DEMO_KEY);
 
 /** Keeps the day's copy: `text` as it was read, once the app has shown it can open with it. */
 export async function keepCopy(text) {
@@ -61,10 +83,10 @@ export async function keepCopy(text) {
   }
 }
 
-export const readSaved = () => read(KEY);
+export const readSaved = async () => read(__DEV__ && (await demoOn()) ? DEMO_KEY : KEY);
 export const readUnread = () => read(UNREAD_KEY);
 /** The day of the copy, or null without one. */
-export const copyDay = async () => ((await read(COPY_KEY)) ? read(COPY_DAY_KEY) : null);
+export const copyDay = async () => (!(__DEV__ && (await demoOn())) && (await read(COPY_KEY)) ? read(COPY_DAY_KEY) : null);
 
 /** Goes back to the day's copy. What was there is kept, like anything that couldn't be read. */
 export async function goBackToCopy() {

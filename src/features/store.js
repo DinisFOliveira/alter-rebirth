@@ -1408,13 +1408,14 @@ export function StoreProvider({ children }) {
     /** Replaces everything with a backup's state (brought up to date like any saved state). It throws, and changes nothing, if the backup is damaged. */
     restoreBackup(saved) {
       const next = migrate(saved);
-      setState(next);
+      setState((s) => ({ ...next, demo: s?.demo })); // made-up data stays apart, see saved.js
     },
     setReminders(reminders) {
       update(() => ({ reminders }));
     },
     /** Everything goes, also what isn't in the state: the copies on this iPhone and the Trading 212 key. */
     resetAll() {
+      if (state?.demo) return setState({ ...makeDefaultState(), demo: state.demo }); // made-up data: yours stays, see saved.js
       forgetCopies();
       forgetT212();
       setState(makeDefaultState());
