@@ -19,7 +19,7 @@ import {
   weekAverage,
 } from './plan';
 import { tipFor } from './tips';
-import { fmt, fmtKg, fmtRate, heldText } from './planUi';
+import { LIGHTEST_TEXT, fmt, fmtKg, fmtRate, heldText } from './planUi';
 import { useNow } from './now';
 import { dayKey, useStore } from './store';
 import { colors, MIN_TAP, pixel, numBold } from './theme';
@@ -107,7 +107,8 @@ export default function PlanCard() {
         </Text>
       ) : null}
 
-      {mondayChange ? (
+      {t.lightest ? <Text style={styles.note}>⚖️ {LIGHTEST_TEXT}</Text> : null}
+      {mondayChange && !t.lightest ? (
         <Text style={styles.note}>
           📅 Monday check-in: {mondayChange.step > 0 ? '+' : ''}
           {mondayChange.step} kcal (trend {fmtRate(mondayChange.rate)})

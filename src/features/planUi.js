@@ -13,6 +13,9 @@ export const heldText = ({ eaten, limit }) =>
       ? "It's as low as the plan goes. If the scale still won't move, log every bite for two weeks: oil, sauces and drinks count."
       : "It's as high as the plan goes. If the scale still won't move, log every meal for two weeks, so the plan can see what you need.";
 
+/** Instead of a cut's calories, once there's nothing left to lose safely (`lightest` in plan.js). */
+export const LIGHTEST_TEXT = 'That’s as light as is healthy for your height. Your calories hold you there.';
+
 export const fmtRate = (r) => `${r > 0 ? '+' : ''}${r.toFixed(2)} kg/week`;
 
 /** Parses "61,4" or "61.4"; '' means cleared (null); anything invalid is undefined. */
