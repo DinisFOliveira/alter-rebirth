@@ -18,7 +18,7 @@ import { dayKey, daysBetween, shiftDay } from './dates';
 import { PLAN_HABITS, nameKey, presetFor } from './habitPresets';
 import { fromMin } from './clock';
 import { EXERCISES, MUSCLES, exKey, guessMuscle, libraryName, muscleOf } from './exercises';
-import { MIN_KCAL } from './plan';
+import { minKcal } from './plan';
 import { PROGRAMS, libraryProgram, programForSplit } from './programs';
 
 export const PLAN_APP = 'alter-rebirth-plan';
@@ -687,7 +687,7 @@ export function checkPlan(code, { today = dayKey(), current = {} } = {}) {
       warn(`${n} (${LABEL[type]}): ${kcal > 0 ? '+' : ''}${Math.round(kcal)} kcal is out of range for a ${LABEL[type].toLowerCase()}, set to ${fixed > 0 ? '+' : ''}${fixed}.`);
       kcal = fixed;
     }
-    const floor = MIN_KCAL[sex] ?? MIN_KCAL.female;
+    const floor = minKcal({ sex });
     if (maintenance + kcal < floor) {
       const fixed = Math.min(0, floor - maintenance);
       warn(`${n}: raised to ${floor} kcal a day, the safe minimum.`);

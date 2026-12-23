@@ -217,6 +217,17 @@ function tickNamed(s, habitName, day) {
 }
 
 /**
+ * A habit that goes by something you log, after a change to it: ticked once it's there (`is`), and unticked
+ * when this change took it away (`was`), like an Undo. Today only, see autoComplete.
+ */
+function goesBy(s, habitName, day, was, is) {
+  if (is || !was || day !== dayKey()) return is ? autoComplete(s, habitName, day) : s.completions;
+  const habit = s.habits.find((h) => nameKey(h.name) === nameKey(habitName));
+  const list = s.completions[day] || [];
+  return habit && list.includes(habit.id) ? { ...s.completions, [day]: list.filter((id) => id !== habit.id) } : s.completions;
+}
+
+/**
  * A day's food set to { kcal, protein } (both null clears it). Ticks "Log food", and
  * "Protein" once it's reached (today only, see autoComplete).
  */
@@ -225,9 +236,11 @@ function withFood(s, day, { kcal, protein }) {
   if (kcal == null && protein == null) delete food[day];
   else food[day] = { kcal: kcal ?? null, protein: protein ?? null };
   const next = { ...s, body: { ...s.body, food } };
-  if (kcal != null) next.completions = autoComplete(next, PLAN_HABITS.logFood, day);
-  if (protein != null && protein >= foodTargets(next, day).protein) {
-    next.completions = autoComplete(next, PLAN_HABITS.protein, day);
+  const was = s.body.food[day] || {};
+  next.completions = goesBy(next, PLAN_HABITS.logFood, day, was.kcal != null, kcal != null);
+  if (protein != null || was.protein != null) {
+    const goal = foodTargets(next, day).protein;
+    next.completions = goesBy(next, PLAN_HABITS.protein, day, was.protein != null && was.protein >= goal, protein != null && protein >= goal);
   }
   return { body: next.body, completions: next.completions };
 }
@@ -540,8 +553,8 @@ export function StoreProvider({ children }) {
     saveJournal(day, entry) {
       update((s) => {
         const next = { ...s, journal: { ...s.journal, [day]: entry } };
-        const slept = entry.reviewed && SLEEP_OPTIONS_7.includes(entry.sleep);
-        return { journal: next.journal, completions: slept ? autoComplete(next, SLEEP_HABIT, day) : s.completions };
+        const slept = (e) => !!e?.reviewed && SLEEP_OPTIONS_7.includes(e.sleep);
+        return { journal: next.journal, completions: goesBy(next, SLEEP_HABIT, day, slept(s.journal[day]), slept(entry)) };
       });
     },
     /** The party for a milestone (by when it was reached) only comes once. */
@@ -620,7 +633,7 @@ export function StoreProvider({ children }) {
         if (kg == null) delete weights[day];
         else weights[day] = kg;
         const next = { ...s, body: { ...s.body, weights } };
-        return { body: next.body, completions: kg == null ? s.completions : autoComplete(next, PLAN_HABITS.weighIn, day) };
+        return { body: next.body, completions: goesBy(next, PLAN_HABITS.weighIn, day, s.body.weights[day] != null, kg != null) };
       });
     },
     /** Calories and protein eaten on a day. Ticks "Log food", and "Protein" once it's reached. */
@@ -1203,7 +1216,7 @@ export function StoreProvider({ children }) {
       update((s) => {
         const sessions = { ...s.training.sessions };
         delete sessions[day];
-        return { training: { ...s.training, sessions } };
+        return { training: { ...s.training, sessions }, completions: goesBy(s, PLAN_HABITS.gym, day, !!s.training.sessions[day]?.finished, false) };
       });
     },
 
@@ -1282,8 +1295,8 @@ export function StoreProvider({ children }) {
     logSleep(day, entry) {
       update((s) => {
         const next = { ...s, sleep: { ...s.sleep, [day]: entry } };
-        const enough = sleepMinutes(entry) >= SLEEP_GOAL_MIN;
-        return { sleep: next.sleep, completions: enough ? autoComplete(next, SLEEP_HABIT, day) : s.completions };
+        const enough = (night) => sleepMinutes(night) >= SLEEP_GOAL_MIN;
+        return { sleep: next.sleep, completions: goesBy(next, SLEEP_HABIT, day, enough(s.sleep?.[day]), enough(entry)) };
       });
     },
     /** Remembers the latest time the app was open in the small hours (automatic). */
