@@ -3,11 +3,12 @@ import AsyncStorage from '@react-native-async-storage/async-storage';
 import { addDays, dayKey, parseDay } from './dates';
 import { levelInfo, progression } from './progression';
 import { DEFAULT_CORE, HABIT_PARTS, PLAN_HABITS, PRESETS_VERSION, SKINCARE, SLEEP_HABIT, nameKey, withShortNames } from './habitPresets';
+import { withFinished, withToggled, without } from './habitTimers';
 import { DEFAULT_PLAN, EMPTY_BODY, cycleFor, isCustomPlan } from './plan';
 import { EMPTY_TRAINING, activeProgram, exerciseInfo, fromLibrary, makeSession, newExercise } from './training';
 import { EXERCISES } from './exercises';
 import { shiftTime } from './clock';
-import { SLEEP_GOAL_MIN, sleepMinutes } from './sleep';
+import { followNights, SLEEP_GOAL_MIN, sleepMinutes } from './sleep';
 import { EMPTY_MONEY } from './money';
 import { EMPTY_NUTRITION, QUICK_ADD, entryTime, entryTotals, foodTargets, mealForTime } from './nutrition';
 
@@ -98,7 +99,7 @@ function makeDefaultState() {
     planUndo: null, // what importing your own plan replaced, to undo it the same day
     body: { ...EMPTY_BODY }, // weights: { day: kg }, food: { day: { kcal, protein } }, inbody: [{ day, fatPct, weight }]
     training: { ...EMPTY_TRAINING }, // workouts, see training.js
-    reminders: { on: false, times: {}, off: {} }, // see reminders.js
+    reminders: { on: false, times: {}, off: {} }, // also schedule: { bed, wake }; see reminders.js and sleep.js
     sleep: {}, // { wakeDay: { bed, wake } }, see sleep.js
     lateNights: {}, // { day: 'HH:MM' } the app was open between 01:00 and 05:00
     bedTaps: {}, // { wakeDay: 'HH:MM' } tapped "Going to sleep" in night mode
@@ -111,6 +112,7 @@ function makeDefaultState() {
     haircut: null, // day of the last haircut
     focus: {}, // { day: focus blocks finished }
     timer: null, // { mode: 'focus' | 'break', startedAt, endsAt } while a focus timer runs
+    habitTimers: {}, // { habitId: { day, total, left, endsAt } } countdowns on habits, see habitTimers.js
     vacations: [], // [{ from, to }], see wellbeing.js
     money: { ...EMPTY_MONEY }, // spends, budget, subscriptions, goals, wish list: see money.js
     nutrition: { ...EMPTY_NUTRITION }, // calorie goal, food diary, exercise: see nutrition.js
@@ -340,7 +342,8 @@ function planExtras(s, p) {
   if (p.sleep?.wake) times.weigh = shiftTime(p.sleep.wake, 15);
   if (p.sleep?.bed) times.bed = shiftTime(p.sleep.bed, -30);
   if (p.training?.time) times.train = shiftTime(p.training.time, -30);
-  if (p.sleep || p.training?.time) out.reminders = { ...s.reminders, times };
+  const schedule = p.sleep?.bed && p.sleep?.wake ? { bed: p.sleep.bed, wake: p.sleep.wake } : s.reminders?.schedule;
+  if (p.sleep || p.training?.time) out.reminders = { ...s.reminders, times, schedule };
   if (p.money?.gymMonthly) out.prefs = { ...s.prefs, gymMonthly: p.money.gymMonthly };
   if (p.money?.budget || p.money?.income) {
     out.money = { ...s.money, ...(p.money.budget ? { budget: p.money.budget } : {}), ...(p.money.income ? { income: p.money.income } : {}) };
@@ -389,7 +392,12 @@ export function StoreProvider({ children }) {
         const parts = habit && habitParts(habit);
         const dayParts = { ...(s.parts?.[day] || {}) };
         if (parts) dayParts[habitId] = undo ? [] : parts.map((p) => p.key);
-        return { completions: { ...s.completions, [day]: next }, parts: parts ? { ...s.parts, [day]: dayParts } : s.parts };
+        return {
+          completions: { ...s.completions, [day]: next },
+          parts: parts ? { ...s.parts, [day]: dayParts } : s.parts,
+          // Ticked by hand today: its countdown has nothing left to do.
+          habitTimers: day === dayKey() ? without(s.habitTimers, habitId) : s.habitTimers,
+        };
       });
     },
     /** One part of a habit done in parts (e.g. the morning skincare). Every part done = habit done. */
@@ -454,7 +462,7 @@ export function StoreProvider({ children }) {
         const program = coreIds.length !== (s.program.coreIds || []).length ? withCore(s.program, coreIds) : s.program;
         const habit = s.habits.find((h) => h.id === habitId);
         const archivedHabits = [...(s.archivedHabits || []).filter((h) => h.id !== habitId), ...(habit ? [habit] : [])];
-        return { habits: s.habits.filter((h) => h.id !== habitId), archivedHabits, program };
+        return { habits: s.habits.filter((h) => h.id !== habitId), archivedHabits, program, habitTimers: without(s.habitTimers, habitId) };
       });
     },
     addQuit(name) {
@@ -511,6 +519,22 @@ export function StoreProvider({ children }) {
         const day = dayKey(new Date(s.timer.endsAt));
         return { timer: null, focus: { ...s.focus, [day]: (s.focus?.[day] || 0) + 1 } };
       });
+    },
+    /** Starts, pauses or carries on the countdown of a habit with a time. */
+    toggleHabitTimer(habitId) {
+      const now = Date.now();
+      update((s) => {
+        const habit = s.habits.find((h) => h.id === habitId);
+        return habit ? withToggled(s, habit, dayKey(new Date(now)), now) : {};
+      });
+    },
+    resetHabitTimer(habitId) {
+      update((s) => ({ habitTimers: without(s.habitTimers, habitId) }));
+    },
+    /** Ticks the habit whose countdown has ended. */
+    finishHabitTimer() {
+      const now = Date.now();
+      update((s) => withFinished(s, now));
     },
     startVacation(day = dayKey()) {
       update((s) => ({ vacations: [...(s.vacations || []).filter((v) => v.to), { from: day, to: null }] }));
@@ -1125,7 +1149,7 @@ export function StoreProvider({ children }) {
         const list = next.completions[today] || [];
         const add = today === dayKey() ? ticks.filter((id) => !list.includes(id)) : [];
         const completions = add.length ? { ...next.completions, [today]: [...list, ...add] } : next.completions;
-        return { body: next.body, sleep: next.sleep, completions };
+        return { body: next.body, sleep: next.sleep, completions, reminders: followNights(next) };
       });
     },
     /** Remembers the latest time the app was open in the small hours (automatic). */

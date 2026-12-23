@@ -10,7 +10,7 @@ import { colors, MIN_TAP, numBold, num } from './theme';
 
 const TONE = { good: colors.accent2, ok: colors.fire, low: colors.danger };
 
-function TimeStepper({ label, value, onChange }) {
+export function TimeStepper({ label, value, onChange }) {
   const step = (m) => onChange(shiftTime(value, m));
   return (
     <View style={styles.stepper}>

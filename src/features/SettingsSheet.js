@@ -19,6 +19,7 @@ import RemindersCard from './RemindersCard';
 import { useStore } from './store';
 import { SheetScroll, SheetTitle } from './sheets';
 import { colors, MIN_TAP, pixel } from './theme';
+import { SOUND_CHOICES, playSound, soundOf } from './tickSound';
 
 const DENIZ_SITE = 'https://nutrition.denizlg24.com/';
 
@@ -124,6 +125,41 @@ function SettingsBody({ onClose }) {
               trackColor={{ true: colors.accent }}
               accessibilityLabel="Core habits only"
             />
+          </View>
+          <View style={styles.divider} />
+          <View style={styles.switchRow}>
+            <View style={{ flex: 1 }}>
+              <Text style={styles.label}>Hold to tick a habit</Text>
+              <Text style={styles.small}>So a stray tap never ticks one. Off, a tap is enough.</Text>
+            </View>
+            <Switch
+              value={state.prefs?.holdTick !== false}
+              onValueChange={(v) => setPref('holdTick', v)}
+              trackColor={{ true: colors.accent }}
+              accessibilityLabel="Hold to tick a habit"
+            />
+          </View>
+          <View style={styles.divider} />
+          <Text style={styles.label}>Sound when you tick</Text>
+          <Text style={styles.small}>Quiet while the iPhone is on silent.</Text>
+          <View style={styles.chips} accessibilityRole="radiogroup" accessibilityLabel="Sound when you tick">
+            {SOUND_CHOICES.map(({ key, label }) => {
+              const on = soundOf(state) === key;
+              return (
+                <Pressable
+                  key={key}
+                  onPress={() => {
+                    setPref('tickSound', key);
+                    playSound(key);
+                  }}
+                  accessibilityRole="radio"
+                  aria-checked={on}
+                  style={[styles.chip, on && styles.chipOn]}
+                >
+                  <Text style={[styles.chipText, on && { color: colors.text }]}>{label}</Text>
+                </Pressable>
+              );
+            })}
           </View>
         </Card>
 

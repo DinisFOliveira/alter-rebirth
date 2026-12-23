@@ -1,11 +1,13 @@
-import React, { useState } from 'react';
+import React, { useEffect, useState } from 'react';
 import { LayoutAnimation, Platform, Pressable, StyleSheet, Text, View } from 'react-native';
 import * as Haptics from 'expo-haptics';
 import { Ionicons } from '@expo/vector-icons';
 import HoldMenu, { NativeHold } from './HoldMenu';
+import HoldTick from './HoldTick';
 import { ProgressBar } from './components';
 import { STATS } from './alter';
 import { whenOf } from './habitPresets';
+import { countdown, minutesOf, runningTimer, timerOf } from './habitTimers';
 import { useHealth } from './health';
 import { countedToday } from './healthData';
 import { habitParts, habitStreak, habitWeekStreak, isWeekly, useStore } from './store';
@@ -32,14 +34,18 @@ const ease = () => LayoutAnimation.configureNext(LayoutAnimation.Presets.easeInE
 
 /**
  * Today's habits by part of the day, one card for each. A part that is all done folds to one line; tapping
- * its title opens or folds it. Tap a habit to tick it, hold it for its menu.
+ * its title opens or folds it. Hold a habit's circle to tick it (or tap it, with prefs.holdTick off), hold its
+ * name for the menu; ▶ counts down a habit that has a time.
  * isDone(habit), onToggle(habit), onPart(habit, part, isLast), coreAction(habit) => { label, onPress } | null
  */
-export default function HabitList({ today, now, coreIds, dayIds, focusId, minimumDay, isDone, onToggle, onPart, coreAction, onEdit, onDelete }) {
+export default function HabitList({ today, now, coreIds, dayIds, focusId, minimumDay, isDone, onToggle, onPart, onTimer, onTimerEnd, onTimerReset, onMinutes, onShort, coreAction, onEdit, onDelete }) {
   const { state, setPref, updateHabit } = useStore();
   const { counts } = useHealth();
   const [folds, setFolds] = useState({}); // { 'day:group': folded } once you tap a title
   const [menu, setMenu] = useState(null);
+
+  const hold = state.prefs?.holdTick !== false;
+  const running = runningTimer(state)?.id;
 
   const isMain = (h) => coreIds.has(h.id) || dayIds.has(h.id) || h.id === focusId;
   const canFilter = state.habits.some(isMain);
@@ -80,6 +86,12 @@ export default function HabitList({ today, now, coreIds, dayIds, focusId, minimu
           updateHabit(h.id, { when: key });
         },
       })),
+      minutesOf(h) && timerOf(state, h.id, today, 0)
+        ? { label: 'Start the timer over', icon: 'refresh-outline', sf: 'arrow.counterclockwise', onPress: () => onTimerReset(h) }
+        : null,
+      habitParts(h)
+        ? null
+        : { label: minutesOf(h) ? `Timer: ${minutesOf(h)} min` : 'Add a timer', icon: 'timer-outline', sf: 'timer', onPress: () => onMinutes(h) },
       { label: 'Edit habit', icon: 'create-outline', sf: 'pencil', onPress: () => onEdit(h) },
       { label: 'Delete habit', icon: 'trash-outline', sf: 'trash', destructive: true, onPress: () => onDelete(h) },
     ].filter(Boolean);
@@ -151,44 +163,112 @@ export default function HabitList({ today, now, coreIds, dayIds, focusId, minimu
             </Pressable>
             {folded
               ? null
-              : g.rows.map((r, i) => (
-                  <NativeHold key={r.key} title={r.habit.name} items={menuItems(r.habit)}>
+              : g.rows.map((r, i) => {
+                  const h = r.habit;
+                  const minutes = minutesOf(h);
+                  return (
                     <HabitRow
+                      // Remounts when its countdown starts or stops, so it always shows the right time.
+                      key={`${r.key}${running === h.id ? ':on' : ''}`}
                       row={r}
                       first={i === 0}
-                      core={coreIds.has(r.habit.id)}
-                      focus={r.habit.id === focusId}
+                      core={coreIds.has(h.id)}
+                      focus={h.id === focusId}
                       // Both halves in one card (a minimum day): say which is which.
-                      showPart={!!r.part && g.rows.some((x) => x !== r && x.habit.id === r.habit.id)}
-                      streak={isWeekly(r.habit) ? habitWeekStreak(state, r.habit.id, now) : habitStreak(state, r.habit.id, now)}
+                      showPart={!!r.part && g.rows.some((x) => x !== r && x.habit.id === h.id)}
+                      streak={isWeekly(h) ? habitWeekStreak(state, h.id, now) : habitStreak(state, h.id, now)}
                       // Steps or water counted by Apple Health, on a habit like "10,000 steps".
-                      counted={countedToday(r.habit, counts, today)}
-                      actions={menuItems(r.habit)}
-                      onPress={() => (r.part ? onPart(r.habit, r.part.key, !r.done && r.isLast) : onToggle(r.habit))}
-                      onLongPress={Platform.OS === 'ios' ? undefined : (ev) => openMenu(r.habit, ev)}
+                      counted={countedToday(h, counts, today)}
+                      minutes={minutes}
+                      timerAt={(ms) => (minutes && !r.done ? timerOf(state, h.id, today, ms) : null)}
+                      hold={hold}
+                      items={menuItems(h)}
+                      onTick={() => (r.part ? onPart(h, r.part.key, !r.done && r.isLast) : onToggle(h))}
+                      onShort={onShort}
+                      onTimer={() => onTimer(h)}
+                      onTimerEnd={() => onTimerEnd(h)}
+                      onMenu={(ev) => openMenu(h, ev)}
                     />
-                  </NativeHold>
-                ))}
+                  );
+                })}
           </View>
         );
       })}
 
       <Text style={styles.foot}>
-        {hidden ? `${hidden} more habit${hidden === 1 ? '' : 's'} hidden. ` : ''}Hold a habit to edit or move it.
+        {hidden ? `${hidden} more habit${hidden === 1 ? '' : 's'} hidden. ` : ''}{hold ? 'Hold a circle to tick it, or a name to edit it.' : 'Hold a habit to edit or move it.'}
       </Text>
       <HoldMenu menu={menu} onClose={() => setMenu(null)} />
     </View>
   );
 }
 
-/** One habit: its emoji on its attribute's colour, the name, the streak and the tick. */
-function HabitRow({ row, first, core, focus, showPart, streak, counted, actions, onPress, onLongPress, ...rest }) {
+/** One habit: its emoji on its attribute's colour, the name, the streak, its timer and the circle that ticks it. */
+function HabitRow({ row, first, core, focus, showPart, streak, counted, minutes, timerAt, hold, items, onTick, onShort, onTimer, onTimerEnd, onMenu }) {
+  const { habit: h, done } = row;
+  const [ms, setMs] = useState(() => Date.now());
+  const timer = timerAt(ms);
+  const counting = !!timer?.running;
+  useEffect(() => {
+    if (!counting) return undefined;
+    const id = setInterval(() => setMs(Date.now()), 500);
+    return () => clearInterval(id);
+  }, [counting]);
+  const over = counting && timer.left <= 0;
+  useEffect(() => {
+    if (over) onTimerEnd();
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [over]);
+
+  const timerText = timer ? `${countdown(timer.left)}${counting ? '' : ' left, paused'}` : null;
+  return (
+    <View style={styles.row}>
+      {first ? null : <View style={styles.line} />}
+      {/* The menu's own wrapper on the iPhone takes the width of this box. */}
+      <View style={{ flex: 1 }}>
+        <NativeHold title={h.name} items={items}>
+          <RowMain
+            row={row}
+            core={core}
+            focus={focus}
+            showPart={showPart}
+            streak={streak}
+            counted={counted}
+            timerText={timerText}
+            counting={counting}
+            items={items}
+            onPress={hold ? onShort : onTick}
+            onTick={onTick}
+            onLongPress={Platform.OS === 'ios' ? undefined : onMenu}
+          />
+        </NativeHold>
+      </View>
+      {minutes && !done ? (
+        <Pressable
+          onPress={onTimer}
+          accessibilityRole="button"
+          accessibilityLabel={counting ? `Pause ${h.name}` : timer ? `Carry on with ${h.name}, ${countdown(timer.left)} left` : `Start ${h.name}, ${minutes} minutes`}
+          style={({ pressed }) => [styles.playArea, pressed && { opacity: 0.6 }]}
+        >
+          <View style={[styles.play, counting && styles.playOn]}>
+            <Ionicons name={counting ? 'pause' : 'play'} size={15} color={colors.text} style={!counting && { marginLeft: 2 }} />
+          </View>
+        </Pressable>
+      ) : null}
+      <HoldTick done={done} part={timer ? 1 - timer.left / timer.total : 0} hold={hold} onTick={onTick} onShort={onShort} />
+    </View>
+  );
+}
+
+/** The part of a row that opens the menu when held. Screen readers tick the habit from here, without holding. */
+function RowMain({ row, core, focus, showPart, streak, counted, timerText, counting, items, onPress, onTick, onLongPress, ...rest }) {
   const { habit: h, part, done } = row;
   const stat = STATS[h.stat || 'discipline'];
   const unit = isWeekly(h) ? 'week' : 'day';
   const label = [
     h.name,
     part?.label,
+    timerText ? `timer ${timerText}` : null,
     counted ? `${counted} today` : null,
     core ? 'core habit' : null,
     focus ? "today's focus" : null,
@@ -199,6 +279,7 @@ function HabitRow({ row, first, core, focus, showPart, streak, counted, actions,
     <Pressable
       {...rest}
       onPress={onPress}
+      onAccessibilityTap={onTick}
       // On the iPhone holding opens the system's own menu (NativeHold) instead.
       onLongPress={onLongPress}
       delayLongPress={350}
@@ -206,28 +287,26 @@ function HabitRow({ row, first, core, focus, showPart, streak, counted, actions,
       aria-checked={done}
       accessibilityLabel={label.filter(Boolean).join(', ')}
       accessibilityHint={done ? 'Double-tap to mark as not done' : 'Double-tap to mark as done'}
-      accessibilityActions={actions.map((a) => ({ name: a.label, label: a.label }))}
-      onAccessibilityAction={(ev) => actions.find((a) => a.label === ev.nativeEvent.actionName)?.onPress()}
-      style={({ pressed }) => [styles.row, pressed && { backgroundColor: colors.cardAlt }]}
+      accessibilityActions={items.map((a) => ({ name: a.label, label: a.label }))}
+      onAccessibilityAction={(ev) => items.find((a) => a.label === ev.nativeEvent.actionName)?.onPress()}
+      style={({ pressed }) => [styles.main, pressed && { opacity: 0.6 }]}
     >
       <View style={[styles.tile, { backgroundColor: `${stat.color}24` }, done && styles.faded]}>
         <Text style={styles.emoji}>{h.emoji}</Text>
       </View>
-      <View style={[styles.body, !first && styles.line]}>
-        <View style={{ flex: 1 }}>
-          <View style={styles.nameRow}>
-            <Text style={[styles.name, done && { color: colors.muted }]} numberOfLines={2}>
-              {h.name}
-              {showPart ? ` · ${part.label}` : ''}
-            </Text>
-            {core ? <Ionicons name="star" size={12} color={colors.accentText} /> : null}
-          </View>
-          {counted ? <Text style={styles.counted}>{counted} today</Text> : null}
-          {focus ? <Text style={styles.focus}>{"Today's focus"}</Text> : null}
+      <View style={{ flex: 1 }}>
+        <View style={styles.nameRow}>
+          <Text style={[styles.name, done && { color: colors.muted }]} numberOfLines={2}>
+            {h.name}
+            {showPart ? ` · ${part.label}` : ''}
+          </Text>
+          {core ? <Ionicons name="star" size={12} color={colors.accentText} /> : null}
         </View>
-        {streak > 2 ? <Text style={styles.streak}>🔥 {streak}</Text> : null}
-        <Ionicons name={done ? 'checkmark-circle' : 'ellipse-outline'} size={28} color={done ? colors.accent2 : colors.muted} />
+        {timerText ? <Text style={[styles.timer, !counting && { color: colors.muted }]}>{timerText}</Text> : null}
+        {counted ? <Text style={styles.counted}>{counted} today</Text> : null}
+        {focus && !timerText ? <Text style={styles.focus}>{"Today's focus"}</Text> : null}
       </View>
+      {streak > 2 ? <Text style={styles.streak}>🔥 {streak}</Text> : null}
     </Pressable>
   );
 }
@@ -263,12 +342,16 @@ const styles = StyleSheet.create({
   head: { flexDirection: 'row', alignItems: 'center', gap: 10, minHeight: 50, paddingHorizontal: 16 },
   title: { flex: 1, color: colors.text, fontSize: 15, fontWeight: '700' },
   groupCount: { color: colors.muted, fontSize: 14, ...numBold },
-  row: { flexDirection: 'row', alignItems: 'center', paddingLeft: 14 },
+  row: { flexDirection: 'row', alignItems: 'center' },
+  main: { flexDirection: 'row', alignItems: 'center', gap: 12, minHeight: 56, paddingLeft: 14, paddingVertical: 8 },
   tile: { width: 38, height: 38, borderRadius: 12, alignItems: 'center', justifyContent: 'center' },
   faded: { opacity: 0.45 },
   emoji: { fontSize: 20 },
-  body: { flex: 1, flexDirection: 'row', alignItems: 'center', gap: 10, minHeight: 56, marginLeft: 12, paddingRight: 14, paddingVertical: 8 },
-  line: { borderTopWidth: StyleSheet.hairlineWidth, borderTopColor: colors.borderHi },
+  line: { position: 'absolute', top: 0, left: 64, right: 0, height: StyleSheet.hairlineWidth, backgroundColor: colors.borderHi },
+  playArea: { width: MIN_TAP, alignSelf: 'stretch', alignItems: 'center', justifyContent: 'center' },
+  play: { width: 32, height: 32, borderRadius: 16, alignItems: 'center', justifyContent: 'center', backgroundColor: colors.cardAlt, borderWidth: 1, borderColor: colors.borderHi },
+  playOn: { backgroundColor: colors.accent, borderColor: colors.accent },
+  timer: { color: colors.accentText, fontSize: 14, marginTop: 1, ...numBold },
   nameRow: { flexDirection: 'row', alignItems: 'center', gap: 6 },
   name: { color: colors.text, fontSize: 17, fontWeight: '500', flexShrink: 1 },
   focus: { color: colors.gold, fontSize: 13, fontWeight: '600', marginTop: 1 },

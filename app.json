@@ -130,6 +130,13 @@
             }
           ]
         }
+      ],
+      [
+        "expo-audio",
+        {
+          "enableBackgroundPlayback": false,
+          "recordAudioAndroid": false
+        }
       ]
     ],
     "experiments": {

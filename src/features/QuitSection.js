@@ -99,7 +99,7 @@ function QuitCard({ quit, now, onReset, onMenu, onSetCost }) {
             💶 €{saved.toFixed(saved % 1 ? 2 : 0)} saved <Text style={styles.meta}>(€{quit.perDay}/day)</Text>
           </Text>
         ) : (
-          <Button label="💶 What did it cost you a day?" outline color={colors.muted} onPress={onSetCost} style={{ marginTop: 12 }} />
+          <Button label="What did it cost you today?" outline color={colors.muted} onPress={onSetCost} style={{ marginTop: 12 }} />
         )}
 
         <View style={[styles.rowBetween, { marginTop: 14 }]}>
@@ -178,7 +178,7 @@ export default function QuitSection() {
 
       <PromptModal
         visible={!!costFor}
-        title={costFor ? `What did ${costFor.name.toLowerCase()} cost you a day? (€)` : ''}
+        title={costFor ? `What did ${costFor.name.toLowerCase()} cost you today? (€)` : ''}
         placeholder="e.g. 4.50"
         submitLabel="Save"
         initial={costFor?.perDay ? { text: String(costFor.perDay) } : undefined}

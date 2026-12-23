@@ -11,14 +11,58 @@ import { timeOf } from './remindersConfig';
 export const SLEEP_GOAL_MIN = 7 * 60;
 export const LATE_FROM = '01:00';
 export const LATE_TO = '05:00';
-const NIGHT_END = '05:00';
 
 /** The night mode sleep screen. Each person can still switch it off in Reminders. */
 export const NIGHT_SCREEN = true;
 
-/** Night mode starts 45 min after the wind-down reminder (23:15 → 00:00) and ends at 05:00. */
-export const nightStart = (state) => shiftTime(timeOf(state.reminders || {}, 'bed'), 45);
-export const inNight = (state, hhmm) => inRange(hhmm, nightStart(state), NIGHT_END);
+/** Your bedtime, or 45 min after the wind-down reminder until you give one. */
+export const nightStart = (state) => state.reminders?.schedule?.bed ?? shiftTime(timeOf(state.reminders || {}, 'bed'), 45);
+
+/**
+ * The night screen follows the sleep times you gave (reminders.schedule: { bed, wake }), so without them it
+ * never shows. It ends an hour before you get up: waking a little early isn't staying up late.
+ */
+export function inNight(state, hhmm) {
+  const t = state.reminders?.schedule;
+  if (!t) return false;
+  const long = minutesBetween(t.bed, t.wake);
+  return inRange(hhmm, t.bed, long > 3 * 60 ? shiftTime(t.wake, -60) : t.wake);
+}
+
+/**
+ * The reminder settings with new sleep times: the night screen goes on, and wind-down is 30 min before bed.
+ * `follow`: they come from the nights in Apple Health and keep up with them; setting them by hand ends that.
+ */
+export const withSchedule = (settings, { bed, wake }, follow = false) => ({
+  ...settings,
+  nightOff: false,
+  schedule: { bed, wake },
+  scheduleFrom: follow ? 'health' : null,
+  times: { ...settings.times, bed: shiftTime(bed, -30) },
+});
+
+/** Your usual times from the nights of the last two weeks (the middle one of each), or null with fewer than 4. */
+export function usualSleep(state, now = new Date()) {
+  const nights = Array.from({ length: 14 }, (_, i) => state.sleep?.[dayKey(addDays(now, -i))]).filter(Boolean);
+  if (nights.length < 4) return null;
+  // Counted from noon, so 23:30 comes before 00:30.
+  const middle = (times) => {
+    const sorted = times.map((t) => minutesBetween('12:00', t)).sort((a, b) => a - b);
+    return roundQuarter(shiftTime('12:00', sorted[Math.floor((sorted.length - 1) / 2)]));
+  };
+  return { bed: middle(nights.map((n) => n.bed)), wake: middle(nights.map((n) => n.wake)) };
+}
+
+/** The settings kept up with your nights when they follow Apple Health. The same object when nothing changes. */
+export function followNights(state) {
+  const settings = state.reminders;
+  const usual = settings?.scheduleFrom === 'health' && !settings.nightOff ? usualSleep(state) : null;
+  if (!usual || (usual.bed === settings.schedule?.bed && usual.wake === settings.schedule?.wake)) return settings;
+  return withSchedule(settings, usual, true);
+}
+
+/** Times to start from when asking for them. */
+export const scheduleGuess = (state) => usualSleep(state) || { bed: nightStart(state), wake: shiftTime(nightStart(state), 8 * 60) };
 
 export const sleepMinutes = (entry) => (entry ? minutesBetween(entry.bed, entry.wake) : null);
 
