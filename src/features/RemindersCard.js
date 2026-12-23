@@ -74,6 +74,10 @@ export default function RemindersCard() {
 
       {NIGHT_SCREEN ? (
       <View style={[styles.item, { marginTop: 8 }]}>
+        <View style={{ flex: 1 }}>
+          <Text style={styles.name}>Night mode</Text>
+          <Text style={styles.muted}>A calm screen from your bedtime until an hour before you get up</Text>
+        </View>
         <Switch
           value={nightOn}
           onValueChange={(v) =>
@@ -82,10 +86,6 @@ export default function RemindersCard() {
           trackColor={{ true: colors.accent }}
           accessibilityLabel="Night mode"
         />
-        <View style={{ flex: 1 }}>
-          <Text style={styles.label}>Night mode</Text>
-          <Text style={styles.muted}>A calm screen from your bedtime until an hour before you get up</Text>
-        </View>
       </View>
       ) : null}
       {NIGHT_SCREEN && nightOn ? (
@@ -151,6 +151,7 @@ const styles = StyleSheet.create({
   muted: { color: colors.muted, fontSize: 13, marginTop: 2 },
   item: { flexDirection: 'row', alignItems: 'center', gap: 10, minHeight: MIN_TAP, borderTopWidth: 1, borderTopColor: colors.border, paddingVertical: 6 },
   sleep: { flexDirection: 'row', gap: 10, paddingBottom: 12 },
+  name: { color: colors.text, fontSize: 15, fontWeight: '600' },
   label: { color: colors.text, fontSize: 15, fontWeight: '600', flex: 1 },
   time: { flexDirection: 'row', alignItems: 'center' },
   timeText: { color: colors.text, fontSize: 15, fontWeight: '700', ...num, minWidth: 48, textAlign: 'center' },

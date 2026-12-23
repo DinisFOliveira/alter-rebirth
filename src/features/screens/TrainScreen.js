@@ -396,7 +396,7 @@ export default function TrainScreen() {
                     onPress={() => setOpenDay(open ? null : d)}
                     accessibilityRole="button"
                     aria-expanded={open}
-                    accessibilityLabel={`${sum.name} on ${shortDate(d)}: ${sum.sets} sets${sum.volume ? `, ${sum.volume} kilograms total` : ''}${sum.minutes ? `, ${sum.minutes} minutes` : ''}${sum.prs.length ? `, ${sum.prs.length} records` : ''}`}
+                    accessibilityLabel={`${sum.name} on ${shortDate(d)}: ${sum.sets} sets${sum.volume ? `, ${sum.volume} kilograms total` : ''}${sum.minutes ? `, ${sum.minutes} minute${sum.minutes === 1 ? '' : 's'}` : ''}${sum.prs.length ? `, ${sum.prs.length} records` : ''}`}
                     style={styles.historyHead}
                   >
                     <View style={{ flex: 1 }}>

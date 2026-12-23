@@ -2,6 +2,7 @@ import ExpoModulesCore
 import HealthKit
 
 private let bodyMass = HKQuantityType(.bodyMass)
+private let bodyFat = HKQuantityType(.bodyFatPercentage)
 private let stepCount = HKQuantityType(.stepCount)
 private let dietaryWater = HKQuantityType(.dietaryWater)
 private let sleepAnalysis = HKCategoryType(.sleepAnalysis)
@@ -18,7 +19,7 @@ private let cardioTraining: Set<HKWorkoutActivityType> = [
 ]
 
 private var readTypes: Set<HKObjectType> {
-  var types: Set<HKObjectType> = [bodyMass, stepCount, dietaryWater, sleepAnalysis, mindfulSession, HKObjectType.workoutType()]
+  var types: Set<HKObjectType> = [bodyMass, bodyFat, stepCount, dietaryWater, sleepAnalysis, mindfulSession, HKObjectType.workoutType()]
   if #available(iOS 17.0, *) { types.insert(HKQuantityType(.timeInDaylight)) }
   return types
 }
@@ -73,6 +74,20 @@ public class AlterHealthModule: Module {
         [
           "at": milliseconds(sample.startDate),
           "kg": sample.quantity.doubleValue(for: .gramUnit(with: .kilo)),
+        ]
+      }
+    }
+
+    // Body fat from a scan or a scale, in percent, oldest first.
+    AsyncFunction("readBodyFat") { (from: Double, to: Double) async throws -> [[String: Double]] in
+      let samples = try await HKSampleQueryDescriptor(
+        predicates: [.quantitySample(type: bodyFat, predicate: self.between(from, to))],
+        sortDescriptors: [SortDescriptor(\.startDate, order: .forward)]
+      ).result(for: self.store)
+      return samples.map { sample in
+        [
+          "at": milliseconds(sample.startDate),
+          "pct": sample.quantity.doubleValue(for: .percent()) * 100,
         ]
       }
     }

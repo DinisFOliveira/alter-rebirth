@@ -1183,11 +1183,15 @@ export function StoreProvider({ children }) {
      * What Apple Health knew and the app didn't (see health.js): weigh-ins and nights by day, and today's
      * habits done by steps or water. Never replaces what you logged yourself; ticks the same habits as logging it.
      */
-    importHealth({ weights = {}, sleep = {}, ticks = [], today }) {
+    importHealth({ weights = {}, scans = [], sleep = {}, ticks = [], today }) {
       update((s) => {
         const next = {
           ...s,
-          body: { ...s.body, weights: { ...weights, ...s.body.weights } },
+          body: {
+            ...s.body,
+            weights: { ...weights, ...s.body.weights },
+            inbody: [...(s.body.inbody || []), ...scans.filter((m) => !(s.body.inbody || []).some((x) => x.day === m.day))],
+          },
           sleep: { ...s.sleep, ...Object.fromEntries(Object.entries(sleep).filter(([d]) => !s.sleep?.[d] || s.sleep[d].from === 'health')) },
         };
         if (weights[today] != null) next.completions = autoComplete(next, PLAN_HABITS.weighIn, today);

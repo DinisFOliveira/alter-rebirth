@@ -16,6 +16,7 @@ import { catInfo, eur, guessCat } from '../features/money';
 import { leftToday } from '../features/moneyUi';
 import NightMode from '../features/NightMode';
 import { BarScrollContext, PageContext, scrollPageToTop, TabContext } from '../features/nav';
+import { challengeToCheer } from '../features/insights';
 import { quitToCheer } from '../features/life';
 import PartyHost, { celebrate } from '../features/Party';
 import { FOCUS_XP } from '../features/progression';
@@ -270,13 +271,22 @@ export default function Home() {
   // At night the sleep screen opens the app instead of the cover; the cover would only sit under it.
   const night = NIGHT_SCREEN && !!state && !state.reminders?.nightOff && inNight(state, nowHHMM(now));
   // A quit that reached a milestone gets its party once the app is in view.
-  const cheer = state && !night && !cover && !sheetOpen ? quitToCheer(state.quits, now.getTime()) : null;
+  const inView = !!state && !night && !cover && !sheetOpen;
+  const cheer = inView ? quitToCheer(state.quits, now.getTime()) : null;
   useEffect(() => {
     if (!cheer) return;
     celebrate({ key: `quit-${cheer.id}-${cheer.at}`, emoji: '🛡️', title: `${cheer.label} clean`, sub: `${cheer.name}: you're winning this one.` });
     markQuitCheered(cheer.id, cheer.at);
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [cheer?.at]);
+  // So does a finished challenge: 30 days of protein deserve more than a tick in Settings.
+  const won = inView && !cheer ? challengeToCheer(state, today) : null;
+  useEffect(() => {
+    if (!won) return;
+    celebrate({ key: `challenge-${won.key}`, emoji: won.emoji, title: won.title, sub: 'Challenge complete. Not many people get here.' });
+    setPref('challengesCheered', [...(state?.prefs?.challengesCheered || []), won.key]);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [won?.key]);
   // Set while rendering, not in an effect, so the cover never shows for a frame first.
   if (night && cover) setCover(false);
   const remindKey = state ? reminderKey(state, today) : null;

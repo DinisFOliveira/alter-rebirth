@@ -14,7 +14,7 @@ import { currentVacation } from './wellbeing';
 import LevelsCard from './LevelsCard';
 import PlanFields from './PlanFields';
 import PlanSetupSheet from './PlanSetupSheet';
-import { isCustomPlan, planDays } from './plan';
+import { isCustomPlan, planDays, shortDate } from './plan';
 import RemindersCard from './RemindersCard';
 import { useStore } from './store';
 import { SheetScroll, SheetTitle } from './sheets';
@@ -163,12 +163,22 @@ function SettingsBody({ onClose }) {
           </View>
         </Card>
 
+        <Text style={styles.section}>REMINDERS</Text>
+        <RemindersCard />
+
+        {healthAvailable() ? (
+          <>
+            <Text style={styles.section}>APPLE HEALTH</Text>
+            <HealthCard />
+          </>
+        ) : null}
+
         <Text style={styles.section}>LIFE</Text>
         <Card>
           <View style={styles.switchRow}>
             <View style={{ flex: 1 }}>
               <Text style={styles.label}>🏖️ Vacation mode</Text>
-              {vacation ? <Text style={styles.small}>Since {vacation.from === today ? 'today' : vacation.from}</Text> : null}
+              {vacation ? <Text style={styles.small}>Since {vacation.from === today ? 'today' : shortDate(vacation.from)}</Text> : null}
             </View>
             <Switch
               value={!!vacation}
@@ -217,6 +227,34 @@ function SettingsBody({ onClose }) {
           </View>
         </Card>
 
+        {meals.length ? (
+          <>
+            <Text style={styles.section}>FAVOURITE MEALS</Text>
+            <Card>
+              {meals.map((m) => (
+                  <View key={m.id} style={styles.mealRow}>
+                    <View style={{ flex: 1 }}>
+                      <Text style={styles.mealName}>{m.name}</Text>
+                      <Text style={styles.small}>
+                        {m.kcal} kcal · {m.protein} g protein
+                      </Text>
+                    </View>
+                    <IconButton
+                      icon="trash-outline"
+                      label={`Delete ${m.name}`}
+                      onPress={() => ask('Delete this meal?', `"${m.name}" is removed from your favourites.`, 'Delete', () => deleteMeal(m.id))}
+                    />
+                  </View>
+                ))}
+            </Card>
+          </>
+        ) : null}
+
+        <Text style={styles.section}>{custom ? 'YOUR PLAN' : 'YEAR PLAN'} · STARTING POINT</Text>
+        <Card>
+          <PlanFields />
+        </Card>
+
         <Text style={styles.section}>FOOD DATABASES</Text>
         <Card>
           <Text style={styles.label}>🇵🇹 Open Food Facts</Text>
@@ -227,44 +265,6 @@ function SettingsBody({ onClose }) {
             <Text style={styles.link}>nutrition.denizlg24.com ›</Text>
           </Pressable>
         </Card>
-
-        <Text style={styles.section}>FAVOURITE MEALS</Text>
-        <Card>
-          {meals.length ? (
-            meals.map((m) => (
-              <View key={m.id} style={styles.mealRow}>
-                <View style={{ flex: 1 }}>
-                  <Text style={styles.mealName}>{m.name}</Text>
-                  <Text style={styles.small}>
-                    {m.kcal} kcal · {m.protein} g protein
-                  </Text>
-                </View>
-                <IconButton
-                  icon="trash-outline"
-                  label={`Delete ${m.name}`}
-                  onPress={() => ask('Delete this meal?', `"${m.name}" is removed from your favourites.`, 'Delete', () => deleteMeal(m.id))}
-                />
-              </View>
-            ))
-          ) : (
-            <Text style={styles.small}>None yet</Text>
-          )}
-        </Card>
-
-        <Text style={styles.section}>{custom ? 'YOUR PLAN' : 'YEAR PLAN'} · STARTING POINT</Text>
-        <Card>
-          <PlanFields />
-        </Card>
-
-        <Text style={styles.section}>REMINDERS</Text>
-        <RemindersCard />
-
-        {healthAvailable() ? (
-          <>
-            <Text style={styles.section}>APPLE HEALTH</Text>
-            <HealthCard />
-          </>
-        ) : null}
 
         <Text style={styles.section}>YOUR DATA</Text>
         <BackupCard />
