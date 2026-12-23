@@ -124,6 +124,8 @@ function Programs({ onClose, start }) {
         label: 'Make a copy',
         onPress: () => {
           const copy = { ...JSON.parse(JSON.stringify(p)), id: newId(), name: `${p.name} (copy)`.slice(0, 40) };
+          // The one the app starts with isn't saved yet: it stays, and stays the one you follow.
+          if (!mine.some((x) => x.id === p.id)) store.saveProgram(p, true);
           store.saveProgram(copy);
         },
       },

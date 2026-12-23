@@ -6,7 +6,7 @@
 import { fmtDuration } from './clock';
 import { shiftDay } from './dates';
 import { dayKind, spendsBetween } from './money';
-import { phaseFor, weekAverage } from './plan';
+import { phaseFor, weekAverage, wholeDays } from './plan';
 import { followsPlan, foodTargets } from './nutrition';
 import { isPerfectDay } from './program';
 import { WINS, isReviewed } from './review';
@@ -89,7 +89,7 @@ export function weekSummary(state, today) {
   const from = first > monday ? first : monday;
   const days = weekDays(from, today);
   if (!days.length) return null;
-  const food = days.filter((d) => state.body.food[d]?.kcal > 0);
+  const food = wholeDays(state.body, days);
   const avgKcal = food.length ? food.reduce((n, d) => n + state.body.food[d].kcal, 0) / food.length : null;
   const avgTarget = food.length ? food.reduce((n, d) => n + foodTargets(state, d).kcal, 0) / food.length : null;
   const thisWeek = weekAverage(state.body, today);
@@ -148,7 +148,7 @@ export function trendAlerts(state, today) {
   const recent = weeks.slice(1);
   const under = recent.map((w) => {
     if (away(w) || !followsPlan(state) || phaseFor(state.plan, w[0]).key !== 'build') return false;
-    const f = w.filter((d) => state.body.food[d]?.kcal > 0);
+    const f = wholeDays(state.body, w);
     if (f.length < 4) return false;
     const eaten = f.reduce((n, d) => n + state.body.food[d].kcal, 0) / f.length;
     const target = f.reduce((n, d) => n + foodTargets(state, d).kcal, 0) / f.length;

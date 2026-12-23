@@ -302,16 +302,16 @@ export function weightNear(state, day, until = day) {
 }
 
 /**
- * What you ate on each day with food in [from, to). A day under half of the usual one is most likely one you
+ * Of these days, the ones with their food logged. A day under half of the usual one is most likely one you
  * stopped logging after breakfast, so it's left out.
  */
-function eatenDays(body, from, to) {
-  const kcals = daysWithin(body.food, from, to)
-    .map((k) => body.food[k].kcal)
-    .filter((kcal) => kcal > 0);
-  const usual = [...kcals].sort((a, b) => a - b)[Math.floor(kcals.length / 2)] || 0;
-  return kcals.filter((kcal) => kcal >= usual / 2);
+export function wholeDays(body, days) {
+  const logged = days.filter((k) => body.food[k]?.kcal > 0);
+  const usual = logged.map((k) => body.food[k].kcal).sort((a, b) => a - b)[Math.floor(logged.length / 2)] || 0;
+  return logged.filter((k) => body.food[k].kcal >= usual / 2);
 }
+/** What you ate on each whole day in [from, to). */
+const eatenDays = (body, from, to) => wholeDays(body, daysWithin(body.food, from, to)).map((k) => body.food[k].kcal);
 const average = (list) => list.reduce((a, b) => a + b, 0) / list.length;
 
 /** Kcal per kg a day that a body can be holding its weight on. Outside of it, it's the log that is off. */
