@@ -159,7 +159,6 @@ export function progression(state, today = dayKey()) {
   let lost = 0;
   const events = [];
   let pendingComeback = false;
-  let comebacks = 0;
   let redemption = null; // { lost, run } after a relapse
   const earned = {}; // XP each day gave, bonuses included (what a miss took isn't in here)
 
@@ -183,7 +182,6 @@ export function progression(state, today = dayKey()) {
     if (ruled && perfect && pendingComeback) {
       xp += COMEBACK_XP;
       pendingComeback = false;
-      comebacks += 1;
       events.push({ day: d, type: 'comeback', xp: COMEBACK_XP, text: 'Comeback · first perfect day after a relapse' });
     }
     if (ruled && perfect && redemption) {
@@ -289,7 +287,6 @@ export function progression(state, today = dayKey()) {
     lastEvent,
     // After a relapse: is the comeback bonus waiting, and how far along is the redemption?
     comebackWaiting: pendingComeback,
-    comebacks,
     redemption: redemption ? { run: redemption.run, need: REDEEM_DAYS, back: Math.round(redemption.lost / 2) } : null,
   };
 }

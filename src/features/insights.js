@@ -1,7 +1,7 @@
 /**
  * Things the app works out by itself from what you already log (pure logic, no UI):
- * the Alter's mood and daily line, the week's wins, the Sunday summary, trend alerts,
- * achievements and the self-counting challenges.
+ * the Alter's mood and daily line, the week's wins, the Sunday summary, trend alerts and the
+ * self-counting challenges.
  */
 import { fmtDuration } from './clock';
 import { shiftDay } from './dates';
@@ -176,7 +176,7 @@ export function trendAlerts(state, today) {
   return alerts.slice(0, 3);
 }
 
-// ---------- Runs, challenges and achievements ----------
+// ---------- Runs and challenges ----------
 
 /** Days in a row where `test` holds, ending today (or yesterday while today isn't done yet), and the best ever. */
 function dayRun(test, today, first) {
@@ -253,44 +253,5 @@ export function challengeToCheer(state, today) {
     return weeks === c.goal || weeks === c.goal + 1;
   };
   return CHALLENGES.map((c) => ({ ...c, title: challengeTitle(c, state) })).find(won) || null;
-}
-
-/** Every achievement and whether it's unlocked. `prog` is progression(state, today). */
-export function achievements(state, today, prog) {
-  const first = firstDay(state, today);
-  const sessionDays = Object.keys(state.training?.sessions || {}).filter((d) => trained(state, d));
-  const prCount = sessionDays.reduce((n, d) => n + prsOn(state.training, d).length, 0);
-  const perfect = dayRun((d) => d >= (state.program?.startDay || today) && isPerfectDay(state, d), today, first);
-  const ch = Object.fromEntries(challenges(state, today).map((c) => [c.key, c]));
-  const sleep = dayRun((d) => sleptWell(state, d), today, first);
-  const reviews = Object.values(state.journal).filter(isReviewed).length;
-  const DAY = 24 * 60 * 60 * 1000;
-  const quitWeek = state.quits.some((q) => Math.max(q.bestMs || 0, Date.now() - q.startedAt) >= 7 * DAY);
-  const focus = Object.values(state.focus || {}).reduce((a, b) => a + b, 0);
-  const social = (state.social?.log || []).length;
-  const list = [
-    ['workout1', '🏋️', 'First workout', sessionDays.length >= 1],
-    ['workout10', '🏋️', '10 workouts', sessionDays.length >= 10],
-    ['workout50', '🦾', '50 workouts', sessionDays.length >= 50],
-    ['pr1', '🏆', 'First PR', prCount >= 1],
-    ['pr25', '🥇', '25 PRs', prCount >= 25],
-    ['perfect7', '🔥', '7 perfect days in a row', perfect.best >= 7],
-    ['perfect30', '☄️', '30 perfect days in a row', perfect.best >= 30],
-    ['protein7', '🥩', 'Protein 7 days in a row', ch.protein30.best >= 7],
-    ['protein30', '🥩', 'Protein 30 days in a row', ch.protein30.best >= 30],
-    ['weigh14', '⚖️', '14 weigh-ins in a row', ch.weigh14.best >= 14],
-    ['train4w', '🗓️', '4 full training weeks', ch.train4w.best >= 4],
-    ['sleep7', '😴', '7 good nights in a row', sleep.best >= 7],
-    ['review1', '🌙', 'First review', reviews >= 1],
-    ['review30', '📖', '30 reviews', reviews >= 30],
-    ['level5', '⭐', 'Level 5', prog.level >= 5],
-    ['level8', '🪽', 'Ascended (level 8)', prog.level >= 8],
-    ['level10', '👑', 'Reborn (level 10)', prog.level >= 10],
-    ['comeback', '💪', 'Came back after a relapse', prog.comebacks > 0],
-    ['quitweek', '🛡️', 'A week free of a vice', quitWeek],
-    ['focus10', '⏱️', '10 focus blocks', focus >= 10],
-    ['social1', '🗣️', 'First social challenge', social >= 1],
-  ];
-  return list.map(([key, emoji, title, done]) => ({ key, emoji, title, done }));
 }
 
