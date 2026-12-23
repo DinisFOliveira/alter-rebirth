@@ -28,7 +28,7 @@ import StartCard from '../StartCard';
 import BedtimeCard, { asksBedtime } from '../BedtimeCard';
 import SupportSheet from '../SupportSheet';
 import { showToast } from '../toast';
-import { BAD_DAY_EVERY, LOW_MOOD_DAYS, badDayAvailable, isVacation, lowMoodDays, minimumIds } from '../wellbeing';
+import { BAD_DAY_EVERY, LOW_MOOD_DAYS, badDayAvailable, isVacation, lowMoodDays, minimumIds, minimumNames } from '../wellbeing';
 
 const HABIT_EMOJIS = [
   '💪', '🏋️', '🏃', '🤸', '💧', '🥗', '💊', '😴', '📚', '🗣️', '🧘', '☀️',
@@ -62,7 +62,7 @@ function greeting(h) {
 export default function TodayScreen() {
   // The page tells the tab bar how it scrolls, so the bar shrinks on the way down.
   const barScroll = useBarScroll();
-  const { state, toggleHabit, togglePart, addHabit, updateHabit, deleteHabit, toggleCore, setBadDay, toggleHabitTimer, resetHabitTimer, finishHabitTimer } =
+  const { state, toggleHabit, togglePart, addHabit, updateHabit, deleteHabit, toggleCore, setBadDay, toggleHabitTimer, resetHabitTimer, finishHabitTimer, setPref } =
     useStore();
   const [focusOpen, setFocusOpen] = useState(false);
   // Opened from the habits widget: straight to them, past the cards on top. The first time, the page
@@ -161,13 +161,15 @@ export default function TodayScreen() {
   };
 
   // A habit you do most days that yesterday is missing was probably done and forgotten, so ticking it
-  // asks which day it is for. After midnight it is asked for every habit: yesterday has only just ended.
+  // asks which day it is for, until you say "today" once: a day that went badly isn't ten questions the next
+  // morning. After midnight it is asked for every habit: yesterday has only just ended.
   const yesterday = dayKey(addDays(now, -1));
   const missedYesterday = (habit, part) => {
     if (isWeekly(habit) || isVacation(state, yesterday)) return false;
     const doneOn = (day) => (state.completions[day] || []).includes(habit.id);
     if (doneOn(yesterday) || (part && state.parts?.[yesterday]?.[habit.id]?.includes(part))) return false;
-    return now.getHours() < 5 || [2, 3, 4, 5, 6, 7, 8].some((n) => doneOn(dayKey(addDays(now, -n))));
+    if (now.getHours() < 5) return true;
+    return state.prefs?.notYesterday !== today && [2, 3, 4, 5, 6, 7, 8].some((n) => doneOn(dayKey(addDays(now, -n))));
   };
   const onToggle = (habit) => {
     if (!isDone(habit) && missedYesterday(habit)) setAsking({ habit });
@@ -182,6 +184,7 @@ export default function TodayScreen() {
     const { habit, part, isLast } = asking;
     setAsking(null);
     if (day === 'today') {
+      if (now.getHours() >= 5) setPref('notYesterday', today);
       if (part) tickPart(habit, part, isLast);
       else tick(habit);
       return;
@@ -245,7 +248,7 @@ export default function TodayScreen() {
     }
     ask(
       'Switch to a minimum day?',
-      `Only weighing in and logging your food count today. Do those two and the day is not a miss: no strike, no XP lost. Your streak and multiplier just pause. One minimum day every ${BAD_DAY_EVERY} days.`,
+      `All today asks is this: ${minimumNames(state)}. Do that and the day is not a miss: no strike, no XP lost. Your streak and multiplier just pause. One minimum day every ${BAD_DAY_EVERY} days.`,
       'Switch',
       () => setBadDay(today, true)
     );
@@ -293,7 +296,7 @@ export default function TodayScreen() {
             <Text style={styles.minimumText}>
               {prog.todayRest
                 ? 'Done. Today is safe: no strike. Rest, eat, sleep early.'
-                : 'Just weigh in and log your food. Everything else is a bonus.'}
+                : `Just this: ${minimumNames(state)}. Everything else is a bonus.`}
             </Text>
           </View>
           <Pressable onPress={() => setBadDay(today, false)} accessibilityRole="button" accessibilityLabel="Undo minimum day" style={styles.undo}>
@@ -350,7 +353,7 @@ export default function TodayScreen() {
               : prog.todayRest
               ? '🌧️ Minimum day done · no strike today'
               : badToday
-              ? '🌧️ Minimum day: weigh in and log food to keep today safe'
+              ? `🌧️ Minimum day: ${minimumNames(state)} keeps today safe`
               : run.coreCount === 0
               ? 'No core habits yet'
               : `Finish your ${run.coreCount === 1 ? 'core habit' : `${run.coreCount} core habits`} for ×${prog.multiplier.toFixed(2)} XP`}

@@ -18,10 +18,10 @@
  * The day's totals also go to state.body.food[day] = { kcal, protein }, which the rest of the app reads.
  */
 import { codeVariants } from './barcode';
-import { shiftDay } from './dates';
+import { daysBetween, shiftDay } from './dates';
 import { countSets, weekStart } from './training';
 import { PT_DISHES, PT_PRODUCTS } from './foodsPT';
-import { dayTargets, weekWeight } from './plan';
+import { dayTargets, weekAverage, weekWeight } from './plan';
 
 export const EMPTY_NUTRITION = { goal: null, diary: {}, exercise: {}, foods: [], recent: [], done: {}, notes: {} };
 
@@ -121,6 +121,35 @@ export function goalOn(state, day) {
     reached = past >= 0 || (reached && past > -1);
   }
   return { ...goal, weightKg, reached, weekly: reached ? 0 : goal.weekly };
+}
+
+/** Do your calories follow the plan (the year plan, or one you imported)? Not with a goal of your own, nor before you set any. */
+export const followsPlan = (state) => state.nutrition?.goal?.mode === 'plan';
+
+/**
+ * How your own goal is going on `day`, in kg: where you started, where you are (this week's average) and
+ * where you want to be; `done` from 0 to 1 and the `weeks` left, null when they can't be known. Null
+ * without a goal of your own.
+ */
+export function goalStatus(state, day) {
+  const goal = goalOn(state, day);
+  if (goal?.mode !== 'custom') return null;
+  const from = state.nutrition.goal.weightKg;
+  const now = weekAverage(state.body, day)?.kg ?? goal.weightKg;
+  const to = goal.goalKg ?? null;
+  const weekly = goal.aim === 'maintain' ? 0 : goal.weekly || 0;
+  const left = to == null ? 0 : to - now;
+  return {
+    aim: goal.aim,
+    reached: !!goal.reached,
+    weekly,
+    from,
+    now,
+    to,
+    done: to == null || to === from ? null : Math.max(0, Math.min(1, (now - from) / (to - from))),
+    weeks: weekly && Math.sign(left) === Math.sign(weekly) ? Math.ceil(Math.abs(left / weekly)) : null,
+    days: goal.set ? Math.max(1, daysBetween(goal.set, day) + 1) : null,
+  };
 }
 
 /**

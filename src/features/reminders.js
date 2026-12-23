@@ -1,7 +1,7 @@
 /**
  * Local reminders (they work in Expo Go: no push server needed).
- * Each reminder is scheduled for each of the next DAYS_AHEAD days, so today's can be dropped as soon
- * as you've done it (see remindersConfig.js). Every sync cancels everything and schedules again.
+ * Each reminder is scheduled for each of the next AWAY_AFTER days, so today's can be dropped as soon
+ * as you've done it; what comes less often, up to DAYS_AHEAD (see remindersConfig.js). Every sync cancels everything and schedules again.
  */
 import { Platform } from 'react-native';
 import * as Notifications from 'expo-notifications';
@@ -10,7 +10,8 @@ import { nextInbody } from './plan';
 import { runningTimer } from './habitTimers';
 import { breakMinutes, haircutStatus, nextQuitMilestone } from './life';
 import { chargesOn, eur } from './money';
-import { DAYS_AHEAD, REMINDERS, reminderBody, reminderTitle, shouldRemind, timeOf } from './remindersConfig';
+import { AWAY_AFTER, AWAY_TIME, DAYS_AHEAD, REMINDERS, awayReminder, reminderBody, reminderTitle, shouldRemind, timeOf } from './remindersConfig';
+import { isVacation } from './wellbeing';
 
 export { REMINDERS, timeOf } from './remindersConfig';
 export { shiftTime } from './clock';
@@ -91,6 +92,11 @@ async function schedule(state) {
   const today = dayKey(now);
   for (let i = 0; i < DAYS_AHEAD; i += 1) {
     const day = dayKey(addDays(now, i));
+    if (i >= AWAY_AFTER) {
+      const hello = settings.off?.away || isVacation(state, day) ? null : awayReminder(state, i);
+      if (hello) await Notifications.scheduleNotificationAsync({ content: hello, trigger: { type: Notifications.SchedulableTriggerInputTypes.DATE, date: at(day, AWAY_TIME) } });
+      continue;
+    }
     for (const r of REMINDERS) {
       if (settings.off?.[r.key]) continue;
       const date = at(day, timeOf(settings, r.key));
@@ -140,9 +146,10 @@ async function schedule(state) {
       });
     }
   }
-  // The next InBody scan, on its due morning.
-  if (!settings.off?.inbody) {
-    const date = at(nextInbody(state, today).due, `${INBODY_HOUR}:00`);
+  // The next InBody scan, on its due morning (for those who have done one).
+  const scan = nextInbody(state, today);
+  if (scan.last && !settings.off?.inbody) {
+    const date = at(scan.due, `${INBODY_HOUR}:00`);
     if (date > now) {
       await Notifications.scheduleNotificationAsync({
         content: { title: '📏 InBody day', body: 'Scan in the morning, fasted, then add the result in your plan.' },

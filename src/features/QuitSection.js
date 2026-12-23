@@ -1,5 +1,5 @@
 import React, { useEffect, useState } from 'react';
-import { Alert, StyleSheet, Text, View } from 'react-native';
+import { Alert, Pressable, StyleSheet, Text, View } from 'react-native';
 import * as Haptics from 'expo-haptics';
 import { Button, Card, IconButton, ProgressBar, PromptModal, showActions } from './components';
 import { colors, pixelBold, numBold } from './theme';
@@ -27,8 +27,9 @@ function shortDuration(ms) {
   return `${m}m`;
 }
 
-function QuitCard({ quit, now, onReset, onMenu, onSetCost }) {
+function QuitCard({ quit, now, onReset, onMenu, onSetCost, onSetStart }) {
   const elapsed = now - quit.startedAt;
+  const isNew = elapsed < DAY && !quit.resets;
   const saved = moneySaved(quit, now);
   const { d, h, m, s } = splitDuration(elapsed);
   const next = MILESTONES.find((x) => x.days * DAY > elapsed);
@@ -94,7 +95,13 @@ function QuitCard({ quit, now, onReset, onMenu, onSetCost }) {
         )}
 
         <View style={[styles.rowBetween, { marginTop: 14 }]}>
-          <Text style={styles.meta}>Best: {shortDuration(Math.max(quit.bestMs, elapsed))}</Text>
+          {isNew ? (
+            <Pressable onPress={onSetStart} accessibilityRole="button" hitSlop={10}>
+              <Text style={[styles.meta, { color: colors.accentText }]}>Stopped before today?</Text>
+            </Pressable>
+          ) : (
+            <Text style={styles.meta}>Best: {shortDuration(Math.max(quit.bestMs, elapsed))}</Text>
+          )}
           <Text style={styles.meta}>Resets: {quit.resets}</Text>
         </View>
         <Button label="I slipped — reset" outline color={colors.danger} onPress={onReset} style={{ marginTop: 14 }} />
@@ -104,7 +111,8 @@ function QuitCard({ quit, now, onReset, onMenu, onSetCost }) {
 
 /** Quit trackers (live timers since your last slip), shown on the Progress tab. */
 export default function QuitSection() {
-  const { state, addQuit, resetQuit, deleteQuit, setQuitCost } = useStore();
+  const { state, addQuit, resetQuit, deleteQuit, setQuitCost, setQuitStart } = useStore();
+  const [startFor, setStartFor] = useState(null); // the quit whose first clean day is being set
   const [costFor, setCostFor] = useState(null); // the quit whose daily cost is being set
   const [now, setNow] = useState(() => Date.now());
   const [adding, setAdding] = useState(false);
@@ -156,9 +164,11 @@ export default function QuitSection() {
           now={now}
           onReset={() => confirmReset(q)}
           onSetCost={() => setCostFor(q)}
+          onSetStart={() => setStartFor(q)}
           onMenu={() =>
             showActions(q.name, [
               { label: q.perDay ? 'Change the daily cost' : 'Set a daily cost', onPress: () => setCostFor(q) },
+              { label: 'Change when I stopped', onPress: () => setStartFor(q) },
               { label: 'Delete tracker', destructive: true, onPress: () => confirmDelete(q) },
             ])
           }
@@ -172,12 +182,26 @@ export default function QuitSection() {
         title={costFor ? `What did ${costFor.name.toLowerCase()} cost you today? (€)` : ''}
         placeholder="e.g. 4.50"
         submitLabel="Save"
+        keyboardType="decimal-pad"
         initial={costFor?.perDay ? { text: String(costFor.perDay) } : undefined}
         onSubmit={(text) => {
           const v = parseNumber(text, 0, 1000);
           if (costFor && v != null) setQuitCost(costFor.id, v);
         }}
         onClose={() => setCostFor(null)}
+      />
+
+      <PromptModal
+        visible={!!startFor}
+        title={startFor ? `How many days ago did you stop? (${startFor.name})` : ''}
+        placeholder="e.g. 14"
+        submitLabel="Save"
+        keyboardType="number-pad"
+        onSubmit={(text) => {
+          const days = parseNumber(text, 0, 20000);
+          if (startFor && days != null) setQuitStart(startFor.id, days);
+        }}
+        onClose={() => setStartFor(null)}
       />
 
       <PromptModal

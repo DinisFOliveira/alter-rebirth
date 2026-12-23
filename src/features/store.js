@@ -536,6 +536,10 @@ export function StoreProvider({ children }) {
     markQuitCheered(quitId, at) {
       update((s) => ({ quits: s.quits.map((q) => (q.id === quitId ? { ...q, cheered: at } : q)) }));
     },
+    /** You had stopped before you added it here (or slipped without saying): the timer counts from then. */
+    setQuitStart(quitId, daysAgo) {
+      update((s) => ({ quits: s.quits.map((q) => (q.id === quitId ? { ...q, startedAt: Date.now() - daysAgo * 24 * 60 * 60 * 1000 } : q)) }));
+    },
     /** What a quit habit cost you per day (in €), for the money saved. */
     setQuitCost(quitId, perDay) {
       update((s) => ({ quits: s.quits.map((q) => (q.id === quitId ? { ...q, perDay } : q)) }));
@@ -776,8 +780,8 @@ export function StoreProvider({ children }) {
         }
         const have = new Set(s.quits.map((q) => nameKey(q.name)));
         const newQuits = p.quits
-          .filter((name) => !have.has(nameKey(name)))
-          .map((name) => ({ id: uid(), name, startedAt: Date.now(), bestMs: 0, resets: 0 }));
+          .filter((q) => !have.has(nameKey(q.name)))
+          .map(({ name, since, perDay }) => ({ id: uid(), name, startedAt: since && since < today ? parseDay(since).getTime() : Date.now(), bestMs: 0, resets: 0, ...(perDay ? { perDay } : {}) }));
         return {
           plan,
           yearPlan: isCustomPlan(s.plan) ? s.yearPlan : s.plan,
@@ -1271,9 +1275,10 @@ export function StoreProvider({ children }) {
     markBackedUp() {
       update(() => ({ lastBackupAt: Date.now() }));
     },
-    /** Replaces everything with a backup's state (brought up to date like any saved state). */
+    /** Replaces everything with a backup's state (brought up to date like any saved state). It throws, and changes nothing, if the backup is damaged. */
     restoreBackup(saved) {
-      setState(migrate(saved));
+      const next = migrate(saved);
+      setState(next);
     },
     setReminders(reminders) {
       update(() => ({ reminders }));

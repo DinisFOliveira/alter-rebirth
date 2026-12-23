@@ -43,11 +43,13 @@ export function WeightChart({ state }) {
       <View style={{ alignItems: 'flex-end', flex: 1 }}>
         <Text style={styles.trend}>
           {trend.rate == null ? 'Trend: need more weigh-ins' : fmtRate(trend.rate)}
-          {trend.status === 'ok' ? ' ✓' : trend.status === 'low' ? ' ↓ too slow' : trend.status === 'high' ? ' ↑ too fast' : ''}
+          {!state.nutrition?.goal ? '' : trend.status === 'ok' ? ' ✓' : trend.status === 'low' ? ' ↓ too slow' : trend.status === 'high' ? ' ↑ too fast' : ''}
         </Text>
-        <Text style={[styles.muted, { textAlign: 'right' }]}>
-          {target} {sign(trend.range[0])} to {sign(trend.range[1])} kg/week
-        </Text>
+        {state.nutrition?.goal ? (
+          <Text style={[styles.muted, { textAlign: 'right' }]}>
+            {target} {sign(trend.range[0])} to {sign(trend.range[1])} kg/week
+          </Text>
+        ) : null}
       </View>
     </View>
   );
