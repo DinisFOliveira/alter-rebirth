@@ -32,6 +32,8 @@ function SpendsBody({ day, cat, onClose }) {
   const days = day ? all.filter((d) => d.day === day) : all;
   const total = days.reduce((n, d) => n + d.total, 0);
   const allowance = day ? dayAllowance(state, day) : null;
+  // What a day has is after the fixed costs, so they aren't measured against it.
+  const fixed = (day && days[0]?.items.reduce((n, e) => (e.cat === 'subs' ? n + e.amount : n), 0)) || 0;
   const c = cat ? catInfo(cat) : null;
   const claimed = !!state.money.noSpend?.[day];
   const logged = days[0]?.items.some((e) => e.cat !== 'subs');
@@ -52,7 +54,12 @@ function SpendsBody({ day, cat, onClose }) {
         </View>
       )}
       <Text style={styles.total}>{eur(total)}</Text>
-      {allowance != null ? <Text style={styles.sub}>{allowance > 0 ? `of ${eur(allowance)} that day had` : 'The month had nothing left that day'}</Text> : null}
+      {allowance != null ? (
+        <Text style={styles.sub}>
+          {allowance > 0 ? `${fixed ? `${eur(total - fixed)} ` : ''}of ${eur(allowance)} that day had` : 'The month had nothing left that day'}
+          {fixed ? `, plus ${eur(fixed)} of fixed costs` : ''}
+        </Text>
+      ) : null}
 
       {days.map((d) => (
         <View key={d.day} style={{ marginTop: 14 }}>

@@ -18,6 +18,10 @@ export const KCAL_PER_KG = 7700;
 /** Fat lost per week in the cut: 0.325 kg/week, about 90% of it fat. */
 export const CUT_FAT_PER_WEEK = 0.29;
 export const MAX_WEEKLY_CHANGE = 150;
+/** The least any plan asks you to eat, in kcal a day. */
+export const MIN_KCAL = { male: 1500, female: 1200 };
+/** How far all the Monday changes together can take you from maintenance plus the phase's own change. */
+const MAX_DRIFT = 600;
 const FREEZE_DAYS = 14;
 
 export const PHASE_INFO = {
@@ -74,6 +78,12 @@ export const activityOf = (plan) => plan.activityFactor ?? ACTIVITY;
 export function basalKcal(plan) {
   return Math.round(10 * plan.startWeight + 6.25 * plan.heightCm - 5 * plan.age + (plan.sex === 'female' ? -161 : 5));
 }
+
+const minKcal = (plan) => MIN_KCAL[plan.sex] ?? MIN_KCAL.male;
+/** As low as the Mondays can take a plan: what the body burns at rest. */
+const lowestKcal = (plan) => Math.max(minKcal(plan), Math.round(basalKcal(plan) / 10) * 10);
+/** What a phase asks for before any Monday change. */
+const phaseKcal = (plan, maintenance, info) => Math.max(minKcal(plan), Math.round((maintenance + info.adjust) / 10) * 10);
 
 /** Maintenance estimate from the starting numbers, rounded to 10 kcal. */
 export const estimatedMaintenance = (plan) => Math.round((basalKcal(plan) * activityOf(plan)) / 10) * 10;
@@ -348,13 +358,14 @@ export function macrosFor(kcal, proteinPerKg, weight) {
 /**
  * Today's targets. Calories start at maintenance + the phase adjustment and only change on
  * Mondays, by at most 150 kcal, when the 2-week weight trend is outside the phase's range and you
- * were eating about what the plan asks. `held` is the last Monday, when it stayed because you weren't.
+ * were eating about what the plan asks. `held` is the last Monday, when it stayed: because you weren't
+ * (`eaten`), or because it was already as low (`limit` -1) or as high (1) as the plan goes.
  */
 export function dayTargets(state, day = dayKey()) {
   const phase = phaseFor(state.plan, day);
   const info = phaseInfoFor(phase);
   const start = maintenanceOn(state, phase.since);
-  let kcal = round10(start.value + info.adjust);
+  let kcal = phaseKcal(state.plan, start.value, info);
   const changes = [];
   let held = null;
 
@@ -367,7 +378,7 @@ export function dayTargets(state, day = dayKey()) {
       kcal += check.step;
       changes.push({ day: m, step: check.step, rate: check.rate });
     }
-    held = check.eaten ? { day: m, eaten: check.eaten } : null;
+    held = check.eaten || check.limit ? { day: m, eaten: check.eaten, limit: check.limit } : null;
   }
 
   const weight = weightNear(state, phase.since, day);
@@ -400,10 +411,13 @@ function mondayCheck(state, monday, kcal, info) {
   // moving it every Monday would only run away from what you eat.
   const eaten = averageEaten(state.body, shift(monday, -14), monday);
   if (eaten != null && dir * (kcal - eaten) > MAX_WEEKLY_CHANGE) return { step: 0, rate, eaten };
-  const desired = round10(maintenanceOn(state, monday).value + info.adjust);
-  const diff = desired - kcal;
-  const step = Math.sign(diff) === dir ? dir * Math.min(MAX_WEEKLY_CHANGE, Math.abs(diff)) : dir * MAX_WEEKLY_CHANGE;
-  return { step, rate };
+  const desired = phaseKcal(state.plan, maintenanceOn(state, monday).value, info);
+  // A scale that won't move for months is more likely food that isn't logged than a body that needs nothing.
+  const limit = dir < 0 ? Math.max(lowestKcal(state.plan), desired - MAX_DRIFT) : desired + MAX_DRIFT;
+  const room = dir * (limit - kcal);
+  if (room <= 0) return { step: 0, rate, limit: dir };
+  const diff = dir * (desired - kcal);
+  return { step: dir * Math.min(MAX_WEEKLY_CHANGE, room, diff > 0 ? diff : MAX_WEEKLY_CHANGE), rate };
 }
 
 /** The 2-week trend right now, compared with the phase's range (or with your own: [low, high] kg a week). */
@@ -499,7 +513,7 @@ export function phasePreview(state, which, day = dayKey()) {
     }[which];
   }
   const info = phaseInfoFor(phase);
-  const kcal = round10(maintenanceOn(state, day).value + info.adjust);
+  const kcal = phaseKcal(plan, maintenanceOn(state, day).value, info);
   return { info, since: phase.since, until: phase.until, sure, kcal, ...macrosFor(kcal, info.proteinPerKg, weightNear(state, day)) };
 }
 
