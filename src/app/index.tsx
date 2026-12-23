@@ -9,6 +9,7 @@ import { nowHHMM } from '../features/clock';
 import AlterCover from '../features/AlterCover';
 import EvolutionModal from '../features/EvolutionModal';
 import { addDays, dayKey } from '../features/dates';
+import { runningTimer } from '../features/habitTimers';
 import { useNow } from '../features/now';
 import NightMode from '../features/NightMode';
 import { BarScrollContext, TabContext } from '../features/nav';
@@ -48,7 +49,7 @@ const CARD_RADIUS = 44;
 const COVER_AFTER_AWAY = 10 * 60 * 1000;
 
 export default function Home() {
-  const { state, markStageSeen, finishTimer } = useStore();
+  const { state, markStageSeen, finishTimer, finishHabitTimer } = useStore();
   // The app opens on your alter: the big cover first, then the Alter tab underneath.
   const [tab, setTab] = useState<TabKey>('alter');
   // Tabs stay loaded once visited, so drafts and scroll positions survive switching.
@@ -197,6 +198,13 @@ export default function Home() {
     if (timerOver) finishTimer();
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [timerOver]);
+  // The same for a habit's countdown (Today counts it to the second while it is on screen).
+  const habitTimer = state ? runningTimer(state) : null;
+  const habitTimerOver = !!habitTimer && now.getTime() >= habitTimer.endsAt;
+  useEffect(() => {
+    if (habitTimerOver) finishHabitTimer();
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [habitTimerOver]);
   // At night the sleep screen opens the app instead of the cover; the cover would only sit under it.
   const night = NIGHT_SCREEN && !!state && !state.reminders?.nightOff && inNight(state, nowHHMM(now));
   // Set while rendering, not in an effect, so the cover never shows for a frame first.

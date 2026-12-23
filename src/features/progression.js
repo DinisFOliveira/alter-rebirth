@@ -9,7 +9,7 @@
  *   streak and adds a strike.
  * - 3 strikes = relapse: your alter drops back to the start of the previous level (and can lose
  *   its evolution). Strikes go back to 0.
- * - 7 perfect days in a row heal one strike.
+ * - 5 perfect days in a row heal one strike.
  * - A minimum day (see wellbeing.js) with the minimum done is not a miss: no penalty, no strike,
  *   the streak pauses.
  * - Every 5 perfect days in a row give a streak bonus (STREAK_XP). Today counts as soon as it's
@@ -32,7 +32,7 @@ import { isRestDay, isVacation } from './wellbeing';
 
 export const RULES = {
   strikesToRelapse: 3,
-  healAfter: 7,
+  healAfter: 5,
   missPenalty: 50,
   streakBonus: 0.05,
   maxMultiplier: 2,

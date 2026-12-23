@@ -17,7 +17,7 @@ const SNOOZE_MIN = 10;
 const wakeDayOf = (d) => (d.getHours() < 12 ? dayKey(d) : dayKey(addDays(d, 1)));
 
 /**
- * After the wind-down time, the app turns into a calm "time to sleep" screen.
+ * Between the bedtime you gave and the morning, the app turns into a calm "time to sleep" screen.
  * It also notes (silently) when the app is used between 01:00 and 05:00, for the morning sleep log.
  */
 export default function NightMode() {

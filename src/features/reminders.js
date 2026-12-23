@@ -7,6 +7,7 @@ import { Platform } from 'react-native';
 import * as Notifications from 'expo-notifications';
 import { addDays, dayKey } from './dates';
 import { nextInbody } from './plan';
+import { runningTimer } from './habitTimers';
 import { haircutStatus, nextQuitMilestone } from './life';
 import { chargesOn, eur } from './money';
 import { DAYS_AHEAD, REMINDERS, reminderBody, shouldRemind, timeOf } from './remindersConfig';
@@ -60,6 +61,15 @@ async function schedule(state) {
         body: focus ? 'Nice work. Take 5 minutes away from the screen.' : 'Ready for another block? Open the timer.',
       },
       trigger: { type: Notifications.SchedulableTriggerInputTypes.DATE, date: new Date(state.timer.endsAt) },
+    });
+  }
+  // So does a habit's countdown.
+  const run = runningTimer(state);
+  const timed = run && state.habits.find((h) => h.id === run.id);
+  if (timed && later(new Date(run.endsAt)) && !settings.off?.timer) {
+    await Notifications.scheduleNotificationAsync({
+      content: { title: `${timed.emoji} ${timed.name} done`, body: "Time's up. It's ticked for you." },
+      trigger: { type: Notifications.SchedulableTriggerInputTypes.DATE, date: new Date(run.endsAt) },
     });
   }
   if (!settings.on) return;

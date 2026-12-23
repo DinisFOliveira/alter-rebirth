@@ -5,6 +5,7 @@
  */
 import { addDays, dayKey, parseDay } from './dates';
 import { bulkShortfall } from './food';
+import { runningTimer } from './habitTimers';
 import { nextInbody } from './plan';
 import { coreHabitIds, isPerfectDay } from './program';
 import { isReviewed } from './review';
@@ -45,7 +46,7 @@ export const EXTRA_REMINDERS = [
   { key: 'inbody', label: 'InBody day (9:00)' },
   { key: 'quit', label: 'Quit milestones' },
   { key: 'haircut', label: 'Haircut due (10:00)' },
-  { key: 'timer', label: 'Focus timer done' },
+  { key: 'timer', label: 'Focus or habit timer done' },
   { key: 'bills', label: 'Subscription charges (19:00, the day before)' },
 ];
 
@@ -101,8 +102,9 @@ export function reminderBody(r, state, day, today = dayKey()) {
 /** Changes whenever the scheduled reminders should change (settings, today's progress, the day). */
 export function reminderKey(state, today = dayKey()) {
   const s = state.reminders || {};
-  // The focus timer rings even with daily reminders off.
-  if (!s.on) return JSON.stringify(['off', state.timer?.endsAt ?? null]);
+  // The timers ring even with daily reminders off.
+  const habitTimer = runningTimer(state);
+  if (!s.on) return JSON.stringify(['off', state.timer?.endsAt ?? null, habitTimer]);
   return JSON.stringify([
     today,
     s,
@@ -115,6 +117,7 @@ export function reminderKey(state, today = dayKey()) {
     (state.quits || []).map((q) => q.startedAt),
     haircutStatus(state, today)?.dueOn ?? null,
     state.timer?.endsAt ?? null,
+    habitTimer,
     (state.money?.subs || []).map((s) => [s.name, s.amount, s.dayOfMonth]),
     (state.vacations || []).length,
     !!state.badDays?.[today] && minimumDone(state, today),

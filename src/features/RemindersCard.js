@@ -3,7 +3,8 @@ import { Alert, Linking, Pressable, StyleSheet, Switch, Text, View } from 'react
 import { Card } from './components';
 import { REMINDERS, ensurePermission, shiftTime, supported, timeOf } from './reminders';
 import { EXTRA_REMINDERS } from './remindersConfig';
-import { NIGHT_SCREEN, nightStart } from './sleep';
+import { NIGHT_SCREEN, scheduleGuess, withSchedule } from './sleep';
+import { TimeStepper } from './SleepCard';
 import { useStore } from './store';
 import { colors, MIN_TAP, num } from './theme';
 
@@ -24,6 +25,7 @@ function Stepper({ label, onPress, a11y }) {
 export default function RemindersCard() {
   const { state, setReminders } = useStore();
   const settings = state.reminders;
+  const nightOn = !settings.nightOff && !!settings.schedule;
 
   // The app reschedules the reminders whenever the settings change (see index.tsx).
   const apply = (next) => setReminders(next);
@@ -71,16 +73,22 @@ export default function RemindersCard() {
       {NIGHT_SCREEN ? (
       <View style={[styles.item, { marginTop: 8 }]}>
         <Switch
-          value={!settings.nightOff}
-          onValueChange={(v) => apply({ ...settings, nightOff: !v })}
+          value={nightOn}
+          onValueChange={(v) => apply(v ? withSchedule(settings, settings.schedule || scheduleGuess(state)) : { ...settings, nightOff: true })}
           trackColor={{ true: colors.accent }}
           accessibilityLabel="Night mode"
         />
         <View style={{ flex: 1 }}>
           <Text style={styles.label}>Night mode</Text>
-          <Text style={styles.muted}>From {nightStart(state)}</Text>
+          <Text style={styles.muted}>A calm screen from your bedtime until an hour before you get up</Text>
         </View>
       </View>
+      ) : null}
+      {NIGHT_SCREEN && nightOn ? (
+        <View style={styles.sleep}>
+          <TimeStepper label="Bedtime" value={settings.schedule.bed} onChange={(bed) => apply(withSchedule(settings, { ...settings.schedule, bed }))} />
+          <TimeStepper label="Wake up" value={settings.schedule.wake} onChange={(wake) => apply(withSchedule(settings, { ...settings.schedule, wake }))} />
+        </View>
       ) : null}
 
       {settings.on ? (
@@ -120,6 +128,7 @@ const styles = StyleSheet.create({
   title: { color: colors.text, fontSize: 17, fontWeight: '700' },
   muted: { color: colors.muted, fontSize: 13, marginTop: 2 },
   item: { flexDirection: 'row', alignItems: 'center', gap: 10, minHeight: MIN_TAP, borderTopWidth: 1, borderTopColor: colors.border, paddingVertical: 6 },
+  sleep: { flexDirection: 'row', gap: 10, paddingBottom: 12 },
   label: { color: colors.text, fontSize: 15, fontWeight: '600', flex: 1 },
   time: { flexDirection: 'row', alignItems: 'center' },
   timeText: { color: colors.text, fontSize: 15, fontWeight: '700', ...num, minWidth: 48, textAlign: 'center' },
