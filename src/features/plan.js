@@ -332,9 +332,9 @@ function mondayCheck(state, monday, kcal, info) {
   return { step, rate };
 }
 
-/** The 2-week trend right now, compared with the phase's range. */
-export function trendStatus(state, day = dayKey()) {
-  const info = phaseInfoFor(phaseFor(state.plan, day));
+/** The 2-week trend right now, compared with the phase's range (or with your own: [low, high] kg a week). */
+export function trendStatus(state, day = dayKey(), own = null) {
+  const info = own ? { range: own } : phaseInfoFor(phaseFor(state.plan, day));
   const rate = weightRate(state.body, shift(day, -13), shift(day, 1));
   if (rate == null) return { rate: null, status: 'unknown', range: info.range };
   const [lo, hi] = info.range;

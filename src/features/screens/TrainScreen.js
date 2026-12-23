@@ -1,4 +1,4 @@
-import React, { useState } from 'react';
+import React, { useEffect, useRef, useState } from 'react';
 import { Alert, Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
 import * as Haptics from 'expo-haptics';
 import { Ionicons } from '@expo/vector-icons';
@@ -6,6 +6,7 @@ import { Button, Card, IconButton, KeyboardDoneBar, PageSheet, ProgressBar, Prom
 import { shortDate } from '../plan';
 import { fmt } from '../planUi';
 import { useNow } from '../now';
+import { celebrate } from '../Party';
 import { PR_XP, WORKOUT_XP } from '../progression';
 import { costPerWorkout } from '../life';
 import CaloriesView from '../CaloriesView';
@@ -17,6 +18,7 @@ import { dayKey, useStore } from '../store';
 import { PLAN_HABITS } from '../habitPresets';
 import { useBarScroll } from '../nav';
 import { colors, MIN_TAP, textOn, numBold, TAB_BAR_SPACE } from '../theme';
+import { showToast } from '../toast';
 import {
   MUSCLES,
   WEEKLY_MAX,
@@ -66,6 +68,16 @@ export default function TrainScreen() {
   const loggedSets = countSets(session);
   const plannedSets = session ? session.exercises.reduce((n, e) => n + e.sets.filter((s) => s.type !== 'warmup').length, 0) : 0;
   const prsToday = session ? prsOn(training, today) : [];
+  // A set that beats your record says so the moment you tick it.
+  const records = prsToday.join('|');
+  const known = useRef(records);
+  useEffect(() => {
+    const fresh = records.split('|').filter((name) => name && !known.current.split('|').includes(name));
+    known.current = records;
+    if (!fresh.length) return;
+    Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success).catch(() => {});
+    showToast(`🏆 New record: ${fresh.join(', ')}`);
+  }, [records]);
   const cost = costPerWorkout(state, today);
   const view = state.prefs?.trainView === 'calories' ? 'calories' : 'workout';
   const minutes = session?.startedAt && !session.finished ? Math.max(0, Math.round((now.getTime() - session.startedAt) / 60000)) : null;
@@ -119,11 +131,18 @@ export default function TrainScreen() {
         {
           text: 'Finish',
           onPress: () => {
-            Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success).catch(() => {});
+            const { prs, sets } = sessionSummary(state.training, today);
+            celebrate({
+              key: `workout-${today}`,
+              emoji: prs.length ? '🏆' : '💪',
+              title: prs.length > 1 ? `${prs.length} new records` : prs.length ? 'New record' : 'Workout done',
+              sub: `${prs.length === 1 ? `${prs[0]} · ` : ''}${sets} set${sets === 1 ? '' : 's'} · +${WORKOUT_XP + PR_XP * prs.length} XP`,
+            });
             const changed = session.program === program.id && sessionDiffers(program, session);
             store.finishWorkout(today);
             setRest(null);
-            if (changed) setTimeout(() => askToSave(session), 400);
+            // Once the confetti is over.
+            if (changed) setTimeout(() => askToSave(session), 3600);
           },
         },
       ]
@@ -365,7 +384,7 @@ export default function TrainScreen() {
                     onPress={() => setOpenDay(open ? null : d)}
                     accessibilityRole="button"
                     aria-expanded={open}
-                    accessibilityLabel={`${sum.name} on ${shortDate(d)}: ${sum.sets} sets, ${sum.volume} kilograms total${sum.minutes ? `, ${sum.minutes} minutes` : ''}${sum.prs.length ? `, ${sum.prs.length} records` : ''}`}
+                    accessibilityLabel={`${sum.name} on ${shortDate(d)}: ${sum.sets} sets${sum.volume ? `, ${sum.volume} kilograms total` : ''}${sum.minutes ? `, ${sum.minutes} minutes` : ''}${sum.prs.length ? `, ${sum.prs.length} records` : ''}`}
                     style={styles.historyHead}
                   >
                     <View style={{ flex: 1 }}>
@@ -373,7 +392,9 @@ export default function TrainScreen() {
                         {sum.name} · {shortDate(d)}
                       </Text>
                       <Text style={styles.muted}>
-                        {sum.sets} sets · {fmt(sum.volume)} kg moved{sum.minutes ? ` · ${sum.minutes} min` : ''}
+                        {sum.sets} set{sum.sets === 1 ? '' : 's'}
+                        {sum.volume ? ` · ${fmt(sum.volume)} kg moved` : ''}
+                        {sum.minutes ? ` · ${sum.minutes} min` : ''}
                         {sum.prs.length ? ` · 🏆 ${sum.prs.length} PR` : ''}
                       </Text>
                     </View>
