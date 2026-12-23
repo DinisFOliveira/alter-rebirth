@@ -14,6 +14,7 @@ import ExercisePicker from '../ExercisePicker';
 import ProgramSheet from '../ProgramSheet';
 import { ExerciseCard, KeyboardKgBar } from '../WorkoutLogger';
 import { dayKey, useStore } from '../store';
+import { PLAN_HABITS } from '../habitPresets';
 import { useBarScroll } from '../nav';
 import { colors, MIN_TAP, textOn, numBold, TAB_BAR_SPACE } from '../theme';
 import {
@@ -112,7 +113,7 @@ export default function TrainScreen() {
     const pending = session.exercises.reduce((n, e) => n + e.sets.filter((s) => s.done === false && !(s.reps > 0 && s.kg != null)).length, 0);
     Alert.alert(
       'Finish the workout?',
-      `${loggedSets} ${loggedSets === 1 ? 'set' : 'sets'} logged${pending ? `, ${pending} not done (they'll be left out)` : ''}. This ticks "Gym for 1 hour" and gives +${WORKOUT_XP + PR_XP * prsToday.length} XP.`,
+      `${loggedSets} ${loggedSets === 1 ? 'set' : 'sets'} logged${pending ? `, ${pending} not done (they'll be left out)` : ''}. This ticks "${PLAN_HABITS.gym}" and gives +${WORKOUT_XP + PR_XP * prsToday.length} XP.`,
       [
         { text: 'Keep going', style: 'cancel' },
         {

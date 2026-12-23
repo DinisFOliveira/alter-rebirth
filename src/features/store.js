@@ -2,7 +2,7 @@ import React, { createContext, useContext, useEffect, useState } from 'react';
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import { addDays, dayKey, parseDay } from './dates';
 import { levelInfo, progression } from './progression';
-import { DEFAULT_CORE, HABIT_PARTS, PLAN_HABITS, PRESETS_VERSION, SKINCARE, nameKey } from './habitPresets';
+import { DEFAULT_CORE, HABIT_PARTS, PLAN_HABITS, PRESETS_VERSION, SKINCARE, SLEEP_HABIT, nameKey, withShortNames } from './habitPresets';
 import { DEFAULT_PLAN, EMPTY_BODY, cycleFor, isCustomPlan } from './plan';
 import { EMPTY_TRAINING, activeProgram, exerciseInfo, fromLibrary, makeSession, newExercise } from './training';
 import { EXERCISES } from './exercises';
@@ -10,8 +10,6 @@ import { shiftTime } from './clock';
 import { SLEEP_GOAL_MIN, sleepMinutes } from './sleep';
 import { EMPTY_MONEY } from './money';
 import { EMPTY_NUTRITION, QUICK_ADD, entryTime, entryTotals, foodTargets, mealForTime } from './nutrition';
-
-const SLEEP_HABIT = 'Sleep 7+ hours';
 
 export { addDays, dayKey };
 
@@ -180,6 +178,12 @@ function migrate(saved) {
     program = withCore(program, []);
   }
 
+  // One time (presets v6): the ready-made habits got shorter names ("Take creatine" is "Creatine").
+  if (version < 6) {
+    habits = withShortNames(habits);
+    archivedHabits = withShortNames(archivedHabits);
+  }
+
   return { ...state, habits, archivedHabits, program, presetsVersion: PRESETS_VERSION, social: { log: [], ...saved.social } };
 }
 
@@ -196,8 +200,8 @@ function autoComplete(s, habitName, day) {
 }
 
 /**
- * A day's food set to { kcal, protein } (both null clears it). Ticks "Log my food", and
- * "Hit my protein" once it's reached (today only, see autoComplete).
+ * A day's food set to { kcal, protein } (both null clears it). Ticks "Log food", and
+ * "Protein" once it's reached (today only, see autoComplete).
  */
 function withFood(s, day, { kcal, protein }) {
   const food = { ...s.body.food };
@@ -468,7 +472,7 @@ export function StoreProvider({ children }) {
     deleteQuit(quitId) {
       update((s) => ({ quits: s.quits.filter((q) => q.id !== quitId) }));
     },
-    /** Saving a review that says you slept 7 h or more ticks "Sleep 7+ hours" (today only). */
+    /** Saving a review that says you slept 7 h or more ticks "Sleep 7+ h" (today only). */
     saveJournal(day, entry) {
       update((s) => {
         const next = { ...s, journal: { ...s.journal, [day]: entry } };
@@ -531,7 +535,7 @@ export function StoreProvider({ children }) {
         return { body: next.body, completions: kg == null ? s.completions : autoComplete(next, PLAN_HABITS.weighIn, day) };
       });
     },
-    /** Calories and protein eaten on a day. Ticks "Log my food", and "Hit my protein" once it's reached. */
+    /** Calories and protein eaten on a day. Ticks "Log food", and "Protein" once it's reached. */
     logFood(day, food) {
       update((s) => withFood(s, day, food));
     },
@@ -543,7 +547,7 @@ export function StoreProvider({ children }) {
       });
     },
     /**
-     * Undo a quick add: the day's food goes back to `before`, and "Log my food" / "Hit my protein"
+     * Undo a quick add: the day's food goes back to `before`, and "Log food" / "Protein"
      * go back to how they were (`doneBefore`: the day's completed ids at the time).
      */
     restoreFood(day, before, doneBefore) {
@@ -981,7 +985,7 @@ export function StoreProvider({ children }) {
       updateExercise(day, exIndex, (e) => ({ ...e, note: note || undefined }));
     },
     /**
-     * Finishing a workout ticks "Gym for 1 hour". Rows you never ticked are dropped (filled-in ones
+     * Finishing a workout ticks "Gym". Rows you never ticked are dropped (filled-in ones
      * count as done), and the exercises left with nothing go too.
      */
     finishWorkout(day) {
@@ -1097,7 +1101,7 @@ export function StoreProvider({ children }) {
     },
     // ----- Sleep -----
 
-    /** Last night's sleep, saved on the day you woke up. 7 h or more ticks "Sleep 7+ hours". */
+    /** Last night's sleep, saved on the day you woke up. 7 h or more ticks "Sleep 7+ h". */
     logSleep(day, entry) {
       update((s) => {
         const next = { ...s, sleep: { ...s.sleep, [day]: entry } };
