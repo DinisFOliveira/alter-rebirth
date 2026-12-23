@@ -623,16 +623,18 @@ export function StoreProvider({ children }) {
     setNutritionGoal(goal) {
       update((s) => ({ nutrition: { ...s.nutrition, goal } }));
     },
-    /** Log a food to a meal, eaten at `at` ('HH:MM'): `servings` of it. It also goes to the top of your recent foods. */
+    /** Log a food to a meal, eaten at `at` ('HH:MM'): `servings` of it. It also goes to the top of your recent foods. Returns its id. */
     addDiary(day, meal, food, servings = 1, at = null) {
+      const id = uid();
       update((s) => {
-        const entry = { id: uid(), meal, ...(at ? { at } : {}), servings, ...foodFields(food) };
+        const entry = { id, meal, ...(at ? { at } : {}), servings, ...foodFields(food) };
         const next = withDiary(s, day, [...diaryOf(s, day), entry]);
         if (food.name === QUICK_ADD) return next;
-        const recentFood = { id: `r-${uid()}`, ...foodFields(food) };
+        const recentFood = { id: `r-${uid()}`, ...foodFields(food), ...(servings !== 1 ? { last: servings } : {}) };
         const recent = [recentFood, ...(s.nutrition.recent || []).filter((f) => !sameFood(f, food))].slice(0, 25);
         return { ...next, nutrition: { ...next.nutrition, recent } };
       });
+      return id;
     },
     /** Mark a day as fully logged (shows where days like it lead), or not. */
     finishDiary(day, on = true) {

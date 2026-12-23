@@ -8,7 +8,7 @@ import { Button, KEYBOARD_DONE, KeyboardDoneBar, PageSheet } from './components'
 import { WhenRow } from './diarySheets';
 import { SheetScroll, SheetTitle } from './sheets';
 import { lookupBarcode, searchDeniz, searchOff } from './foodApi';
-import { QUICK_ADD, mealForTime, entryTotals, findFoodByCode, scaleFood, searchFoods, servingUnit, weightOf } from './nutrition';
+import { QUICK_ADD, mealForTime, entryTotals, findFoodByCode, macroKcal, oddLabel, scaleFood, searchFoods, servingUnit, weightOf } from './nutrition';
 import { fmt, parseNumber } from './planUi';
 import { useStore } from './store';
 import { colors, MIN_TAP, pixel, num as numStyle } from './theme';
@@ -29,6 +29,9 @@ const PER = [
 ];
 const EMPTY_MADE = { name: '', brand: '', code: '', per: 'g', serving: '', kcal: '', protein: '', carbs: '', fat: '' };
 const macroLine = (f) => `P ${Math.round(f.protein)} · C ${Math.round(f.carbs)} · F ${Math.round(f.fat)}`;
+
+/** Does the row say how much you'd eat? Values per 100 g only say what's in it. */
+const knownPortion = (f) => f.tag === 'recent' || f.tag === 'meal' || !/^100 (g|ml)$/.test(f.serving);
 
 function confirmDelete(name, onOk) {
   if (Platform.OS === 'web') {
@@ -54,7 +57,7 @@ export default function AddFoodSheet({ visible, day, at, today, oldest, logged, 
 }
 
 function Body({ startDay, startAt, today, oldest, logged, onClose }) {
-  const { state, addDiary, addCustomFood, deleteCustomFood } = useStore();
+  const { state, addDiary, addCustomFood, deleteCustomFood, deleteDiary } = useStore();
   // When it was eaten: starts at the hour you tapped (or now) and can change before adding.
   const [when, setWhen] = useState({ day: startDay, at: startAt });
   const { day, at } = when;
@@ -64,7 +67,7 @@ function Body({ startDay, startAt, today, oldest, logged, onClose }) {
   const [picked, setPicked] = useState(null); // a food, with the amount chosen below
   const [unit, setUnit] = useState('serving'); // 'serving' or 'grams'
   const [amount, setAmount] = useState('1');
-  const [added, setAdded] = useState(null); // the last thing added, for a short "✓"
+  const [added, setAdded] = useState(null); // the last thing added, { name, id, day }, for a short "✓" and its Undo
   const [quick, setQuick] = useState({ kcal: '', protein: '', carbs: '', fat: '', name: '' });
   const [made, setMade] = useState(EMPTY_MADE);
   const [scanning, setScanning] = useState(false);
@@ -76,16 +79,18 @@ function Body({ startDay, startAt, today, oldest, logged, onClose }) {
   const results = searchFoods(state, query).slice(0, 80);
   const onlineHere = online && online.query === q ? online : null;
 
-  const done = (name) => {
+  const done = (name, id) => {
     Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success).catch(() => {});
-    setAdded(name);
+    setAdded({ name, id, day });
   };
+  // The ＋ of a row logs what the row says: one serving, or as much as last time.
+  const addNow = (f) => done(f.name, addDiary(day, meal, f, f.last || 1, at));
 
   const pick = (f, inGrams = false) => {
     const g = inGrams && f.grams > 0;
     setPicked(f);
     setUnit(g ? 'grams' : 'serving');
-    setAmount(g ? String(f.grams) : '1');
+    setAmount(g ? String(f.grams) : String(f.last || 1));
   };
 
   // ----- The picked food and its amount -----
@@ -98,9 +103,7 @@ function Body({ startDay, startAt, today, oldest, logged, onClose }) {
 
   const addPicked = () => {
     if (!picked || factor == null) return;
-    if (unit === 'grams') addDiary(day, meal, scaleFood(picked, value), 1, at);
-    else addDiary(day, meal, picked, value, at);
-    done(picked.name);
+    done(picked.name, unit === 'grams' ? addDiary(day, meal, scaleFood(picked, value), 1, at) : addDiary(day, meal, picked, value, at));
     setPicked(null);
     setQuery('');
   };
@@ -156,12 +159,14 @@ function Body({ startDay, startAt, today, oldest, logged, onClose }) {
   // ----- Quick add -----
   const num = (t, max) => (t.trim() ? parseNumber(t, 0, max) : 0);
   const qa = { kcal: num(quick.kcal, 10000), protein: num(quick.protein, 600), carbs: num(quick.carbs, 1500), fat: num(quick.fat, 600) };
-  const quickOk = quick.kcal.trim() !== '' && Object.values(qa).every((v) => v != null);
+  // Without the calories, the macros say them.
+  const quickAuto = quick.kcal.trim() ? null : macroKcal(qa);
+  const quickOk = (quick.kcal.trim() !== '' || quickAuto > 0) && Object.values(qa).every((v) => v != null);
   const addQuick = () => {
     if (!quickOk) return;
     const name = quick.name.trim() || QUICK_ADD;
-    addDiary(day, meal, { name, serving: '', ...qa }, 1, at);
-    done(`${name} · ${fmt(qa.kcal)} kcal`);
+    const kcal = quickAuto ?? qa.kcal;
+    done(`${name} · ${fmt(kcal)} kcal`, addDiary(day, meal, { name, serving: '', ...qa, kcal }, 1, at));
     setQuick({ kcal: '', protein: '', carbs: '', fat: '', name: '' });
   };
 
@@ -218,9 +223,22 @@ function Body({ startDay, startAt, today, oldest, logged, onClose }) {
           </View>
 
           {added ? (
-            <Text style={styles.added} accessibilityLiveRegion="polite">
-              ✓ Added {added}
-            </Text>
+            <View style={styles.addedRow}>
+              <Text style={styles.added} numberOfLines={1} accessibilityLiveRegion="polite">
+                ✓ Added {added.name}
+              </Text>
+              <Pressable
+                onPress={() => {
+                  deleteDiary(added.day, added.id);
+                  setAdded(null);
+                }}
+                accessibilityRole="button"
+                accessibilityLabel={`Undo, take ${added.name} back out`}
+                style={styles.undo}
+              >
+                <Text style={styles.link}>Undo</Text>
+              </Pressable>
+            </View>
           ) : null}
             </>
           }
@@ -335,6 +353,7 @@ function Body({ startDay, startAt, today, oldest, logged, onClose }) {
                         food={f}
                         first={i === 0}
                         onPress={() => pick(f)}
+                        onAdd={knownPortion(f) ? () => addNow(f) : undefined}
                         onLongPress={f.tag === 'mine' ? () => confirmDelete(f.name, () => deleteCustomFood(f.id)) : undefined}
                       />
                     ))}
@@ -370,7 +389,7 @@ function Body({ startDay, startAt, today, oldest, logged, onClose }) {
               <>
                 <Text style={styles.small}>Just the numbers, when you know them (a label, a restaurant menu).</Text>
                 <View style={styles.grid}>
-                  <Num label="Calories" unit="kcal" value={quick.kcal} onChange={(v) => setQuick((x) => ({ ...x, kcal: v }))} bad={qa.kcal == null} />
+                  <Num label="Calories" unit="kcal" value={quick.kcal} onChange={(v) => setQuick((x) => ({ ...x, kcal: v }))} bad={qa.kcal == null} auto={quickAuto} />
                   <Num label="Protein" unit="g" value={quick.protein} onChange={(v) => setQuick((x) => ({ ...x, protein: v }))} bad={qa.protein == null} />
                   <Num label="Carbs" unit="g" value={quick.carbs} onChange={(v) => setQuick((x) => ({ ...x, carbs: v }))} bad={qa.carbs == null} />
                   <Num label="Fat" unit="g" value={quick.fat} onChange={(v) => setQuick((x) => ({ ...x, fat: v }))} bad={qa.fat == null} />
@@ -459,6 +478,7 @@ function Body({ startDay, startAt, today, oldest, logged, onClose }) {
                   <Num label="Carbs" unit="g" value={made.carbs} onChange={(v) => setMade((x) => ({ ...x, carbs: v }))} bad={m.carbs == null} />
                   <Num label="Fat" unit="g" value={made.fat} onChange={(v) => setMade((x) => ({ ...x, fat: v }))} bad={m.fat == null} />
                 </View>
+                {madeOk && oddLabel(m) ? <Text style={styles.warn}>{`These macros add up to about ${fmt(macroKcal(m))} kcal, not ${fmt(m.kcal)}. ${m.kcal > macroKcal(m) ? 'Unless it has alcohol, check' : 'Check'} the label.`}</Text> : null}
                 <Button label={made.per === 'serving' ? 'Save and choose servings' : 'Save and choose the amount'} disabled={!madeOk} onPress={create} style={{ marginTop: 16 }} />
               </>
             ) : null}
@@ -469,18 +489,21 @@ function Body({ startDay, startAt, today, oldest, logged, onClose }) {
   );
 }
 
-/** One food in a list: name, tag, brand, serving, macros and calories. */
-function FoodRow({ food: f, first, onPress, onLongPress }) {
+/** One food in a list: name, tag, brand, serving, macros and calories. `onAdd`: its ＋ logs it as it is, without asking how much. */
+function FoodRow({ food, first, onPress, onAdd, onLongPress }) {
+  // A recent food shows what you had last time.
+  const f = food.last ? { ...food, ...entryTotals({ ...food, servings: food.last }), serving: `${food.last} × ${food.serving}` } : food;
   const pt = f.code && isPortugueseCode(f.code);
   const tag = f.tag ? TAGS[f.tag] : null;
   return (
+    <View style={[styles.foodRow, !first && styles.line]}>
     <Pressable
       onPress={onPress}
       onLongPress={onLongPress}
       accessibilityRole="button"
       accessibilityLabel={`${f.name}${f.brand ? `, ${f.brand}` : ''}, ${f.serving}, ${f.kcal} calories`}
-      accessibilityHint={onLongPress ? 'Long press to delete it' : undefined}
-      style={({ pressed }) => [styles.foodRow, !first && styles.line, pressed && { opacity: 0.7 }]}
+      accessibilityHint={onLongPress ? 'Chooses how much. Long press to delete it' : 'Chooses how much'}
+      style={({ pressed }) => [styles.foodMain, pressed && { opacity: 0.7 }]}
     >
       <View style={{ flex: 1 }}>
         <Text style={styles.foodName} numberOfLines={2}>
@@ -492,8 +515,15 @@ function FoodRow({ food: f, first, onPress, onLongPress }) {
         </Text>
       </View>
       <Text style={styles.kcal}>{fmt(f.kcal)}</Text>
-      <Ionicons name="add-circle-outline" size={26} color={colors.muted} />
     </Pressable>
+      {onAdd ? (
+        <Pressable onPress={onAdd} accessibilityRole="button" accessibilityLabel={`Add ${f.name}, ${f.serving}`} style={({ pressed }) => [styles.foodAdd, pressed && { opacity: 0.5 }]}>
+          <Ionicons name="add-circle" size={30} color={colors.accent} />
+        </Pressable>
+      ) : (
+        <Ionicons name="chevron-forward" size={18} color={colors.muted} style={styles.foodMore} />
+      )}
+    </View>
   );
 }
 
@@ -604,7 +634,7 @@ function Source({ title, part, empty, error, onPick, onRetry }) {
   );
 }
 
-function Num({ label, unit, value, onChange, bad }) {
+function Num({ label, unit, value, onChange, bad, auto }) {
   return (
     <View style={styles.numWrap}>
       <Text style={styles.label}>{label}</Text>
@@ -615,7 +645,7 @@ function Num({ label, unit, value, onChange, bad }) {
           keyboardType="decimal-pad"
           inputAccessoryViewID={KEYBOARD_DONE}
           accessibilityLabel={`${label} in ${unit}`}
-          placeholder="0"
+          placeholder={String(auto || 0)}
           placeholderTextColor={colors.muted}
           style={styles.input}
           maxLength={6}
@@ -633,7 +663,9 @@ const styles = StyleSheet.create({
   tab: { flex: 1, minHeight: 40, borderRadius: 12, alignItems: 'center', justifyContent: 'center', backgroundColor: colors.cardAlt },
   tabOn: { backgroundColor: colors.accent },
   tabText: { color: colors.muted, fontSize: 14, fontWeight: '700' },
-  added: { color: colors.accent2, fontSize: 14, fontWeight: '700', paddingHorizontal: 20, paddingTop: 10 },
+  addedRow: { flexDirection: 'row', alignItems: 'center', gap: 12, paddingHorizontal: 20 },
+  added: { flex: 1, color: colors.accent2, fontSize: 14, fontWeight: '700' },
+  undo: { minHeight: MIN_TAP, justifyContent: 'center' },
   top: { backgroundColor: colors.bg },
   body: { padding: 16, paddingBottom: 60 },
   searchRow: { flexDirection: 'row', gap: 8, alignItems: 'center' },
@@ -641,7 +673,10 @@ const styles = StyleSheet.create({
   searchInput: { flex: 1, color: colors.text, fontSize: 16, minHeight: 46 },
   scanButton: { width: 48, height: 48, borderRadius: 14, alignItems: 'center', justifyContent: 'center', backgroundColor: colors.accent },
   list: { marginTop: 12, backgroundColor: colors.card, borderRadius: 16, borderWidth: 1, borderColor: colors.border, overflow: 'hidden' },
-  foodRow: { flexDirection: 'row', alignItems: 'center', gap: 10, paddingHorizontal: 14, paddingVertical: 10, minHeight: 58 },
+  foodRow: { flexDirection: 'row', alignItems: 'stretch' },
+  foodMain: { flex: 1, flexDirection: 'row', alignItems: 'center', gap: 10, paddingLeft: 14, paddingVertical: 10, minHeight: 58 },
+  foodAdd: { width: 52, alignItems: 'center', justifyContent: 'center' },
+  foodMore: { width: 52, textAlign: 'center', alignSelf: 'center' },
   line: { borderTopWidth: StyleSheet.hairlineWidth, borderTopColor: colors.border },
   foodName: { color: colors.text, fontSize: 15, fontWeight: '600' },
   tag: { color: colors.accentText, fontSize: 12, fontWeight: '700' },
@@ -677,7 +712,7 @@ const styles = StyleSheet.create({
   grid: { flexDirection: 'row', flexWrap: 'wrap', gap: 10 },
   numWrap: { width: '47%' },
   inputWrap: { flexDirection: 'row', alignItems: 'center', backgroundColor: colors.card, borderRadius: 12, borderWidth: 1, borderColor: colors.border, paddingHorizontal: 12 },
-  input: { flex: 1, color: colors.text, fontSize: 17, fontWeight: '700', minHeight: 46 },
+  input: { flex: 1, minWidth: 0, color: colors.text, fontSize: 17, fontWeight: '700', minHeight: 46 },
   unit: { color: colors.muted, fontSize: 13, fontWeight: '600' },
   text: { backgroundColor: colors.card, borderRadius: 12, borderWidth: 1, borderColor: colors.border, paddingHorizontal: 12, color: colors.text, fontSize: 16, minHeight: 46 },
 });
