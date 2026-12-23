@@ -780,8 +780,8 @@ export function StoreProvider({ children }) {
         }
         const have = new Set(s.quits.map((q) => nameKey(q.name)));
         const newQuits = p.quits
-          .filter((name) => !have.has(nameKey(name)))
-          .map((name) => ({ id: uid(), name, startedAt: Date.now(), bestMs: 0, resets: 0 }));
+          .filter((q) => !have.has(nameKey(q.name)))
+          .map(({ name, since, perDay }) => ({ id: uid(), name, startedAt: since && since < today ? parseDay(since).getTime() : Date.now(), bestMs: 0, resets: 0, ...(perDay ? { perDay } : {}) }));
         return {
           plan,
           yearPlan: isCustomPlan(s.plan) ? s.yearPlan : s.plan,
