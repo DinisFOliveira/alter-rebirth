@@ -79,7 +79,7 @@ export function basalKcal(plan) {
   return Math.round(10 * plan.startWeight + 6.25 * plan.heightCm - 5 * plan.age + (plan.sex === 'female' ? -161 : 5));
 }
 
-const minKcal = (plan) => MIN_KCAL[plan.sex] ?? MIN_KCAL.male;
+export const minKcal = (plan) => MIN_KCAL[plan.sex] ?? MIN_KCAL.male;
 /** As low as the Mondays can take a plan: what the body burns at rest. */
 const lowestKcal = (plan) => Math.max(minKcal(plan), Math.round(basalKcal(plan) / 10) * 10);
 /** What a phase asks for before any Monday change. */
