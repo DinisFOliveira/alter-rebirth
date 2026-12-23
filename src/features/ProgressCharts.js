@@ -2,7 +2,7 @@ import React, { useState } from 'react';
 import { Pressable, StyleSheet, Text, View } from 'react-native';
 import Svg, { Circle, Line, Polyline, Text as SvgText } from 'react-native-svg';
 import { addDays, dayKey, parseDay } from './dates';
-import { PHASE_INFO, paceWord, phaseFor, shortDate, trendStatus, weekAverage } from './plan';
+import { PHASE_INFO, paceWord, phaseFor, shortDate, trendStatus, weekAverage, wholeDays } from './plan';
 import { foodTargets, goalStatus } from './nutrition';
 import { fmt, fmtKg, fmtRate } from './planUi';
 import { colors, numBold } from './theme';
@@ -173,7 +173,10 @@ export function FoodWeek({ state }) {
   let eaten = 0;
   let target = 0;
   let proteinHit = 0;
-  for (const d of logged) {
+  // A day you stopped logging after breakfast would drag the average down.
+  const whole = wholeDays(state.body, rows);
+  const cut = logged.length - whole.length;
+  for (const d of whole) {
     const t = foodTargets(state, d);
     eaten += state.body.food[d].kcal;
     target += t.kcal;
@@ -183,8 +186,8 @@ export function FoodWeek({ state }) {
     if (p != null && p >= foodTargets(state, d).protein) proteinHit += 1;
   }
   const hasGoal = !!state.nutrition?.goal; // before there's one, what you eat has nothing to be compared with
-  const avgEaten = eaten / logged.length;
-  const avgTarget = target / logged.length;
+  const avgEaten = eaten / whole.length;
+  const avgTarget = target / whole.length;
   const diff = avgEaten - avgTarget;
   const firstDay = rows[0];
   return (
@@ -204,7 +207,7 @@ export function FoodWeek({ state }) {
         ) : null}
       </View>
       <Text style={styles.muted}>
-        {logged.length}/7 days logged{hasGoal ? ` · protein hit ${proteinHit}/7 days` : ''} · since {shortDate(firstDay)}
+        {logged.length}/7 days logged{cut ? ` (${cut} only in part, left out)` : ''}{hasGoal ? ` · protein hit ${proteinHit}/7 days` : ''} · since {shortDate(firstDay)}
         {logged.length < 5 ? '. Log every day: the plan measures your real maintenance from it.' : ''}
       </Text>
     </View>
