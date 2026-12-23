@@ -100,26 +100,32 @@ const AIM_COLOR = { lose: '#FF7A59', maintain: '#2BD9A6', gain: '#5CA8FF' };
 
 export const weeklyLabel = (w) => (w === 0 ? 'Maintain' : `${w < 0 ? 'Lose' : 'Gain'} ${Math.abs(w)} kg a week`);
 
+/** The lightest healthy weight for a height (a BMI of 18.5), in kg. No goal to lose weight goes below it. */
+export const lowestKg = (heightCm) => Math.ceil(18.5 * (heightCm / 100) ** 2 * 2) / 2;
+
 /**
  * Your own goal as it stands on `day`: from the first whole week on, with the weight of the week before
  * instead of the one you started at. Once you get to the weight you wanted (`reached`) it holds it, until
- * you're a kilo away again.
+ * you're a kilo away again. Losing also stops at the lightest healthy weight for your height (`lightest`).
  */
 export function goalOn(state, day) {
   const goal = state.nutrition?.goal;
   if (goal?.mode !== 'custom' || !goal.set) return goal;
   const way = Math.sign(goal.weekly || 0);
   let weightKg = goal.weightKg;
-  let reached = false;
+  const low = goal.aim === 'lose' && goal.heightCm > 0 ? lowestKg(goal.heightCm) : null;
+  const to = low == null ? goal.goalKg : Math.max(goal.goalKg ?? low, low);
+  let reached = low != null && weightKg <= low;
   let monday = weekStart(shiftDay(goal.set, 13));
   for (; monday <= day; monday = shiftDay(monday, 7)) {
     const kg = weekWeight(state.body, monday);
     if (kg == null) continue;
     weightKg = Math.round(kg * 10) / 10;
-    const past = goal.goalKg != null && way ? way * (weightKg - goal.goalKg) : -Infinity;
+    const past = to != null && way ? way * (weightKg - to) : -Infinity;
     reached = past >= 0 || (reached && past > -1);
   }
-  return { ...goal, weightKg, reached, weekly: reached ? 0 : goal.weekly };
+  const lightest = reached && low != null && to === low && goal.goalKg !== low;
+  return { ...goal, goalKg: goal.goalKg == null ? null : to, weightKg, reached, lightest, weekly: reached ? 0 : goal.weekly };
 }
 
 /** Do your calories follow the plan (the year plan, or one you imported)? Not with a goal of your own, nor before you set any. */

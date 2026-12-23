@@ -3,7 +3,7 @@ import { Pressable, StyleSheet, Text, TextInput, View } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
 import { Button, KEYBOARD_DONE, KeyboardDoneBar, PageSheet } from './components';
 import { addDays, dayKey } from './dates';
-import { ACTIVITIES, AIMS, SPLITS, WEEKLY, goalNumbers, weeklyLabel } from './nutrition';
+import { ACTIVITIES, AIMS, SPLITS, WEEKLY, goalNumbers, lowestKg, weeklyLabel } from './nutrition';
 import { fmt, fmtKg, parseNumber } from './planUi';
 import { DEFAULT_PLAN, isCustomPlan, shortDate } from './plan';
 import PlanFields from './PlanFields';
@@ -69,6 +69,11 @@ function Wizard({ onClose }) {
   };
   const wrongWay = goalKg != null && weightKg != null && ((d.aim === 'lose' && goalKg >= weightKg) || (d.aim === 'gain' && goalKg <= weightKg));
 
+  // Losing stops at the lightest healthy weight for your height.
+  const low = d.aim === 'lose' && heightCm ? lowestKg(heightCm) : null;
+  const alreadyLow = low != null && weightKg != null && weightKg <= low;
+  const tooLow = low != null && goalKg != null && goalKg < low;
+
   // The steps for this goal: the year plan needs none of the questions.
   const steps = plan
     ? ['aim', 'plan']
@@ -76,7 +81,7 @@ function Wizard({ onClose }) {
   const key = steps[Math.min(step, steps.length - 1)];
   const valid = {
     you: age != null && heightCm != null,
-    weight: weightKg != null && (maintain || goalKg !== undefined) && !wrongWay,
+    weight: weightKg != null && (maintain || goalKg !== undefined) && !wrongWay && !tooLow && !alreadyLow,
   };
   const canNext = valid[key] ?? true;
 
@@ -214,8 +219,14 @@ function Wizard({ onClose }) {
             <Field label="Current weight" unit="kg" value={d.weight} onChange={(v) => set('weight', v)} bad={d.weight !== '' && weightKg == null} />
             {maintain ? null : (
               <>
-                <Field label="Goal weight (optional)" unit="kg" value={d.goalKg} onChange={(v) => set('goalKg', v)} bad={goalKg === undefined || wrongWay} />
-                {wrongWay ? (
+                <Field label="Goal weight (optional)" unit="kg" value={d.goalKg} onChange={(v) => set('goalKg', v)} bad={goalKg === undefined || wrongWay || tooLow} />
+                {alreadyLow || tooLow ? (
+                  <Text style={styles.warn}>
+                    {alreadyLow
+                      ? 'You’re already at the light end of healthy for your height. Go back and pick maintain or gain.'
+                      : `Under ${fmtKg(low)} kg is underweight for your height. Pick that or more.`}
+                  </Text>
+                ) : wrongWay ? (
                   <Text style={styles.warn}>
                     {d.aim === 'lose' ? 'To lose weight, the goal has to be below your weight now.' : 'To gain weight, the goal has to be above your weight now.'}
                   </Text>
