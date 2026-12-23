@@ -17,6 +17,8 @@ const PROTEIN_FOODS = [
 const OWN_MIN_G = 10;
 const OWN_MIN_SHARE = 0.3;
 const OWN_MAX = 3;
+/** More than one serving only while it stays a snack, not a second dinner. */
+const OWN_MAX_KCAL = 450;
 
 /**
  * Up to `count` ways to close the protein gap within the calories left: foods you have logged lately first
@@ -32,7 +34,7 @@ export function proteinSuggestions(left, { own = [], kcalLeft = Infinity, count 
 
   const mine = own
     .filter((f) => f.protein >= OWN_MIN_G && f.kcal > 0 && (f.protein * 4) / f.kcal >= OWN_MIN_SHARE)
-    .map((f) => ({ f, n: portions(f, OWN_MAX) }))
+    .map((f) => ({ f, n: portions(f, Math.min(OWN_MAX, Math.max(1, Math.floor(OWN_MAX_KCAL / f.kcal)))) }))
     .filter(({ n }) => n >= 1)
     .map(({ f, n }) => ({ key: `own-${f.name}-${f.serving}`, text: n > 1 ? `${n} × ${f.name}` : f.name, food: f, servings: n, protein: Math.round(n * f.protein), kcal: Math.round(n * f.kcal) }))
     .sort(closest)
