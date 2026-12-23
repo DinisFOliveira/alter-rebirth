@@ -9,7 +9,7 @@ import { nowHHMM } from '../features/clock';
 import AlterCover from '../features/AlterCover';
 import EvolutionModal from '../features/EvolutionModal';
 import { addDays, dayKey } from '../features/dates';
-import { foodLinkWaiting, justTappedWidget, onWidgetLink } from '../features/links';
+import { justTappedWidget, linkTab, onWidgetLink, waitingTab } from '../features/links';
 import { useNow } from '../features/now';
 import NightMode from '../features/NightMode';
 import { BarScrollContext, TabContext } from '../features/nav';
@@ -51,8 +51,8 @@ const COVER_AFTER_AWAY = 10 * 60 * 1000;
 export default function Home() {
   const { state, markStageSeen, finishTimer, setPref } = useStore();
   // The app opens on your alter: the big cover first, then the Alter tab underneath.
-  // Opened from a food shortcut on the Home Screen, it goes straight to the diary in Train.
-  const [tab, setTab] = useState<TabKey>(() => (foodLinkWaiting() ? 'train' : 'alter'));
+  // Opened from a food shortcut or the habits on the Home Screen, it goes straight to them.
+  const [tab, setTab] = useState<TabKey>(() => (waitingTab() as TabKey | null) ?? 'alter');
   // Tabs stay loaded once visited, so drafts and scroll positions survive switching.
   const [visited, setVisited] = useState<TabKey[]>(() => [tab]);
   const index = TABS.findIndex((t) => t.key === tab);
@@ -167,7 +167,7 @@ export default function Home() {
     setTab(k);
     setVisited((v) => (v.includes(k) ? v : [...v, k]));
   };
-  const [cover, setCover] = useState(() => !foodLinkWaiting());
+  const [cover, setCover] = useState(() => !waitingTab());
   // Coming back after a while counts as opening the app again; a quick look at another app doesn't.
   useEffect(() => {
     let awaySince = 0;
@@ -183,16 +183,15 @@ export default function Home() {
     });
     return () => sub.remove();
   }, []);
-  // A widget on the Home Screen was tapped. The food diary opens the sheet itself (CaloriesView).
+  // A widget on the Home Screen was tapped. The food diary opens the sheet itself (CaloriesView),
+  // and Today scrolls to the habits.
   const ready = !!state;
   useEffect(() => {
     if (!ready) return undefined;
     return onWidgetLink('shell', (action: string) => {
-      const k: TabKey = action === 'alter' ? 'alter' : 'train';
-      if (k === 'train') {
-        setCover(false);
-        setPref('trainView', 'calories');
-      }
+      const k = linkTab(action) as TabKey;
+      if (k !== 'alter') setCover(false);
+      if (k === 'train') setPref('trainView', 'calories');
       setTab(k);
       setVisited((v) => (v.includes(k) ? v : [...v, k]));
     });

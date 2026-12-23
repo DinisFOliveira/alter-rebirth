@@ -11,6 +11,7 @@
     "ios": {
       "bundleIdentifier": "com.kkiy.alterrebirth",
       "supportsTablet": false,
+      "deploymentTarget": "17.0",
       "infoPlist": {
         "ITSAppUsesNonExemptEncryption": false,
         "NSHealthShareUsageDescription": "Alter Rebirth reads your weight, sleep, steps and water, so you don't have to log them yourself.",
@@ -90,6 +91,36 @@
                   "systemLarge"
                 ],
                 "contentMarginsDisabled": true
+              }
+            },
+            {
+              "name": "HabitsWidget",
+              "displayName": "Habits",
+              "description": "Today's habits at a glance. Hold it to show the core ones only.",
+              "ios": {
+                "supportedFamilies": [
+                  "systemLarge"
+                ],
+                "configuration": {
+                  "title": "Habits",
+                  "parameters": {
+                    "habits": {
+                      "title": "Habits",
+                      "type": "enum",
+                      "values": [
+                        {
+                          "name": "All habits",
+                          "value": "all"
+                        },
+                        {
+                          "name": "Core only",
+                          "value": "core"
+                        }
+                      ],
+                      "default": "all"
+                    }
+                  }
+                }
               }
             }
           ]

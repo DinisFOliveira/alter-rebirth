@@ -1,4 +1,4 @@
-import React, { useContext, useEffect, useState } from 'react';
+import React, { useContext, useEffect, useRef, useState } from 'react';
 import { Alert, LayoutAnimation, Platform, Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
 import * as Haptics from 'expo-haptics';
 import { Ionicons } from '@expo/vector-icons';
@@ -12,6 +12,7 @@ import FocusSheet from '../FocusSheet';
 import { AlterNote, DayLinks, HaircutNote, NeverMissTwice, SocialCard, VacationBanner, WeekSummaryCard } from '../TodayExtras';
 import AlterAvatar from '../AlterAvatar';
 import { STAGES, STATS, STAT_KEYS, stageIndexFor } from '../alter';
+import { onWidgetLink } from '../links';
 import { TabContext, useBarScroll } from '../nav';
 import { CaloriesMini } from '../CaloriesView';
 import { programStatus } from '../program';
@@ -60,6 +61,24 @@ export default function TodayScreen() {
     const t = setTimeout(() => setToast(null), 2200);
     return () => clearTimeout(t);
   }, [toast]);
+  // Opened from the habits widget: straight to them, past the cards on top. The first time, the page
+  // still has to be laid out, so onLayout does it.
+  const page = useRef(null);
+  const habitsY = useRef(null);
+  const toHabits = useRef(false);
+  const showHabits = () => {
+    if (!toHabits.current || habitsY.current === null) return;
+    toHabits.current = false;
+    page.current?.scrollTo({ y: Math.max(0, habitsY.current - 8), animated: false });
+  };
+  useEffect(
+    () =>
+      onWidgetLink('habits', () => {
+        toHabits.current = true;
+        showHabits();
+      }),
+    []
+  );
   const [support, setSupport] = useState(false);
   const [adding, setAdding] = useState(false);
   const [pickingCore, setPickingCore] = useState(false);
@@ -163,6 +182,7 @@ export default function TodayScreen() {
   return (
     <View style={{ flex: 1 }}>
     <ScrollView
+      ref={page}
       {...barScroll}
       contentContainerStyle={styles.container}
       keyboardShouldPersistTaps="handled"
@@ -294,6 +314,12 @@ export default function TodayScreen() {
       ) : null}
 
       {state.habits.length ? (
+        <View
+          onLayout={(e) => {
+            habitsY.current = e.nativeEvent.layout.y;
+            showHabits();
+          }}
+        >
         <HabitList
           today={today}
           now={now}
@@ -308,6 +334,7 @@ export default function TodayScreen() {
           onEdit={setEditing}
           onDelete={confirmDelete}
         />
+        </View>
       ) : null}
 
       <View style={{ marginTop: 8 }}>
