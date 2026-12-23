@@ -6,12 +6,13 @@ import { TimeStepper } from './SleepCard';
 import { useStore } from './store';
 import { colors } from './theme';
 
+/** Is the question still open? */
+export const asksBedtime = ({ reminders, prefs }) => NIGHT_SCREEN && !reminders.schedule && !reminders.nightOff && !prefs?.bedtimeAsked;
+
 /** Asks once, on Today, when you sleep: the night screen follows it. Later it is changed in Reminders. */
 export default function BedtimeCard() {
   const { state, setReminders, setPref } = useStore();
   const [edit, setEdit] = useState(null);
-  const { schedule, nightOff } = state.reminders;
-  if (!NIGHT_SCREEN || schedule || nightOff || state.prefs?.bedtimeAsked) return null;
 
   const times = edit || scheduleGuess(state);
   return (

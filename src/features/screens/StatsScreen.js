@@ -51,7 +51,8 @@ export default function StatsScreen() {
         Progress
       </Title>
 
-      {isStale(state.lastBackupAt) ? (
+      {/* Not in the first days: there is little to lose yet. */}
+      {isStale(state.lastBackupAt) && Object.keys(state.completions).length > 3 ? (
         <Pressable onPress={() => setSettings(true)} accessibilityRole="button" style={styles.backup}>
           <Ionicons name="cloud-upload-outline" size={18} color={colors.fire} />
           <Text style={styles.backupText}>{state.lastBackupAt ? 'No backup in over 2 weeks.' : 'No backup yet.'} Save one in Settings</Text>
