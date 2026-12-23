@@ -80,7 +80,7 @@ function History({ name, training, onClose }) {
           {list.map((h) => (
             <View key={h.day} style={styles.session}>
               <Text style={styles.day}>{shortDate(h.day)}</Text>
-              <Text style={styles.sets}>{h.sets.map((s) => setText(s, info.secs) + (s.rir != null ? ` @${s.rir >= 4 ? '4+' : s.rir}` : '')).join('  ·  ')}</Text>
+              <Text style={styles.sets}>{h.sets.map((s) => setText(s, info.secs) + (s.rir != null ? ` (RIR ${s.rir >= 4 ? '4+' : s.rir})` : '')).join('  ·  ')}</Text>
             </View>
           ))}
         </>

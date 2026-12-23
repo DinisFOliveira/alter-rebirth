@@ -42,7 +42,7 @@ import {
 } from '../training';
 
 const kg = (n) => `${Math.round(n * 100) / 100}`;
-const fmtSet = (s, secs) => `${s.kg > 0 ? `${kg(s.kg)} kg × ` : ''}${s.reps}${secs ? ' s' : s.kg > 0 ? '' : ' reps'}${s.rir != null ? ` @${s.rir >= 4 ? '4+' : s.rir}` : ''}`;
+const fmtSet = (s, secs) => `${s.kg > 0 ? `${kg(s.kg)} kg × ` : ''}${s.reps}${secs ? ' s' : s.kg > 0 ? '' : ' reps'}${s.rir != null ? ` (RIR ${s.rir >= 4 ? '4+' : s.rir})` : ''}`;
 const repsLabel = (r) => (r[0] === r[1] ? `${r[0]}` : `${r[0]}–${r[1]}`);
 
 export default function TrainScreen() {
