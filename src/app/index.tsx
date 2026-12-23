@@ -76,6 +76,8 @@ export default function Home() {
   const [visited, setVisited] = useState<TabKey[]>(() => [tab]);
   const index = TABS.findIndex((t) => t.key === tab);
 
+  const ready = !!state;
+
   // The tabs are pages side by side: swipe left or right to move between them, or tap the tab bar.
   const insets = useSafeAreaInsets();
   const { width: winW, height: winH } = useWindowDimensions();
@@ -133,10 +135,11 @@ export default function Home() {
     return () => clearTimeout(id);
   }, [index]);
   // Pages are as wide as the pager; when that changes (or on the first layout), line the open one up again.
+  // Also once the pages are there: a browser doesn't know contentOffset and would start on an empty one.
   useEffect(() => {
     pageW.current = pageSize.w;
     pager.current?.scrollTo({ x: shown.current * pageSize.w, y: 0, animated: false });
-  }, [pageSize.w]);
+  }, [pageSize.w, ready]);
   // Like Instagram, the tab bar shrinks while the open page is scrolled down and grows back when
   // it is scrolled up, back at the top, or on another tab. The pages report their scrolling here.
   const [bar] = useState(() => {
@@ -218,7 +221,6 @@ export default function Home() {
   }, []);
   // A notification or a widget on the Home Screen was tapped (see links.js). The food diary opens its sheet
   // itself (CaloriesView), and Today scrolls to the habits.
-  const ready = !!state;
   useEffect(() => {
     if (!ready) return undefined;
     let timer: ReturnType<typeof setTimeout>;
