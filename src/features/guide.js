@@ -12,6 +12,7 @@ import { dayKey, parseDay, shiftDay } from './dates';
 import { missingHabits } from './alterLines';
 import { PLAN_HABITS, isWeekly, nameKey } from './habitPresets';
 import { coreFor, coreHabitIds } from './program';
+import { progression } from './progression';
 import { nightStart } from './sleep';
 import { usualTime } from './tickTimes';
 import { isVacation, lowMoodDays } from './wellbeing';
@@ -71,7 +72,9 @@ function chosen(state, today) {
  */
 export function nextUp(state, now) {
   const today = dayKey(now);
-  const core = coreHabitIds(state);
+  // On the way back after a relapse, one or two are enough: with those done it stops asking.
+  const { restart, todayNear } = progression(state, today);
+  const core = restart && todayNear ? [] : coreFor(state, today);
   const no = state.prefs?.dropped?.day === today ? state.prefs.dropped.ids : [];
   const time = nowHHMM(now);
   const late = (h) => {

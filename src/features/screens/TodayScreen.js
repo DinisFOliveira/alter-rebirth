@@ -139,7 +139,7 @@ export default function TodayScreen() {
   const xpToast = (habit) => {
     const after = [...doneToday, habit.id];
     const gain = (progression({ ...state, completions: { ...state.completions, [today]: after } }, today).earned[today] ?? 0) - (prog.earned[today] ?? 0);
-    const perfectAfter = !prog.todayVacation && run.coreIds.length > 0 && run.coreIds.every((id) => after.includes(id));
+    const perfectAfter = !prog.todayVacation && run.dayIds.length > 0 && run.dayIds.every((id) => after.includes(id));
     const mult = prog.multiplier;
     // Ticking "Weigh in" isn't telling the plan what the scale said.
     const weighed = nameKey(habit.name) !== nameKey(PLAN_HABITS.weighIn) || state.body.weights[today] != null;
@@ -239,9 +239,9 @@ export default function TodayScreen() {
     return null;
   };
 
-  // On a minimum day only the minimum habits decide the day.
+  // On a minimum day only the minimum habits decide the day, and in exams only a few of the core ones.
   const badToday = !!state.badDays?.[today];
-  const dayIds = new Set(badToday ? minimumIds(state) : run.coreIds);
+  const dayIds = new Set(badToday ? minimumIds(state, today) : run.dayIds);
   // No core habits yet: pick them here (the card stays until you tap Done).
   const showCorePicker = state.habits.length > 0 && (run.coreCount === 0 || pickingCore);
   const coreChoices = state.habits.filter((h) => !isWeekly(h));
@@ -280,10 +280,12 @@ export default function TodayScreen() {
         ? 'Perfect day'
         : badToday
           ? 'Rough day'
-          : `${COUNT[left] ?? left} to go`;
+          : prog.restart && !prog.todayNear
+            ? `${prog.restart.need === 1 ? 'One is' : 'Two are'} enough today`
+            : `${COUNT[left] ?? left} to go`;
   const ringNote =
     (prog.todayVacation
-      ? '🏖️ Vacation: nothing is lost'
+      ? 'Time off: nothing is lost'
       : badToday
         ? prog.todayRest
           ? 'Your streak is safe'
@@ -292,7 +294,7 @@ export default function TodayScreen() {
           ? 'They decide your day'
           : prog.todayPerfect
             ? `🔥 Earning ×${prog.multiplier.toFixed(2)} XP`
-            : `Close the ring for ×${prog.multiplier.toFixed(2)} XP`) + strikes;
+            : `${prog.restart && prog.todayNear ? 'Safe today. ' : ''}Close the ring for ×${prog.multiplier.toFixed(2)} XP`) + strikes;
   const mood = moodNow(state, now, prog);
   // Where an area of your week lives (balance.js).
   const openArea = ({ tab, view }) => {
@@ -320,8 +322,8 @@ export default function TodayScreen() {
       <Title sub={dateLabel}>{greeting(hour)}</Title>
       <AlterNote now={now} />
 
-      <VacationBanner prog={prog} />
-      {away ? <AwayCard gap={away} today={today} /> : <NeverMissTwice prog={prog} quiet={!!guide} why={state.prefs?.why} />}
+      <VacationBanner />
+      {away ? <AwayCard gap={away} today={today} /> : <NeverMissTwice prog={prog} today={today} quiet={!!guide} why={state.prefs?.why} />}
       {/* One voice at a time: your coach takes the place of the warnings, and support has none. */}
       {guide || !state.habits.length || starting ? null : <GuideQuestion name={alterCalled(state)} />}
       <NewCardBanner today={today} />
@@ -332,7 +334,7 @@ export default function TodayScreen() {
             ⏳ {hoursLeft <= 1 ? 'Less than an hour' : `${hoursLeft} hours`} left {safe ? 'for a perfect day' : 'to save today'}
           </Text>
           <Text style={styles.warningText}>
-            Still to do: {missingCore.map((h) => h.name).join(', ')}.{' '}
+            {prog.restart && !safe ? `${prog.restart.need - prog.restart.done === 1 ? 'One' : 'Two'} of these and today is safe` : 'Still to do'}: {missingCore.map((h) => h.name).join(', ')}.{' '}
             {safe ? `${prog.todayNear ? 'Today is safe already. ' : ''}Finish for ×${prog.multiplier.toFixed(2)} XP.` : `A miss costs ${prog.missCost} XP${prog.missRelapses ? ' and a relapse' : ''}.`}
           </Text>
         </View>
