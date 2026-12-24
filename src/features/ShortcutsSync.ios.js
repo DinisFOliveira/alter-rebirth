@@ -3,6 +3,7 @@ import { AppState } from 'react-native';
 import { requireOptionalNativeModule } from 'expo';
 import { dayKey } from './dates';
 import { onAppFront } from './health';
+import { goTo } from './links';
 import { catInfo, eur, guessCat } from './money';
 import { useNow } from './now';
 import { progression } from './progression';
@@ -11,6 +12,7 @@ import { readSpends, withSpends } from './shortcutSpends';
 import { openSpendLink } from './spendLink';
 import { useStore } from './store';
 import { showToast } from './toast';
+import { nextUp, startedOnWatch } from './workoutStart';
 
 // Only the installed iPhone app has the native part (modules/alter-shortcuts): not Expo Go.
 const native = requireOptionalNativeModule('AlterShortcuts');
@@ -18,7 +20,7 @@ const SAVED_MS = 2000; // by then the state with them in it is on the disk
 
 /** Takes over what automations in the Shortcuts app did while this app was closed, and tells the iPhone your limit. Draws nothing. */
 export default function ShortcutsSync() {
-  const { state, applyShortcuts } = useStore();
+  const { state, applyShortcuts, startWorkout, deleteWorkout } = useStore();
   const today = dayKey(useNow());
   const taken = useRef(new Set());
   const latest = useRef(state);
@@ -40,6 +42,14 @@ export default function ShortcutsSync() {
         setTimeout(() => native.forgetSpends(ids), SAVED_MS);
       }
       if (spends.length) showToast(said(latest.current, spends));
+      const at = native.takeWorkoutStart();
+      const workout = at ? startedOnWatch(latest.current.training, at) : null;
+      if (workout) {
+        const { day, dayId, name, logKg } = workout;
+        startWorkout(day, dayId, logKg, null, at);
+        goTo('workout');
+        showToast(`⌚ ${name}, started on your watch`, { label: 'Undo', onPress: () => deleteWorkout(day) });
+      }
       // One at a time: it opens the sheet for you to finish it.
       if (odd.length) {
         native.forgetSpends([odd[0].id]);
@@ -47,8 +57,8 @@ export default function ShortcutsSync() {
       }
     };
     const stop = onAppFront(take);
-    // Paid with this app open.
-    const sub = native.addListener('onSpend', take);
+    // Paid, or started on the watch, with this app open.
+    const sub = native.addListener('onNews', take);
     return () => {
       stop();
       sub.remove();
@@ -61,6 +71,10 @@ export default function ShortcutsSync() {
   useEffect(() => {
     if (native && orders) native.setOrders(orders);
   }, [orders]);
+  const next = ready ? JSON.stringify(nextUp(state.training, today)) : null;
+  useEffect(() => {
+    if (native && next) native.setNextWorkout(next);
+  }, [next]);
   return null;
 }
 

@@ -2,7 +2,7 @@ Pod::Spec.new do |s|
   s.name           = 'AlterShortcuts'
   s.version        = '1.0.0'
   s.summary        = 'What automations in the Shortcuts app tell Alter Rebirth'
-  s.description    = 'Counts the time in other apps against your limit and keeps the payments that come in, without opening the app'
+  s.description    = 'Counts the time in other apps against your limit and keeps the payments and workout starts that come in, without opening the app'
   s.author         = ''
   s.homepage       = 'https://github.com/DinisFOliveira/alter-rebirth'
   s.license        = { type: 'UNLICENSED' }

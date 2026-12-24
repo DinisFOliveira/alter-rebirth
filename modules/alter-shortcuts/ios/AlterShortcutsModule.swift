@@ -4,10 +4,10 @@ public class AlterShortcutsModule: Module {
   public func definition() -> ModuleDefinition {
     Name("AlterShortcuts")
 
-    Events("onSpend")
+    Events("onNews")
 
     OnCreate {
-      ShortcutsBridge.shared.onSpend = { [weak self] in self?.sendEvent("onSpend") }
+      ShortcutsBridge.shared.onNews = { [weak self] in self?.sendEvent("onNews") }
     }
 
     // Seconds by day and app, and when each app was last heard from. Only ask with the app in front.
@@ -26,6 +26,16 @@ public class AlterShortcutsModule: Module {
 
     Function("forgetSpends") { (ids: [String]) in
       ShortcutsBridge.shared.forget(ids)
+    }
+
+    // When a workout began on the watch, in milliseconds since 1970, or 0. It is only told once.
+    Function("takeWorkoutStart") { () -> Double in
+      ShortcutsBridge.shared.takeWorkoutStart()
+    }
+
+    // What the notification says (nextUp in features/workoutStart.js).
+    Function("setNextWorkout") { (json: String) in
+      ShortcutsBridge.shared.setNextWorkout(json)
     }
   }
 }

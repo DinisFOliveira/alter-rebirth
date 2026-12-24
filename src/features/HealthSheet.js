@@ -10,6 +10,7 @@ import { useNow } from './now';
 import { SheetScroll, SheetTitle } from './sheets';
 import { useStore } from './store';
 import { accentStyles, colors, MIN_TAP, num, pixel } from './theme';
+import WatchTrain from './WatchTrain';
 
 // In Expo Go and in the browser there is no Health: with the made-up data the page still shows, with made-up readings.
 const sample = __DEV__ ? require('./healthSample').healthSample : null;
@@ -108,6 +109,8 @@ function HealthPage({ demo, onClose }) {
         {problem ? <Text style={[styles.small, { color: colors.fire }]}>{problem}</Text> : null}
       </Card>
       <Text style={styles.note}>It syncs by itself every time you open the app. What it reads is sent to nobody.</Text>
+
+      <WatchTrain />
 
       <Text style={styles.section}>READS</Text>
       <Card>
