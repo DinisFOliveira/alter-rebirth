@@ -267,6 +267,23 @@ function foodPage(state, week) {
   };
 }
 
+/**
+ * What fell behind, when no other page says so: the story picks the good news, and a week with the money out of hand
+ * can't look like a good one. `told` is the keys of the pages there are. Not after a week with rough days.
+ */
+function balancePage(state, week, told) {
+  const parts = balance(state, week.to);
+  if (parts?.weakest.level !== 'low' || week.days.filter((d) => state.badDays?.[d]).length >= 2) return null;
+  const { areas, weakest, strongest } = parts;
+  if (weakest.key === 'habits' || told.includes(weakest.key === 'training' ? 'train' : weakest.key)) return null;
+  return {
+    key: 'balance',
+    areas,
+    title: `${weakest.label} fell behind`,
+    text: `${weakest.note}. ${strongest.level === 'good' ? `${strongest.label} went well, but one can’t pay for the other.` : 'It is where next week can change the most.'}`,
+  };
+}
+
 /** The best day: the one with the most in it, by its XP, its records, how you felt and what you told the review. */
 function momentPage(state, week) {
   const days = week.days.map((day) => {
@@ -457,7 +474,8 @@ export function weekStory(state, end) {
     };
     // Of money and food, the one that went better.
     const kept = [moneyPage(state, week), foodPage(state, week)].filter(Boolean);
-    const pages = [lightsPage(state, week), habitPage(state, week), trainPage(state, week), sleepPage(state, week), most(kept, (p) => p.score), momentPage(state, week)].filter(Boolean);
+    const pages = [lightsPage(state, week), habitPage(state, week), trainPage(state, week), sleepPage(state, week), most(kept, (p) => p.score)].filter(Boolean);
+    pages.push(...[balancePage(state, week, pages.map((p) => p.key)), momentPage(state, week)].filter(Boolean));
     pages.push(endPage(state, week, pages));
     story = { from, to: end, range: rangeText(from, end), pages: pages.map((p) => ({ ...p, say: spoken(p) })) };
   }

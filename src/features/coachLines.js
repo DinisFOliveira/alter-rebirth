@@ -87,7 +87,7 @@ export const COACH = {
   last: [
     ['Last call: {habit}. After that it is a zero.', 'The day is dying and {habit} is still open.', 'Now or not at all. {habit}.'],
     ['Last call for today: {habit}.', 'Before you put the phone down: {habit}.', 'There is still time for {habit}. Barely.'],
-    ['One last thing before you rest: {habit}.', '{habit}, and today closes clean.', 'You can still save today. {habit}.'],
+    ['One last thing before you rest: {habit}.', '{habit}. Do not leave it for tomorrow.', 'You can still save today. {habit}.'],
   ],
   // One part of life goes well while another is out of hand. {good} and {bad} are its areas, {note} is the number.
   uneven: [
