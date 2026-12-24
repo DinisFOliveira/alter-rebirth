@@ -57,4 +57,4 @@ function Alter(props: AlterProps, env: WidgetEnvironment) {
   );
 }
 
-export default createWidget<AlterProps>('AlterWidget', Alter, { image: '', label: 'Your alter', glow: ['#1B1B24', '#101018', '#0B0B12'] });
+export default createWidget<AlterProps>('AlterWidget', Alter, { image: '', label: 'Your alter', glow: ['#1B1B24', '#101018', '#1C1C1E'] });

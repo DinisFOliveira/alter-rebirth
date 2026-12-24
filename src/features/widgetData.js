@@ -184,6 +184,7 @@ export function alterLook(state, day, today) {
   return {
     figure: `${s.style === 'mythic' ? 'themed' : s.style}-${stage + 1}-${eyes}`,
     label: `Your alter: ${s.name}, level ${prog.level}`,
-    glow: [mix(colors.bg, s.color, 0.1 + 0.02 * stage), mix(colors.bg, s.glow, 0.12 + 0.03 * stage), colors.bg],
+    // Ends in the grey of the other widgets, so they look like one set side by side.
+    glow: [mix(colors.bg, s.color, 0.1 + 0.02 * stage), mix(colors.bg, s.glow, 0.12 + 0.03 * stage), '#1C1C1E'],
   };
 }

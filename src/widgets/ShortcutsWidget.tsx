@@ -17,7 +17,7 @@ function Shortcuts(_props: object, env: WidgetEnvironment) {
         modifiers={[
           foregroundStyle('#FFFFFF'),
           frame({ maxWidth: Infinity, maxHeight: Infinity }),
-          background('#7676803D', shapes.roundedRectangle({ cornerRadius: 14 })),
+          background('#7676803D', shapes.roundedRectangle({ cornerRadius: 15 })),
         ]}
       >
         <Image systemName={symbol} modifiers={[font({ size: 18, weight: 'medium' }), frame({ height: 22 })]} />
