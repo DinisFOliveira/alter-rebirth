@@ -45,6 +45,7 @@ const TINTS = {
   sleep: ['#0B1230', '#26356F'],
   money: ['#3B2C08', '#0F0D0C'],
   food: ['#0C3A2D', '#0B0F12'],
+  balance: ['#43161F', '#0F0B0E'],
   moment: ['#2B1B47', '#0E0B16'],
   end: ['#17172C', '#0B0B12'],
 };
@@ -444,9 +445,33 @@ function Develop({ still }) {
   return <Animated.View style={[StyleSheet.absoluteFill, { backgroundColor: '#1A1712', opacity: dark }]} />;
 }
 
+// ---------- Balance: the areas side by side, the one behind in red ----------
+
+const AREA = { good: colors.accent2, fair: colors.gold, low: colors.danger };
+
+function Balance({ page, width, still }) {
+  return (
+    <View style={{ width: width - 56, gap: 18 }}>
+      {page.areas.map((a, i) => (
+        <View key={a.key} style={styles.area}>
+          <Ionicons name={a.icon} size={22} color={a.level === 'low' ? AREA.low : 'rgba(255, 255, 255, 0.7)'} />
+          <View style={{ flex: 1 }}>
+            <Text style={styles.areaName}>{a.label}</Text>
+            <View style={styles.areaTrack}>
+              <Arrive at={420 + i * 110} from="left" still={still} style={{ width: `${Math.max(5, Math.round(a.part * 100))}%` }}>
+                <View style={{ height: 12, borderRadius: 6, backgroundColor: AREA[a.level] }} />
+              </Arrive>
+            </View>
+          </View>
+        </View>
+      ))}
+    </View>
+  );
+}
+
 // ---------- A page ----------
 
-const DRAWINGS = { habit: Habit, train: Barbell, sleep: Sleep, food: Food, money: Money };
+const DRAWINGS = { habit: Habit, train: Barbell, sleep: Sleep, food: Food, money: Money, balance: Balance };
 
 /** One page (not the last: that one has buttons, see WeekStory.js). `top` and `bottom` are the room the bars and the edges need. */
 export default function WeekPage({ page, story, width, height, top, bottom, still }) {
@@ -505,6 +530,9 @@ const styles = accentStyles(() => ({
   note: { color: 'rgba(255, 255, 255, 0.6)', fontSize: 13, lineHeight: 18, textAlign: 'center', marginTop: 10 },
   coin: { width: 38, borderWidth: 1.5, borderColor: 'rgba(120, 74, 0, 0.45)' },
   noCoin: { width: 38, height: 6, borderRadius: 3, backgroundColor: 'rgba(255, 255, 255, 0.12)' },
+  area: { flexDirection: 'row', alignItems: 'center', gap: 14 },
+  areaName: { color: '#FFFFFF', fontSize: 15, lineHeight: 20, fontWeight: '700', marginBottom: 6 },
+  areaTrack: { height: 12, borderRadius: 6, backgroundColor: 'rgba(255, 255, 255, 0.12)', overflow: 'hidden' },
   moment: { flex: 1, alignSelf: 'stretch', alignItems: 'center', justifyContent: 'space-evenly' },
   kicker: { color: 'rgba(255, 255, 255, 0.7)', fontSize: 15, letterSpacing: 2, ...pixel },
   frame: { backgroundColor: '#F3EFE6', borderRadius: 6, padding: 14, paddingBottom: 0, transform: [{ rotate: '-3deg' }] },

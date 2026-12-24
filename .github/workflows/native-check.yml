@@ -1,0 +1,254 @@
+name: Native check
+
+# Does the Swift compile, and what does the watch app look like? For whoever has no Mac.
+# Push any commit to the branch `native-check` with the jobs to run in its message ("watch app phone",
+# and no "skip ci" tag). Nothing goes to Apple and no secret is used. Each run leaves the end of its
+# build logs and its pictures in the branch `native-check-shots`, in a folder with the run's number.
+#   watch  builds the watch app alone, presses its buttons and photographs every page
+#   app    builds everything that goes to TestFlight (app, widgets, watch): does it compile?
+#   phone  builds the iPhone app, swipes and taps in it, and photographs every page
+
+on:
+  push:
+    branches: ["native-check"]
+
+permissions:
+  contents: read
+
+env:
+  SHOTS_BRANCH: native-check-shots
+  KEEP_RUNS: 8
+
+jobs:
+  watch:
+    name: Watch app
+    if: contains(github.event.head_commit.message, 'watch')
+    runs-on: macos-26
+    timeout-minutes: 45
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+      - uses: maxim-lobanov/setup-xcode@v1
+        with:
+          xcode-version: latest-stable
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 24
+          cache: npm
+      - run: npm ci
+
+      # The watch app has no pods, so it builds from the project alone in a couple of minutes.
+      - name: Generate the native project
+        run: npx expo prebuild --platform ios --clean --no-install
+
+      - name: Add the tests and what the iPhone would send
+        run: |
+          node .github/native-check/snapshots.cjs /tmp/native-check
+          sips -s format png -Z 240 /tmp/native-check/picture.webp --out /tmp/native-check/picture.png
+          mkdir -p /tmp/native-check/out
+          ruby -e 'require "xcodeproj"' 2>/dev/null || gem install xcodeproj --no-document
+          ruby .github/native-check/add-tests.rb watch
+
+      - name: Build
+        shell: bash
+        run: |
+          set -o pipefail
+          xcodebuild build-for-testing \
+            -project ios/*.xcodeproj \
+            -scheme WatchTests \
+            -destination "generic/platform=watchOS Simulator" \
+            -derivedDataPath "$RUNNER_TEMP/derived" \
+            ARCHS=arm64 CODE_SIGN_IDENTITY=- CODE_SIGNING_REQUIRED=NO DEVELOPMENT_TEAM= COMPILER_INDEX_STORE_ENABLE=NO \
+            2>&1 | tee "$RUNNER_TEMP/watch.log" | xcbeautify --renderer github-actions
+
+      # The tests tap the buttons for real and photograph each page on the way.
+      - name: Tests on a watch
+        shell: bash
+        run: |
+          set -o pipefail
+          xcrun simctl list devices available | grep -i watch | tee /tmp/native-check/out/watches.txt
+          failed=0
+          # The middle one and the smallest one: what fits there fits anywhere.
+          for size in 46mm 40mm; do
+            udid="$(grep "$size" /tmp/native-check/out/watches.txt | tail -1 | grep -oE '[0-9A-F-]{36}')"
+            xcrun simctl bootstatus "$udid" -b
+            xcodebuild test-without-building \
+              -project ios/*.xcodeproj \
+              -scheme WatchTests \
+              -destination "platform=watchOS Simulator,id=$udid" \
+              -derivedDataPath "$RUNNER_TEMP/derived" \
+              2>&1 | tee -a "$RUNNER_TEMP/watch.log" | xcbeautify --renderer github-actions || failed=1
+            xcrun simctl shutdown "$udid"
+          done
+          exit $failed
+
+      - name: Leave the results in the shots branch
+        if: always()
+        shell: bash
+        env:
+          TOKEN: ${{ github.token }}
+        run: |
+          out=/tmp/native-check/out
+          mkdir -p "$out"
+          { grep -E "(error|warning): |^Test Case .*(passed|failed)" "$RUNNER_TEMP/watch.log" | sort -u | head -100; echo ----; tail -n 150 "$RUNNER_TEMP/watch.log"; } > "$out/watch.log" 2>&1 || true
+          bash .github/native-check/publish.sh watch "$out"
+
+  app:
+    name: App, widgets and watch
+    if: contains(github.event.head_commit.message, 'app')
+    runs-on: macos-26
+    timeout-minutes: 60
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+      - uses: maxim-lobanov/setup-xcode@v1
+        with:
+          xcode-version: latest-stable
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 24
+          cache: npm
+      - uses: actions/cache@v6
+        with:
+          path: ~/Library/Caches/CocoaPods
+          key: pods-${{ runner.os }}-${{ hashFiles('package-lock.json') }}
+          restore-keys: pods-${{ runner.os }}-
+      - run: npm ci
+
+      - name: Generate the native project
+        shell: bash
+        run: |
+          npx expo prebuild --platform ios --clean
+          echo "IOS_PROJECT=$(basename ios/*.xcodeproj .xcodeproj)" >> "$GITHUB_ENV"
+
+      # Debug, so the JavaScript isn't bundled: this is about the Swift.
+      - name: Build
+        shell: bash
+        run: |
+          set -o pipefail
+          xcodebuild build \
+            -workspace "ios/$IOS_PROJECT.xcworkspace" \
+            -scheme "$IOS_PROJECT" \
+            -configuration Debug \
+            -destination "generic/platform=iOS Simulator" \
+            -derivedDataPath "$RUNNER_TEMP/derived" \
+            ARCHS=arm64 ONLY_ACTIVE_ARCH=NO \
+            CODE_SIGNING_ALLOWED=NO COMPILER_INDEX_STORE_ENABLE=NO \
+            2>&1 | tee "$RUNNER_TEMP/app.log" | xcbeautify --renderer github-actions
+
+      # The Swift that only counts can be tried without a simulator: each module's tests/main.swift says how.
+      - name: Tests of the modules
+        if: success() || failure()
+        shell: bash
+        run: |
+          set -o pipefail
+          cd modules/alter-shortcuts 2>/dev/null || exit 0
+          { swiftc ios/ScreenLog.swift ios/AppNames.swift tests/main.swift -o "$RUNNER_TEMP/screen-tests" && "$RUNNER_TEMP/screen-tests" && echo "alter-shortcuts tests: passed"; } 2>&1 | tee "$RUNNER_TEMP/tests.log"
+
+      - name: Leave the results in the shots branch
+        if: always()
+        shell: bash
+        env:
+          TOKEN: ${{ github.token }}
+        run: |
+          mkdir -p "$RUNNER_TEMP/out"
+          # The pods have hundreds of warnings of their own: only ours are worth reading.
+          { cat "$RUNNER_TEMP/tests.log"; grep -E "error: " "$RUNNER_TEMP/app.log" | sort -u | head -100; grep -E "/(targets|modules|ExpoWidgetsTarget)/.*warning: " "$RUNNER_TEMP/app.log" | sort -u | head -60; echo ----; tail -n 150 "$RUNNER_TEMP/app.log"; } > "$RUNNER_TEMP/out/app.log" 2>&1 || true
+          bash .github/native-check/publish.sh app "$RUNNER_TEMP/out"
+
+  phone:
+    name: iPhone app in the simulator
+    if: contains(github.event.head_commit.message, 'phone')
+    runs-on: macos-26
+    timeout-minutes: 90
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+      - uses: maxim-lobanov/setup-xcode@v1
+        with:
+          xcode-version: latest-stable
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 24
+          cache: npm
+      - uses: actions/cache@v6
+        with:
+          path: ~/Library/Caches/CocoaPods
+          key: pods-${{ runner.os }}-${{ hashFiles('package-lock.json') }}
+          restore-keys: pods-${{ runner.os }}-
+      - run: npm ci
+
+      - name: Generate the native project
+        shell: bash
+        run: |
+          npx expo prebuild --platform ios --clean
+          echo "IOS_PROJECT=$(basename ios/*.xcodeproj .xcodeproj)" >> "$GITHUB_ENV"
+          ruby -e 'require "xcodeproj"' 2>/dev/null || gem install xcodeproj --no-document
+          ruby .github/native-check/add-tests.rb phone
+
+      # Release, as it goes to the App Store: the JavaScript goes inside and runs at full speed.
+      - name: Build
+        shell: bash
+        run: |
+          mkdir -p /tmp/native-check/out
+          set -o pipefail
+          xcodebuild build-for-testing \
+            -workspace "ios/$IOS_PROJECT.xcworkspace" \
+            -scheme PhoneTests \
+            -configuration Release \
+            -destination "generic/platform=iOS Simulator" \
+            -derivedDataPath "$RUNNER_TEMP/derived" \
+            ARCHS=arm64 ONLY_ACTIVE_ARCH=NO CODE_SIGN_IDENTITY=- CODE_SIGNING_REQUIRED=NO DEVELOPMENT_TEAM= COMPILER_INDEX_STORE_ENABLE=NO \
+            2>&1 | tee "$RUNNER_TEMP/phone.log" | xcbeautify --renderer github-actions
+
+      # First an empty app, for the swipes, then one full of made-up data, for the pictures.
+      - name: Tests on an iPhone
+        shell: bash
+        run: |
+          set -o pipefail
+          out=/tmp/native-check/out
+          xcrun simctl list devices available | grep iPhone | tee "$out/phones.txt"
+          udid="$(grep 'iPhone 17 Pro (' "$out/phones.txt" | tail -1 | grep -oE '[0-9A-F-]{36}')"
+          app="$(ls -d "$RUNNER_TEMP"/derived/Build/Products/Release-iphonesimulator/*.app | grep -v Tests | head -1)"
+          id="$(/usr/libexec/PlistBuddy -c 'Print :CFBundleIdentifier' "$app/Info.plist")"
+          # The time zone where it is early in the afternoon: at night the app opens on its sleep screen.
+          hour=$((10#$(date -u +%H) - 13))
+          printf 'Etc/GMT%+d' "$hour" > "$out/zone.txt"
+          xcrun simctl bootstatus "$udid" -b
+          run() {
+            xcodebuild test-without-building \
+              -workspace "ios/$IOS_PROJECT.xcworkspace" \
+              -scheme PhoneTests \
+              -configuration Release \
+              -destination "platform=iOS Simulator,id=$udid" \
+              -derivedDataPath "$RUNNER_TEMP/derived" \
+              -only-testing:"PhoneTests/PhoneTests/$1" \
+              2>&1 | tee -a "$RUNNER_TEMP/phone.log" | xcbeautify --renderer github-actions
+          }
+          failed=0
+          run testSwipes || failed=1
+          xcrun simctl terminate "$udid" "$id" || true
+          xcrun simctl install "$udid" "$app"
+          TZ="$(cat "$out/zone.txt")" node .github/native-check/seed.cjs "$(xcrun simctl get_app_container "$udid" "$id" data)" "$id"
+          run testPages || failed=1
+          exit $failed
+
+      - name: Leave the results in the shots branch
+        if: always()
+        shell: bash
+        env:
+          TOKEN: ${{ github.token }}
+        run: |
+          out=/tmp/native-check/out
+          mkdir -p "$out"
+          { grep -E "error: |^Test Case .*(passed|failed)" "$RUNNER_TEMP/phone.log" | sort -u | head -100; echo ----; tail -n 150 "$RUNNER_TEMP/phone.log"; } > "$out/phone.log" 2>&1 || true
+          bash .github/native-check/publish.sh phone "$out"

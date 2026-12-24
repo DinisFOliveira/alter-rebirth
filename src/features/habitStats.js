@@ -5,10 +5,9 @@
 import { shiftDay, daysBetween, parseDay } from './dates';
 import { PLAN_HABITS, nameKey } from './habitPresets';
 import { perObject } from './memo';
-import { habitParts, habitStreak, habitWeekStreak, isWeekly } from './store';
+import { habitParts, habitStreak, habitWeekStreak, isDayOff, isWeekOff, isWeekly } from './store';
 import { usualTime } from './tickTimes';
 import { sessionsPerWeek } from './training';
-import { isVacation } from './wellbeing';
 
 // ---------- Strength ----------
 
@@ -50,11 +49,15 @@ function calendar(state, today) {
     }
     const days = [];
     for (let d = first; d <= today; d = shiftDay(d, 1)) days.push(d);
-    const off = days.map((d) => !!state.badDays?.[d] || isVacation(state, d));
-    known.set(today, { ticks, days, off, weekday: (parseDay(first).getDay() + 6) % 7, stats: new Map() });
+    const off = days.map((d) => isDayOff(state, d));
+    const exams = (state.vacations || []).some((v) => v.why === 'exams');
+    known.set(today, { ticks, days, off, exams, weekday: (parseDay(first).getDay() + 6) % 7, stats: new Map() });
   }
   return known.get(today);
 }
+
+/** The days that don't count for a habit: in exams, only for the ones they don't ask for. */
+const offFor = (state, { days, off, exams }, habit) => (exams ? days.map((d) => isDayOff(state, d, habit.id)) : off);
 
 /** How many times a week a habit asks for: once, the workouts of your program for Gym, or every day. */
 function timesAWeek(state, habit) {
@@ -133,11 +136,17 @@ export function milestoneAt(total) {
 
 // ---------- One habit ----------
 
-const longestRun = (keys, step) => {
+/** The most times in a row, `step` days apart; the ones missed in between that were off don't end it. */
+const longestRun = (keys, step, off) => {
+  const follows = (a, b) => {
+    let d = shiftDay(a, step);
+    while (d < b && off(d)) d = shiftDay(d, step);
+    return d >= b;
+  };
   let best = 0;
   let run = 0;
   keys.forEach((k, i) => {
-    run = i && daysBetween(keys[i - 1], k) === step ? run + 1 : 1;
+    run = i && follows(keys[i - 1], k) ? run + 1 : 1;
     best = Math.max(best, run);
   });
   return best;
@@ -145,7 +154,9 @@ const longestRun = (keys, step) => {
 
 /** The last 26 weeks of a habit, Monday first: a list of weeks of 7 { day, kind }. */
 export function heatMap(state, habit, today) {
-  const { ticks, days, off } = calendar(state, today);
+  const cal = calendar(state, today);
+  const { ticks, days } = cal;
+  const off = offFor(state, cal, habit);
   const done = new Set(ticks[habit.id] || []);
   const first = ticks[habit.id]?.[0];
   const offDays = new Set(days.filter((_, i) => off[i]));
@@ -170,6 +181,7 @@ export function heatMap(state, habit, today) {
 export function habitStats(state, habit, today) {
   const cal = calendar(state, today);
   if (cal.stats.has(habit)) return cal.stats.get(habit);
+  const off = offFor(state, cal, habit);
   const list = cal.ticks[habit.id] || [];
   const done = new Set(list);
   const total = list.length;
@@ -177,7 +189,7 @@ export function habitStats(state, habit, today) {
   const weekly = isWeekly(habit);
   const times = timesAWeek(state, habit);
   const from = first ? daysBetween(cal.days[0], first) : cal.days.length;
-  const { series, idle } = grow(cal, from, done, habit, times);
+  const { series, idle } = grow({ ...cal, off }, from, done, habit, times);
   const last = series[series.length - 1];
   const now = parseDay(today);
   const weekday = (day) => (parseDay(day).getDay() + 6) % 7;
@@ -187,7 +199,7 @@ export function habitStats(state, habit, today) {
     const at = weekdays[(cal.weekday + i) % 7];
     const did = done.has(cal.days[i]);
     if (did) at.done += 1;
-    if (!weekly && (did || (!cal.off[i] && cal.days[i] < today))) at.of += 1;
+    if (!weekly && (did || (!off[i] && cal.days[i] < today))) at.of += 1;
   }
   // Leaning starts after about two misses in its own rhythm, and is complete some ten later (four for a weekly one).
   const gap = idle / (7 / times);
@@ -199,7 +211,9 @@ export function habitStats(state, habit, today) {
     age: series.length, // days since the first time, today included
     doneToday: done.has(today),
     streak: weekly ? habitWeekStreak(state, habit.id, now) : habitStreak(state, habit.id, now),
-    best: weekly ? longestRun([...new Set(list.map((d) => shiftDay(d, -weekday(d))))], 7) : longestRun(list, 1),
+    best: weekly
+      ? longestRun([...new Set(list.map((d) => shiftDay(d, -weekday(d))))], 7, (monday) => isWeekOff(state, shiftDay(monday, 6), habit.id))
+      : longestRun(list, 1, (d) => isDayOff(state, d, habit.id)),
     unit: weekly ? 'week' : 'day',
     strength: Math.round(last?.value ?? 0),
     stage: last?.stage ?? 0,
@@ -276,7 +290,7 @@ export function bestCompany(state, today) {
   for (let n = 1; n <= LOOK_BACK; n += 1) {
     const d = shiftDay(today, -n);
     if (d < start) break;
-    if (!state.badDays?.[d] && !isVacation(state, d) && habits.some((h) => state.completions[d]?.includes(h.id))) days.push(d);
+    if (!isDayOff(state, d) && habits.some((h) => state.completions[d]?.includes(h.id))) days.push(d);
   }
   let found = null;
   for (const habit of habits) {

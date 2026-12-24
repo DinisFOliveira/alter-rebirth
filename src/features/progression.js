@@ -19,6 +19,9 @@
  *   win back half of the XP the relapse took (redemption).
  * - Vacation days (see wellbeing.js) are never judged: no penalty, no strike, no multiplier, no
  *   streak bonus. Habits still give their plain XP.
+ * - In exams a few core habits decide the day, and the XP still goes by all of them.
+ * - The way back after a relapse is soft: any one core habit keeps the first day, two the next, then all again. Kept
+ *   isn't perfect: it gives no bonus, so falling on purpose never pays.
  * - Focus blocks and social challenges (even the ones that went badly) give XP too.
  * Days are judged from program.judgeFrom (the day these rules arrived) and never today,
  * which is still open.
@@ -27,10 +30,11 @@
 import { stages } from './alter';
 import { addDays, dayKey, daysBetween, parseDay } from './dates';
 import { focusTimeOn, withBlock } from './life';
-import { STREAK_BLOCK, STREAK_XP, coreFor, hasCore, isFirstDay, isPerfectDay } from './program';
+import { perObject } from './memo';
+import { STREAK_BLOCK, STREAK_XP, coreFor, hasCore, isFirstDay, isPerfectDay, wholeCore } from './program';
 import { REVIEW_XP, isReviewed } from './review';
-import { prsOn } from './training';
-import { isRestDay, isVacation } from './wellbeing';
+import { prsOn, workSets } from './training';
+import { badDayAvailable, isRestDay, isVacation, withBadDay } from './wellbeing';
 
 export const RULES = {
   strikesToRelapse: 3,
@@ -41,23 +45,25 @@ export const RULES = {
 };
 
 /**
- * The sets of rules. program.xpRules = [{ from: day, key }] says which one counts from each day on, so new rules
- * never judge the past again; days before the first entry go by 'first'.
+ * The sets of rules. program.xpRules = [{ from: day, key, soft }] says which one counts from each day on, so new rules
+ * never judge the past again; days before the first entry go by 'first'. `soft`: with the soft way back after a relapse.
  * - firm: a miss costs at most three misses' worth and a relapse at most relapseMax XP, and a miss halves the
  *   streak's bonus instead of ending it. Focus counts by the minute, FOCUS_STEP minutes for 1 XP.
  * - fair: firm, and being one core habit short (of 3 or more) is no miss: the bonus slips SLIP days. The core habits
  *   share CORE_XP a day, the others give a little up to EXTRA_MAX, and a workout counts by its sets.
+ * - work: fair, and warm-up sets don't count in a workout.
  * - gentle: fair, and nothing is ever taken away: no strikes, no relapses. Under fair, a rough day (state.badDays,
  *   one a week) goes by these.
  */
 const FIRST = { missCap: Infinity, relapseMax: Infinity, keepHalf: false, byMinute: false, shared: false, gentle: false };
 const FIRM = { ...FIRST, missCap: 3, relapseMax: 500, keepHalf: true, byMinute: true };
 const FAIR = { ...FIRM, shared: true };
+const WORK = { ...FAIR, workOnly: true };
 const GENTLE = { ...FAIR, gentle: true };
 const ROUGH = { ...GENTLE, rough: true };
-export const RULE_SETS = { first: FIRST, firm: FIRM, fair: FAIR, gentle: GENTLE };
+export const RULE_SETS = { first: FIRST, firm: FIRM, fair: FAIR, work: WORK, gentle: GENTLE };
 /** The rules everyone moves to, from the day this version arrives. */
-export const NEW_RULES = 'fair';
+export const NEW_RULES = 'work';
 export const CORE_XP = 60;
 export const EXTRA_XP = 5;
 export const EXTRA_MAX = 15;
@@ -75,8 +81,12 @@ export function ruleSetOn(state, day) {
 /** The rules that judge a day: its set's, or the gentle ones if you called it a rough day. */
 export function rulesOn(state, day) {
   const set = ruleSetOn(state, day);
-  return set.shared && !set.gentle && state.badDays?.[day] ? ROUGH : set;
+  return set.shared && !set.gentle && state.badDays?.[day] ? { ...ROUGH, workOnly: set.workOnly } : set;
 }
+
+const RESTART_DAYS = 2;
+/** Whether a day can be part of a soft way back: only where a relapse can happen, and from the day it arrived. */
+const canRestart = (state, day, rules) => rules.shared && !rules.gentle && (state.program?.xpRules || []).some((e) => e.soft && e.from <= day);
 
 export const WORKOUT_XP = 25;
 export const PR_XP = 10;
@@ -102,10 +112,10 @@ export function blockXp(state, timer) {
 /** XP from what you did on a day, before any multiplier: habits, review, workout, focus, courage. */
 function dayParts(state, d, xpById, rules) {
   const done = state.completions[d] || [];
-  const core = coreFor(state, d);
-  const coreDone = core.filter((id) => done.includes(id)).length;
+  const core = wholeCore(state, d);
+  const count = (ids) => ids.filter((id) => done.includes(id)).length;
   let habits = rules.shared
-    ? (core.length ? Math.round(CORE_XP * (coreDone / core.length) ** 2) : 0) + Math.min(EXTRA_MAX, EXTRA_XP * done.filter((id) => !core.includes(id)).length)
+    ? (core.length ? Math.round(CORE_XP * (count(core) / core.length) ** 2) : 0) + Math.min(EXTRA_MAX, EXTRA_XP * done.filter((id) => !core.includes(id)).length)
     : done.reduce((n, id) => n + (xpById[id] ?? DEFAULT_HABIT_XP), 0);
   if (isReviewed(state.journal[d])) habits += REVIEW_XP;
   const w = state.training?.sessions?.[d];
@@ -113,13 +123,21 @@ function dayParts(state, d, xpById, rules) {
   const workout = w?.finished ? workoutXp(w, prs, rules) : 0;
   const focus = focusXp(state, d);
   const social = SOCIAL_XP * (state.social?.log || []).filter((e) => e.day === d).length;
-  return { habits, workout, prs, extra: focus + social, near: rules.shared && core.length > 2 && coreDone === core.length - 1 };
+  const asked = coreFor(state, d);
+  const coreDone = count(asked);
+  return { habits, workout, prs, extra: focus + social, asked: asked.length, coreDone, near: rules.shared && asked.length > 2 && coreDone === asked.length - 1 };
+}
+
+/** What a day's workout gives once it is finished, by that day's rules. */
+export function sessionXp(state, day) {
+  const session = state.training?.sessions?.[day];
+  return session ? workoutXp(session, prsOn(state.training, day).length, rulesOn(state, day)) : 0;
 }
 
 /** A finished workout's XP: by its sets when the rules say so (a full one has FULL_WORKOUT), plus its records. */
 function workoutXp(session, prs, rules) {
   if (!rules.shared) return WORKOUT_XP + PR_XP * prs;
-  const sets = session.exercises.reduce((n, e) => n + e.sets.length, 0);
+  const sets = session.exercises.reduce((n, e) => n + (rules.workOnly ? workSets(e) : e.sets).length, 0);
   return Math.round(WORKOUT_XP * Math.min(1, sets / FULL_WORKOUT)) + PR_XP * Math.min(MAX_PRS, prs);
 }
 
@@ -147,8 +165,18 @@ export function levelInfo(xp) {
 const MAX_POWER = Math.round((RULES.maxMultiplier - 1) / RULES.streakBonus);
 export const multiplierFor = (streakDays) => Math.min(RULES.maxMultiplier, 1 + RULES.streakBonus * streakDays);
 
-/** Replays the whole history and returns XP, level, streak, strikes and what happened. */
+const replays = perObject(() => new Map());
+
+/** Replays the whole history and returns XP, level, streak, strikes and what happened. Once per state: a dozen places ask. */
 export function progression(state, today = dayKey()) {
+  const known = replays(state);
+  const key = `${today} ${dayKey()}`; // today goes by the core habits you have now
+  if (!known.has(key)) known.set(key, replay(state, today));
+  const prog = known.get(key);
+  return { ...prog, ...levelInfo(prog.xp) }; // the rank's name depends on the style of alters
+}
+
+function replay(state, today) {
   const xpById = Object.fromEntries([...(state.archivedHabits || []), ...state.habits].map((h) => [h.id, h.xp]));
   const startDay = state.program?.startDay || today;
   const judgeFrom = state.program?.judgeFrom || today;
@@ -170,6 +198,7 @@ export function progression(state, today = dayKey()) {
   const events = [];
   let pendingComeback = false;
   let redemption = null; // { lost, run } after a relapse
+  let restart = 0; // the day of the soft way back you are on, 1 or 2; one that isn't kept comes again
   const earned = {}; // XP each day gave, bonuses included (what a miss took isn't in here)
 
   const days = Math.max(0, daysBetween(first, today));
@@ -213,6 +242,8 @@ export function progression(state, today = dayKey()) {
     earned[d] = xp - before;
 
     if (ruled && d < today) {
+      const enough = restart > 0 && parts.coreDone >= Math.min(restart, parts.asked);
+      if (enough) restart = restart < RESTART_DAYS ? restart + 1 : 0;
       if (perfect) {
         streak += 1;
         power = Math.min(MAX_POWER, power + 1);
@@ -225,6 +256,9 @@ export function progression(state, today = dayKey()) {
         }
       } else if (isRestDay(state, d)) {
         events.push({ day: d, type: 'rest', xp: 0, text: 'Rough day · no strike' });
+      } else if (enough && canRestart(state, d, rules)) {
+        missesInRow = 0;
+        events.push({ day: d, type: 'near', xp: 0, text: 'On the way back · no strike' });
       } else if (parts.near) {
         missesInRow = 0;
         power = Math.max(0, power - SLIP);
@@ -260,6 +294,7 @@ export function progression(state, today = dayKey()) {
           lost += drop;
           strikes = 0;
           pendingComeback = true;
+          restart = 1;
           redemption = drop > 0 ? { lost: drop, run: 0 } : null; // nothing taken, nothing to win back
           events.push({ day: d, type: 'relapse', xp: -drop, text: to < from ? `Relapse · level ${from} → ${to}` : 'Relapse' });
         }
@@ -271,19 +306,22 @@ export function progression(state, today = dayKey()) {
   const todayPerfect = startDay <= today && !todayVacation && isPerfectDay(state, today);
   const todayRest = !todayPerfect && isRestDay(state, today);
   const rules = rulesOn(state, today);
+  const now = dayParts(state, today, xpById, rules);
+  const soft = restart > 0 && restart < now.asked && !todayPerfect && !todayVacation && today >= judgeFrom && canRestart(state, today, rules);
   // Was yesterday a judged miss? (For "never miss twice".)
   const lastEvent = events[events.length - 1];
   const yesterday = dayKey(addDays(parseDay(today), -1));
   const missedYesterday = events.some((e) => e.day === yesterday && (e.type === 'miss' || e.type === 'relapse'));
   return {
     xp,
-    ...levelInfo(xp),
     streak: streak + (todayPerfect ? 1 : 0),
     // What finishing today's core habits is worth (or is already giving).
     multiplier: multiplierFor(power + 1),
     rules,
-    // One core habit short today, which these rules forgive.
-    todayNear: !todayPerfect && dayParts(state, today, xpById, rules).near,
+    // Not perfect, but safe: one core habit short, or enough for this day of the way back.
+    todayNear: !todayPerfect && (now.near || (soft && now.coreDone >= restart)),
+    // After a relapse: how many core habits, any of them, are enough today, and how many are done. Null when all count.
+    restart: soft ? { need: restart, done: now.coreDone } : null,
     todayPerfect,
     todayRest,
     // Nothing to lose yet: the day you start is never a miss.
@@ -304,4 +342,16 @@ export function progression(state, today = dayKey()) {
     comebackWaiting: pendingComeback,
     redemption: redemption ? { run: redemption.run, need: REDEEM_DAYS, back: Math.round(redemption.lost / 2) } : null,
   };
+}
+
+/**
+ * "Yesterday was a rough day": { day, back, level }, with the XP that gives back and the level it leaves you on, or null
+ * when it can't be one: it wasn't a miss, or there is another in the same week. setBadDay(day, true) says so.
+ */
+export function roughYesterday(state, today = dayKey()) {
+  const prog = progression(state, today);
+  const day = dayKey(addDays(parseDay(today), -1));
+  if (!prog.missedYesterday || !badDayAvailable(state, day).ok) return null;
+  const after = progression({ ...state, badDays: withBadDay(state, day, true) }, today);
+  return after.missedYesterday ? null : { day, back: after.xp - prog.xp, level: after.level };
 }

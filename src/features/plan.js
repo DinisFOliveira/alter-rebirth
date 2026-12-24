@@ -13,6 +13,7 @@
  */
 import { dayKey, daysBetween, parseDay, shiftDay } from './dates';
 import { perObject } from './memo';
+import { daysOff } from './wellbeing';
 
 export const KCAL_PER_KG = 7700;
 /** Fat lost per week in the cut: 0.325 kg/week, about 90% of it fat. */
@@ -23,6 +24,8 @@ export const MIN_KCAL = { male: 1500, female: 1200 };
 /** How far all the Monday changes together can take you from maintenance plus the phase's own change. */
 const MAX_DRIFT = 600;
 const FREEZE_DAYS = 14;
+/** Days off in the week behind a Monday from which it changes nothing: that week says little about the plan. */
+const OFF_WEEK = 3;
 
 export const PHASE_INFO = {
   build: {
@@ -271,11 +274,10 @@ function trendBetween(body, from, to, minPoints) {
 
 /** Average weight over the 7 days ending on `day`. */
 export function weekAverage(body, day) {
-  const from = shift(day, -6);
-  const vals = Object.entries(body.weights)
-    .filter(([k]) => k >= from && k <= day)
-    .map(([, kg]) => kg);
-  return vals.length ? { kg: vals.reduce((a, b) => a + b, 0) / vals.length, count: vals.length } : null;
+  return once(body, `average ${day}`, () => {
+    const days = daysWithin(body.weights, shift(day, -6), shift(day, 1));
+    return days.length ? { kg: days.reduce((n, d) => n + body.weights[d], 0) / days.length, count: days.length } : null;
+  });
 }
 
 /** Your average weight in the week before a Monday, or null with fewer than 2 weigh-ins. */
@@ -291,14 +293,13 @@ export function weekWeight(body, monday) {
  * (you started using the app later), then the last one before; only then the plan's start weight.
  */
 export function weightNear(state, day, until = day) {
-  const days = Object.keys(state.body.weights).sort();
-  let best = null;
-  for (const k of days) {
-    const d = Math.abs(daysBetween(k, day));
-    if (d <= 7 && (!best || d < best.d)) best = { d, k };
-  }
-  const found = best?.k ?? days.find((k) => k > day && k <= until) ?? days.filter((k) => k < day && daysBetween(k, day) <= 60).pop();
-  return found ? state.body.weights[found] : state.plan.startWeight;
+  const { weights } = state.body;
+  const gap = (k) => Math.abs(daysBetween(k, day));
+  const near = daysWithin(weights, shift(day, -7), shift(day, 8));
+  const found = near.length
+    ? near.reduce((a, b) => (gap(b) < gap(a) ? b : a))
+    : (daysWithin(weights, shift(day, 1), shift(until, 1))[0] ?? daysWithin(weights, shift(day, -60), day).pop());
+  return found ? weights[found] : state.plan.startWeight;
 }
 
 /**
@@ -371,8 +372,8 @@ function cutIsOver(state, day, info) {
 /**
  * Today's targets. Calories start at maintenance + the phase adjustment and only change on
  * Mondays, by at most 150 kcal, when the 2-week weight trend is outside the phase's range and you
- * were eating about what the plan asks. `held` is the last Monday, when it stayed: because you weren't
- * (`eaten`), or because it was already as low (`limit` -1) or as high (1) as the plan goes.
+ * were eating about what the plan asks; never after a week on holiday or ill. `held` is the last Monday, when it
+ * stayed: because you weren't (`eaten`), or because it was already as low (`limit` -1) or as high (1) as the plan goes.
  * A cut that is over (`lightest`) holds your weight instead.
  */
 export function dayTargets(state, day = dayKey()) {
@@ -424,7 +425,7 @@ function averageEaten(body, from, to) {
 /** What the Monday check-in on `monday` decides, given the calorie target before it. */
 function mondayCheck(state, monday, kcal, info) {
   const rate = weightRate(state.body, shift(monday, -14), monday);
-  if (rate == null) return { step: 0, rate: null };
+  if (rate == null || daysOff(state, shift(monday, -7), monday) >= OFF_WEEK) return { step: 0, rate };
   const [lo, hi] = info.range;
   const dir = rate > hi ? -1 : rate < lo ? 1 : 0;
   if (!dir) return { step: 0, rate };

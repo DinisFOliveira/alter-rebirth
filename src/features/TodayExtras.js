@@ -5,22 +5,27 @@ import { shiftDay } from './dates';
 import { weekToReview } from './insights';
 import { TabContext } from './nav';
 import { REVIEW_XP, isReviewed } from './review';
-import { focusMinutes, haircutStatus, shortClean, socialThisWeek } from './life';
+import { focusMinutes, shortClean, socialThisWeek } from './life';
 import { daySummary, eur } from './money';
 import { fmt } from './planUi';
+import QuitPage from './QuitPage';
 import { celebrate } from './Party';
-import { COMEBACK_XP, SOCIAL_XP, progression } from './progression';
+import { COMEBACK_XP, SOCIAL_XP, progression, roughYesterday } from './progression';
 import { shortDate } from './plan';
+import { screenLine } from './screenTime';
 import { dayKey, useStore } from './store';
 import { accentStyles, colors, MIN_TAP, pixel } from './theme';
 import { showToast } from './toast';
+import { timeOffText } from './TimeOff';
+import { TIME_OFF, timeOffNow } from './wellbeing';
 import { WeekDoor } from './WeekDoor';
 
 /** How long you've been clean of your main vice. */
 export function AlterNote({ now }) {
   const { state } = useStore();
   const quit = state.quits[0];
-  if (!quit) return null;
+  const scrolling = screenLine(state, dayKey(now));
+  if (!quit && !scrolling) return null;
   return (
     <View style={styles.alterNote}>
       {quit ? (
@@ -28,6 +33,7 @@ export function AlterNote({ now }) {
           🛡️ {quit.name}: <Text style={{ color: colors.fire, fontWeight: '700' }}>{shortClean(now.getTime() - quit.startedAt)}</Text> clean
         </Text>
       ) : null}
+      {scrolling ? <Text style={styles.quitText}>📱 {scrolling}</Text> : null}
     </View>
   );
 }
@@ -60,28 +66,40 @@ export function AwayCard({ gap, today }) {
   );
 }
 
-/** The day after a miss: don't let it become two. Also shows a comeback or redemption in progress. */
-export function NeverMissTwice({ prog }) {
+/** The day after a miss: don't let it become two (`quiet`: your coach says so already, or you want no pushing). Also shows a comeback or redemption in progress. */
+export function NeverMissTwice({ prog, today, quiet, why }) {
+  const { state, setBadDay } = useStore();
   if (prog.todayVacation) return null;
   const lines = [];
-  if (prog.missedYesterday && !prog.todayPerfect) {
+  const slipped = prog.missedYesterday && !prog.todayPerfect && !quiet;
+  const rough = roughYesterday(state, today);
+  if (prog.restart) {
+    lines.push(prog.todayNear ? 'Today is safe. Anything more is extra.' : `The way back starts small: ${prog.restart.need === 1 ? 'one core habit is' : 'two core habits are'} enough today.`);
+  } else if (slipped) {
     lines.push('Yesterday slipped. Never miss twice: today is the day that counts. Start with the easiest core habit, now.');
   }
-  if (prog.comebackWaiting) lines.push(`💪 Comeback bonus: your first perfect day after the relapse gives +${COMEBACK_XP} XP.`);
+  if (prog.comebackWaiting) lines.push(`Comeback bonus: your first perfect day after the relapse gives +${COMEBACK_XP} XP.`);
   if (prog.redemption) {
     lines.push(
-      `🔁 Redemption: ${prog.redemption.run}/${prog.redemption.need} perfect days in a row win back ${prog.redemption.back} XP from the relapse.`
+      `Redemption: ${prog.redemption.run}/${prog.redemption.need} perfect days in a row win back ${prog.redemption.back} XP from the relapse.`
     );
   }
-  if (!lines.length) return null;
+  if (!lines.length && !rough) return null;
+  // The day after a relapse is the day your own reason is worth the most.
+  if (prog.comebackWaiting && why) lines.push(`You said why: “${why}”.`);
   return (
     <View style={styles.missCard} accessibilityRole="summary">
-      <Text style={styles.missTitle}>{prog.missedYesterday && !prog.todayPerfect ? '↩️ Never miss twice' : '↩️ Getting back up'}</Text>
+      <Text style={styles.missTitle}>{slipped && !prog.restart ? '↩️ Never miss twice' : lines.length ? '↩️ Getting back up' : '🌧️ Was yesterday a rough day?'}</Text>
       {lines.map((l) => (
         <Text key={l} style={styles.missText}>
           {l}
         </Text>
       ))}
+      {rough ? (
+        <Pressable onPress={() => setBadDay(rough.day, true)} accessibilityRole="button" style={styles.roughLink}>
+          <Text style={styles.roughText}>{lines.length ? 'It was a rough day' : 'Yes'}, don’t count it (once a week)</Text>
+        </Pressable>
+      ) : null}
     </View>
   );
 }
@@ -92,30 +110,50 @@ export function WeekSummaryCard({ today, now }) {
   const look = weekToReview(state, today, now);
   const [monday, setMonday] = useState(null); // the week whose door was here last: closing its story marks it seen
   if (look && look.monday !== monday) setMonday(look.monday);
-  return <WeekDoor end={look ? shiftDay(look.monday, 6) : null} title="Your week is ready" onSeen={() => setPref('weekSeen', monday)} />;
+  // What it picked for next week isn't said once and forgotten: your coach asks for it first (see guide.js).
+  const onSeen = (story) => {
+    setPref('weekSeen', monday);
+    const { id } = story?.pages.find((p) => p.key === 'end')?.focus ?? {};
+    setPref('weekHabit', id ? { id, from: shiftDay(monday, 7) } : null);
+  };
+  return <WeekDoor end={look ? shiftDay(look.monday, 6) : null} title="Your week is ready" onSeen={onSeen} />;
 }
 
-/** Vacation mode is on: say so, with a way out. */
-export function VacationBanner({ prog }) {
-  const { endVacation } = useStore();
-  if (!prog.todayVacation) return null;
+/** You are off: what for, until when, and a way out. */
+export function VacationBanner() {
+  const { state, endTimeOff } = useStore();
+  const today = dayKey();
+  const off = timeOffNow(state, today);
+  if (!off || off.from > today) return null;
+  const { icon, name } = TIME_OFF.find((t) => t.key === off.why);
   return (
     <View style={styles.vacation} accessibilityRole="summary">
       <View style={{ flex: 1 }}>
-        <Text style={styles.vacationTitle}>🏖️ Vacation mode</Text>
-        <Text style={styles.vacationText}>Nothing can be lost: no strikes, no penalties. No multipliers either. Habits still give their XP.</Text>
+        <Text style={styles.vacationTitle}>
+          {icon} {name}
+          {off.to ? ` until ${off.to === today ? 'tonight' : shortDate(off.to)}` : ''}
+        </Text>
+        <Text style={styles.vacationText}>{timeOffText(state, off, today)}</Text>
       </View>
-      <Pressable onPress={() => endVacation()} accessibilityRole="button" accessibilityLabel="End vacation mode" style={styles.endBtn}>
+      <Pressable onPress={() => endTimeOff(today)} accessibilityRole="button" accessibilityLabel={`End ${name.toLowerCase()} now`} style={styles.endBtn}>
         <Text style={styles.link}>End</Text>
       </Pressable>
     </View>
   );
 }
 
+const IGNORED = 21; // days without one done: from then on the card is a line, until you open it
+
 /** One social challenge a week, from easy to hard. Going for it is the win, whatever happens. */
 export function SocialCard({ today }) {
   const { state, logSocial, undoSocial } = useStore();
+  const [open, setOpen] = useState(false);
   const s = socialThisWeek(state, today);
+  const since = shiftDay(today, -IGNORED);
+  const ignored = (state.program?.judgeFrom ?? today) < since && !(state.social?.log || []).some((e) => e.day > since);
+  if (ignored && !open) {
+    return <LinkList items={[{ key: 'social', icon: 'chatbubbles', color: colors.accentText, label: 'This week’s challenge', onPress: () => setOpen(true) }]} />;
+  }
   const log = (ok) => {
     logSocial(today, s.challenge.key, ok);
     celebrate({ key: `social-${today}`, emoji: '🗣️', title: ok ? 'Challenge done' : 'You went for it', sub: ok ? `+${SOCIAL_XP} XP` : `That's the whole point. +${SOCIAL_XP} XP` });
@@ -146,28 +184,16 @@ export function SocialCard({ today }) {
   );
 }
 
-/** Every 4 weeks: time for a haircut. */
-export function HaircutNote({ today }) {
-  const { state, setHaircut } = useStore();
-  const h = haircutStatus(state, today);
-  if (!h?.due) return null;
-  return (
-    <View style={styles.socialDone}>
-      <Text style={styles.socialDoneText}>💇 {h.since} days since your last haircut. Book one?</Text>
-      <Pressable onPress={() => setHaircut(today)} accessibilityRole="button" accessibilityLabel="I got a haircut today" style={styles.endBtn}>
-        <Text style={styles.link}>Done today</Text>
-      </Pressable>
-    </View>
-  );
-}
-
 /**
- * The day's tools in one list: the review (a sheet since it left the tab bar), the focus timer (or the
+ * The day's tools in one list: a hand in a hard moment, the review (a sheet since it left the tab bar), the focus timer (or the
  * one running), the minimum day when it can be taken, and someone to talk to.
  */
 export function DayLinks({ today, now, onFocus, onMinimum, onSupport }) {
   const { state } = useStore();
   const openTab = useContext(TabContext);
+  const [quit, setQuit] = useState(null); // the quit whose hard moment is open
+  // The youngest one is the one that pulls.
+  const urge = [...state.quits].sort((a, b) => b.startedAt - a.startedAt)[0];
   const reviewed = isReviewed(state.journal[today]);
   const { money } = state;
   const safe = daySummary(state, today);
@@ -175,6 +201,7 @@ export function DayLinks({ today, now, onFocus, onMinimum, onSupport }) {
   const blocks = state.focus?.[dayKey(now)] || 0;
   const left = t ? Math.max(0, Math.ceil((t.endsAt - now.getTime()) / 60000)) : 0;
   return (
+    <>
     <LinkList
       style={{ marginTop: 4 }}
       items={[
@@ -196,6 +223,10 @@ export function DayLinks({ today, now, onFocus, onMinimum, onSupport }) {
           value: t ? null : `${focusMinutes(state)} min${blocks ? ` · ${blocks} today` : ''}`,
           onPress: onFocus,
         },
+        // An urge lasts minutes: the way out has to be here, not three taps away.
+        urge
+          ? { key: 'hard', icon: 'leaf', color: colors.gold, label: 'Hard moment?', sub: 'One minute of slow breathing', onPress: () => setQuit({ id: urge.id, breathe: true }) }
+          : null,
         // Only when you use Money: the quickest way to log, with what today still has.
         money.log.length || money.budget
           ? {
@@ -213,6 +244,8 @@ export function DayLinks({ today, now, onFocus, onMinimum, onSupport }) {
         onSupport ? { key: 'support', icon: 'heart', color: colors.danger, label: 'Need to talk to someone?', onPress: onSupport } : null,
       ]}
     />
+    <QuitPage open={quit} now={now.getTime()} onClose={() => setQuit(null)} />
+    </>
   );
 }
 
@@ -221,6 +254,8 @@ const styles = accentStyles(() => ({
   quitText: { color: colors.muted, fontSize: 13 },
   missCard: { backgroundColor: '#1F1A2E', borderRadius: 14, padding: 14, marginBottom: 14, borderWidth: 1, borderColor: colors.accentText },
   missTitle: { color: colors.text, fontSize: 15, fontWeight: '800' },
+  roughLink: { minHeight: MIN_TAP, justifyContent: 'center', alignSelf: 'flex-start' },
+  roughText: { color: colors.accentText, fontSize: 14, fontWeight: '700' },
   missText: { color: colors.text, fontSize: 13, lineHeight: 19, marginTop: 4 },
   vacation: { flexDirection: 'row', alignItems: 'center', gap: 10, backgroundColor: '#10282A', borderRadius: 14, padding: 14, marginBottom: 14, borderWidth: 1, borderColor: '#1F6B66' },
   vacationTitle: { color: colors.text, fontSize: 15, fontWeight: '800' },

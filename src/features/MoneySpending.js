@@ -15,7 +15,6 @@ import {
   lastMonthReview,
   monthDays,
   monthSummary,
-  moneyTip,
   nextCharges,
   parseEuros,
   subsTotals,
@@ -29,12 +28,12 @@ import { shortDate } from './plan';
 import { cheerControl } from './SpendSheet';
 import SpendsSheet from './SpendsSheet';
 import { useStore } from './store';
-import { accentStyles, colors, MIN_TAP, num, numBold, pixel } from './theme';
+import { accentStyles, colors, MIN_TAP, num, numBold } from './theme';
 import { showToast } from './toast';
 
 /** Money › Spending: what today can still spend, how the month is going, and the fixed costs. */
 export default function MoneySpending({ today }) {
-  const { state, setMoney } = useStore();
+  const { state, setMoney, setPref } = useStore();
   const [editing, setEditing] = useState(null); // 'budget' | 'income' while its prompt is open
   const [view, setView] = useState(null); // which spends the list shows, see SpendsSheet
   const [pay, setPay] = useState(false);
@@ -49,6 +48,17 @@ export default function MoneySpending({ today }) {
   return (
     <>
       <SafeCard today={today} onBudget={() => setEditing('budget')} />
+      {offersPay(state) ? (
+        <View style={styles.offer}>
+          <Pressable onPress={() => { setPref('payOffered', true); setPay(true); }} accessibilityRole="button" style={{ flex: 1, flexDirection: 'row', alignItems: 'center', gap: 10 }}>
+            <Ionicons name="flash" size={20} color={colors.gold} />
+            <Text style={styles.offerText}>Tired of typing these? Apple Pay can log them by itself.</Text>
+          </Pressable>
+          <Pressable onPress={() => setPref('payOffered', true)} accessibilityRole="button" accessibilityLabel="No, thanks" style={styles.offerClose}>
+            <Ionicons name="close" size={20} color={colors.muted} />
+          </Pressable>
+        </View>
+      ) : null}
       {review ? <LastMonth review={review} /> : null}
       <ControlCard today={today} onDay={(day) => setView({ day })} />
       <MonthCard m={m} budget={state.money.budget} onEdit={setEditing} onCat={(cat) => setView({ cat })} />
@@ -62,14 +72,6 @@ export default function MoneySpending({ today }) {
           { key: 'ai', icon: 'sparkles', color: '#B57CFF', label: 'Check-up with an AI', sub: 'Copies a prompt with your totals', onPress: copyCheckup },
         ]}
       />
-
-      <View style={styles.tip}>
-        <View style={styles.tipHead}>
-          <Ionicons name="bulb" size={14} color={colors.gold} />
-          <Text style={styles.tipKicker}>MONEY TIP OF THE WEEK</Text>
-        </View>
-        <Text style={styles.tipText}>{moneyTip(today)}</Text>
-      </View>
 
       <SpendsSheet view={view} onClose={() => setView(null)} />
       <PaySheet visible={pay} onClose={() => setPay(false)} />
@@ -89,6 +91,10 @@ export default function MoneySpending({ today }) {
     </>
   );
 }
+
+const TYPED = 3;
+/** Once, when you have typed a few spends by hand and none has come from Apple Pay. */
+const offersPay = ({ money, prefs }) => !prefs?.payOffered && money.log.length >= TYPED && !money.log.some((e) => e.src === 'pay');
 
 const RING = 104;
 const STROKE = 10;
@@ -566,8 +572,7 @@ const styles = accentStyles(() => ({
   sub: { flex: 1, flexDirection: 'row', alignItems: 'center', gap: 10, minHeight: MIN_TAP + 6 },
   subName: { color: colors.text, fontSize: 15, fontWeight: '600' },
   subWhen: { color: colors.muted, fontSize: 12, marginTop: 1 },
-  tip: { backgroundColor: colors.card, borderRadius: 16, padding: 14, borderWidth: 1, borderColor: colors.border, borderTopColor: colors.borderHi, marginTop: 2 },
-  tipHead: { flexDirection: 'row', alignItems: 'center', gap: 6 },
-  tipKicker: { color: colors.gold, fontSize: 11, fontWeight: '800', letterSpacing: 1.1, ...pixel },
-  tipText: { color: colors.text, fontSize: 14, lineHeight: 20, marginTop: 6 },
+  offer: { flexDirection: 'row', alignItems: 'center', gap: 10, backgroundColor: colors.card, borderRadius: 16, paddingLeft: 14, marginBottom: 14, borderWidth: 1, borderColor: colors.gold },
+  offerText: { color: colors.text, fontSize: 15, lineHeight: 21, flex: 1, paddingVertical: 12 },
+  offerClose: { width: MIN_TAP, height: MIN_TAP, alignItems: 'center', justifyContent: 'center' },
 }));

@@ -1,10 +1,11 @@
 import React, { useState } from 'react';
 import { Pressable, StyleSheet, Text, TextInput, View } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
-import { EQUIPMENT, MUSCLES, exKey, guessMuscle, libraryName, sameMove } from './exercises';
+import { EQUIPMENT, JOINTS, MUSCLES, exKey, guessMuscle, libraryName, muscleLabel, sameMove } from './exercises';
 import { SheetScroll } from './sheets';
 import { allExercises } from './training';
 import { accentStyles, colors, MIN_TAP, textOn } from './theme';
+import { hurtBy } from './workoutToday';
 
 const MUSCLE_KEYS = Object.keys(MUSCLES);
 
@@ -153,21 +154,23 @@ export default function ExercisePicker({ training, title = 'Add exercise', onPic
       {shown.map((e, i) => {
         const head = !q && (i === 0 || sectionOf(shown[i - 1]) !== sectionOf(e)) ? sectionOf(e) : null;
         const used = exclude.includes(e.name);
+        const hurts = hurtBy(training, e);
         return (
           <View key={e.name}>
             {head ? <Text style={styles.section}>{head.toUpperCase()}</Text> : null}
             <Pressable
               onPress={() => onPick(e.name, e.custom ? e.muscle : undefined)}
               accessibilityRole="button"
-              accessibilityLabel={`${e.name}${used ? ', already in this workout' : ''}`}
+              accessibilityLabel={`${e.name}${used ? ', already in this workout' : ''}${hurts ? `, loads your ${JOINTS[hurts].label.toLowerCase()}` : ''}`}
               style={({ pressed }) => [styles.row, pressed && { backgroundColor: colors.cardAlt }]}
             >
               <View style={{ flex: 1 }}>
                 <Text style={styles.rowName}>{e.name}</Text>
                 <Text style={styles.rowMeta}>
-                  {q ? `${MUSCLES[e.muscle]?.label ?? 'Other'} · ` : ''}
+                  {q ? `${muscleLabel(e.name, e.muscle)} · ` : ''}
                   {e.custom ? 'Yours' : EQUIPMENT[e.equip] || ''}
                   {used ? ' · in this workout' : ''}
+                  {hurts ? <Text style={{ color: colors.fire }}> · loads your {JOINTS[hurts].label.toLowerCase()}</Text> : null}
                 </Text>
               </View>
               <Ionicons name={swapFor ? 'swap-horizontal' : 'add'} size={22} color={colors.accentText} />

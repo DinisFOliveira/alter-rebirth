@@ -6,23 +6,21 @@
 import { fmtDuration, nowHHMM } from './clock';
 import { dayKey, shiftDay } from './dates';
 import { dayKind, spendsBetween } from './money';
-import { phaseFor, weekAverage, wholeDays } from './plan';
-import { followsPlan, foodTargets } from './nutrition';
+import { weekAverage, wholeDays } from './plan';
+import { foodTargets } from './nutrition';
 import { isPerfectDay } from './program';
-import { WINS, isReviewed } from './review';
-import { SLEEP_GOAL_MIN, isAsleep, lateNight, sleepMinutes } from './sleep';
+import { isReviewed } from './review';
+import { isAsleep, lateNight, sleepMinutes } from './sleep';
 import { hasWork, prsOn, sessionsPerWeek, weekStart } from './training';
 import { isVacation } from './wellbeing';
 
 const shift = shiftDay;
-const plural = (n, word) => `${n} ${word}${n === 1 ? '' : 's'}`;
 const trained = (state, d) => hasWork(state.training?.sessions?.[d]);
 const proteinHit = (state, d) => {
   const p = state.body.food[d]?.protein;
   return p != null && p >= foodTargets(state, d).protein;
 };
 const weighed = (state, d) => state.body.weights[d] != null;
-const sleptWell = (state, d) => (sleepMinutes(state.sleep?.[d]) ?? 0) >= SLEEP_GOAL_MIN;
 
 // ---------- The Alter ----------
 
@@ -32,7 +30,7 @@ export function alterMood(state, today, perfectToday, missedYesterday) {
   if (prs.length) return { key: 'proud', emoji: '🏆', text: `New record on ${prs[0]} today. I felt that one.` };
   if (perfectToday) return { key: 'fire', emoji: '🔥', text: 'Every core habit done today. This is who we are now.' };
   if (trained(state, today)) return { key: 'strong', emoji: '💪', text: 'We trained today. Now eat and sleep so it sticks.' };
-  if (isVacation(state, today)) return { key: 'rest', emoji: '🏖️', text: 'Vacation. Recharge: nothing can be lost.' };
+  if (isVacation(state, today)) return { key: 'rest', emoji: '🔋', text: 'Time off. Recharge: nothing can be lost.' };
   const mins = sleepMinutes(state.sleep?.[today]);
   if (mins != null && mins < 6 * 60) return { key: 'tired', emoji: '😴', text: `Running on ${fmtDuration(mins)} of sleep. Go easy and get to bed early.` };
   const late = lateNight(state, today);
@@ -66,42 +64,6 @@ export function foundWins(state, day) {
     state.nutrition?.goal && proteinHit(state, day) ? 'ate' : null,
     habit('water') ? 'water' : null,
   ].filter(Boolean);
-}
-
-/** The week's wins so far (Monday to today), gathered from everything you logged. */
-export function weekWins(state, today) {
-  const days = weekDays(weekStart(today), today);
-  const wins = [];
-  const perfect = days.filter((d) => isPerfectDay(state, d)).length;
-  if (perfect) wins.push(`🔥 ${plural(perfect, 'perfect day')}`);
-  const workouts = days.filter((d) => trained(state, d)).length;
-  if (workouts) wins.push(`🏋️ ${plural(workouts, 'workout')}`);
-  const prs = [...new Set(days.flatMap((d) => prsOn(state.training, d)))];
-  if (prs.length) wins.push(`🏆 New records: ${prs.join(', ')}`);
-  const protein = days.filter((d) => proteinHit(state, d)).length;
-  if (protein && state.nutrition?.goal) wins.push(`🥩 Protein hit on ${plural(protein, 'day')}`);
-  const weigh = days.filter((d) => weighed(state, d)).length;
-  if (weigh >= 3) wins.push(`⚖️ Weighed in ${weigh}/${days.length} days`);
-  const sleep = days.filter((d) => sleptWell(state, d)).length;
-  if (sleep) wins.push(`😴 ${plural(sleep, 'night')} of 7h+`);
-  const focus = days.reduce((n, d) => n + (state.focus?.[d] || 0), 0);
-  if (focus) wins.push(`⏱️ ${plural(focus, 'focus block')}`);
-  const social = (state.social?.log || []).filter((e) => e.day >= days[0] && e.day <= today);
-  if (social.length) wins.push(`🗣️ Social challenge done${social.some((e) => !e.ok) ? ' (and you went for it anyway)' : ''}`);
-  // Wins ticked in your reviews, most frequent first. The ones the app found are above already, as numbers.
-  const counts = {};
-  for (const d of days) {
-    const found = foundWins(state, d);
-    for (const w of state.journal[d]?.wins || []) if (!found.includes(w)) counts[w] = (counts[w] || 0) + 1;
-  }
-  Object.entries(counts)
-    .sort((a, b) => b[1] - a[1])
-    .slice(0, 3)
-    .forEach(([k, n]) => {
-      const label = WINS.find((w) => w.key === k)?.label;
-      if (label) wins.push(`${label}${n > 1 ? ` ×${n}` : ''}`);
-    });
-  return wins;
 }
 
 /** The summary of the week that `today` is in, up to it. The days before you started don't count; null if they're all of them. */
@@ -168,16 +130,6 @@ export function trendAlerts(state, today) {
   }
 
   const recent = weeks.slice(1);
-  const under = recent.map((w) => {
-    if (away(w) || !followsPlan(state) || phaseFor(state.plan, w[0]).key !== 'build') return false;
-    const f = wholeDays(state.body, w);
-    if (f.length < 4) return false;
-    const eaten = f.reduce((n, d) => n + state.body.food[d].kcal, 0) / f.length;
-    const target = f.reduce((n, d) => n + foodTargets(state, d).kcal, 0) / f.length;
-    return target - eaten > 200;
-  });
-  if (under.every(Boolean)) alerts.push({ key: 'kcal', text: '🍽️ Under your calories two weeks in a row. The bulk only builds with the food.' });
-
   const sessions = recent.map((w) => w.filter((d) => trained(state, d)).length);
   const perWeek = sessionsPerWeek(state.training);
   if (recent.every(tracked) && !recent.some(away) && sessions.every((n) => n < perWeek - 1)) {
@@ -191,30 +143,25 @@ export function trendAlerts(state, today) {
     if (avg < 6.5 * 60) alerts.push({ key: 'sleep', text: `😴 Averaging ${fmtDuration(avg)} of sleep this week. Muscle is built while you sleep.` });
   }
 
-  const weighIns = last7.filter((d) => weighed(state, d)).length;
-  const everWeighed = Object.keys(state.body.weights).some((d) => d < last7[0]);
-  if (everWeighed && !away(last7) && weighIns < 3) {
-    alerts.push({ key: 'weigh', text: `⚖️ Only ${weighIns} weigh-in${weighIns === 1 ? '' : 's'} this week. The plan needs them to adjust your calories.` });
-  }
   return alerts.slice(0, 3);
 }
 
 // ---------- Runs and challenges ----------
 
-/** Days in a row where `test` holds, ending today (or yesterday while today isn't done yet), and the best ever. */
-function dayRun(test, today, first) {
+/** Days in a row where `test` holds, ending today (or yesterday while today isn't done yet), and the best ever. Time off holds the run. */
+function dayRun(state, test, today, first) {
   let best = 0;
   let run = 0;
   for (let d = first; d <= today; d = shift(d, 1)) {
     if (test(d)) {
       run += 1;
       best = Math.max(best, run);
-    } else if (d !== today) run = 0;
+    } else if (d !== today && !isVacation(state, d)) run = 0;
   }
   return { current: run, best };
 }
 
-/** Full weeks in a row with every planned session, plus this week once it's complete. */
+/** Full weeks in a row with every planned session, plus this week once it's complete. A week with two or more days off holds the run. */
 function trainingWeeks(state, today, first) {
   const perWeek = Math.max(1, sessionsPerWeek(state.training));
   let best = 0;
@@ -225,7 +172,7 @@ function trainingWeeks(state, today, first) {
     if (n >= perWeek) {
       run += 1;
       best = Math.max(best, run);
-    } else if (m !== thisMonday) run = 0;
+    } else if (m !== thisMonday && weekDays(m, shift(m, 6)).filter((d) => isVacation(state, d)).length < 2) run = 0;
   }
   return { current: run, best };
 }
@@ -250,8 +197,8 @@ const challengeTitle = (c, state) => c.title ?? `${c.goal} weeks of ${Math.max(1
 export function challenges(state, today) {
   const first = firstDay(state, today);
   const runs = {
-    protein30: dayRun((d) => proteinHit(state, d), today, first),
-    weigh14: dayRun((d) => weighed(state, d), today, first),
+    protein30: dayRun(state, (d) => proteinHit(state, d), today, first),
+    weigh14: dayRun(state, (d) => weighed(state, d), today, first),
     train4w: trainingWeeks(state, today, first),
   };
   return CHALLENGES.map((c) => ({ ...c, title: challengeTitle(c, state), ...runs[c.key] }));
@@ -265,7 +212,7 @@ export function challengeToCheer(state, today) {
   const cheered = state.prefs?.challengesCheered || [];
   const justWon = (goal, test) => {
     let run = test(today) ? 1 : 0;
-    for (let d = shift(today, -1); run <= goal + 1 && test(d); d = shift(d, -1)) run += 1;
+    for (let d = shift(today, -1); run <= goal + 1 && (test(d) || isVacation(state, d)); d = shift(d, -1)) if (test(d)) run += 1;
     return run === goal || run === goal + 1;
   };
   const won = (c) => {

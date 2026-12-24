@@ -48,7 +48,7 @@ export default function LevelsCard() {
     run.coreCount === 0
       ? `Pick core habits to start: ${STREAK_BLOCK} perfect days in a row give +${STREAK_XP} XP.`
       : prog.todayVacation
-        ? 'On vacation: the streak is paused.'
+        ? 'Time off: the streak is paused.'
         : justClosed
           ? `${prog.streak} in a row: +${STREAK_XP} XP today! The next ${STREAK_BLOCK} start tomorrow.`
           : `${left} more perfect ${left === 1 ? 'day' : 'days'} in a row for +${STREAK_XP} XP`;
@@ -57,11 +57,6 @@ export default function LevelsCard() {
     <Card>
       <View style={styles.streakHead}>
         <Text style={styles.subTitle}>STREAK BONUS</Text>
-        {prog.streak > 0 ? (
-          <Text style={styles.streakCount}>
-            🔥 {prog.streak} {prog.streak === 1 ? 'day' : 'days'} in a row
-          </Text>
-        ) : null}
       </View>
       <View
         style={styles.blocks}
@@ -112,7 +107,6 @@ export default function LevelsCard() {
 
 const styles = accentStyles(() => ({
   streakHead: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'baseline', gap: 8 },
-  streakCount: { color: colors.fire, fontSize: 13, fontWeight: '800', marginBottom: 6 },
   blocks: { flexDirection: 'row', gap: 6 },
   block: {
     flex: 1,

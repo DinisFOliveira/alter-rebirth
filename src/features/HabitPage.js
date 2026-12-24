@@ -1,5 +1,5 @@
 import React, { useState } from 'react';
-import { Pressable, StyleSheet, Text, useWindowDimensions, View } from 'react-native';
+import { Pressable, StyleSheet, Switch, Text, useWindowDimensions, View } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
 import Svg, { Circle, Defs, Line, LinearGradient, Path, Rect, Stop } from 'react-native-svg';
 import HabitIcon from './HabitIcon';
@@ -8,12 +8,18 @@ import { ProgressBar } from './components';
 import { dayKey, parseDay } from './dates';
 import { hillAt } from './gardenArt';
 import { Hill, NightSky, Plant } from './HabitGarden';
+import { shiftTime } from './clock';
+import { nudgeTime } from './guide';
+import { isWeekly, nameKey } from './habitPresets';
 import { STAGES, habitStats, heatMap } from './habitStats';
 import { dayName } from './moneyUi';
 import { useNow } from './now';
+import { ensurePermission } from './reminders';
+import ScreenTimeCard from './ScreenTimeCard';
+import { SCREEN_HABIT } from './screenTime';
 import { PageSheet, SheetScroll, SheetTitle } from './sheets';
 import { useStore } from './store';
-import { colors, num, numBold } from './theme';
+import { colors, MIN_TAP, num, numBold } from './theme';
 
 const DAYS = ['Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday', 'Sunday'];
 const YEAR = 365;
@@ -74,7 +80,37 @@ export function HabitBody({ habit, onClose }) {
           <Rhythm stats={s} color={color} />
         </>
       ) : null}
+      {isWeekly(habit) ? null : <Nudge habit={habit} />}
+      {nameKey(habit.name) === nameKey(SCREEN_HABIT) ? <ScreenTimeCard style={{ marginTop: 14 }} /> : null}
     </SheetScroll>
+  );
+}
+
+/** A reminder for this habit alone. "I forgot", said to your coach, turns it on: here is where it goes off again. */
+function Nudge({ habit }) {
+  const { state, setPref } = useStore();
+  const { [habit.id]: at, ...others } = state.prefs?.nudges ?? {};
+  const set = (time) => setPref('nudges', time ? { ...others, [habit.id]: time } : others);
+  const turn = (on) => {
+    if (on) ensurePermission().catch(() => {});
+    set(on ? nudgeTime(state, habit.id) : null);
+  };
+  return (
+    <View style={[styles.block, styles.nudge]}>
+      <Text style={[styles.nudgeText, { flex: 1 }]}>Remind me</Text>
+      {at ? (
+        <View style={styles.nudgeTime}>
+          <Pressable onPress={() => set(shiftTime(at, -15))} accessibilityRole="button" accessibilityLabel="15 minutes earlier" style={styles.nudgeStep}>
+            <Ionicons name="remove" size={20} color={colors.accentText} />
+          </Pressable>
+          <Text style={[styles.nudgeText, num]}>{at}</Text>
+          <Pressable onPress={() => set(shiftTime(at, 15))} accessibilityRole="button" accessibilityLabel="15 minutes later" style={styles.nudgeStep}>
+            <Ionicons name="add" size={20} color={colors.accentText} />
+          </Pressable>
+        </View>
+      ) : null}
+      <Switch value={!!at} onValueChange={turn} trackColor={{ true: colors.accent }} accessibilityLabel="Remind me of this habit" />
+    </View>
   );
 }
 
@@ -320,6 +356,10 @@ const styles = StyleSheet.create({
   stage: { color: colors.text, fontSize: 17, fontWeight: '700' },
   note: { color: '#C3CAEA', fontSize: 14, lineHeight: 19, marginTop: 2 },
   muted: { color: colors.muted, fontSize: 14, flexShrink: 1, ...num },
+  nudge: { flexDirection: 'row', alignItems: 'center', gap: 12, minHeight: MIN_TAP, marginBottom: 12 },
+  nudgeTime: { flexDirection: 'row', alignItems: 'center' },
+  nudgeStep: { width: MIN_TAP, height: MIN_TAP, alignItems: 'center', justifyContent: 'center' },
+  nudgeText: { color: colors.text, fontSize: 17, fontWeight: '600' },
   small: { color: colors.muted, fontSize: 12, ...num },
   line: { position: 'absolute', right: 4, color: colors.muted, fontSize: 11 },
   count: { color: colors.text, fontSize: 24, ...numBold },

@@ -1,15 +1,18 @@
 import React from 'react';
 import { Image, StyleSheet, Text, View } from 'react-native';
 import { STATS } from './alter';
-import { HABIT_ICONS, iconFor } from './habitIcons';
+import { HABIT_ICONS, iconIn } from './habitIcons';
+import { useStore } from './store';
 
 /**
  * A habit's icon in the colour of the attribute it trains, on a faint tile of the same colour. An emoji
- * without an icon of its own shows as it is. `part` is the half of a habit done twice a day.
+ * without an icon of its own shows as it is. `part` is the half of a habit done twice a day. The other habits
+ * matter too: two of them never show the same icon.
  */
 export default function HabitIcon({ habit, part, size = 38, style }) {
+  const { state } = useStore();
   const { color } = STATS[habit.stat] || STATS.discipline;
-  const icon = HABIT_ICONS[iconFor(habit, part)];
+  const icon = HABIT_ICONS[iconIn(state?.habits, habit, part)];
   // The pictures have room around the shape.
   const inner = Math.round(size * 0.95);
   return (

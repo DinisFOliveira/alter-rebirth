@@ -465,7 +465,7 @@ export function nextCharges(state, today) {
   return activeSubs(state)
     .map((s) => {
       const now = chargeDay(s, month);
-      const next = now >= today ? now : chargeDay(s, after);
+      const next = now >= today && now >= (s.since || '') ? now : chargeDay(s, after);
       return { ...s, next, inDays: daysBetween(today, next) };
     })
     .sort((a, b) => a.inDays - b.inDays);
@@ -512,28 +512,3 @@ export function autoSaved(state, nowMs) {
   return { quits, wishes, skippedCount: skipped.length, total, free: Math.max(0, Math.round((total - (state.money?.movedKept || 0)) * 100) / 100) };
 }
 
-export const MONEY_TIPS = [
-  '50/30/20: half of what comes in for needs, 30% for wants, 20% saved. A starting point, not a law.',
-  'Pay yourself first: move the savings the day money comes in, then spend what is left.',
-  'An emergency fund of 3 months of costs turns a disaster into an inconvenience.',
-  'Small daily spends add up: €3 a day is over €1,000 a year.',
-  'Cancel one subscription you forgot you had. Check the list once a month.',
-  'Want something? Put it on the wish list and wait 30 days. Most wants fade.',
-  'Interest works both ways: on savings it grows your money, on debt it eats it.',
-  'Compound interest: €50 a month at 7% a year is about €26,000 after 20 years.',
-  'Never borrow for things that lose value (clothes, gadgets, nights out).',
-  'Cook in bulk: meal prep is cheaper than eating out and easier to log.',
-  'A budget is a plan, not a punishment. Give every euro a job before the month starts.',
-  'Look at your spending by category: the biggest one is where saving is easiest.',
-  'Buy quality for things you use every day (shoes, bed, backpack). Cheap twice costs more.',
-  'Automate it: a standing transfer to savings on payday beats willpower.',
-  'Before buying, count the price in hours of work. Still worth it?',
-  'Index funds: cheap, spread across many companies, and you leave them alone for years.',
-];
-
-/** This week's tip: the same all week, a new one every Monday. */
-export function moneyTip(today) {
-  const weeks = Math.floor(daysBetween('2026-01-05', weekStart(today)) / 7);
-  const n = MONEY_TIPS.length;
-  return MONEY_TIPS[((weeks % n) + n) % n];
-}

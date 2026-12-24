@@ -1,9 +1,9 @@
 import React, { useState } from 'react';
 import { Alert, Pressable, StyleSheet, Text, TextInput, View } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
-import { KEYBOARD_DONE, KeyboardDoneBar, PageSheet, showActions } from './components';
+import { Button, KEYBOARD_DONE, KeyboardDoneBar, PageSheet, showActions } from './components';
 import ExercisePicker from './ExercisePicker';
-import { MUSCLES } from './exercises';
+import { muscleLabel } from './exercises';
 import { LEVELS, PLACES, PROGRAMS } from './programs';
 import { SheetScroll, SheetTitle, useSheetLock } from './sheets';
 import { useStore } from './store';
@@ -230,7 +230,7 @@ function Chip({ on, label, onPress }) {
   );
 }
 
-function SheetHeader({ left, onLeft, title, right, onRight, rightDisabled }) {
+function SheetHeader({ left, onLeft, title }) {
   return (
     <View style={styles.header}>
       <Pressable onPress={onLeft} disabled={!onLeft} style={styles.side} accessibilityRole={onLeft ? 'button' : undefined} hitSlop={12}>
@@ -239,16 +239,7 @@ function SheetHeader({ left, onLeft, title, right, onRight, rightDisabled }) {
       <Text style={styles.headerTitle} accessibilityRole="header" numberOfLines={1}>
         {title}
       </Text>
-      <Pressable
-        onPress={rightDisabled ? undefined : onRight}
-        disabled={!onRight || rightDisabled}
-        style={[styles.side, { alignItems: 'flex-end' }]}
-        accessibilityRole={onRight ? 'button' : undefined}
-        aria-disabled={rightDisabled}
-        hitSlop={12}
-      >
-        {right ? <Text style={[styles.link, { fontWeight: '700' }, rightDisabled && { color: colors.muted }]}>{right}</Text> : null}
-      </Pressable>
+      <View style={styles.side} />
     </View>
   );
 }
@@ -391,7 +382,7 @@ function Editor({ view, setView, training, onSave, onCancel }) {
     ].filter(Boolean));
   };
 
-  const header = <SheetHeader left="Cancel" onLeft={cancel} title={view.isNew ? 'New program' : 'Edit program'} right="Save" onRight={save} />;
+  const header = <SheetHeader left="Cancel" onLeft={cancel} title={view.isNew ? 'New program' : 'Edit program'} />;
   return (
     <>
       <SheetScroll header={header} headerStyle={{ backgroundColor: colors.bg }} contentStyle={styles.body}>
@@ -441,7 +432,7 @@ function Editor({ view, setView, training, onSave, onCancel }) {
                       <Text style={styles.exName} numberOfLines={1}>
                         {e.name}
                       </Text>
-                      <Text style={styles.cardMeta}>{MUSCLES[info.muscle]?.label ?? 'Other'}</Text>
+                      <Text style={styles.cardMeta}>{muscleLabel(e.name, info.muscle)}</Text>
                     </View>
                     <Pressable onPress={() => exMenu(i, k)} accessibilityRole="button" accessibilityLabel={`Options for ${e.name}`} hitSlop={8} style={styles.more}>
                       <Ionicons name="ellipsis-horizontal" size={20} color={colors.muted} />
@@ -490,6 +481,10 @@ function Editor({ view, setView, training, onSave, onCancel }) {
           <Text style={styles.createText}>Add a workout</Text>
         </Pressable>
         <Text style={styles.note}>Tip: 10–20 hard sets per muscle a week, spread over 2 or more workouts, is where most people grow best.</Text>
+        <View style={styles.ends}>
+          <Button label="Cancel" outline onPress={cancel} style={{ flex: 1 }} />
+          <Button label="Save" onPress={save} style={{ flex: 1 }} />
+        </View>
       </SheetScroll>
       <KeyboardDoneBar />
     </>
@@ -497,6 +492,7 @@ function Editor({ view, setView, training, onSave, onCancel }) {
 }
 
 const styles = accentStyles(() => ({
+  ends: { flexDirection: 'row', gap: 10, marginTop: 16 },
   header: { flexDirection: 'row', alignItems: 'center', paddingHorizontal: 12, paddingVertical: 6, borderBottomWidth: StyleSheet.hairlineWidth, borderBottomColor: colors.border, backgroundColor: colors.bg },
   side: { width: 76, minHeight: MIN_TAP, justifyContent: 'center' },
   headerTitle: { flex: 1, textAlign: 'center', color: colors.text, fontSize: 17, fontWeight: '700' },

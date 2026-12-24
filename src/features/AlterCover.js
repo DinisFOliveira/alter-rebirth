@@ -4,6 +4,8 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import * as Haptics from 'expo-haptics';
 import { Ionicons } from '@expo/vector-icons';
 import AlterAvatar from './AlterAvatar';
+import { SpeechBubble } from './AlterTalk';
+import { coachSays } from './CoachCard';
 import Scenery from './Scenery';
 import { stages, stageIndexFor, wornStage } from './alter';
 import { moodNow } from './insights';
@@ -40,6 +42,7 @@ export default function AlterCover({ shown, onOpen }) {
   const stageIndex = wornStage(state, stageIndexFor(prog.level));
   const stage = stages()[stageIndex];
   const mood = moodNow(state, now, prog);
+  const says = coachSays(state, now, prog.level); // a coach doesn't wait to be asked
 
   const [enter] = useState(() => new Animated.Value(0)); // the opening fade
   const [lift] = useState(() => new Animated.Value(0)); // finger drag, then the exit
@@ -115,7 +118,7 @@ export default function AlterCover({ shown, onOpen }) {
         onPress={open}
         style={[styles.fill, { paddingTop: insets.top + 28, paddingBottom: Math.max(insets.bottom, 16) + 8 }]}
         accessibilityRole="button"
-        accessibilityLabel={`${state.alterName}, ${stage.name}, level ${prog.level}`}
+        accessibilityLabel={`${state.alterName}, ${stage.name}, level ${prog.level}${says ? `. ${says.text}` : ''}`}
         accessibilityHint="Opens the app"
       >
         <Animated.View style={[styles.top, { opacity: enter, transform: [{ translateY: rise }] }]}>
@@ -128,7 +131,10 @@ export default function AlterCover({ shown, onOpen }) {
         </Animated.View>
 
         <Animated.View style={[styles.middle, { opacity: enter, transform: [{ scale: Animated.multiply(grow, shrink) }] }]}>
-          <AlterAvatar stage={stageIndex} size={size} mood={mood.key} animated={shown} tag="cover" />
+          <View>
+            <SpeechBubble said={says && { text: says.text, turn: says.text }} bottom={size * 0.97} />
+            <AlterAvatar stage={stageIndex} size={size} mood={mood.key} animated={shown} tag="cover" />
+          </View>
         </Animated.View>
 
         <Animated.View style={[styles.hint, { opacity: Animated.multiply(enter, hintFade), transform: [{ translateY: hintY }] }]}>

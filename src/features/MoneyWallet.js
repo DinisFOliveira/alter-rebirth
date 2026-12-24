@@ -250,7 +250,12 @@ function Goals({ today, nowMs }) {
                 ))}
                 <Chip label="+ other" a11y={`Add another amount to ${g.name}`} onPress={() => setTopUp(g)} />
               </View>
-            ) : null}
+            ) : form || goals.some((x) => !goalStatus(x, today).done) ? null : (
+              // A party and then nothing is how a good habit ends.
+              <View style={[ui.chips, { marginTop: 4 }]}>
+                <Chip label="What is the next one?" color={colors.accent2} onPress={() => setForm({ name: '', target: '', months: null })} />
+              </View>
+            )}
           </View>
         );
       })}

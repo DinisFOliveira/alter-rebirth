@@ -8,6 +8,7 @@ import { HABIT_ICONS, VERSION as ICONS_VERSION } from './habitIcons';
 import { useHealth } from './health';
 import { useNow } from './now';
 import { useStore } from './store';
+import { withWater } from './water';
 import { alterLook, habitGroups, moneyProps, streakProps, todayProps } from './widgetData';
 
 // Only the installed iPhone app has widgets: Expo Go doesn't, and the web gets WidgetSync.js instead.
@@ -76,13 +77,14 @@ async function updateWidgets(state, today, counts) {
 /** Keeps the Home Screen widgets showing what the app knows. Draws nothing. */
 export default function WidgetSync() {
   const { state } = useStore();
-  const { counts } = useHealth();
+  const { counts: health } = useHealth();
   const today = dayKey(useNow());
   const shown = useRef('');
   useEffect(() => {
     if (!HAS_WIDGETS || !state) return undefined;
     // A little after the last change, and only when something the widgets show is different.
     const id = setTimeout(() => {
+      const counts = withWater(health, state, today);
       const key = JSON.stringify([
         today,
         todayProps(state, today),
@@ -98,6 +100,6 @@ export default function WidgetSync() {
       });
     }, 500);
     return () => clearTimeout(id);
-  }, [state, today, counts]);
+  }, [state, today, health]);
   return null;
 }

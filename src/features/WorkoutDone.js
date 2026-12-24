@@ -1,12 +1,12 @@
 import React from 'react';
-import { StyleSheet, Text, View } from 'react-native';
+import { Pressable, StyleSheet, Text, View } from 'react-native';
 import { Card, IconButton } from './components';
-import { MUSCLES } from './exercises';
+import { MUSCLES, PARTS } from './exercises';
 import { dayName } from './moneyUi';
 import { BodyMap } from './MuscleMap';
 import { fmt } from './planUi';
-import { milestoneText, weightText, workoutReport } from './strength';
-import { accentStyles, colors, num, numBold } from './theme';
+import { milestoneText, weightText, workoutReport, halfText, partsIn } from './strength';
+import { accentStyles, colors, MIN_TAP, num, numBold } from './theme';
 
 const kg = (n) => `${Math.round(n * 100) / 100}`;
 const setText = ({ set, secs }) => `${set.kg > 0 ? `${kg(set.kg)} kg × ` : ''}${set.reps}${secs ? ' s' : set.kg > 0 ? '' : ' reps'}`;
@@ -33,20 +33,22 @@ function Stat({ value, label }) {
   );
 }
 
-/** The top of a finished workout: how it went, without anything to fill in. */
-export default function WorkoutDone({ training, weights, day, today, alterName, onMenu }) {
+/** The top of a finished workout: how it went, without anything to fill in. `onKeep`: puts today's changes in the program, null when there are none. `complex`: the muscles in full (see MuscleMap). */
+export default function WorkoutDone({ training, weights, day, today, alterName, onMenu, onKeep = null, complex = false }) {
   const r = workoutReport(training, weights, day);
   if (!r) return null;
   const best = against(r, today);
+  const all = complex ? PARTS : MUSCLES;
+  const muscles = complex ? partsIn(training, training.sessions[day]) : r.muscles;
   // In one workout, half of the week's aim lights a muscle up.
   const loads = Object.fromEntries(
-    r.muscles.map(([m, n]) => {
-      const part = Math.min(1, n / (MUSCLES[m].target / 2));
+    muscles.map(([m, n]) => {
+      const part = Math.min(1, n / (all[m].target / 2));
       return [m, { part, state: part >= 1 ? 'enough' : 'some' }];
     })
   );
-  const shown = r.muscles.slice(0, SHOWN);
-  const more = r.muscles.length - shown.length;
+  const shown = muscles.slice(0, SHOWN);
+  const more = muscles.length - shown.length;
   return (
     <Card style={styles.card}>
       <View style={styles.head}>
@@ -84,16 +86,16 @@ export default function WorkoutDone({ training, weights, day, today, alterName, 
         </View>
       ))}
 
-      {r.muscles.length ? (
-        <View style={styles.worked} accessible accessibilityLabel={`What you trained: ${r.muscles.map(([m, n]) => `${MUSCLES[m].label}, ${n} ${n === 1 ? 'set' : 'sets'}`).join('. ')}`}>
-          <BodyMap loads={loads} tag="done" width={176} />
+      {muscles.length ? (
+        <View style={styles.worked} accessible accessibilityLabel={`What you trained: ${muscles.map(([m, n]) => `${all[m].label}, ${halfText(n)} ${n === 1 ? 'set' : 'sets'}`).join('. ')}`}>
+          <BodyMap loads={loads} tag={complex ? 'doneFull' : 'done'} complex={complex} width={176} />
           <View style={{ flex: 1, gap: 5 }}>
             {shown.map(([m, n]) => (
               <View key={m} style={styles.muscle}>
                 <Text style={styles.muscleName} numberOfLines={2}>
-                  {MUSCLES[m].label}
+                  {all[m].label}
                 </Text>
-                <Text style={styles.muscleSets}>{n}</Text>
+                <Text style={styles.muscleSets}>{halfText(n)}</Text>
               </View>
             ))}
             {more > 0 ? <Text style={styles.label}>and {more} more</Text> : null}
@@ -103,6 +105,11 @@ export default function WorkoutDone({ training, weights, day, today, alterName, 
       <Text style={styles.alter}>
         {alterName}: &quot;{r.records.length > 1 ? 'We are getting strong. Now eat and sleep.' : r.records.length ? 'I felt that. Now eat and sleep.' : 'Good work. Now eat, sleep, grow.'}&quot;
       </Text>
+      {onKeep ? (
+        <Pressable onPress={onKeep} accessibilityRole="button" style={({ pressed }) => [styles.keep, { opacity: pressed ? 0.6 : 1 }]}>
+          <Text style={styles.keepText}>Do today&apos;s exercises from now on</Text>
+        </Pressable>
+      ) : null}
     </Card>
   );
 }
@@ -126,4 +133,6 @@ const styles = accentStyles(() => ({
   muscleName: { color: colors.muted, fontSize: 13, flexShrink: 1 },
   muscleSets: { color: colors.text, fontSize: 15, ...numBold },
   alter: { color: colors.muted, fontSize: 13, lineHeight: 19, marginTop: 14 },
+  keep: { minHeight: MIN_TAP, justifyContent: 'center', marginTop: 4, marginBottom: -8 },
+  keepText: { color: colors.accentText, fontSize: 15, fontWeight: '600' },
 }));

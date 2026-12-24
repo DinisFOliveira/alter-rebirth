@@ -2,13 +2,17 @@
  * What goes to and from Apple Health, worked out from the app's state. Nothing here talks to Health:
  * see health.js for that.
  */
-import { nowHHMM } from './clock';
-import { addDays, dayKey, daysBetween, parseDay } from './dates';
+import { fmtDuration, minutesBetween, nowHHMM, toMin } from './clock';
+import { addDays, dayKey, daysBetween, parseDay, shiftDay } from './dates';
 import { PLAN_HABITS, nameKey } from './habitPresets';
 import { minutesOf } from './habitTimers';
 import { dayDiary } from './nutrition';
+import { shortDate } from './plan';
 import { isWeekly } from './store';
 import { sessionName } from './training';
+import { habitWater, isWaterHabit, litres, NO_COUNTS, waterElsewhere, waterGoal } from './water';
+
+export { waterGoal };
 
 const MIN = 60 * 1000;
 const HOUR = 60 * MIN;
@@ -59,22 +63,25 @@ export function scansToAdd(samples, { weights, inbody, seen = [], from }) {
 const awakeMax = 90 * MIN; // awake for longer than this ends the night
 const nightMin = 3 * HOUR; // shorter than this is a nap
 
-/** Joins stretches into blocks: [{ start, end }]. Stretches from the watch and the iPhone may overlap. */
+/** Joins stretches into blocks: [{ start, end, zone }]. Stretches from the watch and the iPhone may overlap. */
 function blocks(samples) {
   const out = [];
-  for (const { start, end } of [...samples].sort((a, b) => a.start - b.start)) {
+  for (const { start, end, zone } of [...samples].sort((a, b) => a.start - b.start)) {
     const last = out[out.length - 1];
     if (last && start - last.end <= awakeMax) last.end = Math.max(last.end, end);
-    else out.push({ start, end });
+    else out.push({ start, end, zone });
   }
   return out;
 }
+
+/** The clock on the wall where you slept (`zone`: minutes east of UTC, when Health noted it), so a trip doesn't move the nights before it. */
+const wallClock = (ms, zone) => new Date(zone == null ? ms : ms + (zone + new Date(ms).getTimezoneOffset()) * MIN);
 
 /** The longest block that ended on each day; naps don't count. */
 function nights(samples) {
   const out = {};
   for (const b of blocks(samples)) {
-    const day = dayKey(new Date(b.end));
+    const day = dayKey(wallClock(b.end, b.zone));
     const long = b.end - b.start;
     if (long >= nightMin && long < 20 * HOUR && !(out[day] && out[day].end - out[day].start >= long)) out[day] = b;
   }
@@ -84,8 +91,96 @@ function nights(samples) {
 /** Nights by the day you woke up: { day: { bed, wake, from: 'health' } }. Time in bed only counts without sleep data. */
 export function sleepByDay(samples) {
   const found = { ...nights(samples.filter((s) => !s.asleep)), ...nights(samples.filter((s) => s.asleep)) };
-  const time = (ms) => nowHHMM(new Date(ms));
-  return Object.fromEntries(Object.entries(found).map(([day, b]) => [day, { bed: time(b.start), wake: time(b.end), from: 'health' }]));
+  const time = (ms, zone) => nowHHMM(wallClock(ms, zone));
+  return Object.fromEntries(Object.entries(found).map(([day, b]) => [day, { bed: time(b.start, b.zone), wake: time(b.end, b.zone), from: 'health' }]));
+}
+
+const NIGHT_SETTLES = 3; // days: the watch hands a night over in pieces, and late
+
+/**
+ * The nights to bring in, out of `found` (see sleepByDay), for the days in `days` (today first). Yours stay, and one
+ * from Health only changes while it may still be arriving: later the same night can only come back cut short.
+ */
+export function nightsToAdd(found, have = {}, days) {
+  const settling = new Set(days.slice(0, NIGHT_SETTLES));
+  const out = {};
+  for (const day of days) {
+    const night = found[day];
+    const mine = have[day];
+    if (!night) continue;
+    if (!mine || (settling.has(day) && mine.from === 'health' && (mine.bed !== night.bed || mine.wake !== night.wake))) out[day] = night;
+  }
+  return out;
+}
+
+/** Minutes in some stretches ({ start, end, and `minutes` when there were pauses }). What two apps recorded at the same time counts once. */
+export function minutesIn(stretches) {
+  let until = 0;
+  let total = 0;
+  for (const { start, end, minutes } of [...stretches].sort((a, b) => a.start - b.start)) {
+    const fresh = end - Math.max(start, until);
+    if (fresh <= 0) continue;
+    total += (minutes ?? (end - start) / MIN) * (fresh / (end - start));
+    until = end;
+  }
+  return total;
+}
+
+/**
+ * What today adds up to: { day, steps, water, elsewhere, strength, cardio, stretch, mindful, daylight }, water in ml and
+ * the rest in minutes. `water` has the app's own in it, `elsewhere` doesn't. What Health didn't answer (null) stays as it was.
+ */
+export function todayCounts({ steps, water, workouts, mindful, daylight }, { today, own = 0, before }) {
+  const { from } = dayRange(today);
+  const was = before?.day === today ? { ...NO_COUNTS, ...before } : NO_COUNTS;
+  const ended = (list) => list.filter((x) => x.end >= from);
+  const trained = (kind) => (workouts ? Math.round(minutesIn(ended(workouts).filter((w) => w[kind]))) : was[kind]);
+  const elsewhere = water ? Math.round(water.filter((w) => w.at >= from).reduce((n, w) => n + w.ml, 0)) : waterElsewhere(was, today);
+  return {
+    day: today,
+    steps: steps ? Math.round(steps.total) : was.steps,
+    water: elsewhere + own,
+    elsewhere,
+    strength: trained('strength'),
+    cardio: trained('cardio'),
+    stretch: trained('stretch'),
+    mindful: mindful ? Math.round(minutesIn(ended(mindful))) : was.mindful,
+    daylight: daylight ? Math.round(daylight.total) : was.daylight,
+  };
+}
+
+const newest = (list, at) => list?.reduce((a, b) => (!a || b[at] >= a[at] ? b : a), null);
+
+/** The newest thing of each kind Health gave us: { kind: { at, text } }. Kinds with nothing are left out. */
+export function lastCame({ weights, fat, nights, steps, water, workouts, mindful, daylight }, today) {
+  const { from } = dayRange(today);
+  const out = {};
+  const put = (kind, at, text) => {
+    if (at) out[kind] = { at, text };
+  };
+  const weight = newest(weights, 'at');
+  put('weight', weight?.at, weight && `${Math.round(weight.kg * 10) / 10} kg`);
+  const scan = newest(fat, 'at');
+  put('fat', scan?.at, scan && `${Math.round(scan.pct * 10) / 10}%`);
+  const day = Object.keys(nights || {}).sort().pop();
+  if (day) put('sleep', parseDay(day).getTime() + toMin(nights[day].wake) * MIN, fmtDuration(minutesBetween(nights[day].bed, nights[day].wake)));
+  put('steps', steps?.at, steps?.at >= from ? Math.round(steps.total).toLocaleString('en-US') : '');
+  const sip = newest(water, 'at');
+  // The whole day's, up to the newest one.
+  put('water', sip?.at, sip && litres(water.filter((w) => w.at >= dayRange(dayKey(new Date(sip.at))).from).reduce((n, w) => n + w.ml, 0)));
+  const workout = newest(workouts, 'end');
+  put('workout', workout?.end, workout && `${Math.round(workout.minutes)} min`);
+  const calm = newest(mindful, 'end');
+  put('mindful', calm?.end, calm && `${Math.max(1, Math.round((calm.end - calm.start) / MIN))} min`);
+  put('daylight', daylight?.at, daylight?.at >= from ? `${Math.round(daylight.total)} min` : '');
+  return out;
+}
+
+/** "04:09", "Yesterday", "12 Dec". */
+export function whenCame(at, now) {
+  const day = dayKey(new Date(at));
+  const today = dayKey(now);
+  return day === today ? nowHHMM(new Date(at)) : day === shiftDay(today, -1) ? 'Yesterday' : shortDate(day);
 }
 
 /** The goal in a habit's name: "10,000 steps" → 10000, "8k steps" → 8000. Null for other habits. */
@@ -96,22 +191,13 @@ export function stepGoal(name) {
   return n >= 500 && n <= 100000 ? Math.round(n) : null;
 }
 
-/** The goal in a water habit's name, in ml: "3L of water" → 3000, "8 glasses of water" → 2000. Null for others. */
-export function waterGoal(name) {
-  if (!/\bwater\b/i.test(name || '')) return null;
-  const m = /(\d+(?:[.,]\d+)?)\s*(ml|cl|l|lit(?:er|re)s?|glass(?:es)?)\b/i.exec(name);
-  if (!m) return null;
-  const unit = m[2].toLowerCase();
-  const n = parseFloat(m[1].replace(',', '.')) * (unit === 'ml' ? 1 : unit === 'cl' ? 10 : unit[0] === 'g' ? 250 : 1000);
-  return n >= 250 && n <= 10000 ? Math.round(n) : null;
-}
-
 const WORKOUT_MIN = 20; // a shorter workout doesn't tick Gym
 
 /** Habits other apps and the watch measure in minutes: which count, and how it reads. */
 const TIMED = [
   { count: 'strength', says: 'training', is: (name) => nameKey(name) === nameKey(PLAN_HABITS.gym) || /\b(gym|weights|strength|lifting)\b/i.test(name), min: WORKOUT_MIN },
   { count: 'cardio', says: 'cardio', is: (name) => /\b(cardio|run|running|jog|cycling|bike ride|swim|swimming)\b/i.test(name), min: 20 },
+  { count: 'stretch', says: 'stretching', is: (name) => /\b(stretch|stretching|yoga|pilates|mobility)\b/i.test(name), min: 5 },
   { count: 'mindful', says: 'mindfulness', is: (name) => /\b(meditate|meditation|breathe|breathing|mindfulness)\b/i.test(name), min: 5 },
   { count: 'daylight', says: 'daylight', is: (name) => /\b(sunlight|daylight|get outside|outside)\b/i.test(name), min: 10 },
 ];
@@ -125,26 +211,37 @@ export function minuteGoal(habit) {
 /** What Health counted today for a habit it measures: "6,240 steps", "1.75 L of water", "42 min of training". Null for the rest. */
 export function countedToday(habit, counts, today) {
   if (counts?.day !== today) return null;
-  if (stepGoal(habit.name)) return `${counts.steps.toLocaleString('en-US')} steps`;
-  // Nothing means you don't log water in Health, so there is nothing to show.
-  if (waterGoal(habit.name) && counts.water > 0) return `${Math.floor(counts.water / 10) / 100} L of water`;
+  // Nothing yet, or not measured at all: nothing to show.
+  if (stepGoal(habit.name)) return counts.steps ? `${counts.steps.toLocaleString('en-US')} steps` : null;
+  if (isWaterHabit(habit)) return counts.water ? `${litres(counts.water)} of water` : null;
   const timed = minuteGoal(habit);
   const minutes = Math.floor((timed && counts[timed.count]) || 0);
   return minutes ? `${minutes} min of ${timed.says}` : null;
 }
 
-/** Today's habits that what Health counted completes, and that aren't ticked yet. */
-export function countedDone(state, today, counts) {
-  const { steps, water } = counts;
-  const done = state.completions[today] || [];
+/** Today's habits that what Health counted completes, ticked or not. */
+export function reachedIds(state, counts) {
   const reached = (goal, n) => goal != null && n >= goal;
   const timed = (h) => {
     const goal = minuteGoal(h);
     return !!goal && counts[goal.count] >= goal.min;
   };
-  return state.habits
-    .filter((h) => !isWeekly(h) && !done.includes(h.id) && (reached(stepGoal(h.name), steps) || reached(waterGoal(h.name), water) || timed(h)))
-    .map((h) => h.id);
+  const drunk = (h) => isWaterHabit(h) && reached(habitWater(state, h), counts.water);
+  return state.habits.filter((h) => !isWeekly(h) && (reached(stepGoal(h.name), counts.steps) || drunk(h) || timed(h))).map((h) => h.id);
+}
+
+/** The ones that aren't ticked yet. */
+export const countedDone = (state, today, counts) => reachedIds(state, counts).filter((id) => !state.completions[today]?.includes(id));
+
+const HANDS_FREE = ['cardio', 'daylight']; // the watch notes these; the rest have a countdown or a workout here
+
+/** What you just did by hand and Health could do from now on, as an offer to connect it, or null. */
+export function handmade(before, after, day) {
+  if (after.sleep?.[day] && !before.sleep?.[day]) return 'Apple Health can log your nights for you';
+  const had = before.completions[day] || [];
+  const ticked = (after.completions[day] || []).filter((id) => !had.includes(id));
+  const habit = after.habits.find((h) => ticked.includes(h.id) && !isWeekly(h) && (stepGoal(h.name) != null || HANDS_FREE.includes(minuteGoal(h)?.count)));
+  return habit ? `Apple Health can tick "${habit.name}" for you` : null;
 }
 
 /** A day's food totals to save, or null for a day with nothing logged. */
@@ -161,9 +258,15 @@ export function moodToSave(state, day) {
   return mood >= 1 && mood <= 5 ? (mood - 3) / 2 : null;
 }
 
-/** A finished workout to save, or null when there is none or its times make no sense (logged later). */
-export function workoutToSave(state, day) {
+const WATCH_WAIT = 10 * MIN;
+
+/**
+ * A finished workout to save, or null when there is none or its times make no sense (logged later). Undefined just
+ * after it ends: the watch may still be about to save its own, and Health would have the same workout twice.
+ */
+export function workoutToSave(state, day, now = Date.now()) {
   const s = state.training?.sessions?.[day];
+  if (s?.finished && now - s.finishedAt < WATCH_WAIT) return undefined;
   if (!s?.finished || !s.startedAt || !s.finishedAt || dayKey(new Date(s.startedAt)) !== day) return null;
   const long = s.finishedAt - s.startedAt;
   if (long < 5 * MIN || long > 5 * HOUR) return null;

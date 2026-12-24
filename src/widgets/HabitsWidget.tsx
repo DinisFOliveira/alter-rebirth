@@ -61,8 +61,8 @@ function Habits(props: HabitsProps, env: WidgetEnvironment<HabitsOptions>) {
   const oneRow = groups.length <= 2;
   const columns = !oneRow && most > 6 ? 3 : 2;
   const rows = oneRow ? 5 : 3;
-  const size = oneRow ? (most > 6 ? 50 : 62) : named || columns === 3 ? 40 : 44;
-  const gap = 6;
+  const size = oneRow ? (most > 6 ? 50 : 62) : named || columns === 3 ? 40 : 45;
+  const gap = named ? 6 : 7;
   const line = size * 0.08;
   const around = Math.PI * (size - line);
 
@@ -136,7 +136,7 @@ function Habits(props: HabitsProps, env: WidgetEnvironment<HabitsOptions>) {
     accessibilityElement('ignore'),
     accessibilityLabel(all.length ? `Habits, ${all.filter((h) => h.done).length} of ${all.length} done` : props.empty),
     frame({ maxWidth: Infinity, maxHeight: Infinity }),
-    containerBackground({ type: 'linearGradient', colors: ['#3A3A3C', '#242426'], startPoint: { x: 0.5, y: 0 }, endPoint: { x: 0.5, y: 1 } }, 'widget'),
+    containerBackground('#1C1C1E', 'widget'),
   ];
   if (!all.length) {
     return (
@@ -148,7 +148,7 @@ function Habits(props: HabitsProps, env: WidgetEnvironment<HabitsOptions>) {
 
   const pairs = [groups.slice(0, 2), groups.slice(2)].filter((p) => p.length);
   return (
-    <VStack spacing={named ? 14 : 22} modifiers={root}>
+    <VStack spacing={named ? 14 : 20} modifiers={root}>
       {pairs.map((pair) => (
         <HStack key={pair[0].title} alignment="top" spacing={0}>
           {pair.map((g) => (

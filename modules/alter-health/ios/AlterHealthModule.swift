@@ -16,7 +16,12 @@ private let strengthTraining: Set<HKWorkoutActivityType> = [.traditionalStrength
 private let cardioTraining: Set<HKWorkoutActivityType> = [
   .running, .cycling, .swimming, .rowing, .elliptical, .stairClimbing, .stairs, .hiking, .jumpRope,
   .highIntensityIntervalTraining, .mixedCardio, .soccer, .basketball, .tennis, .boxing, .kickboxing,
+  .volleyball, .handball, .squash, .badminton, .racquetball, .martialArts, .cardioDance, .crossTraining,
 ]
+private let stretchTraining: Set<HKWorkoutActivityType> = [.flexibility, .yoga, .pilates, .cooldown]
+
+/// How far back the newest steps and daylight are looked for, in milliseconds.
+private let twoWeeks = 14.0 * 24 * 60 * 60 * 1000
 
 private var readTypes: Set<HKObjectType> {
   var types: Set<HKObjectType> = [bodyMass, bodyFat, stepCount, dietaryWater, sleepAnalysis, mindfulSession, HKObjectType.workoutType()]
@@ -25,7 +30,7 @@ private var readTypes: Set<HKObjectType> {
 }
 
 private var writeTypes: Set<HKSampleType> {
-  var types: Set<HKSampleType> = [dietaryEnergy, dietaryProtein, dietaryCarbs, dietaryFat, bodyMass, HKObjectType.workoutType()]
+  var types: Set<HKSampleType> = [dietaryEnergy, dietaryProtein, dietaryCarbs, dietaryFat, dietaryWater, bodyMass, HKObjectType.workoutType()]
   if #available(iOS 18.0, *) { types.insert(HKSampleType.stateOfMindType()) }
   return types
 }
@@ -64,6 +69,24 @@ public class AlterHealthModule: Module {
       return true
     }
 
+    // True when an update of the app reads or saves something it has never asked about.
+    AsyncFunction("needsAsking") { () async throws -> Bool in
+      try await withCheckedThrowingContinuation { (done: CheckedContinuation<Bool, Error>) in
+        self.store.getRequestStatusForAuthorization(toShare: writeTypes, read: readTypes) { status, error in
+          if let error { done.resume(throwing: error) } else { done.resume(returning: status == .shouldRequest) }
+        }
+      }
+    }
+
+    // What you don't let the app save. About saving Health does say it.
+    Function("savesDenied") { () -> [String] in
+      var kinds: [(String, HKSampleType)] = [
+        ("food", dietaryEnergy), ("water", dietaryWater), ("weight", bodyMass), ("workout", HKObjectType.workoutType()),
+      ]
+      if #available(iOS 18.0, *) { kinds.append(("mood", HKSampleType.stateOfMindType())) }
+      return kinds.filter { self.store.authorizationStatus(for: $0.1) == .sharingDenied }.map { $0.0 }
+    }
+
     // Weigh-ins from other apps and scales, oldest first.
     AsyncFunction("readWeights") { (from: Double, to: Double) async throws -> [[String: Double]] in
       let samples = try await HKSampleQueryDescriptor(
@@ -92,7 +115,7 @@ public class AlterHealthModule: Module {
       }
     }
 
-    // Every stretch asleep or in bed; the app works out the nights.
+    // Every stretch asleep or in bed; the app works out the nights. "zone" is where it was slept, in minutes from UTC.
     AsyncFunction("readSleep") { (from: Double, to: Double) async throws -> [[String: Double]] in
       let samples = try await HKSampleQueryDescriptor(
         predicates: [.categorySample(type: sleepAnalysis, predicate: self.between(from, to))],
@@ -100,57 +123,81 @@ public class AlterHealthModule: Module {
       ).result(for: self.store)
       let asleep = Set(HKCategoryValueSleepAnalysis.allAsleepValues.map { $0.rawValue })
       let inBed = HKCategoryValueSleepAnalysis.inBed.rawValue
-      return samples.filter { asleep.contains($0.value) || $0.value == inBed }.map { sample in
-        [
+      return samples.filter { asleep.contains($0.value) || $0.value == inBed }.map { sample -> [String: Double] in
+        var stretch: [String: Double] = [
           "start": milliseconds(sample.startDate),
           "end": milliseconds(sample.endDate),
           "asleep": asleep.contains(sample.value) ? 1 : 0,
         ]
+        if let name = sample.metadata?[HKMetadataKeyTimeZone] as? String, let zone = TimeZone(identifier: name) {
+          stretch["zone"] = Double(zone.secondsFromGMT(for: sample.endDate)) / 60
+        }
+        return stretch
       }
     }
 
-    // Health adds up the iPhone and the watch without counting a step twice.
-    AsyncFunction("readSteps") { (from: Double, to: Double) async throws -> Double in
-      try await self.total(stepCount, .count(), from, to)
+    // Health adds up the iPhone and the watch without counting a step twice. "at" is when the newest ones came in.
+    AsyncFunction("readSteps") { (from: Double, to: Double) async throws -> [String: Double] in
+      let total = try await self.total(stepCount, .count(), from, to)
+      let at = try await self.newest(stepCount, from - twoWeeks, to)
+      return ["total": total, "at": at]
     }
 
-    // Water drunk, in millilitres.
-    AsyncFunction("readWater") { (from: Double, to: Double) async throws -> Double in
-      try await self.total(dietaryWater, .literUnit(with: .milli), from, to)
+    // Water logged anywhere but in this app, in millilitres, oldest first.
+    AsyncFunction("readWater") { (from: Double, to: Double) async throws -> [[String: Double]] in
+      let samples = try await HKSampleQueryDescriptor(
+        predicates: [.quantitySample(type: dietaryWater, predicate: self.between(from, to))],
+        sortDescriptors: [SortDescriptor(\.startDate, order: .forward)]
+      ).result(for: self.store)
+      return samples.filter { !self.isOurs($0) }.map { sample -> [String: Double] in
+        [
+          "at": milliseconds(sample.startDate),
+          "ml": sample.quantity.doubleValue(for: .literUnit(with: .milli)),
+        ]
+      }
     }
 
-    // Minutes trained according to the watch or other apps; this app's own workouts don't count.
-    AsyncFunction("readWorkouts") { (from: Double, to: Double) async throws -> [String: Double] in
+    // Workouts from the watch and other apps, oldest first; this app's own don't count. "minutes" leaves out the pauses.
+    AsyncFunction("readWorkouts") { (from: Double, to: Double) async throws -> [[String: Double]] in
       let workouts = try await HKSampleQueryDescriptor(
         predicates: [.workout(self.between(from, to))],
         sortDescriptors: [SortDescriptor(\.startDate, order: .forward)]
       ).result(for: self.store)
-      var strength = 0.0
-      var cardio = 0.0
-      for workout in workouts where !self.isOurs(workout) {
-        if strengthTraining.contains(workout.workoutActivityType) { strength += workout.duration / 60 }
-        if cardioTraining.contains(workout.workoutActivityType) { cardio += workout.duration / 60 }
+      return workouts.filter { !self.isOurs($0) }.map { workout -> [String: Double] in
+        let type = workout.workoutActivityType
+        return [
+          "start": milliseconds(workout.startDate),
+          "end": milliseconds(workout.endDate),
+          "minutes": workout.duration / 60,
+          "strength": strengthTraining.contains(type) ? 1 : 0,
+          "cardio": cardioTraining.contains(type) ? 1 : 0,
+          "stretch": stretchTraining.contains(type) ? 1 : 0,
+        ]
       }
-      return ["strength": strength, "cardio": cardio]
     }
 
-    // Minutes of meditation and breathing.
-    AsyncFunction("readMindful") { (from: Double, to: Double) async throws -> Double in
+    // Meditation and breathing.
+    AsyncFunction("readMindful") { (from: Double, to: Double) async throws -> [[String: Double]] in
       let samples = try await HKSampleQueryDescriptor(
         predicates: [.categorySample(type: mindfulSession, predicate: self.between(from, to))],
         sortDescriptors: [SortDescriptor(\.startDate, order: .forward)]
       ).result(for: self.store)
-      return samples.reduce(0) { $0 + $1.endDate.timeIntervalSince($1.startDate) } / 60
+      return samples.map { sample -> [String: Double] in
+        ["start": milliseconds(sample.startDate), "end": milliseconds(sample.endDate)]
+      }
     }
 
     // Minutes in daylight, which only an Apple Watch measures.
-    AsyncFunction("readDaylight") { (from: Double, to: Double) async throws -> Double in
-      guard #available(iOS 17.0, *) else { return 0 }
-      return try await self.total(HKQuantityType(.timeInDaylight), .minute(), from, to)
+    AsyncFunction("readDaylight") { (from: Double, to: Double) async throws -> [String: Double] in
+      guard #available(iOS 17.0, *) else { return ["total": 0, "at": 0] }
+      let daylight = HKQuantityType(.timeInDaylight)
+      let total = try await self.total(daylight, .minute(), from, to)
+      let at = try await self.newest(daylight, from - twoWeeks, to)
+      return ["total": total, "at": at]
     }
 
     // A day's food as one total per nutrient; a zero takes away what was saved before.
-    // Like the other two below, false means you haven't allowed it in Health.
+    // Like the others below, false means you haven't allowed it in Health.
     AsyncFunction("saveFood") {
       (day: String, from: Double, to: Double, kcal: Double, protein: Double, carbs: Double, fat: Double) async throws -> Bool in
       let nutrients: [(String, HKQuantityType, HKUnit, Double)] = [
@@ -177,6 +224,21 @@ public class AlterHealthModule: Module {
       return true
     }
 
+    // The water logged in the app on a day, as one sample; 0 ml takes it away.
+    AsyncFunction("saveWater") { (day: String, at: Double, ml: Double) async throws -> Bool in
+      if !self.canSave(dietaryWater) { return false }
+      let id = "alter.water.\(day)"
+      if ml <= 0 {
+        try await self.remove(dietaryWater, id)
+        return true
+      }
+      let sample = HKQuantitySample(
+        type: dietaryWater, quantity: HKQuantity(unit: .literUnit(with: .milli), doubleValue: ml),
+        start: date(at), end: date(at), metadata: metadata(id))
+      try await self.store.save(sample)
+      return true
+    }
+
     // A weigh-in typed in the app; 0 kg takes it away.
     AsyncFunction("saveWeight") { (day: String, at: Double, kg: Double) async throws -> Bool in
       if !self.canSave(bodyMass) { return false }
@@ -192,7 +254,7 @@ public class AlterHealthModule: Module {
       return true
     }
 
-    // A finished workout. Left out when another app (or the watch) recorded one at the same time.
+    // A finished workout. Left out when the watch or another app recorded most of that time already.
     AsyncFunction("saveWorkout") { (day: String, from: Double, to: Double, name: String) async throws -> Bool in
       let type = HKObjectType.workoutType()
       if !self.canSave(type) { return false }
@@ -202,7 +264,11 @@ public class AlterHealthModule: Module {
         predicates: [.workout(HKQuery.predicateForSamples(withStart: date(from), end: date(to)))],
         sortDescriptors: [SortDescriptor(\.startDate, order: .forward)]
       ).result(for: self.store)
-      if others.contains(where: { !self.isOurs($0) }) { return true }
+      let recorded = others.contains { other -> Bool in
+        let shared = min(milliseconds(other.endDate), to) - max(milliseconds(other.startDate), from)
+        return !self.isOurs(other) && shared > (to - from) / 2
+      }
+      if recorded { return true }
 
       let configuration = HKWorkoutConfiguration()
       configuration.activityType = .traditionalStrengthTraining
@@ -255,6 +321,16 @@ public class AlterHealthModule: Module {
     } catch let error as HKError where error.code == .errorNoData {
       return 0
     }
+  }
+
+  /// When the newest sample of a kind ended, or 0 without any.
+  private func newest(_ type: HKQuantityType, _ from: Double, _ to: Double) async throws -> Double {
+    let samples = try await HKSampleQueryDescriptor(
+      predicates: [.quantitySample(type: type, predicate: between(from, to))],
+      sortDescriptors: [SortDescriptor(\.endDate, order: .reverse)],
+      limit: 1
+    ).result(for: store)
+    return samples.first.map { milliseconds($0.endDate) } ?? 0
   }
 
   private func canSave(_ type: HKSampleType) -> Bool {

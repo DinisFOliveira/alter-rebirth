@@ -9,7 +9,7 @@ import { coreIdsOn, hasCore, isFirstDay, isPerfectDay } from './program';
 import { useStore } from './store';
 import { accentStyles, colors, MIN_TAP, numBold, pixelBold } from './theme';
 import { rulesOn } from './progression';
-import { isRestDay } from './wellbeing';
+import { isRestDay, isVacation } from './wellbeing';
 
 const VIEWS = [
   { key: 'calendar', label: 'Calendar', View: CalendarView },
@@ -21,6 +21,7 @@ const VIEWS = [
 const INFO = [
   ['perfect', 'Perfect: every core habit done. Hold a habit\'s name in Today to make it core.'],
   ['rest', 'Rough: a day you called rough. Nothing was lost.'],
+  ['away', 'Time off: a holiday, or you were ill. Not counted.'],
   ['partial', 'Partly done: some core habits done. One short, of 3 or more, is no strike.'],
   ['missed', 'Missed: no core habits done.'],
   ['empty', 'Empty: still to come, or before you started. Not counted.'],
@@ -103,6 +104,7 @@ export function dayStatus(state, d, today) {
   const start = state.program?.startDay || today;
   if (d < start) return 'before';
   if (isPerfectDay(state, d)) return 'perfect';
+  if (isVacation(state, d)) return 'away';
   if (isRestDay(state, d) || rulesOn(state, d).rough) return 'rest';
   if (d === today) return 'open';
   if (!hasCore(state, d)) return 'before';
@@ -115,6 +117,7 @@ export function dayStatus(state, d, today) {
 const CELL = {
   perfect: { bg: '#1D6B55', mark: '✓', label: 'perfect day' },
   rest: { bg: '#1E3350', mark: '~', label: 'rough day' },
+  away: { bg: '#34344A', mark: '☾', label: 'time off' },
   partial: { bg: '#4A3A1A', mark: '–', label: 'some core habits, missed' },
   missed: { bg: '#4A1B26', mark: '✕', label: 'missed' },
   open: { bg: colors.cardAlt, mark: '•', label: 'today, still open' },
@@ -331,7 +334,6 @@ function WeeksView({ state }) {
 
 const styles = accentStyles(() => ({
   top: { flexDirection: 'row', alignItems: 'center', gap: 10, marginBottom: 4 },
-  // The same ⓘ as next to the alter.
   info: { width: 30, height: 30, borderRadius: 15, borderWidth: 1.5, borderColor: colors.muted, alignItems: 'center', justifyContent: 'center' },
   infoText: { color: colors.muted, fontSize: 15, marginTop: -1, ...pixelBold },
   infoBox: { backgroundColor: colors.cardAlt, borderRadius: 12, padding: 12, gap: 6, marginTop: 8, marginBottom: 4 },

@@ -21,7 +21,7 @@ export function WeekDoor({ end, title, onSeen }) {
   const [story, setStory] = useState(null);
   const close = () => {
     setStory(null);
-    onSeen?.();
+    onSeen?.(story);
   };
   const line = end ? weekLine(state, end) : '';
   return (

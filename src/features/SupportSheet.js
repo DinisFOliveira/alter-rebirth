@@ -1,8 +1,9 @@
 import React from 'react';
-import { Linking, Modal, Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
+import { KeyboardAvoidingView, Linking, Modal, Platform, Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { Ionicons } from '@expo/vector-icons';
 import { Button } from './components';
+import PersonLine from './PersonLine';
 import { SUPPORT_LINES } from './wellbeing';
 import { colors, MIN_TAP, num } from './theme';
 
@@ -11,17 +12,19 @@ export default function SupportSheet({ visible, onClose }) {
   const insets = useSafeAreaInsets();
   return (
     <Modal visible={visible} transparent animationType="slide" onRequestClose={onClose}>
-      <View style={styles.backdrop}>
+      <KeyboardAvoidingView behavior={Platform.OS === 'ios' ? 'padding' : undefined} style={styles.backdrop}>
         <Pressable style={{ flex: 1, minHeight: insets.top + 20 }} onPress={onClose} accessibilityRole="button" accessibilityLabel="Close" />
         <View style={styles.sheet} accessibilityViewIsModal>
           {/* It scrolls when it has to: with big text no line can be cut off. */}
-          <ScrollView alwaysBounceVertical={false} contentContainerStyle={{ padding: 22, paddingBottom: Math.max(insets.bottom, 16) + 8 }}>
+          <ScrollView alwaysBounceVertical={false} keyboardShouldPersistTaps="handled" contentContainerStyle={{ padding: 22, paddingBottom: Math.max(insets.bottom, 16) + 8 }}>
             <Text style={styles.title} accessibilityRole="header">
               {"You don't have to carry it alone"}
             </Text>
             <Text style={styles.text}>
-              Talking to someone helps more than any habit. These lines are free or cheap, and they listen.
+              Talking to someone helps more than any habit.
             </Text>
+            <PersonLine />
+            <Text style={styles.text}>These lines are free or cheap, and they listen.</Text>
             {SUPPORT_LINES.map((l) => (
               <Pressable
                 key={l.tel}
@@ -45,7 +48,7 @@ export default function SupportSheet({ visible, onClose }) {
             <Button label="Close" outline color={colors.muted} onPress={onClose} style={{ marginTop: 12 }} />
           </ScrollView>
         </View>
-      </View>
+      </KeyboardAvoidingView>
     </Modal>
   );
 }

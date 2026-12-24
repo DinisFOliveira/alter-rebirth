@@ -162,11 +162,12 @@ export function SheetScroll({ header, headerStyle, contentStyle, children, ...re
 
 /**
  * The title on top of a sheet. There is no Done button: swiping the sheet down closes it. The browser
- * can't swipe, so only there it gets one. `onBack` puts an arrow on the left, for a second step.
+ * can't swipe, so only there it gets one. Nothing to save goes up here either: a sheet's top edge is for dragging,
+ * and it swallows taps. `color` is the sheet's own background. `onBack` puts an arrow on the left, for a second step.
  */
-export function SheetTitle({ children, onClose, onBack, style }) {
+export function SheetTitle({ children, onClose, onBack, color = colors.bg, style }) {
   return (
-    <View style={titleStyles.header}>
+    <View style={[titleStyles.header, { backgroundColor: color }]}>
       <Text style={[titleStyles.title, style]} numberOfLines={1} accessibilityRole="header">
         {children}
       </Text>
@@ -189,7 +190,6 @@ const titleStyles = accentStyles(() => ({
     minHeight: MIN_TAP + 12,
     justifyContent: 'center',
     paddingHorizontal: 70,
-    backgroundColor: colors.bg,
     borderBottomWidth: StyleSheet.hairlineWidth,
     borderBottomColor: colors.border,
   },

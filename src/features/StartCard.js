@@ -4,6 +4,7 @@ import { Ionicons } from '@expo/vector-icons';
 import { useRestore } from './BackupCard';
 import { Card } from './components';
 import PlanSetupSheet from './PlanSetupSheet';
+import QuickStart from './QuickStart';
 import { accentStyles, colors, MIN_TAP } from './theme';
 
 function Way({ icon, title, sub, onPress, line }) {
@@ -21,21 +22,24 @@ function Way({ icon, title, sub, onPress, line }) {
   );
 }
 
-/** Today in an empty app: the two quick ways to fill it. The habit suggestions below are the third. */
+/** Today in an empty app: the quick ways to fill it. The habit suggestions below are the slow one. */
 export default function StartCard({ show }) {
   const restore = useRestore();
   const [planOpen, setPlanOpen] = useState(false);
+  const [quick, setQuick] = useState(false);
   return (
     <>
       {show ? (
         <Card style={styles.card}>
           <Text style={styles.head}>👋 Start here</Text>
-          <Way icon="sparkles" title="Let an AI set it all up" sub="Copy a prompt, paste the reply" onPress={() => setPlanOpen(true)} />
+          <Way icon="flash" title="Three questions" sub="Ready in 20 seconds" onPress={() => setQuick(true)} />
+          <Way icon="sparkles" title="A full plan with an AI" sub="A chat about you: food, training, money" onPress={() => setPlanOpen(true)} line />
           <Way icon="cloud-download-outline" title="Bring my data" sub="From a backup file" onPress={restore} line />
           <Text style={styles.or}>Or pick your habits below, one by one.</Text>
         </Card>
       ) : null}
-      {/* Outside the card: it stays open when the plan it applies makes the card go away. */}
+      {/* Outside the card: they stay open when what they set up makes the card go away. */}
+      <QuickStart visible={quick} onClose={() => setQuick(false)} />
       <PlanSetupSheet visible={planOpen} onClose={() => setPlanOpen(false)} />
     </>
   );

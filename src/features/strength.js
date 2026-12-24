@@ -4,7 +4,7 @@
  * It all comes from the workouts in training.js, except the milestones already celebrated:
  *   state.training.cheered = { 'Bench press': 80, 'Bench press×': 1 }   the highest one per lift; × is times your weight
  */
-import { EXERCISES, MUSCLES } from './exercises';
+import { EXERCISES, MUSCLES, PARTS, partsOf } from './exercises';
 import { perObject } from './memo';
 import { activeProgram, countSets, e1rm, exerciseInfo, hasWork, isWork, prsOn, sessionKg, sessionName, setScore, workSets, WEEKLY_MAX } from './training';
 
@@ -17,7 +17,7 @@ const byDay = (sessions) => Object.keys(sessions || {}).sort();
 
 /** How far a muscle is this week: `part` of its aim, and whether that's nothing, some, enough or too much. */
 export function muscleLoad(key, sets) {
-  const { target } = MUSCLES[key];
+  const { target } = MUSCLES[key] || PARTS[key];
   const state = !(sets > 0) ? 'none' : sets > WEEKLY_MAX ? 'over' : sets >= target ? 'enough' : 'some';
   return { state, part: Math.min(1, (sets || 0) / target) };
 }
@@ -53,6 +53,57 @@ export function daysFor(training, muscle) {
       name: d.name,
       sets: d.exercises.reduce((n, e) => n + (exerciseInfo(e.name, training, e).muscle === muscle ? e.sets || 0 : 0), 0),
     }))
+    .filter((d) => d.sets > 0);
+}
+
+/** A set counts whole for the muscles it is for, and half for the ones that help. */
+const HELP = 0.5;
+const addParts = (sets, name, muscle, n) => {
+  const { main, help } = partsOf(name, muscle);
+  for (const p of main) sets[p] = (sets[p] || 0) + n;
+  for (const p of help) sets[p] = (sets[p] || 0) + n * HELP;
+};
+
+/** The Complex view of the week that starts on `from`: the sets of every part, and the last day each was trained up to `day`. */
+export function partsWeek(training, from, day) {
+  const sets = Object.fromEntries(Object.keys(PARTS).map((p) => [p, 0]));
+  const last = {};
+  for (const d of byDay(training?.sessions)) {
+    if (d > day) break;
+    const got = {};
+    for (const ex of training.sessions[d].exercises) {
+      const n = workSets(ex).length;
+      if (n) addParts(got, ex.name, exerciseInfo(ex.name, training, ex).muscle, n);
+    }
+    for (const p of Object.keys(got)) {
+      last[p] = d;
+      if (d >= from) sets[p] += got[p];
+    }
+  }
+  return { sets, last };
+}
+
+/** Like musclesIn, for the Complex view: [[part, sets]], the most worked first. */
+export function partsIn(training, session) {
+  const sets = {};
+  for (const ex of session?.exercises || []) {
+    const n = workSets(ex).length;
+    if (n) addParts(sets, ex.name, exerciseInfo(ex.name, training, ex).muscle, n);
+  }
+  return Object.entries(sets).sort((a, b) => b[1] - a[1]);
+}
+
+/** 5.5 is 5½: a helping muscle gets half a set. */
+export const halfText = (n) => (n % 1 ? `${Math.floor(n) || ''}½` : `${n}`);
+
+/** Like daysFor, for one of PARTS. */
+export function daysForPart(training, part) {
+  return activeProgram(training)
+    .days.map((d) => {
+      const got = {};
+      for (const e of d.exercises) addParts(got, e.name, exerciseInfo(e.name, training, e).muscle, e.sets || 0);
+      return { id: d.id, name: d.name, sets: got[part] || 0 };
+    })
     .filter((d) => d.sets > 0);
 }
 
@@ -274,13 +325,13 @@ export function weightText(kg) {
 
 // ---------- A workout, once it is done ----------
 
-/** The last time you did the same workout before a day, or null. One of your own has nothing to compare with. */
+/** The last time you did the same workout before a day, or null. One of your own, or one cut short for time, has nothing to compare with. */
 function sameBefore(training, day) {
   const s = training.sessions[day];
   const name = sessionName(s);
-  if (s.program === null) return null;
+  if (s.program === null || s.short) return null;
   const at = byDay(training.sessions)
-    .filter((d) => d < day && hasWork(training.sessions[d]) && sessionName(training.sessions[d]) === name)
+    .filter((d) => d < day && hasWork(training.sessions[d]) && !training.sessions[d].short && sessionName(training.sessions[d]) === name)
     .pop();
   return at ? { day: at, sets: countSets(training.sessions[at]), kg: sessionKg(training.sessions[at]) } : null;
 }

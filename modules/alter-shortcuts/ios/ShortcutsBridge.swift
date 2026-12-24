@@ -1,0 +1,136 @@
+import Foundation
+import UserNotifications
+
+/// Keeps what the automations say, mostly while the app is closed, until JavaScript asks for it.
+/// The actions themselves are in ../app/AlterIntents.swift.
+public final class ShortcutsBridge: @unchecked Sendable {
+  public static let shared = ShortcutsBridge()
+  var onSpend: (() -> Void)?
+
+  private let queue = DispatchQueue(label: "alter-shortcuts")
+  private let store = UserDefaults.standard
+  private let logKey = "alter-shortcuts.screen"
+  private let watchKey = "alter-shortcuts.limit"
+  private let ordersKey = "alter-shortcuts.orders"
+  private let spendsKey = "alter-shortcuts.spends"
+  private let warningId = "screen-limit"
+
+  // MARK: - Screen time
+
+  /// True when it is time to step in: you are over the limit, and weren't told a moment ago.
+  /// So an automation can open Alter Rebirth instead, and still let you go back if you mean it.
+  public func opened(_ name: String) async -> Bool {
+    let app = AppNames.clean(name)
+    let (step, orders) = queue.sync { () -> (LimitWatch.Step, ScreenOrders?) in
+      let now = ScreenLog.Moment.now
+      var log = read(ScreenLog.self, logKey) ?? ScreenLog()
+      log.opened(app, now)
+      write(log, logKey)
+      guard let orders = read(ScreenOrders.self, ordersKey) else { return (.nothing, nil) }
+      var watch = read(LimitWatch.self, watchKey) ?? LimitWatch()
+      let step = watch.opened(used: log.used(on: ScreenLog.day(now.date)), orders: orders, at: now.date)
+      write(watch, watchKey)
+      return (step, orders)
+    }
+    takeBack()
+    guard let orders else { return false }
+    switch step {
+    case .nothing:
+      return false
+    case .later(let seconds):
+      // Nothing of ours runs while you scroll, so the warning is left waiting; closing the app takes it back.
+      await warn(orders.title, orders.line(1, app: app), after: seconds)
+      return false
+    case .now(let warning):
+      await warn(orders.title, orders.line(warning, app: app), after: nil)
+      return true
+    }
+  }
+
+  public func closed() {
+    change { log, now in log.closed(now) }
+  }
+
+  /// Minutes counted so far, as JSON. JavaScript only asks with this app in front, so no other one is.
+  func screen() -> String {
+    change { log, now in log.finish(now) }
+    let log = queue.sync { read(ScreenLog.self, logKey) ?? ScreenLog() }
+    let report = Report(days: log.days, heard: log.heard.mapValues { ($0.timeIntervalSince1970 * 1000).rounded() })
+    return (try? JSONEncoder().encode(report)).flatMap { String(data: $0, encoding: .utf8) } ?? "{}"
+  }
+
+  func setOrders(_ json: String) {
+    queue.sync { store.set(Data(json.utf8), forKey: ordersKey) }
+  }
+
+  private struct Report: Encodable {
+    let days: [String: [String: Double]]
+    let heard: [String: Double]
+  }
+
+  private func change(_ what: (inout ScreenLog, ScreenLog.Moment) -> Void) {
+    queue.sync {
+      let now = ScreenLog.Moment.now
+      var log = read(ScreenLog.self, logKey) ?? ScreenLog()
+      what(&log, now)
+      write(log, logKey)
+      // Still in an app: that was the late close of the one before, and the warning goes on waiting.
+      guard log.running == nil else { return }
+      takeBack()
+      var watch = read(LimitWatch.self, watchKey) ?? LimitWatch()
+      watch.settle(now.date)
+      write(watch, watchKey)
+    }
+  }
+
+  private func takeBack() {
+    UNUserNotificationCenter.current().removePendingNotificationRequests(withIdentifiers: [warningId])
+  }
+
+  private func warn(_ title: String, _ body: String, after seconds: TimeInterval?) async {
+    let content = UNMutableNotificationContent()
+    content.title = title
+    content.body = body
+    content.sound = .default
+    // Read by features/reminders.js when it is tapped.
+    content.userInfo = ["open": "today"]
+    let trigger = seconds.map { UNTimeIntervalNotificationTrigger(timeInterval: max(1, $0), repeats: false) }
+    try? await UNUserNotificationCenter.current().add(UNNotificationRequest(identifier: warningId, content: content, trigger: trigger))
+  }
+
+  // MARK: - Payments
+
+  public func spent(_ amount: String, at place: String) {
+    let id = UUID().uuidString
+    let at = (Date().timeIntervalSince1970 * 1000).rounded()
+    let spend: [String: Any] = ["id": id, "at": at, "amount": amount, "place": place]
+    guard let data = try? JSONSerialization.data(withJSONObject: spend), let json = String(data: data, encoding: .utf8) else { return }
+    queue.sync { spends.append([id, json]) }
+    DispatchQueue.main.async { self.onSpend?() }
+  }
+
+  /// The payments that came in, oldest first, as JSON. They stay until `forget` says they are logged.
+  func waitingSpends() -> [String] {
+    queue.sync { spends.map { $0[1] } }
+  }
+
+  func forget(_ ids: [String]) {
+    queue.sync { spends.removeAll { ids.contains($0[0]) } }
+  }
+
+  /// Pairs of id and JSON, kept across launches.
+  private var spends: [[String]] {
+    get { store.array(forKey: spendsKey) as? [[String]] ?? [] }
+    set { store.set(newValue, forKey: spendsKey) }
+  }
+
+  // MARK: - Storage
+
+  private func read<T: Decodable>(_ type: T.Type, _ key: String) -> T? {
+    store.data(forKey: key).flatMap { try? JSONDecoder().decode(type, from: $0) }
+  }
+
+  private func write<T: Encodable>(_ value: T, _ key: String) {
+    if let data = try? JSONEncoder().encode(value) { store.set(data, forKey: key) }
+  }
+}

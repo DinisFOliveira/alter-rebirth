@@ -3,114 +3,192 @@
  * size, instead of emojis. Where each one comes from is in assets/habits/CREDITS.md. After changing a picture, raise
  * VERSION, so phones replace the copies they have. The habit `names` that need another icon than their
  * emoji's come first; an emoji that isn't here is shown by the widget itself, in greys.
+ * iconFor is a habit's first choice; what it wears is iconsOf, where no two habits look the same.
  */
-import { presetFor } from './habitPresets';
+import { namedIcons, nextIcons } from './habitIconMatch';
+import { HABIT_PARTS, presetFor } from './habitPresets';
 
 export const VERSION = 1;
 
 export const HABIT_ICONS = {
+  alarm: require('../../assets/habits/alarm.png'),
   apple: require('../../assets/habits/apple.png'),
+  baby: require('../../assets/habits/baby.png'),
+  basketball: require('../../assets/habits/basketball.png'),
   bath: require('../../assets/habits/bath.png'),
   beard: require('../../assets/habits/beard.png'),
   bed: require('../../assets/habits/bed.png'),
   'bed-zzz': require('../../assets/habits/bed-zzz.png'),
   beef: require('../../assets/habits/beef.png'),
   beer: require('../../assets/habits/beer.png'),
+  bell: require('../../assets/habits/bell.png'),
   biceps: require('../../assets/habits/biceps.png'),
   bike: require('../../assets/habits/bike.png'),
+  bolt: require('../../assets/habits/bolt.png'),
   book: require('../../assets/habits/book.png'),
   books: require('../../assets/habits/books.png'),
   box: require('../../assets/habits/box.png'),
+  boxing: require('../../assets/habits/boxing.png'),
   brain: require('../../assets/habits/brain.png'),
+  bread: require('../../assets/habits/bread.png'),
+  briefcase: require('../../assets/habits/briefcase.png'),
   broccoli: require('../../assets/habits/broccoli.png'),
   broom: require('../../assets/habits/broom.png'),
+  brush: require('../../assets/habits/brush.png'),
+  bulb: require('../../assets/habits/bulb.png'),
   calendar: require('../../assets/habits/calendar.png'),
   call: require('../../assets/habits/call.png'),
   camera: require('../../assets/habits/camera.png'),
+  candle: require('../../assets/habits/candle.png'),
+  candy: require('../../assets/habits/candy.png'),
+  car: require('../../assets/habits/car.png'),
+  carrot: require('../../assets/habits/carrot.png'),
   cart: require('../../assets/habits/cart.png'),
+  chart: require('../../assets/habits/chart.png'),
   chat: require('../../assets/habits/chat.png'),
+  check: require('../../assets/habits/check.png'),
   chicken: require('../../assets/habits/chicken.png'),
   clipboard: require('../../assets/habits/clipboard.png'),
+  clock: require('../../assets/habits/clock.png'),
   code: require('../../assets/habits/code.png'),
   coffee: require('../../assets/habits/coffee.png'),
   cold: require('../../assets/habits/cold.png'),
   comb: require('../../assets/habits/comb.png'),
+  cookie: require('../../assets/habits/cookie.png'),
   cream: require('../../assets/habits/cream.png'),
+  creatine: require('../../assets/habits/creatine.png'),
   drop: require('../../assets/habits/drop.png'),
   dumbbell: require('../../assets/habits/dumbbell.png'),
   egg: require('../../assets/habits/egg.png'),
   eye: require('../../assets/habits/eye.png'),
   family: require('../../assets/habits/family.png'),
   fish: require('../../assets/habits/fish.png'),
+  flame: require('../../assets/habits/flame.png'),
   floss: require('../../assets/habits/floss.png'),
+  flower: require('../../assets/habits/flower.png'),
   folder: require('../../assets/habits/folder.png'),
   football: require('../../assets/habits/football.png'),
   forbid: require('../../assets/habits/forbid.png'),
   fries: require('../../assets/habits/fries.png'),
   frog: require('../../assets/habits/frog.png'),
+  gamepad: require('../../assets/habits/gamepad.png'),
+  gift: require('../../assets/habits/gift.png'),
+  glass: require('../../assets/habits/glass.png'),
+  glasses: require('../../assets/habits/glasses.png'),
+  globe: require('../../assets/habits/globe.png'),
   guitar: require('../../assets/habits/guitar.png'),
+  hairdryer: require('../../assets/habits/hairdryer.png'),
   hand: require('../../assets/habits/hand.png'),
+  'hand-heart': require('../../assets/habits/hand-heart.png'),
   handshake: require('../../assets/habits/handshake.png'),
   hanger: require('../../assets/habits/hanger.png'),
   headphones: require('../../assets/habits/headphones.png'),
   heart: require('../../assets/habits/heart.png'),
+  hike: require('../../assets/habits/hike.png'),
+  home: require('../../assets/habits/home.png'),
   hourglass: require('../../assets/habits/hourglass.png'),
   invite: require('../../assets/habits/invite.png'),
   journal: require('../../assets/habits/journal.png'),
   juice: require('../../assets/habits/juice.png'),
+  'jump-rope': require('../../assets/habits/jump-rope.png'),
+  kettlebell: require('../../assets/habits/kettlebell.png'),
+  key: require('../../assets/habits/key.png'),
+  language: require('../../assets/habits/language.png'),
+  laptop: require('../../assets/habits/laptop.png'),
+  leaf: require('../../assets/habits/leaf.png'),
+  list: require('../../assets/habits/list.png'),
+  lock: require('../../assets/habits/lock.png'),
   lotus: require('../../assets/habits/lotus.png'),
   love: require('../../assets/habits/love.png'),
+  lunchbox: require('../../assets/habits/lunchbox.png'),
+  lungs: require('../../assets/habits/lungs.png'),
   meal: require('../../assets/habits/meal.png'),
   medal: require('../../assets/habits/medal.png'),
+  mic: require('../../assets/habits/mic.png'),
   milk: require('../../assets/habits/milk.png'),
   moon: require('../../assets/habits/moon.png'),
+  movie: require('../../assets/habits/movie.png'),
+  music: require('../../assets/habits/music.png'),
   neck: require('../../assets/habits/neck.png'),
   note: require('../../assets/habits/note.png'),
   palette: require('../../assets/habits/palette.png'),
+  paw: require('../../assets/habits/paw.png'),
   pen: require('../../assets/habits/pen.png'),
   pencil: require('../../assets/habits/pencil.png'),
   people: require('../../assets/habits/people.png'),
   phone: require('../../assets/habits/phone.png'),
   'phone-off': require('../../assets/habits/phone-off.png'),
+  piggy: require('../../assets/habits/piggy.png'),
   pill: require('../../assets/habits/pill.png'),
+  plant: require('../../assets/habits/plant.png'),
   plug: require('../../assets/habits/plug.png'),
   pray: require('../../assets/habits/pray.png'),
+  puzzle: require('../../assets/habits/puzzle.png'),
+  razor: require('../../assets/habits/razor.png'),
+  rocket: require('../../assets/habits/rocket.png'),
   run: require('../../assets/habits/run.png'),
   salad: require('../../assets/habits/salad.png'),
   scale: require('../../assets/habits/scale.png'),
   scissors: require('../../assets/habits/scissors.png'),
   'screen-off': require('../../assets/habits/screen-off.png'),
+  send: require('../../assets/habits/send.png'),
   shaker: require('../../assets/habits/shaker.png'),
   sheets: require('../../assets/habits/sheets.png'),
+  shield: require('../../assets/habits/shield.png'),
   shirt: require('../../assets/habits/shirt.png'),
   shoe: require('../../assets/habits/shoe.png'),
   shower: require('../../assets/habits/shower.png'),
   sleep: require('../../assets/habits/sleep.png'),
+  smile: require('../../assets/habits/smile.png'),
+  smoke: require('../../assets/habits/smoke.png'),
+  soup: require('../../assets/habits/soup.png'),
   sparkles: require('../../assets/habits/sparkles.png'),
   speech: require('../../assets/habits/speech.png'),
   stand: require('../../assets/habits/stand.png'),
   star: require('../../assets/habits/star.png'),
+  stethoscope: require('../../assets/habits/stethoscope.png'),
   stopwatch: require('../../assets/habits/stopwatch.png'),
   stretch: require('../../assets/habits/stretch.png'),
+  study: require('../../assets/habits/study.png'),
   sun: require('../../assets/habits/sun.png'),
+  'sun-cream': require('../../assets/habits/sun-cream.png'),
   sunrise: require('../../assets/habits/sunrise.png'),
   sunscreen: require('../../assets/habits/sunscreen.png'),
   sunset: require('../../assets/habits/sunset.png'),
   swim: require('../../assets/habits/swim.png'),
   target: require('../../assets/habits/target.png'),
+  tea: require('../../assets/habits/tea.png'),
+  telephone: require('../../assets/habits/telephone.png'),
+  tennis: require('../../assets/habits/tennis.png'),
   thermometer: require('../../assets/habits/thermometer.png'),
+  thumb: require('../../assets/habits/thumb.png'),
   tooth: require('../../assets/habits/tooth.png'),
+  toothbrush: require('../../assets/habits/toothbrush.png'),
   top: require('../../assets/habits/top.png'),
+  trash: require('../../assets/habits/trash.png'),
+  treadmill: require('../../assets/habits/treadmill.png'),
   tree: require('../../assets/habits/tree.png'),
+  trophy: require('../../assets/habits/trophy.png'),
+  tv: require('../../assets/habits/tv.png'),
   walk: require('../../assets/habits/walk.png'),
+  wallet: require('../../assets/habits/wallet.png'),
   washer: require('../../assets/habits/washer.png'),
   wind: require('../../assets/habits/wind.png'),
+  wine: require('../../assets/habits/wine.png'),
+  yoga: require('../../assets/habits/yoga.png'),
 };
 
+// Ready-made habits whose emoji's icon belongs to another one, or looks too much like it when small.
 const NAMES = {
-  creatine: 'dumbbell',
+  creatine: 'creatine',
+  language: 'language',
+  'meal prep': 'lunchbox',
   'morning sunlight': 'sun',
+  'phone-free morning': 'alarm',
+  'reply to friends': 'send',
   'sleep schedule': 'bed-zzz',
+  study: 'study',
+  sunscreen: 'sun-cream',
 };
 
 // The two halves of a habit done in the morning and at night, like Skincare.
@@ -126,12 +204,20 @@ const EMOJIS = {
   '🚴': 'bike',
   '🏊': 'swim',
   '⚽': 'football',
+  '🏀': 'basketball',
+  '🎾': 'tennis',
+  '🥊': 'boxing',
+  '🥾': 'hike',
+  '🔥': 'flame',
+  '⚡': 'bolt',
   '🧍': 'stand',
   '🙆': 'neck',
   '⚖': 'scale',
   '❤': 'heart',
   '🫀': 'heart',
   '💙': 'heart',
+  '🫁': 'lungs',
+  '🩺': 'stethoscope',
   // Food and drink
   '💧': 'drop',
   '🍎': 'apple',
@@ -152,6 +238,14 @@ const EMOJIS = {
   '🛒': 'cart',
   '💊': 'pill',
   '🐟': 'fish',
+  '🍵': 'tea',
+  '🥕': 'carrot',
+  '🍞': 'bread',
+  '🍲': 'soup',
+  '🍬': 'candy',
+  '🍪': 'cookie',
+  '🍷': 'wine',
+  '🚭': 'smoke',
   // Care
   '🧴': 'cream',
   '🪥': 'tooth',
@@ -175,6 +269,13 @@ const EMOJIS = {
   '🧼': 'sheets',
   '👔': 'hanger',
   '👟': 'shoe',
+  '🏠': 'home',
+  '🗑': 'trash',
+  '🐶': 'paw',
+  '🐾': 'paw',
+  '🚗': 'car',
+  '💰': 'piggy',
+  '💳': 'wallet',
   // Sleep and calm
   '😴': 'sleep',
   '🌙': 'moon',
@@ -186,6 +287,12 @@ const EMOJIS = {
   '🌳': 'tree',
   '🙏': 'pray',
   '✨': 'sparkles',
+  '⏰': 'alarm',
+  '🍃': 'leaf',
+  '🌸': 'flower',
+  '🌱': 'plant',
+  '🕯': 'candle',
+  '😊': 'smile',
   // Mind and work
   '📓': 'journal',
   '📖': 'book',
@@ -194,6 +301,17 @@ const EMOJIS = {
   '🎨': 'palette',
   '🎸': 'guitar',
   '🎧': 'headphones',
+  '🎵': 'music',
+  '🎤': 'mic',
+  '🎮': 'gamepad',
+  '🎬': 'movie',
+  '🖌': 'brush',
+  '🎓': 'study',
+  '🌍': 'globe',
+  '💡': 'bulb',
+  '🧩': 'puzzle',
+  '💼': 'briefcase',
+  '📈': 'chart',
   '🧠': 'brain',
   '💻': 'code',
   '✍': 'pen',
@@ -208,6 +326,13 @@ const EMOJIS = {
   '🎯': 'target',
   '⭐': 'star',
   '🏅': 'medal',
+  '🏆': 'trophy',
+  '🚀': 'rocket',
+  '🛡': 'shield',
+  '🔑': 'key',
+  '🔒': 'lock',
+  '🔔': 'bell',
+  '✅': 'check',
   // Phone
   '📵': 'phone-off',
   '📴': 'screen-off',
@@ -215,26 +340,64 @@ const EMOJIS = {
   '📱': 'phone',
   '📊': 'hourglass',
   '🚫': 'forbid',
+  '📺': 'tv',
   // People
   '👥': 'people',
   '👨‍👩‍👦': 'family',
   '🤝': 'handshake',
   '💬': 'chat',
-  '☎': 'call',
+  '☎': 'telephone',
   '📞': 'call',
   '💌': 'love',
   '🙋': 'invite',
   '🙅': 'eye',
   '🍻': 'beer',
+  '👶': 'baby',
+  '🎁': 'gift',
+  '👍': 'thumb',
 };
 
 const plain = (emoji) => (emoji || '').replace(/\uFE0F/g, '');
 
-/** The icon of a habit (or of one half of it), or '' when it has none. Emojis come with or without U+FE0F. */
+/** The icon a habit (or one half of it) would choose, or '' when it has none. Emojis come with or without U+FE0F. */
 export function iconFor(habit, part) {
   const name = (habit.name || '').trim().toLowerCase();
   const emoji = plain(habit.emoji);
   // A ready-made habit you gave another emoji shows that one.
   const own = NAMES[name] && emoji === plain(presetFor(name)?.[1]) ? NAMES[name] : '';
-  return PARTS[part] || own || EMOJIS[emoji] || '';
+  // ✅ is what importing a plan gives a habit when nothing fits: its name may say more.
+  const named = emoji === '✅' ? namedIcons(name)[0] : '';
+  return PARTS[part] || own || named || EMOJIS[emoji] || '';
 }
+
+const worn = new WeakMap(); // the list of habits → what iconsOf made of it
+
+/**
+ * What every habit of the list wears, no two the same: { id: icon, 'id:part': icon }, '' where the emoji shows.
+ * Ids start with the time a habit was made, so the older one keeps its icon and the newer one takes its next best.
+ * Only the habits themselves count, never their order or the day, so an icon stays the same until you change them.
+ */
+export function iconsOf(habits) {
+  if (worn.has(habits)) return worn.get(habits);
+  const slots = [...habits]
+    .sort((a, b) => (a.id < b.id ? -1 : 1))
+    .flatMap((h) => [undefined, ...(HABIT_PARTS[h.parts] || []).map((p) => p.key)].map((part) => ({ h, key: part ? `${h.id}:${part}` : h.id, first: iconFor(h, part) || plain(h.emoji) })));
+  const icons = {};
+  const taken = new Set();
+  const wear = (key, icon) => {
+    taken.add(icon);
+    icons[key] = HABIT_ICONS[icon] ? icon : '';
+  };
+  // Everyone gets the first choice if it's free; only then the others look for another one.
+  const left = slots.filter(({ key, first }) => {
+    if (!first || taken.has(first)) return true;
+    wear(key, first);
+    return false;
+  });
+  for (const { h, key, first } of left) wear(key, [...nextIcons(h, first), ...Object.keys(HABIT_ICONS)].find((i) => !taken.has(i)) || first);
+  worn.set(habits, icons);
+  return icons;
+}
+
+/** The icon of a habit among the others in the list; a habit that isn't in it (a suggestion) shows its first choice. */
+export const iconIn = (habits, habit, part) => (habits && iconsOf(habits)[part ? `${habit.id}:${part}` : habit.id]) ?? iconFor(habit, part);
