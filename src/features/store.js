@@ -407,13 +407,16 @@ function planExtras(s, p) {
 
 const cents = (n) => Math.round(n * 100) / 100;
 const nextDayKey = (day) => dayKey(addDays(parseDay(day), 1));
+/** The 1st of the month after a day's. */
+const nextMonth = (day) => dayKey(new Date(Number(day.slice(0, 4)), Number(day.slice(5, 7)), 1));
+const maxDay = (a, b) => ((a || '') > b ? a : b);
 const dropDay = (days, day) => {
   if (!days?.[day]) return days || {};
   const next = { ...days };
   delete next[day];
   return next;
 };
-/** When something that kept you money is deleted, what it kept no longer counts as moved to a goal either. */
+/** When something that kept you money is deleted or taken back, what it kept no longer counts as moved to a goal either. */
 const unmoved = (money, kept) => (kept > 0 && money.movedKept ? { ...money, movedKept: Math.max(0, cents(money.movedKept - kept)) } : money);
 
 /** Has this subscription charged anything up to today? */
@@ -984,14 +987,18 @@ export function StoreProvider({ children }) {
     addSub({ name, amount, dayOfMonth }, today = dayKey()) {
       update((s) => ({ money: { ...s.money, subs: [...s.money.subs, { id: uid(), name, amount, dayOfMonth, since: today }] } }));
     },
-    /** A new price counts from tomorrow: what it charged before stays as it was. */
+    /**
+     * A new price counts from tomorrow: what it charged before stays as it was. Charged already this month, it waits
+     * for the next, so moving the day too can't charge the month twice. Added today, it is only a mistake put right.
+     */
     updateSub(id, { name, amount, dayOfMonth }, today = dayKey()) {
       update((s) => {
         const old = s.money.subs.find((x) => x.id === id);
         if (!old) return {};
         const next = { ...old, name, amount, dayOfMonth };
-        const split = amount !== old.amount && hasCharged(old, today);
-        return { money: { ...s.money, subs: s.money.subs.flatMap((x) => (x.id !== id ? [x] : split ? [endSub(old, today), { ...next, id: uid(), since: nextDayKey(today) }] : [next])) } };
+        const split = amount !== old.amount && old.since !== today && hasCharged(old, today);
+        const since = split && hasCharged({ ...old, since: maxDay(old.since, `${today.slice(0, 7)}-01`) }, today) ? nextMonth(today) : nextDayKey(today);
+        return { money: { ...s.money, subs: s.money.subs.flatMap((x) => (x.id !== id ? [x] : split ? [endSub(old, today), { ...next, id: uid(), since }] : [next])) } };
       });
     },
     /** Cancelled: it stops charging, and what it charged stays in your history. */
@@ -1040,13 +1047,16 @@ export function StoreProvider({ children }) {
     },
     /** Takes back a wish marked bought or skipped by mistake: it waits again, from the day it went in. */
     reopenWish(id) {
-      update((s) => ({
-        money: {
-          ...s.money,
-          wishes: s.money.wishes.map((w) => (w.id === id ? { ...w, done: null, doneDay: null } : w)),
-          log: s.money.log.filter((e) => e.wish !== id),
-        },
-      }));
+      update((s) => {
+        const wish = s.money.wishes.find((w) => w.id === id);
+        return {
+          money: {
+            ...unmoved(s.money, wish?.done === 'skipped' && wish.price),
+            wishes: s.money.wishes.map((w) => (w.id === id ? { ...w, done: null, doneDay: null } : w)),
+            log: s.money.log.filter((e) => e.wish !== id),
+          },
+        };
+      });
     },
     deleteWish(id) {
       update((s) => {
