@@ -9,6 +9,7 @@ import { fmt } from '../planUi';
 import { useNow } from '../now';
 import { celebrate } from '../Party';
 import { sessionXp } from '../progression';
+import BoardRow from '../BoardRow';
 import CaloriesView from '../CaloriesView';
 import { JOINTS } from '../exercises';
 import ExerciseHistory from '../ExerciseHistory';
@@ -149,10 +150,11 @@ export default function TrainScreen() {
   // touched. Opened again to correct a set, it stays open.
   const endedAt = watchEnd(session);
   const allDone = loggedSets > 0 && loggedSets === plannedSets;
+  const mayFinish = allDone && !picker && !session.finishedAt; // not while you choose one more
   const closedFor = useRef(null);
   const { finishWorkout } = store;
   useEffect(() => {
-    if (!endedAt || closedFor.current === endedAt || !(done || allDone)) return undefined;
+    if (!endedAt || closedFor.current === endedAt || !(done || mayFinish)) return undefined;
     if (done) {
       closedFor.current = endedAt;
       return undefined;
@@ -165,7 +167,7 @@ export default function TrainScreen() {
       setRest(null);
     }, SETTLE);
     return () => clearInterval(id);
-  }, [endedAt, done, allDone, day, session, finishWorkout]);
+  }, [endedAt, done, mayFinish, day, session, finishWorkout]);
   const view = state.prefs?.trainView === 'calories' ? 'calories' : 'workout';
   // Forgotten open, it lets the phone sleep again.
   const awake = !!session && !session.finished && now.getTime() - (session.lastAt || session.startedAt) < AWAKE_FOR;
@@ -487,6 +489,7 @@ export default function TrainScreen() {
 
           <MuscleMap training={training} week={week} today={today} next={done ? nextDay(training, program, dayKey(addDays(now, 1))) : suggested} />
           {session && !session.finished ? null : <StrengthCard training={training} weights={weights} today={today} onOpen={(name) => setHistoryFor({ name })} />}
+          {session && !session.finished ? null : <BoardRow training={training} today={today} />}
 
           <Card>
             <Text style={styles.cardTitle}>History</Text>
