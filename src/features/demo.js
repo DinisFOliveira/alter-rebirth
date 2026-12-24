@@ -368,7 +368,8 @@ function makeUp(seed, now) {
     meals: [{ id: 'demo-m1', name: 'Chicken and rice', kcal: 690, protein: 48 }, { id: 'demo-m2', name: 'Oats with milk', kcal: 390, protein: 17 }],
     social: { log: days.filter((d) => d.weekday === 0 && d.day !== today).map((d, n) => ({ day: d.day, key: SOCIAL_LADDER[n % SOCIAL_LADDER.length].key, ok: chance(0.75) })).filter(() => chance(0.7)) },
     haircut: shiftDay(today, -whole(12, 24)),
-    reminders: { on: false, times: {}, off: {} }, // nothing made up ever sends a notification
+    // Nothing made up ever sends a notification or covers the screen at night. On the way to an earlier bedtime.
+    reminders: { on: false, times: {}, off: {}, nightOff: true, schedule: { bed: '23:45', wake: '07:30', goal: '23:00', since: shiftDay(today, -1), moved: true } },
     lastBackupAt: now.getTime() - 2 * DAY_MS,
     prefs: { coreOnly: false, gymMonthly: 29.9, alterStyle: 'themed', guide: 'coach' },
   };

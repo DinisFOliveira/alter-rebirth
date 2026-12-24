@@ -12,7 +12,7 @@ import { withCheered } from './strength';
 import { EMPTY_TRAINING, activeProgram, closed, exerciseInfo, fromLibrary, makeSession, newExercise, reopened } from './training';
 import { EXERCISES } from './exercises';
 import { shiftTime } from './clock';
-import { SLEEP_GOAL_MIN, sleepMinutes } from './sleep';
+import { SLEEP_GOAL_MIN, sleepMinutes, stepBedtime } from './sleep';
 import { EMPTY_MONEY, guessCat, subCharges } from './money';
 import { moneySaved, withBlock } from './life';
 import { blockHours, withLeft } from './focusRules';
@@ -1378,7 +1378,7 @@ export function StoreProvider({ children }) {
       update((s) => {
         const next = { ...s, sleep: { ...s.sleep, [day]: entry } };
         const enough = (night) => sleepMinutes(night) >= SLEEP_GOAL_MIN;
-        return { sleep: next.sleep, completions: goesBy(next, SLEEP_HABIT, day, enough(s.sleep?.[day]), enough(entry)) };
+        return { sleep: next.sleep, reminders: stepBedtime(next), completions: goesBy(next, SLEEP_HABIT, day, enough(s.sleep?.[day]), enough(entry)) };
       });
     },
     /** Remembers the latest time the app was open in the small hours (automatic). */

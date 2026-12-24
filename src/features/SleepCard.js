@@ -3,10 +3,11 @@ import { Pressable, Text, View } from 'react-native';
 import { Button, Card } from './components';
 import { fmtDuration, minutesBetween, shiftTime } from './clock';
 import { dayKey } from './dates';
-import { guessSleep, lateNight, nightStart, sleepMinutes, sleepVerdict } from './sleep';
+import { bedtimeOffer, bedtimePath, guessSleep, lateNight, nightStart, sleepMinutes, sleepVerdict, towardsBedtime } from './sleep';
 import { useNow } from './now';
 import { useStore } from './store';
 import { accentStyles, colors, MIN_TAP, num, numBold } from './theme';
+import { isVacation } from './wellbeing';
 
 const TONE = { good: colors.accent2, ok: colors.fire, low: colors.danger };
 
@@ -89,6 +90,7 @@ export default function SleepCard({ onMinimumDay }) {
           </Text>
         </Text>
         <Text style={[styles.verdict, { borderLeftColor: TONE[verdict.tone] }]}>{verdict.text}</Text>
+        <Bedtime now={now} />
         {lateNote}
       </Card>
     );
@@ -126,6 +128,42 @@ export default function SleepCard({ onMinimumDay }) {
   );
 }
 
+/** One line on the way to an earlier bedtime, or the offer to go there slowly when yours is far off. */
+function Bedtime({ now }) {
+  const { state, setReminders } = useStore();
+  const today = dayKey(now);
+  // Late nights on holiday say nothing about your usual ones.
+  const offer = isVacation(state, today) ? null : bedtimeOffer(state, now);
+  const { schedule } = state.reminders;
+  if (offer) {
+    return (
+      <View style={styles.late}>
+        <Text style={styles.lateText}>
+          🌙 You aim for {schedule.bed} but go to bed around {offer.from}. Get there 15 min at a time?
+        </Text>
+        <View style={styles.offer}>
+          <Pressable onPress={() => setReminders(towardsBedtime(state, { bed: offer.goal, wake: schedule.wake }, now))} accessibilityRole="button" style={styles.lateLink}>
+            <Text style={styles.link}>Yes, from {offer.from}</Text>
+          </Pressable>
+          <Pressable onPress={() => setReminders({ ...state.reminders, schedule: { ...schedule, fixed: true } })} accessibilityRole="button" style={styles.lateLink}>
+            <Text style={[styles.link, { color: colors.muted }]}>Keep {schedule.bed}</Text>
+          </Pressable>
+        </View>
+      </View>
+    );
+  }
+  const path = bedtimePath(state, today);
+  if (!path) return null;
+  const { bed, next, goal, left, moved } = path;
+  const text =
+    bed === goal
+      ? `From tonight it's ${bed}, the bedtime you wanted.`
+      : moved
+        ? `From tonight bedtime is ${bed}, on the way to ${goal}.`
+        : `${left} more good ${left === 1 ? 'night' : 'nights'} and bedtime is ${next}. Goal ${goal}.`;
+  return <Text style={styles.path}>🌙 {text}</Text>;
+}
+
 const styles = accentStyles(() => ({
   rowBetween: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center' },
   title: { color: colors.text, fontSize: 17, fontWeight: '700' },
@@ -144,5 +182,7 @@ const styles = accentStyles(() => ({
   total: { color: colors.text, fontSize: 15, fontWeight: '600', textAlign: 'center', marginTop: 10 },
   late: { marginTop: 12, backgroundColor: '#1A1E2E', borderRadius: 12, padding: 12 },
   lateText: { color: colors.text, fontSize: 14, lineHeight: 20 },
+  path: { color: colors.muted, fontSize: 13, lineHeight: 19, marginTop: 10 },
+  offer: { flexDirection: 'row', flexWrap: 'wrap', columnGap: 20 },
   lateLink: { minHeight: MIN_TAP, justifyContent: 'center' },
 }));
