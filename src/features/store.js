@@ -1,7 +1,7 @@
 import React, { createContext, useContext, useEffect, useState } from 'react';
 import { Alert } from 'react-native';
 import { shareText } from './backup';
-import { addDays, dayKey, parseDay } from './dates';
+import { addDays, dayKey, parseDay, shiftDay } from './dates';
 import { NEW_RULES, levelInfo, progression } from './progression';
 import { DEFAULT_CORE, HABIT_PARTS, PLAN_HABITS, PRESETS_VERSION, SKINCARE, SLEEP_HABIT, nameKey, withShortNames } from './habitPresets';
 import { withFinished, withToggled, without } from './habitTimers';
@@ -21,6 +21,7 @@ import { withChecked, withoutSource, withSource } from './cryptoData';
 import { forgetT212 } from './t212';
 import { counts, walletTotal, withWorth } from './wallet';
 import { EMPTY_NUTRITION, QUICK_ADD, entryTime, entryTotals, foodTargets, mealForTime } from './nutrition';
+import { isVacation } from './wellbeing';
 
 export { addDays, dayKey };
 
@@ -320,28 +321,28 @@ export function computeXp(state) {
 
 export { levelInfo };
 
+/** Away, or a rough day: a habit not done doesn't end its streak, it only waits. */
+export const isDayOff = (state, day) => !!state.badDays?.[day] || isVacation(state, day);
+/** The same for a week with a day like that in it, by its Sunday or any other day it ends on. */
+export const isWeekOff = (state, end) => Array.from({ length: 7 }, (_, i) => shiftDay(end, -i)).some((d) => isDayOff(state, d));
+
 /** Consecutive days the habit was done, ending today (or yesterday if today isn't done yet). */
 export function habitStreak(state, habitId, now = new Date()) {
   const done = (k) => (state.completions[k] || []).includes(habitId);
-  let d = new Date(now);
-  if (!done(dayKey(d))) d = addDays(d, -1);
+  let d = dayKey(now);
+  if (!done(d)) d = shiftDay(d, -1);
   let n = 0;
-  while (done(dayKey(d))) {
-    n += 1;
-    d = addDays(d, -1);
-  }
+  for (; done(d) || isDayOff(state, d); d = shiftDay(d, -1)) if (done(d)) n += 1;
   return n;
 }
 
 /** Consecutive weeks a weekly habit was done, ending this week (or last week if not done yet). */
 export function habitWeekStreak(state, habitId, now = new Date()) {
-  let sunday = addDays(now, (7 - now.getDay()) % 7); // the end of this week
-  if (!weeklyDoneDay(state, habitId, dayKey(now))) sunday = addDays(sunday, -7);
+  const done = (k) => !!weeklyDoneDay(state, habitId, k);
+  let sunday = dayKey(addDays(now, (7 - now.getDay()) % 7)); // the end of this week
+  if (!done(dayKey(now))) sunday = shiftDay(sunday, -7);
   let n = 0;
-  while (weeklyDoneDay(state, habitId, dayKey(sunday))) {
-    n += 1;
-    sunday = addDays(sunday, -7);
-  }
+  for (; done(sunday) || isWeekOff(state, sunday); sunday = shiftDay(sunday, -7)) if (done(sunday)) n += 1;
   return n;
 }
 

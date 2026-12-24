@@ -307,12 +307,13 @@ export default function Home() {
   // A quit that reached a milestone gets its party once the app is in view.
   const inView = !!state && !night && !cover && !sheetOpen;
   const cheer = inView ? quitToCheer(state.quits, now.getTime()) : null;
+  const cheerKey = cheer ? `quit-${cheer.id}-${cheer.at}` : ''; // two quits started together get there together
   useEffect(() => {
     if (!cheer) return;
-    celebrate({ key: `quit-${cheer.id}-${cheer.at}`, emoji: '🛡️', title: `${cheer.label} clean`, sub: cheerLine(state?.quits.find((q: { id: string }) => q.id === cheer.id), cheer.label) });
+    celebrate({ key: cheerKey, emoji: '🛡️', title: `${cheer.label} clean`, sub: cheerLine(state?.quits.find((q: { id: string }) => q.id === cheer.id), cheer.label) });
     markQuitCheered(cheer.id, cheer.at);
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [cheer?.at]);
+  }, [cheerKey]);
   // So does a finished challenge: 30 days of protein deserve more than a tick in Settings.
   const won = inView && !cheer ? challengeToCheer(state, today) : null;
   useEffect(() => {
