@@ -2,10 +2,10 @@
 
 /** In the order they are offered. `themed` and `mythic` are pictures (see alterPictures.js), the others are drawn. */
 export const ALTER_STYLES = [
-  { key: 'themed', name: 'Themed' },
-  { key: 'mythic', name: 'Themed (Mythic)' },
-  { key: 'default', name: 'Default' },
-  { key: 'minimal', name: 'Minimalistic' },
+  { key: 'default', name: 'Alter' },
+  { key: 'minimal', name: 'Mini' },
+  { key: 'themed', name: 'Dungeons' },
+  { key: 'mythic', name: 'Mythic' },
 ];
 
 let current = 'default';
