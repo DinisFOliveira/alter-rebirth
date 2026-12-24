@@ -1,9 +1,9 @@
 import React, { useState } from 'react';
-import { Linking, Platform, Pressable, StyleSheet, Text, TextInput, View } from 'react-native';
+import { Linking, Platform, Pressable, Text, TextInput, View } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
 import { Button } from './components';
 import { useStore } from './store';
-import { colors, MIN_TAP } from './theme';
+import { accentStyles, colors, MIN_TAP } from './theme';
 
 const ASK = 'Rough evening. Got 5 minutes for a call?';
 
@@ -92,7 +92,7 @@ export default function PersonLine() {
   );
 }
 
-const styles = StyleSheet.create({
+const styles = accentStyles(() => ({
   box: { gap: 10, marginTop: 10, marginBottom: 16 },
   head: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: 12 },
   name: { flex: 1, color: colors.text, fontSize: 18, fontWeight: '800' },
@@ -101,4 +101,4 @@ const styles = StyleSheet.create({
   addText: { color: colors.accentText, fontSize: 15, fontWeight: '700' },
   link: { minHeight: MIN_TAP, justifyContent: 'center' },
   linkText: { color: colors.accentText, fontSize: 15, fontWeight: '600' },
-});
+}));
