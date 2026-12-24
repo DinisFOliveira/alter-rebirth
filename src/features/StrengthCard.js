@@ -65,8 +65,7 @@ function Lift({ lift, today, onPress }) {
           <Text style={styles.unit}> {unit}</Text>
         </Text>
         <Text style={styles.small} numberOfLines={1}>
-          → {next.value}
-          {next.times ? ` (${next.times === 1 ? 'you' : `${next.times}×`})` : ''}
+          → {next.times ? `${next.times}× body` : next.value}
         </Text>
       </View>
     </Pressable>
