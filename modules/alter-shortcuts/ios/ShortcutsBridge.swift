@@ -1,11 +1,12 @@
-import Foundation
+import UIKit
 import UserNotifications
 
 /// Keeps what the automations say, mostly while the app is closed, until JavaScript asks for it.
 /// The actions themselves are in ../app/AlterIntents.swift.
 public final class ShortcutsBridge: @unchecked Sendable {
   public static let shared = ShortcutsBridge()
-  var onSpend: (() -> Void)?
+  /// Something came in with the app open: JavaScript asks what.
+  var onNews: (() -> Void)?
 
   private let queue = DispatchQueue(label: "alter-shortcuts")
   private let store = UserDefaults.standard
@@ -13,7 +14,10 @@ public final class ShortcutsBridge: @unchecked Sendable {
   private let watchKey = "alter-shortcuts.limit"
   private let ordersKey = "alter-shortcuts.orders"
   private let spendsKey = "alter-shortcuts.spends"
+  private let startKey = "alter-shortcuts.workout-start"
+  private let nextKey = "alter-shortcuts.next-workout"
   private let warningId = "screen-limit"
+  private let startId = "workout-started"
 
   // MARK: - Screen time
 
@@ -106,7 +110,7 @@ public final class ShortcutsBridge: @unchecked Sendable {
     let spend: [String: Any] = ["id": id, "at": at, "amount": amount, "place": place]
     guard let data = try? JSONSerialization.data(withJSONObject: spend), let json = String(data: data, encoding: .utf8) else { return }
     queue.sync { spends.append([id, json]) }
-    DispatchQueue.main.async { self.onSpend?() }
+    DispatchQueue.main.async { self.onNews?() }
   }
 
   /// The payments that came in, oldest first, as JSON. They stay until `forget` says they are logged.
@@ -122,6 +126,49 @@ public final class ShortcutsBridge: @unchecked Sendable {
   private var spends: [[String]] {
     get { store.array(forKey: spendsKey) as? [[String]] ?? [] }
     set { store.set(newValue, forKey: spendsKey) }
+  }
+
+  // MARK: - Workouts
+
+  /// A workout began on the watch. JavaScript opens the one here as soon as this app is in front; until then a
+  /// notification leads to it, unless that day has its workout already.
+  public func workoutStarted() async {
+    let now = Date()
+    queue.sync { store.set((now.timeIntervalSince1970 * 1000).rounded(), forKey: startKey) }
+    let inFront = await MainActor.run { () -> Bool in
+      guard UIApplication.shared.applicationState == .active else { return false }
+      self.onNews?()
+      return true
+    }
+    if inFront { return }
+    let next = queue.sync { read(NextWorkout.self, nextKey) }
+    if next?.busy == ScreenLog.day(now) { return }
+    let content = UNMutableNotificationContent()
+    content.title = "🏋️ \(next?.name ?? "Workout") is ready"
+    content.body = "Tap to type your weights."
+    // Read by features/reminders.js when it is tapped.
+    content.userInfo = ["open": "workout"]
+    try? await UNUserNotificationCenter.current().add(UNNotificationRequest(identifier: startId, content: content, trigger: nil))
+  }
+
+  /// When it began, in milliseconds, or 0. Taken once, and its notification has done its job.
+  func takeWorkoutStart() -> Double {
+    let at = queue.sync { () -> Double in
+      let at = store.double(forKey: startKey)
+      store.removeObject(forKey: startKey)
+      return at
+    }
+    if at > 0 { UNUserNotificationCenter.current().removeDeliveredNotifications(withIdentifiers: [startId]) }
+    return at
+  }
+
+  func setNextWorkout(_ json: String) {
+    queue.sync { store.set(Data(json.utf8), forKey: nextKey) }
+  }
+
+  private struct NextWorkout: Decodable {
+    let name: String
+    let busy: String?
   }
 
   // MARK: - Storage

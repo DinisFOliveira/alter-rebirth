@@ -8,6 +8,7 @@ import { PLAN_HABITS, nameKey } from './habitPresets';
 import { minutesOf } from './habitTimers';
 import { dayDiary } from './nutrition';
 import { shortDate } from './plan';
+import { isCounted } from './habitWeek';
 import { isWeekly } from './store';
 import { sessionName } from './training';
 import { habitWater, isWaterHabit, litres, NO_COUNTS, waterElsewhere, waterGoal } from './water';
@@ -169,12 +170,19 @@ export function lastCame({ weights, fat, nights, steps, water, workouts, mindful
   // The whole day's, up to the newest one.
   put('water', sip?.at, sip && litres(water.filter((w) => w.at >= dayRange(dayKey(new Date(sip.at))).from).reduce((n, w) => n + w.ml, 0)));
   const workout = newest(workouts, 'end');
-  put('workout', workout?.end, workout && `${Math.round(workout.minutes)} min`);
+  put('workout', workout?.end, workout && `${Math.round(workout.minutes)} min${workout.kcal > 0 ? ` · ${Math.round(workout.kcal)} kcal` : ''}`);
   const calm = newest(mindful, 'end');
   put('mindful', calm?.end, calm && `${Math.max(1, Math.round((calm.end - calm.start) / MIN))} min`);
   put('daylight', daylight?.at, daylight?.at >= from ? `${Math.round(daylight.total)} min` : '');
   return out;
 }
+
+/** The newest day whose data was saved in Health, from what was sent ({ day: value }), or null. Only the day is known, not the hour. */
+export const lastSaved = (sent) =>
+  Object.keys(sent || {})
+    .filter((d) => sent[d])
+    .sort()
+    .pop() ?? null;
 
 /** "04:09", "Yesterday", "12 Dec". */
 export function whenCame(at, now) {
@@ -227,7 +235,7 @@ export function reachedIds(state, counts) {
     return !!goal && counts[goal.count] >= goal.min;
   };
   const drunk = (h) => isWaterHabit(h) && reached(habitWater(state, h), counts.water);
-  return state.habits.filter((h) => !isWeekly(h) && (reached(stepGoal(h.name), counts.steps) || drunk(h) || timed(h))).map((h) => h.id);
+  return state.habits.filter((h) => (!isWeekly(h) || isCounted(h)) && (reached(stepGoal(h.name), counts.steps) || drunk(h) || timed(h))).map((h) => h.id);
 }
 
 /** The ones that aren't ticked yet. */
@@ -240,7 +248,7 @@ export function handmade(before, after, day) {
   if (after.sleep?.[day] && !before.sleep?.[day]) return 'Apple Health can log your nights for you';
   const had = before.completions[day] || [];
   const ticked = (after.completions[day] || []).filter((id) => !had.includes(id));
-  const habit = after.habits.find((h) => ticked.includes(h.id) && !isWeekly(h) && (stepGoal(h.name) != null || HANDS_FREE.includes(minuteGoal(h)?.count)));
+  const habit = after.habits.find((h) => ticked.includes(h.id) && (!isWeekly(h) || isCounted(h)) && (stepGoal(h.name) != null || HANDS_FREE.includes(minuteGoal(h)?.count)));
   return habit ? `Apple Health can tick "${habit.name}" for you` : null;
 }
 
@@ -268,6 +276,7 @@ export function workoutToSave(state, day, now = Date.now()) {
   const s = state.training?.sessions?.[day];
   if (s?.finished && now - s.finishedAt < WATCH_WAIT) return undefined;
   if (!s?.finished || !s.startedAt || !s.finishedAt || dayKey(new Date(s.startedAt)) !== day) return null;
+  if (s.watch) return null; // the watch's own is there already
   const long = s.finishedAt - s.startedAt;
   if (long < 5 * MIN || long > 5 * HOUR) return null;
   return { from: s.startedAt, to: s.finishedAt, name: sessionName(s) };

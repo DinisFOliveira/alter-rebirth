@@ -218,6 +218,7 @@ export function WhyInput({ value, onChange, onDone }) {
 }
 
 const TIDY = {
+  rest: (name, times) => [`${name} asks every day, but your program has ${times} ${times === 1 ? 'workout' : 'workouts'} a week. Days of rest are not misses.`, `Ask ${times}× a week`],
   heavy: (name) => [`You keep missing ${name}, and it costs you every day.`, 'Take it out of my core'],
   unused: (name) => [`${name}: not once in two weeks.`, 'Put it away'],
   automatic: (name) => [`${name} is part of you now. Free its place for something harder?`, 'Out of my core'],
@@ -225,14 +226,15 @@ const TIDY = {
 
 /** One question a week, so the app stays as small as what you use (see tidy in guide.js). */
 export function TidyCard({ today }) {
-  const { state, setPref, toggleCore, deleteHabit } = useStore();
+  const { state, setPref, toggleCore, deleteHabit, setHabitTimes } = useStore();
   const ask = tidy(state, today);
   if (!ask) return null;
-  const { kind, habit } = ask;
-  const [text, label] = TIDY[kind](habit.name);
+  const { kind, habit, times } = ask;
+  const [text, label] = TIDY[kind](habit.name, times);
   const answer = (go) => {
     LayoutAnimation.configureNext(LayoutAnimation.Presets.easeInEaseOut);
     if (go && kind === 'unused') deleteHabit(habit.id);
+    else if (go && kind === 'rest') setHabitTimes(habit.id, times);
     else if (go) toggleCore(habit.id);
     setPref('tidied', { ...state.prefs?.tidied, [habit.id]: today });
   };

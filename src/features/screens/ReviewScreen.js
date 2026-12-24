@@ -4,6 +4,7 @@ import * as Haptics from 'expo-haptics';
 import { Button, Card, ProgressBar } from '../components';
 import { SheetScroll } from '../sheets';
 import { accentStyles, colors, MIN_TAP, pixel, textOn } from '../theme';
+import { weekOf } from '../habitWeek';
 import { dayKey, isWeekly, useStore } from '../store';
 import { dayKind, eur, spendsBetween } from '../money';
 import { TabContext } from '../nav';
@@ -15,7 +16,7 @@ import { useNow } from '../now';
 import { sleepBucket, sleepMinutes } from '../sleep';
 import { fmtDuration } from '../clock';
 import { foundWins } from '../insights';
-import { foodTargets } from '../nutrition';
+import { foodTargets, kcalGoal } from '../nutrition';
 import { fmt } from '../planUi';
 import { countSets, prsOn, sessionName } from '../training';
 import SupportSheet from '../SupportSheet';
@@ -181,8 +182,8 @@ export default function ReviewScreen({ day, header, onSaved }) {
   // What today looked like, worked out from the rest of the app.
   const doneIds = state.completions[d] || [];
   const habitsDone = state.habits.filter((h) => doneIds.includes(h.id));
-  // A weekly habit has all week: it only counts on the day you did it.
-  const habitsAsked = state.habits.filter((h) => !isWeekly(h) || doneIds.includes(h.id));
+  // A weekly habit has all week: it only counts on the day you did it, or when the week needed that day.
+  const habitsAsked = state.habits.filter((h) => !isWeekly(h) || doneIds.includes(h.id) || weekOf(state, h, d).due);
   const xpToday = progression(state, today).earned[d] ?? 0;
   const run = programStatus(state, d);
   // Food, training and sleep, already summed up from the rest of the app.
@@ -199,7 +200,7 @@ export default function ReviewScreen({ day, header, onSaved }) {
   const kind = dayKind(state, d);
   const spent = spendsBetween(state, d, d).reduce((n, e) => n + e.amount, 0);
   const summary = [
-    food ? `🍽️ ${fmt(food.kcal || 0)}${of(fmt(target?.kcal ?? 0))} kcal · ${food.protein ?? 0}${of(target?.protein)} g protein` : isPast ? '🍽️ Food not logged' : '🍽️ Food not logged yet',
+    food ? `🍽️ ${fmt(food.kcal || 0)}${of(fmt(target ? kcalGoal(state, d) : 0))} kcal · ${food.protein ?? 0}${of(target?.protein)} g protein` : isPast ? '🍽️ Food not logged' : '🍽️ Food not logged yet',
     sessionSets ? `🏋️ ${sessionName(session)} · ${sessionSets} ${sessionSets === 1 ? 'set' : 'sets'}${prs.length ? ` · 🏆 ${prs.join(', ')}` : ''}` : isPast ? '🏋️ No workout' : '🏋️ No workout today',
     spent ? `💶 ${eur(spent)} spent${kind === 'under' ? ' · in control ✓' : ''}` : kind === 'zero' ? '💶 No-spend day ★' : null,
     slept != null ? `😴 ${fmtDuration(slept)} of sleep ${isPast ? 'the night before' : 'last night'}` : null,

@@ -5,8 +5,10 @@ import { Ionicons } from '@expo/vector-icons';
 import { Card } from './components';
 import HabitIcon from './HabitIcon';
 import { HABIT_GROUPS, PLAN_HABITS, SLEEP_HABIT, nameKey } from './habitPresets';
+import { everyText, timesForNew } from './habitWeek';
 import { useStore } from './store';
 import { accentStyles, colors, MIN_TAP } from './theme';
+import { sessionsPerWeek } from './training';
 
 const toHabit = ([name, emoji, stat, o]) => ({ name, emoji, stat, per: o?.per });
 // Habits the app ticks for you (the plan card, a finished workout, a logged night).
@@ -87,7 +89,8 @@ export default function SuggestedHabits({ onCustom, startOpen = false }) {
             {group.habits.map((h, i) => {
               const [name, emoji, stat, o] = h;
               const added = have.has(nameKey(name));
-              const notes = [o?.note, o?.per === 'week' ? 'once a week' : null, AUTO.has(nameKey(name)) ? 'ticks itself' : null].filter(Boolean);
+              const often = timesForNew({ name, per: o?.per }, sessionsPerWeek(state.training));
+              const notes = [o?.note, often < 7 ? everyText(often).toLowerCase() : null, AUTO.has(nameKey(name)) ? 'ticks itself' : null].filter(Boolean);
               // Only the plan mixes areas, so only there a row says which one it is, in the chips' words.
               const area = AREA_OF[group.areas?.[name]];
               return (

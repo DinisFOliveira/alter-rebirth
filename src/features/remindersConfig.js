@@ -6,7 +6,9 @@
 import { fromMin, toMin } from './clock';
 import { addDays, dayKey, parseDay, shiftDay } from './dates';
 import { bulkShortfall } from './food';
+import { isWeekly } from './habitPresets';
 import { runningTimer } from './habitTimers';
+import { weekOf } from './habitWeek';
 import { coachLine, toneOf } from './coachLines';
 import { guideOf, isCoach, pressure } from './guide';
 import { VOICES } from './alterLines';
@@ -187,7 +189,7 @@ export function daysNudges(state, day, today = dayKey()) {
   const level = progression(state, today).level;
   return Object.entries(state.prefs?.nudges || {}).flatMap(([id, at]) => {
     const h = state.habits.find((x) => x.id === id);
-    if (!h || (day === today && (state.completions[today] || []).includes(id))) return [];
+    if (!h || (day === today && (state.completions[today] || []).includes(id)) || (isWeekly(h) && weekOf(state, h, day).met)) return [];
     return [{ key: `nudge-${id}`, open: 'habits', at, title: `${h.emoji} ${h.name}`, body: isCoach(state) ? coachLine('push', toneOf(level), day, { habit: h.name }) : 'The reminder you asked for.' }];
   });
 }

@@ -6,7 +6,7 @@
  * A new feature that needs data to be seen adds it here, and DEMO_VERSION goes up so everyone gets it.
  */
 import { stageIndexFor } from './alter';
-import { fromMin } from './clock';
+import { fromMin, toMin } from './clock';
 import { dayKey, parseDay, shiftDay } from './dates';
 import { DEFAULT_CORE, HABIT_GROUPS, PLAN_HABITS, PRESETS_VERSION, SKINCARE, SLEEP_HABIT } from './habitPresets';
 import { milestoneAt } from './habitStats';
@@ -19,7 +19,7 @@ import { exerciseInfo, fromLibrary, makeSession } from './training';
 import { STEPS, walletTotal } from './wallet';
 import { waterGoal } from './water';
 
-export const DEMO_VERSION = 7;
+export const DEMO_VERSION = 9;
 
 const DAYS = 135;
 const GOOD = 0.75; // of the days; on the others some things still get done, which makes it about 75% in all
@@ -113,12 +113,15 @@ const HABITS = {
   Meditate: { good: 0.78, bad: 0.25, at: '07:50' },
   [SKINCARE]: { good: 0.88, bad: 0.45, at: '22:45' },
 };
+/** Counted by the week: how many times, and the days (0: Sunday) with their chances. */
+const COUNTED = { Cardio: { times: 2, at: '18:30', days: { 3: 0.86, 6: 0.72, 0: 0.2 } } };
+const TIMES = { [PLAN_HABITS.gym]: 4, Cardio: COUNTED.Cardio.times };
 const WEEKLY = { 'Meal prep': 0, 'Call family': 6 }; // the day of the week each tends to happen (0: Sunday)
 
 const presets = Object.fromEntries(HABIT_GROUPS.flatMap((g) => g.habits).map((h) => [h[0], h]));
 const habitOf = (name) => {
   const [, emoji, stat, options] = presets[name] || [name, '✅', 'discipline'];
-  return { id: `demo-${name}`, name, emoji, stat, xp: 10, ...(name === SKINCARE ? { parts: 'skincare' } : {}), ...(options?.per ? { per: options.per } : {}) };
+  return { id: `demo-${name}`, name, emoji, stat, xp: 10, ...(name === SKINCARE ? { parts: 'skincare' } : {}), ...(options?.per ? { per: options.per } : {}), ...(TIMES[name] ? { per: 'week', times: TIMES[name] } : {}) };
 };
 
 /** The plain saved state, as if the app had written it: `now` decides how much of today has happened. */
@@ -145,7 +148,7 @@ function makeUp(seed, now) {
   const enough = days.map((d) => d.luck).sort((a, b) => b - a)[Math.round(DAYS * GOOD)];
   for (const d of days) d.good = d.luck > enough || d.i >= DAYS - 3;
 
-  const habits = Object.keys(HABITS).concat(Object.keys(WEEKLY)).map(habitOf);
+  const habits = [...Object.keys(HABITS), ...Object.keys(COUNTED), ...Object.keys(WEEKLY)].map(habitOf);
   const coreIds = DEFAULT_CORE.map((name) => habitOf(name).id);
   const completions = {};
   const tickedAt = {};
@@ -249,7 +252,10 @@ function makeUp(seed, now) {
       return { ...ex, ...(LIFT_NOTES[ex.name] ? { note: LIFT_NOTES[ex.name] } : {}), sets: ex.sets.map((_, n) => ({ kg, reps: Math.max(1, Math.min(high, top - (n > 1 ? whole(0, 2) : 0) - (good ? 0 : 1))), done: true })) };
     });
     const until = from + (48 + exercises.length * 2.5 + between(-5, 9)) * 60000;
-    sessions[day] = { ...w, exercises, finished: true, startedAt: from, lastAt: until, finishedAt: until };
+    // Most of them had the watch on too: Apple's Workout app timed it, a little less than here.
+    const minutes = Math.round((until - from) / 60000) - 2;
+    const watch = turn % 5 ? { watch: { from: from + 60000, to: until, minutes, kcal: Math.round(minutes * (5.1 + (turn % 4) * 0.3)), bpm: 112 + ((turn * 7) % 15) } } : {};
+    sessions[day] = { ...w, exercises, finished: true, startedAt: from, lastAt: until, finishedAt: until, ...watch };
     tick(day, PLAN_HABITS.gym, (until - parseDay(day).getTime()) / 60000);
   }
 
@@ -265,6 +271,10 @@ function makeUp(seed, now) {
         else if (past(day, 490)) parts[day] = { [habitOf(name).id]: ['am'] };
       }
       tick(day, name, at);
+    }
+    for (const name in COUNTED) {
+      const { at, days: on } = COUNTED[name];
+      if (chance((on[weekday] ?? 0) * (away ? 0.3 : 1) * (good ? 1 : 0.6))) tick(day, name, around(toMin(at), 40));
     }
     for (const name in WEEKLY) if (weekday === WEEKLY[name] && day !== today && chance(0.78)) tick(day, name, around(1020, 90));
   }

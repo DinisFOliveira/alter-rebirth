@@ -11,6 +11,7 @@ import { findPlanCode, planPrompt, readPlan } from './planImport';
 import { fmt, fmtKg, fmtRate } from './planUi';
 import { pdfToText } from './pdfText';
 import { programStatus } from './program';
+import { everyText } from './habitWeek';
 import { dayKey, useStore } from './store';
 import { SheetScroll, SheetTitle } from './sheets';
 import { accentStyles, colors, MIN_TAP, pixel, pixelBold } from './theme';
@@ -435,11 +436,11 @@ function PlanPreview({ found, today, startToday, setStartToday, onApply, onLayou
                   key={h.name}
                   style={[styles.habit, h.core && styles.habitCore]}
                   accessible
-                  accessibilityLabel={`${h.name}${h.core ? ', core habit' : ''}${h.per === 'week' ? ', once a week' : ''}`}
+                  accessibilityLabel={`${h.name}${h.core ? ', core habit' : ''}${h.per === 'week' ? `, ${everyText(h.times || 1).toLowerCase()}` : ''}`}
                 >
                   <Text style={styles.habitText}>
                     {h.emoji} {h.name}
-                    {h.per === 'week' ? ' · weekly' : ''}
+                    {h.per === 'week' ? ` · ${everyText(h.times || 1).toLowerCase()}` : ''}
                   </Text>
                 </View>
               ))}

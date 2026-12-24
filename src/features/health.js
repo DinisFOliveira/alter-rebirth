@@ -15,6 +15,7 @@ import { dayKey } from './dates';
 import { dayRange, foodToSave, lastCame, lastDays, moodToSave, nightsToAdd, reachedIds, scansToAdd, sleepByDay, todayCounts, weightsByDay, workoutToSave } from './healthData';
 import { read as readKey } from './saved';
 import { showToast } from './toast';
+import { withWatch } from './watchWorkout';
 
 const KEY = 'alter-rebirth-health';
 const WEIGHT_DAYS = 90;
@@ -154,7 +155,10 @@ async function read(h, state, today, apply) {
     ticked: { day: today, ids: reached },
   });
   const [kilos, slept] = [Object.keys(newWeights).length, Object.keys(newSleep).length];
-  if (kilos || slept || scans.length || ticks.length) apply({ weights: newWeights, scans, sleep: newSleep, ticks, today });
+  // Yesterday's too: one that ended past midnight, or that you only see in the morning.
+  const timed = (workouts || []).filter((w) => w.strength);
+  const worn = withWatch(state.training, timed, lastDays(today, 2)) !== state.training;
+  if (kilos || slept || scans.length || ticks.length || worn) apply({ weights: newWeights, scans, sleep: newSleep, ticks, workouts: timed, today });
   const many = (n, word) => n && `${n} ${word}${n === 1 ? '' : 's'}`;
   if (first && (kilos || slept)) showToast(`❤️ From Health: ${[many(kilos, 'weigh-in'), many(slept, 'night')].filter(Boolean).join(' and ')}`);
   else if (scans.length) showToast(`📏 ${scans[scans.length - 1].fatPct}% body fat, from Health. It's in your plan.`);
@@ -260,6 +264,12 @@ export async function offerHealth(text) {
   if (info.on || n >= OFFERS || day === dayKey()) return;
   set({ offers: { n: n + 1, day: dayKey() } });
   showToast(`❤️ ${text}`, { label: 'Connect', onPress: () => connectHealth().catch(() => {}) });
+}
+
+/** Calls back when a workout comes into Health with the app open: you just ended it on the watch. */
+export function onWorkout(run) {
+  const sub = health()?.addListener('onWorkout', run);
+  return () => sub?.remove();
 }
 
 /** Calls back when the app opens and every time it comes to the front. */

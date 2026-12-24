@@ -288,10 +288,11 @@ export function dayDiary(state, day) {
   return { meals, totals: addUp(entries), count: entries.length };
 }
 
-/** Rough calories for a finished strength workout: about 5 METs for 3 minutes a working set. */
+/** Calories of a finished strength workout: the watch's, or a rough guess (about 5 METs for 3 minutes a working set). */
 export function workoutKcal(state, day) {
   const s = state.training?.sessions?.[day];
   if (!s?.finished) return 0;
+  if (s.watch?.kcal) return s.watch.kcal;
   const sets = countSets(s);
   const kg = state.nutrition?.goal?.weightKg || state.plan?.startWeight || 70;
   return Math.round(0.25 * kg * sets);
@@ -304,9 +305,12 @@ export function workoutKcal(state, day) {
 export function dayExercise(state, day) {
   const logged = state.nutrition?.exercise?.[day] || [];
   const auto = state.nutrition?.goal?.mode === 'custom' ? workoutKcal(state, day) : 0;
-  const list = auto ? [{ id: 'workout', name: 'Strength workout (estimate)', kcal: auto, auto: true }, ...logged] : logged;
+  const list = auto ? [{ id: 'workout', name: `Strength workout (${state.training.sessions[day].watch?.kcal ? 'your watch' : 'estimate'})`, kcal: auto, auto: true }, ...logged] : logged;
   return { list, kcal: list.reduce((n, e) => n + e.kcal, 0) };
 }
+
+/** The calories a day asks for, exercise in it: the number the diary counts down from. */
+export const kcalGoal = (state, day) => foodTargets(state, day).kcal + dayExercise(state, day).kcal;
 
 /** Goal − food + exercise = remaining, for a day. */
 export function remaining(state, day) {

@@ -8,6 +8,7 @@ import HabitList from '../HabitList';
 import { Button, Card, KeyboardDoneBar, PromptModal, Title } from '../components';
 import { accentStyles, colors, MIN_TAP, TAB_BAR_SPACE } from '../theme';
 import { RULES, progression } from '../progression';
+import { habitDone, isCounted, timesOf, weekOf } from '../habitWeek';
 import { addDays, dayKey, isWeekly, useStore, weeklyDoneDay } from '../store';
 import { MAX_MINUTES, minutesOf, timerOf } from '../habitTimers';
 import { ensurePermission } from '../reminders';
@@ -73,7 +74,7 @@ const COUNT = ['None', 'One', 'Two', 'Three', 'Four', 'Five', 'Six', 'Seven', 'E
 export default function TodayScreen() {
   // The page tells the tab bar how it scrolls, so the bar shrinks on the way down.
   const barScroll = useBarScroll();
-  const { state, toggleHabit, togglePart, addHabit, updateHabit, deleteHabit, toggleCore, setBadDay, toggleHabitTimer, resetHabitTimer, finishHabitTimer, setPref } =
+  const { state, toggleHabit, togglePart, addHabit, updateHabit, setHabitTimes, deleteHabit, toggleCore, setBadDay, toggleHabitTimer, resetHabitTimer, finishHabitTimer, setPref } =
     useStore();
   const [focusOpen, setFocusOpen] = useState(false);
   // Opened from a reminder or the habits widget: straight to them, past the cards on top. The first time, the page
@@ -123,8 +124,8 @@ export default function TodayScreen() {
   const [wasEmpty] = useState(() => !state.habits.length);
   const guide = guideOf(state);
   const starting = wasEmpty && !guide && !isCustomPlan(state.plan) && !Object.keys(state.completions).some((d) => d < today);
-  // Weekly habits count as done all week once they're done on any day since Monday.
-  const isDone = (h) => (isWeekly(h) ? !!weeklyDoneDay(state, h.id, today) : doneToday.includes(h.id));
+  // One counted by the week has nothing left to ask once it was done today, or as many times as it wants.
+  const isDone = (h) => habitDone(state, h, today);
   const prog = progression(state, today);
   const lv = prog;
   const stageIndex = wornStage(state, stageIndexFor(lv.level));
@@ -149,16 +150,21 @@ export default function TodayScreen() {
     // Ticking "Weigh in" isn't telling the plan what the scale said.
     const weighed = nameKey(habit.name) !== nameKey(PLAN_HABITS.weighIn) || state.body.weights[today] != null;
     const ask = weighed ? null : { label: 'Log the weight', onPress: () => goTo('weigh') };
-    if (perfectAfter && !prog.todayPerfect) {
+    const week = isCounted(habit) ? weekOf({ ...state, completions: { ...state.completions, [today]: after } }, habit, today) : null;
+    if (week?.count === week?.times && week) {
+      celebrate({ key: `week-${habit.id}-${today}`, emoji: '🎯', title: `${habit.name}, ${week.count} of ${week.times}`, sub: 'This week is done' });
+    } else if (perfectAfter && !prog.todayPerfect) {
       celebrate({ key: `perfect-${today}`, emoji: '🔥', title: 'Perfect day', sub: `Habit XP ×${mult.toFixed(2)} today` });
     } else {
       // The extras' XP for the day can be full already.
-      showToast(gain > 0 ? `+${gain} XP` : `✓ ${habit.name}`, ask);
+      const said = week && week.count < week.times ? `  ·  ${week.count} of ${week.times} this week` : '';
+      showToast((gain > 0 ? `+${gain} XP` : `✓ ${habit.name}`) + said, ask);
     }
   };
 
   const tick = (habit) => {
-    const wasDone = isDone(habit);
+    const counted = isCounted(habit);
+    const wasDone = counted ? doneToday.includes(habit.id) : isDone(habit);
     Haptics.impactAsync(wasDone ? Haptics.ImpactFeedbackStyle.Light : Haptics.ImpactFeedbackStyle.Medium).catch(() => {});
     if (!wasDone) {
       playSound(sound);
@@ -166,8 +172,8 @@ export default function TodayScreen() {
     }
     // A part of the day that is all done folds away.
     LayoutAnimation.configureNext(LayoutAnimation.Presets.easeInEaseOut);
-    // A weekly habit done earlier this week is unticked on the day it was done.
-    toggleHabit(habit.id, isWeekly(habit) && wasDone ? weeklyDoneDay(state, habit.id, today) : today);
+    // One done once a week is unticked on the day it was done; the others have a tick of their own each day.
+    toggleHabit(habit.id, isWeekly(habit) && !counted && wasDone ? weeklyDoneDay(state, habit.id, today) : today);
   };
 
   // The last part completes the habit.
@@ -184,10 +190,11 @@ export default function TodayScreen() {
   // morning. After midnight it is asked for every habit: yesterday has only just ended.
   const yesterday = dayKey(addDays(now, -1));
   const missedYesterday = (habit, part) => {
-    if (isWeekly(habit) || isVacation(state, yesterday)) return false;
+    if ((isWeekly(habit) && !isCounted(habit)) || isVacation(state, yesterday)) return false;
     const doneOn = (day) => (state.completions[day] || []).includes(habit.id);
     if (doneOn(yesterday) || (part && state.parts?.[yesterday]?.[habit.id]?.includes(part))) return false;
     if (now.getHours() < 5) return true;
+    if (isWeekly(habit)) return false; // a day without it is no surprise
     return state.prefs?.notYesterday !== today && [2, 3, 4, 5, 6, 7, 8].some((n) => doneOn(dayKey(addDays(now, -n))));
   };
   const onToggle = (habit) => {
@@ -492,7 +499,8 @@ export default function TodayScreen() {
         emojis={HABIT_EMOJIS}
         choices={STAT_CHOICES}
         choiceLabel="Which attribute does it train?"
-        onSubmit={(name, emoji, stat) => addHabit(name, emoji, stat)}
+        often={{ times: 7 }}
+        onSubmit={(name, emoji, stat, times) => addHabit(name, emoji, stat, times)}
         onClose={() => setAdding(false)}
       />
 
@@ -505,8 +513,11 @@ export default function TodayScreen() {
         choiceLabel="Which attribute does it train?"
         submitLabel="Save"
         initial={editInitial}
-        onSubmit={(name, emoji, stat) => {
-          if (editing) updateHabit(editing.id, { name, emoji, stat });
+        often={editing && !editing.parts ? { times: timesOf(editing), core: coreSet.has(editing.id) } : undefined}
+        onSubmit={(name, emoji, stat, times) => {
+          if (!editing) return;
+          updateHabit(editing.id, { name, emoji, stat });
+          if (!editing.parts && times !== timesOf(editing)) setHabitTimes(editing.id, times);
         }}
         onClose={() => setEditing(null)}
       />

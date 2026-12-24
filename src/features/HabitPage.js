@@ -10,15 +10,17 @@ import { hillAt } from './gardenArt';
 import { Hill, NightSky, Plant } from './HabitGarden';
 import { shiftTime } from './clock';
 import { nudgeTime } from './guide';
-import { isWeekly, nameKey } from './habitPresets';
+import { nameKey } from './habitPresets';
 import { STAGES, habitStats, heatMap } from './habitStats';
+import { timesOf } from './habitWeek';
+import HowOften from './HowOften';
 import { dayName } from './moneyUi';
 import { useNow } from './now';
 import { ensurePermission } from './reminders';
 import ScreenTimeCard from './ScreenTimeCard';
 import { SCREEN_HABIT } from './screenTime';
 import { PageSheet, SheetScroll, SheetTitle } from './sheets';
-import { useStore } from './store';
+import { habitParts, useStore } from './store';
 import { colors, MIN_TAP, num, numBold } from './theme';
 
 const DAYS = ['Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday', 'Sunday'];
@@ -33,8 +35,10 @@ export default function HabitPage({ habit, onClose }) {
   );
 }
 
-export function HabitBody({ habit, onClose }) {
-  const { state } = useStore();
+export function HabitBody({ habit: opened, onClose }) {
+  const { state, setHabitTimes } = useStore();
+  // As it is now: it can change while its page is open.
+  const habit = state.habits.find((h) => h.id === opened.id) ?? opened;
   const { width: screen } = useWindowDimensions();
   const today = dayKey(useNow());
   const width = Math.min(screen, 560) - 40;
@@ -80,7 +84,10 @@ export function HabitBody({ habit, onClose }) {
           <Rhythm stats={s} color={color} />
         </>
       ) : null}
-      {isWeekly(habit) ? null : <Nudge habit={habit} />}
+      {habitParts(habit) || !state.habits.includes(habit) ? null : (
+        <HowOften times={timesOf(habit)} onChange={(n) => setHabitTimes(habit.id, n)} core={!!state.program.coreIds?.includes(habit.id)} style={styles.block} />
+      )}
+      <Nudge habit={habit} />
       {nameKey(habit.name) === nameKey(SCREEN_HABIT) ? <ScreenTimeCard style={{ marginTop: 14 }} /> : null}
     </SheetScroll>
   );
@@ -96,7 +103,7 @@ function Nudge({ habit }) {
     set(on ? nudgeTime(state, habit.id) : null);
   };
   return (
-    <View style={[styles.block, styles.nudge]}>
+    <View style={styles.nudge}>
       <Text style={[styles.nudgeText, { flex: 1 }]}>Remind me</Text>
       {at ? (
         <View style={styles.nudgeTime}>
@@ -301,16 +308,18 @@ const square = (x, y, size) => {
 const FROM_DAYS = 21; // three of each day of the week
 
 /** Which days it gets done, and at what time. */
-function Rhythm({ stats: { weekdays, unit, usual, age, total }, color }) {
+function Rhythm({ stats: { weekdays, unit, times, usual, age, total }, color }) {
   const share = weekdays.map((d) => (d.of ? d.done / d.of : 0));
   const hi = Math.max(...share);
   const best = share.indexOf(hi);
-  const weekly = unit === 'week';
+  const weekly = unit === 'week' && times === 1;
   const enough = weekly ? total >= 4 : age >= FROM_DAYS;
   if (!enough && !usual) return null;
   // One day stands out, or none does.
   const even = !weekly && (hi - Math.min(...share) < 0.1 || share.some((v, i) => i !== best && hi - v < 0.03));
-  const words = weekly ? `Mostly on ${DAYS[best]}s` : even ? 'Any day of the week' : `Best on ${DAYS[best]}s`;
+  // Counted by the week, like Gym: the days it falls on.
+  const usually = unit === 'week' && !weekly ? DAYS.filter((_, i) => share[i] >= 0.5).map((d) => d.slice(0, 3)) : [];
+  const words = usually.length && usually.length < 7 ? `Mostly ${usually.join(', ')}` : weekly ? `Mostly on ${DAYS[best]}s` : even ? 'Any day of the week' : `Best on ${DAYS[best]}s`;
   return (
     <View style={styles.block}>
       {enough ? (
@@ -356,7 +365,7 @@ const styles = StyleSheet.create({
   stage: { color: colors.text, fontSize: 17, fontWeight: '700' },
   note: { color: '#C3CAEA', fontSize: 14, lineHeight: 19, marginTop: 2 },
   muted: { color: colors.muted, fontSize: 14, flexShrink: 1, ...num },
-  nudge: { flexDirection: 'row', alignItems: 'center', gap: 12, minHeight: MIN_TAP, marginBottom: 12 },
+  nudge: { flexDirection: 'row', alignItems: 'center', gap: 12, minHeight: MIN_TAP, marginTop: 12, marginBottom: 12 },
   nudgeTime: { flexDirection: 'row', alignItems: 'center' },
   nudgeStep: { width: MIN_TAP, height: MIN_TAP, alignItems: 'center', justifyContent: 'center' },
   nudgeText: { color: colors.text, fontSize: 17, fontWeight: '600' },

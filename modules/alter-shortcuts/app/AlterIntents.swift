@@ -42,6 +42,23 @@ struct AppClosedIntent: AppIntent {
   }
 }
 
+/// For an automation that runs when a workout starts on the Apple Watch.
+struct WorkoutStartedIntent: AppIntent {
+  static let title: LocalizedStringResource = "Workout started"
+  static let description = IntentDescription(
+    "Opens the next workout of your program, ready for your weights, and sends you a notification that leads to it.",
+    categoryName: "Training")
+
+  static var parameterSummary: some ParameterSummary {
+    Summary("Workout started")
+  }
+
+  func perform() async throws -> some IntentResult {
+    await ShortcutsBridge.shared.workoutStarted()
+    return .result()
+  }
+}
+
 /// For an automation that runs on every Apple Pay payment.
 struct LogSpendIntent: AppIntent {
   static let title: LocalizedStringResource = "Log a spend"

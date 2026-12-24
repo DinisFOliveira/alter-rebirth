@@ -8,7 +8,7 @@ import { MUSCLES, PARTS } from './exercises';
 import { dayName } from './moneyUi';
 import { shortDate } from './plan';
 import { useStore } from './store';
-import { daysFor, daysForPart, halfText as half, lastTrained, muscleLoad, partsWeek } from './strength';
+import { aimsOf, daysFor, daysForPart, halfText as half, lastTrained, muscleLoad, partsWeek } from './strength';
 import { accentStyles, colors, MIN_TAP, numBold } from './theme';
 
 const EMPTY = '#2C2C42';
@@ -92,7 +92,7 @@ export function BodyMap({ loads, picked = null, onPick, tag, width, complex = fa
 
 const LEGEND = [
   ['some', 'On the way'],
-  ['enough', 'Enough'],
+  ['enough', 'Done'],
   ['over', 'Too much'],
 ];
 const setsText = (n) => `${half(n)} ${n === 1 ? 'set' : 'sets'}`;
@@ -111,10 +111,14 @@ export default function MuscleMap({ training, week, today, next }) {
   const KEYS = Object.keys(all);
   const full = complex ? partsWeek(training, week.from, today) : null;
   const sets = full ? full.sets : week.sets;
-  const loads = Object.fromEntries(KEYS.map((m) => [m, muscleLoad(m, sets[m])]));
-  const enough = KEYS.filter((m) => loads[m].part >= 1).length;
+  const aims = aimsOf(training, complex);
+  const loads = Object.fromEntries(KEYS.map((m) => [m, muscleLoad(m, sets[m], aims[m])]));
+  const isDone = (m) => loads[m].part >= 1;
+  // One your program leaves out only counts once you do it anyway.
+  const asked = KEYS.filter((m) => aims[m] || isDone(m));
+  const done = asked.filter(isDone).length;
   const last = full ? full.last : lastTrained(training, today);
-  const none = KEYS.filter((m) => !sets[m]);
+  const none = asked.filter((m) => !sets[m]);
   const show = (on) => {
     setPicked(null);
     setPref('fullMuscles', on);
@@ -124,9 +128,9 @@ export default function MuscleMap({ training, week, today, next }) {
     <Card>
       <View style={styles.rowBetween}>
         <Text style={styles.title}>Muscles this week</Text>
-        <Text style={styles.count} accessibilityLabel={`${enough} of ${KEYS.length} muscles have enough sets`}>
-          {enough}
-          <Text style={styles.of}>/{KEYS.length} enough</Text>
+        <Text style={styles.count} accessibilityLabel={`${done} of ${asked.length} muscles done`}>
+          {done}
+          <Text style={styles.of}>/{asked.length} done</Text>
         </Text>
       </View>
       <View style={styles.views} accessibilityRole="radiogroup">
@@ -139,14 +143,14 @@ export default function MuscleMap({ training, week, today, next }) {
       <View
         accessible
         accessibilityRole="image"
-        accessibilityLabel={`Sets this week. ${KEYS.map((m) => `${all[m].label} ${half(sets[m])} of ${all[m].target}`).join(', ')}`}
+        accessibilityLabel={`Sets this week. ${KEYS.map((m) => `${all[m].label} ${half(sets[m])}${aims[m] ? ` of ${half(aims[m])}` : ''}`).join(', ')}`}
         style={styles.map}
       >
         <BodyMap loads={loads} picked={picked} onPick={(m) => setPicked(m === picked ? null : m)} tag={complex ? 'full' : 'week'} complex={complex} />
       </View>
       <View style={styles.panel}>
         {picked ? (
-          <Picked info={all[picked]} sets={sets[picked]} load={loads[picked]} last={last[picked]} days={complex ? daysForPart(training, picked) : daysFor(training, picked)} next={next} today={today} />
+          <Picked info={all[picked]} aim={aims[picked]} sets={sets[picked]} load={loads[picked]} last={last[picked]} days={complex ? daysForPart(training, picked) : daysFor(training, picked)} next={next} today={today} />
         ) : (
           <>
             <View style={styles.legend}>
@@ -158,7 +162,7 @@ export default function MuscleMap({ training, week, today, next }) {
               ))}
             </View>
             <Text style={[styles.muted, styles.center]} numberOfLines={2}>
-              {none.length === KEYS.length
+              {none.length === asked.length
                 ? `A new week since Monday ${shortDate(week.from)}. Tap a muscle to see when you last trained it.`
                 : none.length > 7
                   ? `${none.length} muscles got nothing yet. Tap one to see its workouts.`
@@ -175,21 +179,24 @@ export default function MuscleMap({ training, week, today, next }) {
       </Pressable>
       {list ? (
         <View style={styles.list}>
-          <Text style={styles.muted}>Since Monday {shortDate(week.from)}{complex ? '. A set counts ½ for a muscle that only helps.' : ' · aim 10–20 hard sets per muscle'}</Text>
+          <Text style={styles.muted}>
+            Since Monday {shortDate(week.from)}. {complex ? 'A set counts ½ for a muscle that only helps.' : 'The aim is what your program gives in a week. 10 to 20 sets grow a muscle the most.'}
+          </Text>
           {KEYS.map((key) => {
-            const { label, target } = all[key];
+            const { label } = all[key];
+            const aim = aims[key];
             const n = sets[key];
             const load = loads[key].state;
             return (
-              <View key={key} accessible accessibilityLabel={`${label}: ${half(n)} of ${target} sets${last[key] ? `, last trained ${dayName(last[key], today)}` : ''}`}>
+              <View key={key} accessible accessibilityLabel={`${label}: ${half(n)}${aim ? ` of ${half(aim)}` : ''} sets${aim ? '' : ', not in your program'}${last[key] ? `, last trained ${dayName(last[key], today)}` : ''}`}>
                 <View style={styles.rowBetween}>
                   <Text style={styles.muscle}>{label}</Text>
                   <Text style={[styles.muscleCount, loads[key].part >= 1 && { color: colorOf(load) }]}>
-                    {half(n)} / {target}
+                    {aim ? `${half(n)} / ${half(aim)}` : n ? half(n) : 'Not in your program'}
                     {load === 'over' ? ' · too many' : ''}
                   </Text>
                 </View>
-                <ProgressBar value={n / target} color={colorOf(load)} height={6} />
+                <ProgressBar value={loads[key].part} color={colorOf(load)} height={6} />
               </View>
             );
           })}
@@ -199,11 +206,11 @@ export default function MuscleMap({ training, week, today, next }) {
   );
 }
 
-const HINT = { none: 'Nothing yet this week', enough: 'Enough for this week', over: 'More than enough: let it rest' };
+const HINT = { none: 'Nothing yet this week', enough: 'Done for this week', over: 'More than enough: let it rest' };
 
 /** The muscle you tapped: its sets, when it last worked, and the workouts that train it (★ is next). */
-function Picked({ info, sets, load, last, days, next, today }) {
-  const { label, target } = info;
+function Picked({ info, aim, sets, load, last, days, next, today }) {
+  const { label } = info;
   const when = last ? dayName(last, today) : null;
   return (
     <View accessible accessibilityLiveRegion="polite">
@@ -213,11 +220,11 @@ function Picked({ info, sets, load, last, days, next, today }) {
         </Text>
         <Text style={styles.pickedSets}>
           {half(sets)}
-          <Text style={styles.of}> of {setsText(target)}</Text>
+          <Text style={styles.of}>{aim ? ` of ${setsText(aim)}` : ` ${sets === 1 ? 'set' : 'sets'}`}</Text>
         </Text>
       </View>
       <Text style={styles.muted} numberOfLines={1}>
-        {load.state === 'some' ? `${half(target - sets)} more for enough` : HINT[load.state]}
+        {load.state === 'some' ? (aim ? `${half(aim - sets)} more to go` : 'An extra') : HINT[load.state]}
         {when ? ` · last trained ${when === shortDate(last) ? when : when.toLowerCase()}` : ' · never trained yet'}
       </Text>
       <Text style={styles.muted} numberOfLines={1}>

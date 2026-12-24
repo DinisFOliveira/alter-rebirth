@@ -5,13 +5,14 @@ import { runningTimer } from './habitTimers';
 import { alterMood } from './insights';
 import { whenOf } from './habitPresets';
 import { iconIn } from './habitIcons';
+import { habitDone, isCounted, timesOf, weekOf } from './habitWeek';
 import { minuteGoal, stepGoal, waterGoal } from './healthData';
 import { daySummary, eur, monthSummary } from './money';
 import { remaining } from './nutrition';
 import { fmt } from './planUi';
 import { programStatus } from './program';
 import { progression } from './progression';
-import { habitParts, isWeekly, weeklyDoneDay } from './store';
+import { habitParts, isWeekly } from './store';
 import { colors } from './theme';
 
 /** What the Home Screen widgets show, worked out from the app's state. No null or undefined: iOS can't store them. */
@@ -60,8 +61,9 @@ function initials(name) {
  */
 export function habitGroups(state, day, counts) {
   const core = programStatus(state, day).coreIds;
-  const doneIds = state.completions[day] || [];
   const progress = (h) => {
+    // "4 times a week": how far the week is.
+    if (isCounted(h)) return Math.min(1, weekOf(state, h, day).count / timesOf(h));
     if (counts?.day !== day) return 0;
     const steps = stepGoal(h.name);
     const water = waterGoal(h.name);
@@ -71,7 +73,7 @@ export function habitGroups(state, day, counts) {
   };
   const rows = state.habits.flatMap((h) => {
     const weekly = isWeekly(h);
-    const done = weekly ? !!weeklyDoneDay(state, h.id, day) : doneIds.includes(h.id);
+    const done = habitDone(state, h, day);
     const dot = { key: h.id, icon: iconIn(state.habits, h), emoji: h.emoji || '⭐', short: initials(h.name), done, core: core.includes(h.id), progress: progress(h) };
     const parts = habitParts(h);
     if (!parts) return [{ dot, group: weekly ? 'week' : whenOf(h) }];
