@@ -184,6 +184,8 @@ function migrate(saved) {
   delete program.hardMode;
   // New XP rules count from the day they arrive: the past keeps what it earned and lost.
   if (!program.xpRules) program = { ...program, xpRules: [{ from: dayKey(), key: NEW_RULES }] };
+  // Warm-ups stopped counting: from tomorrow, so nothing you did today changes.
+  if (program.xpRules[program.xpRules.length - 1]?.key === 'fair') program = { ...program, xpRules: [...program.xpRules, { from: dayKey(addDays(new Date(), 1)), key: NEW_RULES, soft: true }] };
   // So does the soft way back after a relapse. On rules from today it waits a day: nobody relapses that soon.
   const last = program.xpRules[program.xpRules.length - 1];
   if (last?.key === NEW_RULES && !last.soft && last.from < dayKey()) program = { ...program, xpRules: [...program.xpRules, { from: dayKey(), key: NEW_RULES, soft: true }] };

@@ -210,6 +210,90 @@ export const MUSCLES = {
   core: { label: 'Core', target: 6 },
 };
 
+/** The same muscles in full, for the Complex view. `group` is where each belongs above. The aims are our own judgement. */
+export const PARTS = {
+  upperChest: { label: 'Upper chest', group: 'chest', target: 6 },
+  midChest: { label: 'Mid & lower chest', group: 'chest', target: 8 },
+  lats: { label: 'Lats', group: 'back', target: 10 },
+  upperBack: { label: 'Upper back', group: 'back', target: 8 },
+  traps: { label: 'Traps', group: 'back', target: 4 },
+  lowerBack: { label: 'Lower back', group: 'back', target: 4 },
+  frontDelts: { label: 'Front delts', group: 'shoulders', target: 6 },
+  sideDelts: { label: 'Side delts', group: 'shoulders', target: 8 },
+  rearDelts: { label: 'Rear delts', group: 'shoulders', target: 6 },
+  biceps: { label: 'Biceps', group: 'arms', target: 8 },
+  triceps: { label: 'Triceps', group: 'arms', target: 8 },
+  forearms: { label: 'Forearms', group: 'arms', target: 4 },
+  quads: { label: 'Quads', group: 'quads', target: 10 },
+  hamstrings: { label: 'Hamstrings', group: 'hams', target: 8 },
+  glutes: { label: 'Glutes', group: 'hams', target: 8 },
+  calves: { label: 'Calves', group: 'calves', target: 6 },
+  abs: { label: 'Abs', group: 'core', target: 6 },
+  obliques: { label: 'Obliques', group: 'core', target: 4 },
+};
+
+// [exercises, the muscles they are for, the ones that help]. The first muscle names the exercise.
+const WORKS = [
+  ['Bench press|Dumbbell bench press|Machine chest press|Dips|Push-up', 'midChest', 'triceps frontDelts'],
+  ['Incline bench press|Incline dumbbell press|Smith machine incline press', 'upperChest', 'midChest frontDelts triceps'],
+  ['Chest fly|Pec deck|Dumbbell fly', 'midChest', ''],
+  ['Barbell row|T-bar row', 'upperBack lats', 'biceps rearDelts lowerBack'],
+  ['Dumbbell row|Chest-supported row|Machine row|Seated cable row|Inverted row', 'upperBack lats', 'biceps rearDelts'],
+  ['Lat pulldown|Close-grip lat pulldown|Pull-up|Chin-up', 'lats', 'biceps upperBack'],
+  ['Straight-arm pulldown', 'lats', ''],
+  ['Shrug', 'traps', 'forearms'],
+  ['Overhead press|Dumbbell shoulder press|Machine shoulder press|Arnold press|Pike push-up', 'frontDelts', 'sideDelts triceps'],
+  ['Lateral raise|Cable lateral raise', 'sideDelts', ''],
+  ['Upright row', 'sideDelts', 'traps'],
+  ['Rear delt fly|Reverse pec deck|Face pull', 'rearDelts', 'upperBack'],
+  ['Biceps curl|Barbell curl|EZ-bar curl|Incline dumbbell curl|Preacher curl|Cable curl', 'biceps', 'forearms'],
+  ['Hammer curl', 'biceps forearms', ''],
+  ['Triceps pushdown|Overhead triceps extension|Skull crusher', 'triceps', ''],
+  ['Close-grip bench press|Bench dip|Diamond push-up', 'triceps', 'midChest frontDelts'],
+  ['Squat|Front squat|Hack squat|Smith machine squat|Leg press|Goblet squat|Bodyweight squat|Bulgarian split squat|Walking lunge|Step-up|Lunge', 'quads', 'glutes'],
+  ['Leg extension', 'quads', ''],
+  ['Deadlift', 'glutes hamstrings', 'lowerBack traps quads forearms'],
+  ['Romanian deadlift|Dumbbell Romanian deadlift|Single-leg Romanian deadlift|Good morning', 'hamstrings glutes', 'lowerBack'],
+  ['Hip thrust|Glute bridge|Kettlebell swing', 'glutes', 'hamstrings'],
+  ['Cable kickback|Hip abduction', 'glutes', ''],
+  ['Leg curl|Seated leg curl|Nordic curl', 'hamstrings', ''],
+  ['Back extension', 'lowerBack', 'glutes hamstrings'],
+  ['Calf raise|Seated calf raise|Single-leg calf raise', 'calves', ''],
+  ['Cable crunch|Hanging leg raise|Ab wheel rollout|Crunch|Dead bug|Plank', 'abs', ''],
+  ['Pallof press|Side plank', 'obliques', 'abs'],
+];
+const partList = (s) => s.split(' ').filter(Boolean);
+const WORKED = new Map(WORKS.flatMap(([names, main, help]) => names.split('|').map((n) => [n, { main: partList(main), help: partList(help) }])));
+
+// Your own exercises: their muscle group is known, and their name can say more.
+const PART_WORDS = [
+  [/tricep|skull|push ?down|kickback|extension/, 'triceps'],
+  [/forearm|wrist|grip/, 'forearms'],
+  [/bicep|curl/, 'biceps'],
+  [/rear|reverse|face/, 'rearDelts'],
+  [/lateral|side/, 'sideDelts'],
+  [/front|press/, 'frontDelts'],
+  [/incline|upper/, 'upperChest'],
+  [/shrug|trap/, 'traps'],
+  [/lower back|hyper/, 'lowerBack'],
+  [/row/, 'upperBack'],
+  [/hip|glute|bridge|kickback|abduct/, 'glutes'],
+  [/oblique|twist|side/, 'obliques'],
+];
+const USUAL = { chest: 'midChest', back: 'lats', shoulders: 'sideDelts', arms: 'biceps', quads: 'quads', hams: 'hamstrings', calves: 'calves', core: 'abs' };
+
+/** What an exercise trains in full: { main, help }, keys of PARTS. `muscle` is its group, which counts if you changed it. */
+export function partsOf(name, muscle) {
+  const known = WORKED.get(name);
+  if (known && (!muscle || muscle === EXERCISES[name].muscle)) return known;
+  const k = exKey(name);
+  const said = PART_WORDS.find(([re, part]) => PARTS[part].group === muscle && re.test(k))?.[1] ?? USUAL[muscle];
+  return { main: said ? [said] : [], help: [] };
+}
+
+/** The name of what an exercise is for: "Biceps", not "Arms". */
+export const muscleLabel = (name, muscle) => PARTS[partsOf(name, muscle).main[0]]?.label ?? MUSCLES[muscle]?.label ?? 'Other';
+
 /** Barbell lifts: their warm-ups never go under the empty bar. */
 export const BARBELL = new Set(Object.keys(EXERCISES).filter((n) => EXERCISES[n].equip === 'barbell'));
 

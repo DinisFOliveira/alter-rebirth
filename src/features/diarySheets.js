@@ -4,7 +4,7 @@ import { KeyboardAvoidingView, Modal, Platform, Pressable, StyleSheet, Text, Tex
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { nowHHMM } from './clock';
 import { Button, KEYBOARD_DONE, KeyboardDoneBar, PageSheet } from './components';
-import { SheetScroll } from './sheets';
+import { SheetScroll, SheetTitle } from './sheets';
 import { dayKey, parseDay } from './dates';
 import { foodEmoji } from './foodEmoji';
 import { QUICK_ADD, entryTotals, mealForTime } from './nutrition';
@@ -311,19 +311,7 @@ function CopyBody({ start, pickFirst, to, today, oldest, logged, onClose }) {
     );
     onClose();
   };
-  const header = (
-    <View style={styles.header}>
-      <Pressable onPress={onClose} accessibilityRole="button" style={styles.headSide} hitSlop={16}>
-        <Text style={styles.headBtn}>Cancel</Text>
-      </Pressable>
-      <Text style={styles.headTitle} accessibilityRole="header" numberOfLines={1}>
-        Copy to {toLabel(to, today)}
-      </Text>
-      <Pressable onPress={copy} disabled={!picked.length} accessibilityRole="button" accessibilityLabel={`Copy ${picked.length} item${picked.length === 1 ? '' : 's'}`} style={[styles.headSide, { alignItems: 'flex-end' }]} hitSlop={16}>
-        <Text style={[styles.headBtn, { fontWeight: '700' }, !picked.length && { color: colors.muted }]}>{all || !picked.length ? 'Copy' : `Copy ${picked.length}`}</Text>
-      </Pressable>
-    </View>
-  );
+  const header = <SheetTitle onClose={onClose} color={colors.card}>{`Copy to ${toLabel(to, today)}`}</SheetTitle>;
   return (
     <View style={styles.screen}>
       <SheetScroll header={header} headerStyle={{ backgroundColor: colors.card }} contentStyle={styles.copyBody}>
@@ -383,6 +371,7 @@ function CopyBody({ start, pickFirst, to, today, oldest, logged, onClose }) {
           <Text style={styles.copyEmpty}>Nothing logged on this day.</Text>
         )}
 
+        {list.length ? <Button label={all || !picked.length ? 'Copy' : `Copy ${picked.length}`} onPress={copy} disabled={!picked.length} style={{ marginTop: 18 }} /> : null}
         {list.length ? <Text style={styles.copyFoot}>{picked.length ? `${fmt(kcal)} kcal. Each copy keeps its time of day.` : 'Tick the foods to copy.'}</Text> : null}
       </SheetScroll>
     </View>
@@ -448,17 +437,7 @@ function EntryBody({ entry, day, today, oldest, logged, onClose }) {
         headerStyle={{ backgroundColor: colors.card }}
         contentStyle={styles.body}
         header={
-          <View style={styles.header}>
-            <Pressable onPress={onClose} accessibilityRole="button" style={styles.headSide} hitSlop={16}>
-              <Text style={styles.headBtn}>Cancel</Text>
-            </Pressable>
-            <Text style={styles.headTitle} accessibilityRole="header">
-              Edit entry
-            </Text>
-            <Pressable onPress={save} disabled={!ok} accessibilityRole="button" style={[styles.headSide, { alignItems: 'flex-end' }]} hitSlop={16}>
-              <Text style={[styles.headBtn, { fontWeight: '700' }, !ok && { color: colors.muted }]}>Save</Text>
-            </Pressable>
-          </View>
+          <SheetTitle onClose={onClose} color={colors.card}>Edit entry</SheetTitle>
         }
       >
         <View style={styles.titleRow}>
@@ -546,6 +525,9 @@ function EntryBody({ entry, day, today, oldest, logged, onClose }) {
           </>
         )}
 
+        {/* Down here, not on top: there the sheet takes the tap for a drag. */}
+        <Button label="Save" onPress={save} disabled={!ok} style={{ marginTop: 24 }} />
+
         <SectionLabel style={{ marginTop: 28 }}>TIME</SectionLabel>
         <WhenRow when={when} today={today} oldest={oldest} logged={logged} onChange={setWhen} />
 
@@ -584,10 +566,6 @@ const styles = accentStyles(() => ({
   sectionText: { color: colors.muted, fontSize: 13, fontWeight: '700', letterSpacing: 1.4 },
   sectionLine: { flex: 1, height: StyleSheet.hairlineWidth, backgroundColor: colors.border },
   screen: { flex: 1, backgroundColor: colors.card },
-  header: { flexDirection: 'row', alignItems: 'center', paddingHorizontal: 16, paddingTop: 10, paddingBottom: 4 },
-  headSide: { width: 80, minHeight: MIN_TAP, justifyContent: 'center' },
-  headTitle: { flex: 1, textAlign: 'center', color: colors.text, fontSize: 17, fontWeight: '700' },
-  headBtn: { color: colors.text, fontSize: 17 },
   body: { padding: 20, paddingBottom: 60 },
   titleRow: { flexDirection: 'row', alignItems: 'center', gap: 14 },
   pic: { width: 60, height: 60, borderRadius: 16, backgroundColor: colors.cardAlt, alignItems: 'center', justifyContent: 'center' },
