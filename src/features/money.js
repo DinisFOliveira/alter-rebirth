@@ -465,7 +465,7 @@ export function nextCharges(state, today) {
   return activeSubs(state)
     .map((s) => {
       const now = chargeDay(s, month);
-      const next = now >= today ? now : chargeDay(s, after);
+      const next = now >= today && now >= (s.since || '') ? now : chargeDay(s, after);
       return { ...s, next, inDays: daysBetween(today, next) };
     })
     .sort((a, b) => a.inDays - b.inDays);

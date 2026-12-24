@@ -1,7 +1,7 @@
 import React, { createContext, useContext, useEffect, useState } from 'react';
 import { Alert } from 'react-native';
 import { shareText } from './backup';
-import { addDays, dayKey, parseDay } from './dates';
+import { addDays, dayKey, parseDay, shiftDay } from './dates';
 import { NEW_RULES, levelInfo, progression } from './progression';
 import { DEFAULT_CORE, HABIT_PARTS, PLAN_HABITS, PRESETS_VERSION, SKINCARE, SLEEP_HABIT, isWeekly, nameKey, withShortNames } from './habitPresets';
 import { withFinished, withToggled, without } from './habitTimers';
@@ -9,7 +9,7 @@ import { withTickTimes } from './tickTimes';
 import { DEFAULT_PLAN, EMPTY_BODY, cycleFor, isCustomPlan, shortDate } from './plan';
 import { forgetCopies, keepCopy, loadSaved, readUnread, save } from './saved';
 import { withCheered } from './strength';
-import { EMPTY_TRAINING, activeProgram, closed, exerciseInfo, fromLibrary, makeSession, newExercise } from './training';
+import { EMPTY_TRAINING, activeProgram, closed, exerciseInfo, fromLibrary, makeSession, newExercise, reopened } from './training';
 import { EXERCISES } from './exercises';
 import { shiftTime } from './clock';
 import { SLEEP_GOAL_MIN, sleepMinutes } from './sleep';
@@ -21,6 +21,7 @@ import { withChecked, withoutSource, withSource } from './cryptoData';
 import { forgetT212 } from './t212';
 import { counts, walletTotal, withWorth } from './wallet';
 import { EMPTY_NUTRITION, QUICK_ADD, entryTime, entryTotals, foodTargets, mealForTime } from './nutrition';
+import { isVacation } from './wellbeing';
 
 export { addDays, dayKey };
 
@@ -321,28 +322,28 @@ export function computeXp(state) {
 
 export { levelInfo };
 
+/** Away, or a rough day: a habit not done doesn't end its streak, it only waits. */
+export const isDayOff = (state, day) => !!state.badDays?.[day] || isVacation(state, day);
+/** The same for a week with a day like that in it, by its Sunday or any other day it ends on. */
+export const isWeekOff = (state, end) => Array.from({ length: 7 }, (_, i) => shiftDay(end, -i)).some((d) => isDayOff(state, d));
+
 /** Consecutive days the habit was done, ending today (or yesterday if today isn't done yet). */
 export function habitStreak(state, habitId, now = new Date()) {
   const done = (k) => (state.completions[k] || []).includes(habitId);
-  let d = new Date(now);
-  if (!done(dayKey(d))) d = addDays(d, -1);
+  let d = dayKey(now);
+  if (!done(d)) d = shiftDay(d, -1);
   let n = 0;
-  while (done(dayKey(d))) {
-    n += 1;
-    d = addDays(d, -1);
-  }
+  for (; done(d) || isDayOff(state, d); d = shiftDay(d, -1)) if (done(d)) n += 1;
   return n;
 }
 
 /** Consecutive weeks a weekly habit was done, ending this week (or last week if not done yet). */
 export function habitWeekStreak(state, habitId, now = new Date()) {
-  let sunday = addDays(now, (7 - now.getDay()) % 7); // the end of this week
-  if (!weeklyDoneDay(state, habitId, dayKey(now))) sunday = addDays(sunday, -7);
+  const done = (k) => !!weeklyDoneDay(state, habitId, k);
+  let sunday = dayKey(addDays(now, (7 - now.getDay()) % 7)); // the end of this week
+  if (!done(dayKey(now))) sunday = shiftDay(sunday, -7);
   let n = 0;
-  while (weeklyDoneDay(state, habitId, dayKey(sunday))) {
-    n += 1;
-    sunday = addDays(sunday, -7);
-  }
+  for (; done(sunday) || isWeekOff(state, sunday); sunday = shiftDay(sunday, -7)) if (done(sunday)) n += 1;
   return n;
 }
 
@@ -409,13 +410,16 @@ function planExtras(s, p) {
 
 const cents = (n) => Math.round(n * 100) / 100;
 const nextDayKey = (day) => dayKey(addDays(parseDay(day), 1));
+/** The 1st of the month after a day's. */
+const nextMonth = (day) => dayKey(new Date(Number(day.slice(0, 4)), Number(day.slice(5, 7)), 1));
+const maxDay = (a, b) => ((a || '') > b ? a : b);
 const dropDay = (days, day) => {
   if (!days?.[day]) return days || {};
   const next = { ...days };
   delete next[day];
   return next;
 };
-/** When something that kept you money is deleted, what it kept no longer counts as moved to a goal either. */
+/** When something that kept you money is deleted or taken back, what it kept no longer counts as moved to a goal either. */
 const unmoved = (money, kept) => (kept > 0 && money.movedKept ? { ...money, movedKept: Math.max(0, cents(money.movedKept - kept)) } : money);
 
 /** Has this subscription charged anything up to today? */
@@ -988,14 +992,18 @@ export function StoreProvider({ children }) {
     addSub({ name, amount, dayOfMonth }, today = dayKey()) {
       update((s) => ({ money: { ...s.money, subs: [...s.money.subs, { id: uid(), name, amount, dayOfMonth, since: today }] } }));
     },
-    /** A new price counts from tomorrow: what it charged before stays as it was. */
+    /**
+     * A new price counts from tomorrow: what it charged before stays as it was. Charged already this month, it waits
+     * for the next, so moving the day too can't charge the month twice. Added today, it is only a mistake put right.
+     */
     updateSub(id, { name, amount, dayOfMonth }, today = dayKey()) {
       update((s) => {
         const old = s.money.subs.find((x) => x.id === id);
         if (!old) return {};
         const next = { ...old, name, amount, dayOfMonth };
-        const split = amount !== old.amount && hasCharged(old, today);
-        return { money: { ...s.money, subs: s.money.subs.flatMap((x) => (x.id !== id ? [x] : split ? [endSub(old, today), { ...next, id: uid(), since: nextDayKey(today) }] : [next])) } };
+        const split = amount !== old.amount && old.since !== today && hasCharged(old, today);
+        const since = split && hasCharged({ ...old, since: maxDay(old.since, `${today.slice(0, 7)}-01`) }, today) ? nextMonth(today) : nextDayKey(today);
+        return { money: { ...s.money, subs: s.money.subs.flatMap((x) => (x.id !== id ? [x] : split ? [endSub(old, today), { ...next, id: uid(), since }] : [next])) } };
       });
     },
     /** Cancelled: it stops charging, and what it charged stays in your history. */
@@ -1044,13 +1052,16 @@ export function StoreProvider({ children }) {
     },
     /** Takes back a wish marked bought or skipped by mistake: it waits again, from the day it went in. */
     reopenWish(id) {
-      update((s) => ({
-        money: {
-          ...s.money,
-          wishes: s.money.wishes.map((w) => (w.id === id ? { ...w, done: null, doneDay: null } : w)),
-          log: s.money.log.filter((e) => e.wish !== id),
-        },
-      }));
+      update((s) => {
+        const wish = s.money.wishes.find((w) => w.id === id);
+        return {
+          money: {
+            ...unmoved(s.money, wish?.done === 'skipped' && wish.price),
+            wishes: s.money.wishes.map((w) => (w.id === id ? { ...w, done: null, doneDay: null } : w)),
+            log: s.money.log.filter((e) => e.wish !== id),
+          },
+        };
+      });
     },
     deleteWish(id) {
       update((s) => {
@@ -1284,7 +1295,7 @@ export function StoreProvider({ children }) {
       update((s) => ({ training: { ...s.training, cheered: withCheered(s.training.cheered, milestones) } }));
     },
     reopenWorkout(day) {
-      updateSession(day, (w) => ({ ...w, finished: false }));
+      updateSession(day, (w) => reopened(w));
     },
     deleteWorkout(day) {
       update((s) => {

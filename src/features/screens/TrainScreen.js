@@ -7,7 +7,7 @@ import { phaseFor, shortDate } from '../plan';
 import { fmt } from '../planUi';
 import { useNow } from '../now';
 import { celebrate } from '../Party';
-import { PR_XP, WORKOUT_XP } from '../progression';
+import { sessionXp } from '../progression';
 import { costPerWorkout } from '../life';
 import CaloriesView from '../CaloriesView';
 import ExerciseHistory from '../ExerciseHistory';
@@ -109,7 +109,7 @@ export default function TrainScreen() {
     scrollPageToTop('train'); // the report is up there
     const { prs, sets } = sessionSummary(training, day);
     const fresh = freshMilestones(training, weights, day);
-    const xp = `+${WORKOUT_XP + PR_XP * prs.length} XP`;
+    const xp = `+${sessionXp(state, day)} XP`;
     if (fresh.length) cheerLifts(fresh);
     celebrate({
       key: `workout-${day}`,
@@ -119,7 +119,7 @@ export default function TrainScreen() {
         ? `${fresh.length > 1 ? `And ${milestoneText(fresh[1])}` : milestoneFrom(fresh[0])} · ${xp}`
         : `${prs.length === 1 ? `${prs[0]} · ` : ''}${sets} set${sets === 1 ? '' : 's'} · ${xp}`,
     });
-  }, [done, training, weights, day, cheerLifts]);
+  }, [done, state, training, weights, day, cheerLifts]);
   const cost = costPerWorkout(state, today);
   const view = state.prefs?.trainView === 'calories' ? 'calories' : 'workout';
   const minutes = session?.startedAt && !session.finished ? Math.max(0, Math.round((now.getTime() - session.startedAt) / 60000)) : null;
@@ -169,10 +169,10 @@ export default function TrainScreen() {
     // As it will be saved: sets filled in but not ticked count, also for the records.
     const saved = closed(session);
     const sets = countSets(saved);
-    const records = prsOn({ ...training, sessions: { ...training.sessions, [day]: saved } }, day).length;
+    const xp = sessionXp({ ...state, training: { ...training, sessions: { ...training.sessions, [day]: saved } } }, day);
     Alert.alert(
       'Finish the workout?',
-      `${sets} ${sets === 1 ? 'set' : 'sets'} logged${pending ? `, ${pending} not done (they'll be left out)` : ''}. This ticks "${PLAN_HABITS.gym}" and gives +${WORKOUT_XP + PR_XP * records} XP.`,
+      `${sets} ${sets === 1 ? 'set' : 'sets'} logged${pending ? `, ${pending} not done (they'll be left out)` : ''}. This ticks "${PLAN_HABITS.gym}" and gives +${xp} XP.`,
       [
         { text: 'Keep going', style: 'cancel' },
         {

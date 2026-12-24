@@ -148,8 +148,9 @@ export default function ReviewScreen({ day, header, onSaved }) {
   const openTab = useContext(TabContext);
   const now = useNow();
   const today = dayKey(now);
-  // The day being reviewed: today, or yesterday when it was left unreviewed.
-  const d = day || today;
+  // The day being reviewed: today, or yesterday when it was left unreviewed. Set when the review opens, so one
+  // started before midnight and saved after it still goes on the evening it is about.
+  const [d] = useState(day || today);
   const isPast = d !== today;
   const saved = state.journal[d];
   // A new review starts with the wins the app already knows about.
