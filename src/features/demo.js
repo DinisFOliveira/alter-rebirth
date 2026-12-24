@@ -177,7 +177,8 @@ function makeUp(seed, now) {
     }
     if (!good && chance(0.5)) continue; // nothing logged
 
-    const target = foodTargets({ nutrition: { goal }, body: { weights, food: {}, inbody: [] } }, day);
+    // A copy: what is worked out from a day's weights is kept for as long as they are, and more are still to come.
+    const target = foodTargets({ nutrition: { goal }, body: { weights: { ...weights }, food: {}, inbody: [] } }, day);
     const plates = [
       ['breakfast', around(495, 30), pick(BREAKFASTS)],
       ['lunch', around(790, 35), !good && chance(0.4) ? pick(TREATS) : pick(LUNCHES)],

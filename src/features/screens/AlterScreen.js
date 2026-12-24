@@ -5,10 +5,11 @@ import { Ionicons } from '@expo/vector-icons';
 import AlterAvatar from '../AlterAvatar';
 import { SpeechBubble, useAlterTalk } from '../AlterTalk';
 import Scenery, { sceneFor } from '../Scenery';
-import ProgramCard from '../ProgramCard';
+import LevelCard from '../LevelCard';
+import NextHabit from '../NextHabit';
 import { stageIndexFor, stages, wornStage } from '../alter';
 import { ALTER_STYLES, alterStyle } from '../alterStyle';
-import { Button, Card, ProgressBar, PromptModal } from '../components';
+import { Button, PromptModal } from '../components';
 import { useBarScroll } from '../nav';
 import { colors, pixelBold, TAB_BAR_SPACE } from '../theme';
 import { dayKey, useStore } from '../store';
@@ -16,6 +17,9 @@ import { moodNow } from '../insights';
 import { RULES, progression } from '../progression';
 import { useNow } from '../now';
 
+const AVATAR = 250;
+
+/** Who you are becoming: your alter, the next thing to do for it, and the one that comes after it. */
 export default function AlterScreen() {
   // The page tells the tab bar how it scrolls, so the bar shrinks on the way down.
   const barScroll = useBarScroll();
@@ -75,53 +79,31 @@ export default function AlterScreen() {
           <Text style={[styles.stage, { color: stage.color }, said && styles.quiet]}>
             {stage.name.toUpperCase()} · LEVEL {lv.level}
           </Text>
-          {/* The ⓘ sits in the alter's corner, whatever shows under it. */}
           <View style={styles.avatarBox}>
-            <AlterAvatar stage={stageIndex} size={240} mood={mood.key} label={`${state.alterName}, a level ${lv.level} alter`} onTouch={talk} />
-            <SpeechBubble said={said} bottom={206} />
-            <Pressable
-              onPress={() => setPathOpen(true)}
-              style={styles.info}
-              hitSlop={8}
-              accessibilityRole="button"
-              accessibilityLabel="Evolution path"
-            >
-              <Text style={styles.infoText}>i</Text>
-            </Pressable>
+            <AlterAvatar stage={stageIndex} size={AVATAR} mood={mood.key} label={`${state.alterName}, a level ${lv.level} alter`} onTouch={talk} />
+            <SpeechBubble said={said} bottom={AVATAR - 34} />
           </View>
           <Text style={styles.sceneText}>
             🔥 {prog.streak} perfect {prog.streak === 1 ? 'day' : 'days'}
             {scene.next ? ` · ${scene.nextName} in ${scene.next} ${scene.next === 1 ? 'day' : 'days'}` : ''}
           </Text>
         </View>
-          {/* Strikes show only once you have one. */}
-          {prog.strikes > 0 ? (
-            <View
-              style={styles.strikes}
-              accessible
-              accessibilityLabel={`${prog.strikes} of ${RULES.strikesToRelapse} strikes. ${strikeNote}`}
-            >
-              <Text style={styles.strikeIcons}>
-                {Array.from({ length: RULES.strikesToRelapse }, (_, i) => (i < prog.strikes ? '❌' : '⚪')).join('  ')}
-              </Text>
-              <Text style={[styles.strikeNote, lastStrike && { color: colors.danger }]}>{strikeNote}</Text>
-            </View>
-          ) : null}
-
-        <ProgramCard />
-
-        <Card>
-          <Text style={styles.cardTitle}>
-            Level {prog.level} · {prog.rank}
-          </Text>
-          <View style={{ marginVertical: 10 }}>
-            <ProgressBar value={prog.max ? 1 : prog.into / prog.need} color={colors.accentText} segments={10} />
+        {/* Strikes show only once you have one. */}
+        {prog.strikes > 0 ? (
+          <View
+            style={styles.strikes}
+            accessible
+            accessibilityLabel={`${prog.strikes} of ${RULES.strikesToRelapse} strikes. ${strikeNote}`}
+          >
+            <Text style={styles.strikeIcons}>
+              {Array.from({ length: RULES.strikesToRelapse }, (_, i) => (i < prog.strikes ? '❌' : '⚪')).join('  ')}
+            </Text>
+            <Text style={[styles.strikeNote, lastStrike && { color: colors.danger }]}>{strikeNote}</Text>
           </View>
-          <Text style={styles.muted}>
-            {prog.xp} total XP · {prog.max ? 'max level' : `${prog.need - prog.into} XP to next level`}
-            {prog.lost ? ` · ${prog.lost} XP lost to missed days` : ''}
-          </Text>
-        </Card>
+        ) : null}
+
+        <NextHabit state={state} now={now} />
+        <LevelCard prog={prog} stage={levelStage} best={state.bestStage ?? 0} onPath={() => setPathOpen(true)} />
 
         <Modal visible={pathOpen} transparent animationType="fade" onRequestClose={closePath}>
           <View style={styles.backdrop}>
@@ -232,23 +214,6 @@ const styles = StyleSheet.create({
   stage: { fontSize: 13, fontWeight: '800', letterSpacing: 1.5, marginTop: 6, paddingHorizontal: 12, paddingVertical: 4, borderRadius: 12, overflow: 'hidden', backgroundColor: 'rgba(8, 8, 16, 0.72)' },
   sceneText: { color: '#F2F2F7', fontSize: 14, fontWeight: '600', marginTop: 4 },
   rowBetween: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center' },
-  cardTitle: { color: colors.text, fontSize: 17, fontWeight: '700' },
-  muted: { color: colors.muted, fontSize: 14 },
-  // The small ⓘ in the corner of the alter: opens the evolution path.
-  info: {
-    position: 'absolute',
-    right: 14,
-    bottom: 8,
-    width: 30,
-    height: 30,
-    borderRadius: 15,
-    borderWidth: 1.5,
-    borderColor: '#D5D8E6',
-    backgroundColor: 'rgba(8, 8, 16, 0.6)',
-    alignItems: 'center',
-    justifyContent: 'center',
-  },
-  infoText: { color: '#F2F2F7', fontSize: 15, marginTop: -1, ...pixelBold },
   backdrop: { flex: 1, backgroundColor: 'rgba(0,0,0,0.6)', justifyContent: 'center', padding: 16 },
   pathCard: { backgroundColor: colors.card, borderRadius: 22, padding: 16, borderWidth: 1, borderColor: colors.border, gap: 14 },
   pathTitle: { color: colors.text, fontSize: 18, ...pixelBold },
