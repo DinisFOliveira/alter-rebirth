@@ -9,7 +9,7 @@ import { withTickTimes } from './tickTimes';
 import { DEFAULT_PLAN, EMPTY_BODY, cycleFor, isCustomPlan, shortDate } from './plan';
 import { forgetCopies, keepCopy, loadSaved, readUnread, save } from './saved';
 import { withCheered } from './strength';
-import { EMPTY_TRAINING, activeProgram, closed, exerciseInfo, fromLibrary, makeSession, newExercise } from './training';
+import { EMPTY_TRAINING, activeProgram, closed, exerciseInfo, fromLibrary, makeSession, newExercise, reopened } from './training';
 import { EXERCISES } from './exercises';
 import { shiftTime } from './clock';
 import { SLEEP_GOAL_MIN, sleepMinutes } from './sleep';
@@ -1279,7 +1279,7 @@ export function StoreProvider({ children }) {
       update((s) => ({ training: { ...s.training, cheered: withCheered(s.training.cheered, milestones) } }));
     },
     reopenWorkout(day) {
-      updateSession(day, (w) => ({ ...w, finished: false }));
+      updateSession(day, (w) => reopened(w));
     },
     deleteWorkout(day) {
       update((s) => {

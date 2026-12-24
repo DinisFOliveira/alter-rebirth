@@ -117,6 +117,12 @@ function dayParts(state, d, xpById, rules) {
 }
 
 /** A finished workout's XP: by its sets when the rules say so (a full one has FULL_WORKOUT), plus its records. */
+/** What a day's workout gives once it is finished, by that day's rules. */
+export function sessionXp(state, day) {
+  const session = state.training?.sessions?.[day];
+  return session ? workoutXp(session, prsOn(state.training, day).length, rulesOn(state, day)) : 0;
+}
+
 function workoutXp(session, prs, rules) {
   if (!rules.shared) return WORKOUT_XP + PR_XP * prs;
   const sets = session.exercises.reduce((n, e) => n + e.sets.length, 0);
