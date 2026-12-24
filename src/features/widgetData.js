@@ -4,7 +4,7 @@ import { MACRO } from './diarySheets';
 import { runningTimer } from './habitTimers';
 import { alterMood } from './insights';
 import { whenOf } from './habitPresets';
-import { iconFor } from './habitIcons';
+import { iconIn } from './habitIcons';
 import { minuteGoal, stepGoal, waterGoal } from './healthData';
 import { daySummary, eur, monthSummary } from './money';
 import { remaining } from './nutrition';
@@ -72,11 +72,11 @@ export function habitGroups(state, day, counts) {
   const rows = state.habits.flatMap((h) => {
     const weekly = isWeekly(h);
     const done = weekly ? !!weeklyDoneDay(state, h.id, day) : doneIds.includes(h.id);
-    const dot = { key: h.id, icon: iconFor(h), emoji: h.emoji || '⭐', short: initials(h.name), done, core: core.includes(h.id), progress: progress(h) };
+    const dot = { key: h.id, icon: iconIn(state.habits, h), emoji: h.emoji || '⭐', short: initials(h.name), done, core: core.includes(h.id), progress: progress(h) };
     const parts = habitParts(h);
     if (!parts) return [{ dot, group: weekly ? 'week' : whenOf(h) }];
     const ticked = state.parts?.[day]?.[h.id] || [];
-    return parts.map((p) => ({ dot: { ...dot, key: `${h.id}:${p.key}`, icon: iconFor(h, p.key), done: done || ticked.includes(p.key) }, group: weekly ? 'week' : p.when }));
+    return parts.map((p) => ({ dot: { ...dot, key: `${h.id}:${p.key}`, icon: iconIn(state.habits, h, p.key), done: done || ticked.includes(p.key) }, group: weekly ? 'week' : p.when }));
   });
   return MOMENTS.map(([key, title]) => ({ title, habits: rows.filter((r) => r.group === key).map((r) => r.dot) })).filter((g) => g.habits.length);
 }
