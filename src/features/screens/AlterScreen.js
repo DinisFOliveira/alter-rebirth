@@ -5,9 +5,9 @@ import { Ionicons } from '@expo/vector-icons';
 import AlterAvatar from '../AlterAvatar';
 import Scenery, { sceneFor } from '../Scenery';
 import ProgramCard from '../ProgramCard';
-import { stageIndexFor, stages } from '../alter';
+import { stageIndexFor, stages, wornStage } from '../alter';
 import { ALTER_STYLES, alterStyle } from '../alterStyle';
-import { Card, ProgressBar, PromptModal } from '../components';
+import { Button, Card, ProgressBar, PromptModal } from '../components';
 import { useBarScroll } from '../nav';
 import { colors, pixelBold, TAB_BAR_SPACE } from '../theme';
 import { dayKey, useStore } from '../store';
@@ -29,13 +29,24 @@ export default function AlterScreen() {
   const [pathOpen, setPathOpen] = useState(false);
   // The style picked shows in the card at once; the app takes it as the card closes, because every screen is made again.
   const [style, setStyle] = useState(alterStyle);
+  const levelStage = stageIndexFor(lv.level);
+  const stageIndex = wornStage(state, levelStage);
+  // The alter tapped in the path, waiting to know if you want to equip it.
+  const [asked, setAsked] = useState(null);
+  const tried = asked === null ? null : stages(style)[asked];
   const closePath = () => {
     setPathOpen(false);
+    setAsked(null);
     if (style !== alterStyle()) setPref('alterStyle', style);
+  };
+  const equip = () => {
+    Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success).catch(() => {});
+    // The one of your level isn't kept as a choice: it goes on changing as you level up.
+    setPref('alterStage', asked === levelStage ? null : asked);
+    closePath();
   };
   const [hero, setHero] = useState({ w: 0, h: 0 });
   const scene = sceneFor(prog.streak);
-  const stageIndex = stageIndexFor(lv.level);
   const stage = stages()[stageIndex];
   const lastStrike = prog.strikes === RULES.strikesToRelapse - 1;
   const healNote = prog.healIn ? `${prog.healIn} perfect ${prog.healIn === 1 ? 'day' : 'days'} in a row ${prog.healIn === 1 ? 'heals' : 'heal'} a strike.` : '';
@@ -116,49 +127,76 @@ export default function AlterScreen() {
             <View style={styles.pathCard} accessibilityViewIsModal>
               <View style={styles.rowBetween}>
                 <Text style={styles.pathTitle} accessibilityRole="header">
-                  Evolution path
+                  {tried ? `Equip ${tried.name}?` : 'Evolution path'}
                 </Text>
                 <Pressable onPress={closePath} hitSlop={12} accessibilityRole="button" accessibilityLabel="Close">
                   <Ionicons name="close" size={20} color={colors.muted} />
                 </Pressable>
               </View>
-              <View style={styles.path}>
-                {stages(style).map((st, i) => {
-                  // Once unlocked, an alter stays unlocked, even after a relapse.
-                  const unlocked = i <= Math.max(stageIndex, state.bestStage ?? 0);
-                  return (
-                    <View key={st.name} style={[styles.pathItem, unlocked ? { borderColor: st.color } : styles.pathLocked]}>
-                      <AlterAvatar stage={i} size={48} animated={false} locked={!unlocked} look={style} tag={`path${style}`} />
-                      {unlocked ? null : <Ionicons name="lock-closed" size={11} color={colors.muted} style={styles.pathLock} />}
-                      <Text style={[styles.pathName, unlocked && { color: st.color }]}>{unlocked ? st.name : '???'}</Text>
-                      <Text style={styles.pathLevel}>Lv {st.minLevel}</Text>
-                    </View>
-                  );
-                })}
-              </View>
-              {/* Your alter in each style: tapping one shows the whole path in it. */}
-              <View style={styles.path} accessibilityRole="radiogroup" accessibilityLabel="Style of your alter">
-                {ALTER_STYLES.map(({ key, name }) => {
-                  const on = key === style;
-                  const st = stages(key)[stageIndex];
-                  return (
-                    <Pressable
-                      key={key}
-                      onPress={() => {
-                        Haptics.selectionAsync().catch(() => {});
-                        setStyle(key);
-                      }}
-                      style={[styles.look, on && { borderColor: st.color, backgroundColor: `${st.color}1F` }]}
-                      accessibilityRole="radio"
-                      accessibilityState={{ checked: on }}
-                      accessibilityLabel={name}
-                    >
-                      <AlterAvatar stage={stageIndex} size={62} animated={false} look={key} tag={`look${key}`} />
-                      <Text style={[styles.lookName, on && { color: st.color }]}>{name}</Text>
-                    </Pressable>
-                  );
-                })}
-              </View>
+              {tried ? (
+                <View style={styles.tried}>
+                  <AlterAvatar stage={asked} size={220} look={style} tag="tried" />
+                  <Text style={[styles.triedLevel, { color: tried.color }]}>LEVEL {tried.minLevel}</Text>
+                  <Text style={styles.triedText}>{tried.desc}</Text>
+                  <View style={styles.triedButtons}>
+                    <Button outline label="Not now" color={colors.muted} onPress={() => setAsked(null)} style={{ flex: 1 }} />
+                    <Button label="Equip" color={tried.color} onPress={equip} style={{ flex: 1 }} />
+                  </View>
+                </View>
+              ) : (
+                <>
+                  {/* Tapping one you have unlocked asks if you want to equip it. */}
+                  <View style={styles.path}>
+                    {stages(style).map((st, i) => {
+                      // Once unlocked, an alter stays unlocked, even after a relapse.
+                      const unlocked = i <= Math.max(levelStage, state.bestStage ?? 0);
+                      const on = i === stageIndex;
+                      return (
+                        <Pressable
+                          key={st.name}
+                          disabled={!unlocked || on}
+                          onPress={() => {
+                            Haptics.selectionAsync().catch(() => {});
+                            setAsked(i);
+                          }}
+                          style={[styles.pathItem, unlocked ? on && { borderColor: st.color, backgroundColor: `${st.color}1F` } : styles.pathLocked]}
+                          accessibilityRole="button"
+                          accessibilityState={{ selected: on, disabled: !unlocked || on }}
+                          accessibilityLabel={!unlocked ? `Locked until level ${st.minLevel}` : `${st.name}, level ${st.minLevel}${on ? ', equipped' : ''}`}
+                        >
+                          <AlterAvatar stage={i} size={48} animated={false} locked={!unlocked} look={style} tag={`path${style}`} />
+                          {unlocked ? null : <Ionicons name="lock-closed" size={11} color={colors.muted} style={styles.pathLock} />}
+                          <Text style={[styles.pathName, unlocked && { color: st.color }]}>{unlocked ? st.name : '???'}</Text>
+                          <Text style={styles.pathLevel}>Lv {st.minLevel}</Text>
+                        </Pressable>
+                      );
+                    })}
+                  </View>
+                  {/* Your alter in each style: tapping one shows the whole path in it. */}
+                  <View style={styles.path} accessibilityRole="radiogroup" accessibilityLabel="Style of your alter">
+                    {ALTER_STYLES.map(({ key, name }) => {
+                      const on = key === style;
+                      const st = stages(key)[stageIndex];
+                      return (
+                        <Pressable
+                          key={key}
+                          onPress={() => {
+                            Haptics.selectionAsync().catch(() => {});
+                            setStyle(key);
+                          }}
+                          style={[styles.look, on && { borderColor: st.color, backgroundColor: `${st.color}1F` }]}
+                          accessibilityRole="radio"
+                          accessibilityState={{ checked: on }}
+                          accessibilityLabel={name}
+                        >
+                          <AlterAvatar stage={stageIndex} size={62} animated={false} look={key} tag={`look${key}`} />
+                          <Text style={[styles.lookName, on && { color: st.color }]}>{name}</Text>
+                        </Pressable>
+                      );
+                    })}
+                  </View>
+                </>
+              )}
             </View>
           </View>
         </Modal>
@@ -218,9 +256,14 @@ const styles = StyleSheet.create({
     backgroundColor: colors.card,
     borderRadius: 14,
     paddingVertical: 8,
-    borderWidth: 1,
+    borderWidth: 1.5,
     borderColor: colors.border,
   },
+  // The one being tried on.
+  tried: { alignItems: 'center' },
+  triedLevel: { fontSize: 13, letterSpacing: 1.5, marginTop: 8, ...pixelBold },
+  triedText: { color: colors.muted, fontSize: 15, lineHeight: 21, textAlign: 'center', marginTop: 8, paddingHorizontal: 8 },
+  triedButtons: { flexDirection: 'row', alignSelf: 'stretch', gap: 10, marginTop: 20 },
   look: { width: '22%', flexGrow: 1, alignItems: 'center', gap: 4, borderRadius: 14, paddingVertical: 8, paddingHorizontal: 4, borderWidth: 1.5, borderColor: colors.border, backgroundColor: colors.cardAlt },
   lookName: { color: colors.muted, fontSize: 11, lineHeight: 14, fontWeight: '700', textAlign: 'center' },
   // Lighter, so the black silhouette shows.

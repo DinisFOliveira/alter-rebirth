@@ -4,7 +4,7 @@ import { Animated, AppState, Keyboard, type NativeScrollEvent, type NativeSynthe
 import { ScrollView as GestureScrollView } from 'react-native-gesture-handler';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
-import { stageIndexFor } from '../features/alter';
+import { stageIndexFor, wornStage } from '../features/alter';
 import { nowHHMM } from '../features/clock';
 import AlterCover from '../features/AlterCover';
 import EvolutionModal from '../features/EvolutionModal';
@@ -348,11 +348,11 @@ export default function Home() {
   }, [remindKey]);
   if (!state) return <View style={{ flex: 1, backgroundColor: colors.bg }} />;
   const evolved = stage > seen;
-  // The app wears the colour of the alter you have seen: it changes as the level-up closes (or with another style of
-  // alters), and every screen is mounted again to pick it up.
-  const wornStage = Math.min(stage, seen);
-  setAccent(wornStage, look);
-  const worn = `${look}${wornStage}`;
+  // The app wears the colour of the alter you equipped, or the last you have seen: it changes as the level-up closes (or
+  // with another alter or style), and every screen is mounted again to pick it up.
+  const wearing = wornStage(state, Math.min(stage, seen));
+  setAccent(wearing, look);
+  const worn = `${look}${wearing}`;
   // First time this alter is reached: it starts as a black silhouette. Reached again after a relapse: no silhouette.
   const firstTime = stage > Math.max(state.bestStage ?? 0, seen);
   // Every opening of the app (once the alter slides away) brings a soft reminder of a review left
@@ -446,8 +446,11 @@ export default function Home() {
         visible={evolved && !cover && !sheetOpen}
         firstTime={firstTime}
         stage={stage}
+        wearing={wearing}
         name={state.alterName}
-        onClose={() => {
+        onClose={(equip: boolean) => {
+          // Equipped, it is the one of your level and goes on changing with it. Kept, the old one stays until you say so.
+          setPref('alterStage', equip ? null : wearing);
           markStageSeen(stage);
           openTab('alter');
         }}

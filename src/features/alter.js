@@ -32,6 +32,12 @@ const THEMED = [
   { name: 'Reborn', color: '#EDE8FF', glow: '#3A3550', eye: '#FFFFFF', desc: 'Armour is not what holds it together any more: stars are. The person you used to be is gone.', motivation: 'You did it. Now keep it: who you are is what you do every day.' },
 ].map((s, i) => ({ ...s, minLevel: STAGES[i].minLevel }));
 
+/** The alter you wear: the one you equipped (`prefs.alterStage`), if you ever unlocked it, or else `stage`, the one of your level. */
+export function wornStage(state, stage) {
+  const equipped = state.prefs?.alterStage;
+  return Number.isInteger(equipped) && equipped >= 0 && equipped <= Math.max(stage, state.bestStage ?? 0) ? equipped : stage;
+}
+
 /** The ten alters as the style in use names and colours them. */
 export const stages = (style = alterStyle()) => (isThemed(style) ? THEMED : STAGES);
 

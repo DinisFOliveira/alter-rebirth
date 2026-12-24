@@ -17,7 +17,7 @@ import DayRing from '../DayRing';
 import HabitIcon from '../HabitIcon';
 import { NewCardBanner } from '../MonthCards';
 import { alterMood } from '../insights';
-import { stages, STATS, STAT_KEYS, stageIndexFor } from '../alter';
+import { stages, STATS, STAT_KEYS, stageIndexFor, wornStage } from '../alter';
 import { PLAN_HABITS, nameKey } from '../habitPresets';
 import { goTo, onTap } from '../links';
 import { TabContext, useBarScroll } from '../nav';
@@ -119,7 +119,7 @@ export default function TodayScreen() {
   const isDone = (h) => (isWeekly(h) ? !!weeklyDoneDay(state, h.id, today) : doneToday.includes(h.id));
   const prog = progression(state, today);
   const lv = prog;
-  const stageIndex = stageIndexFor(lv.level);
+  const stageIndex = wornStage(state, stageIndexFor(lv.level));
   const stage = stages()[stageIndex];
   const run = programStatus(state, today);
   const away = awayGap(state, today);

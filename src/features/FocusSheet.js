@@ -2,6 +2,7 @@ import React, { useEffect, useRef, useState } from 'react';
 import { Pressable, StyleSheet, Text, useWindowDimensions, View } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
 import * as Haptics from 'expo-haptics';
+import { wornStage } from './alter';
 import { Button } from './components';
 import { dayKey } from './dates';
 import { focusText, figureOf, nextFigure, skyOf, timerShare, withLeft } from './focusRules';
@@ -121,7 +122,7 @@ export function FocusBody({ onClose }) {
     >
       {scene ? (
         <View style={{ height: shown, overflow: 'hidden' }}>
-          <FocusScene key={figure?.name || 'none'} figure={figure} share={share} running={!!timer} width={room.width} height={height} stage={state.seenStage || 0} />
+          <FocusScene key={figure?.name || 'none'} figure={figure} share={share} running={!!timer} width={room.width} height={height} stage={wornStage(state, state.seenStage || 0)} />
           <View style={styles.under}>
             {timer ? (
               <>
