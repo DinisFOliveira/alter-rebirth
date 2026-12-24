@@ -12,7 +12,7 @@ import { addDays, dayKey, isWeekly, useStore, weeklyDoneDay } from '../store';
 import { MAX_MINUTES, minutesOf, timerOf } from '../habitTimers';
 import { ensurePermission } from '../reminders';
 import FocusSheet from '../FocusSheet';
-import { AlterNote, AwayCard, DayLinks, HaircutNote, NeverMissTwice, SocialCard, VacationBanner, WeekSummaryCard } from '../TodayExtras';
+import { AlterNote, AwayCard, DayLinks, NeverMissTwice, SocialCard, VacationBanner, WeekSummaryCard } from '../TodayExtras';
 import DayRing from '../DayRing';
 import HabitIcon from '../HabitIcon';
 import { NewCardBanner } from '../MonthCards';
@@ -26,6 +26,8 @@ import { isPerfectDay, programStatus } from '../program';
 import { useNow } from '../now';
 import { isCustomPlan } from '../plan';
 import { celebrate } from '../Party';
+import CoachCard, { GuideQuestion, TidyCard } from '../CoachCard';
+import { alterCalled, guideOf } from '../guide';
 import SleepCard from '../SleepCard';
 import StartCard from '../StartCard';
 import BedtimeCard, { asksBedtime } from '../BedtimeCard';
@@ -114,7 +116,8 @@ export default function TodayScreen() {
   const doneToday = state.completions[today] || [];
   // An empty app starts with one card. It stays while the first habits go in, so nothing jumps under your thumb.
   const [wasEmpty] = useState(() => !state.habits.length);
-  const starting = wasEmpty && !isCustomPlan(state.plan) && !Object.keys(state.completions).some((d) => d < today);
+  const guide = guideOf(state);
+  const starting = wasEmpty && !guide && !isCustomPlan(state.plan) && !Object.keys(state.completions).some((d) => d < today);
   // Weekly habits count as done all week once they're done on any day since Monday.
   const isDone = (h) => (isWeekly(h) ? !!weeklyDoneDay(state, h.id, today) : doneToday.includes(h.id));
   const prog = progression(state, today);
@@ -142,7 +145,7 @@ export default function TodayScreen() {
     const weighed = nameKey(habit.name) !== nameKey(PLAN_HABITS.weighIn) || state.body.weights[today] != null;
     const ask = weighed ? null : { label: 'Log the weight', onPress: () => goTo('weigh') };
     if (perfectAfter && !prog.todayPerfect) {
-      celebrate({ key: `perfect-${today}`, emoji: '🔥', title: 'Perfect day', sub: `All of today's XP ×${mult.toFixed(2)}` });
+      celebrate({ key: `perfect-${today}`, emoji: '🔥', title: 'Perfect day', sub: `Habit XP ×${mult.toFixed(2)} today` });
     } else {
       // The extras' XP for the day can be full already.
       showToast(gain > 0 ? `+${gain} XP` : `✓ ${habit.name}`, ask);
@@ -291,8 +294,16 @@ export default function TodayScreen() {
             ? `🔥 Earning ×${prog.multiplier.toFixed(2)} XP`
             : `Close the ring for ×${prog.multiplier.toFixed(2)} XP`) + strikes;
   const mood = moodNow(state, now, prog);
+  // Where an area of your week lives (balance.js).
+  const openArea = ({ tab, view }) => {
+    if (view) setPref('trainView', view);
+    openTab?.(tab);
+  };
   const hour = now.getHours();
   const hoursLeft = 24 - hour;
+
+  // One question about sleep at a time.
+  const sleepCard = starting ? null : asksBedtime(state) ? <BedtimeCard /> : <SleepCard onMinimumDay={!badToday && !prog.todayPerfect ? askMinimum : undefined} />;
 
   const dateLabel = now.toLocaleDateString('en-GB', { weekday: 'long', day: 'numeric', month: 'long' });
 
@@ -310,21 +321,19 @@ export default function TodayScreen() {
       <AlterNote now={now} />
 
       <VacationBanner prog={prog} />
-      {away ? <AwayCard gap={away} today={today} /> : <NeverMissTwice prog={prog} />}
+      {away ? <AwayCard gap={away} today={today} /> : <NeverMissTwice prog={prog} quiet={!!guide} why={state.prefs?.why} />}
+      {/* One voice at a time: your coach takes the place of the warnings, and support has none. */}
+      {guide || !state.habits.length || starting ? null : <GuideQuestion name={alterCalled(state)} />}
       <NewCardBanner today={today} />
 
-      {hour >= 17 && missingCore.length && !badToday && !prog.todayVacation && !prog.todayPerfect && !prog.firstDay ? (
+      {!guide && hour >= 17 && missingCore.length && !badToday && !prog.todayVacation && !prog.todayPerfect && !prog.firstDay ? (
         <View style={[styles.warning, safe ? styles.warningCalm : hoursLeft <= 3 && styles.warningHot]} accessibilityRole="alert">
           <Text style={styles.warningTitle}>
             ⏳ {hoursLeft <= 1 ? 'Less than an hour' : `${hoursLeft} hours`} left {safe ? 'for a perfect day' : 'to save today'}
           </Text>
           <Text style={styles.warningText}>
             Still to do: {missingCore.map((h) => h.name).join(', ')}.{' '}
-            {safe
-              ? `${prog.todayNear ? 'Today is safe already. ' : ''}Finish for ×${prog.multiplier.toFixed(2)} XP.`
-              : prog.rules.shared && run.coreCount > 2
-                ? `Leave one out and it's still no strike. Miss more and you lose ${prog.missCost} XP and take strike ${prog.strikes + 1}/${RULES.strikesToRelapse}.`
-                : `Miss it and you lose ${prog.missCost} XP and take strike ${prog.strikes + 1}/${RULES.strikesToRelapse}${prog.missRelapses ? `: a relapse` : ''}.`}
+            {safe ? `${prog.todayNear ? 'Today is safe already. ' : ''}Finish for ×${prog.multiplier.toFixed(2)} XP.` : `A miss costs ${prog.missCost} XP${prog.missRelapses ? ' and a relapse' : ''}.`}
           </Text>
         </View>
       ) : null}
@@ -357,6 +366,16 @@ export default function TodayScreen() {
       ) : null}
 
       <StartCard show={starting} />
+      {/* The night is a morning matter: it waits on top until noon, and below the habits after that. */}
+      {hour < 12 ? sleepCard : null}
+      {/* The weekly question about a habit you don't keep waits for a moment when your coach has nothing to say. */}
+      {!guide || away || starting ? null : guide === 'coach' ? (
+        <CoachCard now={now} level={lv.level} onDo={onToggle} onOpen={openArea} onRough={badDayAvailable(state, today).ok && !badToday ? () => setBadDay(today, true) : null}>
+          <TidyCard today={today} />
+        </CoachCard>
+      ) : (
+        <TidyCard today={today} />
+      )}
       <DayRing
         done={dayIds.size - missingCore.length}
         total={dayIds.size}
@@ -432,14 +451,12 @@ export default function TodayScreen() {
       ) : null}
 
       <View style={{ marginTop: 8 }}>
-        <SuggestedHabits onCustom={() => setAdding(true)} startOpen={wasEmpty} />
+        <SuggestedHabits key={starting ? 'start' : 'later'} onCustom={() => setAdding(true)} startOpen={starting} />
       </View>
 
-      {/* One question about sleep at a time. */}
-      {starting ? null : asksBedtime(state) ? <BedtimeCard /> : <SleepCard onMinimumDay={!badToday && !prog.todayPerfect ? askMinimum : undefined} />}
+      {hour < 12 ? null : sleepCard}
       <CaloriesMini />
       <WeekSummaryCard today={today} now={now} />
-      <HaircutNote today={today} />
       {starting ? null : <SocialCard today={today} />}
       <DayLinks
         today={today}

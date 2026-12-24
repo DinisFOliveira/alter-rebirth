@@ -18,7 +18,7 @@ import { SLEEP_GOAL_MIN, sleepMinutes } from './sleep';
 import { exerciseInfo, fromLibrary, makeSession } from './training';
 import { STEPS, walletTotal } from './wallet';
 
-export const DEMO_VERSION = 2;
+export const DEMO_VERSION = 3;
 
 const DAYS = 135;
 const GOOD = 0.75; // of the days; on the others some things still get done, which makes it about 75% in all
@@ -177,7 +177,8 @@ function makeUp(seed, now) {
     }
     if (!good && chance(0.5)) continue; // nothing logged
 
-    const target = foodTargets({ nutrition: { goal }, body: { weights, food: {}, inbody: [] } }, day);
+    // A copy: what is worked out from a day's weights is kept for as long as they are, and more are still to come.
+    const target = foodTargets({ nutrition: { goal }, body: { weights: { ...weights }, food: {}, inbody: [] } }, day);
     const plates = [
       ['breakfast', around(495, 30), pick(BREAKFASTS)],
       ['lunch', around(790, 35), !good && chance(0.4) ? pick(TREATS) : pick(LUNCHES)],
@@ -370,7 +371,7 @@ function makeUp(seed, now) {
     haircut: shiftDay(today, -whole(12, 24)),
     reminders: { on: false, times: {}, off: {} }, // nothing made up ever sends a notification
     lastBackupAt: now.getTime() - 2 * DAY_MS,
-    prefs: { coreOnly: false, gymMonthly: 29.9, alterStyle: 'themed' },
+    prefs: { coreOnly: false, gymMonthly: 29.9, alterStyle: 'themed', guide: 'coach' },
   };
 }
 

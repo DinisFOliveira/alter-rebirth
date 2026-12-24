@@ -16,13 +16,9 @@ import {
   dayTargets,
   isCustomPlan,
   nextInbody,
-  nextPhaseChange,
-  paceWord,
+  phasePreview,
   planPhases,
-  projectWeight,
   shortDate,
-  trendStatus,
-  weekAverage,
 } from './plan';
 import { addDays, dayKey, useStore } from './store';
 import { SheetScroll, SheetTitle } from './sheets';
@@ -62,15 +58,26 @@ function BodyChange({ from, to }) {
   );
 }
 
-/** The 2-week trend in words, and their color. */
-function trendText(trend) {
-  if (trend.rate == null) return ['Not enough weigh-ins yet', colors.muted];
-  if (trend.status === 'ok') return ['On track', colors.accent2];
-  const word = paceWord(trend);
-  return [word[0].toUpperCase() + word.slice(1), colors.fire];
+/** One phase of the plan: when it is and what a day of it asks for. */
+function PhaseRow({ info, name = info.name, on, dates, kcal, protein, rate }) {
+  return (
+    <View style={[styles.phaseRow, on && { borderColor: info.color, backgroundColor: colors.cardAlt }]}>
+      <View style={[styles.dot, { backgroundColor: info.color }]} />
+      <View style={{ flex: 1 }}>
+        <Text style={[styles.phaseName, { color: info.color }]}>
+          {name}
+          {on ? '  · now' : ''}
+        </Text>
+        <Text style={styles.phaseMeta}>{dates}</Text>
+        <Text style={styles.phaseMeta}>
+          {`${fmt(kcal)} kcal · ${protein} g protein · ${rate[0]} to ${rate[1]} kg a week`}
+        </Text>
+      </View>
+    </View>
+  );
 }
 
-/** The whole plan (the year plan or your own): phases, targets, maintenance, weight trend, InBody and when to cut. */
+/** The whole plan (the year plan or your own): its phases, where the calories come from, InBody and when to cut. */
 export default function PlanSheet({ visible, onClose }) {
   return (
     <PageSheet visible={visible} onClose={onClose}>
@@ -86,10 +93,6 @@ function PlanBody({ onClose }) {
   const t = dayTargets(state, today);
   const phase = t.phase;
   const m = t.maintenance;
-  const trend = trendStatus(state, today);
-  const [trendWord, trendColor] = trendText(trend);
-  const thisWeek = weekAverage(state.body, today);
-  const lastWeek = weekAverage(state.body, dayKey(addDays(now, -7)));
   const custom = isCustomPlan(state.plan);
   const rec = custom ? null : cutRecommendation(state, today);
   const scans = allInbody(state);
@@ -101,12 +104,8 @@ function PlanBody({ onClose }) {
   const [fatPct, setFatPct] = useState(null);
   const [ibWeight, setIbWeight] = useState(state.body.weights[today] ?? null);
   const startedCut = state.plan.cutStarts?.[phase.cycle.key];
-  const change = nextPhaseChange(state, today);
-  const projected = change ? projectWeight(state, today, change.day) : null;
-
-  const recentWeights = Object.entries(state.body.weights)
-    .sort(([a], [b]) => (a < b ? 1 : -1))
-    .slice(0, 7);
+  // The phase you are in goes by its own calories, with the Mondays in them; the others by what they would be from here.
+  const asks = (which, on) => (on ? t : phasePreview(state, which, today));
 
   const confirmStartCut = () =>
     Alert.alert(
@@ -156,23 +155,10 @@ function PlanBody({ onClose }) {
         {custom ? (
           <Card>
             {planPhases(state.plan).map((p) => {
-              const info = PHASE_INFO[p.key];
               const on = !phase.pending && !phase.after && p.index === phase.index;
-              const e = p.entry;
-              return (
-                <View key={p.index} style={[styles.phaseRow, on && { borderColor: info.color, backgroundColor: colors.cardAlt }]}>
-                  <View style={[styles.dot, { backgroundColor: info.color }]} />
-                  <View style={{ flex: 1 }}>
-                    <Text style={[styles.phaseName, { color: info.color }]}>
-                      {p.index + 1}. {info.name}
-                      {on ? '  · now' : ''}
-                    </Text>
-                    <Text style={styles.phaseMeta}>
-                      {`${shortDate(p.since)} → ${shortDate(p.until)} · ${e.days} days · ${e.kcal > 0 ? '+' : ''}${e.kcal || '±0'} kcal · ${e.protein} g/kg protein · ${fmtRate(e.rate[0])} to ${fmtRate(e.rate[1])}`}
-                    </Text>
-                  </View>
-                </View>
-              );
+              const { info, kcal, protein } = asks(p.index, on);
+              const dates = `${shortDate(p.since)} → ${shortDate(p.until)} · ${p.entry.days} days`;
+              return <PhaseRow key={p.index} info={info} name={`${p.index + 1}. ${info.name}`} on={on} dates={dates} kcal={kcal} protein={protein} rate={info.range} />;
             })}
             <Text style={[styles.small, { marginTop: 8 }]}>
               {phase.pending
@@ -185,41 +171,21 @@ function PlanBody({ onClose }) {
         ) : (
         <Card>
           {['build', 'cut', 'maintain'].map((k) => {
-            const info = PHASE_INFO[k];
             const on = k === phase.key;
+            const { info, kcal, protein } = asks(k, on);
             const dates =
               k === 'build'
                 ? `${shortDate(phase.cycle.start)} → ${startedCut ? shortDate(dayKey(addDays(parseDay(startedCut), -1))) : 'the cut'}`
                 : k === 'cut'
                   ? `${startedCut ? shortDate(startedCut) : rec.enough ? `${shortDate(rec.from)}–${shortDate(rec.to)}` : `≈ ${shortDate(rec.best)}`} → 31 May`
                   : '1 Jun → 31 Aug';
-            return (
-              <View key={k} style={[styles.phaseRow, on && { borderColor: info.color, backgroundColor: colors.cardAlt }]}>
-                <View style={[styles.dot, { backgroundColor: info.color }]} />
-                <View style={{ flex: 1 }}>
-                  <Text style={[styles.phaseName, { color: info.color }]}>
-                    {info.name}
-                    {on ? '  · now' : ''}
-                  </Text>
-                  <Text style={styles.phaseMeta}>
-                    {dates} · {info.adjust > 0 ? '+' : ''}
-                    {info.adjust || '±0'} kcal · {info.proteinPerKg} g/kg protein
-                  </Text>
-                </View>
-              </View>
-            );
+            return <PhaseRow key={k} info={info} on={on} dates={dates} kcal={kcal} protein={protein} rate={info.range} />;
           })}
         </Card>
         )}
 
-        {/* Targets */}
-        <Text style={styles.section}>TODAY</Text>
+        <Text style={styles.section}>WHERE THE CALORIES COME FROM</Text>
         <Card>
-          <Row label="Calories" value={`${fmt(t.kcal)} kcal`} color={t.info.color} />
-          <Row label="Protein" value={`${t.protein} g  (${t.info.proteinPerKg} × ${fmtKg(t.weight)} kg)`} />
-          <Row label="Fat" value={`${t.fat} g  (≥ 25% of kcal)`} />
-          <Row label="Carbs" value={`${t.carbs} g  (the rest)`} />
-          <View style={styles.divider} />
           <Row label="Maintenance" value={`${fmt(m.value)} kcal`} />
           <Text style={styles.small}>{maintenanceText}</Text>
           {t.lightest ? <Text style={[styles.small, { marginTop: 8 }]}>{LIGHTEST_TEXT}</Text> : null}
@@ -244,33 +210,6 @@ function PlanBody({ onClose }) {
               Calories only change on Mondays, by up to 150 kcal, when your 2-week trend is outside {fmtRate(t.info.range[0])} to{' '}
               {fmtRate(t.info.range[1])}.
             </Text>
-          )}
-        </Card>
-
-        {/* Weight */}
-        <Text style={styles.section}>WEIGHT</Text>
-        <Card>
-          <Row label="This week (avg)" value={thisWeek ? `${fmtKg(thisWeek.kg)} kg · ${thisWeek.count} weigh-in${thisWeek.count === 1 ? '' : 's'}` : '–'} />
-          <Row
-            label="Last week (avg)"
-            value={lastWeek ? `${fmtKg(lastWeek.kg)} kg${thisWeek ? `  (${fmtRate(thisWeek.kg - lastWeek.kg)})` : ''}` : '–'}
-          />
-          <Row label="2-week trend" value={trend.rate == null ? '–' : fmtRate(trend.rate)} color={trendColor} />
-          <Text style={[styles.small, { color: trendColor }]}>
-            {trendWord} · aim {fmtRate(trend.range[0])} to {fmtRate(trend.range[1])}
-          </Text>
-          {projected != null ? <Row label={`At this rate on ${shortDate(change.day)}`} value={`≈ ${fmtKg(projected)} kg`} /> : null}
-          {recentWeights.length ? (
-            <View style={styles.weights}>
-              {recentWeights.map(([k, kg]) => (
-                <View key={k} style={styles.weightChip}>
-                  <Text style={styles.weightDay}>{shortDate(k)}</Text>
-                  <Text style={styles.weightKg}>{fmtKg(kg)}</Text>
-                </View>
-              ))}
-            </View>
-          ) : (
-            <Text style={[styles.small, { marginTop: 8 }]}>Log your fasted weight every morning in Train → Calories.</Text>
           )}
         </Card>
 
@@ -409,10 +348,6 @@ const styles = accentStyles(() => ({
   divider: { height: StyleSheet.hairlineWidth, backgroundColor: colors.border, marginVertical: 10 },
   label: { color: colors.text, fontSize: 14, fontWeight: '700', marginBottom: 4 },
   small: { color: colors.muted, fontSize: 13, lineHeight: 19 },
-  weights: { flexDirection: 'row', flexWrap: 'wrap', gap: 6, marginTop: 10 },
-  weightChip: { backgroundColor: colors.cardAlt, borderRadius: 10, paddingVertical: 6, paddingHorizontal: 10, alignItems: 'center' },
-  weightDay: { color: colors.muted, fontSize: 11 },
-  weightKg: { color: colors.text, fontSize: 15, fontWeight: '700' },
   change: { backgroundColor: colors.cardAlt, borderRadius: 14, padding: 12, marginTop: 10, marginBottom: 4 },
   changeRow: { flexDirection: 'row', gap: 12, marginTop: 4 },
   changeValue: { fontSize: 20, fontWeight: '800' },

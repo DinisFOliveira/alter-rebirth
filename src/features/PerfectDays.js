@@ -331,7 +331,6 @@ function WeeksView({ state }) {
 
 const styles = accentStyles(() => ({
   top: { flexDirection: 'row', alignItems: 'center', gap: 10, marginBottom: 4 },
-  // The same ⓘ as next to the alter.
   info: { width: 30, height: 30, borderRadius: 15, borderWidth: 1.5, borderColor: colors.muted, alignItems: 'center', justifyContent: 'center' },
   infoText: { color: colors.muted, fontSize: 15, marginTop: -1, ...pixelBold },
   infoBox: { backgroundColor: colors.cardAlt, borderRadius: 12, padding: 12, gap: 6, marginTop: 8, marginBottom: 4 },

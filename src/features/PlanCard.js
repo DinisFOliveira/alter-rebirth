@@ -1,180 +1,205 @@
 import React, { useState } from 'react';
 import { Pressable, Text, View } from 'react-native';
+import * as Haptics from 'expo-haptics';
 import { Ionicons } from '@expo/vector-icons';
-import { Card } from './components';
+import { Button, Card } from './components';
 import { daysBetween } from './dates';
-import { bulkShortfall } from './food';
+import { weeklyLabel } from './nutrition';
 import PlanSheet from './PlanSheet';
-import {
-  PHASE_INFO,
-  cutRecommendation,
-  dayTargets,
-  isCustomPlan,
-  nextInbody,
-  nextPhaseChange,
-  projectWeight,
-  rateTone,
-  shortDate,
-  trendStatus,
-  weekAverage,
-} from './plan';
-import { tipFor } from './tips';
-import { LIGHTEST_TEXT, fmt, fmtKg, fmtRate, heldText } from './planUi';
+import { PHASE_INFO, cutRecommendation, isCustomPlan, nextInbody, nextPhaseChange, shortDate } from './plan';
+import { comingUp, phaseBar, planCheck } from './planCheck';
+import { fmtKg } from './planUi';
 import { useNow } from './now';
 import { dayKey, useStore } from './store';
-import { accentStyles, colors, MIN_TAP, numBold, pixel } from './theme';
+import { accentStyles, colors, MIN_TAP, num, pixel } from './theme';
 
-/** The plan (the year plan or your own): today's phase, calories and macros, the weight trend and what's coming. */
-export default function PlanCard() {
-  const { state } = useStore();
+export const TONE = { good: colors.accent2, close: '#FFC845', off: colors.danger, unknown: colors.muted };
+const SOON = 7; // days before a new phase that it is worth reading what changes
+
+/**
+ * Where your goal is going, whether it is your own or the plan's phase: am I on track, how far is it, and what do I change.
+ * The calories themselves are on the plate.
+ */
+export default function PlanCard({ onWeigh, onChange }) {
+  const { state, setNutritionGoal } = useStore();
   const [open, setOpen] = useState(false);
-  const now = useNow();
-  const today = dayKey(now);
-  const t = dayTargets(state, today);
-  const inbody = nextInbody(state, today);
-  const mondayChange = t.changes.find((c) => c.day === today);
+  const today = dayKey(useNow());
+  const check = planCheck(state, today);
+  if (!check) return null;
+  const { own, targets: t } = check;
   const custom = isCustomPlan(state.plan);
-  const rec = !custom && t.phase.key === 'build' ? cutRecommendation(state, today) : null;
-  const phaseDay = Math.max(1, daysBetween(t.phase.since, today) + 1);
-  // From 18:00 in the bulk: far behind on calories? Say so while there's still time to eat.
-  const short = now.getHours() >= 18 ? bulkShortfall(state, today) : null;
-  // The weight trend, coloured by how close it is to the phase's range, and where it leads.
-  const trend = trendStatus(state, today);
-  const tone = rateTone(trend);
-  const avg = weekAverage(state.body, today);
-  const change = nextPhaseChange(state, today);
-  const projected = change ? projectWeight(state, today, change.day) : null;
-  const changeIn = change ? daysBetween(today, change.day) : 0;
-  const kicker = !custom
-    ? `YEAR PLAN · ${t.info.name.toUpperCase()} · DAY ${phaseDay}`
-    : t.phase.pending
-      ? `YOUR PLAN · STARTS ${shortDate(t.phase.cycle.start).toUpperCase()}`
-      : t.phase.after
-        ? 'YOUR PLAN · COMPLETE · MAINTAIN'
-        : `YOUR PLAN · ${t.info.name.toUpperCase()} · DAY ${phaseDay}`;
-  const tip = tipFor(today, t.phase.key);
+  const kicker = own ? weeklyLabel(own.weekly).toUpperCase() : planKicker(t, custom, today);
+  const notes = own ? [] : planNotes(state, t, custom, today);
 
   return (
-    <Card style={{ borderColor: t.info.color }}>
+    <Card>
       <View style={styles.header}>
-        <Text style={[styles.kicker, { color: t.info.color, flexShrink: 1 }]}>{kicker}</Text>
+        <Text style={styles.kicker} numberOfLines={1}>
+          {kicker}
+        </Text>
         <Pressable
-          onPress={() => setOpen(true)}
+          onPress={own ? onChange : () => setOpen(true)}
           accessibilityRole="button"
-          accessibilityLabel={custom ? 'Open your plan' : 'Open your year plan'}
-          style={styles.planButton}
+          accessibilityLabel={own ? 'Change your goal' : custom ? 'Open your plan' : 'Open your year plan'}
+          style={styles.link}
           hitSlop={6}
         >
-          <Text style={styles.planButtonText}>Plan</Text>
+          <Text style={styles.linkText}>{own ? 'Change' : 'Plan'}</Text>
           <Ionicons name="chevron-forward" size={16} color={colors.accentText} />
         </Pressable>
       </View>
 
-      <Text style={styles.kcal} accessibilityLabel={`Target ${t.kcal} calories`}>
-        {fmt(t.kcal)} <Text style={styles.kcalUnit}>kcal</Text>
-      </Text>
-      <View style={styles.macros}>
-        {[
-          ['Protein', t.protein, colors.accent2],
-          ['Fat', t.fat, '#FFC845'],
-          ['Carbs', t.carbs, '#5CA8FF'],
-        ].map(([label, g, color]) => (
-          <View key={label} style={styles.macro} accessible accessibilityLabel={`${label} ${g} grams`}>
-            <Text style={[styles.macroValue, { color }]}>{g} g</Text>
-            <Text style={styles.macroLabel}>{label}</Text>
-          </View>
-        ))}
+      <View style={styles.verdict} accessible>
+        <View style={[styles.dot, { backgroundColor: TONE[check.tone] }]} />
+        <Text style={styles.title}>{check.title}</Text>
       </View>
+      {check.fact ? <Text style={styles.fact}>{check.fact}</Text> : null}
 
-      {avg ? (
-        <View style={styles.rateRow} accessible accessibilityLabel={`Weight trend: ${TONE[tone].a11y}`}>
-          <View style={[styles.rateDot, { backgroundColor: TONE[tone].color }]} />
-          <Text style={styles.rateText}>
-            {fmtKg(avg.kg)} kg avg
-            {trend.rate != null ? ` · ${fmtRate(trend.rate)} ${TONE[tone].word}` : ' · trend after 6 weigh-ins'}
-            {projected != null ? ` · ≈${fmtKg(projected)} kg by ${shortDate(change.day)}` : ''}
-          </Text>
-        </View>
-      ) : null}
+      {own ? <Way own={own} when={check.when} /> : <Phases bar={phaseBar(state, today)} next={comingUp(state, today)} />}
 
-      {change && changeIn > 0 && changeIn <= 7 ? (
-        <Text style={[styles.note, { color: PHASE_INFO[change.key].color, marginTop: 8 }]}>{changeNote(change, changeIn, custom)}</Text>
+      <Text style={styles.advice}>{check.advice}</Text>
+      {check.fix ? (
+        <Button
+          label={`${check.fix > 0 ? 'Add' : 'Take off'} ${Math.abs(check.fix)} kcal a day`}
+          outline={check.tone === 'close'}
+          color={check.tone === 'close' ? colors.accentText : colors.accent}
+          onPress={() => {
+            Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success).catch(() => {});
+            const goal = state.nutrition.goal;
+            setNutritionGoal({ ...goal, adjusts: [...(goal.adjusts || []), { day: today, kcal: check.fix }] });
+          }}
+          style={{ marginTop: 12 }}
+        />
       ) : null}
+      {check.weigh ? <Button label="Weigh in" outline color={colors.accentText} onPress={onWeigh} style={{ marginTop: 12 }} /> : null}
 
-      {short != null ? (
-        <Text style={[styles.note, { color: colors.fire }]}>
-          {`🍽️ About ${fmt(Math.round(short / 50) * 50)} kcal still to eat today. In the bulk, missed food is missed muscle: a shake with whole milk, oats and whey is ~800 kcal.`}
-        </Text>
-      ) : null}
-
-      {t.lightest ? <Text style={styles.note}>⚖️ {LIGHTEST_TEXT}</Text> : null}
-      {mondayChange && !t.lightest ? (
-        <Text style={styles.note}>
-          📅 Monday check-in: {mondayChange.step > 0 ? '+' : ''}
-          {mondayChange.step} kcal (trend {fmtRate(mondayChange.rate)})
-        </Text>
-      ) : null}
-      {t.held?.day === today ? (
-        <Text style={styles.note}>
-          📅 Monday check-in: still {fmt(t.kcal)} kcal. {heldText(t.held)}
-        </Text>
-      ) : null}
-      {inbody.due <= today ? <Text style={styles.note}>📏 InBody due{inbody.last ? '' : ': add your first result in the plan'}</Text> : null}
-      {rec && today >= rec.best ? (
-        <Text style={[styles.note, { color: PHASE_INFO.cut.color }]}>✂️ The plan says start the cut now. Open the plan to start it.</Text>
-      ) : rec ? (
-        <Text style={styles.noteMuted}>Cut planned for {rec.enough ? `${shortDate(rec.from)}–${shortDate(rec.to)}` : shortDate(rec.best)}</Text>
-      ) : null}
-
-      <Text style={styles.tip}>💡 {tip}</Text>
+      {notes.map(({ text, color = colors.text }) => (
+        <Pressable key={text} onPress={() => setOpen(true)} accessibilityRole="button" accessibilityHint="Opens the plan">
+          <Text style={[styles.note, { color }]}>{text}</Text>
+        </Pressable>
+      ))}
+      {own ? null : (
+        <Pressable onPress={onChange} accessibilityRole="button" style={styles.change}>
+          <Text style={styles.changeText}>Use a goal of my own instead</Text>
+        </Pressable>
+      )}
 
       <PlanSheet visible={open} onClose={() => setOpen(false)} />
     </Card>
   );
 }
 
-const TONE = {
-  good: { color: colors.accent2, word: '✓ on track', a11y: 'on track' },
-  close: { color: '#FFC845', word: '· a little off', a11y: 'a little off the target range' },
-  off: { color: colors.danger, word: '· off target', a11y: 'off the target range' },
-  unknown: { color: colors.muted, word: '', a11y: 'not enough weigh-ins yet' },
-};
+/** From the weight you started at to the one you want, with you on the way. Holding has no way to go: only where you are. */
+function Way({ own, when }) {
+  if (own.done == null) return <Text style={styles.fact}>{fmtKg(own.now)} kg this week</Text>;
+  const left = Math.abs(own.to - own.now);
+  return (
+    <View
+      style={styles.way}
+      accessible
+      accessibilityLabel={`From ${fmtKg(own.from)} to ${fmtKg(own.to)} kilograms. You are at ${fmtKg(own.now)}.${when ? ` You get there ${when}.` : ''}`}
+    >
+      <View style={styles.track}>
+        <View style={[styles.gone, { width: `${own.done * 100}%` }]} />
+        <View style={[styles.me, { left: `${own.done * 100}%` }]} />
+      </View>
+      <View style={styles.ends}>
+        <Text style={styles.end}>{fmtKg(own.from)}</Text>
+        <Text style={styles.now}>{fmtKg(own.now)} kg now</Text>
+        <Text style={styles.end}>{fmtKg(own.to)}</Text>
+      </View>
+      {own.reached ? null : (
+        <Text style={styles.fact}>
+          {fmtKg(left)} kg to go{when ? `, ${when}` : ''}
+        </Text>
+      )}
+    </View>
+  );
+}
+
+/** The phases, each as long as it lasts, filled up to today, and what comes after this one. */
+function Phases({ bar, next }) {
+  const total = bar.reduce((n, p) => n + p.days, 0);
+  return (
+    <View style={styles.way} accessible accessibilityLabel={`${bar.map((p) => `${p.name} until ${shortDate(p.until)}`).join(', ')}.${next ? ` Next: ${next}` : ''}`}>
+      <View style={styles.phases}>
+        {bar.map((p, i) => (
+          // A short phase stays wide enough to see.
+          <View key={`${p.key}${i}`} style={{ flex: Math.max(p.days, total / (bar.length > 3 ? 12 : 5)) }}>
+            <View style={[styles.phase, { backgroundColor: `${p.color}40` }]}>
+              <View style={{ width: `${p.part * 100}%`, height: '100%', backgroundColor: p.color }} />
+            </View>
+            {bar.length > 3 ? null : (
+              <Text style={[styles.phaseName, { color: p.part > 0 && p.part < 1 ? p.color : colors.muted }]} numberOfLines={1}>
+                {p.name}
+              </Text>
+            )}
+          </View>
+        ))}
+      </View>
+      {next ? <Text style={styles.fact}>Next: {next}</Text> : null}
+    </View>
+  );
+}
+
+function planKicker(t, custom, today) {
+  const name = custom ? 'YOUR PLAN' : 'YEAR PLAN';
+  if (t.phase.pending) return `${name} · STARTS ${shortDate(t.phase.cycle.start).toUpperCase()}`;
+  if (t.phase.after) return `${name} · COMPLETE`;
+  return `${name} · ${t.info.name.toUpperCase()} · DAY ${Math.max(1, daysBetween(t.phase.since, today) + 1)}`;
+}
+
 const CHANGE_ICON = { cut: '✂️', maintain: '🌞', build: '🏗️' };
 const CHANGE_TEXT = {
-  cut: 'Calories drop and protein goes up. Keep lifting heavy.',
-  maintain: 'Calories go to maintenance for the summer.',
-  build: 'A new build: calories go back up.',
-};
-const PLAN_CHANGE_TEXT = {
   cut: 'Calories drop and protein goes up. Keep lifting heavy.',
   maintain: 'Calories go to maintenance.',
   build: 'Calories go up: eat for muscle.',
 };
 
-/** "✂️ Cut starts in 3 days (12 Jan). …" for the next phase change. */
-function changeNote(change, days, custom) {
-  const when = `in ${days} day${days === 1 ? '' : 's'} (${shortDate(change.day)})`;
-  const name = PHASE_INFO[change.key].name;
-  if (!custom) return `${CHANGE_ICON[change.key]} ${name} ${change.sure ? 'starts' : 'is planned to start'} ${when}. ${CHANGE_TEXT[change.key]}`;
-  if (change.end) return `🏁 Your plan ends ${when}. After it, calories stay at maintenance.`;
-  return `${CHANGE_ICON[change.key]} Phase ${change.index + 1} (${name}) starts ${when}. ${PLAN_CHANGE_TEXT[change.key]}`;
+/** What the plan asks of you these days: [{ text, color? }]. Most days nothing. */
+function planNotes(state, t, custom, today) {
+  const notes = [];
+  const change = nextPhaseChange(state, today);
+  const days = change ? daysBetween(today, change.day) : 0;
+  if (change && days > 0 && days <= SOON) {
+    const when = `in ${days} ${days === 1 ? 'day' : 'days'}`;
+    notes.push({
+      color: PHASE_INFO[change.key].color,
+      text: change.end ? `🏁 Your plan ends ${when}. After it, calories stay at maintenance.` : `${CHANGE_ICON[change.key]} ${PHASE_INFO[change.key].name} ${change.sure ? 'starts' : 'is planned'} ${when}. ${CHANGE_TEXT[change.key]}`,
+    });
+  }
+  const rec = !custom && t.phase.key === 'build' ? cutRecommendation(state, today) : null;
+  if (rec && today >= rec.best) notes.push({ color: PHASE_INFO.cut.color, text: '✂️ It is time to start the cut. Open the plan to start it.' });
+  const moved = t.changes.find((c) => c.day === today);
+  if (moved && !t.lightest) notes.push({ text: `📅 New calories from today: ${moved.step > 0 ? '+' : ''}${moved.step} a day, because of the scale.` });
+  const inbody = nextInbody(state, today);
+  // Only for who already uses one: the plan has a place for the first.
+  if (inbody.last && inbody.due <= today) notes.push({ text: '📏 InBody due' });
+  return notes;
 }
 
 const styles = accentStyles(() => ({
-  rateRow: { flexDirection: 'row', alignItems: 'center', gap: 8, marginTop: 10 },
-  rateDot: { width: 10, height: 10, borderRadius: 5 },
-  rateText: { color: colors.text, fontSize: 13, fontWeight: '600', flex: 1 },
-  tip: { color: colors.muted, fontSize: 12, lineHeight: 17, marginTop: 12, fontStyle: 'italic' },
-  header: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center' },
-  kicker: { fontSize: 12, fontWeight: '800', letterSpacing: 1.4, ...pixel },
-  planButton: { flexDirection: 'row', alignItems: 'center', minHeight: MIN_TAP, paddingLeft: 12, gap: 2 },
-  planButtonText: { color: colors.accentText, fontSize: 15, fontWeight: '700' },
-  kcal: { color: colors.text, fontSize: 34, fontWeight: '800', letterSpacing: 0, ...numBold },
-  kcalUnit: { color: colors.muted, fontSize: 16, fontWeight: '700' },
-  macros: { flexDirection: 'row', gap: 8, marginTop: 10 },
-  macro: { flex: 1, backgroundColor: colors.cardAlt, borderRadius: 12, paddingVertical: 8, alignItems: 'center' },
-  macroValue: { fontSize: 17, fontWeight: '800' },
-  macroLabel: { color: colors.muted, fontSize: 12, marginTop: 1 },
-  note: { color: colors.text, fontSize: 13, marginTop: 12, lineHeight: 19 },
-  noteMuted: { color: colors.muted, fontSize: 12, marginTop: 12 },
+  header: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', gap: 8, marginTop: -8 },
+  kicker: { flex: 1, color: colors.muted, fontSize: 12, fontWeight: '800', letterSpacing: 1.2, ...pixel },
+  link: { flexDirection: 'row', alignItems: 'center', minHeight: MIN_TAP, paddingLeft: 12, gap: 2 },
+  linkText: { color: colors.accentText, fontSize: 15, fontWeight: '700' },
+  verdict: { flexDirection: 'row', alignItems: 'center', gap: 10 },
+  dot: { width: 12, height: 12, borderRadius: 6 },
+  title: { flex: 1, color: colors.text, fontSize: 22, fontWeight: '800' },
+  fact: { color: colors.muted, fontSize: 13, lineHeight: 18, marginTop: 6, ...num },
+  way: { marginTop: 16 },
+  track: { height: 10, borderRadius: 5, backgroundColor: colors.cardAlt },
+  gone: { height: 10, borderRadius: 5, backgroundColor: colors.accentText },
+  // You, on the way.
+  me: { position: 'absolute', top: -4, width: 18, height: 18, marginLeft: -9, borderRadius: 9, borderWidth: 4, borderColor: colors.accentText, backgroundColor: colors.card },
+  ends: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'baseline', marginTop: 10 },
+  end: { color: colors.muted, fontSize: 13, ...num },
+  now: { color: colors.text, fontSize: 14, fontWeight: '700', ...num },
+  phases: { flexDirection: 'row', gap: 4 },
+  phase: { height: 10, borderRadius: 5, overflow: 'hidden' },
+  phaseName: { fontSize: 12, fontWeight: '700', marginTop: 6 },
+  advice: { color: colors.text, fontSize: 15, lineHeight: 21, fontWeight: '600', marginTop: 14 },
+  note: { fontSize: 14, lineHeight: 20, marginTop: 12 },
+  change: { minHeight: MIN_TAP, justifyContent: 'center', marginTop: 6, marginBottom: -10 },
+  changeText: { color: colors.muted, fontSize: 13, textDecorationLine: 'underline' },
 }));

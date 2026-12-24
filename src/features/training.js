@@ -12,7 +12,7 @@
  *   split?, daysPerWeek?                   from an imported plan, before programs existed
  * }
  * program = { id, name, from?, perWeek, days: [{ id, name, exercises: [{ name, sets, reps: [low, high], muscle? }] }] }
- * session = { program, day, name, finished, startedAt, lastAt? (the last set ticked), finishedAt?,
+ * session = { program, day, name, finished, startedAt, lastAt? (the last set ticked), finishedAt?, goesOn? (see reopened),
  *             exercises: [{ name, muscle?, planned, reps?, sets: [{ kg, reps, rir?, type?, done? }] }] }
  * A set with done: false is a row not ticked yet; type 'warmup' sets don't count as hard sets.
  * Sessions saved before this (template, sets without `done`) still read the same.
@@ -180,6 +180,9 @@ export function forgottenWorkout(training, nowMs = Date.now()) {
   return sessionDays(training).find((d) => d >= from && d < today && d !== going && training.sessions[d].finished === false && hasWork(training.sessions[d])) ?? null;
 }
 
+/** The hard sets of an exercise in a workout, also when it is in there twice (heavy first, lighter at the end). */
+const setsOf = (session, name) => session.exercises.filter((e) => e.name === name).flatMap(workSets);
+
 const STILL_THERE = 30 * 60 * 1000;
 
 /** When a workout ended: now, or at the last set if you only remembered to finish it later. */
@@ -223,8 +226,16 @@ export function closed(session, { tickedOnly = false } = {}) {
       sets: e.sets.filter((x) => x.done !== false || (!tickedOnly && x.reps > 0 && x.kg != null)).map((x) => (x.done === false ? { ...x, done: true } : x)),
     }))
     .filter((e) => e.sets.length);
-  return { ...session, exercises, finished: true, finishedAt: session.finishedAt || endOf(session) };
+  const { goesOn, ...rest } = session;
+  const wentOn = goesOn && session.lastAt > session.finishedAt;
+  return { ...rest, exercises, finished: true, finishedAt: (!wentOn && session.finishedAt) || endOf(session) };
 }
+
+/**
+ * A finished workout, open again. Right after finishing it may just go on, and then it ends when the new sets
+ * do; hours later it is only being corrected, and keeps the time it took.
+ */
+export const reopened = (session, nowMs = Date.now()) => ({ ...session, finished: false, goesOn: nowMs - session.finishedAt <= STILL_THERE });
 
 /** Did a session change its workout's exercises (added, removed, swapped or reordered)? */
 export function sessionDiffers(program, session) {
@@ -395,7 +406,8 @@ const recordsByDay = perObject((sessions) => {
   const out = {};
   for (const d of Object.keys(sessions).sort()) {
     const { exercises } = sessions[d];
-    out[d] = exercises.filter((ex) => best[ex.name] > 0 && workSets(ex).some((set) => setScore(set) > best[ex.name])).map((ex) => ex.name);
+    // An exercise can be in a workout twice: that is still one record.
+    out[d] = [...new Set(exercises.filter((ex) => best[ex.name] > 0 && workSets(ex).some((set) => setScore(set) > best[ex.name])).map((ex) => ex.name))];
     for (const ex of exercises) for (const set of workSets(ex)) best[ex.name] = Math.max(best[ex.name] || 0, setScore(set));
   }
   return out;
@@ -410,9 +422,9 @@ export const STALL_SESSIONS = 3;
 export function isStalled(training, name, day = dayKey()) {
   const all = sessionDays(training)
     .filter((d) => d < day)
-    .map((d) => training.sessions[d].exercises.find((e) => e.name === name && workSets(e).length))
-    .filter(Boolean)
-    .map((ex) => Math.max(...workSets(ex).map(setScore)));
+    .map((d) => setsOf(training.sessions[d], name))
+    .filter((sets) => sets.length)
+    .map((sets) => Math.max(...sets.map(setScore)));
   // Workouts that were only ticked say nothing about the weight.
   const tops = all.some(isKgScore) ? all.filter(isKgScore) : all;
   if (tops.length < STALL_SESSIONS + 1) return false;
@@ -448,10 +460,8 @@ export function daysSinceTraining(training, day = dayKey()) {
 export function exerciseHistory(training, name) {
   return sessionDays(training)
     .map((d) => {
-      const ex = training.sessions[d].exercises.find((e) => e.name === name && workSets(e).length);
-      if (!ex) return null;
-      const sets = workSets(ex);
-      return { day: d, sets, best: Math.max(...sets.map(setScore)) };
+      const sets = setsOf(training.sessions[d], name);
+      return sets.length ? { day: d, sets, best: Math.max(...sets.map(setScore)) } : null;
     })
     .filter(Boolean)
     .reverse();

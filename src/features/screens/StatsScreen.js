@@ -3,6 +3,8 @@ import { Pressable, ScrollView, Text, View } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
 import { Card, IconButton, Segments, Title } from '../components';
 import AttributeRow from '../AttributeRow';
+import { balance } from '../balance';
+import BalanceCard from '../BalanceCard';
 import FoodWeekCard from '../FoodWeekCard';
 import HabitGarden from '../HabitGarden';
 import HabitPage from '../HabitPage';
@@ -14,30 +16,17 @@ import MoodChart from '../MoodChart';
 import SleepChart from '../SleepChart';
 import LastWeek from '../WeekDoor';
 import { WeightChart } from '../ProgressCharts';
-import { progression } from '../progression';
 import QuitSection from '../QuitSection';
 import { isStale } from '../BackupCard';
 import SettingsSheet from '../SettingsSheet';
 import { TabContext, useBarScroll } from '../nav';
-import { accentStyles, colors, MIN_TAP, numBold, TAB_BAR_SPACE } from '../theme';
+import { accentStyles, colors, MIN_TAP, TAB_BAR_SPACE } from '../theme';
 import { useStore } from '../store';
-import { isReviewed } from '../review';
-import { recentSessions } from '../training';
 import { trendAlerts } from '../insights';
 import { useNow } from '../now';
 import { dayKey } from '../dates';
 
-/** A number that opens where it comes from. */
-function Stat({ value, label, color = colors.text, onPress }) {
-  return (
-    <Pressable onPress={onPress} accessibilityRole="button" accessibilityLabel={`${value} ${label}`} style={({ pressed }) => [styles.stat, pressed && { opacity: 0.7 }]}>
-      <Text style={[styles.statValue, { color }]} numberOfLines={1} adjustsFontSizeToFit>
-        {value}
-      </Text>
-      <Text style={styles.statLabel}>{label}</Text>
-    </Pressable>
-  );
-}
+const ALERT_AREA = { protein: 'food', train: 'training', sleep: 'sleep' };
 
 export default function StatsScreen() {
   // The page tells the tab bar how it scrolls, so the bar shrinks on the way down.
@@ -48,15 +37,19 @@ export default function StatsScreen() {
     setPref('trainView', view);
     openTab?.('train');
   };
+  const openArea = ({ key, tab, view: part }) => {
+    if (key === 'sleep') setPref('progressView', 'health');
+    else if (part) openTrain(part);
+    else openTab?.(tab);
+  };
   const [settings, setSettings] = useState(false);
   const [year, setYear] = useState(false);
   const [habit, setHabit] = useState(null); // the habit whose page is open
   const view = state.prefs?.progressView === 'health' ? 'health' : 'habits';
   const today = dayKey(useNow());
-  const prog = progression(state, today);
-  const alerts = trendAlerts(state, today);
-  const journalCount = Object.values(state.journal).filter(isReviewed).length;
-  const workouts = recentSessions(state.training, 10000).length;
+  // What holds you back is already on the balance card: said once is enough.
+  const weakest = balance(state, today)?.weakest;
+  const alerts = trendAlerts(state, today).filter((a) => weakest?.level !== 'low' || ALERT_AREA[a.key] !== weakest.key);
 
   return (
     <ScrollView {...barScroll} contentContainerStyle={{ padding: 20, paddingBottom: TAB_BAR_SPACE }}>
@@ -74,18 +67,9 @@ export default function StatsScreen() {
         </Pressable>
       ) : null}
 
-      <AttributeRow />
+      <BalanceCard state={state} today={today} onOpen={openArea} />
 
-      <View style={styles.statRow}>
-        <Stat value={`🔥 ${prog.streak}`} label="perfect streak" color={colors.fire} onPress={() => openTab?.('alter')} />
-        <Stat
-          value={workouts}
-          label="workouts"
-          color={colors.accent2}
-          onPress={() => openTrain('workout')}
-        />
-        <Stat value={journalCount} label="day reviews" color={colors.accentText} onPress={() => openTab?.('review')} />
-      </View>
+      <AttributeRow />
 
       {alerts.length ? (
         <View style={styles.alerts} accessibilityRole="summary">
@@ -158,17 +142,4 @@ const styles = accentStyles(() => ({
   backupText: { color: colors.text, fontSize: 14, fontWeight: '600', flex: 1 },
   yearBtn: { flexDirection: 'row', alignItems: 'center', gap: 8, minHeight: MIN_TAP, marginTop: 10, marginBottom: -8 },
   yearText: { color: colors.accentText, fontSize: 15, fontWeight: '600', flex: 1 },
-  statRow: { flexDirection: 'row', gap: 10, marginBottom: 14 },
-  stat: {
-    flex: 1,
-    backgroundColor: colors.card,
-    borderRadius: 16,
-    padding: 14,
-    borderWidth: 1,
-    borderColor: colors.border,
-    borderTopColor: colors.borderHi,
-    alignItems: 'center',
-  },
-  statValue: { fontSize: 22, fontWeight: '800', ...numBold },
-  statLabel: { color: colors.muted, fontSize: 12, marginTop: 4, textAlign: 'center' },
 }));

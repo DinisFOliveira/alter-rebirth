@@ -3,8 +3,10 @@ import { Alert, Linking, Platform, Pressable, StyleSheet, Switch, Text, TextInpu
 import { Ionicons } from '@expo/vector-icons';
 import BackupCard from './BackupCard';
 import ChallengesCard from './ChallengesCard';
+import { GuidePicker, WhyInput } from './CoachCard';
 import { Button, Card, IconButton, KEYBOARD_DONE, KeyboardDoneBar, PageSheet } from './components';
 import { addDays, dayKey } from './dates';
+import { guideOf } from './guide';
 import { disconnectHealth, healthAvailable } from './health';
 import HealthCard from './HealthCard';
 import { haircutStatus } from './life';
@@ -12,7 +14,6 @@ import { useNow } from './now';
 import { parseNumber } from './planUi';
 import { currentVacation } from './wellbeing';
 import LevelsCard from './LevelsCard';
-import PlanFields from './PlanFields';
 import PlanSetupSheet from './PlanSetupSheet';
 import { isCustomPlan, planDays, shortDate } from './plan';
 import RemindersCard from './RemindersCard';
@@ -47,8 +48,8 @@ function ask(title, text, okLabel, onOk) {
 }
 
 function SettingsBody({ onClose }) {
-  const { state, setAlterName, setPref, deleteMeal, resetAll, startVacation, endVacation, setHaircut } = useStore();
-  const [name, setName] = useState(null); // draft while typing
+  const { state, setPref, deleteMeal, resetAll, startVacation, endVacation, setHaircut } = useStore();
+  const [why, setWhy] = useState(null); // draft while typing
   const [gym, setGym] = useState(null); // draft of the gym fee
   const [planOpen, setPlanOpen] = useState(false);
   const custom = isCustomPlan(state.plan);
@@ -65,11 +66,6 @@ function SettingsBody({ onClose }) {
     setGym(null);
   };
 
-  const saveName = () => {
-    const n = (name ?? '').trim().slice(0, 24);
-    if (n) setAlterName(n);
-    setName(null);
-  };
 
   return (
     <View style={styles.screen}>
@@ -99,19 +95,10 @@ function SettingsBody({ onClose }) {
 
         <Text style={styles.section}>YOUR ALTER</Text>
         <Card>
-          <Text style={styles.label}>Name</Text>
-          <TextInput
-            value={name ?? state.alterName}
-            onChangeText={setName}
-            onBlur={saveName}
-            onSubmitEditing={saveName}
-            returnKeyType="done"
-            maxLength={24}
-            placeholder="e.g. Phoenix"
-            placeholderTextColor={colors.muted}
-            accessibilityLabel="Your alter's name"
-            style={styles.input}
-          />
+          <Text style={[styles.label, { marginBottom: 10 }]}>How it treats you</Text>
+          <GuidePicker value={guideOf(state)} onPick={(key) => setPref('guide', key)} />
+          <Text style={[styles.label, { marginTop: 16, marginBottom: 10 }]}>Why you are doing this</Text>
+          <WhyInput value={why ?? state.prefs?.why ?? ''} onChange={setWhy} onDone={() => why != null && setPref('why', why.trim() || null)} />
         </Card>
 
         <Text style={styles.section}>LEVELS</Text>
@@ -254,11 +241,6 @@ function SettingsBody({ onClose }) {
             </Card>
           </>
         ) : null}
-
-        <Text style={styles.section}>{custom ? 'YOUR PLAN' : 'YEAR PLAN'} · STARTING POINT</Text>
-        <Card>
-          <PlanFields />
-        </Card>
 
         <Text style={styles.section}>FOOD DATABASES</Text>
         <Card>

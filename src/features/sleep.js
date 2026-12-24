@@ -6,7 +6,7 @@
  */
 import { addDays, dayKey } from './dates';
 import { fromMin, inRange, minutesBetween, roundQuarter, shiftTime } from './clock';
-import { timeOf } from './remindersConfig';
+import { timeOf } from './reminderTimes';
 
 export const SLEEP_GOAL_MIN = 7 * 60;
 export const LATE_FROM = '01:00';
