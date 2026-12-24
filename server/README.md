@@ -7,8 +7,8 @@ You start a group in the app, get a code like `ABCD-EFGH` and send it to your fr
 ## What it keeps
 
 - the name you chose
-- your best set of each exercise
-- how much stronger you got in the last weeks
+- your best set of each exercise, and how it grew over the last 12 weeks
+- how much stronger you got in the last four weeks
 - this week's workouts: days, sets and kilos
 - when your app last sent something
 
