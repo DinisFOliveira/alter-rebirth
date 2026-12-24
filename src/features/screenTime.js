@@ -2,7 +2,8 @@
  * Time in the apps that eat your day (TikTok, Instagram…), against one limit for all of them (pure logic).
  * Two automations in Apple's Shortcuts app say when one opens and closes, and modules/alter-shortcuts counts, also
  * with this app closed. Here is what that means for the day.
- * state.screen = { limit, days: { day: { TikTok: minutes } }, heard: { TikTok: ms }, ticked: { day: true } }
+ * state.screen = { limit, days: { day: { TikTok: minutes } }, heard: { TikTok: ms }, ticked: { day: true }, limits: { day: minutes } }
+ * `limits` is the limit each of the last days had: a new one never judges the days gone by.
  */
 import { nowHHMM } from './clock';
 import { dayKey, daysBetween, shiftDay } from './dates';
@@ -20,7 +21,7 @@ const EVENING = '21:00';
 const LOOK_BACK = 7;
 
 const total = (apps) => Object.values(apps || {}).reduce((n, min) => n + min, 0);
-const isOver = (screen, day) => total(screen.days[day]) > screen.limit + GRACE;
+const isOver = (used, limit) => used > limit + GRACE;
 
 /** Whether the app would have known: not on the day it was set up (half of it is missing), nor long after the last word, until the next one. */
 function known({ days }, day) {
@@ -39,7 +40,7 @@ export function screenStatus(state, day) {
   return {
     limit, used, apps, last,
     left: Math.max(0, limit - used),
-    over: isOver(state.screen, day),
+    over: isOver(used, limit),
     on: last > 0,
     silent: last > 0 && daysBetween(dayKey(new Date(last)), day) > SILENT,
   };
@@ -90,9 +91,12 @@ function withHabit(state, now) {
   const today = dayKey(now);
   let { completions } = state;
   const ticked = { ...state.screen.ticked };
+  const limits = { ...state.screen.limits };
   for (let i = LOOK_BACK; i >= 0; i -= 1) {
     const day = shiftDay(today, -i);
-    const over = isOver(state.screen, day);
+    const used = state.screen.days[day];
+    if (used && (day === today || !limits[day])) limits[day] = state.screen.limit;
+    const over = isOver(total(used), limits[day]);
     const list = completions[day] || [];
     if (over && ticked[day] === true) {
       completions = { ...completions, [day]: list.filter((id) => id !== habit.id) };
@@ -103,7 +107,8 @@ function withHabit(state, now) {
     }
   }
   const first = shiftDay(today, -LOOK_BACK);
-  return { ...state, completions, screen: { ...state.screen, ticked: Object.fromEntries(Object.entries(ticked).filter(([d]) => d >= first)) } };
+  const recent = (byDay) => Object.fromEntries(Object.entries(byDay).filter(([d]) => d >= first));
+  return { ...state, completions, screen: { ...state.screen, ticked: recent(ticked), ...(Object.keys(limits).length ? { limits: recent(limits) } : {}) } };
 }
 
 /** The alter about the limit, a voice per level like in alterLines.js: when it is reached, and when you come back after it. {app} is where you are. */

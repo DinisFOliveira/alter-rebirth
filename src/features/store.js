@@ -1488,9 +1488,9 @@ export function StoreProvider({ children }) {
     applyShortcuts(change) {
       update(change);
     },
-    /** Minutes a day for all the apps you want less of together. */
-    setScreenLimit(limit) {
-      update((s) => ({ screen: { ...s.screen, limit } }));
+    /** Minutes a day for all the apps you want less of together, from today on. */
+    setScreenLimit(limit, today = dayKey()) {
+      update((s) => ({ screen: { ...s.screen, limit, limits: { ...s.screen.limits, [today]: limit } } }));
     },
     /** Remembers the latest time the app was open in the small hours (automatic). */
     noteLateNight(day, hhmm) {
