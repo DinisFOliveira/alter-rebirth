@@ -302,6 +302,16 @@ export default function CaloriesView() {
     setBurn(null);
   };
 
+  // The scale comes before breakfast: until noon its field is on top.
+  const scaleFirst = back === 0 && now.getHours() < 12;
+  const weightField = (
+    <View style={[styles.weightRow, scaleFirst && { marginTop: 12, marginBottom: 0 }]}>
+      <View style={{ flex: 1 }}>
+        <NumberField key={day} label={`Weight · ${dayLabel.toLowerCase()}`} unit="kg" value={weight} decimals={1} min={30} max={300} onCommit={saveWeight} />
+      </View>
+    </View>
+  );
+
   return (
     <View
       onLayout={(e) => {
@@ -392,6 +402,7 @@ export default function CaloriesView() {
           )}
         </View>
       </View>
+      {scaleFirst ? weightField : null}
       {usual ? (
         <View style={{ marginTop: 12 }}>
           <Text style={styles.noteStrong}>🔁 Your usual {usual.meal}:</Text>
@@ -511,11 +522,7 @@ export default function CaloriesView() {
         <Ionicons name="chevron-forward" size={18} color={colors.muted} />
       </Pressable>
 
-      <View style={styles.weightRow}>
-        <View style={{ flex: 1 }}>
-          <NumberField key={day} label={`Weight · ${dayLabel.toLowerCase()}`} unit="kg" value={weight} decimals={1} min={30} max={300} onCommit={saveWeight} />
-        </View>
-      </View>
+      {scaleFirst ? null : weightField}
 
       <Card style={styles.mealCard}>
         <View style={styles.mealHead}>

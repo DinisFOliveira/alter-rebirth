@@ -27,7 +27,7 @@ import { useNow } from '../now';
 import { isCustomPlan } from '../plan';
 import { celebrate } from '../Party';
 import CoachCard, { GuideQuestion, TidyCard } from '../CoachCard';
-import { guideOf } from '../guide';
+import { alterCalled, guideOf } from '../guide';
 import SleepCard from '../SleepCard';
 import StartCard from '../StartCard';
 import BedtimeCard, { asksBedtime } from '../BedtimeCard';
@@ -323,7 +323,7 @@ export default function TodayScreen() {
       <VacationBanner prog={prog} />
       {away ? <AwayCard gap={away} today={today} /> : <NeverMissTwice prog={prog} quiet={!!guide} why={state.prefs?.why} />}
       {/* One voice at a time: your coach takes the place of the warnings, and support has none. */}
-      {guide || !state.habits.length || starting ? null : <GuideQuestion name={state.alterName || 'your alter'} />}
+      {guide || !state.habits.length || starting ? null : <GuideQuestion name={alterCalled(state)} />}
       <NewCardBanner today={today} />
 
       {!guide && hour >= 17 && missingCore.length && !badToday && !prog.todayVacation && !prog.todayPerfect && !prog.firstDay ? (
@@ -451,7 +451,7 @@ export default function TodayScreen() {
       ) : null}
 
       <View style={{ marginTop: 8 }}>
-        <SuggestedHabits onCustom={() => setAdding(true)} startOpen={wasEmpty} />
+        <SuggestedHabits key={starting ? 'start' : 'later'} onCustom={() => setAdding(true)} startOpen={starting} />
       </View>
 
       {hour < 12 ? null : sleepCard}

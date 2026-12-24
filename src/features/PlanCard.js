@@ -61,6 +61,8 @@ export default function PlanCard({ onWeigh, onChange }) {
       {check.fix ? (
         <Button
           label={`${check.fix > 0 ? 'Add' : 'Take off'} ${Math.abs(check.fix)} kcal a day`}
+          outline={check.tone === 'close'}
+          color={check.tone === 'close' ? colors.accentText : colors.accent}
           onPress={() => {
             Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success).catch(() => {});
             const goal = state.nutrition.goal;

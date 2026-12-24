@@ -22,6 +22,9 @@ export const GUIDES = [
 ];
 
 export const guideOf = (state) => GUIDES.find((g) => g.key === state.prefs?.guide)?.key ?? null;
+/** Its name inside a sentence: "your alter" until you give it one. */
+export const alterCalled = ({ alterName }) => (!alterName || alterName === 'Your Alter' ? 'your alter' : alterName);
+
 export const isCoach = (state) => guideOf(state) === 'coach';
 
 // ---------- How hard to push ----------
