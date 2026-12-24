@@ -3,7 +3,7 @@
  * Reminders are scheduled one by one for the next days, so today's can be skipped once it's done.
  * state.reminders = { on, times: { key: 'HH:MM' }, off: { key: true } }
  */
-import { fromMin, shiftTime, toMin } from './clock';
+import { fromMin, toMin } from './clock';
 import { addDays, dayKey, parseDay } from './dates';
 import { bulkShortfall } from './food';
 import { runningTimer } from './habitTimers';

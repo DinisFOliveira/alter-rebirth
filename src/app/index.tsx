@@ -1,6 +1,6 @@
 import { StatusBar } from 'expo-status-bar';
 import { useEffect, useRef, useState } from 'react';
-import { Animated, AppState, Keyboard, type NativeScrollEvent, type NativeSyntheticEvent, type ScrollViewInstance, StyleSheet, useWindowDimensions, View } from 'react-native';
+import { Animated, AppState, type GestureResponderEvent, Keyboard, type NativeScrollEvent, type NativeSyntheticEvent, type ScrollViewInstance, StyleSheet, useWindowDimensions, View } from 'react-native';
 import { ScrollView as GestureScrollView } from 'react-native-gesture-handler';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
@@ -121,6 +121,20 @@ export default function Home() {
     const k = TABS[i].key;
     setTab(k);
     setVisited((v) => (v.includes(k) ? v : [...v, k]));
+  };
+  // A finger that goes sideways is a swipe, never a tap. Left alone, the button under it lets go only once the pages have
+  // moved, so a quick flick (or one on the first or last page, which can't move) would also press it.
+  const touchFrom = useRef({ x: 0, y: 0 });
+  const swipeNotTap = {
+    onStartShouldSetResponderCapture: (e: GestureResponderEvent) => {
+      touchFrom.current = { x: e.nativeEvent.pageX, y: e.nativeEvent.pageY };
+      return false;
+    },
+    // Past the 10 points iOS itself needs to start a scroll, so the rows that scroll sideways still do.
+    onMoveShouldSetResponderCapture: (e: GestureResponderEvent) => {
+      const dx = Math.abs(e.nativeEvent.pageX - touchFrom.current.x);
+      return dx > 12 && dx > Math.abs(e.nativeEvent.pageY - touchFrom.current.y);
+    },
   };
   // A tab chosen any other way (the tab bar, a link, coming back to the app): the pages follow.
   // Next door they slide over; further away they jump, like a tab bar.
@@ -411,6 +425,7 @@ export default function Home() {
           return (
             <View
               key={key}
+              {...swipeNotTap}
               style={{ width: pageSize.w, height: pageSize.h }}
               accessibilityElementsHidden={!on}
               importantForAccessibility={on ? 'auto' : 'no-hide-descendants'}
