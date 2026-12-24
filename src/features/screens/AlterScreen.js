@@ -3,6 +3,7 @@ import { Modal, Pressable, ScrollView, StyleSheet, Text, View } from 'react-nati
 import * as Haptics from 'expo-haptics';
 import { Ionicons } from '@expo/vector-icons';
 import AlterAvatar from '../AlterAvatar';
+import { SpeechBubble, useAlterTalk } from '../AlterTalk';
 import Scenery, { sceneFor } from '../Scenery';
 import ProgramCard from '../ProgramCard';
 import { stageIndexFor, stages, wornStage } from '../alter';
@@ -11,7 +12,7 @@ import { Button, Card, ProgressBar, PromptModal } from '../components';
 import { useBarScroll } from '../nav';
 import { colors, pixelBold, TAB_BAR_SPACE } from '../theme';
 import { dayKey, useStore } from '../store';
-import { alterMood } from '../insights';
+import { moodNow } from '../insights';
 import { RULES, progression } from '../progression';
 import { useNow } from '../now';
 
@@ -25,7 +26,8 @@ export default function AlterScreen() {
   const today = dayKey(now);
   const prog = progression(state, today);
   const lv = prog;
-  const mood = alterMood(state, today, prog.todayPerfect, prog.missedYesterday);
+  const mood = moodNow(state, now, prog);
+  const { said, talk } = useAlterTalk(state, now, lv.level);
   const [pathOpen, setPathOpen] = useState(false);
   // The style picked shows in the card at once; the app takes it as the card closes, because every screen is made again.
   const [style, setStyle] = useState(alterStyle);
@@ -58,11 +60,11 @@ export default function AlterScreen() {
         <View style={styles.hero} onLayout={(e) => setHero({ w: e.nativeEvent.layout.width, h: e.nativeEvent.layout.height })}>
           {/* The sky follows your perfect days in a row. */}
           <View style={StyleSheet.absoluteFill} pointerEvents="none" accessibilityElementsHidden importantForAccessibility="no-hide-descendants">
-            <Scenery streak={prog.streak} width={hero.w} height={hero.h} tag="alter" />
+            <Scenery streak={prog.streak} width={hero.w} height={hero.h} tag="alter" asleep={mood.key === 'asleep'} moonY={mood.key === 'asleep' ? 0.14 : 0.3} />
           </View>
           <Pressable
             onPress={() => setRenaming(true)}
-            style={styles.nameRow}
+            style={[styles.nameRow, said && styles.quiet]}
             hitSlop={10}
             accessibilityRole="button"
             accessibilityLabel={`${state.alterName}. Rename your alter`}
@@ -70,12 +72,13 @@ export default function AlterScreen() {
             <Text style={styles.name}>{state.alterName}</Text>
             <Ionicons name="pencil" size={16} color="#D5D8E6" />
           </Pressable>
-          <Text style={[styles.stage, { color: stage.color }]}>
+          <Text style={[styles.stage, { color: stage.color }, said && styles.quiet]}>
             {stage.name.toUpperCase()} · LEVEL {lv.level}
           </Text>
           {/* The ⓘ sits in the alter's corner, whatever shows under it. */}
           <View style={styles.avatarBox}>
-            <AlterAvatar stage={stageIndex} size={240} mood={mood.key} label={`${state.alterName}, a level ${lv.level} alter`} />
+            <AlterAvatar stage={stageIndex} size={240} mood={mood.key} label={`${state.alterName}, a level ${lv.level} alter`} onTouch={talk} />
+            <SpeechBubble said={said} bottom={206} />
             <Pressable
               onPress={() => setPathOpen(true)}
               style={styles.info}
@@ -221,6 +224,8 @@ const styles = StyleSheet.create({
   strikes: { alignItems: 'center', marginTop: 2, marginBottom: 18, paddingHorizontal: 24 },
   strikeIcons: { fontSize: 18, letterSpacing: 1 },
   strikeNote: { color: colors.muted, fontSize: 13, lineHeight: 18, textAlign: 'center', marginTop: 6 },
+  // The name makes room for the bubble while the alter talks.
+  quiet: { opacity: 0 },
   nameRow: { flexDirection: 'row', alignItems: 'center', gap: 8 },
   name: { color: colors.text, fontSize: 30, fontWeight: '800', letterSpacing: 0, ...pixelBold },
   // A dark pill, so the stage's colour reads on any sky.

@@ -3,14 +3,14 @@
  * the Alter's mood and daily line, the week's wins, the Sunday summary, trend alerts and the
  * self-counting challenges.
  */
-import { fmtDuration } from './clock';
-import { shiftDay } from './dates';
+import { fmtDuration, nowHHMM } from './clock';
+import { dayKey, shiftDay } from './dates';
 import { dayKind, spendsBetween } from './money';
 import { phaseFor, weekAverage, wholeDays } from './plan';
 import { followsPlan, foodTargets } from './nutrition';
 import { isPerfectDay } from './program';
 import { WINS, isReviewed } from './review';
-import { SLEEP_GOAL_MIN, lateNight, sleepMinutes } from './sleep';
+import { SLEEP_GOAL_MIN, isAsleep, lateNight, sleepMinutes } from './sleep';
 import { hasWork, prsOn, sessionsPerWeek, weekStart } from './training';
 import { isVacation } from './wellbeing';
 
@@ -40,6 +40,10 @@ export function alterMood(state, today, perfectToday, missedYesterday) {
   if (missedYesterday) return { key: 'low', emoji: '🌧️', text: "Yesterday got away from us. Let's not miss twice." };
   return { key: 'calm', emoji: '🙂', text: 'Ready when you are.' };
 }
+
+/** The look of your alter at this moment: at bedtime it sleeps, whatever the day was. `prog` is today's progression. */
+export const moodNow = (state, now, prog) =>
+  isAsleep(state, nowHHMM(now)) ? { key: 'asleep', emoji: '💤', text: 'Asleep. See you in the morning.' } : alterMood(state, dayKey(now), prog.todayPerfect, prog.missedYesterday);
 
 // ---------- The week ----------
 

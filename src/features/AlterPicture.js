@@ -3,11 +3,13 @@ import { Animated, Image, Pressable, StyleSheet, View } from 'react-native';
 import Svg, { Circle, Defs, G, Path, RadialGradient, Stop, Image as SvgImage } from 'react-native-svg';
 import { BLINKS, DRIFTS, go, lookOf, useLife } from './alterLife';
 import { spark } from './alterArt';
+import { Zzz, lidsOf } from './AlterSleep';
 
 const SHEET = 1024; // the pictures are measured on a sheet of this size
 const FACE = [512, 440]; // what a round one is centred on
 const ROUND_ZOOM = 1.32;
 const FILL = StyleSheet.absoluteFill;
+const LID = '#C9CCDA'; // shut eyes in a still drawing, whatever the alter
 // How much of the light in its eyes shows, for each look.
 const LIGHT = { tired: 0, half: 0.25, calm: 0.4, proud: 0.75, fire: 1 };
 // Two groups of sparks, on a sheet of 200: [x, y, size].
@@ -17,13 +19,14 @@ const SPARKS = [
 ];
 
 /** A themed alter, still, for a 200 x 200 drawing: inside another Svg (the month card, the focus night). */
-export function PictureFigure({ pic, stage = 0, mood = 'calm', locked = false }) {
+export function PictureFigure({ pic, lids, stage = 0, mood = 'calm', locked = false }) {
   const k = 200 / SHEET;
   if (locked) return <SvgImage href={pic.dark} x={0} y={0} width={200} height={200} />;
   return (
     <>
       <SvgImage href={pic.base} x={0} y={0} width={200} height={200} />
-      {pic.eyes ? (
+      {pic.eyes && mood === 'asleep' && lids ? <Path d={lidsOf(pic.pupils)} transform={`scale(${k})`} stroke={LID} strokeWidth={9} strokeLinecap="round" fill="none" /> : null}
+      {pic.eyes && mood !== 'asleep' ? (
         <G opacity={lookOf(stage + 1, mood) === 'tired' ? 0.5 : 1}>
           <SvgImage href={pic.eyes} x={pic.box[0] * k} y={pic.box[1] * k} width={pic.box[2] * k} height={pic.box[3] * k} />
         </G>
@@ -35,11 +38,12 @@ export function PictureFigure({ pic, stage = 0, mood = 'calm', locked = false })
 /**
  * A themed alter. The picture stays as it is and the phone moves its pieces: it breathes, blinks, its own light pulses
  * (lava, ice, flames) and sparks go up, or sand comes down while it sleeps. `round` shows it as a portrait in a circle
- * of that size, from the chest up. See AlterAvatar for the rest.
+ * of that size, from the chest up. Asleep, `lids` draws its shut eyes; without, the armour is empty (the Mythic ones).
+ * See AlterAvatar for the rest.
  */
-export default function AlterPicture({ pic, colors: c, stage, size, round, animated, mood, locked, tag, label }) {
+export default function AlterPicture({ pic, lids, colors: c, stage, size, round, animated, mood, locked, tag, label, onTouch }) {
   const lv = stage + 1;
-  const { a, touch } = useLife(animated && !locked);
+  const { a, touch } = useLife(animated && !locked, mood === 'asleep', onTouch);
   const id = `${tag}p${lv}`;
   if (locked) return <Image source={pic.dark} style={{ width: size, height: size }} resizeMode="contain" fadeDuration={0} />;
   // Small: head and shoulders, or there would be nothing to tell them apart by.
@@ -51,6 +55,7 @@ export default function AlterPicture({ pic, colors: c, stage, size, round, anima
   const sheet = round ? { position: 'absolute', width: S, height: S, left: round / 2 - FACE[0] * k, top: round / 2 - FACE[1] * k } : { width: S, height: S };
   const u = S / 200;
   const look = lookOf(lv, mood);
+  const asleep = mood === 'asleep';
   const shut = a.blink.interpolate(BLINKS);
   const strong = LIGHT[look] ?? 0;
   const [ex, ey, ew, eh] = pic.box ?? [0, 0, 0, 0];
@@ -78,8 +83,13 @@ export default function AlterPicture({ pic, colors: c, stage, size, round, anima
       <Animated.View style={[FILL, { transform: [{ scale: go(a.breathe, [1, 1.022]) }] }]}>
         {layer(pic.base)}
         {/* Its own light, stronger with every breath. */}
-        <Animated.View style={[FILL, { opacity: go(a.breathe, [0.08, 0.5]) }]}>{layer(pic.glow)}</Animated.View>
-        {pic.eyes ? (
+        <Animated.View style={[FILL, { opacity: go(a.breathe, asleep ? [0, 0.15] : [0.08, 0.5]) }]}>{layer(pic.glow)}</Animated.View>
+        {pic.eyes && asleep && lids ? (
+          <Svg width={S} height={S} viewBox={`0 0 ${SHEET} ${SHEET}`} style={FILL}>
+            <Path d={lidsOf(pic.pupils)} stroke={c.eye} strokeWidth={9} strokeOpacity={0.85} strokeLinecap="round" fill="none" />
+          </Svg>
+        ) : null}
+        {pic.eyes && !asleep ? (
           <Animated.View
             style={{
               position: 'absolute',
@@ -111,7 +121,8 @@ export default function AlterPicture({ pic, colors: c, stage, size, round, anima
           </Animated.View>
         ) : null}
       </Animated.View>
-      {SPARKS.map((group, n) => {
+      {asleep ? <Zzz drift={a.drift} size={S} color={c.eye} /> : null}
+      {(asleep ? [] : SPARKS).map((group, n) => {
         const { at, y, o } = DRIFTS[n];
         const drift = (outputRange) => a.drift.interpolate({ inputRange: at, outputRange });
         const way = lv === 1 ? -1.3 : 1.3;
