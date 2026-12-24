@@ -6,6 +6,7 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { stageIndexFor, wornStage } from '../features/alter';
 import { nowHHMM } from '../features/clock';
+import { coachSays } from '../features/CoachCard';
 import AlterCover from '../features/AlterCover';
 import EvolutionModal from '../features/EvolutionModal';
 import { addDays, dayKey } from '../features/dates';
@@ -304,6 +305,12 @@ export default function Home() {
   }, [habitTimerOver]);
   // At night the sleep screen opens the app instead of the cover; the cover would only sit under it.
   const night = NIGHT_SCREEN && !!state && !state.reminders?.nightOff && inNight(state, nowHHMM(now));
+  // Your coach asks for a habit on the cover: under it is the place to do it, not your alter.
+  const asking = !!state && cover && !!coachSays(state, now, 1)?.habit;
+  if (asking && tab !== 'today') {
+    setTab('today');
+    if (!visited.includes('today')) setVisited([...visited, 'today']);
+  }
   // A quit that reached a milestone gets its party once the app is in view.
   const inView = !!state && !night && !cover && !sheetOpen;
   const cheer = inView ? quitToCheer(state.quits, now.getTime()) : null;

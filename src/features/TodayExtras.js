@@ -60,11 +60,12 @@ export function AwayCard({ gap, today }) {
   );
 }
 
-/** The day after a miss: don't let it become two. Also shows a comeback or redemption in progress. */
-export function NeverMissTwice({ prog }) {
+/** The day after a miss: don't let it become two (`quiet`: your coach says so already, or you want no pushing). Also shows a comeback or redemption in progress. */
+export function NeverMissTwice({ prog, quiet }) {
   if (prog.todayVacation) return null;
   const lines = [];
-  if (prog.missedYesterday && !prog.todayPerfect) {
+  const slipped = prog.missedYesterday && !prog.todayPerfect && !quiet;
+  if (slipped) {
     lines.push('Yesterday slipped. Never miss twice: today is the day that counts. Start with the easiest core habit, now.');
   }
   if (prog.comebackWaiting) lines.push(`💪 Comeback bonus: your first perfect day after the relapse gives +${COMEBACK_XP} XP.`);
@@ -76,7 +77,7 @@ export function NeverMissTwice({ prog }) {
   if (!lines.length) return null;
   return (
     <View style={styles.missCard} accessibilityRole="summary">
-      <Text style={styles.missTitle}>{prog.missedYesterday && !prog.todayPerfect ? '↩️ Never miss twice' : '↩️ Getting back up'}</Text>
+      <Text style={styles.missTitle}>{slipped ? '↩️ Never miss twice' : '↩️ Getting back up'}</Text>
       {lines.map((l) => (
         <Text key={l} style={styles.missText}>
           {l}

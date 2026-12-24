@@ -3,7 +3,7 @@ import { Alert } from 'react-native';
 import { shareText } from './backup';
 import { addDays, dayKey, parseDay } from './dates';
 import { NEW_RULES, levelInfo, progression } from './progression';
-import { DEFAULT_CORE, HABIT_PARTS, PLAN_HABITS, PRESETS_VERSION, SKINCARE, SLEEP_HABIT, nameKey, withShortNames } from './habitPresets';
+import { DEFAULT_CORE, HABIT_PARTS, PLAN_HABITS, PRESETS_VERSION, SKINCARE, SLEEP_HABIT, isWeekly, nameKey, withShortNames } from './habitPresets';
 import { withFinished, withToggled, without } from './habitTimers';
 import { withTickTimes } from './tickTimes';
 import { DEFAULT_PLAN, EMPTY_BODY, cycleFor, isCustomPlan, shortDate } from './plan';
@@ -39,7 +39,7 @@ const makeHabit = ([name, emoji, stat, per]) => ({
 });
 
 /** A weekly habit counts as done all week once it's done on any day from Monday. */
-export const isWeekly = (habit) => habit?.per === 'week';
+export { isWeekly };
 
 /** The day this week (Monday to `day`) a weekly habit was done, or null. */
 export function weeklyDoneDay(state, habitId, day = dayKey()) {
@@ -389,6 +389,7 @@ function planExtras(s, p) {
   const schedule = p.sleep?.bed && p.sleep?.wake ? { bed: p.sleep.bed, wake: p.sleep.wake } : s.reminders?.schedule;
   if (p.sleep || p.training?.time) out.reminders = { ...s.reminders, times, schedule };
   if (p.money?.gymMonthly) out.prefs = { ...s.prefs, gymMonthly: p.money.gymMonthly };
+  if (p.guide) out.prefs = { ...(out.prefs || s.prefs), guide: p.guide };
   if (p.money) {
     const { budget, income, fixed, goals } = p.money;
     out.money = {
@@ -869,6 +870,7 @@ export function StoreProvider({ children }) {
             reminderTimes: s.reminders?.times ?? {},
             schedule: s.reminders?.schedule ?? null,
             gymMonthly: s.prefs?.gymMonthly ?? null,
+            guide: s.prefs?.guide ?? null,
             moneyPlan: { budget: s.money.budget, income: s.money.income, subs: s.money.subs, goals: s.money.goals },
             alterName: s.alterName,
             habits: s.habits,
@@ -908,7 +910,7 @@ export function StoreProvider({ children }) {
             ...(u.trainingSetup ? { programs: u.trainingSetup.programs ?? [], programId: u.trainingSetup.programId, baseline: u.trainingSetup.baseline ?? undefined } : {}),
           },
           ...(u.reminderTimes ? { reminders: { ...s.reminders, times: u.reminderTimes, ...('schedule' in u ? { schedule: u.schedule ?? undefined } : {}) } } : {}),
-          ...('gymMonthly' in u ? { prefs: { ...s.prefs, gymMonthly: u.gymMonthly } } : {}),
+          ...('gymMonthly' in u ? { prefs: { ...s.prefs, gymMonthly: u.gymMonthly, ...('guide' in u ? { guide: u.guide } : {}) } } : {}),
           ...(u.moneyPlan ? { money: { ...s.money, ...u.moneyPlan } } : {}),
           ...(u.alterName ? { alterName: u.alterName } : {}),
           habits: u.habits,

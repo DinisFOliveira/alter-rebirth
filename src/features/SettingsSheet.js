@@ -3,8 +3,10 @@ import { Alert, Linking, Platform, Pressable, StyleSheet, Switch, Text, TextInpu
 import { Ionicons } from '@expo/vector-icons';
 import BackupCard from './BackupCard';
 import ChallengesCard from './ChallengesCard';
+import { GuidePicker } from './CoachCard';
 import { Button, Card, IconButton, KEYBOARD_DONE, KeyboardDoneBar, PageSheet } from './components';
 import { addDays, dayKey } from './dates';
+import { guideOf } from './guide';
 import { haircutStatus } from './life';
 import { useNow } from './now';
 import { parseNumber } from './planUi';
@@ -110,6 +112,9 @@ function SettingsBody({ onClose }) {
             accessibilityLabel="Your alter's name"
             style={styles.input}
           />
+          <View style={styles.divider} />
+          <Text style={[styles.label, { marginBottom: 10 }]}>How it treats you</Text>
+          <GuidePicker value={guideOf(state)} onPick={(key) => setPref('guide', key)} />
         </Card>
 
         <Text style={styles.section}>LEVELS</Text>

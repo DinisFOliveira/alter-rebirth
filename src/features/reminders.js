@@ -11,7 +11,7 @@ import { runningTimer } from './habitTimers';
 import { breakMinutes, haircutStatus, nextQuitMilestone } from './life';
 import { goTo } from './links';
 import { chargesOn, eur } from './money';
-import { AWAY_AFTER, AWAY_TIME, DAYS_AHEAD, REMINDERS, awayReminder, reminderBody, reminderTitle, shouldRemind, timeOf } from './remindersConfig';
+import { AWAY_AFTER, AWAY_TIME, DAYS_AHEAD, awayReminder, daysNudges, daysReminders, promiseReminder } from './remindersConfig';
 import { isVacation } from './wellbeing';
 
 export { REMINDERS, timeOf } from './remindersConfig';
@@ -102,8 +102,19 @@ async function schedule(state) {
       trigger: { type: Notifications.SchedulableTriggerInputTypes.DATE, date: new Date(run.endsAt) },
     });
   }
-  if (!settings.on) return;
   const today = dayKey(now);
+  const send = async ({ title, body, open }, date, day) => {
+    if (!later(date)) return;
+    await Notifications.scheduleNotificationAsync({ content: { title, body, data: { open, day } }, trigger: { type: Notifications.SchedulableTriggerInputTypes.DATE, date } });
+  };
+  // What you asked for yourself comes with the daily reminders off too: the time you gave your coach, and a habit's own reminder.
+  const word = promiseReminder(state, now.getTime());
+  if (word) await send(word, new Date(word.at), dayKey(new Date(word.at)));
+  for (let i = 0; i < AWAY_AFTER; i += 1) {
+    const day = dayKey(addDays(now, i));
+    for (const n of daysNudges(state, day, today)) await send(n, at(day, n.at), day);
+  }
+  if (!settings.on) return;
   for (let i = 0; i < DAYS_AHEAD; i += 1) {
     const day = dayKey(addDays(now, i));
     if (i >= AWAY_AFTER) {
@@ -111,15 +122,7 @@ async function schedule(state) {
       if (hello) await Notifications.scheduleNotificationAsync({ content: { ...hello, data: { open: 'habits' } }, trigger: { type: Notifications.SchedulableTriggerInputTypes.DATE, date: at(day, AWAY_TIME) } });
       continue;
     }
-    for (const r of REMINDERS) {
-      if (settings.off?.[r.key]) continue;
-      const date = at(day, timeOf(settings, r.key));
-      if (date <= now || !shouldRemind(r.key, state, day, today)) continue;
-      await Notifications.scheduleNotificationAsync({
-        content: { title: reminderTitle(r, settings), body: reminderBody(r, state, day, today), data: { open: r.open, day } },
-        trigger: { type: Notifications.SchedulableTriggerInputTypes.DATE, date },
-      });
-    }
+    for (const r of daysReminders(state, day, today)) await send(r, at(day, r.at), day);
   }
   // The next milestone of every quit timer.
   if (!settings.off?.quit) {
