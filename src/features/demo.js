@@ -18,7 +18,7 @@ import { SLEEP_GOAL_MIN, sleepMinutes } from './sleep';
 import { exerciseInfo, fromLibrary, makeSession } from './training';
 import { STEPS, walletTotal } from './wallet';
 
-export const DEMO_VERSION = 3;
+export const DEMO_VERSION = 4;
 
 const DAYS = 135;
 const GOOD = 0.75; // of the days; on the others some things still get done, which makes it about 75% in all
@@ -96,6 +96,8 @@ const LIFTS = {
   'Calf raise': [50, 0.35], 'Cable crunch': [30, 0.35], 'Incline dumbbell press': [18, 0.3], 'Seated cable row': [45, 0.24],
   'Dumbbell shoulder press': [14, 0.3], 'Hip thrust': [70, 0.45], 'Bulgarian split squat': [12, 0.4], 'Leg extension': [37.5, 0.3],
 };
+
+const LIFT_NOTES = { 'Leg press': 'Seat on 4, feet high', 'Lat pulldown': 'Thumbs over the bar' };
 
 /** The habits: how often each gets done on a good and on a bad day, and at what time. The plan's own come from the logs. */
 const HABITS = {
@@ -242,7 +244,7 @@ function makeUp(seed, now) {
       const kg = kg0 ? Math.floor(exact / step) * step : 0;
       const ready = kg0 ? (exact - kg) / step : share; // close to the next plate: more reps
       const top = Math.round(low + (high - low) * ready + between(-0.6, 0.8));
-      return { ...ex, sets: ex.sets.map((_, n) => ({ kg, reps: Math.max(1, Math.min(high, top - (n > 1 ? whole(0, 2) : 0) - (good ? 0 : 1))), done: true })) };
+      return { ...ex, ...(LIFT_NOTES[ex.name] ? { note: LIFT_NOTES[ex.name] } : {}), sets: ex.sets.map((_, n) => ({ kg, reps: Math.max(1, Math.min(high, top - (n > 1 ? whole(0, 2) : 0) - (good ? 0 : 1))), done: true })) };
     });
     const until = from + (48 + exercises.length * 2.5 + between(-5, 9)) * 60000;
     sessions[day] = { ...w, exercises, finished: true, startedAt: from, lastAt: until, finishedAt: until };
@@ -342,7 +344,7 @@ function makeUp(seed, now) {
     program: { startDay: first, judgeFrom: first, planCore: true, coreIds, coreHistory: [{ from: first, ids: coreIds }], xpRules: [{ from: first, key: NEW_RULES }] },
     body: { weights, food, inbody },
     nutrition: { goal, diary, exercise: {}, foods: [], recent: [], done: Object.fromEntries(days.filter((d) => d.day !== today && d.good && diary[d.day]).map((d) => [d.day, true])), notes: {} },
-    training: { sessions, programs: [program], programId: program.id },
+    training: { sessions, programs: [program], programId: program.id, rests: { 'Romanian deadlift': 150 } },
     sleep,
     journal,
     focus,

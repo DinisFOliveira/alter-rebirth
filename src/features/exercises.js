@@ -144,6 +144,60 @@ const MOVES = [
 /** Do two exercises train the same movement? */
 export const sameMove = (a, b) => MOVES.some((m) => m.includes(a) && m.includes(b));
 
+/**
+ * Where it can hurt, and what loads that joint most: what sits out while it does (see training.js). It is about
+ * load, not about injuries. `muscles`: your own exercises for these count too, there is only their muscle to go by.
+ */
+export const JOINTS = {
+  shoulder: {
+    label: 'Shoulder',
+    muscles: ['chest', 'shoulders'],
+    loads: [
+      'Pull-up', 'Chin-up', 'Lat pulldown', 'Close-grip lat pulldown', 'Straight-arm pulldown',
+      'Incline dumbbell curl', 'Overhead triceps extension', 'Skull crusher', 'Close-grip bench press', 'Bench dip', 'Diamond push-up',
+      'Squat', 'Front squat', 'Smith machine squat', 'Good morning', 'Kettlebell swing',
+      'Hanging leg raise', 'Ab wheel rollout', 'Plank', 'Side plank',
+    ],
+  },
+  elbow: {
+    label: 'Elbow',
+    muscles: ['arms'],
+    loads: [
+      'Bench press', 'Incline bench press', 'Dumbbell bench press', 'Incline dumbbell press', 'Machine chest press', 'Smith machine incline press', 'Dips', 'Push-up',
+      'Pull-up', 'Chin-up', 'Overhead press', 'Dumbbell shoulder press', 'Machine shoulder press', 'Arnold press', 'Upright row', 'Pike push-up',
+      'Plank', 'Side plank', 'Ab wheel rollout',
+    ],
+  },
+  back: {
+    label: 'Lower back',
+    muscles: [],
+    loads: [
+      'Barbell row', 'T-bar row', 'Seated cable row', 'Overhead press',
+      'Squat', 'Front squat', 'Smith machine squat', 'Goblet squat',
+      'Deadlift', 'Romanian deadlift', 'Dumbbell Romanian deadlift', 'Single-leg Romanian deadlift', 'Good morning', 'Back extension', 'Kettlebell swing',
+      'Calf raise', 'Cable crunch', 'Hanging leg raise', 'Crunch', 'Ab wheel rollout',
+    ],
+  },
+  knee: {
+    label: 'Knee',
+    muscles: ['quads'],
+    loads: ['Deadlift', 'Leg curl', 'Seated leg curl', 'Nordic curl'],
+  },
+  wrist: {
+    label: 'Wrist',
+    muscles: [],
+    loads: [
+      'Bench press', 'Incline bench press', 'Dumbbell bench press', 'Incline dumbbell press', 'Smith machine incline press', 'Dips', 'Push-up',
+      'Overhead press', 'Dumbbell shoulder press', 'Arnold press', 'Upright row', 'Pike push-up',
+      'Biceps curl', 'Barbell curl', 'EZ-bar curl', 'Incline dumbbell curl', 'Preacher curl', 'Cable curl',
+      'Skull crusher', 'Close-grip bench press', 'Bench dip', 'Diamond push-up', 'Front squat', 'Kettlebell swing', 'Ab wheel rollout',
+    ],
+  },
+};
+
+/** Does an exercise for this muscle load a joint? */
+export const loadsJoint = (joint, name, muscle) => !!JOINTS[joint] && (JOINTS[joint].loads.includes(name) || JOINTS[joint].muscles.includes(EXERCISES[name]?.muscle ?? muscle));
+
 /** Muscle groups for the weekly sets, in the order the app shows them. */
 export const MUSCLES = {
   chest: { label: 'Chest', target: 10 },

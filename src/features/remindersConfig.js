@@ -91,6 +91,8 @@ export function shouldRemind(key, state, day, today = dayKey()) {
       // This week's sessions are done: no more gym reminders until Monday.
       const week = weekVolume(state.training, today);
       if (week.sessions >= sessionsPerWeek(state.training) && weekStart(day) === week.from) return false;
+      // The day you chose for one you missed (see missed.js).
+      if (state.training.makeup === day) return true;
       const usual = usualTrainingDays(state, today);
       return !usual || usual.has(parseDay(day).getDay());
     }
@@ -214,6 +216,7 @@ export function reminderKey(state, today = dayKey()) {
     daysReminders(state, today, today),
     weekVolume(state.training, today).sessions,
     usualTrainingDays(state, today) ? [...usualTrainingDays(state, today)] : null,
+    state.training.makeup ?? null,
     nextInbody(state, today).due,
     (state.quits || []).map((q) => [q.name, q.startedAt]),
     haircutStatus(state, today)?.dueOn ?? null,

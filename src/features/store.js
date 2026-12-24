@@ -9,7 +9,8 @@ import { withTickTimes } from './tickTimes';
 import { DEFAULT_PLAN, EMPTY_BODY, cycleFor, isCustomPlan, shortDate } from './plan';
 import { forgetCopies, keepCopy, loadSaved, readUnread, save } from './saved';
 import { withCheered } from './strength';
-import { EMPTY_TRAINING, activeProgram, closed, exerciseInfo, fromLibrary, makeSession, newExercise, reopened } from './training';
+import { EMPTY_TRAINING, activeProgram, closed, exerciseInfo, fromLibrary, meantExercises, newExercise, reopened } from './training';
+import { todaysWorkout, withHurt, withNote, withoutHurt } from './workoutToday';
 import { EXERCISES } from './exercises';
 import { shiftTime } from './clock';
 import { SLEEP_GOAL_MIN, sleepMinutes } from './sleep';
@@ -1153,11 +1154,10 @@ export function StoreProvider({ children }) {
     // ----- Training -----
 
     /** Start the session for a day: a workout of the program you follow, or an empty one (no dayId). */
-    /** `logKg: false` is a quick workout: sets are only ticked (reps, no weight). */
-    startWorkout(day, dayId, logKg = true) {
+    /** `logKg: false` is a quick workout: sets are only ticked (reps, no weight). `minutes`: short on time, see workoutToday.js. */
+    startWorkout(day, dayId, logKg = true, minutes = null) {
       update((s) => {
-        const program = activeProgram(s.training);
-        const session = { ...makeSession(program, dayId), ...(logKg ? {} : { logKg: false }) };
+        const session = { ...todaysWorkout(s.training, activeProgram(s.training), dayId, minutes), ...(logKg ? {} : { logKg: false }) };
         return { training: { ...s.training, sessions: { ...s.training.sessions, [day]: session } } };
       });
     },
@@ -1228,7 +1228,7 @@ export function StoreProvider({ children }) {
         const w = s.training.sessions[day];
         if (!w) return {};
         const info = exerciseInfo(name, s.training);
-        const ex = newExercise(name, 3, [...info.reps], muscle || null);
+        const ex = withNote(s.training, newExercise(name, 3, [...info.reps], muscle || null));
         return {
           training: {
             ...withCustom(s.training, name, muscle),
@@ -1248,7 +1248,10 @@ export function StoreProvider({ children }) {
           const next = { ...e, name, reps: [...info.reps], sets: e.sets.map((x) => ({ kg: null, reps: null, done: false, ...(x.type ? { type: x.type } : {}) })) };
           if (muscle) next.muscle = muscle;
           else delete next.muscle;
-          return next;
+          if (next.for === name) delete next.for;
+          next.was = e.was ?? e.name;
+          if (next.was === name) delete next.was;
+          return withNote(s.training, next);
         });
         return {
           training: {
@@ -1258,25 +1261,52 @@ export function StoreProvider({ children }) {
         };
       });
     },
-    moveExercise(day, exIndex, by) {
+    /** Do an exercise earlier or later than planned, only today: a machine is taken, or free again. */
+    moveExercise(day, exIndex, to) {
       updateSession(day, (w) => {
-        const to = exIndex + by;
-        if (to < 0 || to >= w.exercises.length) return w;
         const exercises = [...w.exercises];
         const [ex] = exercises.splice(exIndex, 1);
-        exercises.splice(to, 0, ex);
+        exercises.splice(to, 0, { ...ex, moved: true });
         return { ...w, exercises };
       });
     },
+    /** One standing in for another that hurts leaves that one out too: the program keeps it. */
     removeExercise(day, exIndex) {
-      updateSession(day, (w) => ({ ...w, exercises: w.exercises.filter((_, i) => i !== exIndex) }));
+      updateSession(day, (w) => {
+        const planned = w.exercises[exIndex]?.for;
+        return { ...w, exercises: w.exercises.filter((_, i) => i !== exIndex), ...(planned ? { spared: [...(w.spared || []), planned] } : {}) };
+      });
     },
     /** An exercise just removed goes back where it was, sets and all. */
     putBackExercise(day, exIndex, ex) {
       updateSession(day, (w) => ({ ...w, exercises: [...w.exercises.slice(0, exIndex), ex, ...w.exercises.slice(exIndex)] }));
     },
+    /** The note comes back every time you do that exercise ('' takes it away for good), see withNote. */
     setExerciseNote(day, exIndex, note) {
-      updateExercise(day, exIndex, (e) => ({ ...e, note: note || undefined }));
+      updateExercise(day, exIndex, (e) => ({ ...e, note }));
+    },
+    /** The rest between sets of an exercise, from now on. */
+    setRest(name, seconds) {
+      update((s) => ({ training: { ...s.training, rests: { ...s.training.rests, [name]: seconds } } }));
+    },
+    /** "It hurts", said of an exercise in the workout of `day` (see workoutToday.js). */
+    sayHurt(day, joint, name) {
+      update((s) => ({ training: withHurt(s.training, activeProgram(s.training), day, joint, name) }));
+    },
+    /** Said by mistake: the hurts and the workout as they were. */
+    takeBackHurt(day, hurts, session) {
+      update((s) => ({ training: { ...s.training, hurts, sessions: session ? { ...s.training.sessions, [day]: session } : s.training.sessions } }));
+    },
+    /** Two weeks on, it still hurts: what loads it stays out until you say it's fine. */
+    stillHurts(joint) {
+      update((s) => ({ training: { ...s.training, hurts: { ...s.training.hurts, [joint]: { ...s.training.hurts?.[joint], physio: true } } } }));
+    },
+    endHurt(joint) {
+      update((s) => ({ training: withoutHurt(s.training, joint) }));
+    },
+    /** The day for a workout you missed (see missed.js): its reminder comes that day. */
+    setMakeup(day) {
+      update((s) => ({ training: { ...s.training, makeup: day } }));
     },
     /** Finishing a workout ticks "Gym" on its day, even past midnight. `tickedOnly`: see closed() in training.js. */
     finishWorkout(day, options) {
@@ -1350,8 +1380,9 @@ export function StoreProvider({ children }) {
             ? d
             : {
                 ...d,
-                exercises: w.exercises.map((e) => {
-                  const old = d.exercises.find((x) => x.name === e.name);
+                exercises: meantExercises(d.exercises, w).map(({ name, ex: e }) => {
+                  const old = d.exercises.find((x) => x.name === name);
+                  if (!e) return old;
                   const sets = old?.sets ?? (e.sets.filter((x) => x.type !== 'warmup').length || e.planned || 3);
                   const ex = { name: e.name, sets, reps: e.reps || old?.reps || [...exerciseInfo(e.name, s.training).reps] };
                   if (e.muscle) ex.muscle = e.muscle;
