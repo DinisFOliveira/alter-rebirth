@@ -1,18 +1,21 @@
-import React, { useState } from 'react';
+import React, { useContext, useState } from 'react';
 import { Pressable, StyleSheet, Text, View } from 'react-native';
 import Svg, { Circle } from 'react-native-svg';
-import { Card, ProgressBar } from './components';
+import { Button, Card, ProgressBar } from './components';
+import GoalSetupSheet from './GoalSetupSheet';
 import { daysBetween } from './dates';
-import { remaining } from './nutrition';
+import { TabContext } from './nav';
+import { goalStatus, remaining, weeklyLabel } from './nutrition';
 import { PHASE_INFO, phasePreview, planPhases, shortDate } from './plan';
-import { fmt } from './planUi';
+import { fmt, fmtKg } from './planUi';
 import { programStatus } from './program';
 import { progression } from './progression';
 import { useNow } from './now';
 import { dayKey, useStore } from './store';
 import { colors, MIN_TAP, pixel, numBold } from './theme';
 
-const EVENT_ICON = { miss: '❌', relapse: '💀', heal: '💚', streak: '🔥', rest: '🌧️', workout: '🏋️', comeback: '💪', redeem: '🔁' };
+const EVENT_ICON = {
+  near: '🟡', miss: '❌', relapse: '💀', heal: '💚', streak: '🔥', rest: '🌧️', workout: '🏋️', comeback: '💪', redeem: '🔁' };
 
 function Ring({ value, color, size = 120, stroke = 10, children, ...a11y }) {
   const r = (size - stroke) / 2;
@@ -39,9 +42,52 @@ function Ring({ value, color, size = 120, stroke = 10, children, ...a11y }) {
   );
 }
 
-/** The plan's cycle (the year plan's build, cut, maintain, or your own phases) on the Alter screen. */
+/** Your own goal in place of the plan's phases: how far you've come and how long is left. */
+function GoalTop({ goal, color }) {
+  const { from, now, to, done, weeks, days, reached, lightest } = goal;
+  // Once you're there the pace is 0, so which way it went comes from the two weights.
+  const way = Math.sign(goal.weekly) || Math.sign((to ?? now) - from) || 1;
+  const moved = Math.max(0, way * (now - from));
+  const title = lightest ? 'Time to hold' : reached ? 'Goal reached' : goal.weekly ? weeklyLabel(goal.weekly) : 'Hold your weight';
+  const text = lightest
+    ? `${fmtKg(now)} kg is as light as is healthy for your height. Calories hold you there.`
+    : reached
+      ? `You're at ${fmtKg(to)} kg. Calories hold you there.`
+      : to != null
+        ? `${fmtKg(now)} kg now, ${fmtKg(to)} kg ${weeks ? `in about ${weeks} ${weeks === 1 ? 'week' : 'weeks'}` : 'to get to'}`
+        : `${fmtKg(now)} kg now, ${fmtKg(from)} kg at the start`;
+  return (
+    <>
+      <View style={styles.header}>
+        <Text style={styles.kicker}>YOUR GOAL</Text>
+        {days ? <Text style={styles.kicker}>DAY {days}</Text> : null}
+      </View>
+      <View style={styles.main}>
+        <Ring value={done ?? 1} color={color} accessible accessibilityLabel={done == null ? `${title}. ${text}` : `${fmtKg(moved)} of ${fmtKg(Math.abs(to - from))} kg`}>
+          <Text style={[styles.dayLabel, { color }]} maxFontSizeMultiplier={1.2}>
+            {done == null ? 'NOW' : way < 0 ? 'LOST' : 'GAINED'}
+          </Text>
+          <Text style={[styles.day, styles.kcal]} maxFontSizeMultiplier={1.2}>
+            {fmtKg(done == null ? now : moved)}
+          </Text>
+          <Text style={styles.of} maxFontSizeMultiplier={1.2}>
+            {done == null ? 'kg' : `of ${fmtKg(Math.abs(to - from))} kg`}
+          </Text>
+        </Ring>
+        <View style={{ flex: 1 }}>
+          <Text style={[styles.phase, { color }]}>{title}</Text>
+          <Text style={styles.phaseDesc}>{text}</Text>
+        </View>
+      </View>
+    </>
+  );
+}
+
+/** Your goal on the Alter screen: the plan's cycle (build, cut, maintain, or your own phases) or a weight you chose. */
 export default function ProgramCard() {
   const { state } = useStore();
+  const openTab = useContext(TabContext);
+  const [setup, setSetup] = useState(false);
   // The phase you tapped to look at (a key, or an index in your own plan); null is the one you're in.
   const [picked, setPicked] = useState(null);
   const today = dayKey(useNow());
@@ -60,13 +106,16 @@ export default function ProgramCard() {
 
   // Looking at another phase changes this card only: the plan and your calories stay as they are.
   const here = run.pending || run.after ? null : run.custom ? run.phaseIndex : run.phaseKey;
+  const r = remaining(state, today);
+  const foodColor = r.targets.color;
   const look = picked != null && picked !== here ? phasePreview(state, picked, today) : null;
-  const color = look ? look.info.color : run.phase.color;
+  const color = look ? look.info.color : state.nutrition?.goal?.mode === 'custom' ? foodColor : run.phase.color;
   const until = look ? daysBetween(today, look.since) : 0;
   const pick = (which) => setPicked(which === here || which === picked ? null : which);
   const shown = look ? picked : here;
-  const r = remaining(state, today);
   const goal = look || r.targets;
+  const own = goalStatus(state, today);
+  const hasGoal = !!state.nutrition?.goal;
   const kcalGoal = look ? look.kcal : r.targets.kcal + r.exercise.kcal;
   const segment = (which, info) => {
     const on = which === shown;
@@ -86,8 +135,8 @@ export default function ProgramCard() {
     );
   };
 
-  return (
-    <Card>
+  const planTop = (
+    <>
       <View style={styles.header}>
         <Text style={styles.kicker}>{run.custom ? 'YOUR PLAN' : `CYCLE ${run.cycle.key}`}</Text>
         <Text style={styles.kicker}>
@@ -174,10 +223,23 @@ export default function ProgramCard() {
             ? `Building since ${shortDate(run.phaseSince)} · the cut ends 31 May`
             : run.phaseKey === 'cut'
               ? `Cutting since ${shortDate(run.phaseSince)} · ends 31 May`
-              : 'Maintaining until 31 Aug · next build starts 1 Sep'}
+              : 'Maintaining until 31 Aug · next build starts 1 Sept'}
       </Text>
+    </>
+  );
+
+  return (
+    <Card>
+      {own ? <GoalTop goal={own} color={color} /> : hasGoal ? planTop : (
+        <>
+          <Text style={[styles.phase, { color: colors.text }]}>🎯 What are you after?</Text>
+          <Text style={styles.phaseDesc}>Lose fat, build muscle or hold. A few questions and your calories are yours, not a guess.</Text>
+          <Button label="Set my goal" onPress={() => setSetup(true)} style={{ marginTop: 12 }} />
+        </>
+      )}
 
       {/* Today's food against your goal; for a phase you're only looking at, what its days would be. */}
+      {hasGoal ? (
       <View style={[styles.main, styles.food]}>
         <Ring
           value={look ? 1 : r.food.kcal / Math.max(1, kcalGoal)}
@@ -211,16 +273,17 @@ export default function ProgramCard() {
           ))}
         </View>
       </View>
+      ) : null}
 
-      <View style={[styles.today, run.todayDone && styles.todayDone]}>
+      <Pressable onPress={() => openTab?.('today')} accessibilityRole="button" accessibilityHint="Opens today's habits" style={({ pressed }) => [styles.today, run.todayDone && styles.todayDone, pressed && { opacity: 0.7 }]}>
         <Text style={styles.todayText}>
           {run.todayDone
             ? '✅ Perfect day! All core habits done.'
             : run.coreCount === 0
-              ? 'No core habits yet'
-              : `Today: ${run.todayCoreDone}/${run.coreCount} core habits done`}
+              ? 'Pick your core habits ›'
+              : `Today: ${run.todayCoreDone}/${run.coreCount} core habits done ›`}
         </Text>
-      </View>
+      </Pressable>
 
       {prog.events.length ? (
         <View style={{ marginTop: 14 }}>
@@ -241,6 +304,7 @@ export default function ProgramCard() {
         </View>
       ) : null}
 
+      <GoalSetupSheet visible={setup} onClose={() => setSetup(false)} />
     </Card>
   );
 }
@@ -257,7 +321,7 @@ const styles = StyleSheet.create({
   food: { marginTop: 18 },
   kcal: { fontSize: 28, lineHeight: 34 },
   macros: { flex: 1, gap: 12 },
-  macroRow: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'baseline', marginBottom: 5 },
+  macroRow: { flexDirection: 'row', flexWrap: 'wrap', justifyContent: 'space-between', alignItems: 'baseline', columnGap: 8, marginBottom: 5 },
   macroName: { fontSize: 14, fontWeight: '700' },
   macroValue: { color: colors.text, fontSize: 13, ...numBold },
   timeline: { flexDirection: 'row', gap: 6, marginTop: 16 },
@@ -268,7 +332,7 @@ const styles = StyleSheet.create({
   barFill: { height: '100%' },
   segText: { fontSize: 13, fontWeight: '800' },
   timelineNote: { color: colors.muted, fontSize: 12, textAlign: 'center', marginTop: 8 },
-  today: { marginTop: 14, backgroundColor: colors.cardAlt, borderRadius: 12, padding: 12 },
+  today: { marginTop: 14, backgroundColor: colors.cardAlt, borderRadius: 12, padding: 12, minHeight: MIN_TAP, justifyContent: 'center' },
   todayDone: { backgroundColor: '#12241F' },
   todayText: { color: colors.text, fontWeight: '600', textAlign: 'center' },
   subTitle: { color: colors.muted, fontSize: 12, fontWeight: '800', letterSpacing: 1.2, marginBottom: 6, ...pixel },

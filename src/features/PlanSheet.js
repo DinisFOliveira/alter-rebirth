@@ -1,20 +1,23 @@
 import React, { useState } from 'react';
-import { Alert, Pressable, StyleSheet, Text, View } from 'react-native';
+import { Alert, Keyboard, Pressable, StyleSheet, Text, View } from 'react-native';
 import { Button, Card, IconButton, KeyboardDoneBar, PageSheet } from './components';
+import { DayGrid } from './diarySheets';
 import { useNow } from './now';
 import PlanFields from './PlanFields';
 import { daysBetween, parseDay } from './dates';
-import { NumberField, fmt, fmtKg, fmtRate } from './planUi';
+import { LIGHTEST_TEXT, NumberField, fmt, fmtKg, fmtRate, heldText } from './planUi';
 import {
   PHASE_INFO,
   activityOf,
+  allInbody,
   basalKcal,
+  bodyChange,
   cutRecommendation,
   dayTargets,
-  inbodyFor,
   isCustomPlan,
   nextInbody,
   nextPhaseChange,
+  paceWord,
   planPhases,
   projectWeight,
   shortDate,
@@ -23,7 +26,7 @@ import {
 } from './plan';
 import { addDays, dayKey, useStore } from './store';
 import { SheetScroll, SheetTitle } from './sheets';
-import { colors, MIN_TAP, pixel } from './theme';
+import { accentStyles, colors, MIN_TAP, pixel } from './theme';
 
 function Row({ label, value, color = colors.text }) {
   return (
@@ -34,12 +37,38 @@ function Row({ label, value, color = colors.text }) {
   );
 }
 
-const TREND_TEXT = {
-  ok: ['On track', colors.accent2],
-  high: ['Too fast', colors.fire],
-  low: ['Too slow', colors.fire],
-  unknown: ['Not enough weigh-ins yet', colors.muted],
-};
+/** InBody results listed before "All results". */
+const SCANS_SHOWN = 6;
+
+const signed = (kg) => `${kg < 0 ? '−' : '+'}${fmtKg(Math.abs(kg))} kg`;
+
+/** What the scale alone can't tell: how much of the change is muscle and how much is fat. */
+function BodyChange({ from, to }) {
+  const { lean, fat } = bodyChange(from, to);
+  return (
+    <View style={styles.change} accessible accessibilityLabel={`Since ${shortDate(from.day)}: ${signed(lean)} of muscle and water, ${signed(fat)} of fat`}>
+      <Text style={styles.small}>{`Since ${shortDate(from.day)}`}</Text>
+      <View style={styles.changeRow}>
+        <View style={{ flex: 1 }}>
+          <Text style={[styles.changeValue, { color: lean >= 0 ? colors.accent2 : colors.fire }]}>{signed(lean)}</Text>
+          <Text style={styles.small}>muscle and water</Text>
+        </View>
+        <View style={{ flex: 1 }}>
+          <Text style={[styles.changeValue, { color: fat <= 0 ? colors.accent2 : colors.text }]}>{signed(fat)}</Text>
+          <Text style={styles.small}>fat</Text>
+        </View>
+      </View>
+    </View>
+  );
+}
+
+/** The 2-week trend in words, and their color. */
+function trendText(trend) {
+  if (trend.rate == null) return ['Not enough weigh-ins yet', colors.muted];
+  if (trend.status === 'ok') return ['On track', colors.accent2];
+  const word = paceWord(trend);
+  return [word[0].toUpperCase() + word.slice(1), colors.fire];
+}
 
 /** The whole plan (the year plan or your own): phases, targets, maintenance, weight trend, InBody and when to cut. */
 export default function PlanSheet({ visible, onClose }) {
@@ -58,11 +87,16 @@ function PlanBody({ onClose }) {
   const phase = t.phase;
   const m = t.maintenance;
   const trend = trendStatus(state, today);
+  const [trendWord, trendColor] = trendText(trend);
   const thisWeek = weekAverage(state.body, today);
   const lastWeek = weekAverage(state.body, dayKey(addDays(now, -7)));
   const custom = isCustomPlan(state.plan);
   const rec = custom ? null : cutRecommendation(state, today);
-  const measurements = inbodyFor(state, phase.cycle);
+  const scans = allInbody(state);
+  const [allScans, setAllScans] = useState(false);
+  const shownScans = [...(allScans ? scans : scans.slice(-SCANS_SHOWN))].reverse();
+  const [ibDay, setIbDay] = useState(today); // the day of the scan being typed in
+  const [picking, setPicking] = useState(false);
   const ib = nextInbody(state, today);
   const [fatPct, setFatPct] = useState(null);
   const [ibWeight, setIbWeight] = useState(state.body.weights[today] ?? null);
@@ -90,10 +124,19 @@ function PlanBody({ onClose }) {
       { text: 'Delete', style: 'destructive', onPress: () => deleteInbody(day) },
     ]);
 
+  const pickScanDay = (day) => {
+    setIbDay(day);
+    setIbWeight(state.body.weights[day] ?? null);
+    setPicking(false);
+  };
+
   const saveInbody = () => {
+    Keyboard.dismiss();
     if (fatPct == null || ibWeight == null) return;
-    addInbody({ day: today, fatPct, weight: ibWeight });
+    addInbody({ day: ibDay, fatPct, weight: ibWeight });
     setFatPct(null);
+    setIbDay(today);
+    setIbWeight(state.body.weights[today] ?? null);
   };
 
   let maintenanceText;
@@ -179,7 +222,8 @@ function PlanBody({ onClose }) {
           <View style={styles.divider} />
           <Row label="Maintenance" value={`${fmt(m.value)} kcal`} />
           <Text style={styles.small}>{maintenanceText}</Text>
-          {t.changes.length ? (
+          {t.lightest ? <Text style={[styles.small, { marginTop: 8 }]}>{LIGHTEST_TEXT}</Text> : null}
+          {t.changes.length || t.held ? (
             <>
               <View style={styles.divider} />
               <Text style={styles.label}>Monday adjustments this phase</Text>
@@ -189,6 +233,11 @@ function PlanBody({ onClose }) {
                   {c.step} kcal (trend {fmtRate(c.rate)})
                 </Text>
               ))}
+              {t.held ? (
+                <Text style={styles.small}>
+                  {shortDate(t.held.day)}: kept at {fmt(t.kcal)}. {heldText(t.held)}
+                </Text>
+              ) : null}
             </>
           ) : (
             <Text style={[styles.small, { marginTop: 8 }]}>
@@ -206,9 +255,9 @@ function PlanBody({ onClose }) {
             label="Last week (avg)"
             value={lastWeek ? `${fmtKg(lastWeek.kg)} kg${thisWeek ? `  (${fmtRate(thisWeek.kg - lastWeek.kg)})` : ''}` : '–'}
           />
-          <Row label="2-week trend" value={trend.rate == null ? '–' : fmtRate(trend.rate)} color={TREND_TEXT[trend.status][1]} />
-          <Text style={[styles.small, { color: TREND_TEXT[trend.status][1] }]}>
-            {TREND_TEXT[trend.status][0]} · aim {fmtRate(trend.range[0])} to {fmtRate(trend.range[1])}
+          <Row label="2-week trend" value={trend.rate == null ? '–' : fmtRate(trend.rate)} color={trendColor} />
+          <Text style={[styles.small, { color: trendColor }]}>
+            {trendWord} · aim {fmtRate(trend.range[0])} to {fmtRate(trend.range[1])}
           </Text>
           {projected != null ? <Row label={`At this rate on ${shortDate(change.day)}`} value={`≈ ${fmtKg(projected)} kg`} /> : null}
           {recentWeights.length ? (
@@ -221,7 +270,7 @@ function PlanBody({ onClose }) {
               ))}
             </View>
           ) : (
-            <Text style={[styles.small, { marginTop: 8 }]}>Log your fasted weight every morning on the Today tab.</Text>
+            <Text style={[styles.small, { marginTop: 8 }]}>Log your fasted weight every morning in Train → Calories.</Text>
           )}
         </Card>
 
@@ -232,7 +281,8 @@ function PlanBody({ onClose }) {
             Every 2 weeks, same machine, same time, fasted.{' '}
             {ib.last ? `Next one: ${ib.due <= today ? 'due now' : shortDate(ib.due)}.` : 'Add your first result.'}
           </Text>
-          {measurements.map((x) => (
+          {scans.length > 1 ? <BodyChange from={scans[0]} to={scans[scans.length - 1]} /> : null}
+          {shownScans.map((x) => (
             <View key={x.day} style={styles.ibRow}>
               <Text style={styles.ibText}>
                 {shortDate(x.day)} · {fmtKg(x.weight)} kg · {x.fatPct}% · {fmtKg((x.weight * x.fatPct) / 100)} kg fat
@@ -240,12 +290,28 @@ function PlanBody({ onClose }) {
               <IconButton icon="trash-outline" label={`Delete InBody result from ${shortDate(x.day)}`} onPress={() => confirmDelete(x.day)} />
             </View>
           ))}
+          {scans.length > SCANS_SHOWN && !allScans ? (
+            <Pressable onPress={() => setAllScans(true)} accessibilityRole="button" style={styles.more}>
+              <Text style={styles.moreText}>{`All ${scans.length} results`}</Text>
+            </Pressable>
+          ) : null}
+          <Pressable
+            onPress={() => setPicking((p) => !p)}
+            accessibilityRole="button"
+            accessibilityLabel={`Day of the scan: ${ibDay === today ? 'today' : shortDate(ibDay)}`}
+            accessibilityState={{ expanded: picking }}
+            style={styles.more}>
+            <Text style={styles.moreText}>{ibDay === today ? 'Scanned today · change the day' : `Scanned on ${shortDate(ibDay)} · change`}</Text>
+          </Pressable>
+          {picking ? (
+            <DayGrid selected={ibDay} today={today} oldest={dayKey(addDays(now, -365))} logged={(d) => scans.some((x) => x.day === d)} onPick={pickScanDay} />
+          ) : null}
           <View style={[styles.fields, { marginTop: 10 }]}>
-            <NumberField label="Body fat" unit="%" value={fatPct} decimals={1} min={3} max={60} onCommit={setFatPct} />
-            <NumberField label="Weight" unit="kg" value={ibWeight} decimals={1} min={30} max={250} onCommit={setIbWeight} />
+            <NumberField label="Body fat" unit="%" value={fatPct} decimals={1} min={3} max={60} live onCommit={setFatPct} />
+            <NumberField label="Weight" unit="kg" value={ibWeight} decimals={1} min={30} max={250} live onCommit={setIbWeight} />
           </View>
           <Button
-            label="Save today's InBody"
+            label={ibDay === today ? "Save today's InBody" : `Save the InBody of ${shortDate(ibDay)}`}
             disabled={fatPct == null || ibWeight == null}
             onPress={saveInbody}
             style={{ marginTop: 10 }}
@@ -321,7 +387,7 @@ function PlanBody({ onClose }) {
   );
 }
 
-const styles = StyleSheet.create({
+const styles = accentStyles(() => ({
   screen: { flex: 1, backgroundColor: colors.bg },
   body: { padding: 20, paddingBottom: 48 },
   section: { color: colors.muted, fontSize: 13, fontWeight: '700', letterSpacing: 1.2, marginTop: 8, marginBottom: 8, ...pixel },
@@ -347,9 +413,14 @@ const styles = StyleSheet.create({
   weightChip: { backgroundColor: colors.cardAlt, borderRadius: 10, paddingVertical: 6, paddingHorizontal: 10, alignItems: 'center' },
   weightDay: { color: colors.muted, fontSize: 11 },
   weightKg: { color: colors.text, fontSize: 15, fontWeight: '700' },
+  change: { backgroundColor: colors.cardAlt, borderRadius: 14, padding: 12, marginTop: 10, marginBottom: 4 },
+  changeRow: { flexDirection: 'row', gap: 12, marginTop: 4 },
+  changeValue: { fontSize: 20, fontWeight: '800' },
+  more: { minHeight: MIN_TAP, justifyContent: 'center' },
+  moreText: { color: colors.accentText, fontSize: 14, fontWeight: '700' },
   ibRow: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', marginTop: 6 },
   ibText: { color: colors.text, fontSize: 14, flex: 1 },
   fields: { flexDirection: 'row', gap: 8 },
   undo: { minHeight: MIN_TAP, justifyContent: 'center', alignSelf: 'center', marginTop: 4 },
   undoText: { color: colors.muted, fontSize: 13, textDecorationLine: 'underline' },
-});
+}));

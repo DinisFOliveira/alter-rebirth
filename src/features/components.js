@@ -14,7 +14,7 @@ import {
   TextInput,
   View,
 } from 'react-native';
-import { colors, MIN_TAP, pixelBold, radius, textOn } from './theme';
+import { accentStyles, colors, MIN_TAP, pixelBold, radius, textOn } from './theme';
 
 /**
  * Native action menu: an iOS action sheet, or an alert elsewhere.
@@ -126,6 +126,19 @@ export function LinkList({ items, style }) {
   );
 }
 
+/** Two halves of one page behind a switch, like Train's Workout and Calories. options: [[key, label]] */
+export function Segments({ options, value, onChange }) {
+  return (
+    <View style={styles.switch} accessibilityRole="tablist">
+      {options.map(([k, label]) => (
+        <Pressable key={k} onPress={() => onChange(k)} accessibilityRole="tab" aria-selected={value === k} style={[styles.switchBtn, value === k && styles.switchOn]}>
+          <Text style={[styles.switchText, value === k && { color: colors.text }]}>{label}</Text>
+        </Pressable>
+      ))}
+    </View>
+  );
+}
+
 export function Title({ children, sub, right }) {
   return (
     <View style={styles.titleRow}>
@@ -183,17 +196,13 @@ export function Button({ label, onPress, color = colors.accent, outline = false,
   );
 }
 
+// Sheets are native iOS sheets: see sheets.js.
+export { PageSheet } from './sheets';
+
 /**
  * Bottom-sheet style prompt with a text field and optional emoji picker.
  * Pass `initial` ({ text, emoji, choice }) to edit an existing item.
  */
-/**
- * A page sheet that keeps its content (and a dark background) while it slides away,
- * so the iPhone never shows a white sheet for a moment. Each opening still starts fresh.
- */
-// Sheets are native iOS sheets now: see sheets.js.
-export { PageSheet } from './sheets';
-
 export function PromptModal({
   visible,
   title,
@@ -312,7 +321,7 @@ function PromptSheet({ title, placeholder, emojis, choices, choiceLabel, submitL
   );
 }
 
-const styles = StyleSheet.create({
+const styles = accentStyles(() => ({
   card: {
     backgroundColor: colors.card,
     borderRadius: radius,
@@ -342,14 +351,18 @@ const styles = StyleSheet.create({
   listSub: { color: colors.muted, fontSize: 12, marginTop: 2 },
   listValue: { color: colors.muted, fontSize: 13, fontWeight: '600' },
   iconButton: { width: MIN_TAP, height: MIN_TAP, alignItems: 'center', justifyContent: 'center' },
+  switch: { flexDirection: 'row', gap: 6, backgroundColor: colors.card, borderRadius: 14, padding: 4, marginBottom: 14, borderWidth: 1, borderColor: colors.border },
+  switchBtn: { flex: 1, minHeight: 40, borderRadius: 10, alignItems: 'center', justifyContent: 'center' },
+  switchOn: { backgroundColor: colors.accent },
+  switchText: { color: colors.muted, fontSize: 15, fontWeight: '700' },
   titleRow: { flexDirection: 'row', alignItems: 'flex-start', marginBottom: 18 },
   doneBar: { flexDirection: 'row', justifyContent: 'flex-end', backgroundColor: colors.cardAlt, borderTopWidth: StyleSheet.hairlineWidth, borderTopColor: colors.border },
   doneKey: { minHeight: MIN_TAP, paddingHorizontal: 18, justifyContent: 'center' },
   doneKeyText: { color: colors.accentText, fontSize: 17, fontWeight: '700' },
   title: { color: colors.text, fontSize: 32, fontWeight: '800', letterSpacing: 0, ...pixelBold },
   sub: { color: colors.muted, fontSize: 15, marginTop: 4 },
-  button: { paddingVertical: 14, borderRadius: 14, alignItems: 'center' },
-  buttonText: { fontWeight: '700', fontSize: 16 },
+  button: { paddingVertical: 14, paddingHorizontal: 6, borderRadius: 14, alignItems: 'center', justifyContent: 'center' },
+  buttonText: { fontWeight: '700', fontSize: 16, textAlign: 'center' },
   backdrop: { flex: 1, backgroundColor: 'rgba(0,0,0,0.6)' },
   sheet: {
     backgroundColor: colors.card,
@@ -386,4 +399,4 @@ const styles = StyleSheet.create({
     backgroundColor: colors.cardAlt,
   },
   chipText: { color: colors.text, fontWeight: '600', fontSize: 14 },
-});
+}));

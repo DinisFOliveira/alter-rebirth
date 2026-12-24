@@ -2,9 +2,9 @@ import React, { useState } from 'react';
 import { Pressable, StyleSheet, Text, View } from 'react-native';
 import Svg, { Circle, Line, Polyline, Text as SvgText } from 'react-native-svg';
 import { addDays, dayKey, parseDay } from './dates';
-import { PHASE_INFO, phaseFor, shortDate, trendStatus, weekAverage } from './plan';
-import { foodTargets } from './nutrition';
-import { fmt, fmtKg, fmtRate } from './planUi';
+import { PHASE_INFO, paceWord, phaseFor, shortDate, trendStatus, weekAverage } from './plan';
+import { goalStatus } from './nutrition';
+import { fmtKg, fmtRate } from './planUi';
 import { colors, numBold } from './theme';
 import { useNow } from './now';
 
@@ -27,8 +27,12 @@ export function WeightChart({ state }) {
     return a && a.count >= 3 ? a.kg : null;
   });
   const logged = weights.filter((w) => w != null);
-  const trend = trendStatus(state, today);
+  // With a calorie goal of your own, its pace is the target (none once you're there); the year plan's phase otherwise.
+  const goal = goalStatus(state, today);
+  const trend = trendStatus(state, today, goal ? [goal.weekly - 0.1, goal.weekly + 0.1] : null);
+  const pace = paceWord(trend);
   const info = PHASE_INFO[phaseFor(state.plan, today).key];
+  const target = goal ? 'Goal' : `${info.name} target`;
   const nowAvg = weekAverage(state.body, today);
 
   const header = (
@@ -40,11 +44,13 @@ export function WeightChart({ state }) {
       <View style={{ alignItems: 'flex-end', flex: 1 }}>
         <Text style={styles.trend}>
           {trend.rate == null ? 'Trend: need more weigh-ins' : fmtRate(trend.rate)}
-          {trend.status === 'ok' ? ' ✓' : trend.status === 'low' ? ' ↓ too slow' : trend.status === 'high' ? ' ↑ too fast' : ''}
+          {state.nutrition?.goal && pace ? `${pace === '✓' ? '' : ' ·'} ${pace}` : ''}
         </Text>
-        <Text style={[styles.muted, { textAlign: 'right' }]}>
-          {info.name} target {sign(trend.range[0])} to {sign(trend.range[1])} kg/week
-        </Text>
+        {state.nutrition?.goal ? (
+          <Text style={[styles.muted, { textAlign: 'right' }]}>
+            {target} {sign(trend.range[0])} to {sign(trend.range[1])} kg/week
+          </Text>
+        ) : null}
       </View>
     </View>
   );
@@ -79,9 +85,6 @@ export function WeightChart({ state }) {
     } else seg.push(`${x(i)},${y(v)}`);
   });
   if (seg.length > 1) segments.push(seg);
-
-  const lastIdx = weights.map((w, i) => (w != null ? i : -1)).filter((i) => i >= 0);
-  const recent = lastIdx.slice(-5).reverse();
 
   // Tap anywhere on the chart: the nearest day with a weigh-in or an average is picked.
   const pick = (e) => {
@@ -155,55 +158,6 @@ export function WeightChart({ state }) {
           <Text style={styles.legendText}>7-day average</Text>
         </View>
       </View>
-      <Text style={[styles.muted, { marginTop: 6 }]}>
-        Recent: {recent.map((i) => `${shortDate(days[i])} ${fmtKg(weights[i])}`).join(' · ')}
-      </Text>
-    </View>
-  );
-}
-
-/** Food over the last 7 finished days, against each day's target. */
-export function FoodWeek({ state }) {
-  const now = useNow();
-  const rows = Array.from({ length: 7 }, (_, i) => dayKey(addDays(now, i - 7)));
-  const logged = rows.filter((d) => state.body.food[d]?.kcal > 0);
-  if (!logged.length) {
-    return <Text style={styles.muted}>Log what you eat in Train → Calories. This fills in after one day.</Text>;
-  }
-  let eaten = 0;
-  let target = 0;
-  let proteinHit = 0;
-  for (const d of logged) {
-    const t = foodTargets(state, d);
-    eaten += state.body.food[d].kcal;
-    target += t.kcal;
-  }
-  for (const d of rows) {
-    const p = state.body.food[d]?.protein;
-    if (p != null && p >= foodTargets(state, d).protein) proteinHit += 1;
-  }
-  const avgEaten = eaten / logged.length;
-  const avgTarget = target / logged.length;
-  const diff = avgEaten - avgTarget;
-  const firstDay = rows[0];
-  return (
-    <View style={{ gap: 10 }}>
-      <View style={styles.headRow}>
-        <View>
-          <Text style={styles.big}>{fmt(avgEaten)}</Text>
-          <Text style={styles.muted}>avg kcal eaten</Text>
-        </View>
-        <View style={{ alignItems: 'flex-end' }}>
-          <Text style={[styles.trend, Math.abs(diff) <= 150 && { color: colors.accent2 }]}>
-            {Math.abs(diff) <= 150 ? 'On target ✓' : `${diff > 0 ? '+' : ''}${fmt(diff)} vs target`}
-          </Text>
-          <Text style={styles.muted}>target avg {fmt(avgTarget)}</Text>
-        </View>
-      </View>
-      <Text style={styles.muted}>
-        {logged.length}/7 days logged · protein hit {proteinHit}/7 days · since {shortDate(firstDay)}
-        {logged.length < 5 ? '. Log every day: the plan measures your real maintenance from it.' : ''}
-      </Text>
     </View>
   );
 }

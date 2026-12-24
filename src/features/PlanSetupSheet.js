@@ -13,7 +13,8 @@ import { pdfToText } from './pdfText';
 import { programStatus } from './program';
 import { dayKey, useStore } from './store';
 import { SheetScroll, SheetTitle } from './sheets';
-import { colors, MIN_TAP, pixel, pixelBold } from './theme';
+import { accentStyles, colors, MIN_TAP, pixel, pixelBold } from './theme';
+import { eur } from './money';
 import { libraryProgram } from './programs';
 
 const STEPS = [
@@ -235,7 +236,7 @@ function SetupBody({ onClose }) {
         <Card>
           <Text style={styles.lead}>
             The app can follow a plan made for you: any length, with your own phases, calories, training program and starting
-            weights, sleep times, habits and what you want to quit.
+            weights, sleep times, habits, what you want to quit, and your money: a budget, fixed costs and savings goals.
           </Text>
           {STEPS.map(([n, title, text]) => (
             <View key={n} style={styles.step}>
@@ -250,7 +251,7 @@ function SetupBody({ onClose }) {
           ))}
           <Text style={[styles.small, { marginTop: 12 }]}>
             Then the app adapts: calories and macros on Today, the phases on the Alter screen, your program and first weights on
-            Train, reminder times, the core habits that make a perfect day, and your quit timers.
+            Train, reminder times, the core habits that make a perfect day, your quit timers, and what is safe to spend on Money.
           </Text>
         </Card>
 
@@ -413,7 +414,13 @@ function PlanPreview({ found, today, startToday, setStartToday, onApply, onLayou
         {p.sleep ? <Line label="Sleep">{[p.sleep.wake ? `Up at ${p.sleep.wake}` : null, p.sleep.bed ? `bed at ${p.sleep.bed}` : null].filter(Boolean).join(', ')} · reminders follow</Line> : null}
         {p.money ? (
           <Line label="Money">
-            {[p.money.gymMonthly ? `Gym €${p.money.gymMonthly}/month` : null, p.money.income ? `income €${fmt(p.money.income)}` : null, p.money.budget ? `budget €${fmt(p.money.budget)}` : null]
+            {[
+              p.money.budget ? `Budget ${eur(p.money.budget)}` : null,
+              p.money.income ? `income ${eur(p.money.income)}` : null,
+              p.money.gymMonthly ? `gym ${eur(p.money.gymMonthly)}/month` : null,
+              ...p.money.fixed.map((f) => `${f.name} ${eur(f.amount)} on day ${f.dayOfMonth}`),
+              ...p.money.goals.map((g) => `🎯 ${g.name} ${eur(g.target)}`),
+            ]
               .filter(Boolean)
               .join(' · ')}
           </Line>
@@ -444,7 +451,7 @@ function PlanPreview({ found, today, startToday, setStartToday, onApply, onLayou
             </Text>
           </View>
         ) : null}
-        {p.quits.length ? <Line label="Quitting">{p.quits.join(' · ')}</Line> : null}
+        {p.quits.length ? <Line label="Quitting">{p.quits.map((q) => (q.since ? `${q.name} (since ${shortDate(q.since)})` : q.name)).join(' · ')}</Line> : null}
 
         {found.warnings.length ? (
           <View style={styles.warnings}>
@@ -467,7 +474,7 @@ function PlanPreview({ found, today, startToday, setStartToday, onApply, onLayou
   );
 }
 
-const styles = StyleSheet.create({
+const styles = accentStyles(() => ({
   screen: { flex: 1, backgroundColor: colors.bg },
   body: { padding: 20, paddingBottom: 48 },
   section: { color: colors.muted, fontSize: 13, fontWeight: '700', letterSpacing: 1.2, marginTop: 8, marginBottom: 8, ...pixel },
@@ -511,7 +518,7 @@ const styles = StyleSheet.create({
   divider: { height: StyleSheet.hairlineWidth, backgroundColor: colors.border, marginVertical: 12 },
   chips: { flexDirection: 'row', flexWrap: 'wrap', gap: 8, marginTop: 10 },
   chip: { minHeight: MIN_TAP, justifyContent: 'center', paddingHorizontal: 14, borderRadius: 22, borderWidth: 1, borderColor: colors.border, backgroundColor: colors.cardAlt },
-  chipOn: { borderColor: colors.accent, backgroundColor: '#16264A' },
+  chipOn: { borderColor: colors.accent, backgroundColor: colors.accentSoft },
   chipText: { color: colors.muted, fontSize: 14, fontWeight: '600' },
   phaseRow: { flexDirection: 'row', alignItems: 'flex-start', gap: 10, paddingVertical: 5 },
   dot: { width: 10, height: 10, borderRadius: 5, marginTop: 5 },
@@ -527,4 +534,4 @@ const styles = StyleSheet.create({
   warnings: { marginTop: 12, backgroundColor: '#2A2112', borderRadius: 12, padding: 12, borderWidth: 1, borderColor: '#6B4E1F' },
   warnTitle: { color: colors.fire, fontSize: 13, fontWeight: '800', marginBottom: 4 },
   warnText: { color: colors.text, fontSize: 13, lineHeight: 19 },
-});
+}));

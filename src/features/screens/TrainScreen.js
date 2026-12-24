@@ -1,31 +1,40 @@
-import React, { useState } from 'react';
-import { Alert, Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
+import React, { useEffect, useRef, useState } from 'react';
+import { Alert, Keyboard, Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
 import * as Haptics from 'expo-haptics';
 import { Ionicons } from '@expo/vector-icons';
-import { Button, Card, IconButton, KeyboardDoneBar, PageSheet, ProgressBar, PromptModal, Title, showActions } from '../components';
-import { shortDate } from '../plan';
+import { Button, Card, IconButton, KeyboardDoneBar, PageSheet, ProgressBar, PromptModal, Segments, Title, showActions } from '../components';
+import { phaseFor, shortDate } from '../plan';
 import { fmt } from '../planUi';
 import { useNow } from '../now';
+import { celebrate } from '../Party';
 import { PR_XP, WORKOUT_XP } from '../progression';
 import { costPerWorkout } from '../life';
 import CaloriesView from '../CaloriesView';
 import ExerciseHistory from '../ExerciseHistory';
 import ExercisePicker from '../ExercisePicker';
+import MuscleMap from '../MuscleMap';
 import ProgramSheet from '../ProgramSheet';
+import { freshMilestones, milestoneFrom, milestoneText } from '../strength';
+import StrengthCard from '../StrengthCard';
+import WorkoutDone from '../WorkoutDone';
 import { ExerciseCard, KeyboardKgBar } from '../WorkoutLogger';
-import { dayKey, useStore } from '../store';
+import { addDays, dayKey, useStore } from '../store';
 import { PLAN_HABITS } from '../habitPresets';
-import { useBarScroll } from '../nav';
-import { colors, MIN_TAP, textOn, numBold, TAB_BAR_SPACE } from '../theme';
+import { scrollPageToTop, useBarScroll } from '../nav';
+import { setLiveRest } from '../liveRest';
+import { remindRest } from '../reminders';
+import { accentStyles, colors, MIN_TAP, numBold, TAB_BAR_SPACE, textOn } from '../theme';
+import { showToast } from '../toast';
+import { isVacation } from '../wellbeing';
 import {
-  MUSCLES,
-  WEEKLY_MAX,
   activeProgram,
+  closed,
   countSets,
   daysSinceTraining,
   exerciseInfo,
   lastTime,
   nextDay,
+  nextSet,
   prsOn,
   recentSessions,
   sessionDiffers,
@@ -33,11 +42,12 @@ import {
   sessionSummary,
   sessionsPerWeek,
   weekVolume,
+  workoutDay,
   workSets,
 } from '../training';
 
 const kg = (n) => `${Math.round(n * 100) / 100}`;
-const fmtSet = (s, secs) => `${s.kg > 0 ? `${kg(s.kg)} kg × ` : ''}${s.reps}${secs ? ' s' : s.kg > 0 ? '' : ' reps'}${s.rir != null ? ` @${s.rir >= 4 ? '4+' : s.rir}` : ''}`;
+const fmtSet = (s, secs) => `${s.kg > 0 ? `${kg(s.kg)} kg × ` : ''}${s.reps}${secs ? ' s' : s.kg > 0 ? '' : ' reps'}${s.rir != null ? ` (RIR ${s.rir >= 4 ? '4+' : s.rir})` : ''}`;
 const repsLabel = (r) => (r[0] === r[1] ? `${r[0]}` : `${r[0]}–${r[1]}`);
 
 export default function TrainScreen() {
@@ -48,13 +58,17 @@ export default function TrainScreen() {
   const now = useNow();
   const today = dayKey(now);
   const training = state.training;
+  const goal = state.nutrition?.goal;
+  const cutting = goal?.mode === 'custom' ? goal.aim === 'lose' : !!goal && phaseFor(state.plan, today).key === 'cut';
   const program = activeProgram(training);
-  const session = training.sessions[today];
+  // A workout that goes past midnight stays open, on the day it started.
+  const day = workoutDay(training, now.getTime());
+  const session = training.sessions[day];
   const week = weekVolume(training, today);
   const suggested = nextDay(training, program, today);
   const [pick, setPick] = useState(null);
   const chosen = program.days.find((d) => d.id === (pick ?? suggested)) || program.days[0] || null;
-  const [rest, setRest] = useState(null); // { ex, since, target }
+  const [rest, setRest] = useState(null); // { ex, name, since, target }
   const [picker, setPicker] = useState(null); // { mode: 'add' | 'swap', index }
   const swapping = picker?.mode === 'swap' ? session?.exercises[picker.index] : null;
   const [noteFor, setNoteFor] = useState(null);
@@ -62,17 +76,60 @@ export default function TrainScreen() {
   const [programs, setPrograms] = useState(null); // null, or { start }
   const [openDay, setOpenDay] = useState(null);
   const sinceLast = daysSinceTraining(training, today);
-  const recent = recentSessions(training).filter((d) => d !== today || session?.finished);
+  const recent = recentSessions(training).filter((d) => d !== day || session?.finished);
   const loggedSets = countSets(session);
   const plannedSets = session ? session.exercises.reduce((n, e) => n + e.sets.filter((s) => s.type !== 'warmup').length, 0) : 0;
-  const prsToday = session ? prsOn(training, today) : [];
+  const prsToday = session ? prsOn(training, day) : [];
+  // With the phone locked, a notification says when the rest is over and what comes next.
+  // The rest goes with its exercise when you move, swap or remove one.
+  const restAt = !rest || !session ? -1 : session.exercises[rest.ex]?.name === rest.name ? rest.ex : session.exercises.findIndex((e) => e.name === rest.name);
+  const next = restAt >= 0 && !session.finished ? nextSet(session, restAt) : null;
+  const restKey = next ? JSON.stringify({ from: rest.since, endsAt: rest.since + rest.target * 1000, next }) : '';
+  const restSettings = state.reminders;
+  useEffect(() => {
+    const resting = restKey ? JSON.parse(restKey) : null;
+    remindRest(resting, restSettings);
+    setLiveRest(resting);
+  }, [restKey, restSettings]);
+  // A set that beats your record says so the moment you tick it.
+  const records = prsToday.join('|');
+  const known = useRef(records);
+  useEffect(() => {
+    const fresh = records.split('|').filter((name) => name && !known.current.split('|').includes(name));
+    known.current = records;
+    if (!fresh.length) return;
+    Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success).catch(() => {});
+    showToast(`🏆 New record: ${fresh.join(', ')}`);
+  }, [records]);
+  // The party of a workout waits until it is finished, so a number still being typed when you tapped Finish counts too.
+  const finishing = useRef(false);
+  const done = !!session?.finished;
+  const { weights } = state.body;
+  const { cheerLifts } = store;
+  useEffect(() => {
+    if (!done || !finishing.current) return;
+    finishing.current = false;
+    scrollPageToTop('train'); // the report is up there
+    const { prs, sets } = sessionSummary(training, day);
+    const fresh = freshMilestones(training, weights, day);
+    const xp = `+${WORKOUT_XP + PR_XP * prs.length} XP`;
+    if (fresh.length) cheerLifts(fresh);
+    celebrate({
+      key: `workout-${day}`,
+      emoji: fresh.length ? '⭐' : prs.length ? '🏆' : '💪',
+      title: fresh.length ? milestoneText(fresh[0]) : prs.length > 1 ? `${prs.length} new records` : prs.length ? 'New record' : 'Workout done',
+      sub: fresh.length
+        ? `${fresh.length > 1 ? `And ${milestoneText(fresh[1])}` : milestoneFrom(fresh[0])} · ${xp}`
+        : `${prs.length === 1 ? `${prs[0]} · ` : ''}${sets} set${sets === 1 ? '' : 's'} · ${xp}`,
+    });
+  }, [done, training, weights, day, cheerLifts]);
   const cost = costPerWorkout(state, today);
   const view = state.prefs?.trainView === 'calories' ? 'calories' : 'workout';
   const minutes = session?.startedAt && !session.finished ? Math.max(0, Math.round((now.getTime() - session.startedAt) / 60000)) : null;
 
   const start = (dayId, logKg = session?.logKg !== false) => {
     Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Medium).catch(() => {});
-    store.startWorkout(today, dayId, logKg);
+    store.startWorkout(day, dayId, logKg);
     setPick(null);
     setRest(null);
     setKeepToday([]);
@@ -106,24 +163,30 @@ export default function TrainScreen() {
   const askToSave = (s) =>
     Alert.alert(`Keep today's changes in ${program.name}?`, `Next time ${sessionName(s)} will have the exercises you did today.`, [
       { text: 'Just today', style: 'cancel' },
-      { text: 'Keep them', onPress: () => store.saveSessionToProgram(today) },
+      { text: 'Keep them', onPress: () => store.saveSessionToProgram(day) },
     ]);
 
   const finish = () => {
+    Keyboard.dismiss(); // a number still being typed counts too
     const pending = session.exercises.reduce((n, e) => n + e.sets.filter((s) => s.done === false && !(s.reps > 0 && s.kg != null)).length, 0);
+    // As it will be saved: sets filled in but not ticked count, also for the records.
+    const saved = closed(session);
+    const sets = countSets(saved);
+    const records = prsOn({ ...training, sessions: { ...training.sessions, [day]: saved } }, day).length;
     Alert.alert(
       'Finish the workout?',
-      `${loggedSets} ${loggedSets === 1 ? 'set' : 'sets'} logged${pending ? `, ${pending} not done (they'll be left out)` : ''}. This ticks "${PLAN_HABITS.gym}" and gives +${WORKOUT_XP + PR_XP * prsToday.length} XP.`,
+      `${sets} ${sets === 1 ? 'set' : 'sets'} logged${pending ? `, ${pending} not done (they'll be left out)` : ''}. This ticks "${PLAN_HABITS.gym}" and gives +${WORKOUT_XP + PR_XP * records} XP.`,
       [
         { text: 'Keep going', style: 'cancel' },
         {
           text: 'Finish',
           onPress: () => {
-            Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success).catch(() => {});
+            finishing.current = true;
             const changed = session.program === program.id && sessionDiffers(program, session);
-            store.finishWorkout(today);
+            store.finishWorkout(day);
             setRest(null);
-            if (changed) setTimeout(() => askToSave(session), 400);
+            // Once the confetti is over.
+            if (changed) setTimeout(() => askToSave(session), 3600);
           },
         },
       ]
@@ -139,12 +202,12 @@ export default function TrainScreen() {
         : []),
       !session.finished
         ? session.logKg === false
-          ? { label: 'Log the weights (kg)', onPress: () => store.setWorkoutLogKg(today, true) }
-          : { label: 'Just tick sets (no kg)', onPress: () => store.setWorkoutLogKg(today, false) }
+          ? { label: 'Log the weights (kg)', onPress: () => store.setWorkoutLogKg(day, true) }
+          : { label: 'Just tick sets (no kg)', onPress: () => store.setWorkoutLogKg(day, false) }
         : null,
-      session.finished ? { label: 'Reopen the workout', onPress: () => store.reopenWorkout(today) } : null,
+      session.finished ? { label: 'Reopen the workout', onPress: () => store.reopenWorkout(day) } : null,
       session.finished && session.program === program.id && sessionDiffers(program, session)
-        ? { label: `Keep today's exercises in ${program.name}`, onPress: () => store.saveSessionToProgram(today) }
+        ? { label: `Keep today's exercises in ${program.name}`, onPress: () => store.saveSessionToProgram(day) }
         : null,
       {
         label: 'Delete this workout',
@@ -152,7 +215,7 @@ export default function TrainScreen() {
         onPress: () =>
           Alert.alert('Delete the workout?', 'Every set logged today is removed.', [
             { text: 'Cancel', style: 'cancel' },
-            { text: 'Delete', style: 'destructive', onPress: () => store.deleteWorkout(today) },
+            { text: 'Delete', style: 'destructive', onPress: () => store.deleteWorkout(day) },
           ]),
       },
     ].filter(Boolean));
@@ -166,27 +229,19 @@ export default function TrainScreen() {
       automaticallyAdjustKeyboardInsets
     >
       <Title sub={view === 'calories' ? undefined : `This week: ${week.sessions}/${sessionsPerWeek(training)} workouts`}>Train</Title>
-      <View style={styles.switch} accessibilityRole="tablist">
-        {[
+      <Segments
+        options={[
           ['workout', '🏋️ Workout'],
           ['calories', '🍽️ Calories'],
-        ].map(([k, label]) => (
-          <Pressable
-            key={k}
-            onPress={() => store.setPref('trainView', k)}
-            accessibilityRole="tab"
-            aria-selected={view === k}
-            style={[styles.switchBtn, view === k && styles.switchOn]}
-          >
-            <Text style={[styles.switchText, view === k && { color: colors.text }]}>{label}</Text>
-          </Pressable>
-        ))}
-      </View>
+        ]}
+        value={view}
+        onChange={(k) => store.setPref('trainView', k)}
+      />
       {view === 'calories' ? (
         <CaloriesView />
       ) : (
         <>
-          {!session && sinceLast != null && sinceLast >= 3 ? (
+          {!session && sinceLast != null && sinceLast >= 3 && !isVacation(state, today) ? (
             <View style={styles.nudge}>
               <Text style={styles.nudgeText}>{sinceLast} days since your last workout. Muscle is built and kept by training: get in there today.</Text>
             </View>
@@ -237,7 +292,7 @@ export default function TrainScreen() {
                   <View style={styles.preview}>
                     {chosen.exercises.map((e, i) => {
                       const info = exerciseInfo(e.name, training, e);
-                      const last = lastTime(training, e.name, today);
+                      const last = lastTime(training, e.name, today, { withKg: true });
                       const top = last ? last.sets.reduce((b, s) => ((s.kg || 0) > (b.kg || 0) || ((s.kg || 0) === (b.kg || 0) && s.reps > b.reps) ? s : b), last.sets[0]) : null;
                       return (
                         <Pressable
@@ -278,31 +333,29 @@ export default function TrainScreen() {
             </Card>
           ) : (
             <>
-              <Card style={session.finished ? { borderColor: colors.accent2 } : undefined}>
-                <View style={styles.rowBetween}>
-                  <View style={{ flex: 1 }}>
-                    <Text style={styles.cardTitle}>
-                      {session.finished ? '✅ ' : '🏋️ '}
-                      {sessionName(session)}
-                    </Text>
-                    <Text style={styles.muted}>
-                      {session.finished
-                        ? `${loggedSets} sets · done for today. Eat, sleep, grow.`
-                        : `${minutes != null ? `${minutes} min · ` : ''}${loggedSets}/${plannedSets} sets · tick ✓ as you go`}
-                    </Text>
+              {session.finished ? (
+                <WorkoutDone training={training} weights={weights} day={day} today={today} alterName={state.alterName} onMenu={sessionMenu} />
+              ) : (
+                <Card>
+                  <View style={styles.rowBetween}>
+                    <View style={{ flex: 1 }}>
+                      <Text style={styles.cardTitle}>🏋️ {sessionName(session)}</Text>
+                      <Text style={styles.muted}>
+                        {minutes != null ? `${minutes} min · ` : ''}
+                        {loggedSets}/{plannedSets} sets · tick ✓ as you go
+                      </Text>
+                    </View>
+                    <IconButton icon="ellipsis-horizontal" label="Workout options" onPress={sessionMenu} />
                   </View>
-                  <IconButton icon="ellipsis-horizontal" label="Workout options" onPress={sessionMenu} />
-                </View>
-                {!session.finished && plannedSets ? <ProgressBar value={loggedSets / plannedSets} color={colors.accent2} height={6} /> : null}
-                {prsToday.length ? (
-                  <Text style={styles.alterPr} accessibilityLiveRegion="polite">
-                    🏆 {state.alterName}: &quot;{prsToday.length === 1 ? `New record on ${prsToday[0]}! I felt that.` : `${prsToday.length} records today. We are getting strong.`}&quot;
-                  </Text>
-                ) : null}
-                {!session.finished && session.exercises.length === 0 ? (
-                  <Text style={[styles.muted, { marginTop: 8 }]}>An empty workout: add the exercises you do, one by one.</Text>
-                ) : null}
-              </Card>
+                  {plannedSets ? <ProgressBar value={loggedSets / plannedSets} color={colors.accent2} height={6} /> : null}
+                  {prsToday.length ? (
+                    <Text style={styles.alterPr} accessibilityLiveRegion="polite">
+                      🏆 {state.alterName}: &quot;{prsToday.length === 1 ? `New record on ${prsToday[0]}! I felt that.` : `${prsToday.length} records today. We are getting strong.`}&quot;
+                    </Text>
+                  ) : null}
+                  {session.exercises.length === 0 ? <Text style={[styles.muted, { marginTop: 8 }]}>An empty workout: add the exercises you do, one by one.</Text> : null}
+                </Card>
+              )}
 
               {session.exercises.map((ex, i) => (
                 <ExerciseCard
@@ -310,19 +363,20 @@ export default function TrainScreen() {
                   ex={ex}
                   index={i}
                   count={session.exercises.length}
-                  day={today}
+                  day={day}
                   training={training}
                   finished={session.finished}
                   logKg={session.logKg !== false}
+                  cutting={cutting}
                   onSetCount={(n) => askPlanSets(ex.name, n)}
                   actions={store}
-                  rest={rest?.ex === i ? rest : null}
+                  rest={restAt === i ? rest : null}
                   onRestChange={(target) => setRest((r) => (r ? { ...r, target } : r))}
                   onRestDismiss={() => setRest(null)}
                   onSwap={() => setPicker({ mode: 'swap', index: i })}
                   onNote={() => setNoteFor(i)}
                   onHistory={() => setHistoryFor(ex.name)}
-                  onSetDone={(target) => setRest({ ex: i, since: Date.now(), target })}
+                  onSetDone={(target) => setRest({ ex: i, name: ex.name, since: Date.now(), target })}
                 />
               ))}
 
@@ -335,34 +389,14 @@ export default function TrainScreen() {
             </>
           )}
 
-          <Card>
-            <Text style={styles.cardTitle}>Sets this week</Text>
-            <Text style={styles.muted}>Since Monday {shortDate(week.from)} · aim 10–20 hard sets per muscle</Text>
-            {cost ? (
-              <Text style={styles.muted}>{cost.each ? `Gym this month: €${cost.each.toFixed(2)} per workout (${cost.workouts} so far)` : `Gym: €${cost.fee}/month`}</Text>
-            ) : null}
-            <View style={{ gap: 10, marginTop: 12 }}>
-              {Object.entries(MUSCLES).map(([key, m]) => {
-                const n = week.sets[key];
-                const color = n >= m.target ? colors.accent2 : n > 0 ? colors.fire : colors.cardAlt;
-                return (
-                  <View key={key} accessible accessibilityLabel={`${m.label}: ${n} of ${m.target} sets`}>
-                    <View style={styles.rowBetween}>
-                      <Text style={styles.muscle}>{m.label}</Text>
-                      <Text style={[styles.muscleCount, n >= m.target && { color: colors.accent2 }]}>
-                        {n} / {m.target}
-                        {n > WEEKLY_MAX ? ' · too many' : ''}
-                      </Text>
-                    </View>
-                    <ProgressBar value={n / m.target} color={color} height={6} />
-                  </View>
-                );
-              })}
-            </View>
-          </Card>
+          <MuscleMap training={training} week={week} today={today} next={done ? nextDay(training, program, dayKey(addDays(now, 1))) : suggested} />
+          {session && !session.finished ? null : <StrengthCard training={training} weights={weights} today={today} onOpen={setHistoryFor} />}
 
           <Card>
             <Text style={styles.cardTitle}>History</Text>
+            {cost ? (
+              <Text style={styles.muted}>{cost.each ? `Gym this month: €${cost.each.toFixed(2)} per workout (${cost.workouts} so far)` : `Gym: €${cost.fee}/month`}</Text>
+            ) : null}
             {recent.length === 0 ? <Text style={[styles.muted, { marginTop: 6 }]}>Your finished workouts show up here.</Text> : null}
             {recent.map((d) => {
               const sum = sessionSummary(training, d);
@@ -373,7 +407,7 @@ export default function TrainScreen() {
                     onPress={() => setOpenDay(open ? null : d)}
                     accessibilityRole="button"
                     aria-expanded={open}
-                    accessibilityLabel={`${sum.name} on ${shortDate(d)}: ${sum.sets} sets, ${sum.volume} kilograms total${sum.minutes ? `, ${sum.minutes} minutes` : ''}${sum.prs.length ? `, ${sum.prs.length} records` : ''}`}
+                    accessibilityLabel={`${sum.name} on ${shortDate(d)}: ${sum.sets} sets${sum.volume ? `, ${sum.volume} kilograms total` : ''}${sum.minutes ? `, ${sum.minutes} minute${sum.minutes === 1 ? '' : 's'}` : ''}${sum.prs.length ? `, ${sum.prs.length} records` : ''}`}
                     style={styles.historyHead}
                   >
                     <View style={{ flex: 1 }}>
@@ -381,7 +415,9 @@ export default function TrainScreen() {
                         {sum.name} · {shortDate(d)}
                       </Text>
                       <Text style={styles.muted}>
-                        {sum.sets} sets · {fmt(sum.volume)} kg moved{sum.minutes ? ` · ${sum.minutes} min` : ''}
+                        {sum.sets} set{sum.sets === 1 ? '' : 's'}
+                        {sum.volume ? ` · ${fmt(sum.volume)} kg moved` : ''}
+                        {sum.minutes ? ` · ${sum.minutes} min` : ''}
                         {sum.prs.length ? ` · 🏆 ${sum.prs.length} PR` : ''}
                       </Text>
                     </View>
@@ -427,7 +463,7 @@ export default function TrainScreen() {
             placeholder="Seat height, grip, how it felt…"
             submitLabel="Save"
             initial={{ text: noteFor != null ? session?.exercises[noteFor]?.note || '' : '' }}
-            onSubmit={(text) => store.setExerciseNote(today, noteFor, text)}
+            onSubmit={(text) => store.setExerciseNote(day, noteFor, text)}
             onClose={() => setNoteFor(null)}
           />
           <PageSheet visible={!!picker} onClose={() => setPicker(null)}>
@@ -439,8 +475,8 @@ export default function TrainScreen() {
                 swapFor={swapping ? { name: swapping.name, muscle: exerciseInfo(swapping.name, training, swapping).muscle } : null}
                 onCancel={() => setPicker(null)}
                 onPick={(name, muscle) => {
-                  if (picker.mode === 'swap') store.replaceExercise(today, picker.index, name, muscle);
-                  else store.addExercise(today, name, muscle);
+                  if (picker.mode === 'swap') store.replaceExercise(day, picker.index, name, muscle);
+                  else store.addExercise(day, name, muscle);
                   setPicker(null);
                 }}
               />
@@ -461,11 +497,7 @@ export default function TrainScreen() {
   );
 }
 
-const styles = StyleSheet.create({
-  switch: { flexDirection: 'row', gap: 6, backgroundColor: colors.card, borderRadius: 14, padding: 4, marginBottom: 14, borderWidth: 1, borderColor: colors.border },
-  switchBtn: { flex: 1, minHeight: 40, borderRadius: 10, alignItems: 'center', justifyContent: 'center' },
-  switchOn: { backgroundColor: colors.accent },
-  switchText: { color: colors.muted, fontSize: 15, fontWeight: '700' },
+const styles = accentStyles(() => ({
   rowBetween: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center' },
   label: { color: colors.muted, fontSize: 11, fontWeight: '700', letterSpacing: 0.6 },
   programName: { color: colors.text, fontSize: 18, fontWeight: '800', marginTop: 2 },
@@ -487,12 +519,10 @@ const styles = StyleSheet.create({
   linkBtn: { flexDirection: 'row', alignItems: 'center', gap: 5, minHeight: MIN_TAP },
   link: { color: colors.accentText, fontSize: 15, fontWeight: '600' },
   alterPr: { color: '#FFC845', fontSize: 14, fontWeight: '600', marginTop: 10, lineHeight: 20 },
-  muscle: { color: colors.text, fontSize: 14, fontWeight: '600', marginBottom: 4 },
-  muscleCount: { color: colors.muted, fontSize: 13, fontWeight: '700' },
   historyRow: { borderTopWidth: 1, borderTopColor: colors.border, marginTop: 10, paddingTop: 4 },
   historyHead: { flexDirection: 'row', alignItems: 'center', minHeight: MIN_TAP },
   historyName: { color: colors.text, fontSize: 15, fontWeight: '700' },
   chevron: { color: colors.muted, fontSize: 16, paddingLeft: 10 },
   historySets: { color: colors.muted, fontSize: 13, lineHeight: 19, marginBottom: 4 },
   rule: { color: colors.muted, fontSize: 13, lineHeight: 19, marginTop: 6 },
-});
+}));

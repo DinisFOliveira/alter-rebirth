@@ -1,10 +1,13 @@
 import React, { useState } from 'react';
 import { Modal, Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
+import * as Haptics from 'expo-haptics';
 import { Ionicons } from '@expo/vector-icons';
 import AlterAvatar from '../AlterAvatar';
+import Scenery, { sceneFor } from '../Scenery';
 import ProgramCard from '../ProgramCard';
-import { STAGES, stageIndexFor } from '../alter';
-import { Card, ProgressBar, PromptModal } from '../components';
+import { stageIndexFor, stages, wornStage } from '../alter';
+import { ALTER_STYLES, alterStyle } from '../alterStyle';
+import { Button, Card, ProgressBar, PromptModal } from '../components';
 import { useBarScroll } from '../nav';
 import { colors, pixelBold, TAB_BAR_SPACE } from '../theme';
 import { dayKey, useStore } from '../store';
@@ -15,7 +18,7 @@ import { useNow } from '../now';
 export default function AlterScreen() {
   // The page tells the tab bar how it scrolls, so the bar shrinks on the way down.
   const barScroll = useBarScroll();
-  const { state, setAlterName } = useStore();
+  const { state, setAlterName, setPref } = useStore();
   const [renaming, setRenaming] = useState(false);
 
   const now = useNow();
@@ -24,8 +27,27 @@ export default function AlterScreen() {
   const lv = prog;
   const mood = alterMood(state, today, prog.todayPerfect, prog.missedYesterday);
   const [pathOpen, setPathOpen] = useState(false);
-  const stageIndex = stageIndexFor(lv.level);
-  const stage = STAGES[stageIndex];
+  // The style picked shows in the card at once; the app takes it as the card closes, because every screen is made again.
+  const [style, setStyle] = useState(alterStyle);
+  const levelStage = stageIndexFor(lv.level);
+  const stageIndex = wornStage(state, levelStage);
+  // The alter tapped in the path, waiting to know if you want to equip it.
+  const [asked, setAsked] = useState(null);
+  const tried = asked === null ? null : stages(style)[asked];
+  const closePath = () => {
+    setPathOpen(false);
+    setAsked(null);
+    if (style !== alterStyle()) setPref('alterStyle', style);
+  };
+  const equip = () => {
+    Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success).catch(() => {});
+    // The one of your level isn't kept as a choice: it goes on changing as you level up.
+    setPref('alterStage', asked === levelStage ? null : asked);
+    closePath();
+  };
+  const [hero, setHero] = useState({ w: 0, h: 0 });
+  const scene = sceneFor(prog.streak);
+  const stage = stages()[stageIndex];
   const lastStrike = prog.strikes === RULES.strikesToRelapse - 1;
   const healNote = prog.healIn ? `${prog.healIn} perfect ${prog.healIn === 1 ? 'day' : 'days'} in a row ${prog.healIn === 1 ? 'heals' : 'heal'} a strike.` : '';
   const strikeNote = lastStrike ? `One more missed day and ${state.alterName} drops a level. ${healNote}`.trim() : healNote;
@@ -33,7 +55,11 @@ export default function AlterScreen() {
   return (
     <View style={{ flex: 1 }}>
       <ScrollView {...barScroll} contentContainerStyle={{ padding: 20, paddingBottom: TAB_BAR_SPACE }}>
-        <View style={styles.hero}>
+        <View style={styles.hero} onLayout={(e) => setHero({ w: e.nativeEvent.layout.width, h: e.nativeEvent.layout.height })}>
+          {/* The sky follows your perfect days in a row. */}
+          <View style={StyleSheet.absoluteFill} pointerEvents="none" accessibilityElementsHidden importantForAccessibility="no-hide-descendants">
+            <Scenery streak={prog.streak} width={hero.w} height={hero.h} tag="alter" />
+          </View>
           <Pressable
             onPress={() => setRenaming(true)}
             style={styles.nameRow}
@@ -42,14 +68,14 @@ export default function AlterScreen() {
             accessibilityLabel={`${state.alterName}. Rename your alter`}
           >
             <Text style={styles.name}>{state.alterName}</Text>
-            <Ionicons name="pencil" size={16} color={colors.muted} />
+            <Ionicons name="pencil" size={16} color="#D5D8E6" />
           </Pressable>
           <Text style={[styles.stage, { color: stage.color }]}>
             {stage.name.toUpperCase()} · LEVEL {lv.level}
           </Text>
           {/* The ⓘ sits in the alter's corner, whatever shows under it. */}
           <View style={styles.avatarBox}>
-            <AlterAvatar stage={stageIndex} size={240} mood={mood.key} />
+            <AlterAvatar stage={stageIndex} size={240} mood={mood.key} label={`${state.alterName}, a level ${lv.level} alter`} />
             <Pressable
               onPress={() => setPathOpen(true)}
               style={styles.info}
@@ -60,6 +86,11 @@ export default function AlterScreen() {
               <Text style={styles.infoText}>i</Text>
             </Pressable>
           </View>
+          <Text style={styles.sceneText}>
+            🔥 {prog.streak} perfect {prog.streak === 1 ? 'day' : 'days'}
+            {scene.next ? ` · ${scene.nextName} in ${scene.next} ${scene.next === 1 ? 'day' : 'days'}` : ''}
+          </Text>
+        </View>
           {/* Strikes show only once you have one. */}
           {prog.strikes > 0 ? (
             <View
@@ -73,7 +104,6 @@ export default function AlterScreen() {
               <Text style={[styles.strikeNote, lastStrike && { color: colors.danger }]}>{strikeNote}</Text>
             </View>
           ) : null}
-        </View>
 
         <ProgramCard />
 
@@ -90,33 +120,83 @@ export default function AlterScreen() {
           </Text>
         </Card>
 
-        <Modal visible={pathOpen} transparent animationType="fade" onRequestClose={() => setPathOpen(false)}>
+        <Modal visible={pathOpen} transparent animationType="fade" onRequestClose={closePath}>
           <View style={styles.backdrop}>
             {/* Tapping the dimmed area around the card closes it. */}
-            <Pressable style={StyleSheet.absoluteFill} onPress={() => setPathOpen(false)} accessibilityRole="button" accessibilityLabel="Close" />
+            <Pressable style={StyleSheet.absoluteFill} onPress={closePath} accessibilityRole="button" accessibilityLabel="Close" />
             <View style={styles.pathCard} accessibilityViewIsModal>
               <View style={styles.rowBetween}>
                 <Text style={styles.pathTitle} accessibilityRole="header">
-                  Evolution path
+                  {tried ? `Equip ${tried.name}?` : 'Evolution path'}
                 </Text>
-                <Pressable onPress={() => setPathOpen(false)} hitSlop={12} accessibilityRole="button" accessibilityLabel="Close">
+                <Pressable onPress={closePath} hitSlop={12} accessibilityRole="button" accessibilityLabel="Close">
                   <Ionicons name="close" size={20} color={colors.muted} />
                 </Pressable>
               </View>
-              <View style={styles.path}>
-                {STAGES.map((st, i) => {
-                  // Once unlocked, an alter stays unlocked, even after a relapse.
-                  const unlocked = i <= Math.max(stageIndex, state.bestStage ?? 0);
-                  return (
-                    <View key={st.name} style={[styles.pathItem, unlocked && { borderColor: st.color }]}>
-                      <AlterAvatar stage={i} size={48} animated={false} locked={!unlocked} />
-                      {unlocked ? null : <Ionicons name="lock-closed" size={11} color={colors.muted} style={styles.pathLock} />}
-                      <Text style={[styles.pathName, unlocked && { color: st.color }]}>{unlocked ? st.name : '???'}</Text>
-                      <Text style={styles.pathLevel}>Lv {st.minLevel}</Text>
-                    </View>
-                  );
-                })}
-              </View>
+              {tried ? (
+                <View style={styles.tried}>
+                  <AlterAvatar stage={asked} size={220} look={style} tag="tried" />
+                  <Text style={[styles.triedLevel, { color: tried.color }]}>LEVEL {tried.minLevel}</Text>
+                  <Text style={styles.triedText}>{tried.desc}</Text>
+                  <View style={styles.triedButtons}>
+                    <Button outline label="Not now" color={colors.muted} onPress={() => setAsked(null)} style={{ flex: 1 }} />
+                    <Button label="Equip" color={tried.color} onPress={equip} style={{ flex: 1 }} />
+                  </View>
+                </View>
+              ) : (
+                <>
+                  {/* Tapping one you have unlocked asks if you want to equip it. */}
+                  <View style={styles.path}>
+                    {stages(style).map((st, i) => {
+                      // Once unlocked, an alter stays unlocked, even after a relapse.
+                      const unlocked = i <= Math.max(levelStage, state.bestStage ?? 0);
+                      const on = i === stageIndex;
+                      return (
+                        <Pressable
+                          key={st.name}
+                          disabled={!unlocked || on}
+                          onPress={() => {
+                            Haptics.selectionAsync().catch(() => {});
+                            setAsked(i);
+                          }}
+                          style={[styles.pathItem, unlocked ? on && { borderColor: st.color, backgroundColor: `${st.color}1F` } : styles.pathLocked]}
+                          accessibilityRole="button"
+                          accessibilityState={{ selected: on, disabled: !unlocked || on }}
+                          accessibilityLabel={!unlocked ? `Locked until level ${st.minLevel}` : `${st.name}, level ${st.minLevel}${on ? ', equipped' : ''}`}
+                        >
+                          <AlterAvatar stage={i} size={48} animated={false} locked={!unlocked} look={style} tag={`path${style}`} />
+                          {unlocked ? null : <Ionicons name="lock-closed" size={11} color={colors.muted} style={styles.pathLock} />}
+                          <Text style={[styles.pathName, unlocked && { color: st.color }]}>{unlocked ? st.name : '???'}</Text>
+                          <Text style={styles.pathLevel}>Lv {st.minLevel}</Text>
+                        </Pressable>
+                      );
+                    })}
+                  </View>
+                  {/* Your alter in each style: tapping one shows the whole path in it. */}
+                  <View style={styles.path} accessibilityRole="radiogroup" accessibilityLabel="Style of your alter">
+                    {ALTER_STYLES.map(({ key, name }) => {
+                      const on = key === style;
+                      const st = stages(key)[stageIndex];
+                      return (
+                        <Pressable
+                          key={key}
+                          onPress={() => {
+                            Haptics.selectionAsync().catch(() => {});
+                            setStyle(key);
+                          }}
+                          style={[styles.look, on && { borderColor: st.color, backgroundColor: `${st.color}1F` }]}
+                          accessibilityRole="radio"
+                          accessibilityState={{ checked: on }}
+                          accessibilityLabel={name}
+                        >
+                          <AlterAvatar stage={stageIndex} size={62} animated={false} look={key} tag={`look${key}`} />
+                          <Text style={[styles.lookName, on && { color: st.color }]}>{name}</Text>
+                        </Pressable>
+                      );
+                    })}
+                  </View>
+                </>
+              )}
             </View>
           </View>
         </Modal>
@@ -135,36 +215,35 @@ export default function AlterScreen() {
 }
 
 const styles = StyleSheet.create({
-  bubble: { backgroundColor: colors.card, borderRadius: 16, padding: 12, borderWidth: 1, borderColor: colors.border, alignSelf: 'stretch', marginTop: 6 },
-  bubbleMood: { color: colors.text, fontSize: 14, fontWeight: '700', lineHeight: 20 },
-  bubbleLine: { color: colors.muted, fontSize: 14, lineHeight: 20, marginTop: 4 },
-  hero: { alignItems: 'center', marginBottom: 18 },
+  hero: { alignItems: 'center', marginBottom: 14, paddingTop: 18, paddingBottom: 16, borderRadius: 24, overflow: 'hidden', backgroundColor: '#07070F' },
   avatarBox: { alignSelf: 'stretch', alignItems: 'center' },
   // Under the alter, with room around it: the strikes and what they mean.
-  strikes: { alignItems: 'center', marginTop: 14, paddingHorizontal: 24 },
+  strikes: { alignItems: 'center', marginTop: 2, marginBottom: 18, paddingHorizontal: 24 },
   strikeIcons: { fontSize: 18, letterSpacing: 1 },
   strikeNote: { color: colors.muted, fontSize: 13, lineHeight: 18, textAlign: 'center', marginTop: 6 },
   nameRow: { flexDirection: 'row', alignItems: 'center', gap: 8 },
   name: { color: colors.text, fontSize: 30, fontWeight: '800', letterSpacing: 0, ...pixelBold },
-  stage: { fontSize: 13, fontWeight: '800', letterSpacing: 1.5, marginTop: 4 },
-  desc: { color: colors.muted, textAlign: 'center', fontSize: 15, lineHeight: 21, paddingHorizontal: 12 },
+  // A dark pill, so the stage's colour reads on any sky.
+  stage: { fontSize: 13, fontWeight: '800', letterSpacing: 1.5, marginTop: 6, paddingHorizontal: 12, paddingVertical: 4, borderRadius: 12, overflow: 'hidden', backgroundColor: 'rgba(8, 8, 16, 0.72)' },
+  sceneText: { color: '#F2F2F7', fontSize: 14, fontWeight: '600', marginTop: 4 },
   rowBetween: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center' },
   cardTitle: { color: colors.text, fontSize: 17, fontWeight: '700' },
   muted: { color: colors.muted, fontSize: 14 },
   // The small ⓘ in the corner of the alter: opens the evolution path.
   info: {
     position: 'absolute',
-    right: 4,
+    right: 14,
     bottom: 8,
     width: 30,
     height: 30,
     borderRadius: 15,
     borderWidth: 1.5,
-    borderColor: colors.muted,
+    borderColor: '#D5D8E6',
+    backgroundColor: 'rgba(8, 8, 16, 0.6)',
     alignItems: 'center',
     justifyContent: 'center',
   },
-  infoText: { color: colors.muted, fontSize: 15, marginTop: -1, ...pixelBold },
+  infoText: { color: '#F2F2F7', fontSize: 15, marginTop: -1, ...pixelBold },
   backdrop: { flex: 1, backgroundColor: 'rgba(0,0,0,0.6)', justifyContent: 'center', padding: 16 },
   pathCard: { backgroundColor: colors.card, borderRadius: 22, padding: 16, borderWidth: 1, borderColor: colors.border, gap: 14 },
   pathTitle: { color: colors.text, fontSize: 18, ...pixelBold },
@@ -177,9 +256,18 @@ const styles = StyleSheet.create({
     backgroundColor: colors.card,
     borderRadius: 14,
     paddingVertical: 8,
-    borderWidth: 1,
+    borderWidth: 1.5,
     borderColor: colors.border,
   },
+  // The one being tried on.
+  tried: { alignItems: 'center' },
+  triedLevel: { fontSize: 13, letterSpacing: 1.5, marginTop: 8, ...pixelBold },
+  triedText: { color: colors.muted, fontSize: 15, lineHeight: 21, textAlign: 'center', marginTop: 8, paddingHorizontal: 8 },
+  triedButtons: { flexDirection: 'row', alignSelf: 'stretch', gap: 10, marginTop: 20 },
+  look: { width: '22%', flexGrow: 1, alignItems: 'center', gap: 4, borderRadius: 14, paddingVertical: 8, paddingHorizontal: 4, borderWidth: 1.5, borderColor: colors.border, backgroundColor: colors.cardAlt },
+  lookName: { color: colors.muted, fontSize: 11, lineHeight: 14, fontWeight: '700', textAlign: 'center' },
+  // Lighter, so the black silhouette shows.
+  pathLocked: { backgroundColor: colors.borderHi, borderColor: colors.borderHi },
   pathLock: { position: 'absolute', top: 6, right: 6 },
   pathName: { color: colors.muted, fontSize: 10, fontWeight: '700', marginTop: 2 },
   pathLevel: { color: colors.muted, fontSize: 10, marginTop: 1 },

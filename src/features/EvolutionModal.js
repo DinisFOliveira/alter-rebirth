@@ -2,9 +2,10 @@ import React, { useEffect, useState } from 'react';
 import { Animated, Easing, Modal, Platform, StyleSheet, Text, View } from 'react-native';
 import * as Haptics from 'expo-haptics';
 import AlterAvatar from './AlterAvatar';
-import { STAGES } from './alter';
+import { stages } from './alter';
+import { alterStyle } from './alterStyle';
 import { Button } from './components';
-import { colors, pixel, pixelBold } from './theme';
+import { accentsOf, colors, pixel, pixelBold } from './theme';
 
 const native = Platform.OS !== 'web';
 const POP = Easing.bezier(0.34, 1.56, 0.64, 1);
@@ -20,23 +21,25 @@ const REVEAL_AT = SHAKE_FROM + SHAKES * SHAKE_MS;
  * Full-screen celebration when the alter reaches a new level.
  * The first time an alter is unlocked it shows up as a black silhouette, trembles while the phone
  * buzzes harder and harder, then a flash reveals it with its description and a push to keep going.
+ * Then it asks whether to equip it or keep the one you are `wearing`: `onClose(true)` or `onClose(false)`.
  * An alter unlocked before (reached again after a relapse) plays the same, without the silhouette.
  */
-export default function EvolutionModal({ stage, name, visible, firstTime = true, onClose }) {
-  const s = STAGES[stage];
+export default function EvolutionModal({ stage, wearing, name, visible, firstTime = true, onClose }) {
+  const s = stages()[stage];
   if (!s) return null;
   return (
-    <Modal visible={visible} transparent animationType="fade" onRequestClose={onClose}>
-      {visible ? <Evolution s={s} stage={stage} name={name} firstTime={firstTime} onClose={onClose} /> : null}
+    <Modal visible={visible} transparent animationType="fade" onRequestClose={() => onClose(true)}>
+      {visible ? <Evolution s={s} stage={stage} wearing={wearing} name={name} firstTime={firstTime} onClose={onClose} /> : null}
     </Modal>
   );
 }
 
 const buzz = (style) => Haptics.impactAsync(style).catch(() => {});
 
-function Evolution({ s, stage, name, firstTime, onClose }) {
+function Evolution({ s, stage, wearing, name, firstTime, onClose }) {
   const [revealed, setRevealed] = useState(false);
   const [done, setDone] = useState(false);
+  const accents = accentsOf(alterStyle());
   const [a] = useState(() => ({
     appear: new Animated.Value(0),
     shake: new Animated.Value(0),
@@ -103,7 +106,7 @@ function Evolution({ s, stage, name, firstTime, onClose }) {
 
       <Animated.View style={[styles.stage, { opacity: a.appear, transform: [{ translateX: x }, { rotate: tilt }, { scale: revealed ? a.pop : 1 }] }]}>
         {/* A soft light behind the figure: the black silhouette stands out, and it trembles even when there is none. */}
-        <View style={[styles.halo, { backgroundColor: revealed ? `${s.color}26` : 'rgba(255,255,255,0.07)' }]} />
+        <View style={[styles.halo, { backgroundColor: revealed ? `${s.color}26` : 'rgba(255,255,255,0.12)' }]} />
         {revealed ? (
           <AlterAvatar stage={stage} size={260} />
         ) : firstTime ? (
@@ -120,7 +123,9 @@ function Evolution({ s, stage, name, firstTime, onClose }) {
         <Text style={styles.level}>LEVEL {s.minLevel}</Text>
         <Text style={styles.desc}>{s.desc}</Text>
         {s.motivation ? <Text style={styles.motivation}>{s.motivation}</Text> : null}
-        <Button label="Continue" color={s.color} onPress={onClose} style={{ alignSelf: 'stretch', marginTop: 24 }} />
+        {accents[stage] !== accents[wearing] ? <Text style={[styles.newColor, { color: s.color }]}>🎨 Equip it and the app takes its colour</Text> : null}
+        <Button label={wearing === stage ? 'Continue' : `Equip ${s.name}`} color={s.color} onPress={() => onClose(true)} style={{ alignSelf: 'stretch', marginTop: 24 }} />
+        {wearing === stage ? null : <Button outline label={`Keep ${stages()[wearing].name}`} color={colors.muted} onPress={() => onClose(false)} style={{ alignSelf: 'stretch', marginTop: 10 }} />}
       </Animated.View>
 
       <Animated.View pointerEvents="none" style={[StyleSheet.absoluteFill, styles.flash, { opacity: a.flash }]} />
@@ -138,12 +143,14 @@ const styles = StyleSheet.create({
   },
   kicker: { color: 'rgba(255,255,255,0.6)', letterSpacing: 3, fontSize: 13, ...pixel },
   stage: { width: 280, height: 280, alignItems: 'center', justifyContent: 'center', marginVertical: 8 },
-  halo: { position: 'absolute', width: 240, height: 240, borderRadius: 120 },
+  // Wider than the wings, or a black alter would be lost in the dark.
+  halo: { position: 'absolute', width: 296, height: 296, borderRadius: 148 },
   info: { alignSelf: 'stretch', alignItems: 'center' },
   title: { color: '#fff', fontSize: 26, textAlign: 'center', ...pixelBold },
   stageName: { fontSize: 30, marginTop: 6, ...pixelBold },
   level: { color: colors.muted, fontSize: 12, letterSpacing: 2, marginTop: 2, ...pixel },
   desc: { color: 'rgba(255,255,255,0.75)', textAlign: 'center', fontSize: 16, lineHeight: 22, marginTop: 12 },
   motivation: { color: colors.text, textAlign: 'center', fontSize: 15, lineHeight: 21, fontWeight: '700', marginTop: 10 },
+  newColor: { fontSize: 14, fontWeight: '600', textAlign: 'center', marginTop: 14 },
   flash: { backgroundColor: '#FFFFFF' },
 });

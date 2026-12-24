@@ -2,6 +2,7 @@ import React from 'react';
 import { Pressable, StyleSheet, Text, View } from 'react-native';
 import Svg, { Circle } from 'react-native-svg';
 import { addDays, dayKey, parseDay } from './dates';
+import { wayOf } from './foodStats';
 import { remaining } from './nutrition';
 import { colors, num } from './theme';
 
@@ -10,6 +11,7 @@ const SIZE = 40;
 const STROKE = 3;
 const R = (SIZE - STROKE) / 2;
 const C = 2 * Math.PI * R;
+const OVER = '#C4834A'; // the macros' own colour for it
 
 /** The Monday of the week a day is in. */
 export const mondayOf = (key) => {
@@ -18,7 +20,8 @@ export const mondayOf = (key) => {
 };
 
 /**
- * A week of days, Monday first. Each day's ring fills with what you ate against that day's goal.
+ * A week of days, Monday first. Each day's ring fills with what you ate against that day's goal, and turns green
+ * once it's there. Well over it turns brown, but not while you gain.
  * Days after today, or older than `oldest`, can't be picked.
  */
 export default function WeekStrip({ state, selected, today, oldest, onPick }) {
@@ -30,9 +33,11 @@ export default function WeekStrip({ state, selected, today, oldest, onPick }) {
         const on = d === selected;
         const off = d > today || d < oldest;
         const r = off ? null : remaining(state, d);
-        const goal = r ? r.targets.kcal + r.exercise.kcal : 0;
-        const pct = r && goal ? Math.min(1, r.food.kcal / goal) : 0;
-        const over = r && goal ? r.food.kcal > goal * 1.05 : false;
+        // Before you set a goal there's nothing to compare with: a full ring means something was logged.
+        const goal = r && state.nutrition?.goal ? r.targets.kcal + r.exercise.kcal : 0;
+        const pct = goal ? Math.min(1, r.food.kcal / goal) : r?.food.kcal ? 1 : 0;
+        const over = goal ? r.food.kcal > goal * 1.05 && wayOf(state, d, r.targets) < 1 : false;
+        const there = goal ? r.food.kcal >= goal - 50 : false;
         const date = parseDay(d);
         const name = date.toLocaleDateString('en-GB', { weekday: 'long', day: 'numeric', month: 'long' });
         return (
@@ -42,7 +47,7 @@ export default function WeekStrip({ state, selected, today, oldest, onPick }) {
             disabled={off}
             accessibilityRole="button"
             accessibilityState={{ selected: on, disabled: off }}
-            accessibilityLabel={r ? `${name}, ${Math.round(r.food.kcal)} of ${goal} kcal` : name}
+            accessibilityLabel={r ? `${name}, ${Math.round(r.food.kcal)}${goal ? ` of ${goal}` : ''} kcal` : name}
             style={styles.day}
           >
             <Text style={[styles.letter, on && { color: colors.text }]}>{LETTERS[i]}</Text>
@@ -54,7 +59,7 @@ export default function WeekStrip({ state, selected, today, oldest, onPick }) {
                     cx={SIZE / 2}
                     cy={SIZE / 2}
                     r={R}
-                    stroke={over ? colors.danger : colors.accentText}
+                    stroke={over ? OVER : there ? colors.accent2 : colors.accentText}
                     strokeWidth={STROKE}
                     fill="none"
                     strokeLinecap="round"

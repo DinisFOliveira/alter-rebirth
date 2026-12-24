@@ -1,16 +1,18 @@
 /**
  * Local reminders (they work in Expo Go: no push server needed).
- * Each reminder is scheduled for each of the next DAYS_AHEAD days, so today's can be dropped as soon
- * as you've done it (see remindersConfig.js). Every sync cancels everything and schedules again.
+ * Each reminder is scheduled for each of the next AWAY_AFTER days, so today's can be dropped as soon
+ * as you've done it; what comes less often, up to DAYS_AHEAD (see remindersConfig.js). Every sync cancels everything and schedules again.
  */
 import { Platform } from 'react-native';
 import * as Notifications from 'expo-notifications';
 import { addDays, dayKey } from './dates';
 import { nextInbody } from './plan';
 import { runningTimer } from './habitTimers';
-import { haircutStatus, nextQuitMilestone } from './life';
+import { breakMinutes, haircutStatus, nextQuitMilestone } from './life';
+import { goTo } from './links';
 import { chargesOn, eur } from './money';
-import { DAYS_AHEAD, REMINDERS, reminderBody, shouldRemind, timeOf } from './remindersConfig';
+import { AWAY_AFTER, AWAY_TIME, DAYS_AHEAD, REMINDERS, awayReminder, reminderBody, reminderTitle, shouldRemind, timeOf } from './remindersConfig';
+import { isVacation } from './wellbeing';
 
 export { REMINDERS, timeOf } from './remindersConfig';
 export { shiftTime } from './clock';
@@ -22,13 +24,24 @@ export const supported = Platform.OS === 'ios' || Platform.OS === 'android';
 if (supported) {
   // Show reminders even while the app is open.
   Notifications.setNotificationHandler({
-    handleNotification: async () => ({
-      shouldPlaySound: true,
-      shouldSetBadge: false,
-      shouldShowBanner: true,
-      shouldShowList: true,
-    }),
+    handleNotification: async ({ request }) => {
+      // The end of a rest already buzzes and turns green in the open app.
+      const show = !request.content.data?.rest;
+      return { shouldPlaySound: show, shouldSetBadge: false, shouldShowBanner: show, shouldShowList: show };
+    },
   });
+  // Tapping one goes to what it is about, also when that tap is what opened the app.
+  let last = null;
+  const tapped = (response) => {
+    const { request, date } = response?.notification ?? {};
+    const id = request && `${request.identifier} ${date}`;
+    if (!id || id === last) return;
+    last = id;
+    goTo(request.content.data?.open, request.content.data?.day);
+    Notifications.clearLastNotificationResponse();
+  };
+  Notifications.addNotificationResponseReceivedListener(tapped);
+  tapped(Notifications.getLastNotificationResponse());
 }
 
 /** Asks for permission if needed. Returns true when reminders can be shown. */
@@ -47,9 +60,25 @@ const at = (day, hhmm) => {
   return new Date(y, m - 1, d, h, min);
 };
 
+// The rest between sets rings too, so the phone can stay in your pocket. It isn't in the state: it lives
+// here, so scheduling everything again (which cancels it) can put it back.
+const REST_ID = 'rest';
+let rest = null; // { endsAt, next: { name, set, of } }
+
+async function scheduleRest() {
+  if (!rest || rest.endsAt <= Date.now()) return;
+  const { name, set, of } = rest.next;
+  await Notifications.scheduleNotificationAsync({
+    identifier: REST_ID,
+    content: { title: '💪 Rest over', body: `Next: ${name}, set ${set} of ${of}.`, data: { rest: true, open: 'workout' } },
+    trigger: { type: Notifications.SchedulableTriggerInputTypes.DATE, date: new Date(rest.endsAt) },
+  });
+}
+
 async function schedule(state) {
   const settings = state.reminders || {};
   await Notifications.cancelAllScheduledNotificationsAsync();
+  if (!settings.off?.timer) await scheduleRest();
   const now = new Date();
   const later = (date) => date > now;
   // The focus timer always rings when it ends (you started it), even with daily reminders off.
@@ -58,7 +87,8 @@ async function schedule(state) {
     await Notifications.scheduleNotificationAsync({
       content: {
         title: focus ? '⏱️ Focus block done' : '☕ Break over',
-        body: focus ? 'Nice work. Take 5 minutes away from the screen.' : 'Ready for another block? Open the timer.',
+        body: focus ? `Nice work. Take ${breakMinutes((state.timer.endsAt - state.timer.startedAt) / 60000)} minutes away from the screen.` : 'Ready for another block? The timer is a tap away.',
+        data: { open: 'focus' },
       },
       trigger: { type: Notifications.SchedulableTriggerInputTypes.DATE, date: new Date(state.timer.endsAt) },
     });
@@ -68,7 +98,7 @@ async function schedule(state) {
   const timed = run && state.habits.find((h) => h.id === run.id);
   if (timed && later(new Date(run.endsAt)) && !settings.off?.timer) {
     await Notifications.scheduleNotificationAsync({
-      content: { title: `${timed.emoji} ${timed.name} done`, body: "Time's up. It's ticked for you." },
+      content: { title: `${timed.emoji} ${timed.name} done`, body: "Time's up. It's ticked for you.", data: { open: 'habits' } },
       trigger: { type: Notifications.SchedulableTriggerInputTypes.DATE, date: new Date(run.endsAt) },
     });
   }
@@ -76,12 +106,17 @@ async function schedule(state) {
   const today = dayKey(now);
   for (let i = 0; i < DAYS_AHEAD; i += 1) {
     const day = dayKey(addDays(now, i));
+    if (i >= AWAY_AFTER) {
+      const hello = settings.off?.away || isVacation(state, day) ? null : awayReminder(state, i);
+      if (hello) await Notifications.scheduleNotificationAsync({ content: { ...hello, data: { open: 'habits' } }, trigger: { type: Notifications.SchedulableTriggerInputTypes.DATE, date: at(day, AWAY_TIME) } });
+      continue;
+    }
     for (const r of REMINDERS) {
       if (settings.off?.[r.key]) continue;
       const date = at(day, timeOf(settings, r.key));
       if (date <= now || !shouldRemind(r.key, state, day, today)) continue;
       await Notifications.scheduleNotificationAsync({
-        content: { title: r.title, body: reminderBody(r, state, day, today) },
+        content: { title: reminderTitle(r, settings), body: reminderBody(r, state, day, today), data: { open: r.open, day } },
         trigger: { type: Notifications.SchedulableTriggerInputTypes.DATE, date },
       });
     }
@@ -92,7 +127,7 @@ async function schedule(state) {
       const m = nextQuitMilestone(q, now.getTime());
       if (m && m.at - now.getTime() < DAYS_AHEAD * 24 * 60 * 60 * 1000) {
         await Notifications.scheduleNotificationAsync({
-          content: { title: `🏅 ${m.label} free!`, body: `${m.label} without ${q.name.toLowerCase()}. Be proud of that.` },
+          content: { title: `🏅 ${m.label} free!`, body: `${m.label} without ${q.name.toLowerCase()}. Be proud of that.`, data: { open: 'today' } },
           trigger: { type: Notifications.SchedulableTriggerInputTypes.DATE, date: new Date(m.at) },
         });
       }
@@ -109,6 +144,7 @@ async function schedule(state) {
         content: {
           title: `🔁 ${eur(total)} charged tomorrow`,
           body: `${charges.map((c) => `${c.name} ${eur(c.amount)}`).join(', ')}. Still using ${charges.length === 1 ? 'it' : 'them'}?`,
+          data: { open: 'money' },
         },
         trigger: { type: Notifications.SchedulableTriggerInputTypes.DATE, date },
       });
@@ -120,17 +156,18 @@ async function schedule(state) {
     const date = at(hair.due ? dayKey(addDays(now, 1)) : hair.dueOn, '10:00');
     if (later(date)) {
       await Notifications.scheduleNotificationAsync({
-        content: { title: '💇 Haircut time', body: '4 weeks since the last one. Book it and tap "Done" on Today when it is done.' },
+        content: { title: '💇 Haircut time', body: '4 weeks since the last one. After it, tap “Done today” on Today.', data: { open: 'today' } },
         trigger: { type: Notifications.SchedulableTriggerInputTypes.DATE, date },
       });
     }
   }
-  // The next InBody scan, on its due morning.
-  if (!settings.off?.inbody) {
-    const date = at(nextInbody(state, today).due, `${INBODY_HOUR}:00`);
+  // The next InBody scan, on its due morning (for those who have done one).
+  const scan = nextInbody(state, today);
+  if (scan.last && !settings.off?.inbody) {
+    const date = at(scan.due, `${INBODY_HOUR}:00`);
     if (date > now) {
       await Notifications.scheduleNotificationAsync({
-        content: { title: '📏 InBody day', body: 'Scan in the morning, fasted, then add the result in your plan.' },
+        content: { title: '📏 InBody day', body: 'Scan in the morning, fasted, then add the result in your plan.', data: { open: 'diary' } },
         trigger: { type: Notifications.SchedulableTriggerInputTypes.DATE, date },
       });
     }
@@ -139,6 +176,16 @@ async function schedule(state) {
 
 // Syncs run one after another, so two quick changes can't interleave their cancel/schedule steps.
 let queue = Promise.resolve();
+
+/** Rings when the rest between sets ends; null when there's no rest to wait for. */
+export function remindRest(next, settings) {
+  rest = next;
+  if (!supported) return;
+  queue = queue
+    .then(() => Notifications.cancelScheduledNotificationAsync(REST_ID))
+    .then(() => (settings?.off?.timer ? null : scheduleRest()))
+    .catch(() => {});
+}
 
 /** Replaces every scheduled reminder with the ones `state` calls for. */
 export function syncReminders(state) {

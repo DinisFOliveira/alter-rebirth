@@ -5,6 +5,8 @@ import BackupCard from './BackupCard';
 import ChallengesCard from './ChallengesCard';
 import { Button, Card, IconButton, KEYBOARD_DONE, KeyboardDoneBar, PageSheet } from './components';
 import { addDays, dayKey } from './dates';
+import { disconnectHealth, healthAvailable } from './health';
+import HealthCard from './HealthCard';
 import { haircutStatus } from './life';
 import { useNow } from './now';
 import { parseNumber } from './planUi';
@@ -12,12 +14,14 @@ import { currentVacation } from './wellbeing';
 import LevelsCard from './LevelsCard';
 import PlanFields from './PlanFields';
 import PlanSetupSheet from './PlanSetupSheet';
-import { isCustomPlan, planDays } from './plan';
+import { isCustomPlan, planDays, shortDate } from './plan';
 import RemindersCard from './RemindersCard';
 import { useStore } from './store';
 import { SheetScroll, SheetTitle } from './sheets';
-import { colors, MIN_TAP, pixel } from './theme';
+import { accentStyles, colors, MIN_TAP, pixel } from './theme';
 import { SOUND_CHOICES, playSound, soundOf } from './tickSound';
+
+const DemoCard = __DEV__ ? require('./DemoCard').default : null; // never in a build
 
 const DENIZ_SITE = 'https://nutrition.denizlg24.com/';
 
@@ -70,6 +74,9 @@ function SettingsBody({ onClose }) {
   return (
     <View style={styles.screen}>
       <SheetScroll header={<SheetTitle onClose={onClose}>Settings</SheetTitle>} headerStyle={{ backgroundColor: colors.bg }} contentStyle={styles.body} keyboardDismissMode="on-drag">
+        {DemoCard ? <Text style={styles.section}>DEMO DATA</Text> : null}
+        {DemoCard ? <DemoCard /> : null}
+
         <Text style={styles.section}>YOUR PLAN</Text>
         <Card>
           <Pressable
@@ -128,7 +135,7 @@ function SettingsBody({ onClose }) {
           <View style={styles.switchRow}>
             <View style={{ flex: 1 }}>
               <Text style={styles.label}>Hold to tick a habit</Text>
-              <Text style={styles.small}>So a stray tap never ticks one. Off, a tap is enough.</Text>
+              <Text style={styles.small}>So a stray tap never ticks one. Off, a tap on the circle is enough.</Text>
             </View>
             <Switch
               value={state.prefs?.holdTick !== false}
@@ -161,12 +168,22 @@ function SettingsBody({ onClose }) {
           </View>
         </Card>
 
+        <Text style={styles.section}>REMINDERS</Text>
+        <RemindersCard />
+
+        {healthAvailable() ? (
+          <>
+            <Text style={styles.section}>APPLE HEALTH</Text>
+            <HealthCard />
+          </>
+        ) : null}
+
         <Text style={styles.section}>LIFE</Text>
         <Card>
           <View style={styles.switchRow}>
             <View style={{ flex: 1 }}>
               <Text style={styles.label}>🏖️ Vacation mode</Text>
-              {vacation ? <Text style={styles.small}>Since {vacation.from === today ? 'today' : vacation.from}</Text> : null}
+              {vacation ? <Text style={styles.small}>Since {vacation.from === today ? 'today' : shortDate(vacation.from)}</Text> : null}
             </View>
             <Switch
               value={!!vacation}
@@ -215,6 +232,34 @@ function SettingsBody({ onClose }) {
           </View>
         </Card>
 
+        {meals.length ? (
+          <>
+            <Text style={styles.section}>FAVOURITE MEALS</Text>
+            <Card>
+              {meals.map((m) => (
+                  <View key={m.id} style={styles.mealRow}>
+                    <View style={{ flex: 1 }}>
+                      <Text style={styles.mealName}>{m.name}</Text>
+                      <Text style={styles.small}>
+                        {m.kcal} kcal · {m.protein} g protein
+                      </Text>
+                    </View>
+                    <IconButton
+                      icon="trash-outline"
+                      label={`Delete ${m.name}`}
+                      onPress={() => ask('Delete this meal?', `"${m.name}" is removed from your favourites.`, 'Delete', () => deleteMeal(m.id))}
+                    />
+                  </View>
+                ))}
+            </Card>
+          </>
+        ) : null}
+
+        <Text style={styles.section}>{custom ? 'YOUR PLAN' : 'YEAR PLAN'} · STARTING POINT</Text>
+        <Card>
+          <PlanFields />
+        </Card>
+
         <Text style={styles.section}>FOOD DATABASES</Text>
         <Card>
           <Text style={styles.label}>🇵🇹 Open Food Facts</Text>
@@ -226,37 +271,6 @@ function SettingsBody({ onClose }) {
           </Pressable>
         </Card>
 
-        <Text style={styles.section}>FAVOURITE MEALS</Text>
-        <Card>
-          {meals.length ? (
-            meals.map((m) => (
-              <View key={m.id} style={styles.mealRow}>
-                <View style={{ flex: 1 }}>
-                  <Text style={styles.mealName}>{m.name}</Text>
-                  <Text style={styles.small}>
-                    {m.kcal} kcal · {m.protein} g protein
-                  </Text>
-                </View>
-                <IconButton
-                  icon="trash-outline"
-                  label={`Delete ${m.name}`}
-                  onPress={() => ask('Delete this meal?', `"${m.name}" is removed from your favourites.`, 'Delete', () => deleteMeal(m.id))}
-                />
-              </View>
-            ))
-          ) : (
-            <Text style={styles.small}>None yet</Text>
-          )}
-        </Card>
-
-        <Text style={styles.section}>{custom ? 'YOUR PLAN' : 'YEAR PLAN'} · STARTING POINT</Text>
-        <Card>
-          <PlanFields />
-        </Card>
-
-        <Text style={styles.section}>REMINDERS</Text>
-        <RemindersCard />
-
         <Text style={styles.section}>YOUR DATA</Text>
         <BackupCard />
         <Button
@@ -266,9 +280,11 @@ function SettingsBody({ onClose }) {
           onPress={() =>
             ask(
               'Erase everything?',
-              'All habits, logs, workouts, timers, reviews and XP will be deleted. This cannot be undone.',
+              'Habits, food, workouts, money, reviews and XP will be deleted, and Trading 212 disconnected. This cannot be undone.',
               'Erase',
               () => {
+                // Otherwise Health would fill the empty app again.
+                disconnectHealth({ forget: true });
                 resetAll();
                 onClose();
               }
@@ -282,7 +298,7 @@ function SettingsBody({ onClose }) {
   );
 }
 
-const styles = StyleSheet.create({
+const styles = accentStyles(() => ({
   screen: { flex: 1, backgroundColor: colors.bg },
   body: { padding: 20, paddingBottom: 48 },
   section: { color: colors.muted, fontSize: 13, fontWeight: '700', letterSpacing: 1.2, marginTop: 8, marginBottom: 8, ...pixel },
@@ -297,8 +313,8 @@ const styles = StyleSheet.create({
   link: { color: colors.accentText, fontSize: 15, fontWeight: '600' },
   chips: { flexDirection: 'row', flexWrap: 'wrap', gap: 8, marginTop: 10 },
   chip: { minHeight: MIN_TAP, justifyContent: 'center', paddingHorizontal: 14, borderRadius: 22, borderWidth: 1, borderColor: colors.border, backgroundColor: colors.cardAlt },
-  chipOn: { borderColor: colors.accent, backgroundColor: '#16264A' },
+  chipOn: { borderColor: colors.accent, backgroundColor: colors.accentSoft },
   chipText: { color: colors.muted, fontSize: 14, fontWeight: '600' },
   planRow: { flexDirection: 'row', alignItems: 'center', gap: 12, minHeight: MIN_TAP },
   planIcon: { width: 40, height: 40, borderRadius: 12, backgroundColor: colors.accentSoft, alignItems: 'center', justifyContent: 'center' },
-});
+}));

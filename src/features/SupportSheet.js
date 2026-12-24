@@ -1,5 +1,5 @@
 import React from 'react';
-import { Linking, Modal, Pressable, StyleSheet, Text, View } from 'react-native';
+import { Linking, Modal, Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { Ionicons } from '@expo/vector-icons';
 import { Button } from './components';
@@ -12,35 +12,38 @@ export default function SupportSheet({ visible, onClose }) {
   return (
     <Modal visible={visible} transparent animationType="slide" onRequestClose={onClose}>
       <View style={styles.backdrop}>
-        <Pressable style={{ flex: 1 }} onPress={onClose} accessibilityRole="button" accessibilityLabel="Close" />
-        <View style={[styles.sheet, { paddingBottom: Math.max(insets.bottom, 16) + 8 }]} accessibilityViewIsModal>
-          <Text style={styles.title} accessibilityRole="header">
-            {"You don't have to carry it alone"}
-          </Text>
-          <Text style={styles.text}>
-            Talking to someone helps more than any habit. These lines are free or cheap, and they listen.
-          </Text>
-          {SUPPORT_LINES.map((l) => (
-            <Pressable
-              key={l.tel}
-              onPress={() => Linking.openURL(`tel:${l.tel}`).catch(() => {})}
-              accessibilityRole="button"
-              accessibilityLabel={`Call ${l.name}, ${l.show}. ${l.detail}`}
-              style={({ pressed }) => [styles.line, { opacity: pressed ? 0.7 : 1 }]}
-            >
-              <View style={{ flex: 1 }}>
-                <Text style={styles.name}>{l.name}</Text>
-                <Text style={styles.detail}>{l.detail}</Text>
-              </View>
-              <Text style={styles.number}>{l.show}</Text>
-              <Ionicons name="call" size={20} color={colors.accent2} />
-            </Pressable>
-          ))}
-          <Text style={styles.note}>
-            This app is not professional help. If the low days keep coming, a GP or psychologist can really help, and
-            asking is a strong move, not a weak one.
-          </Text>
-          <Button label="Close" outline color={colors.muted} onPress={onClose} style={{ marginTop: 12 }} />
+        <Pressable style={{ flex: 1, minHeight: insets.top + 20 }} onPress={onClose} accessibilityRole="button" accessibilityLabel="Close" />
+        <View style={styles.sheet} accessibilityViewIsModal>
+          {/* It scrolls when it has to: with big text no line can be cut off. */}
+          <ScrollView alwaysBounceVertical={false} contentContainerStyle={{ padding: 22, paddingBottom: Math.max(insets.bottom, 16) + 8 }}>
+            <Text style={styles.title} accessibilityRole="header">
+              {"You don't have to carry it alone"}
+            </Text>
+            <Text style={styles.text}>
+              Talking to someone helps more than any habit. These lines are free or cheap, and they listen.
+            </Text>
+            {SUPPORT_LINES.map((l) => (
+              <Pressable
+                key={l.tel}
+                onPress={() => Linking.openURL(`tel:${l.tel}`).catch(() => {})}
+                accessibilityRole="button"
+                accessibilityLabel={`Call ${l.name}, ${l.show}. ${l.detail}`}
+                style={({ pressed }) => [styles.line, { opacity: pressed ? 0.7 : 1 }]}
+              >
+                <View style={{ flex: 1 }}>
+                  <Text style={styles.name}>{l.name}</Text>
+                  <Text style={styles.detail}>{l.detail}</Text>
+                </View>
+                <Text style={styles.number}>{l.show}</Text>
+                <Ionicons name="call" size={20} color={colors.accent2} />
+              </Pressable>
+            ))}
+            <Text style={styles.note}>
+              This app is not professional help. If the low days keep coming, a GP or psychologist can really help, and
+              asking is a strong move, not a weak one.
+            </Text>
+            <Button label="Close" outline color={colors.muted} onPress={onClose} style={{ marginTop: 12 }} />
+          </ScrollView>
         </View>
       </View>
     </Modal>
@@ -53,7 +56,8 @@ const styles = StyleSheet.create({
     backgroundColor: colors.card,
     borderTopLeftRadius: 26,
     borderTopRightRadius: 26,
-    padding: 22,
+    flexShrink: 1,
+    overflow: 'hidden',
     borderWidth: 1,
     borderColor: colors.border,
   },

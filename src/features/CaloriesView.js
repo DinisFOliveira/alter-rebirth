@@ -1,4 +1,4 @@
-import React, { useContext, useState } from 'react';
+import React, { useContext, useEffect, useRef, useState } from 'react';
 import * as Haptics from 'expo-haptics';
 import { Alert, Platform, Pressable, StyleSheet, Text, TextInput, View } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
@@ -9,16 +9,22 @@ import HoldMenu, { NativeHold } from './HoldMenu';
 import SwipeRow, { swipeA11y, useDeferredDelete } from './SwipeRow';
 import { addDays, parseDay } from './dates';
 import { proteinSuggestions } from './food';
+import FoodPlate, { PlateIcon } from './FoodPlate';
+import { plateOf } from './foodStats';
+import FoodWeekCard from './FoodWeekCard';
+import { onTap } from './links';
 import GoalSetupSheet from './GoalSetupSheet';
-import { TabContext } from './nav';
+import { TabContext, scrollPageTo } from './nav';
 import { nowHHMM } from './clock';
 import { foodEmoji } from './foodEmoji';
-import { QUICK_ADD, dayLog, entryTotals, goalNumbers, mealForTime, projection, remaining, weeklyLabel } from './nutrition';
+import { showToast } from './toast';
+import { QUICK_ADD, dayLog, entryTotals, goalNumbers, goalOn, mealForTime, projection, remaining, usualMeal, weeklyLabel } from './nutrition';
 import PlanCard from './PlanCard';
+import { MEAL_COLOR } from './plateArt';
 import { NumberField, fmt, fmtKg, parseNumber } from './planUi';
 import { useNow } from './now';
 import { dayKey, useStore } from './store';
-import { colors, MIN_TAP, num, numBold } from './theme';
+import { accentStyles, colors, MIN_TAP, num, numBold } from './theme';
 import WeekStrip from './WeekStrip';
 
 const MAX_BACK = 60;
@@ -41,6 +47,9 @@ function ask(title, text, okLabel, onOk) {
   ]);
 }
 
+/** Kilos from one weigh-in to the next that are more likely a typo. */
+const ODD_KG = 4;
+
 const latestWeight = (state, upTo) => {
   const days = Object.keys(state.body.weights)
     .filter((d) => d <= upTo)
@@ -50,7 +59,7 @@ const latestWeight = (state, upTo) => {
 
 /** The calorie diary: goal − food + exercise = remaining, meals, exercise and your goal. */
 export default function CaloriesView() {
-  const { state, logWeight, addDiary, deleteDiary, deleteDiaryMany, duplicateDiary, moveDiary, addBurn, deleteBurn, saveMeal, finishDiary, setDayNote } = useStore();
+  const { state, logWeight, addDiary, deleteDiary, deleteDiaryMany, duplicateDiary, moveDiary, repeatDiary, addBurn, deleteBurn, saveMeal, finishDiary, setDayNote } = useStore();
   const now = useNow();
   const today = dayKey(now);
   const [picked, setPicked] = useState(null); // a day key; null is today
@@ -72,6 +81,8 @@ export default function CaloriesView() {
     setSelecting(null);
   };
   const [adding, setAdding] = useState(null); // the time ('HH:MM') food is being added at
+  const [addStart, setAddStart] = useState('search'); // what the food sheet opens on
+  const [weighing, setWeighing] = useState(false);
   const [setup, setSetup] = useState(false);
   const [editing, setEditing] = useState(null); // diary entry
   const [saving, setSaving] = useState(null); // an hour's food to save as one of your meals
@@ -80,29 +91,83 @@ export default function CaloriesView() {
   const [job, setJob] = useState(null); // moving or copying food to another day
   const [selecting, setSelecting] = useState(null); // ids picked in select mode; null when not selecting
   const [calendar, setCalendar] = useState(false);
-  const [copying, setCopying] = useState(false); // picking foods from another day to copy here
+  const [copying, setCopying] = useState(null); // copying foods here: from the day 'before', or from 'any' day, picked first
   const [burn, setBurn] = useState(null); // { name, kcal } while adding exercise
   // A deleted food waits a few seconds as an Undo row before it really goes.
   const deletes = useDeferredDelete(deleteDiary);
 
+  // Reminders and the Home Screen shortcuts: today's diary, and on top of it the food sheet or the weight.
+  useEffect(() => {
+    let timer;
+    const stop = onTap('diary', (action) => {
+      setPicked(null);
+      setSelecting(null);
+      setWeighing(false);
+      clearTimeout(timer);
+      if (action === 'diary') return;
+      // A moment for the app to be on screen: iOS won't open a sheet over an app still arriving.
+      timer = setTimeout(() => {
+        if (action === 'weigh') {
+          setWeighing(true);
+          return;
+        }
+        setAddStart(action === 'log' ? 'search' : action);
+        setAdding(nowHHMM(new Date()));
+      }, 350);
+    });
+    return () => {
+      clearTimeout(timer);
+      stop();
+    };
+  }, []);
+
   const goal = state.nutrition?.goal;
   const r = remaining(state, day);
   const t = r.targets;
-  const over = r.left < 0;
   const weight = state.body.weights[day];
   const lastKg = latestWeight(state, day);
+  // 87 typed for 78 would bend the trend, and the calories that follow it, for weeks.
+  const saveWeight = (kg) => {
+    const before = latestWeight(state, yesterday);
+    const off = kg != null && before != null ? kg - before : 0;
+    if (Math.abs(off) < ODD_KG) return logWeight(day, kg);
+    return Alert.alert(`${fmtKg(kg)} kg?`, `That's ${fmtKg(Math.abs(off))} kg ${off > 0 ? 'more' : 'less'} than your last weigh-in, ${fmtKg(before)} kg.`, [
+      { text: "No, it's a typo", style: 'cancel' },
+      { text: "Yes, it's right", onPress: () => logWeight(day, kg) },
+    ]);
+  };
   // Where days like this one lead: only once you say the day is fully logged, so it isn't half a day.
   const finished = !!state.nutrition?.done?.[day];
+  const plate = plateOf(state, day, back === 0 && !finished, r);
   const proj = finished ? projection(state, day, lastKg) : null;
   const proteinLeft = t.protein - r.food.protein;
-  const ideas = back === 0 && r.food.kcal > 0 && proteinLeft > 0 ? proteinSuggestions(proteinLeft) : [];
-  const g = goal?.mode === 'custom' ? goalNumbers(goal) : null;
+  const ideas = goal && back === 0 && r.food.kcal > 0 && proteinLeft > 0 ? proteinSuggestions(proteinLeft, { own: state.nutrition.recent, kcalLeft: r.left }) : [];
+  // Your own goal, with the weight you have by now.
+  const goalNow = goal?.mode === 'custom' ? goalOn(state, day) : null;
+  const g = goalNow ? goalNumbers(goalNow) : null;
+  const leastKcal = g?.min ?? 1200;
+  const tooLittle = r.food.kcal < leastKcal;
   const log = dayLog(state, day);
   // Copy opens on the day before, like Macros (empty or not); any other day is a tap away.
   const copyLabel = `Copy from ${back === 0 ? 'yesterday' : 'the day before'}`;
   const note = state.nutrition?.notes?.[day] || '';
   // New food goes in at the time it is now (on any day you look at).
   const nowAt = nowHHMM(now);
+  // Tapping a meal on the plate goes down to it. Where things are on the page, each inside the one before it.
+  const places = useRef({ view: 0, log: 0, hours: {} });
+  const showMeal = (key) => {
+    const first = log.find((grp) => mealForTime(grp.hour) === key);
+    const { view, log: list, hours } = places.current;
+    if (first) scrollPageTo('train', view + list + (hours[first.hour] ?? 0) - 12);
+    else setAdding(nowAt);
+  };
+  // What you usually eat at this time, ready to log.
+  const usual = back === 0 ? usualMeal(state, today, nowAt) : null;
+  const logUsual = () => {
+    const ids = repeatDiary(usual.picks, today, nowAt);
+    Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success).catch(() => {});
+    showToast(`🔁 Usual ${usual.meal} · ${fmt(usual.kcal)} kcal`, { label: 'Undo', onPress: () => deleteDiaryMany(today, ids) });
+  };
 
   const logged = (d) => !!state.nutrition?.diary?.[d]?.length;
   const allIds = log.flatMap((grp) => grp.entries.map((e) => e.id));
@@ -163,7 +228,7 @@ export default function CaloriesView() {
       title: dayLabel,
       anchor: anchorOf(ev),
       items: [
-        { label: copyLabel, icon: 'documents-outline', onPress: () => setCopying(true) },
+        { label: 'Copy from another day', icon: 'documents-outline', onPress: () => setCopying('any') },
         ...(allIds.length ? [{ label: 'Select', icon: 'checkmark-circle-outline', onPress: () => setSelecting([]) }] : []),
         { label: note ? 'Edit note' : 'Add a note', icon: 'create-outline', onPress: () => setNoting(true) },
         ...(allIds.length ? [{ label: 'Save as one of my meals', icon: 'bookmark-outline', onPress: () => setSaving({ totals: r.diary.totals }) }] : []),
@@ -237,10 +302,15 @@ export default function CaloriesView() {
   };
 
   return (
-    <View>
+    <View
+      onLayout={(e) => {
+        places.current.view = e.nativeEvent.layout.y;
+      }}
+    >
       {!goal ? (
         <Card style={{ borderColor: colors.accentText }}>
           <Text style={styles.cardTitle}>🎯 Set your calorie goal</Text>
+          <Text style={styles.muted}>Then you see how much is left each day. Until then, only what you eat.</Text>
           <Button label="Set my goal" onPress={() => setSetup(true)} style={{ marginTop: 12 }} />
         </Card>
       ) : null}
@@ -276,41 +346,49 @@ export default function CaloriesView() {
 
       <WeekStrip state={state} selected={day} today={today} oldest={oldest} onPick={pick} />
 
-      <View
-        style={styles.kcalRow}
-        accessible
-        accessibilityLabel={`${fmt(r.food.kcal)} of ${fmt(t.kcal + r.exercise.kcal)} kcal, ${over ? `${fmt(-r.left)} over` : `${fmt(r.left)} left`}`}
-      >
-        <View style={styles.kcalEaten}>
-          <Text style={styles.kcalBig}>{fmt(r.food.kcal)}</Text>
-          <Text style={styles.kcalOf}>/ {fmt(t.kcal + r.exercise.kcal)} kcal</Text>
-        </View>
-        <Text style={[styles.kcalLeft, over && { color: colors.danger }]}>
-          {fmt(Math.abs(r.left))} {over ? 'over' : 'left'}
-        </Text>
-      </View>
-      <ProgressBar value={r.food.kcal / Math.max(1, t.kcal + r.exercise.kcal)} color={over ? colors.danger : MACRO.k} height={6} />
-      <Text style={styles.goalLabel}>
-        {t.label}
-        {r.exercise.kcal ? ` · includes ${fmt(r.exercise.kcal)} kcal from exercise` : ''}
-      </Text>
-      <View style={styles.macros}>
-        {[
-          ['PROTEIN', r.food.protein, t.protein, MACRO.p],
-          ['CARBS', r.food.carbs, t.carbs, MACRO.c],
-          ['FAT', r.food.fat, t.fat, MACRO.f],
-        ].map(([label, got, want, color]) => (
-          <View key={label} style={styles.macro} accessible accessibilityLabel={`${label.toLowerCase()}: ${Math.round(got)} of ${want} grams`}>
-            <Text style={styles.macroLabel}>{label}</Text>
-            <View style={styles.macroValueRow}>
-              <Text style={styles.macroValue}>{Math.round(got)}</Text>
-              <Text style={styles.macroOf}>/ {want} g</Text>
+      <View style={styles.hero}>
+        <FoodPlate plate={plate} onMeal={showMeal} onPress={() => setAdding(nowAt)} />
+        <View style={styles.facts}>
+          <Text style={styles.eaten} numberOfLines={1} adjustsFontSizeToFit accessible accessibilityLabel={`${fmt(r.food.kcal)}${goal ? ` of ${fmt(plate.goal)}` : ''} kcal eaten`}>
+            {fmt(r.food.kcal)}
+            <Text style={styles.eatenOf}>{goal ? ` / ${fmt(plate.goal)} kcal` : ' kcal'}</Text>
+          </Text>
+          {[
+            ['Protein', r.food.protein, t.protein, MACRO.p],
+            ['Carbs', r.food.carbs, t.carbs, MACRO.c],
+            ['Fat', r.food.fat, t.fat, MACRO.f],
+          ].map(([label, got, want, color]) => (
+            <View key={label} style={styles.macro} accessible accessibilityLabel={`${label}: ${Math.round(got)}${goal ? ` of ${want}` : ''} grams`}>
+              <View style={styles.macroRow}>
+                <Text style={styles.macroLabel}>{label}</Text>
+                <Text style={styles.macroValue}>
+                  {Math.round(got)}
+                  <Text style={styles.macroOf}>{goal ? ` / ${want} g` : ' g'}</Text>
+                </Text>
+              </View>
+              {goal ? <ProgressBar value={want ? got / want : 0} color={color} height={4} /> : null}
             </View>
-            <ProgressBar value={want ? got / want : 0} color={want && got > want * 1.05 ? MACRO.over : color} height={4} />
-          </View>
-        ))}
+          ))}
+          <Text style={styles.plateNote} numberOfLines={2}>
+            {plate.note}
+          </Text>
+        </View>
       </View>
-      {r.legacy ? <Text style={styles.note}>Logged before the diary: only the totals. Adding food turns them into a “Quick add”.</Text> : null}
+      {usual ? (
+        <View style={{ marginTop: 12 }}>
+          <Text style={styles.noteStrong}>🔁 Your usual {usual.meal}:</Text>
+          <View style={styles.ideas}>
+            <Pressable onPress={logUsual} accessibilityRole="button" style={styles.idea}>
+              <Text style={styles.ideaText} numberOfLines={2}>
+                + {usual.names.join(', ')}
+              </Text>
+              <Text style={styles.ideaMeta}>
+                {usual.protein} g · {fmt(usual.kcal)} kcal
+              </Text>
+            </Pressable>
+          </View>
+        </View>
+      ) : null}
       {ideas.length ? (
         <View style={{ marginTop: 12 }}>
           <Text style={styles.noteStrong}>🥩 {Math.round(proteinLeft)} g protein to go. Tap one to add it:</Text>
@@ -318,7 +396,7 @@ export default function CaloriesView() {
             {ideas.map((i) => (
               <Pressable
                 key={i.key}
-                onPress={() => addDiary(day, mealForTime(nowAt), { name: i.text, serving: '', kcal: i.kcal, protein: i.protein, carbs: 0, fat: 0 }, 1, nowAt)}
+                onPress={() => addDiary(day, mealForTime(nowAt), i.food, i.servings, nowAt)}
                 accessibilityRole="button"
                 style={styles.idea}
               >
@@ -333,12 +411,23 @@ export default function CaloriesView() {
       ) : null}
 
       {log.length ? (
-        <View style={{ marginTop: 18 }}>
+        <View
+          style={{ marginTop: 18 }}
+          onLayout={(e) => {
+            places.current.log = e.nativeEvent.layout.y;
+          }}
+        >
           {selectBar}
           {log.map((grp) => (
-            <View key={grp.hour}>
+            <View
+              key={grp.hour}
+              onLayout={(e) => {
+                places.current.hours[grp.hour] = e.nativeEvent.layout.y;
+              }}
+            >
               <View style={styles.groupHead}>
                 <Pressable onPress={(ev) => groupMenu(grp, ev)} onLongPress={(ev) => (buzz(), groupMenu(grp, ev))} accessibilityRole="button" accessibilityLabel={`${grp.hour}, ${fmt(grp.totals.kcal)} kcal. Options`} style={styles.groupTimeBtn}>
+                  <View style={[styles.groupDot, { backgroundColor: MEAL_COLOR[mealForTime(grp.hour)] }]} />
                   <Text style={styles.groupTime}>{grp.hour}</Text>
                 </Pressable>
                 <View style={styles.groupLine} />
@@ -381,14 +470,16 @@ export default function CaloriesView() {
       ) : (
         <View style={styles.empty}>
           <Ionicons name="restaurant-outline" size={40} color={colors.muted} />
-          <Text style={styles.emptyTitle}>Nothing logged</Text>
-          <Text style={styles.emptyText}>Add what you ate, or copy from a day you’ve already logged.</Text>
+          <Text style={styles.emptyTitle}>{r.legacy ? 'Only the totals' : 'Nothing logged'}</Text>
+          <Text style={styles.emptyText}>
+            {r.legacy ? 'This day has no list of foods. Add one and the totals stay as a “Quick add”.' : 'Add what you ate, or copy from a day you’ve already logged.'}
+          </Text>
           <Button label="＋  Add food" onPress={() => setAdding(nowAt)} style={styles.emptyBtn} />
           <Button
             label={copyLabel}
             outline
             color={colors.text}
-            onPress={() => setCopying(true)}
+            onPress={() => setCopying('before')}
             style={[styles.emptyBtn, { marginTop: 10 }]}
           />
         </View>
@@ -404,7 +495,7 @@ export default function CaloriesView() {
 
       <View style={styles.weightRow}>
         <View style={{ flex: 1 }}>
-          <NumberField label={`Weight · ${dayLabel.toLowerCase()}`} unit="kg" value={weight} decimals={1} min={30} max={300} onCommit={(kg) => logWeight(day, kg)} />
+          <NumberField key={day} label={`Weight · ${dayLabel.toLowerCase()}`} unit="kg" value={weight} decimals={1} min={30} max={300} onCommit={saveWeight} />
         </View>
       </View>
 
@@ -470,7 +561,8 @@ export default function CaloriesView() {
         <View style={styles.projection} accessible>
           <Text style={styles.projText}>
             {'✓ Log finished. '}
-            {proj != null ? (
+            {/* No weight to look forward to on a day with far too little food: the warning below says why. */}
+            {tooLittle ? null : proj != null ? (
               <>
                 If every day were like this one, you would weigh about <Text style={styles.projKg}>{fmtKg(proj)} kg</Text> in 5 weeks.
               </>
@@ -478,9 +570,9 @@ export default function CaloriesView() {
               'Log your weight to see where days like this one lead.'
             )}
           </Text>
-          {r.food.kcal < (g?.min ?? 1200) ? (
+          {tooLittle ? (
             <Text style={styles.lowNote}>
-              ⚠️ That is under {fmt(g?.min ?? 1200)} kcal: too little to keep up for long. Eat closer to your goal so the progress lasts.
+              ⚠️ That is under {fmt(leastKcal)} kcal: too little to keep up for long. Eat closer to your goal so the progress lasts.
             </Text>
           ) : null}
           <Pressable onPress={() => finishDiary(day, false)} accessibilityRole="button" style={styles.change}>
@@ -490,6 +582,8 @@ export default function CaloriesView() {
       ) : r.food.kcal > 0 ? (
         <Button label={`✓ Finish ${back === 0 ? "today's" : "this day's"} log`} outline color={colors.accent2} onPress={() => finishDiary(day)} style={{ marginBottom: 14 }} />
       ) : null}
+
+      <FoodWeekCard today={today} />
 
       {goal?.mode === 'custom' && g ? (
         <Card>
@@ -502,31 +596,46 @@ export default function CaloriesView() {
           <Text style={styles.goalLine}>
             {weeklyLabel(g.weekly)} · {fmt(g.kcal)} kcal a day
           </Text>
+          {goalNow.reached ? (
+            <Text style={styles.noteStrong}>
+              {goalNow.lightest ? 'That’s as light as is healthy for your height.' : `🎉 You got to ${fmtKg(goalNow.goalKg)} kg.`} Now you eat to stay there.
+            </Text>
+          ) : null}
           <Text style={styles.muted}>
-            {`Burn before workouts ≈ ${fmt(g.maintenance)} kcal · started at ${fmtKg(goal.weightKg)} kg`}
-            {goal.goalKg != null ? ` · goal ${fmtKg(goal.goalKg)} kg` : ''}
-            {goal.goalKg != null && lastKg != null && g.weekly ? ` · ${fmtKg(Math.abs(goal.goalKg - lastKg))} kg to go` : ''}
+            {`Burn before workouts ≈ ${fmt(g.maintenance)} kcal${goalNow.weightKg !== goal.weightKg ? ` at your ${fmtKg(goalNow.weightKg)} kg` : ''} · started at ${fmtKg(goal.weightKg)} kg`}
+            {goalNow.goalKg != null ? ` · goal ${fmtKg(goalNow.goalKg)} kg` : ''}
+            {goalNow.goalKg != null && lastKg != null && g.weekly ? ` · ${fmtKg(Math.abs(goalNow.goalKg - lastKg))} kg to go` : ''}
           </Text>
         </Card>
       ) : null}
 
-      {goal?.mode === 'plan' || !goal ? (
+      {goal?.mode === 'plan' ? (
         <>
           <PlanCard />
-          {goal ? (
-            <Pressable onPress={() => setSetup(true)} accessibilityRole="button" style={styles.changeGoal}>
-              <Text style={styles.link}>Change goal (lose, maintain or gain instead)</Text>
-            </Pressable>
-          ) : null}
+          <Pressable onPress={() => setSetup(true)} accessibilityRole="button" style={styles.changeGoal}>
+            <Text style={styles.link}>Change goal (lose, maintain or gain instead)</Text>
+          </Pressable>
         </>
       ) : null}
 
-      <AddFoodSheet visible={!!adding} day={day} at={adding} today={today} oldest={oldest} logged={logged} onClose={() => setAdding(null)} />
+      <AddFoodSheet
+        visible={!!adding}
+        day={day}
+        at={adding}
+        start={addStart}
+        today={today}
+        oldest={oldest}
+        logged={logged}
+        onClose={() => {
+          setAdding(null);
+          setAddStart('search');
+        }}
+      />
       <GoalSetupSheet visible={setup} onClose={() => setSetup(false)} />
       <EntrySheet entry={editing} day={day} today={today} oldest={oldest} logged={logged} onClose={() => setEditing(null)} />
       <WhenSheet job={job} today={today} oldest={oldest} logged={logged} onClose={() => setJob(null)} />
       <DayPickerSheet visible={calendar} selected={day} today={today} oldest={oldest} logged={logged} onPick={pick} onClose={() => setCalendar(false)} />
-      <CopySheet visible={copying} from={yesterday} to={day} today={today} oldest={oldest} logged={logged} onClose={() => setCopying(false)} />
+      <CopySheet visible={!!copying} pickDay={copying === 'any'} from={yesterday} to={day} today={today} oldest={oldest} logged={logged} onClose={() => setCopying(null)} />
       <HoldMenu menu={menu} onClose={() => setMenu(null)} />
       <PromptModal
         visible={!!saving}
@@ -546,6 +655,20 @@ export default function CaloriesView() {
         initial={note ? { text: note } : undefined}
         onSubmit={(text) => setDayNote(day, text)}
         onClose={() => setNoting(false)}
+      />
+      <PromptModal
+        visible={weighing}
+        title="Weigh in · today, in kg"
+        placeholder={lastKg ? `Last time ${fmtKg(lastKg)}` : 'e.g. 72.4'}
+        submitLabel="Save"
+        keyboardType="decimal-pad"
+        onSubmit={(text) => {
+          const kg = parseNumber(text, 30, 300);
+          // The diary is on today when this opens, so it's today's weight.
+          if (kg) saveWeight(Math.round(kg * 10) / 10);
+          else Alert.alert('That weight doesn’t look right', 'Type it in kilos, like 72.4.');
+        }}
+        onClose={() => setWeighing(false)}
       />
     </View>
   );
@@ -621,38 +744,25 @@ export function CaloriesMini() {
   const { state, setPref } = useStore();
   const openTab = useContext(TabContext);
   const today = dayKey(useNow());
-  const r = remaining(state, today);
-  const t = r.targets;
   const goal = state.nutrition?.goal;
+  const plate = plateOf(state, today, !state.nutrition?.done?.[today]);
   const open = () => {
     setPref('trainView', 'calories');
     openTab?.('train');
   };
   return (
-    <Pressable onPress={open} accessibilityRole="button" accessibilityHint="Opens your food diary in Train" style={({ pressed }) => [styles.mini, { borderColor: t.color }, pressed && { opacity: 0.8 }]}>
-      <View style={[styles.miniIcon, { backgroundColor: `${t.color}1F` }]}>
-        <Ionicons name="restaurant" size={17} color={t.color} />
-      </View>
+    <Pressable onPress={open} accessibilityRole="button" accessibilityHint="Opens your food diary in Train" style={({ pressed }) => [styles.mini, pressed && { opacity: 0.8 }]}>
+      <PlateIcon plate={plate} />
       <View style={{ flex: 1 }}>
-        <Text style={styles.miniTitle}>
-          {!goal
-            ? 'Set up your calorie goal'
-            : r.food.kcal
-              ? `${fmt(Math.abs(r.left))} kcal ${r.left < 0 ? 'over' : 'left'}`
-              : `${fmt(t.kcal)} kcal to eat today`}
-        </Text>
-        {goal ? (
-          <Text style={styles.miniSub}>
-            {`${fmt(r.food.kcal)} eaten · protein ${Math.round(r.food.protein)}/${t.protein} g · ${t.label}`}
-          </Text>
-        ) : null}
+        <Text style={styles.miniTitle}>{!goal ? 'Set up your calorie goal' : plate.kind === 'done' ? 'Food done for today' : plate.kind === 'start' ? `${plate.big} kcal to eat today` : `${plate.big} ${plate.small}`}</Text>
+        {goal ? <Text style={styles.miniSub}>{`${fmt(plate.eaten)} eaten · protein ${plate.protein.got}/${plate.protein.want} g`}</Text> : null}
       </View>
       <Ionicons name="chevron-forward" size={20} color={colors.muted} />
     </Pressable>
   );
 }
 
-const styles = StyleSheet.create({
+const styles = accentStyles(() => ({
   cardTitle: { color: colors.text, fontSize: 17, fontWeight: '700' },
   muted: { color: colors.muted, fontSize: 13, lineHeight: 19, marginTop: 4 },
   link: { color: colors.accentText, fontSize: 15, fontWeight: '700' },
@@ -674,20 +784,19 @@ const styles = StyleSheet.create({
   selActionText: { color: colors.text, fontSize: 12, fontWeight: '600' },
   headMonth: { flex: 1, color: colors.muted, fontSize: 13, fontWeight: '700', letterSpacing: 1.5 },
   weekArrow: { width: MIN_TAP, height: MIN_TAP, alignItems: 'center', justifyContent: 'center' },
-  kcalRow: { flexDirection: 'row', alignItems: 'baseline', justifyContent: 'space-between', gap: 8, marginBottom: 10 },
-  kcalBig: { color: colors.text, fontSize: 34, ...numBold },
-  kcalEaten: { flexDirection: 'row', alignItems: 'baseline', gap: 6, flexShrink: 1 },
-  kcalOf: { color: colors.muted, fontSize: 15, fontWeight: '600' },
-  kcalLeft: { color: colors.muted, fontSize: 15, fontWeight: '600', ...num },
-  goalLabel: { color: colors.muted, fontSize: 12, marginTop: 8 },
-  macros: { flexDirection: 'row', gap: 14, marginTop: 16 },
-  macro: { flex: 1, gap: 6 },
-  macroLabel: { color: colors.muted, fontSize: 11, fontWeight: '700', letterSpacing: 1.2 },
-  macroValueRow: { flexDirection: 'row', alignItems: 'baseline', gap: 4 },
-  macroValue: { color: colors.text, fontSize: 18, ...numBold },
-  macroOf: { color: colors.muted, fontSize: 13, fontWeight: '600' },
+  hero: { flexDirection: 'row', alignItems: 'center', gap: 16 },
+  facts: { flex: 1, gap: 11 },
+  eaten: { color: colors.text, fontSize: 20, ...numBold },
+  eatenOf: { color: colors.muted, fontSize: 13, fontWeight: '600' },
+  macro: { gap: 5 },
+  macroRow: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'baseline', gap: 4 },
+  macroLabel: { color: colors.muted, fontSize: 13, fontWeight: '600' },
+  macroValue: { color: colors.text, fontSize: 15, ...numBold },
+  macroOf: { color: colors.muted, fontSize: 12, fontWeight: '600' },
+  plateNote: { color: colors.muted, fontSize: 12, lineHeight: 16, height: 32 },
   groupHead: { flexDirection: 'row', alignItems: 'center', gap: 10, minHeight: MIN_TAP, marginTop: 6 },
-  groupTimeBtn: { minHeight: MIN_TAP, justifyContent: 'center' },
+  groupTimeBtn: { flexDirection: 'row', alignItems: 'center', gap: 8, minHeight: MIN_TAP },
+  groupDot: { width: 9, height: 9, borderRadius: 3 },
   groupTime: { color: colors.muted, fontSize: 15, fontWeight: '700', ...num },
   groupLine: { flex: 1, height: StyleSheet.hairlineWidth, backgroundColor: colors.border },
   groupKcal: { color: colors.muted, fontSize: 14, ...num },
@@ -718,7 +827,6 @@ const styles = StyleSheet.create({
   mealHead: { flexDirection: 'row', alignItems: 'center', gap: 8, minHeight: MIN_TAP },
   mealTitle: { flex: 1, color: colors.text, fontSize: 16, fontWeight: '800' },
   mealKcal: { color: colors.text, fontSize: 15, fontWeight: '700', ...num },
-  more: { width: 36, minHeight: MIN_TAP, alignItems: 'flex-end', justifyContent: 'center' },
   entry: { flexDirection: 'row', alignItems: 'center', gap: 12, minHeight: 72, paddingVertical: 10 },
   undoRow: { paddingLeft: 56 },
   undoName: { flex: 1, color: colors.muted, fontSize: 16, textDecorationLine: 'line-through' },
@@ -738,8 +846,7 @@ const styles = StyleSheet.create({
   goalLine: { color: colors.text, fontSize: 15, fontWeight: '700', marginTop: 6 },
   change: { minHeight: MIN_TAP, justifyContent: 'center' },
   changeGoal: { minHeight: MIN_TAP, alignItems: 'center', justifyContent: 'center', marginTop: -4, marginBottom: 10 },
-  mini: { flexDirection: 'row', alignItems: 'center', gap: 12, backgroundColor: colors.card, borderRadius: 16, borderWidth: 1, padding: 14, marginBottom: 14 },
-  miniIcon: { width: 34, height: 34, borderRadius: 10, alignItems: 'center', justifyContent: 'center' },
+  mini: { flexDirection: 'row', alignItems: 'center', gap: 12, backgroundColor: colors.card, borderRadius: 16, borderWidth: 1, borderColor: colors.border, borderTopColor: colors.borderHi, padding: 14, marginBottom: 14 },
   miniTitle: { color: colors.text, fontSize: 16, fontWeight: '800' },
   miniSub: { color: colors.muted, fontSize: 13, marginTop: 3 },
-});
+}));

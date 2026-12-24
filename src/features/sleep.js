@@ -5,7 +5,7 @@
  * state.bedTaps = { wakeDay: 'HH:MM' }: when you tapped "Going to sleep" in night mode.
  */
 import { addDays, dayKey } from './dates';
-import { fromMin, inRange, minutesBetween, roundQuarter, shiftTime, toMin } from './clock';
+import { fromMin, inRange, minutesBetween, roundQuarter, shiftTime } from './clock';
 import { timeOf } from './remindersConfig';
 
 export const SLEEP_GOAL_MIN = 7 * 60;
@@ -29,11 +29,15 @@ export function inNight(state, hhmm) {
   return inRange(hhmm, t.bed, long > 3 * 60 ? shiftTime(t.wake, -60) : t.wake);
 }
 
-/** The reminder settings with new sleep times: the night screen goes on, and wind-down is 30 min before bed. */
-export const withSchedule = (settings, { bed, wake }) => ({
+/**
+ * The reminder settings with new sleep times: the night screen goes on, and wind-down is 30 min before bed.
+ * `follow`: they come from the nights in Apple Health and keep up with them; setting them by hand ends that.
+ */
+export const withSchedule = (settings, { bed, wake }, follow = false) => ({
   ...settings,
   nightOff: false,
   schedule: { bed, wake },
+  scheduleFrom: follow ? 'health' : null,
   times: { ...settings.times, bed: shiftTime(bed, -30) },
 });
 
@@ -47,6 +51,14 @@ export function usualSleep(state, now = new Date()) {
     return roundQuarter(shiftTime('12:00', sorted[Math.floor((sorted.length - 1) / 2)]));
   };
   return { bed: middle(nights.map((n) => n.bed)), wake: middle(nights.map((n) => n.wake)) };
+}
+
+/** The settings kept up with your nights when they follow Apple Health. The same object when nothing changes. */
+export function followNights(state) {
+  const settings = state.reminders;
+  const usual = settings?.scheduleFrom === 'health' && !settings.nightOff ? usualSleep(state) : null;
+  if (!usual || (usual.bed === settings.schedule?.bed && usual.wake === settings.schedule?.wake)) return settings;
+  return withSchedule(settings, usual, true);
 }
 
 /** Times to start from when asking for them. */
@@ -77,6 +89,13 @@ export function guessSleep(state, day = dayKey(), now = new Date()) {
   const nowMin = now.getHours() * 60 + now.getMinutes();
   // Woke up roughly now, but never before you went to bed.
   let wake = fromMin(Math.floor(nowMin / 15) * 15);
+  // Asked long after you usually get up: you were up already. After a very late night, 8 hours from bed.
+  const usual = state.reminders?.schedule?.wake ?? usualSleep(state, now)?.wake;
+  const since = usual ? minutesBetween(usual, wake) : 0;
+  if (since > 2 * 60 && since < 12 * 60) {
+    const up = minutesBetween(bed, usual) >= 5 * 60 ? usual : shiftTime(bed, 8 * 60);
+    if (minutesBetween(bed, up) < minutesBetween(bed, wake)) wake = roundQuarter(up);
+  }
   if (minutesBetween(bed, wake) < 60) wake = shiftTime(bed, 8 * 60);
   return { bed: roundQuarter(bed), wake };
 }
@@ -99,5 +118,3 @@ export function sleepVerdict(mins, target) {
   };
 }
 
-/** True if the time is before noon-ish, i.e. it belongs to a morning. */
-export const isMorning = (hhmm) => toMin(hhmm) >= toMin('04:00') && toMin(hhmm) < toMin('14:00');

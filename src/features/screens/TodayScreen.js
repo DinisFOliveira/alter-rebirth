@@ -1,29 +1,37 @@
-import React, { useContext, useEffect, useState } from 'react';
-import { Alert, LayoutAnimation, Platform, Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
+import React, { useCallback, useContext, useEffect, useRef, useState } from 'react';
+import { Alert, LayoutAnimation, Platform, Pressable, ScrollView, Text, View } from 'react-native';
 import * as Haptics from 'expo-haptics';
-import { Ionicons } from '@expo/vector-icons';
 import SuggestedHabits from '../SuggestedHabits';
 import { playSound, prepareSound, soundOf } from '../tickSound';
 import YesterdaySheet from '../YesterdaySheet';
 import HabitList from '../HabitList';
-import { Button, Card, KeyboardDoneBar, ProgressBar, PromptModal, Title } from '../components';
-import { colors, MIN_TAP, pixel, pixelBold, radius, numBold, TAB_BAR_SPACE } from '../theme';
+import { Button, Card, KeyboardDoneBar, PromptModal, Title } from '../components';
+import { accentStyles, colors, MIN_TAP, TAB_BAR_SPACE } from '../theme';
 import { RULES, progression } from '../progression';
 import { addDays, dayKey, isWeekly, useStore, weeklyDoneDay } from '../store';
 import { MAX_MINUTES, minutesOf, timerOf } from '../habitTimers';
 import { ensurePermission } from '../reminders';
 import FocusSheet from '../FocusSheet';
-import { AlterNote, DayLinks, HaircutNote, NeverMissTwice, SocialCard, VacationBanner, WeekSummaryCard } from '../TodayExtras';
-import AlterAvatar from '../AlterAvatar';
-import { STAGES, STATS, STAT_KEYS, stageIndexFor } from '../alter';
+import { AlterNote, AwayCard, DayLinks, HaircutNote, NeverMissTwice, SocialCard, VacationBanner, WeekSummaryCard } from '../TodayExtras';
+import DayRing from '../DayRing';
+import HabitIcon from '../HabitIcon';
+import { NewCardBanner } from '../MonthCards';
+import { alterMood } from '../insights';
+import { stages, STATS, STAT_KEYS, stageIndexFor, wornStage } from '../alter';
+import { PLAN_HABITS, nameKey } from '../habitPresets';
+import { goTo, onTap } from '../links';
 import { TabContext, useBarScroll } from '../nav';
 import { CaloriesMini } from '../CaloriesView';
 import { isPerfectDay, programStatus } from '../program';
 import { useNow } from '../now';
+import { isCustomPlan } from '../plan';
+import { celebrate } from '../Party';
 import SleepCard from '../SleepCard';
-import BedtimeCard from '../BedtimeCard';
+import StartCard from '../StartCard';
+import BedtimeCard, { asksBedtime } from '../BedtimeCard';
 import SupportSheet from '../SupportSheet';
-import { BAD_DAY_EVERY, LOW_MOOD_DAYS, badDayAvailable, isVacation, lowMoodDays, minimumIds } from '../wellbeing';
+import { showToast } from '../toast';
+import { BAD_DAY_EVERY, LOW_MOOD_DAYS, awayGap, badDayAvailable, isVacation, lowMoodDays, minimumIds, minimumNames } from '../wellbeing';
 
 const HABIT_EMOJIS = [
   '💪', '🏋️', '🏃', '🤸', '💧', '🥗', '💊', '😴', '📚', '🗣️', '🧘', '☀️',
@@ -54,18 +62,42 @@ function greeting(h) {
   return 'Good evening';
 }
 
+// In words: the pixel font's numbers are hard to tell apart.
+const COUNT = ['None', 'One', 'Two', 'Three', 'Four', 'Five', 'Six', 'Seven', 'Eight', 'Nine', 'Ten'];
+
 export default function TodayScreen() {
   // The page tells the tab bar how it scrolls, so the bar shrinks on the way down.
   const barScroll = useBarScroll();
-  const { state, toggleHabit, togglePart, addHabit, updateHabit, deleteHabit, toggleCore, setBadDay, toggleHabitTimer, resetHabitTimer, finishHabitTimer } =
+  const { state, toggleHabit, togglePart, addHabit, updateHabit, deleteHabit, toggleCore, setBadDay, toggleHabitTimer, resetHabitTimer, finishHabitTimer, setPref } =
     useStore();
-  const [toast, setToast] = useState(null); // { text }
   const [focusOpen, setFocusOpen] = useState(false);
-  useEffect(() => {
-    if (!toast) return undefined;
-    const t = setTimeout(() => setToast(null), 2200);
-    return () => clearTimeout(t);
-  }, [toast]);
+  // Opened from a reminder or the habits widget: straight to them, past the cards on top. The first time, the page
+  // still has to be laid out, so onLayout does it.
+  const page = useRef(null);
+  const barRef = barScroll.ref;
+  const setPage = useCallback(
+    (view) => {
+      page.current = view;
+      barRef?.(view);
+    },
+    [barRef]
+  );
+  const habitsY = useRef(null);
+  const toHabits = useRef(false);
+  const showHabits = () => {
+    if (!toHabits.current || habitsY.current === null) return;
+    toHabits.current = false;
+    page.current?.scrollTo({ y: Math.max(0, habitsY.current - 8), animated: false });
+  };
+  useEffect(
+    () =>
+      onTap('habits', () => {
+        toHabits.current = true;
+        showHabits();
+      }),
+    []
+  );
+  useEffect(() => onTap('focus', () => setFocusOpen(true)), []);
   const [support, setSupport] = useState(false);
   const [adding, setAdding] = useState(false);
   const [pickingCore, setPickingCore] = useState(false);
@@ -80,13 +112,17 @@ export default function TodayScreen() {
   const now = useNow();
   const today = dayKey(now);
   const doneToday = state.completions[today] || [];
+  // An empty app starts with one card. It stays while the first habits go in, so nothing jumps under your thumb.
+  const [wasEmpty] = useState(() => !state.habits.length);
+  const starting = wasEmpty && !isCustomPlan(state.plan) && !Object.keys(state.completions).some((d) => d < today);
   // Weekly habits count as done all week once they're done on any day since Monday.
   const isDone = (h) => (isWeekly(h) ? !!weeklyDoneDay(state, h.id, today) : doneToday.includes(h.id));
   const prog = progression(state, today);
   const lv = prog;
-  const stageIndex = stageIndexFor(lv.level);
-  const stage = STAGES[stageIndex];
+  const stageIndex = wornStage(state, stageIndexFor(lv.level));
+  const stage = stages()[stageIndex];
   const run = programStatus(state, today);
+  const away = awayGap(state, today);
   const coreSet = new Set(run.coreIds);
   // The habit picked in last night's Review as today's focus.
   const focusId = state.journal[dayKey(addDays(now, -1))]?.focusHabit;
@@ -96,17 +132,20 @@ export default function TodayScreen() {
     prepareSound(sound);
   }, [sound]);
 
-  /** What ticking a habit earns, shown for a moment: "+10 XP", or with the perfect-day multiplier. */
+  /** What ticking a habit earns, shown for a moment: "+10 XP". */
   const xpToast = (habit) => {
     const after = [...doneToday, habit.id];
+    const gain = (progression({ ...state, completions: { ...state.completions, [today]: after } }, today).earned[today] ?? 0) - (prog.earned[today] ?? 0);
     const perfectAfter = !prog.todayVacation && run.coreIds.length > 0 && run.coreIds.every((id) => after.includes(id));
     const mult = prog.multiplier;
+    // Ticking "Weigh in" isn't telling the plan what the scale said.
+    const weighed = nameKey(habit.name) !== nameKey(PLAN_HABITS.weighIn) || state.body.weights[today] != null;
+    const ask = weighed ? null : { label: 'Log the weight', onPress: () => goTo('weigh') };
     if (perfectAfter && !prog.todayPerfect) {
-      setToast({ text: `🔥 Perfect day! All of today's XP ×${mult.toFixed(2)}` });
-    } else if (perfectAfter) {
-      setToast({ text: `+${habit.xp} × ${mult.toFixed(2)} = +${Math.round(habit.xp * mult)} XP` });
+      celebrate({ key: `perfect-${today}`, emoji: '🔥', title: 'Perfect day', sub: `All of today's XP ×${mult.toFixed(2)}` });
     } else {
-      setToast({ text: `+${habit.xp} XP` });
+      // The extras' XP for the day can be full already.
+      showToast(gain > 0 ? `+${gain} XP` : `✓ ${habit.name}`, ask);
     }
   };
 
@@ -133,13 +172,15 @@ export default function TodayScreen() {
   };
 
   // A habit you do most days that yesterday is missing was probably done and forgotten, so ticking it
-  // asks which day it is for. After midnight it is asked for every habit: yesterday has only just ended.
+  // asks which day it is for, until you say "today" once: a day that went badly isn't ten questions the next
+  // morning. After midnight it is asked for every habit: yesterday has only just ended.
   const yesterday = dayKey(addDays(now, -1));
   const missedYesterday = (habit, part) => {
     if (isWeekly(habit) || isVacation(state, yesterday)) return false;
     const doneOn = (day) => (state.completions[day] || []).includes(habit.id);
     if (doneOn(yesterday) || (part && state.parts?.[yesterday]?.[habit.id]?.includes(part))) return false;
-    return now.getHours() < 5 || [2, 3, 4, 5, 6, 7, 8].some((n) => doneOn(dayKey(addDays(now, -n))));
+    if (now.getHours() < 5) return true;
+    return state.prefs?.notYesterday !== today && [2, 3, 4, 5, 6, 7, 8].some((n) => doneOn(dayKey(addDays(now, -n))));
   };
   const onToggle = (habit) => {
     if (!isDone(habit) && missedYesterday(habit)) setAsking({ habit });
@@ -154,6 +195,7 @@ export default function TodayScreen() {
     const { habit, part, isLast } = asking;
     setAsking(null);
     if (day === 'today') {
+      if (now.getHours() >= 5) setPref('notYesterday', today);
       if (part) tickPart(habit, part, isLast);
       else tick(habit);
       return;
@@ -164,7 +206,7 @@ export default function TodayScreen() {
     else toggleHabit(habit.id, yesterday);
     const after = { ...state, completions: { ...state.completions, [yesterday]: [...(state.completions[yesterday] || []), habit.id] } };
     const saved = !part && !isPerfectDay(state, yesterday) && isPerfectDay(after, yesterday);
-    setToast({ text: saved ? '🔥 Yesterday is a perfect day now' : `Counted for yesterday: ${habit.name}` });
+    showToast(saved ? '🔥 Yesterday is a perfect day now' : `Counted for yesterday: ${habit.name}`);
   };
 
   // Habits with a time: ▶ counts it down and ticks it at the end.
@@ -200,6 +242,8 @@ export default function TodayScreen() {
   // No core habits yet: pick them here (the card stays until you tap Done).
   const showCorePicker = state.habits.length > 0 && (run.coreCount === 0 || pickingCore);
   const coreChoices = state.habits.filter((h) => !isWeekly(h));
+  // With these rules today can't hurt any more: what's missing only makes it perfect.
+  const safe = !prog.missCost || prog.todayNear;
   const missingCore = state.habits.filter((h) => dayIds.has(h.id) && !doneToday.includes(h.id));
   const lowMood = lowMoodDays(state, today);
 
@@ -210,18 +254,43 @@ export default function TodayScreen() {
     const avail = badDayAvailable(state, today);
     if (!avail.ok) {
       ask(
-        'Minimum day used this week',
-        `You can take the next one in ${avail.inDays} day${avail.inDays === 1 ? '' : 's'}. Today, even one habit is a win: start with the easiest.`
+        'Rough day used this week',
+        `The next one is in ${avail.inDays} day${avail.inDays === 1 ? '' : 's'}. Today, even one habit is a win: start with the easiest.`
       );
       return;
     }
     ask(
-      'Switch to a minimum day?',
-      `Only weighing in and logging your food count today. Do those two and the day is not a miss: no strike, no XP lost. Your streak and multiplier just pause. One minimum day every ${BAD_DAY_EVERY} days.`,
-      'Switch',
+      'Call it a rough day?',
+      `Nothing can be lost today: no XP, no strike. If you can, do just this: ${minimumNames(state)}. Then your streak and multiplier only pause. One rough day every ${BAD_DAY_EVERY} days.`,
+      'Rough day',
       () => setBadDay(today, true)
     );
   };
+  // What the ring says: how many are left, and what closing it is worth.
+  const left = missingCore.length;
+  const strikes = prog.strikes ? `  ·  ${'❌'.repeat(prog.strikes)} ${prog.strikes}/${RULES.strikesToRelapse} strikes` : '';
+  const ringLine = !state.habits.length
+    ? 'Pick your habits'
+    : run.coreCount === 0
+      ? 'No core habits yet'
+      : prog.todayPerfect
+        ? 'Perfect day'
+        : badToday
+          ? 'Rough day'
+          : `${COUNT[left] ?? left} to go`;
+  const ringNote =
+    (prog.todayVacation
+      ? '🏖️ Vacation: nothing is lost'
+      : badToday
+        ? prog.todayRest
+          ? 'Your streak is safe'
+          : `${left === 1 ? 'One habit keeps' : `${COUNT[left] ?? left} habits keep`} your streak`
+        : run.coreCount === 0
+          ? 'They decide your day'
+          : prog.todayPerfect
+            ? `🔥 Earning ×${prog.multiplier.toFixed(2)} XP`
+            : `Close the ring for ×${prog.multiplier.toFixed(2)} XP`) + strikes;
+  const mood = alterMood(state, today, prog.todayPerfect, prog.missedYesterday);
   const hour = now.getHours();
   const hoursLeft = 24 - hour;
 
@@ -231,6 +300,7 @@ export default function TodayScreen() {
     <View style={{ flex: 1 }}>
     <ScrollView
       {...barScroll}
+      ref={setPage}
       contentContainerStyle={styles.container}
       keyboardShouldPersistTaps="handled"
       keyboardDismissMode="on-drag"
@@ -240,19 +310,21 @@ export default function TodayScreen() {
       <AlterNote now={now} />
 
       <VacationBanner prog={prog} />
-      <NeverMissTwice prog={prog} />
-      <WeekSummaryCard today={today} now={now} />
+      {away ? <AwayCard gap={away} today={today} /> : <NeverMissTwice prog={prog} />}
+      <NewCardBanner today={today} />
 
-      {hour >= 17 && missingCore.length && !prog.todayVacation ? (
-        <View style={[styles.warning, hoursLeft <= 3 && styles.warningHot]} accessibilityRole="alert">
+      {hour >= 17 && missingCore.length && !badToday && !prog.todayVacation && !prog.todayPerfect && !prog.firstDay ? (
+        <View style={[styles.warning, safe ? styles.warningCalm : hoursLeft <= 3 && styles.warningHot]} accessibilityRole="alert">
           <Text style={styles.warningTitle}>
-            ⏳ {hoursLeft <= 1 ? 'Less than an hour' : `${hoursLeft} hours`} left to save today
+            ⏳ {hoursLeft <= 1 ? 'Less than an hour' : `${hoursLeft} hours`} left {safe ? 'for a perfect day' : 'to save today'}
           </Text>
           <Text style={styles.warningText}>
-            Still to do: {missingCore.map((h) => h.name).join(', ')}.{badToday ? ' That is all today asks.' : ''} Miss it and you lose {prog.missCost} XP
-            {prog.missRelapses
-              ? ` and take strike ${RULES.strikesToRelapse}/${RULES.strikesToRelapse}: ${state.alterName} drops a level.`
-              : ` and take strike ${prog.strikes + 1}/${RULES.strikesToRelapse}.`}
+            Still to do: {missingCore.map((h) => h.name).join(', ')}.{' '}
+            {safe
+              ? `${prog.todayNear ? 'Today is safe already. ' : ''}Finish for ×${prog.multiplier.toFixed(2)} XP.`
+              : prog.rules.shared && run.coreCount > 2
+                ? `Leave one out and it's still no strike. Miss more and you lose ${prog.missCost} XP and take strike ${prog.strikes + 1}/${RULES.strikesToRelapse}.`
+                : `Miss it and you lose ${prog.missCost} XP and take strike ${prog.strikes + 1}/${RULES.strikesToRelapse}${prog.missRelapses ? `: a relapse` : ''}.`}
           </Text>
         </View>
       ) : null}
@@ -260,14 +332,14 @@ export default function TodayScreen() {
       {badToday ? (
         <View style={styles.minimum} accessibilityRole="summary">
           <View style={{ flex: 1 }}>
-            <Text style={styles.minimumTitle}>🌧️ Minimum day</Text>
+            <Text style={styles.minimumTitle}>🌧️ Rough day</Text>
             <Text style={styles.minimumText}>
               {prog.todayRest
-                ? 'Done. Today is safe: no strike. Rest, eat, sleep early.'
-                : 'Just weigh in and log your food. Everything else is a bonus.'}
+                ? 'Done, and your streak is safe too. Rest, eat, sleep early.'
+                : `Nothing can be lost today. If you can, just this: ${minimumNames(state)}. It keeps your streak too.`}
             </Text>
           </View>
-          <Pressable onPress={() => setBadDay(today, false)} accessibilityRole="button" accessibilityLabel="Undo minimum day" style={styles.undo}>
+          <Pressable onPress={() => setBadDay(today, false)} accessibilityRole="button" accessibilityLabel="Undo rough day" style={styles.undo}>
             <Text style={styles.link}>Undo</Text>
           </Pressable>
         </View>
@@ -284,50 +356,18 @@ export default function TodayScreen() {
         </Card>
       ) : null}
 
-      <BedtimeCard />
-      <SleepCard onMinimumDay={!badToday && !prog.todayPerfect ? askMinimum : undefined} />
-
-      <CaloriesMini />
-
-      <Pressable
+      <StartCard show={starting} />
+      <DayRing
+        done={dayIds.size - missingCore.length}
+        total={dayIds.size}
+        line={ringLine}
+        note={ringNote}
+        level={lv}
+        stage={stageIndex}
+        stageColor={stage.color}
+        mood={mood.key}
         onPress={() => openTab?.('alter')}
-        accessibilityRole="button"
-        accessibilityLabel={`Level ${lv.level}, ${lv.rank}. ${lv.max ? 'Max level' : `${lv.into} of ${lv.need} XP to level ${lv.level + 1}`}`}
-        accessibilityHint="Opens your alter"
-        style={({ pressed }) => [styles.levelCard, pressed && { opacity: 0.85 }]}
-      >
-        <View style={styles.levelTop}>
-          <View style={[styles.levelAvatar, { borderColor: `${stage.color}55` }]}>
-            <AlterAvatar stage={stageIndex} size={60} animated={false} />
-          </View>
-          <View style={{ flex: 1 }}>
-            <Text style={[styles.levelLabel, { color: stage.color }]}>LEVEL {lv.level}</Text>
-            <Text style={styles.rank}>{lv.rank}</Text>
-          </View>
-          <Ionicons name="chevron-forward" size={20} color={colors.muted} />
-        </View>
-        <View style={{ marginTop: 16 }}>
-          <ProgressBar value={lv.max ? 1 : lv.into / lv.need} color={colors.accentText} segments={10} />
-          <View style={styles.xpRow}>
-            <Text style={styles.xpNum}>{lv.max ? 'MAX LEVEL' : `${lv.into} / ${lv.need} XP`}</Text>
-            <Text style={styles.xpNext}>{lv.max ? `${lv.into} XP beyond it` : `to level ${lv.level + 1}`}</Text>
-          </View>
-          <Text style={styles.xpText}>
-            {prog.todayVacation
-              ? '🏖️ Vacation: habits give plain XP, nothing is lost'
-              : prog.todayPerfect
-              ? `🔥 Perfect day · earning ×${prog.multiplier.toFixed(2)} XP`
-              : prog.todayRest
-              ? '🌧️ Minimum day done · no strike today'
-              : badToday
-              ? '🌧️ Minimum day: weigh in and log food to keep today safe'
-              : run.coreCount === 0
-              ? 'No core habits yet'
-              : `Finish your ${run.coreCount === 1 ? 'core habit' : `${run.coreCount} core habits`} for ×${prog.multiplier.toFixed(2)} XP`}
-            {prog.strikes ? `  ·  ${'❌'.repeat(prog.strikes)} ${prog.strikes}/${RULES.strikesToRelapse} strikes` : ''}
-          </Text>
-        </View>
-      </Pressable>
+      />
 
       {showCorePicker ? (
         <Card style={{ borderColor: colors.accentText }}>
@@ -347,9 +387,10 @@ export default function TodayScreen() {
                   accessibilityLabel={`${h.name}, core habit`}
                   style={[styles.pickChip, on && styles.pickChipOn]}
                 >
+                  <HabitIcon habit={h} size={28} style={on && { backgroundColor: colors.card }} />
                   <Text style={[styles.pickChipText, on && { color: colors.text }]}>
-                    {on ? '✓ ' : ''}
-                    {h.emoji} {h.name}
+                    {h.name}
+                    {on ? ' ✓' : ''}
                   </Text>
                 </Pressable>
               );
@@ -362,6 +403,12 @@ export default function TodayScreen() {
       ) : null}
 
       {state.habits.length ? (
+        <View
+          onLayout={(e) => {
+            habitsY.current = e.nativeEvent.layout.y;
+            showHabits();
+          }}
+        >
         <HabitList
           today={today}
           now={now}
@@ -376,24 +423,29 @@ export default function TodayScreen() {
           onTimerEnd={onTimerEnd}
           onTimerReset={(h) => resetHabitTimer(h.id)}
           onMinutes={setTiming}
-          onShort={() => setToast({ text: 'Hold the circle until it fills' })}
+          onShort={() => showToast('Hold the circle until it fills')}
           coreAction={coreAction}
           onEdit={setEditing}
           onDelete={confirmDelete}
         />
+        </View>
       ) : null}
 
       <View style={{ marginTop: 8 }}>
-        <SuggestedHabits onCustom={() => setAdding(true)} />
+        <SuggestedHabits onCustom={() => setAdding(true)} startOpen={wasEmpty} />
       </View>
 
+      {/* One question about sleep at a time. */}
+      {starting ? null : asksBedtime(state) ? <BedtimeCard /> : <SleepCard onMinimumDay={!badToday && !prog.todayPerfect ? askMinimum : undefined} />}
+      <CaloriesMini />
+      <WeekSummaryCard today={today} now={now} />
       <HaircutNote today={today} />
-      <SocialCard today={today} />
+      {starting ? null : <SocialCard today={today} />}
       <DayLinks
         today={today}
         now={now}
         onFocus={() => setFocusOpen(true)}
-        onMinimum={!badToday && !prog.todayPerfect && !prog.todayVacation ? askMinimum : undefined}
+        onMinimum={run.coreCount > 0 && !badToday && !prog.todayPerfect && !prog.todayVacation ? askMinimum : undefined}
         onSupport={rough || badToday ? () => setSupport(true) : undefined}
       />
       <FocusSheet visible={focusOpen} onClose={() => setFocusOpen(false)} />
@@ -443,52 +495,21 @@ export default function TodayScreen() {
       />
       <YesterdaySheet asking={asking?.habit} onPick={onPickDay} onClose={() => setAsking(null)} />
     </ScrollView>
-    {toast ? (
-      <View pointerEvents="none" style={styles.toast} accessibilityLiveRegion="polite">
-        <Text style={styles.toastText}>{toast.text}</Text>
-      </View>
-    ) : null}
     </View>
   );
 }
 
-const styles = StyleSheet.create({
-  toast: { position: 'absolute', bottom: 16, alignSelf: 'center', backgroundColor: colors.cardAlt, borderRadius: 20, paddingHorizontal: 16, paddingVertical: 10, borderWidth: 1, borderColor: '#FFC845' },
-  toastText: { color: '#FFC845', fontSize: 15, fontWeight: '800' },
+const styles = accentStyles(() => ({
   warning: { backgroundColor: '#2A2010', borderRadius: 14, padding: 14, marginBottom: 14, borderWidth: 1, borderColor: colors.fire },
+  warningCalm: { backgroundColor: colors.card, borderColor: colors.accentText },
   warningHot: { backgroundColor: '#2A1218', borderColor: colors.danger },
   warningTitle: { color: colors.text, fontSize: 15, fontWeight: '800' },
   warningText: { color: colors.text, fontSize: 13, lineHeight: 19, marginTop: 4 },
   container: { padding: 20, paddingBottom: TAB_BAR_SPACE },
   // The level card: the alter, its level and a segmented XP bar, outlined in the accent.
-  levelCard: {
-    backgroundColor: '#15122A',
-    borderRadius: radius,
-    padding: 16,
-    borderWidth: 1.5,
-    borderColor: colors.accent,
-    marginBottom: 14,
-  },
-  levelTop: { flexDirection: 'row', alignItems: 'center', gap: 14 },
-  levelAvatar: {
-    width: 68,
-    height: 68,
-    borderRadius: 14,
-    borderWidth: 1,
-    backgroundColor: colors.bg,
-    alignItems: 'center',
-    justifyContent: 'center',
-    overflow: 'hidden',
-  },
-  levelLabel: { letterSpacing: 1.5, fontSize: 13, ...pixel },
-  rank: { color: colors.text, fontSize: 26, marginTop: 2, ...pixelBold },
-  xpRow: { flexDirection: 'row', alignItems: 'baseline', gap: 6, marginTop: 10 },
-  xpNum: { color: colors.text, fontSize: 15, ...numBold },
-  xpNext: { color: colors.muted, fontSize: 13, fontWeight: '600' },
-  xpText: { color: colors.muted, marginTop: 4, fontSize: 13, fontWeight: '600', lineHeight: 18 },
   cardTitle: { color: colors.text, fontSize: 17, fontWeight: '700' },
   pickWrap: { flexDirection: 'row', flexWrap: 'wrap', gap: 8, marginTop: 12 },
-  pickChip: { minHeight: MIN_TAP, justifyContent: 'center', paddingHorizontal: 12, borderRadius: 14, backgroundColor: colors.cardAlt, borderWidth: 1, borderColor: colors.border },
+  pickChip: { flexDirection: 'row', alignItems: 'center', gap: 8, minHeight: MIN_TAP, paddingLeft: 9, paddingRight: 13, borderRadius: 14, backgroundColor: colors.cardAlt, borderWidth: 1, borderColor: colors.border },
   pickChipOn: { backgroundColor: colors.accent, borderColor: colors.accent },
   pickChipText: { color: colors.muted, fontSize: 14, fontWeight: '700' },
   minimum: { flexDirection: 'row', alignItems: 'center', gap: 10, backgroundColor: '#14213A', borderRadius: 14, padding: 14, marginBottom: 14, borderWidth: 1, borderColor: '#2D4A78' },
@@ -497,4 +518,4 @@ const styles = StyleSheet.create({
   undo: { minHeight: 44, minWidth: 44, justifyContent: 'center', alignItems: 'center' },
   link: { color: colors.accentText, fontSize: 15, fontWeight: '600' },
   lowText: { color: colors.text, fontSize: 14, lineHeight: 20, marginTop: 6 },
-});
+}));

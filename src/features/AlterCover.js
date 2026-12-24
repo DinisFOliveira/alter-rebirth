@@ -1,15 +1,16 @@
 import React, { useEffect, useRef, useState } from 'react';
-import { Animated, Dimensions, Easing, PanResponder, Pressable, StyleSheet, Text, useWindowDimensions } from 'react-native';
+import { Animated, Dimensions, Easing, PanResponder, Pressable, StyleSheet, Text, useWindowDimensions, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import * as Haptics from 'expo-haptics';
 import { Ionicons } from '@expo/vector-icons';
 import AlterAvatar from './AlterAvatar';
-import { STAGES, stageIndexFor } from './alter';
+import Scenery from './Scenery';
+import { stages, stageIndexFor, wornStage } from './alter';
 import { alterMood } from './insights';
 import { useNow } from './now';
 import { progression } from './progression';
 import { dayKey, useStore } from './store';
-import { colors, pixel, pixelBold } from './theme';
+import { accentStyles, colors, pixel, pixelBold } from './theme';
 
 // Ease-out curves: quick to start, soft to land.
 const SOFT = Easing.bezier(0.22, 1, 0.36, 1);
@@ -36,8 +37,8 @@ export default function AlterCover({ shown, onOpen }) {
   const now = useNow();
   const today = dayKey(now);
   const prog = progression(state, today);
-  const stageIndex = stageIndexFor(prog.level);
-  const stage = STAGES[stageIndex];
+  const stageIndex = wornStage(state, stageIndexFor(prog.level));
+  const stage = stages()[stageIndex];
   const mood = alterMood(state, today, prog.todayPerfect, prog.missedYesterday);
 
   const [enter] = useState(() => new Animated.Value(0)); // the opening fade
@@ -107,6 +108,9 @@ export default function AlterCover({ shown, onOpen }) {
       importantForAccessibility={shown ? 'auto' : 'no-hide-descendants'}
       {...pan.panHandlers}
     >
+      <View style={StyleSheet.absoluteFill} pointerEvents="none" accessibilityElementsHidden importantForAccessibility="no-hide-descendants">
+        <Scenery streak={prog.streak} width={width} height={height} tag="cover" />
+      </View>
       <Pressable
         onPress={open}
         style={[styles.fill, { paddingTop: insets.top + 28, paddingBottom: Math.max(insets.bottom, 16) + 8 }]}
@@ -136,7 +140,7 @@ export default function AlterCover({ shown, onOpen }) {
   );
 }
 
-const styles = StyleSheet.create({
+const styles = accentStyles(() => ({
   // Pinned to the top-left and given the screen's size by hand (see above), over everything.
   cover: { position: 'absolute', top: 0, left: 0, backgroundColor: colors.bg, zIndex: 50 },
   fill: { flex: 1, alignItems: 'center', paddingHorizontal: 20 },
@@ -144,7 +148,7 @@ const styles = StyleSheet.create({
   // The alter takes the space between the name and the hint, centred in it.
   middle: { flex: 1, alignSelf: 'stretch', alignItems: 'center', justifyContent: 'center' },
   name: { color: colors.text, fontSize: 42, ...pixelBold },
-  stage: { fontSize: 14, letterSpacing: 1.5, marginTop: 8, ...pixel },
+  stage: { fontSize: 14, letterSpacing: 1.5, marginTop: 8, paddingHorizontal: 12, paddingVertical: 5, borderRadius: 13, overflow: 'hidden', backgroundColor: 'rgba(8, 8, 16, 0.72)', ...pixel },
   hint: { alignItems: 'center' },
   hintText: { color: colors.accentText, fontSize: 13, letterSpacing: 1, marginTop: 2, ...pixel },
-});
+}));

@@ -10,7 +10,7 @@
  *          at = 'HH:MM' it was eaten, older entries go by when they were logged)
  *   exercise: { [day]: [{ id, name, kcal }] },
  *   foods: [food],    foods you created (with a barcode when you scanned one)
- *   recent: [food]    the last foods you logged
+ *   recent: [food]    the last foods you logged; `last`: how many servings, when it wasn't one
  *   done: { [day]: true }                                        days you marked as fully logged
  *   notes: { [day]: 'text' }                                     a note for the day
  * }
@@ -18,9 +18,10 @@
  * The day's totals also go to state.body.food[day] = { kcal, protein }, which the rest of the app reads.
  */
 import { codeVariants } from './barcode';
-import { countSets } from './training';
+import { daysBetween, shiftDay } from './dates';
+import { countSets, weekStart } from './training';
 import { PT_DISHES, PT_PRODUCTS } from './foodsPT';
-import { dayTargets } from './plan';
+import { MIN_KCAL, dayTargets, lowestKg, weekAverage, weekWeight } from './plan';
 
 export const EMPTY_NUTRITION = { goal: null, diary: {}, exercise: {}, foods: [], recent: [], done: {}, notes: {} };
 
@@ -63,7 +64,6 @@ export const SPLITS = [
 ];
 
 const KCAL_PER_KG = 7700;
-const MIN_KCAL = { male: 1500, female: 1200 };
 const round10 = (n) => Math.round(n / 10) * 10;
 
 /** Calories burned at rest (Mifflin–St Jeor). */
@@ -101,14 +101,78 @@ const AIM_COLOR = { lose: '#FF7A59', maintain: '#2BD9A6', gain: '#5CA8FF' };
 export const weeklyLabel = (w) => (w === 0 ? 'Maintain' : `${w < 0 ? 'Lose' : 'Gain'} ${Math.abs(w)} kg a week`);
 
 /**
+ * Your own goal as it stands on `day`: from the first whole week on, with the weight of the week before
+ * instead of the one you started at. Once you get to the weight you wanted (`reached`) it holds it, until
+ * you're a kilo away again. Losing also stops at the lightest healthy weight for your height (`lightest`).
+ */
+export function goalOn(state, day) {
+  const goal = state.nutrition?.goal;
+  if (goal?.mode !== 'custom' || !goal.set) return goal;
+  const way = Math.sign(goal.weekly || 0);
+  let weightKg = goal.weightKg;
+  const low = goal.aim === 'lose' && goal.heightCm > 0 ? lowestKg(goal.heightCm) : null;
+  const to = low == null ? goal.goalKg : Math.max(goal.goalKg ?? low, low);
+  let reached = low != null && weightKg <= low;
+  let monday = weekStart(shiftDay(goal.set, 13));
+  for (; monday <= day; monday = shiftDay(monday, 7)) {
+    const kg = weekWeight(state.body, monday);
+    if (kg == null) continue;
+    weightKg = Math.round(kg * 10) / 10;
+    const past = to != null && way ? way * (weightKg - to) : -Infinity;
+    reached = past >= 0 || (reached && past > -1);
+  }
+  const lightest = reached && low != null && to === low && goal.goalKg !== low;
+  return { ...goal, goalKg: goal.goalKg == null ? null : to, weightKg, reached, lightest, weekly: reached ? 0 : goal.weekly };
+}
+
+/** The weight you wanted, reached and not celebrated yet: { kg, moved, lost } or null. */
+export function weightToCheer(state, day) {
+  const goal = state.nutrition?.goal;
+  if (goal?.mode !== 'custom' || goal.goalKg == null || goal.cheered) return null;
+  const now = goalOn(state, day);
+  if (!now.reached || now.lightest) return null;
+  return { kg: goal.goalKg, moved: Math.abs(goal.goalKg - goal.weightKg), lost: goal.goalKg < goal.weightKg };
+}
+
+/** Do your calories follow the plan (the year plan, or one you imported)? Not with a goal of your own, nor before you set any. */
+export const followsPlan = (state) => state.nutrition?.goal?.mode === 'plan';
+
+/**
+ * How your own goal is going on `day`, in kg: where you started, where you are (this week's average) and
+ * where you want to be; `done` from 0 to 1 and the `weeks` left, null when they can't be known. Null
+ * without a goal of your own.
+ */
+export function goalStatus(state, day) {
+  const goal = goalOn(state, day);
+  if (goal?.mode !== 'custom') return null;
+  const from = state.nutrition.goal.weightKg;
+  const now = weekAverage(state.body, day)?.kg ?? goal.weightKg;
+  const to = goal.goalKg ?? null;
+  const weekly = goal.aim === 'maintain' ? 0 : goal.weekly || 0;
+  const left = to == null ? 0 : to - now;
+  return {
+    aim: goal.aim,
+    reached: !!goal.reached,
+    lightest: !!goal.lightest,
+    weekly,
+    from,
+    now,
+    to,
+    done: to == null || to === from ? null : Math.max(0, Math.min(1, (now - from) / (to - from))),
+    weeks: weekly && Math.sign(left) === Math.sign(weekly) ? Math.ceil(Math.abs(left / weekly)) : null,
+    days: goal.set ? Math.max(1, daysBetween(goal.set, day) + 1) : null,
+  };
+}
+
+/**
  * The day's food targets: from the custom goal, or from the year plan (also the default before any
  * goal is set). `mode` says which; `plan` holds the year plan's targets when it's that one.
  */
 export function foodTargets(state, day) {
-  const goal = state.nutrition?.goal;
+  const goal = goalOn(state, day);
   if (goal?.mode === 'custom') {
     const g = goalNumbers(goal);
-    return { mode: 'custom', kcal: g.kcal, protein: g.protein, carbs: g.carbs, fat: g.fat, color: AIM_COLOR[goal.aim] || '#2BD9A6', label: weeklyLabel(g.weekly), maintenance: g.maintenance };
+    return { mode: 'custom', kcal: g.kcal, protein: g.protein, carbs: g.carbs, fat: g.fat, color: AIM_COLOR[goal.reached ? 'maintain' : goal.aim] || '#2BD9A6', label: weeklyLabel(g.weekly), maintenance: g.maintenance };
   }
   const t = dayTargets(state, day);
   return { mode: 'plan', kcal: t.kcal, protein: t.protein, carbs: t.carbs, fat: t.fat, color: t.info.color, label: `${t.info.name} phase`, maintenance: t.maintenance.value, plan: t };
@@ -122,6 +186,15 @@ const r1 = (n) => Math.round(n * 10) / 10;
 export const entryTotals = (e) => {
   const n = e.servings ?? 1;
   return { kcal: Math.round(e.kcal * n), protein: r1((e.protein || 0) * n), carbs: r1((e.carbs || 0) * n), fat: r1((e.fat || 0) * n) };
+};
+
+/** The calories macros add up to: 4 a gram of protein and carbs, 9 of fat. */
+export const macroKcal = (f) => Math.round(4 * (f.protein || 0) + 4 * (f.carbs || 0) + 9 * (f.fat || 0));
+
+/** Do a label's calories and macros disagree by so much that one was mistyped? (Fibre and alcohol explain small gaps.) */
+export const oddLabel = (f) => {
+  const sum = macroKcal(f);
+  return sum > 0 && f.kcal != null && Math.abs(sum - f.kcal) > Math.max(40, 0.35 * Math.max(sum, f.kcal));
 };
 
 const addUp = (list) =>
@@ -151,6 +224,38 @@ export function entryTime(e) {
 export function mealForTime(hhmm) {
   const h = Number(String(hhmm).slice(0, 2));
   return h < 11 ? 'breakfast' : h < 16 ? 'lunch' : h < 18 ? 'snacks' : 'dinner';
+}
+
+const USUAL_DAYS = 14;
+const USUAL_TIMES = 3;
+
+/**
+ * What you keep eating at this time of day, to log with one tap: { meal, picks: [{ day, id }], names, kcal,
+ * protein }, or null. A food is usual when it was in this meal on at least 3 of the last 14 days and on half
+ * of the days with this meal logged. Nothing once this meal has food today.
+ */
+export function usualMeal(state, today, hhmm) {
+  if (hhmm < '05:00') return null;
+  const meal = mealForTime(hhmm);
+  const eaten = (day) => (state.nutrition?.diary?.[day] || []).filter((e) => mealForTime(entryTime(e)) === meal);
+  if (eaten(today).length) return null;
+  const foods = new Map(); // name and serving -> how many days, and the last time
+  let days = 0;
+  for (let i = 1; i <= USUAL_DAYS; i += 1) {
+    const day = shiftDay(today, -i);
+    const list = new Map(eaten(day).map((e) => [`${e.name}|${e.serving}`, e]));
+    if (list.size) days += 1;
+    for (const [key, entry] of list) {
+      if (entry.name === QUICK_ADD) continue;
+      const known = foods.get(key);
+      if (known) known.times += 1;
+      else foods.set(key, { times: 1, day, entry });
+    }
+  }
+  const usual = [...foods.values()].filter((f) => f.times >= USUAL_TIMES && f.times * 2 >= days);
+  if (!usual.length) return null;
+  const totals = addUp(usual.map((f) => f.entry));
+  return { meal, picks: usual.map((f) => ({ day: f.day, id: f.entry.id })), names: usual.map((f) => f.entry.name), kcal: totals.kcal, protein: Math.round(totals.protein) };
 }
 
 /** A day's food by the hour: [{ hour: 'HH:00', entries (each with at), totals }], earliest first. */
@@ -381,8 +486,6 @@ const FOODS = [
   fat,
   ...(AKA[name] ? { aka: AKA[name] } : {}),
 }));
-
-export const FOOD_LIST = FOODS;
 
 /** Lower case without accents, for searching ("Pão" finds "pao"). */
 export const norm = (s) =>

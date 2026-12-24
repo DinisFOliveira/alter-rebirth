@@ -8,16 +8,18 @@
  *   programId,                             the one you follow
  *   custom: { name: { muscle } },          exercises you created
  *   baseline: { name: { kg, reps } },      working weights from an imported plan, before your first log
+ *   cheered?: { lift: milestone },         the milestones already celebrated, see strength.js
  *   split?, daysPerWeek?                   from an imported plan, before programs existed
  * }
  * program = { id, name, from?, perWeek, days: [{ id, name, exercises: [{ name, sets, reps: [low, high], muscle? }] }] }
- * session = { program, day, name, finished, startedAt, finishedAt?,
+ * session = { program, day, name, finished, startedAt, lastAt? (the last set ticked), finishedAt?,
  *             exercises: [{ name, muscle?, planned, reps?, sets: [{ kg, reps, rir?, type?, done? }] }] }
  * A set with done: false is a row not ticked yet; type 'warmup' sets don't count as hard sets.
  * Sessions saved before this (template, sets without `done`) still read the same.
  */
 import { addDays, dayKey, daysBetween, parseDay } from './dates';
 import { BARBELL, EXERCISES, MUSCLES, exKey } from './exercises';
+import { perObject } from './memo';
 import { libraryProgram, programForSplit } from './programs';
 
 export { EXERCISES, MUSCLES };
@@ -55,6 +57,14 @@ export const isWork = (s) => s.done !== false && s.type !== 'warmup';
 export const workSets = (ex) => (ex?.sets || []).filter(isWork);
 /** Hard sets logged in a session. */
 export const countSets = (session) => (session ? session.exercises.reduce((n, e) => n + workSets(e).length, 0) : 0);
+/** The set to do after a rest: the next one of that exercise, or of the first exercise still open. Null when all are done. */
+export function nextSet(session, index) {
+  const list = session?.exercises || [];
+  const open = (ex) => ex?.sets.findIndex((s) => !isDone(s)) ?? -1;
+  const at = open(list[index]) >= 0 ? index : list.findIndex((ex) => open(ex) >= 0);
+  return at < 0 ? null : { name: list[at].name, set: open(list[at]) + 1, of: list[at].sets.length };
+}
+
 /** Did a session get any hard set? */
 export const hasWork = (session) => !!session?.exercises?.some((e) => e.sets.some(isWork));
 
@@ -62,6 +72,7 @@ export const hasWork = (session) => !!session?.exercises?.some((e) => e.sets.som
 export const e1rm = (kg, reps) => (reps > 0 ? kg * (1 + reps / 30) : 0);
 /** How good a set is, to find records: the estimated 1RM, or reps for bodyweight sets (any weight beats them). */
 export const setScore = (s) => (s.kg > 0 ? e1rm(s.kg, s.reps) : (s.reps || 0) / 1000);
+const isKgScore = (score) => score >= 1;
 
 // ---------- Programs ----------
 
@@ -105,13 +116,6 @@ export function sessionsPerWeek(training) {
   return typeof n === 'number' && n >= 0 && n <= 7 ? n : 3;
 }
 
-/** Old splits, for labels in the plan import. */
-export const TRAINING_SPLITS = {
-  'upper-lower': { label: 'Upper/lower', days: 4 },
-  'full-body': { label: 'Full body', days: 3 },
-  ppl: { label: 'Push/pull/legs', days: 6 },
-};
-
 // Workouts saved before programs: their template's name.
 const LEGACY = {
   upperA: 'Upper A',
@@ -154,6 +158,33 @@ export function makeSession(program, dayId) {
 
 const sessionDays = (training) => Object.keys(training?.sessions || {}).sort();
 
+const HOUR = 60 * 60 * 1000;
+const OPEN_FOR = 6 * HOUR;
+
+/** The day of the workout you're in: today, or yesterday while one started before midnight is still going (or ended after it). */
+export function workoutDay(training, nowMs = Date.now()) {
+  const now = new Date(nowMs);
+  const today = dayKey(now);
+  if (training?.sessions?.[today]) return today;
+  const yesterday = dayKey(addDays(now, -1));
+  const s = training?.sessions?.[yesterday];
+  if (!s?.startedAt || nowMs - s.startedAt > OPEN_FOR) return today;
+  return !s.finished || (s.finishedAt && dayKey(new Date(s.finishedAt)) === today) ? yesterday : today;
+}
+
+/** The last week's workout with sets ticked that you never finished, once it can't still be going: its day, or null. */
+export function forgottenWorkout(training, nowMs = Date.now()) {
+  const today = dayKey(new Date(nowMs));
+  const going = workoutDay(training, nowMs);
+  const from = dayKey(addDays(new Date(nowMs), -7));
+  return sessionDays(training).find((d) => d >= from && d < today && d !== going && training.sessions[d].finished === false && hasWork(training.sessions[d])) ?? null;
+}
+
+const STILL_THERE = 30 * 60 * 1000;
+
+/** When a workout ended: now, or at the last set if you only remembered to finish it later. */
+export const endOf = (session, nowMs = Date.now()) => (session.lastAt && nowMs - session.lastAt > STILL_THERE ? session.lastAt : nowMs);
+
 /** Which workout of a program a session was: its index in the program's days, or -1. */
 export function dayIndexOf(program, session) {
   if (!program || !session) return -1;
@@ -165,14 +196,34 @@ export function dayIndexOf(program, session) {
   return program.days.findIndex((d) => exKey(d.name) === name);
 }
 
-/** The next workout of your program after your last session before `day` (the first one after a change). */
+/** A workout of your own, outside any program (see makeSession). */
+const isFree = (session) => session.program === null;
+
+/**
+ * The next workout of your program after your last session before `day` (the first one after a change). A
+ * workout of your own in between doesn't lose your place.
+ */
 export function nextDay(training, program, day = dayKey()) {
   if (!program?.days?.length) return null;
   const last = sessionDays(training)
-    .filter((d) => d < day && hasWork(training.sessions[d]))
+    .filter((d) => d < day && hasWork(training.sessions[d]) && !isFree(training.sessions[d]))
     .pop();
   const i = last ? dayIndexOf(program, training.sessions[last]) : -1;
   return program.days[(i + 1) % program.days.length].id;
+}
+
+/**
+ * A session once it's finished: rows you never ticked are dropped (filled-in ones count as done, unless
+ * `tickedOnly`: the app is the one finishing it), and the exercises left with nothing go too.
+ */
+export function closed(session, { tickedOnly = false } = {}) {
+  const exercises = session.exercises
+    .map((e) => ({
+      ...e,
+      sets: e.sets.filter((x) => x.done !== false || (!tickedOnly && x.reps > 0 && x.kg != null)).map((x) => (x.done === false ? { ...x, done: true } : x)),
+    }))
+    .filter((e) => e.sets.length);
+  return { ...session, exercises, finished: true, finishedAt: session.finishedAt || endOf(session) };
 }
 
 /** Did a session change its workout's exercises (added, removed, swapped or reordered)? */
@@ -186,14 +237,20 @@ export function sessionDiffers(program, session) {
 
 /**
  * Your hard sets for an exercise the last time you did it before `day`. Never done yet: the working
- * weight your imported plan gave for it ({ day: null, baseline: true }), or null.
+ * weight your imported plan gave for it ({ day: null, baseline: true }), or null. `withKg`: the last time you
+ * logged the weight, if you ever did, so a workout that was only ticked doesn't hide it.
  */
-export function lastTime(training, name, day = dayKey()) {
-  const days = sessionDays(training).filter((d) => d < day).reverse();
-  for (const d of days) {
+export function lastTime(training, name, day = dayKey(), { withKg = false } = {}) {
+  let ticked = null;
+  for (const d of sessionDays(training).reverse()) {
+    if (d >= day) continue;
     const ex = training.sessions[d].exercises.find((e) => e.name === name && workSets(e).length);
-    if (ex) return { day: d, sets: workSets(ex) };
+    if (!ex) continue;
+    const found = { day: d, sets: workSets(ex) };
+    if (!withKg || found.sets.some((s) => s.kg != null)) return found;
+    ticked = ticked || found;
   }
+  if (ticked) return ticked;
   const b = training?.baseline?.[name];
   return b && b.reps > 0 ? { day: null, sets: [{ kg: b.kg || 0, reps: b.reps }], baseline: true } : null;
 }
@@ -213,11 +270,23 @@ export function bestE1rm(training, name, day = dayKey()) {
 
 const fmtKgNum = (kg) => `${Math.round(kg * 100) / 100}`;
 
+const BREAK_DAYS = 14;
+const LONG_BREAK_DAYS = 28;
+
+/** Weeks without any workout since the last time you did an exercise (0 if you kept training). */
+export function weeksOff(training, last, day = dayKey()) {
+  if (!last?.day) return 0;
+  const days = sessionDays(training).filter((d) => d >= last.day && d < day && hasWork(training.sessions[d]));
+  const longest = [...days, day].reduce((n, d, i, all) => (i ? Math.max(n, daysBetween(all[i - 1], d)) : 0), 0);
+  return longest >= BREAK_DAYS ? Math.floor(longest / 7) : 0;
+}
+
 /**
- * Progressive overload: what to aim for today, from last time.
+ * Progressive overload: what to aim for today, from last time. After some weeks `off` it eases you back in,
+ * and while `cutting` holding your strength is the aim.
  * Returns { text, kg (the weight to use, null if unknown), reps (the reps to aim for), up }.
  */
-export function suggestion(name, last, info = exerciseInfo(name)) {
+export function suggestion(name, last, info = exerciseInfo(name), { off = 0, cutting = false } = {}) {
   const [low, high] = info.reps;
   const unit = info.secs ? ' s' : ' reps';
   if (!last) {
@@ -235,6 +304,13 @@ export function suggestion(name, last, info = exerciseInfo(name)) {
   const top = last.sets.filter((s) => (s.kg || 0) === topKg);
   const best = Math.max(...top.map((s) => s.reps));
   const allTop = top.every((s) => s.reps >= high);
+  if (off) {
+    const back = `${off} weeks off`;
+    if (!(topKg > 0)) return { text: `${back}: stop ${info.secs ? 'well before your limit' : '3 reps early'} today. It comes back fast.`, kg: topKg, reps: Math.min(best, low) };
+    const step = info.step || 2.5;
+    const kg = Math.max(step, Math.floor((topKg * (off * 7 >= LONG_BREAK_DAYS ? 0.8 : 0.9)) / step) * step);
+    return { text: `${back}: start at ${fmtKgNum(kg)} kg. You'll be back at ${fmtKgNum(topKg)} in no time.`, kg, reps: low };
+  }
   if (allTop && info.step > 0) {
     const kg = Math.round((topKg + info.step) * 100) / 100;
     return { text: `You hit ${high}${unit} on every set: go up to ${fmtKgNum(kg)} kg.`, kg, reps: low, up: true };
@@ -242,7 +318,12 @@ export function suggestion(name, last, info = exerciseInfo(name)) {
   if (allTop) {
     return { text: `You hit ${high}${unit} on every set: make it harder (slower, or a harder version) or keep adding.`, kg: topKg, reps: best, up: true };
   }
+  // The best set is there already: now it's the others' turn.
+  if (best >= high) {
+    return { text: `Get every set to ${high}${unit}${topKg > 0 ? ` at ${fmtKgNum(topKg)} kg` : ''}, then ${topKg > 0 ? 'the weight goes up' : 'make it harder'}.`, kg: topKg, reps: high };
+  }
   const what = topKg > 0 ? `${fmtKgNum(topKg)} kg × ${best}` : info.secs ? `${best} s` : `${best} reps`;
+  if (cutting) return { text: `Match ${what}. Holding your strength while you cut is the win.`, kg: topKg, reps: best };
   return { text: `Beat ${what}: one more${info.secs ? ' second' : ' rep'} on at least one set.`, kg: topKg, reps: best };
 }
 
@@ -288,42 +369,56 @@ export function weekVolume(training, day = dayKey()) {
   return { sets, sessions, from };
 }
 
+/** What a session moved: kg × reps of its hard sets. Holds have seconds, not reps. */
+export const sessionKg = perObject((session) => {
+  let kg = 0;
+  for (const ex of session.exercises) {
+    if (EXERCISES[ex.name]?.secs) continue;
+    for (const set of ex.sets) if (isWork(set)) kg += (set.kg || 0) * (set.reps || 0);
+  }
+  return kg;
+});
+
 /** Totals for a session: hard sets, volume (kg × reps), new records and minutes it took. */
 export function sessionSummary(training, day) {
   const s = training.sessions[day];
-  let volume = 0;
-  for (const ex of s.exercises) for (const set of workSets(ex)) volume += (set.kg || 0) * set.reps;
   const minutes = s.startedAt && s.finishedAt ? Math.max(1, Math.round((s.finishedAt - s.startedAt) / 60000)) : null;
-  return { sets: countSets(s), volume: Math.round(volume), prs: prsOn(training, day), name: sessionName(s), minutes };
+  return { sets: countSets(s), volume: Math.round(sessionKg(s)), prs: prsOn(training, day), name: sessionName(s), minutes };
 }
 
 /** Exercises with a new record on a day (compared with every day before it). */
-export function prsOn(training, day) {
-  const s = training?.sessions?.[day];
-  if (!s) return [];
-  return s.exercises
-    .filter((ex) => {
-      const before = bestE1rm(training, ex.name, day);
-      return before > 0 && workSets(ex).some((set) => setScore(set) > before);
-    })
-    .map((ex) => ex.name);
-}
+export const prsOn = (training, day) => (training?.sessions?.[day] ? recordsByDay(training.sessions)[day] : []);
+
+/** Every session's records in one pass, oldest first: { day: [names] }. */
+const recordsByDay = perObject((sessions) => {
+  const best = Object.create(null);
+  const out = {};
+  for (const d of Object.keys(sessions).sort()) {
+    const { exercises } = sessions[d];
+    out[d] = exercises.filter((ex) => best[ex.name] > 0 && workSets(ex).some((set) => setScore(set) > best[ex.name])).map((ex) => ex.name);
+    for (const ex of exercises) for (const set of workSets(ex)) best[ex.name] = Math.max(best[ex.name] || 0, setScore(set));
+  }
+  return out;
+});
 
 export const STALL_SESSIONS = 3;
 
 /**
  * Stalled: the last 3 times you did this exercise (before `day`), none beat the best from before
- * them. Needs 4 sessions of it.
+ * them. Needs 4 sessions of it. Building back up after dropping the weight isn't a stall.
  */
 export function isStalled(training, name, day = dayKey()) {
-  const tops = sessionDays(training)
+  const all = sessionDays(training)
     .filter((d) => d < day)
     .map((d) => training.sessions[d].exercises.find((e) => e.name === name && workSets(e).length))
     .filter(Boolean)
     .map((ex) => Math.max(...workSets(ex).map(setScore)));
+  // Workouts that were only ticked say nothing about the weight.
+  const tops = all.some(isKgScore) ? all.filter(isKgScore) : all;
   if (tops.length < STALL_SESSIONS + 1) return false;
   const before = Math.max(...tops.slice(0, -STALL_SESSIONS));
-  return Math.max(...tops.slice(-STALL_SESSIONS)) <= before;
+  const recent = tops.slice(-STALL_SESSIONS);
+  return Math.max(...recent) <= before && recent[STALL_SESSIONS - 1] <= recent[0];
 }
 
 /** What to change when a lift has stalled. */

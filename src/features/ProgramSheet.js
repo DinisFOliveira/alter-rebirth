@@ -5,10 +5,10 @@ import { KEYBOARD_DONE, KeyboardDoneBar, PageSheet, showActions } from './compon
 import ExercisePicker from './ExercisePicker';
 import { MUSCLES } from './exercises';
 import { LEVELS, PLACES, PROGRAMS } from './programs';
-import { SheetScroll, SheetTitle } from './sheets';
+import { SheetScroll, SheetTitle, useSheetLock } from './sheets';
 import { useStore } from './store';
 import { activeProgram, exerciseInfo, fromLibrary, newId } from './training';
-import { colors, MIN_TAP, numBold, textOn } from './theme';
+import { accentStyles, colors, MIN_TAP, numBold, textOn } from './theme';
 
 /**
  * Train → Workout → Change: the programs you can follow. Yours (to follow, edit, copy or delete),
@@ -124,6 +124,8 @@ function Programs({ onClose, start }) {
         label: 'Make a copy',
         onPress: () => {
           const copy = { ...JSON.parse(JSON.stringify(p)), id: newId(), name: `${p.name} (copy)`.slice(0, 40) };
+          // The one the app starts with isn't saved yet: it stays, and stays the one you follow.
+          if (!mine.some((x) => x.id === p.id)) store.saveProgram(p, true);
           store.saveProgram(copy);
         },
       },
@@ -272,13 +274,17 @@ function Stepper({ value, min, max, onChange, label }) {
   );
 }
 
-/** A rep count field that keeps what you type until you leave it. */
-function RepField({ value, onCommit, label }) {
+/** A rep count field: it counts as you type (onType), and moves the other end of the range when you leave it. */
+function RepField({ value, onType, onCommit, label }) {
   const [text, setText] = useState(null);
   return (
     <TextInput
       value={text ?? String(value)}
-      onChangeText={setText}
+      onChangeText={(t) => {
+        setText(t);
+        const n = parseInt(t, 10);
+        if (n > 0 && n <= 300) onType(n);
+      }}
       onEndEditing={() => {
         const n = parseInt(text ?? '', 10);
         if (n > 0 && n <= 300) onCommit(n);
@@ -296,6 +302,16 @@ function RepField({ value, onCommit, label }) {
 
 function Editor({ view, setView, training, onSave, onCancel }) {
   const draft = view.draft;
+  const [original] = useState(() => JSON.stringify(draft));
+  const changed = JSON.stringify(draft) !== original;
+  useSheetLock(changed);
+  const cancel = () =>
+    !changed
+      ? onCancel()
+      : Alert.alert('Discard your changes?', 'The program stays as it was.', [
+          { text: 'Keep editing', style: 'cancel' },
+          { text: 'Discard', style: 'destructive', onPress: onCancel },
+        ]);
   const setDraft = (fn) => setView((v) => ({ ...v, draft: fn(v.draft) }));
   const setDay = (i, fn) => setDraft((p) => ({ ...p, days: p.days.map((d, j) => (j === i ? fn(d) : d)) }));
   const setEx = (i, k, fn) => setDay(i, (d) => ({ ...d, exercises: d.exercises.map((e, j) => (j === k ? fn(e) : e)) }));
@@ -344,7 +360,10 @@ function Editor({ view, setView, training, onSave, onCancel }) {
       Alert.alert('Almost there', 'Give the program a name, and every workout a name and at least one exercise.');
       return;
     }
-    onSave({ ...draft, name: draft.name.trim().slice(0, 40), days: draft.days.map((d) => ({ ...d, name: d.name.trim().slice(0, 30) })) });
+    // Saved while still typing the reps, the two ends can be the wrong way round.
+    const inOrder = (e) => (e.reps?.[0] > e.reps?.[1] ? { ...e, reps: [e.reps[1], e.reps[0]] } : e);
+    const days = draft.days.map((d) => ({ ...d, name: d.name.trim().slice(0, 30), exercises: d.exercises.map(inOrder) }));
+    onSave({ ...draft, name: draft.name.trim().slice(0, 40), days });
   };
   const dayMenu = (i) =>
     showActions(draft.days[i].name || `Workout ${i + 1}`, [
@@ -372,7 +391,7 @@ function Editor({ view, setView, training, onSave, onCancel }) {
     ].filter(Boolean));
   };
 
-  const header = <SheetHeader left="Cancel" onLeft={onCancel} title={view.isNew ? 'New program' : 'Edit program'} right="Save" onRight={save} />;
+  const header = <SheetHeader left="Cancel" onLeft={cancel} title={view.isNew ? 'New program' : 'Edit program'} right="Save" onRight={save} />;
   return (
     <>
       <SheetScroll header={header} headerStyle={{ backgroundColor: colors.bg }} contentStyle={styles.body}>
@@ -435,12 +454,14 @@ function Editor({ view, setView, training, onSave, onCancel }) {
                     <RepField
                       value={reps[0]}
                       label={`Lowest ${info.secs ? 'seconds' : 'reps'} for ${e.name}`}
+                      onType={(n) => setEx(i, k, (x) => ({ ...x, reps: [n, (x.reps || reps)[1]] }))}
                       onCommit={(n) => setEx(i, k, (x) => ({ ...x, reps: [n, Math.max(n, (x.reps || reps)[1])] }))}
                     />
                     <Text style={styles.ctrlLabel}>–</Text>
                     <RepField
                       value={reps[1]}
                       label={`Highest ${info.secs ? 'seconds' : 'reps'} for ${e.name}`}
+                      onType={(n) => setEx(i, k, (x) => ({ ...x, reps: [(x.reps || reps)[0], n] }))}
                       onCommit={(n) => setEx(i, k, (x) => ({ ...x, reps: [Math.min(n, (x.reps || reps)[0]), n] }))}
                     />
                   </View>
@@ -475,7 +496,7 @@ function Editor({ view, setView, training, onSave, onCancel }) {
   );
 }
 
-const styles = StyleSheet.create({
+const styles = accentStyles(() => ({
   header: { flexDirection: 'row', alignItems: 'center', paddingHorizontal: 12, paddingVertical: 6, borderBottomWidth: StyleSheet.hairlineWidth, borderBottomColor: colors.border, backgroundColor: colors.bg },
   side: { width: 76, minHeight: MIN_TAP, justifyContent: 'center' },
   headerTitle: { flex: 1, textAlign: 'center', color: colors.text, fontSize: 17, fontWeight: '700' },
@@ -522,4 +543,4 @@ const styles = StyleSheet.create({
   repInput: { color: colors.text, fontSize: 16, backgroundColor: colors.cardAlt, borderRadius: 10, width: 46, height: 36, textAlign: 'center', ...numBold },
   addEx: { flexDirection: 'row', alignItems: 'center', gap: 4, minHeight: MIN_TAP, marginTop: 6 },
   addExText: { color: colors.accentText, fontSize: 15, fontWeight: '700' },
-});
+}));

@@ -11,8 +11,14 @@
     "ios": {
       "bundleIdentifier": "com.kkiy.alterrebirth",
       "supportsTablet": false,
+      "deploymentTarget": "17.0",
       "infoPlist": {
-        "ITSAppUsesNonExemptEncryption": false
+        "ITSAppUsesNonExemptEncryption": false,
+        "NSHealthShareUsageDescription": "Alter Rebirth reads your weight, body fat, sleep, steps, water, workouts, mindful minutes and daylight, so you don't have to log them yourself.",
+        "NSHealthUpdateUsageDescription": "Alter Rebirth saves the food, weigh-ins, workouts and mood you log, so your other apps can use them."
+      },
+      "entitlements": {
+        "com.apple.developer.healthkit": true
       }
     },
     "android": {
@@ -47,12 +53,121 @@
         }
       ],
       [
+        "expo-widgets",
+        {
+          "bundleIdentifier": "com.kkiy.alterrebirth.ExpoWidgetsTarget",
+          "groupIdentifier": "group.com.kkiy.alterrebirth",
+          "widgets": [
+            {
+              "name": "ShortcutsWidget",
+              "displayName": "Shortcuts",
+              "description": "Log food, scan a barcode, quick add or weigh in.",
+              "ios": {
+                "supportedFamilies": [
+                  "systemSmall",
+                  "systemMedium"
+                ],
+                "contentMarginsDisabled": true
+              }
+            },
+            {
+              "name": "TodayWidget",
+              "displayName": "Today",
+              "description": "Calories left and macros eaten today.",
+              "ios": {
+                "supportedFamilies": [
+                  "systemSmall",
+                  "systemMedium"
+                ]
+              }
+            },
+            {
+              "name": "MoneyWidget",
+              "displayName": "Money",
+              "description": "What is safe to spend today, and a button to log a spend.",
+              "ios": {
+                "supportedFamilies": [
+                  "systemSmall",
+                  "systemMedium"
+                ]
+              }
+            },
+            {
+              "name": "AlterWidget",
+              "displayName": "Your alter",
+              "description": "Your alter, as it is right now.",
+              "ios": {
+                "supportedFamilies": [
+                  "systemSmall",
+                  "systemLarge"
+                ],
+                "contentMarginsDisabled": true
+              }
+            },
+            {
+              "name": "HabitsWidget",
+              "displayName": "Habits",
+              "description": "Today's habits at a glance. Hold it to show the core ones only.",
+              "ios": {
+                "supportedFamilies": [
+                  "systemLarge"
+                ],
+                "configuration": {
+                  "title": "Habits",
+                  "parameters": {
+                    "habits": {
+                      "title": "Habits",
+                      "type": "enum",
+                      "values": [
+                        {
+                          "name": "All habits",
+                          "value": "all"
+                        },
+                        {
+                          "name": "Core only",
+                          "value": "core"
+                        }
+                      ],
+                      "default": "all"
+                    },
+                    "names": {
+                      "title": "Group names",
+                      "type": "boolean",
+                      "default": false
+                    }
+                  }
+                }
+              }
+            },
+            {
+              "name": "StreakWidget",
+              "displayName": "Streak",
+              "description": "Your perfect streak and today's core habits, on the Lock Screen.",
+              "ios": {
+                "supportedFamilies": [
+                  "accessoryCircular",
+                  "accessoryRectangular",
+                  "accessoryInline"
+                ]
+              }
+            }
+          ]
+        }
+      ],
+      [
         "expo-audio",
         {
           "enableBackgroundPlayback": false,
           "recordAudioAndroid": false
         }
-      ]
+      ],
+      [
+        "expo-secure-store",
+        {
+          "faceIDPermission": false
+        }
+      ],
+      "@bacons/apple-targets"
     ],
     "experiments": {
       "typedRoutes": true,

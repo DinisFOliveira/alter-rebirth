@@ -1,6 +1,6 @@
 import React from 'react';
 import { Modal, Pressable, StyleSheet, Text, View } from 'react-native';
-import { colors, MIN_TAP } from './theme';
+import { accentStyles, colors, MIN_TAP } from './theme';
 
 /**
  * Ticking a habit that yesterday is missing: was it done yesterday, or is this today's?
@@ -38,7 +38,7 @@ export default function YesterdaySheet({ asking, onPick, onClose }) {
   );
 }
 
-const styles = StyleSheet.create({
+const styles = accentStyles(() => ({
   backdrop: { flex: 1, backgroundColor: 'rgba(0,0,0,0.6)', alignItems: 'center', justifyContent: 'center', padding: 28 },
   card: {
     width: '100%',
@@ -55,4 +55,4 @@ const styles = StyleSheet.create({
   btn: { flex: 1, minHeight: MIN_TAP + 4, borderRadius: 24, alignItems: 'center', justifyContent: 'center', backgroundColor: 'rgba(255,255,255,0.1)' },
   main: { backgroundColor: colors.accent },
   label: { color: colors.text, fontSize: 16, fontWeight: '600' },
-});
+}));

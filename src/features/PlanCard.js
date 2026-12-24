@@ -1,5 +1,5 @@
 import React, { useState } from 'react';
-import { Pressable, StyleSheet, Text, View } from 'react-native';
+import { Pressable, Text, View } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
 import { Card } from './components';
 import { daysBetween } from './dates';
@@ -19,10 +19,10 @@ import {
   weekAverage,
 } from './plan';
 import { tipFor } from './tips';
-import { fmt, fmtKg, fmtRate } from './planUi';
+import { LIGHTEST_TEXT, fmt, fmtKg, fmtRate, heldText } from './planUi';
 import { useNow } from './now';
 import { dayKey, useStore } from './store';
-import { colors, MIN_TAP, pixel, numBold } from './theme';
+import { accentStyles, colors, MIN_TAP, numBold, pixel } from './theme';
 
 /** The plan (the year plan or your own): today's phase, calories and macros, the weight trend and what's coming. */
 export default function PlanCard() {
@@ -107,10 +107,16 @@ export default function PlanCard() {
         </Text>
       ) : null}
 
-      {mondayChange ? (
+      {t.lightest ? <Text style={styles.note}>⚖️ {LIGHTEST_TEXT}</Text> : null}
+      {mondayChange && !t.lightest ? (
         <Text style={styles.note}>
           📅 Monday check-in: {mondayChange.step > 0 ? '+' : ''}
           {mondayChange.step} kcal (trend {fmtRate(mondayChange.rate)})
+        </Text>
+      ) : null}
+      {t.held?.day === today ? (
+        <Text style={styles.note}>
+          📅 Monday check-in: still {fmt(t.kcal)} kcal. {heldText(t.held)}
         </Text>
       ) : null}
       {inbody.due <= today ? <Text style={styles.note}>📏 InBody due{inbody.last ? '' : ': add your first result in the plan'}</Text> : null}
@@ -154,7 +160,7 @@ function changeNote(change, days, custom) {
   return `${CHANGE_ICON[change.key]} Phase ${change.index + 1} (${name}) starts ${when}. ${PLAN_CHANGE_TEXT[change.key]}`;
 }
 
-const styles = StyleSheet.create({
+const styles = accentStyles(() => ({
   rateRow: { flexDirection: 'row', alignItems: 'center', gap: 8, marginTop: 10 },
   rateDot: { width: 10, height: 10, borderRadius: 5 },
   rateText: { color: colors.text, fontSize: 13, fontWeight: '600', flex: 1 },
@@ -169,11 +175,6 @@ const styles = StyleSheet.create({
   macro: { flex: 1, backgroundColor: colors.cardAlt, borderRadius: 12, paddingVertical: 8, alignItems: 'center' },
   macroValue: { fontSize: 17, fontWeight: '800' },
   macroLabel: { color: colors.muted, fontSize: 12, marginTop: 1 },
-  fields: { flexDirection: 'row', gap: 8, marginTop: 8 },
-  dayRow: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', marginTop: 10 },
-  dayArrow: { width: MIN_TAP, height: MIN_TAP, alignItems: 'center', justifyContent: 'center' },
-  dayText: { color: colors.text, fontSize: 14, fontWeight: '700' },
-  barLabel: { color: colors.text, fontSize: 13, fontWeight: '600', marginBottom: 4 },
   note: { color: colors.text, fontSize: 13, marginTop: 12, lineHeight: 19 },
   noteMuted: { color: colors.muted, fontSize: 12, marginTop: 12 },
-});
+}));

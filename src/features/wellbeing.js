@@ -13,8 +13,9 @@ export const LOW_MOOD = 2; // moods 1–2 are "very low" and "low"
 export const LOW_MOOD_DAYS = 3;
 
 export const SUPPORT_LINES = [
+  { name: 'National support line', detail: 'Psychologists and nurses, free, 24 h', tel: '1411', show: '1411' },
   { name: 'SNS 24', detail: 'Health line with psychological support, 24 h', tel: '808242424', show: '808 24 24 24' },
-  { name: 'SOS Voz Amiga', detail: 'Someone to talk to when you feel alone', tel: '213544545', show: '213 544 545' },
+  { name: 'SOS Voz Amiga', detail: 'Someone to talk to when you feel alone, every day 15:30 to 00:30', tel: '213544545', show: '213 544 545' },
   { name: '112', detail: 'Emergency: if you are in danger', tel: '112', show: '112' },
 ];
 
@@ -22,6 +23,15 @@ export const SUPPORT_LINES = [
 export function minimumIds(state) {
   const ids = state.habits.filter((h) => MINIMUM_HABITS.some((n) => nameKey(n) === nameKey(h.name))).map((h) => h.id);
   return ids.length ? ids : (state.program?.coreIds || []).slice(0, 1);
+}
+
+/** Their names, for a sentence: "Weigh in and Log food". */
+export function minimumNames(state) {
+  const ids = minimumIds(state);
+  return state.habits
+    .filter((h) => ids.includes(h.id))
+    .map((h) => h.name)
+    .join(' and ');
 }
 
 export function minimumDone(state, day) {
@@ -41,6 +51,32 @@ export const isVacation = (state, day) => (state.vacations || []).some((v) => da
 
 /** The vacation going on now, if any. */
 export const currentVacation = (state) => (state.vacations || []).find((v) => !v.to) || null;
+
+/** This many days in a row with nothing in them look like a break (ill, away), not like days that went badly. */
+export const AWAY_DAYS = 3;
+
+/**
+ * The days you were away, just before you came back: { from, to, days }, or null when there's nothing to ask.
+ * It is asked for up to 3 days, until prefs.awayAnswered says how that break counted.
+ */
+export function awayGap(state, today = dayKey()) {
+  const back = (n) => dayKey(addDays(parseDay(today), -n));
+  const start = state.program?.judgeFrom || today;
+  const empty = (d) =>
+    d > start &&
+    !isVacation(state, d) &&
+    !state.completions[d]?.length &&
+    !state.journal[d] &&
+    !state.training?.sessions?.[d] &&
+    !state.nutrition?.diary?.[d]?.length;
+  let end = 1;
+  while (end <= 3 && !empty(back(end))) end += 1;
+  if (end > 3) return null;
+  let days = 0;
+  while (empty(back(end + days))) days += 1;
+  const to = back(end);
+  return days >= AWAY_DAYS && state.prefs?.awayAnswered !== to ? { from: back(end + days - 1), to, days } : null;
+}
 
 /** Whether a minimum day can be used on `day`, and if not, in how many days. */
 export function badDayAvailable(state, day = dayKey()) {

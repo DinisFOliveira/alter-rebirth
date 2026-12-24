@@ -3,9 +3,10 @@ import { LayoutAnimation, Pressable, ScrollView, StyleSheet, Text, View } from '
 import * as Haptics from 'expo-haptics';
 import { Ionicons } from '@expo/vector-icons';
 import { Card } from './components';
+import HabitIcon from './HabitIcon';
 import { HABIT_GROUPS, PLAN_HABITS, SLEEP_HABIT, nameKey } from './habitPresets';
 import { useStore } from './store';
-import { colors, MIN_TAP } from './theme';
+import { accentStyles, colors, MIN_TAP } from './theme';
 
 const toHabit = ([name, emoji, stat, o]) => ({ name, emoji, stat, per: o?.per });
 // Habits the app ticks for you (the plan card, a finished workout, a logged night).
@@ -14,15 +15,15 @@ const AREA_OF = Object.fromEntries(HABIT_GROUPS.map((g) => [g.key, g]));
 
 /**
  * Suggested habits on Today, by area: pick an area, tap a habit to add it. Closed until you tap
- * it; a habit you deleted comes back with its history.
+ * it, unless there are no habits yet; a habit you deleted comes back with its history.
  */
-export default function SuggestedHabits({ onCustom }) {
+export default function SuggestedHabits({ onCustom, startOpen = false }) {
   const { state, addHabits } = useStore();
   const have = new Set(state.habits.map((h) => nameKey(h.name)));
   const missingIn = (g) => g.habits.filter(([n]) => !have.has(nameKey(n)));
   const left = HABIT_GROUPS.reduce((n, g) => n + missingIn(g).length, 0);
 
-  const [open, setOpen] = useState(false);
+  const [open, setOpen] = useState(startOpen);
   const [picked, setPicked] = useState(null);
   const group =
     HABIT_GROUPS.find((g) => g.key === picked) || HABIT_GROUPS.find((g) => missingIn(g).length) || HABIT_GROUPS[0];
@@ -84,7 +85,7 @@ export default function SuggestedHabits({ onCustom }) {
 
           <View style={styles.list}>
             {group.habits.map((h, i) => {
-              const [name, emoji, , o] = h;
+              const [name, emoji, stat, o] = h;
               const added = have.has(nameKey(name));
               const notes = [o?.note, o?.per === 'week' ? 'once a week' : null, AUTO.has(nameKey(name)) ? 'ticks itself' : null].filter(Boolean);
               // Only the plan mixes areas, so only there a row says which one it is, in the chips' words.
@@ -100,7 +101,7 @@ export default function SuggestedHabits({ onCustom }) {
                   aria-disabled={added}
                   style={({ pressed }) => [styles.row, i > 0 && styles.rowLine, pressed && { opacity: 0.7 }]}
                 >
-                  <Text style={styles.emoji}>{emoji}</Text>
+                  <HabitIcon habit={{ name, emoji, stat }} size={34} style={added && { opacity: 0.45 }} />
                   <View style={{ flex: 1 }}>
                     <Text style={[styles.name, added && { color: colors.muted }]}>{name}</Text>
                     {area || notes.length ? (
@@ -146,11 +147,11 @@ export default function SuggestedHabits({ onCustom }) {
   );
 }
 
-const styles = StyleSheet.create({
+const styles = accentStyles(() => ({
   // Dashed accent outline and a tint: a place to add habits, not another habit row.
-  card: { borderWidth: 1.5, borderStyle: 'dashed', borderColor: colors.accentText, backgroundColor: 'rgba(47, 111, 228, 0.08)' },
+  card: { borderWidth: 1.5, borderStyle: 'dashed', borderColor: colors.accentText, backgroundColor: colors.accentSoft },
   head: { flexDirection: 'row', alignItems: 'center', gap: 12, minHeight: MIN_TAP },
-  badge: { width: 38, height: 38, borderRadius: 19, alignItems: 'center', justifyContent: 'center', backgroundColor: 'rgba(47, 111, 228, 0.22)' },
+  badge: { width: 38, height: 38, borderRadius: 19, alignItems: 'center', justifyContent: 'center', backgroundColor: colors.accentSoft },
   title: { color: colors.text, fontSize: 17, fontWeight: '700' },
   sub: { color: colors.muted, fontSize: 13, marginTop: 2 },
   chipsWrap: { marginTop: 12, marginHorizontal: -18 },
@@ -169,11 +170,10 @@ const styles = StyleSheet.create({
   list: { marginTop: 12, backgroundColor: colors.cardAlt, borderRadius: 14, overflow: 'hidden' },
   row: { flexDirection: 'row', alignItems: 'center', gap: 12, paddingHorizontal: 12, minHeight: 58, paddingVertical: 8 },
   rowLine: { borderTopWidth: StyleSheet.hairlineWidth, borderTopColor: colors.border },
-  emoji: { fontSize: 22, width: 30, textAlign: 'center' },
   name: { color: colors.text, fontSize: 15, fontWeight: '600' },
   stat: { color: colors.muted, fontSize: 12, fontWeight: '700', marginTop: 2 },
   added: { color: colors.muted, fontSize: 13, fontWeight: '600' },
   footer: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', marginTop: 4, gap: 10 },
   footBtn: { minHeight: MIN_TAP, justifyContent: 'center' },
   link: { color: colors.accentText, fontSize: 15, fontWeight: '700' },
-});
+}));

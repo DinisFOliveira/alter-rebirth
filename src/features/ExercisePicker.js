@@ -4,7 +4,7 @@ import { Ionicons } from '@expo/vector-icons';
 import { EQUIPMENT, MUSCLES, exKey, guessMuscle, libraryName, sameMove } from './exercises';
 import { SheetScroll } from './sheets';
 import { allExercises } from './training';
-import { colors, MIN_TAP, textOn } from './theme';
+import { accentStyles, colors, MIN_TAP, textOn } from './theme';
 
 const MUSCLE_KEYS = Object.keys(MUSCLES);
 
@@ -179,7 +179,7 @@ export default function ExercisePicker({ training, title = 'Add exercise', onPic
   );
 }
 
-const styles = StyleSheet.create({
+const styles = accentStyles(() => ({
   headerWrap: { backgroundColor: colors.bg, paddingBottom: 8, borderBottomWidth: StyleSheet.hairlineWidth, borderBottomColor: colors.border },
   header: { flexDirection: 'row', alignItems: 'center', paddingHorizontal: 12, paddingVertical: 6 },
   side: { width: 70, minHeight: MIN_TAP, justifyContent: 'center' },
@@ -206,4 +206,4 @@ const styles = StyleSheet.create({
   nameInput: { color: colors.text, fontSize: 18, fontWeight: '700', backgroundColor: colors.card, borderRadius: 12, borderWidth: 1, borderColor: colors.border, paddingHorizontal: 14, minHeight: 50 },
   addBtn: { marginTop: 24, backgroundColor: colors.accent, borderRadius: 14, minHeight: 50, alignItems: 'center', justifyContent: 'center' },
   addBtnText: { color: textOn(colors.accent), fontSize: 16, fontWeight: '800' },
-});
+}));

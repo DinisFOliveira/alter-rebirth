@@ -1,19 +1,20 @@
 import React, { useEffect, useRef, useState } from 'react';
-import { Alert, Platform, Pressable, StyleSheet, Text, TextInput, View } from 'react-native';
+import { Alert, Platform, Pressable, Text, TextInput, View } from 'react-native';
 import * as Haptics from 'expo-haptics';
 import { Ionicons } from '@expo/vector-icons';
 import { KEYBOARD_DONE, KeyboardDoneBar, showActions } from './components';
 import { MUSCLES } from './exercises';
 import { shortDate } from './plan';
-import { STALL_TIPS, bestE1rm, exerciseInfo, isStalled, lastTime, setScore, suggestion, warmupSets } from './training';
-import { colors, MIN_TAP, num, numBold, textOn } from './theme';
+import { STALL_TIPS, bestE1rm, exerciseInfo, isStalled, lastTime, setScore, suggestion, warmupSets, weeksOff } from './training';
+import { accentStyles, colors, MIN_TAP, num, numBold, textOn } from './theme';
+import { showToast } from './toast';
 
 /**
  * Logging a workout, one exercise per card, like a gym notebook:
- *   SET · PREVIOUS · KG · REPS · RIR · ✓
+ *   SET · LAST · KG · REPS · RIR · ✓
  * Each row is a set to do. The weight and reps are filled in for you in grey (from last time and
  * progressive overload): tick ✓ to log them as they are, or type what you really did first.
- * Tap PREVIOUS to copy last time's set, the set number for warm-up / drop / failure or to delete,
+ * Tap LAST to copy last time's set, the set number for warm-up / drop / failure or to delete,
  * KG for its −2.5 / +2.5 buttons, RIR for the reps you had left. Ticking a set starts the rest timer
  * under it.
  */
@@ -136,16 +137,17 @@ function SetRow({ set, label, type, prev, target, info, finished, name, logKg, o
   const repsShown = repsDraft ?? (set.reps != null ? String(set.reps) : '');
   const what = info.secs ? 'seconds' : 'reps';
 
+  // A set you did keeps its numbers: emptying one of its boxes brings the old one back.
   const commitKg = () => {
     if (kgDraft == null) return;
     const kg = parse(kgDraft, 999);
-    if (kg !== undefined && kg !== set.kg) onCommit({ kg: kg == null ? null : Math.round(kg * 100) / 100 });
+    if (kg !== undefined && kg !== set.kg && !(done && kg == null)) onCommit({ kg: kg == null ? null : Math.round(kg * 100) / 100 });
     setKgDraft(null);
   };
   const commitReps = () => {
     if (repsDraft == null) return;
     const reps = parse(repsDraft, 999);
-    if (reps !== undefined && reps !== set.reps) onCommit({ reps: reps == null ? null : Math.round(reps) });
+    if (reps !== undefined && reps !== set.reps && !(done && !(reps > 0))) onCommit({ reps: reps == null ? null : Math.round(reps) });
     setRepsDraft(null);
   };
 
@@ -239,8 +241,9 @@ function SetRow({ set, label, type, prev, target, info, finished, name, logKg, o
         accessibilityHint={prev && !finished && !done ? 'Copies it into this set' : undefined}
         style={[styles.cPrev, styles.cell]}
       >
-        <Text style={styles.prev} numberOfLines={1}>
-          {prev ? prev.text : '—'}
+        {/* Next to the kilos box there is no room for "69.75 × 8" on one line. */}
+        <Text style={[styles.prev, logKg && prev?.kg > 0 && styles.prevTwo]} numberOfLines={logKg ? 2 : 1}>
+          {!prev ? '—' : logKg ? prev.text.replace(' × ', '\n× ') : prev.text}
         </Text>
       </Pressable>
       {finished ? (
@@ -341,11 +344,12 @@ function SetRow({ set, label, type, prev, target, info, finished, name, logKg, o
  * `logKg` false: a quick workout, sets are only ticked (no KG or RIR).
  * `onSetCount(n)` is told the new number of working sets after one is added or deleted.
  */
-export function ExerciseCard({ ex, index, count, day, training, finished, logKg = true, rest, onRestChange, onRestDismiss, actions, onSwap, onNote, onHistory, onSetDone, onSetCount }) {
+export function ExerciseCard({ ex, index, count, day, training, finished, logKg = true, cutting = false, rest, onRestChange, onRestDismiss, actions, onSwap, onNote, onHistory, onSetDone, onSetCount }) {
   const info = exerciseInfo(ex.name, training, ex);
-  const last = lastTime(training, ex.name, day);
-  const tip = suggestion(ex.name, last, info);
-  const stalled = !finished && isStalled(training, ex.name, day);
+  const last = lastTime(training, ex.name, day, { withKg: logKg });
+  const off = weeksOff(training, last, day);
+  const tip = suggestion(ex.name, last, info, { off, cutting });
+  const stalled = !finished && !off && !cutting && isStalled(training, ex.name, day);
   const best = bestE1rm(training, ex.name, day);
   const [low] = info.reps;
   const works = ex.sets.filter((s) => s.type !== 'warmup');
@@ -393,6 +397,7 @@ export function ExerciseCard({ ex, index, count, day, training, finished, logKg 
         destructive: true,
         onPress: () => {
           actions.removeSet(day, index, j);
+          showToast('Set deleted', { label: 'Undo', onPress: () => actions.putBackSet(day, index, j, s) });
           if (s.type !== 'warmup') onSetCount?.(works.length - 1);
         },
       },
@@ -410,7 +415,14 @@ export function ExerciseCard({ ex, index, count, day, training, finished, logKg 
       },
       index > 0 ? { label: 'Move up', onPress: () => actions.moveExercise(day, index, -1) } : null,
       index < count - 1 ? { label: 'Move down', onPress: () => actions.moveExercise(day, index, 1) } : null,
-      { label: 'Remove exercise', destructive: true, onPress: () => actions.removeExercise(day, index) },
+      {
+        label: 'Remove exercise',
+        destructive: true,
+        onPress: () => {
+          actions.removeExercise(day, index);
+          showToast(`${ex.name} removed`, { label: 'Undo', onPress: () => actions.putBackExercise(day, index, ex) });
+        },
+      },
     ].filter(Boolean));
 
   return (
@@ -463,7 +475,7 @@ export function ExerciseCard({ ex, index, count, day, training, finished, logKg 
         <View style={styles.tHead} importantForAccessibility="no-hide-descendants" accessibilityElementsHidden>
           <Text style={[styles.cSet, styles.th]}>SET</Text>
           <Text style={[styles.cPrev, styles.th, { textAlign: 'left', paddingLeft: 4 }]} numberOfLines={1}>
-            {logKg ? 'LAST' : 'PREVIOUS'}
+            LAST
           </Text>
           {logKg ? <Text style={[styles.cKg, styles.th]}>{info.equip === 'bodyweight' ? '+KG' : 'KG'}</Text> : null}
           <Text style={[logKg ? styles.cReps : styles.cRepsWide, styles.th]}>{info.secs ? 'SECS' : 'REPS'}</Text>
@@ -507,7 +519,7 @@ export function ExerciseCard({ ex, index, count, day, training, finished, logKg 
   );
 }
 
-const styles = StyleSheet.create({
+const styles = accentStyles(() => ({
   card: { backgroundColor: colors.card, borderRadius: 18, borderWidth: 1, borderColor: colors.border, borderTopColor: colors.borderHi, padding: 12, marginBottom: 12 },
   head: { flexDirection: 'row', alignItems: 'center', marginRight: -6 },
   name: { color: colors.accentText, fontSize: 17, fontWeight: '700' },
@@ -533,12 +545,12 @@ const styles = StyleSheet.create({
   cPrev: { flex: 1, minWidth: 0, alignItems: 'flex-start', paddingLeft: 4 },
   cKg: { width: 56 },
   cReps: { width: 92 },
-  cRepsWide: { width: 150 },
+  cRepsWide: { flex: 1.6, maxWidth: 150, minWidth: 0 },
   cRir: { width: 32 },
   repsGroup: { flexDirection: 'row', alignItems: 'center' },
   repsInput: { flex: 1, minWidth: 0 },
   repBtn: { width: 26, height: 36, alignItems: 'center', justifyContent: 'center' },
-  repBtnWide: { width: 44 },
+  repBtnWide: { width: 44, flexShrink: 1, minWidth: 32 },
   cCheck: { width: 40 },
   kgSteps: { flexDirection: 'row', gap: 8 },
   kgStepsRow: { marginTop: 2, marginBottom: 6 },
@@ -547,6 +559,7 @@ const styles = StyleSheet.create({
   kgStepText: { color: colors.accentText, fontSize: 15, ...numBold },
   setLabel: { color: colors.text, fontSize: 15, ...numBold },
   prev: { color: colors.muted, fontSize: 13, ...num },
+  prevTwo: { fontSize: 12, lineHeight: 15 },
   input: { height: 36, borderRadius: 8, backgroundColor: colors.cardAlt, color: colors.text, fontSize: 16, textAlign: 'center', paddingVertical: 0, ...numBold },
   inputDone: { backgroundColor: 'transparent' },
   rirBtn: { height: 36, borderRadius: 8, alignItems: 'center', justifyContent: 'center' },
@@ -561,4 +574,4 @@ const styles = StyleSheet.create({
   restFill: { height: 3, backgroundColor: colors.accentText },
   restBtn: { minWidth: 40, height: MIN_TAP, alignItems: 'center', justifyContent: 'center' },
   restBtnText: { color: colors.accentText, fontSize: 14, fontWeight: '700', ...num },
-});
+}));

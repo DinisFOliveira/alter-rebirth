@@ -1,19 +1,20 @@
 /**
  * Things the app works out by itself from what you already log (pure logic, no UI):
- * the Alter's mood and daily line, the week's wins, the Sunday summary, trend alerts,
- * achievements and the self-counting challenges.
+ * the Alter's mood and daily line, the week's wins, the Sunday summary, trend alerts and the
+ * self-counting challenges.
  */
 import { fmtDuration } from './clock';
-import { addDays, dayKey, parseDay } from './dates';
-import { phaseFor, weekAverage } from './plan';
-import { foodTargets } from './nutrition';
-import { coreIdsOn, hasCore, isPerfectDay } from './program';
+import { shiftDay } from './dates';
+import { dayKind, spendsBetween } from './money';
+import { phaseFor, weekAverage, wholeDays } from './plan';
+import { followsPlan, foodTargets } from './nutrition';
+import { isPerfectDay } from './program';
 import { WINS, isReviewed } from './review';
 import { SLEEP_GOAL_MIN, lateNight, sleepMinutes } from './sleep';
 import { hasWork, prsOn, sessionsPerWeek, weekStart } from './training';
-import { isRestDay, isVacation } from './wellbeing';
+import { isVacation } from './wellbeing';
 
-const shift = (key, n) => dayKey(addDays(parseDay(key), n));
+const shift = shiftDay;
 const plural = (n, word) => `${n} ${word}${n === 1 ? '' : 's'}`;
 const trained = (state, d) => hasWork(state.training?.sessions?.[d]);
 const proteinHit = (state, d) => {
@@ -40,25 +41,6 @@ export function alterMood(state, today, perfectToday, missedYesterday) {
   return { key: 'calm', emoji: '🙂', text: 'Ready when you are.' };
 }
 
-/** One line from the Alter about yesterday. */
-export function alterLine(state, today) {
-  const y = shift(today, -1);
-  const start = state.program?.startDay || today;
-  if (y < start) return 'Day one together. Let’s see what we can do.';
-  if (isVacation(state, y)) return 'Vacation mode yesterday. Rest well, then we go again.';
-  const prs = prsOn(state.training, y);
-  if (!hasCore(state, y) && !prs.length) return 'Pick a few habits and choose your core ones. Then I start keeping score.';
-  if (prs.length) return `Yesterday: ${plural(prs.length, 'new record')} (${prs.join(', ')}). I'm still buzzing.`;
-  const perfect = isPerfectDay(state, y);
-  if (perfect && trained(state, y)) return 'Yesterday: every core habit and a workout. That is how a bulk is built.';
-  if (perfect) return 'Yesterday was perfect. Same again today?';
-  if (isRestDay(state, y)) return 'Yesterday you took the minimum instead of quitting. That counts.';
-  const core = coreIdsOn(state, y);
-  const done = (state.completions[y] || []).filter((id) => core.includes(id)).length;
-  if (done > 0) return `Yesterday: ${done}/${core.length} core habits. Close. Today we finish the set.`;
-  return 'Yesterday slipped. One day is nothing; two is a pattern. Today matters.';
-}
-
 // ---------- The week ----------
 
 const weekDays = (from, to) => {
@@ -66,6 +48,21 @@ const weekDays = (from, to) => {
   for (let d = from; d <= to; d = shift(d, 1)) out.push(d);
   return out;
 };
+
+/** Habits (by their emoji) that say the same as a win in the review. */
+const WIN_HABITS = { moved: ['🏋️', '🏃', '🚶'], water: ['💧'] };
+
+/** The wins of a day the app already knows about: its review starts with them ticked. */
+export function foundWins(state, day) {
+  const done = state.completions?.[day] || [];
+  const habit = (key) => (state.habits || []).some((h) => WIN_HABITS[key].includes(h.emoji) && done.includes(h.id));
+  return [
+    isPerfectDay(state, day) ? 'promise' : null,
+    trained(state, day) || habit('moved') ? 'moved' : null,
+    state.nutrition?.goal && proteinHit(state, day) ? 'ate' : null,
+    habit('water') ? 'water' : null,
+  ].filter(Boolean);
+}
 
 /** The week's wins so far (Monday to today), gathered from everything you logged. */
 export function weekWins(state, today) {
@@ -78,7 +75,7 @@ export function weekWins(state, today) {
   const prs = [...new Set(days.flatMap((d) => prsOn(state.training, d)))];
   if (prs.length) wins.push(`🏆 New records: ${prs.join(', ')}`);
   const protein = days.filter((d) => proteinHit(state, d)).length;
-  if (protein) wins.push(`🥩 Protein hit on ${plural(protein, 'day')}`);
+  if (protein && state.nutrition?.goal) wins.push(`🥩 Protein hit on ${plural(protein, 'day')}`);
   const weigh = days.filter((d) => weighed(state, d)).length;
   if (weigh >= 3) wins.push(`⚖️ Weighed in ${weigh}/${days.length} days`);
   const sleep = days.filter((d) => sleptWell(state, d)).length;
@@ -87,9 +84,12 @@ export function weekWins(state, today) {
   if (focus) wins.push(`⏱️ ${plural(focus, 'focus block')}`);
   const social = (state.social?.log || []).filter((e) => e.day >= days[0] && e.day <= today);
   if (social.length) wins.push(`🗣️ Social challenge done${social.some((e) => !e.ok) ? ' (and you went for it anyway)' : ''}`);
-  // Wins ticked in your reviews, most frequent first.
+  // Wins ticked in your reviews, most frequent first. The ones the app found are above already, as numbers.
   const counts = {};
-  for (const d of days) for (const w of state.journal[d]?.wins || []) counts[w] = (counts[w] || 0) + 1;
+  for (const d of days) {
+    const found = foundWins(state, d);
+    for (const w of state.journal[d]?.wins || []) if (!found.includes(w)) counts[w] = (counts[w] || 0) + 1;
+  }
   Object.entries(counts)
     .sort((a, b) => b[1] - a[1])
     .slice(0, 3)
@@ -100,11 +100,14 @@ export function weekWins(state, today) {
   return wins;
 }
 
-/** The Sunday summary of the week (Monday to today). */
+/** The summary of the week that `today` is in, up to it. The days before you started don't count; null if they're all of them. */
 export function weekSummary(state, today) {
-  const from = weekStart(today);
+  const monday = weekStart(today);
+  const first = firstDay(state, today);
+  const from = first > monday ? first : monday;
   const days = weekDays(from, today);
-  const food = days.filter((d) => state.body.food[d]?.kcal > 0);
+  if (!days.length) return null;
+  const food = wholeDays(state.body, days);
   const avgKcal = food.length ? food.reduce((n, d) => n + state.body.food[d].kcal, 0) / food.length : null;
   const avgTarget = food.length ? food.reduce((n, d) => n + foodTargets(state, d).kcal, 0) / food.length : null;
   const thisWeek = weekAverage(state.body, today);
@@ -120,10 +123,31 @@ export function weekSummary(state, today) {
     weightChange: thisWeek && lastWeek ? thisWeek.kg - lastWeek.kg : null,
     reviews: days.filter((d) => isReviewed(state.journal[d])).length,
     days: days.length,
+    spent: spendsBetween(state, from, today).reduce((n, e) => n + e.amount, 0),
+    control: state.money?.budget ? days.filter((d) => ['under', 'zero'].includes(dayKind(state, d))).length : null,
   };
 }
 
-/** Warnings when something has been sliding for weeks. At most 3, most important first. */
+const SUMMARY_FROM_H = 18;
+
+/**
+ * The week to look back on, for the card on Today: this one from Sunday evening, or the last one all Monday.
+ * { monday, week, up } or null; up: how many more (or fewer) than the week before, once there's a whole one.
+ */
+export function weekToReview(state, today, now) {
+  const weekday = now.getDay();
+  const end = weekday === 0 && now.getHours() >= SUMMARY_FROM_H ? today : weekday === 1 ? shift(today, -1) : null;
+  if (!end || firstDay(state, today) > end) return null;
+  const monday = weekStart(end);
+  if (state.prefs?.weekSeen === monday) return null;
+  const before = shift(monday, -1);
+  const last = firstDay(state, today) <= weekStart(before) ? weekSummary(state, before) : null;
+  const week = weekSummary(state, end);
+  const up = last ? Object.fromEntries(['perfect', 'workouts', 'protein', 'reviews'].map((k) => [k, week[k] - last[k]])) : {};
+  return { monday, week, up };
+}
+
+/** Warnings when something has been sliding for weeks. At most 3, most important first. Weeks with a vacation in them don't count. */
 export function trendAlerts(state, today) {
   const alerts = [];
   const thisMonday = weekStart(today);
@@ -131,17 +155,18 @@ export function trendAlerts(state, today) {
   const weeks = [3, 2, 1].map((n) => weekDays(shift(thisMonday, -7 * n), shift(thisMonday, -7 * n + 6)));
   const started = state.program?.startDay || today;
   const tracked = (w) => w[0] >= started;
+  const away = (days) => days.some((d) => isVacation(state, d));
 
   const protein = weeks.map((w) => w.filter((d) => proteinHit(state, d)).length);
   const hadFood = weeks.every((w) => w.some((d) => state.body.food[d]?.protein != null));
-  if (hadFood && protein[0] > protein[1] && protein[1] > protein[2] && protein[2] < 5) {
+  if (hadFood && state.nutrition?.goal && !weeks.some(away) && protein[0] > protein[1] && protein[1] > protein[2] && protein[2] < 5) {
     alerts.push({ key: 'protein', text: `🥩 Protein days fell three weeks in a row (${protein.join(' → ')} of 7).` });
   }
 
   const recent = weeks.slice(1);
   const under = recent.map((w) => {
-    if (state.nutrition?.goal?.mode === 'custom' || phaseFor(state.plan, w[0]).key !== 'build') return false;
-    const f = w.filter((d) => state.body.food[d]?.kcal > 0);
+    if (away(w) || !followsPlan(state) || phaseFor(state.plan, w[0]).key !== 'build') return false;
+    const f = wholeDays(state.body, w);
     if (f.length < 4) return false;
     const eaten = f.reduce((n, d) => n + state.body.food[d].kcal, 0) / f.length;
     const target = f.reduce((n, d) => n + foodTargets(state, d).kcal, 0) / f.length;
@@ -151,7 +176,7 @@ export function trendAlerts(state, today) {
 
   const sessions = recent.map((w) => w.filter((d) => trained(state, d)).length);
   const perWeek = sessionsPerWeek(state.training);
-  if (recent.every(tracked) && sessions.every((n) => n < perWeek - 1)) {
+  if (recent.every(tracked) && !recent.some(away) && sessions.every((n) => n < perWeek - 1)) {
     alerts.push({ key: 'train', text: `🏋️ ${sessions.join(' and ')} workouts the last two weeks. The plan wants ${perWeek}.` });
   }
 
@@ -164,13 +189,13 @@ export function trendAlerts(state, today) {
 
   const weighIns = last7.filter((d) => weighed(state, d)).length;
   const everWeighed = Object.keys(state.body.weights).some((d) => d < last7[0]);
-  if (everWeighed && weighIns < 3) {
+  if (everWeighed && !away(last7) && weighIns < 3) {
     alerts.push({ key: 'weigh', text: `⚖️ Only ${weighIns} weigh-in${weighIns === 1 ? '' : 's'} this week. The plan needs them to adjust your calories.` });
   }
   return alerts.slice(0, 3);
 }
 
-// ---------- Runs, challenges and achievements ----------
+// ---------- Runs and challenges ----------
 
 /** Days in a row where `test` holds, ending today (or yesterday while today isn't done yet), and the best ever. */
 function dayRun(test, today, first) {
@@ -210,55 +235,42 @@ function firstDay(state, today) {
   return first;
 }
 
+const CHALLENGES = [
+  { key: 'protein30', emoji: '🥩', title: '30 days of protein', unit: 'days', goal: 30, first: 'Hit your protein today to start' },
+  { key: 'weigh14', emoji: '⚖️', title: '14 mornings on the scale', unit: 'days', goal: 14, first: 'Starts with your next weigh-in' },
+  { key: 'train4w', emoji: '🗓️', unit: 'weeks', goal: 4, first: 'Starts with your first full week' },
+];
+const challengeTitle = (c, state) => c.title ?? `${c.goal} weeks of ${Math.max(1, sessionsPerWeek(state.training))} workouts`;
+
 /** The three challenges that count themselves from what you already log. */
 export function challenges(state, today) {
   const first = firstDay(state, today);
-  const protein = dayRun((d) => proteinHit(state, d), today, first);
-  const weigh = dayRun((d) => weighed(state, d), today, first);
-  const weeks = trainingWeeks(state, today, first);
-  return [
-    { key: 'protein30', emoji: '🥩', title: '30 days of protein', unit: 'days', goal: 30, ...protein },
-    { key: 'weigh14', emoji: '⚖️', title: '14 mornings on the scale', unit: 'days', goal: 14, ...weigh },
-    { key: 'train4w', emoji: '🗓️', title: `4 weeks of ${Math.max(1, sessionsPerWeek(state.training))} workouts`, unit: 'weeks', goal: 4, ...weeks },
-  ];
+  const runs = {
+    protein30: dayRun((d) => proteinHit(state, d), today, first),
+    weigh14: dayRun((d) => weighed(state, d), today, first),
+    train4w: trainingWeeks(state, today, first),
+  };
+  return CHALLENGES.map((c) => ({ ...c, title: challengeTitle(c, state), ...runs[c.key] }));
 }
 
-/** Every achievement and whether it's unlocked. `prog` is progression(state, today). */
-export function achievements(state, today, prog) {
-  const first = firstDay(state, today);
-  const sessionDays = Object.keys(state.training?.sessions || {}).filter((d) => trained(state, d));
-  const prCount = sessionDays.reduce((n, d) => n + prsOn(state.training, d).length, 0);
-  const perfect = dayRun((d) => d >= (state.program?.startDay || today) && isPerfectDay(state, d), today, first);
-  const ch = Object.fromEntries(challenges(state, today).map((c) => [c.key, c]));
-  const sleep = dayRun((d) => sleptWell(state, d), today, first);
-  const reviews = Object.values(state.journal).filter(isReviewed).length;
-  const DAY = 24 * 60 * 60 * 1000;
-  const quitWeek = state.quits.some((q) => Math.max(q.bestMs || 0, Date.now() - q.startedAt) >= 7 * DAY);
-  const focus = Object.values(state.focus || {}).reduce((a, b) => a + b, 0);
-  const social = (state.social?.log || []).length;
-  const list = [
-    ['workout1', '🏋️', 'First workout', sessionDays.length >= 1],
-    ['workout10', '🏋️', '10 workouts', sessionDays.length >= 10],
-    ['workout50', '🦾', '50 workouts', sessionDays.length >= 50],
-    ['pr1', '🏆', 'First PR', prCount >= 1],
-    ['pr25', '🥇', '25 PRs', prCount >= 25],
-    ['perfect7', '🔥', '7 perfect days in a row', perfect.best >= 7],
-    ['perfect30', '☄️', '30 perfect days in a row', perfect.best >= 30],
-    ['protein7', '🥩', 'Protein 7 days in a row', ch.protein30.best >= 7],
-    ['protein30', '🥩', 'Protein 30 days in a row', ch.protein30.best >= 30],
-    ['weigh14', '⚖️', '14 weigh-ins in a row', ch.weigh14.best >= 14],
-    ['train4w', '🗓️', '4 full training weeks', ch.train4w.best >= 4],
-    ['sleep7', '😴', '7 good nights in a row', sleep.best >= 7],
-    ['review1', '🌙', 'First review', reviews >= 1],
-    ['review30', '📖', '30 reviews', reviews >= 30],
-    ['level5', '⭐', 'Level 5', prog.level >= 5],
-    ['level8', '🪽', 'Ascended (level 8)', prog.level >= 8],
-    ['level10', '👑', 'Reborn (level 10)', prog.level >= 10],
-    ['comeback', '💪', 'Came back after a relapse', prog.comebacks > 0],
-    ['quitweek', '🛡️', 'A week free of a vice', quitWeek],
-    ['focus10', '⏱️', '10 focus blocks', focus >= 10],
-    ['social1', '🗣️', 'First social challenge', social >= 1],
-  ];
-  return list.map(([key, emoji, title, done]) => ({ key, emoji, title, done }));
+/**
+ * A challenge finished today or yesterday that hasn't had its party yet, or null. Each one has it once.
+ * Asked on every change, so it counts back from today and stops at the first gap.
+ */
+export function challengeToCheer(state, today) {
+  const cheered = state.prefs?.challengesCheered || [];
+  const justWon = (goal, test) => {
+    let run = test(today) ? 1 : 0;
+    for (let d = shift(today, -1); run <= goal + 1 && test(d); d = shift(d, -1)) run += 1;
+    return run === goal || run === goal + 1;
+  };
+  const won = (c) => {
+    if (cheered.includes(c.key)) return false;
+    if (c.key === 'protein30') return justWon(c.goal, (d) => proteinHit(state, d));
+    if (c.key === 'weigh14') return justWon(c.goal, (d) => weighed(state, d));
+    const weeks = trainingWeeks(state, today, shift(today, -7 * (c.goal + 2))).current;
+    return weeks === c.goal || weeks === c.goal + 1;
+  };
+  return CHALLENGES.map((c) => ({ ...c, title: challengeTitle(c, state) })).find(won) || null;
 }
 

@@ -5,11 +5,12 @@ import { Button, KEYBOARD_DONE, KeyboardDoneBar, PageSheet } from './components'
 import { addDays, dayKey } from './dates';
 import { ACTIVITIES, AIMS, SPLITS, WEEKLY, goalNumbers, weeklyLabel } from './nutrition';
 import { fmt, fmtKg, parseNumber } from './planUi';
-import { isCustomPlan, shortDate } from './plan';
+import { DEFAULT_PLAN, isCustomPlan, lowestKg, shortDate } from './plan';
+import PlanFields from './PlanFields';
 import { useNow } from './now';
 import { useStore } from './store';
 import { SheetScroll } from './sheets';
-import { colors, MIN_TAP, numBold } from './theme';
+import { accentStyles, colors, MIN_TAP, numBold } from './theme';
 
 /** Asks your goal, activity, weekly pace, body and weights, then shows the calories and macros. */
 export default function GoalSetupSheet({ visible, onClose }) {
@@ -20,9 +21,12 @@ export default function GoalSetupSheet({ visible, onClose }) {
   );
 }
 
+/** What the plan knows about you, or nothing while it's still the number everyone starts with. */
+const known = (state, key) => (state.plan[key] === DEFAULT_PLAN[key] ? null : state.plan[key]);
+
 const latestWeight = (state) => {
   const days = Object.keys(state.body.weights).sort();
-  return days.length ? state.body.weights[days[days.length - 1]] : state.plan.startWeight;
+  return days.length ? state.body.weights[days[days.length - 1]] : known(state, 'startWeight');
 };
 
 function Wizard({ onClose }) {
@@ -35,8 +39,8 @@ function Wizard({ onClose }) {
     activity: saved?.activity || 'sedentary',
     weekly: saved?.weekly ?? -0.5,
     sex: saved?.sex || 'male',
-    age: String(saved?.age ?? state.plan.age ?? ''),
-    height: String(saved?.heightCm ?? state.plan.heightCm ?? ''),
+    age: String(saved?.age ?? known(state, 'age') ?? ''),
+    height: String(saved?.heightCm ?? known(state, 'heightCm') ?? ''),
     weight: String(saved?.weightKg ?? latestWeight(state) ?? ''),
     goalKg: saved?.goalKg != null ? String(saved.goalKg) : '',
     split: saved?.split || 'protein',
@@ -65,6 +69,11 @@ function Wizard({ onClose }) {
   };
   const wrongWay = goalKg != null && weightKg != null && ((d.aim === 'lose' && goalKg >= weightKg) || (d.aim === 'gain' && goalKg <= weightKg));
 
+  // Losing stops at the lightest healthy weight for your height.
+  const low = d.aim === 'lose' && heightCm ? lowestKg(heightCm) : null;
+  const alreadyLow = low != null && weightKg != null && weightKg <= low;
+  const tooLow = low != null && goalKg != null && goalKg < low;
+
   // The steps for this goal: the year plan needs none of the questions.
   const steps = plan
     ? ['aim', 'plan']
@@ -72,7 +81,7 @@ function Wizard({ onClose }) {
   const key = steps[Math.min(step, steps.length - 1)];
   const valid = {
     you: age != null && heightCm != null,
-    weight: weightKg != null && (maintain || goalKg !== undefined) && !wrongWay,
+    weight: weightKg != null && (maintain || goalKg !== undefined) && !wrongWay && !tooLow && !alreadyLow,
   };
   const canNext = valid[key] ?? true;
 
@@ -143,7 +152,13 @@ function Wizard({ onClose }) {
                 ? 'Calories follow the phase you are in, as your plan sets them. Every Monday they move by up to 150 kcal if your weight trend is off. Protein is set per kg of body weight.'
                 : 'Calories follow the phase you are in: build from September, cut until 31 May, maintain over the summer. Every Monday they move by up to 150 kcal if your weight trend is off. Protein is set per kg of body weight.'}
             </Text>
-            <Text style={styles.sub}>Your plan’s numbers (weight, height, age, maintenance) are in the Plan card under Calories.</Text>
+            {isCustomPlan(state.plan) ? null : (
+              <View style={{ marginTop: 16 }}>
+                <Text style={styles.label}>Your numbers</Text>
+                <Text style={[styles.sub, { marginBottom: 12 }]}>The calories start from these, so make them yours.</Text>
+                <PlanFields />
+              </View>
+            )}
             <Button label={isCustomPlan(state.plan) ? 'Use my plan' : 'Use my year plan'} onPress={finish} style={{ marginTop: 20 }} />
           </>
         ) : null}
@@ -204,8 +219,14 @@ function Wizard({ onClose }) {
             <Field label="Current weight" unit="kg" value={d.weight} onChange={(v) => set('weight', v)} bad={d.weight !== '' && weightKg == null} />
             {maintain ? null : (
               <>
-                <Field label="Goal weight (optional)" unit="kg" value={d.goalKg} onChange={(v) => set('goalKg', v)} bad={goalKg === undefined || wrongWay} />
-                {wrongWay ? (
+                <Field label="Goal weight (optional)" unit="kg" value={d.goalKg} onChange={(v) => set('goalKg', v)} bad={goalKg === undefined || wrongWay || tooLow} />
+                {alreadyLow || tooLow ? (
+                  <Text style={styles.warn}>
+                    {alreadyLow
+                      ? 'You’re already at the light end of healthy for your height. Go back and pick maintain or gain.'
+                      : `Under ${fmtKg(low)} kg is underweight for your height. Pick that or more.`}
+                  </Text>
+                ) : wrongWay ? (
                   <Text style={styles.warn}>
                     {d.aim === 'lose' ? 'To lose weight, the goal has to be below your weight now.' : 'To gain weight, the goal has to be above your weight now.'}
                   </Text>
@@ -309,7 +330,7 @@ function Field({ label, unit, value, onChange, bad }) {
   );
 }
 
-const styles = StyleSheet.create({
+const styles = accentStyles(() => ({
   screen: { flex: 1, backgroundColor: colors.bg },
   top: { backgroundColor: colors.bg, paddingBottom: 8 },
   header: { flexDirection: 'row', alignItems: 'center', paddingHorizontal: 12, paddingVertical: 6, borderBottomWidth: StyleSheet.hairlineWidth, borderBottomColor: colors.border },
@@ -343,4 +364,4 @@ const styles = StyleSheet.create({
   macro: { flex: 1, backgroundColor: colors.card, borderRadius: 12, paddingVertical: 10, alignItems: 'center', borderWidth: 1, borderColor: colors.border },
   macroValue: { fontSize: 18, fontWeight: '800' },
   macroLabel: { color: colors.muted, fontSize: 12, marginTop: 2 },
-});
+}));

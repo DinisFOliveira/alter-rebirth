@@ -22,10 +22,12 @@
  * - Focus blocks and social challenges (even the ones that went badly) give XP too.
  * Days are judged from program.judgeFrom (the day these rules arrived) and never today,
  * which is still open.
+ * All this is the 'first' set of rules; RULE_SETS has the others and what they change.
  */
-import { STAGES } from './alter';
+import { stages } from './alter';
 import { addDays, dayKey, daysBetween, parseDay } from './dates';
-import { STREAK_BLOCK, STREAK_XP, hasCore, isPerfectDay } from './program';
+import { focusTimeOn, withBlock } from './life';
+import { STREAK_BLOCK, STREAK_XP, coreFor, hasCore, isFirstDay, isPerfectDay } from './program';
 import { REVIEW_XP, isReviewed } from './review';
 import { prsOn } from './training';
 import { isRestDay, isVacation } from './wellbeing';
@@ -38,24 +40,87 @@ export const RULES = {
   maxMultiplier: 2,
 };
 
+/**
+ * The sets of rules. program.xpRules = [{ from: day, key }] says which one counts from each day on, so new rules
+ * never judge the past again; days before the first entry go by 'first'.
+ * - firm: a miss costs at most three misses' worth and a relapse at most relapseMax XP, and a miss halves the
+ *   streak's bonus instead of ending it. Focus counts by the minute, FOCUS_STEP minutes for 1 XP.
+ * - fair: firm, and being one core habit short (of 3 or more) is no miss: the bonus slips SLIP days. The core habits
+ *   share CORE_XP a day, the others give a little up to EXTRA_MAX, and a workout counts by its sets.
+ * - gentle: fair, and nothing is ever taken away: no strikes, no relapses. Under fair, a rough day (state.badDays,
+ *   one a week) goes by these.
+ */
+const FIRST = { missCap: Infinity, relapseMax: Infinity, keepHalf: false, byMinute: false, shared: false, gentle: false };
+const FIRM = { ...FIRST, missCap: 3, relapseMax: 500, keepHalf: true, byMinute: true };
+const FAIR = { ...FIRM, shared: true };
+const GENTLE = { ...FAIR, gentle: true };
+const ROUGH = { ...GENTLE, rough: true };
+export const RULE_SETS = { first: FIRST, firm: FIRM, fair: FAIR, gentle: GENTLE };
+/** The rules everyone moves to, from the day this version arrives. */
+export const NEW_RULES = 'fair';
+export const CORE_XP = 60;
+export const EXTRA_XP = 5;
+export const EXTRA_MAX = 15;
+export const SLIP = 3;
+export const FULL_WORKOUT = 8; // sets
+const MAX_PRS = 3;
+
+/** The set of rules a day belongs to. */
+export function ruleSetOn(state, day) {
+  let key = 'first';
+  for (const e of state.program?.xpRules || []) if (e.from <= day) key = e.key;
+  return RULE_SETS[key] || FIRST;
+}
+
+/** The rules that judge a day: its set's, or the gentle ones if you called it a rough day. */
+export function rulesOn(state, day) {
+  const set = ruleSetOn(state, day);
+  return set.shared && !set.gentle && state.badDays?.[day] ? ROUGH : set;
+}
+
 export const WORKOUT_XP = 25;
 export const PR_XP = 10;
 export const COMEBACK_XP = 50;
 export const REDEEM_DAYS = 3;
-export const FOCUS_XP = 5;
+export const FOCUS_XP = 5; // a block, whatever its length, by the first rules
+export const FOCUS_STEP = 5;
+export const FOCUS_MAX = 50; // a day
 export const SOCIAL_XP = 40;
 
+/** What a day's focus blocks are worth. */
+export function focusXp(state, day) {
+  if (!rulesOn(state, day).byMinute) return FOCUS_XP * (state.focus?.[day] || 0);
+  return Math.min(FOCUS_MAX, Math.round(focusTimeOn(state, day) / FOCUS_STEP));
+}
+
+/** What finishing this focus timer adds. */
+export function blockXp(state, timer) {
+  const day = dayKey(new Date(timer.endsAt));
+  return focusXp({ ...state, ...withBlock(state, timer) }, day) - focusXp(state, day);
+}
+
 /** XP from what you did on a day, before any multiplier: habits, review, workout, focus, courage. */
-function dayParts(state, d, xpById) {
+function dayParts(state, d, xpById, rules) {
   const done = state.completions[d] || [];
-  let habits = done.reduce((n, id) => n + (xpById[id] ?? DEFAULT_HABIT_XP), 0);
+  const core = coreFor(state, d);
+  const coreDone = core.filter((id) => done.includes(id)).length;
+  let habits = rules.shared
+    ? (core.length ? Math.round(CORE_XP * (coreDone / core.length) ** 2) : 0) + Math.min(EXTRA_MAX, EXTRA_XP * done.filter((id) => !core.includes(id)).length)
+    : done.reduce((n, id) => n + (xpById[id] ?? DEFAULT_HABIT_XP), 0);
   if (isReviewed(state.journal[d])) habits += REVIEW_XP;
   const w = state.training?.sessions?.[d];
   const prs = w?.finished ? prsOn(state.training, d).length : 0;
-  const workout = w?.finished ? WORKOUT_XP + PR_XP * prs : 0;
-  const focus = FOCUS_XP * (state.focus?.[d] || 0);
+  const workout = w?.finished ? workoutXp(w, prs, rules) : 0;
+  const focus = focusXp(state, d);
   const social = SOCIAL_XP * (state.social?.log || []).filter((e) => e.day === d).length;
-  return { habits, workout, prs, extra: focus + social };
+  return { habits, workout, prs, extra: focus + social, near: rules.shared && core.length > 2 && coreDone === core.length - 1 };
+}
+
+/** A finished workout's XP: by its sets when the rules say so (a full one has FULL_WORKOUT), plus its records. */
+function workoutXp(session, prs, rules) {
+  if (!rules.shared) return WORKOUT_XP + PR_XP * prs;
+  const sets = session.exercises.reduce((n, e) => n + e.sets.length, 0);
+  return Math.round(WORKOUT_XP * Math.min(1, sets / FULL_WORKOUT)) + PR_XP * Math.min(MAX_PRS, prs);
 }
 
 const DEFAULT_HABIT_XP = 10;
@@ -76,9 +141,10 @@ export function levelInfo(xp) {
   const max = level === MAX_LEVEL;
   const into = Math.max(0, xp - LEVEL_XP[level - 1]);
   const need = max ? 0 : LEVEL_XP[level] - LEVEL_XP[level - 1];
-  return { level, into, need, max, rank: STAGES[level - 1].name };
+  return { level, into, need, max, rank: stages()[level - 1].name };
 }
 
+const MAX_POWER = Math.round((RULES.maxMultiplier - 1) / RULES.streakBonus);
 export const multiplierFor = (streakDays) => Math.min(RULES.maxMultiplier, 1 + RULES.streakBonus * streakDays);
 
 /** Replays the whole history and returns XP, level, streak, strikes and what happened. */
@@ -96,24 +162,27 @@ export function progression(state, today = dayKey()) {
 
   let xp = state.xpBank || 0;
   let streak = 0;
+  let power = 0; // the days of streak in the multiplier; the first rules lose it all with a miss, the others half
   let strikes = 0;
   let missesInRow = 0;
   let healRun = 0;
   let lost = 0;
   const events = [];
   let pendingComeback = false;
-  let comebacks = 0;
   let redemption = null; // { lost, run } after a relapse
+  const earned = {}; // XP each day gave, bonuses included (what a miss took isn't in here)
 
   const days = Math.max(0, daysBetween(first, today));
   for (let i = 0; i <= days; i += 1) {
     const d = dayKey(addDays(parseDay(first), i));
-    const parts = dayParts(state, d, xpById);
+    const rules = rulesOn(state, d);
+    const parts = dayParts(state, d, xpById, rules);
     const vacation = isVacation(state, d);
     // Days without core habits (none picked yet) aren't judged either.
     const ruled = d >= judgeFrom && !vacation && hasCore(state, d);
     const perfect = d >= startDay && !vacation && isPerfectDay(state, d);
-    const mult = ruled && perfect ? multiplierFor(streak + 1) : 1;
+    const mult = ruled && perfect ? multiplierFor(power + 1) : 1;
+    const before = xp;
     xp += Math.round(parts.habits * mult) + parts.workout + parts.extra;
     if (parts.workout && d < today) {
       events.push({ day: d, type: 'workout', xp: parts.workout, text: `Workout${parts.prs ? ` · ${parts.prs} PR${parts.prs === 1 ? '' : 's'}` : ''}` });
@@ -123,7 +192,6 @@ export function progression(state, today = dayKey()) {
     if (ruled && perfect && pendingComeback) {
       xp += COMEBACK_XP;
       pendingComeback = false;
-      comebacks += 1;
       events.push({ day: d, type: 'comeback', xp: COMEBACK_XP, text: 'Comeback · first perfect day after a relapse' });
     }
     if (ruled && perfect && redemption) {
@@ -142,10 +210,12 @@ export function progression(state, today = dayKey()) {
       xp += STREAK_XP;
       events.push({ day: d, type: 'streak', xp: STREAK_XP, text: `${streak + 1} perfect days in a row` });
     }
+    earned[d] = xp - before;
 
     if (ruled && d < today) {
       if (perfect) {
         streak += 1;
+        power = Math.min(MAX_POWER, power + 1);
         missesInRow = 0;
         healRun += 1;
         if (strikes > 0 && healRun >= RULES.healAfter) {
@@ -154,27 +224,44 @@ export function progression(state, today = dayKey()) {
           events.push({ day: d, type: 'heal', xp: 0, text: `${RULES.healAfter} perfect days healed a strike` });
         }
       } else if (isRestDay(state, d)) {
-        events.push({ day: d, type: 'rest', xp: 0, text: 'Minimum day · no strike' });
-      } else {
+        events.push({ day: d, type: 'rest', xp: 0, text: 'Rough day · no strike' });
+      } else if (parts.near) {
+        missesInRow = 0;
+        power = Math.max(0, power - SLIP);
+        events.push({ day: d, type: 'near', xp: 0, text: 'One core habit short · no strike' });
+      } else if (!isFirstDay(state, d)) {
         streak = 0;
+        power = rules.keepHalf ? Math.floor(power / 2) : 0;
         healRun = 0;
         if (redemption) redemption.run = 0;
+        if (rules.rough) {
+          // The strikes you already had stay as they were.
+          events.push({ day: d, type: 'rest', xp: 0, text: 'Rough day · nothing lost' });
+          continue;
+        }
+        if (rules.gentle) {
+          strikes = 0;
+          missesInRow = 0;
+          events.push({ day: d, type: 'miss', xp: 0, text: 'Missed day' });
+          continue;
+        }
         missesInRow += 1;
         strikes += 1;
-        const penalty = Math.min(xp, RULES.missPenalty * missesInRow);
+        const penalty = Math.min(xp, RULES.missPenalty * Math.min(rules.missCap, missesInRow));
         xp -= penalty;
         lost += penalty;
         events.push({ day: d, type: 'miss', xp: -penalty, text: `Missed day · strike ${strikes}/${RULES.strikesToRelapse}` });
         if (strikes >= RULES.strikesToRelapse) {
           const from = levelInfo(xp).level;
-          const to = Math.max(1, from - 1);
-          const drop = xp - levelStartXp(to);
+          // Back to the start of the level before, or by relapseMax if that's less.
+          const drop = Math.min(rules.relapseMax, xp - levelStartXp(Math.max(1, from - 1)));
+          const to = levelInfo(xp - drop).level;
           xp -= drop;
           lost += drop;
           strikes = 0;
           pendingComeback = true;
-          redemption = { lost: drop, run: 0 };
-          events.push({ day: d, type: 'relapse', xp: -drop, text: `Relapse · level ${from} → ${to}` });
+          redemption = drop > 0 ? { lost: drop, run: 0 } : null; // nothing taken, nothing to win back
+          events.push({ day: d, type: 'relapse', xp: -drop, text: to < from ? `Relapse · level ${from} → ${to}` : 'Relapse' });
         }
       }
     }
@@ -183,6 +270,7 @@ export function progression(state, today = dayKey()) {
   const todayVacation = isVacation(state, today);
   const todayPerfect = startDay <= today && !todayVacation && isPerfectDay(state, today);
   const todayRest = !todayPerfect && isRestDay(state, today);
+  const rules = rulesOn(state, today);
   // Was yesterday a judged miss? (For "never miss twice".)
   const lastEvent = events[events.length - 1];
   const yesterday = dayKey(addDays(parseDay(today), -1));
@@ -192,23 +280,28 @@ export function progression(state, today = dayKey()) {
     ...levelInfo(xp),
     streak: streak + (todayPerfect ? 1 : 0),
     // What finishing today's core habits is worth (or is already giving).
-    multiplier: multiplierFor(streak + 1),
+    multiplier: multiplierFor(power + 1),
+    rules,
+    // One core habit short today, which these rules forgive.
+    todayNear: !todayPerfect && dayParts(state, today, xpById, rules).near,
     todayPerfect,
     todayRest,
+    // Nothing to lose yet: the day you start is never a miss.
+    firstDay: isFirstDay(state, today),
     strikes,
     healIn: strikes > 0 ? RULES.healAfter - healRun : null,
     lost,
     // What missing today would cost: the penalty, and whether it's the strike that relapses.
-    missCost: RULES.missPenalty * (missesInRow + 1),
-    missRelapses: strikes + 1 >= RULES.strikesToRelapse,
+    missCost: rules.gentle ? 0 : RULES.missPenalty * Math.min(rules.missCap, missesInRow + 1),
+    missRelapses: !rules.gentle && strikes + 1 >= RULES.strikesToRelapse,
     events: events.slice(-8).reverse(),
     judgeFrom,
+    earned,
     todayVacation,
     missedYesterday,
     lastEvent,
     // After a relapse: is the comeback bonus waiting, and how far along is the redemption?
     comebackWaiting: pendingComeback,
-    comebacks,
     redemption: redemption ? { run: redemption.run, need: REDEEM_DAYS, back: Math.round(redemption.lost / 2) } : null,
   };
 }

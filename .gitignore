@@ -41,3 +41,6 @@ example
 # generated native folders
 /ios
 /android
+
+# Made by the watch app's config when the native project is generated
+targets/*/Assets.xcassets/

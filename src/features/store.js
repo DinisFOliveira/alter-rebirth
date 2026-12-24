@@ -1,20 +1,29 @@
 import React, { createContext, useContext, useEffect, useState } from 'react';
-import AsyncStorage from '@react-native-async-storage/async-storage';
+import { Alert } from 'react-native';
+import { shareText } from './backup';
 import { addDays, dayKey, parseDay } from './dates';
-import { levelInfo, progression } from './progression';
+import { NEW_RULES, levelInfo, progression } from './progression';
 import { DEFAULT_CORE, HABIT_PARTS, PLAN_HABITS, PRESETS_VERSION, SKINCARE, SLEEP_HABIT, nameKey, withShortNames } from './habitPresets';
 import { withFinished, withToggled, without } from './habitTimers';
-import { DEFAULT_PLAN, EMPTY_BODY, cycleFor, isCustomPlan } from './plan';
-import { EMPTY_TRAINING, activeProgram, exerciseInfo, fromLibrary, makeSession, newExercise } from './training';
+import { withTickTimes } from './tickTimes';
+import { DEFAULT_PLAN, EMPTY_BODY, cycleFor, isCustomPlan, shortDate } from './plan';
+import { forgetCopies, keepCopy, loadSaved, readUnread, save } from './saved';
+import { withCheered } from './strength';
+import { EMPTY_TRAINING, activeProgram, closed, exerciseInfo, fromLibrary, makeSession, newExercise } from './training';
 import { EXERCISES } from './exercises';
 import { shiftTime } from './clock';
-import { SLEEP_GOAL_MIN, sleepMinutes } from './sleep';
-import { EMPTY_MONEY } from './money';
+import { followNights, SLEEP_GOAL_MIN, sleepMinutes } from './sleep';
+import { EMPTY_MONEY, guessCat, subCharges } from './money';
+import { moneySaved, withBlock } from './life';
+import { blockHours, withLeft } from './focusRules';
+import { cleanBefore } from './quitRules';
+import { withChecked, withoutSource, withSource } from './cryptoData';
+import { forgetT212 } from './t212';
+import { counts, walletTotal, withWorth } from './wallet';
 import { EMPTY_NUTRITION, QUICK_ADD, entryTime, entryTotals, foodTargets, mealForTime } from './nutrition';
 
 export { addDays, dayKey };
 
-const STORAGE_KEY = 'alter-rebirth-state-v2';
 const DEFAULT_HABIT_XP = 10;
 
 const uid = () => Date.now().toString(36) + Math.random().toString(36).slice(2, 7);
@@ -61,6 +70,7 @@ const makeProgram = (startDay, coreIds) => ({
   planCore: true,
   coreIds,
   coreHistory: [{ from: startDay, ids: coreIds }],
+  xpRules: [{ from: startDay, key: NEW_RULES }],
 });
 
 /** New core habits from today on; today's earlier change (if any) is replaced. */
@@ -86,7 +96,7 @@ function makeDefaultState() {
     habits,
     archivedHabits: [], // deleted habits, kept so their past XP, stats and history stay right
     completions: {}, // { 'YYYY-MM-DD': [habitId, ...] }
-    quits: [], // [{ id, name, startedAt, bestMs, resets }]
+    quits: [], // [{ id, name, startedAt, bestMs, cleanMs, resets, cheered, perDay, kept }], see quitRules.js
     journal: {}, // daily reviews: { 'YYYY-MM-DD': entry } (see review.js)
     alterName: 'Your Alter',
     seenStage: 0, // highest evolution stage the user has already been shown
@@ -106,15 +116,18 @@ function makeDefaultState() {
     badDays: {}, // { day: true } minimum days, see wellbeing.js
     lastBackupAt: null,
     meals: [], // favourite meals: [{ id, name, kcal, protein }]
-    prefs: { coreOnly: false }, // Today shows only the core habits; gymMonthly (€), weekSeen
+    prefs: { coreOnly: false }, // Today shows only the core habits; gymMonthly (€), weekSeen, alterStyle (see alterStyle.js)
     parts: {}, // { day: { habitId: ['am', 'pm'] } } for habits done in parts
+    tickedAt: {}, // { day: { habitId: 'HH:MM' } } when today's habits were ticked, see tickTimes.js
     social: { log: [] }, // social challenges: [{ day, key, ok }]
     haircut: null, // day of the last haircut
     focus: {}, // { day: focus blocks finished }
+    focusTime: {}, // { day: minutes in them }
+    focusLeft: {}, // { day: [{ n, p }] } blocks left early: which turn of the day, how far it got (see focusRules.js)
     timer: null, // { mode: 'focus' | 'break', startedAt, endsAt } while a focus timer runs
     habitTimers: {}, // { habitId: { day, total, left, endsAt } } countdowns on habits, see habitTimers.js
     vacations: [], // [{ from, to }], see wellbeing.js
-    money: { ...EMPTY_MONEY }, // spends, budget, subscriptions, goals, wish list: see money.js
+    money: { ...EMPTY_MONEY }, // spends, budget, subscriptions, goals, wish list, wallet: see money.js and wallet.js
     nutrition: { ...EMPTY_NUTRITION }, // calorie goal, food diary, exercise: see nutrition.js
   };
 }
@@ -126,19 +139,28 @@ const STAT_BY_EMOJI = {
   '🧘': 'spirit', '🙏': 'spirit',
 };
 
-/** Bring a saved state up to date. */
+/**
+ * Saved values over their defaults. One that came out empty (null) or as a list instead of an object, from
+ * an old or hand-edited backup, is left out so it can't break the app; where the default is null it may be.
+ */
+function over(defaults, saved) {
+  const isList = Array.isArray;
+  const fits = (v, d) => d == null || (v != null && (typeof d !== 'object' || (typeof v === 'object' && isList(v) === isList(d))));
+  return { ...defaults, ...Object.fromEntries(Object.entries(saved || {}).filter(([k, v]) => fits(v, defaults[k]))) };
+}
+
+/** Bring a saved state up to date. It throws without a list of habits: that's no backup of this app. */
 function migrate(saved) {
   const state = {
-    ...makeDefaultState(),
-    ...saved,
-    plan: { ...DEFAULT_PLAN, ...saved.plan },
-    body: { ...EMPTY_BODY, ...saved.body },
-    training: { ...EMPTY_TRAINING, ...saved.training },
-    reminders: { on: false, times: {}, off: {}, ...saved.reminders },
-    prefs: { coreOnly: false, ...saved.prefs },
-    money: { ...EMPTY_MONEY, ...saved.money },
+    ...over(makeDefaultState(), saved),
+    plan: over(DEFAULT_PLAN, saved.plan),
+    body: over(EMPTY_BODY, saved.body),
+    training: over(EMPTY_TRAINING, saved.training),
+    reminders: over({ on: false, times: {}, off: {} }, saved.reminders),
+    prefs: over({ coreOnly: false }, saved.prefs),
+    money: over(EMPTY_MONEY, saved.money),
     // Saved before the diary existed: you were already on the year plan.
-    nutrition: { ...EMPTY_NUTRITION, goal: { mode: 'plan' }, ...saved.nutrition },
+    nutrition: { ...over(EMPTY_NUTRITION, saved.nutrition), goal: saved.nutrition?.goal === undefined ? { mode: 'plan' } : saved.nutrition.goal },
   };
   let habits = saved.habits.map((h) => (h.stat ? h : { ...h, stat: STAT_BY_EMOJI[h.emoji] || 'discipline' }));
 
@@ -148,11 +170,13 @@ function migrate(saved) {
 
   // There is no onboarding any more: a state saved before finishing it gets a run straight away.
   let program = saved.program
-    ? { ...makeProgram(saved.program.startDay, saved.program.coreIds), planCore: false, ...saved.program }
+    ? over({ ...makeProgram(saved.program.startDay || dayKey(), saved.program.coreIds || []), planCore: false, judgeFrom: null, xpRules: null }, saved.program)
     : makeProgram(dayKey(), defaultCoreIds(habits));
   // The hard level rules (penalties, strikes) only judge days from when they arrived.
   if (!program.judgeFrom) program = { ...program, judgeFrom: dayKey() };
   delete program.hardMode;
+  // New XP rules count from the day they arrive: the past keeps what it earned and lost.
+  if (!program.xpRules) program = { ...program, xpRules: [{ from: dayKey(), key: NEW_RULES }] };
   // One time: the year plan's habits become the core habits (from today; past days keep their old core).
   if (!program.planCore) {
     const planCore = defaultCoreIds(habits);
@@ -186,7 +210,7 @@ function migrate(saved) {
     archivedHabits = withShortNames(archivedHabits);
   }
 
-  return { ...state, habits, archivedHabits, program, presetsVersion: PRESETS_VERSION, social: { log: [], ...saved.social } };
+  return { ...state, habits, archivedHabits, program, presetsVersion: PRESETS_VERSION, social: over({ log: [] }, saved.social) };
 }
 
 /**
@@ -194,11 +218,42 @@ function migrate(saved) {
  * Only today: logging a past day fixes your numbers but never rewrites a judged day.
  */
 function autoComplete(s, habitName, day) {
-  if (day !== dayKey()) return s.completions;
+  return day === dayKey() ? tickNamed(s, habitName, day) : s.completions;
+}
+
+function tickNamed(s, habitName, day) {
   const habit = s.habits.find((h) => nameKey(h.name) === nameKey(habitName));
   const list = s.completions[day] || [];
   if (!habit || list.includes(habit.id)) return s.completions;
   return { ...s.completions, [day]: [...list, habit.id] };
+}
+
+/**
+ * A habit that goes by something you log, after a change to it: ticked once it's there (`is`), and unticked
+ * when this change took it away (`was`), like an Undo. Today only, see autoComplete.
+ */
+function goesBy(s, habitName, day, was, is) {
+  if (is || !was || day !== dayKey()) return is ? autoComplete(s, habitName, day) : s.completions;
+  const habit = s.habits.find((h) => nameKey(h.name) === nameKey(habitName));
+  const list = s.completions[day] || [];
+  return habit && list.includes(habit.id) ? { ...s.completions, [day]: list.filter((id) => id !== habit.id) } : s.completions;
+}
+
+/** Habits just added that tick themselves: what you had already logged today counts. */
+function caughtUp(s, added) {
+  const day = dayKey();
+  const food = s.body.food[day];
+  const logged = {
+    [PLAN_HABITS.weighIn]: s.body.weights[day] != null,
+    [PLAN_HABITS.logFood]: food?.kcal != null,
+    [PLAN_HABITS.protein]: food?.protein != null && food.protein >= foodTargets(s, day).protein,
+    [PLAN_HABITS.gym]: !!s.training.sessions[day]?.finished,
+    [SLEEP_HABIT]: sleepMinutes(s.sleep?.[day]) >= SLEEP_GOAL_MIN,
+  };
+  const names = new Set(added.map((h) => nameKey(h.name)));
+  return Object.keys(logged)
+    .filter((name) => logged[name] && names.has(nameKey(name)))
+    .reduce((completions, name) => tickNamed({ ...s, completions }, name, day), s.completions);
 }
 
 /**
@@ -210,9 +265,11 @@ function withFood(s, day, { kcal, protein }) {
   if (kcal == null && protein == null) delete food[day];
   else food[day] = { kcal: kcal ?? null, protein: protein ?? null };
   const next = { ...s, body: { ...s.body, food } };
-  if (kcal != null) next.completions = autoComplete(next, PLAN_HABITS.logFood, day);
-  if (protein != null && protein >= foodTargets(next, day).protein) {
-    next.completions = autoComplete(next, PLAN_HABITS.protein, day);
+  const was = s.body.food[day] || {};
+  next.completions = goesBy(next, PLAN_HABITS.logFood, day, was.kcal != null, kcal != null);
+  if (protein != null || was.protein != null) {
+    const goal = foodTargets(next, day).protein;
+    next.completions = goesBy(next, PLAN_HABITS.protein, day, was.protein != null && was.protein >= goal, protein != null && protein >= goal);
   }
   return { body: next.body, completions: next.completions };
 }
@@ -288,19 +345,6 @@ export function habitWeekStreak(state, habitId, now = new Date()) {
   return n;
 }
 
-/** Consecutive days with at least one habit completed. */
-export function activeStreak(state) {
-  const active = (k) => (state.completions[k] || []).length > 0;
-  let d = new Date();
-  if (!active(dayKey(d))) d = addDays(d, -1);
-  let n = 0;
-  while (active(dayKey(d))) {
-    n += 1;
-    d = addDays(d, -1);
-  }
-  return n;
-}
-
 // ---------- Provider ----------
 
 /** @type {React.Context<any>} */
@@ -345,12 +389,36 @@ function planExtras(s, p) {
   const schedule = p.sleep?.bed && p.sleep?.wake ? { bed: p.sleep.bed, wake: p.sleep.wake } : s.reminders?.schedule;
   if (p.sleep || p.training?.time) out.reminders = { ...s.reminders, times, schedule };
   if (p.money?.gymMonthly) out.prefs = { ...s.prefs, gymMonthly: p.money.gymMonthly };
-  if (p.money?.budget || p.money?.income) {
-    out.money = { ...s.money, ...(p.money.budget ? { budget: p.money.budget } : {}), ...(p.money.income ? { income: p.money.income } : {}) };
+  if (p.money) {
+    const { budget, income, fixed, goals } = p.money;
+    out.money = {
+      ...s.money,
+      ...(budget ? { budget } : {}),
+      ...(income ? { income } : {}),
+      // One you already have (by name) stays as it is.
+      subs: [...s.money.subs, ...fixed.filter((x) => !s.money.subs.some((y) => !y.until && nameKey(y.name) === nameKey(x.name))).map((x) => ({ ...x, id: uid(), since: dayKey() }))],
+      goals: [...s.money.goals, ...goals.filter((x) => !s.money.goals.some((y) => nameKey(y.name) === nameKey(x.name))).map((g) => ({ ...g, id: uid() }))],
+    };
   }
   if (p.alterName) out.alterName = p.alterName;
   return out;
 }
+
+const cents = (n) => Math.round(n * 100) / 100;
+const nextDayKey = (day) => dayKey(addDays(parseDay(day), 1));
+const dropDay = (days, day) => {
+  if (!days?.[day]) return days || {};
+  const next = { ...days };
+  delete next[day];
+  return next;
+};
+/** When something that kept you money is deleted, what it kept no longer counts as moved to a goal either. */
+const unmoved = (money, kept) => (kept > 0 && money.movedKept ? { ...money, movedKept: Math.max(0, cents(money.movedKept - kept)) } : money);
+
+/** Has this subscription charged anything up to today? */
+const hasCharged = (sub, today) => subCharges({ money: { subs: [sub] } }, sub.since || '2020-01-01', today).length > 0;
+/** The subscription ends tonight: today's charge, if any, already happened. */
+const endSub = (sub, today) => ({ ...sub, until: nextDayKey(today) });
 
 /** Remembers an exercise you made up (not in the library) with its muscle group. */
 function withCustom(training, name, muscle) {
@@ -359,20 +427,52 @@ function withCustom(training, name, muscle) {
   return { ...training, custom: { ...(training.custom || {}), [name]: { muscle } } };
 }
 
+/** The day's copy waits until the app has been open for a bit: one that breaks on opening isn't worth keeping. */
+const COPY_AFTER_MS = 30 * 1000;
+
+/** What was saved couldn't be read: say what is on screen instead, and offer the file. */
+function tellUnread(day) {
+  Alert.alert(
+    "Your latest data couldn't be read",
+    day
+      ? `This is how it was on ${shortDate(day)}. Nothing was deleted: you can save the file that didn't open.`
+      : "The app starts from zero, but nothing was deleted: save the file that didn't open. If you have a backup, restore it in Settings.",
+    [
+      { text: 'Save the file', onPress: () => readUnread().then((text) => text && shareText(text)).catch(() => {}) },
+      { text: 'OK', style: 'cancel' },
+    ]
+  );
+}
+
 export function StoreProvider({ children }) {
   const [state, setState] = useState(null);
 
   useEffect(() => {
-    AsyncStorage.getItem(STORAGE_KEY)
-      .then((raw) => setState(raw ? migrate(JSON.parse(raw)) : makeDefaultState()))
-      .catch(() => setState(makeDefaultState()));
+    let copying;
+    let gone = false;
+    loadSaved(migrate).then(({ state: found, from, text, day }) => {
+      if (gone) return;
+      setState(found || makeDefaultState());
+      if (from === 'saved') copying = setTimeout(() => keepCopy(text), COPY_AFTER_MS);
+      if (from === 'copy' || from === 'lost') tellUnread(from === 'copy' ? day : null);
+    });
+    return () => {
+      gone = true;
+      clearTimeout(copying);
+    };
   }, []);
 
   useEffect(() => {
-    if (state) AsyncStorage.setItem(STORAGE_KEY, JSON.stringify(state)).catch(() => {});
+    if (state) save(state);
   }, [state]);
 
-  const update = (fn) => setState((s) => ({ ...s, ...fn(s) }));
+  // Whatever ticks a habit, the time it happened is noted here.
+  // Nothing to change leaves the state as it is: a new one would be saved and drawn again, for ever if an effect asks for it.
+  const update = (fn) =>
+    setState((s) => {
+      const patch = fn(s);
+      return patch && Object.keys(patch).length ? withTickTimes(s, { ...s, ...patch }) : s;
+    });
   const updateSession = (day, fn) =>
     update((s) => {
       const w = s.training.sessions[day];
@@ -434,7 +534,8 @@ export function StoreProvider({ children }) {
           fresh.push(reviveOrMake(archived, [h.name, h.emoji, h.stat, h.per]));
         }
         const back = new Set(fresh.map((h) => h.id));
-        return { habits: [...s.habits, ...fresh], archivedHabits: archived.filter((h) => !back.has(h.id)) };
+        const habits = [...s.habits, ...fresh];
+        return { habits, archivedHabits: archived.filter((h) => !back.has(h.id)), completions: caughtUp({ ...s, habits }, fresh) };
       });
     },
     updateHabit(habitId, changes) {
@@ -468,25 +569,39 @@ export function StoreProvider({ children }) {
     addQuit(name) {
       update((s) => ({ quits: [...s.quits, { id: uid(), name, startedAt: Date.now(), bestMs: 0, resets: 0 }] }));
     },
-    resetQuit(quitId) {
+    /** A slip, today or `daysAgo`: a new run starts then. The best run, all the clean time (cleanMs) and the money kept stay. */
+    resetQuit(quitId, daysAgo = 0) {
       update((s) => ({
         quits: s.quits.map((q) => {
           if (q.id !== quitId) return q;
-          const run = Date.now() - q.startedAt;
-          return { ...q, startedAt: Date.now(), bestMs: Math.max(q.bestMs, run), resets: q.resets + 1 };
+          const at = Date.now() - daysAgo * 24 * 60 * 60 * 1000;
+          const run = Math.max(0, at - q.startedAt);
+          const kept = cents(moneySaved(q, at) ?? q.kept ?? 0);
+          return { ...q, startedAt: at, bestMs: Math.max(q.bestMs || 0, run), cleanMs: cleanBefore(q) + run, resets: (q.resets || 0) + 1, ...(kept ? { kept } : {}) };
         }),
       }));
     },
     deleteQuit(quitId) {
-      update((s) => ({ quits: s.quits.filter((q) => q.id !== quitId) }));
+      update((s) => {
+        const quit = s.quits.find((q) => q.id === quitId);
+        return { quits: s.quits.filter((q) => q.id !== quitId), money: unmoved(s.money, quit && moneySaved(quit, Date.now())) };
+      });
     },
     /** Saving a review that says you slept 7 h or more ticks "Sleep 7+ h" (today only). */
     saveJournal(day, entry) {
       update((s) => {
         const next = { ...s, journal: { ...s.journal, [day]: entry } };
-        const slept = entry.reviewed && SLEEP_OPTIONS_7.includes(entry.sleep);
-        return { journal: next.journal, completions: slept ? autoComplete(next, SLEEP_HABIT, day) : s.completions };
+        const slept = (e) => !!e?.reviewed && SLEEP_OPTIONS_7.includes(e.sleep);
+        return { journal: next.journal, completions: goesBy(next, SLEEP_HABIT, day, slept(s.journal[day]), slept(entry)) };
       });
+    },
+    /** The party for a milestone (by when it was reached) only comes once. */
+    markQuitCheered(quitId, at) {
+      update((s) => ({ quits: s.quits.map((q) => (q.id === quitId ? { ...q, cheered: at } : q)) }));
+    },
+    /** You had stopped before you added it here (or slipped without saying): the timer counts from then. */
+    setQuitStart(quitId, daysAgo) {
+      update((s) => ({ quits: s.quits.map((q) => (q.id === quitId ? { ...q, startedAt: Date.now() - daysAgo * 24 * 60 * 60 * 1000 } : q)) }));
     },
     /** What a quit habit cost you per day (in €), for the money saved. */
     setQuitCost(quitId, perDay) {
@@ -508,16 +623,17 @@ export function StoreProvider({ children }) {
       const now = Date.now();
       update(() => ({ timer: { mode, startedAt: now, endsAt: now + minutes * 60 * 1000 } }));
     },
+    /** Stopped before its end: the stars it drew stay in the week's sky. */
     stopTimer() {
-      update(() => ({ timer: null }));
+      update((s) => ({ timer: null, ...(s.timer?.mode === 'focus' ? withLeft(s, s.timer, Date.now()) : {}) }));
     },
-    /** A finished timer: a focus block counts for the day it ended on. */
+    /** A finished timer: a focus block counts for the day it ended on. A round number of hours waits for its party (FocusCheer). */
     finishTimer() {
       update((s) => {
         if (!s.timer) return {};
         if (s.timer.mode !== 'focus') return { timer: null };
-        const day = dayKey(new Date(s.timer.endsAt));
-        return { timer: null, focus: { ...s.focus, [day]: (s.focus?.[day] || 0) + 1 } };
+        const hours = blockHours(s, s.timer);
+        return { timer: null, ...withBlock(s, s.timer), ...(hours ? { prefs: { ...s.prefs, focusParty: hours } } : {}) };
       });
     },
     /** Starts, pauses or carries on the countdown of a habit with a time. */
@@ -547,6 +663,13 @@ export function StoreProvider({ children }) {
           .map((v) => (v.to ? v : { ...v, to: dayKey(addDays(parseDay(day), -1)) })),
       }));
     },
+    /** A break you tell about afterwards (see awayGap): those days weren't misses. `yes` false leaves them as they were. */
+    answerAway({ from, to }, yes) {
+      update((s) => ({
+        prefs: { ...s.prefs, awayAnswered: to },
+        ...(yes ? { vacations: [...(s.vacations || []).filter((v) => v.to), { from, to }, ...(s.vacations || []).filter((v) => !v.to)] } : {}),
+      }));
+    },
     // ----- Year plan logs -----
 
     /** Morning weight in kg (null clears it). Logging it ticks "Weigh in (fasted)". */
@@ -556,51 +679,30 @@ export function StoreProvider({ children }) {
         if (kg == null) delete weights[day];
         else weights[day] = kg;
         const next = { ...s, body: { ...s.body, weights } };
-        return { body: next.body, completions: kg == null ? s.completions : autoComplete(next, PLAN_HABITS.weighIn, day) };
+        return { body: next.body, completions: goesBy(next, PLAN_HABITS.weighIn, day, s.body.weights[day] != null, kg != null) };
       });
     },
     /** Calories and protein eaten on a day. Ticks "Log food", and "Protein" once it's reached. */
     logFood(day, food) {
       update((s) => withFood(s, day, food));
     },
-    /** Adds a meal or a snack ({ kcal, protein }) to what's already logged that day. */
-    addFood(day, { kcal, protein }) {
-      update((s) => {
-        const was = s.body.food[day] || {};
-        return withFood(s, day, { kcal: (was.kcal || 0) + (kcal || 0), protein: (was.protein || 0) + (protein || 0) });
-      });
-    },
-    /**
-     * Undo a quick add: the day's food goes back to `before`, and "Log food" / "Protein"
-     * go back to how they were (`doneBefore`: the day's completed ids at the time).
-     */
-    restoreFood(day, before, doneBefore) {
-      update((s) => {
-        const food = { ...s.body.food };
-        if (before.kcal == null && before.protein == null) delete food[day];
-        else food[day] = { kcal: before.kcal ?? null, protein: before.protein ?? null };
-        const foodIds = s.habits
-          .filter((h) => [PLAN_HABITS.logFood, PLAN_HABITS.protein].some((n) => nameKey(n) === nameKey(h.name)))
-          .map((h) => h.id);
-        const list = (s.completions[day] || []).filter((id) => !foodIds.includes(id) || doneBefore.includes(id));
-        return { body: { ...s.body, food }, completions: { ...s.completions, [day]: list } };
-      });
-    },
     // ----- Calories: goal, diary, exercise, foods -----
 
     setNutritionGoal(goal) {
       update((s) => ({ nutrition: { ...s.nutrition, goal } }));
     },
-    /** Log a food to a meal, eaten at `at` ('HH:MM'): `servings` of it. It also goes to the top of your recent foods. */
+    /** Log a food to a meal, eaten at `at` ('HH:MM'): `servings` of it. It also goes to the top of your recent foods. Returns its id. */
     addDiary(day, meal, food, servings = 1, at = null) {
+      const id = uid();
       update((s) => {
-        const entry = { id: uid(), meal, ...(at ? { at } : {}), servings, ...foodFields(food) };
+        const entry = { id, meal, ...(at ? { at } : {}), servings, ...foodFields(food) };
         const next = withDiary(s, day, [...diaryOf(s, day), entry]);
         if (food.name === QUICK_ADD) return next;
-        const recentFood = { id: `r-${uid()}`, ...foodFields(food) };
+        const recentFood = { id: `r-${uid()}`, ...foodFields(food), ...(servings !== 1 ? { last: servings } : {}) };
         const recent = [recentFood, ...(s.nutrition.recent || []).filter((f) => !sameFood(f, food))].slice(0, 25);
         return { ...next, nutrition: { ...next.nutrition, recent } };
       });
+      return id;
     },
     /** Mark a day as fully logged (shows where days like it lead), or not. */
     finishDiary(day, on = true) {
@@ -616,15 +718,6 @@ export function StoreProvider({ children }) {
     },
     deleteDiary(day, entryId) {
       update((s) => withDiary(s, day, diaryOf(s, day).filter((e) => e.id !== entryId)));
-    },
-    /** Copy a meal (or the whole day with `meal` null) from one day to another. */
-    copyMeal(fromDay, toDay, meal) {
-      update((s) => {
-        const from = diaryOf(s, fromDay).filter((e) => !meal || e.meal === meal);
-        if (!from.length) return {};
-        // Copies keep the time they were eaten at.
-        return withDiary(s, toDay, [...diaryOf(s, toDay), ...from.map((e) => ({ ...e, at: entryTime(e), id: uid() }))]);
-      });
     },
     /** Log the same food again, right after it, at the same time. */
     duplicateDiary(day, entryId) {
@@ -658,6 +751,18 @@ export function StoreProvider({ children }) {
         const s1 = keep ? s : { ...s, ...withDiary(s, fromDay, from.filter((e) => !ids.has(e.id))) };
         return { ...s1, ...withDiary(s1, toDay, [...diaryOf(s1, toDay), ...moved]) };
       });
+    },
+    /** Logs foods from other days ([{ day, id }]) again, at one time. Returns their new ids, for Undo. */
+    repeatDiary(picks, toDay, at) {
+      const ids = picks.map(() => uid());
+      update((s) => {
+        const again = picks.map((p, i) => {
+          const e = diaryOf(s, p.day).find((x) => x.id === p.id);
+          return e && { ...e, id: ids[i], at, meal: mealForTime(at) };
+        });
+        return withDiary(s, toDay, [...diaryOf(s, toDay), ...again.filter(Boolean)]);
+      });
+      return ids;
     },
     /** Delete several foods at once. */
     deleteDiaryMany(day, entryIds) {
@@ -748,9 +853,9 @@ export function StoreProvider({ children }) {
         }
         const have = new Set(s.quits.map((q) => nameKey(q.name)));
         const newQuits = p.quits
-          .filter((name) => !have.has(nameKey(name)))
-          .map((name) => ({ id: uid(), name, startedAt: Date.now(), bestMs: 0, resets: 0 }));
-        return {
+          .filter((q) => !have.has(nameKey(q.name)))
+          .map(({ name, since, perDay }) => ({ id: uid(), name, startedAt: since && since < today ? parseDay(since).getTime() : Date.now(), bestMs: 0, resets: 0, ...(perDay ? { perDay } : {}) }));
+        const next = {
           plan,
           yearPlan: isCustomPlan(s.plan) ? s.yearPlan : s.plan,
           planUndo: {
@@ -762,8 +867,9 @@ export function StoreProvider({ children }) {
             daysPerWeek: s.training.daysPerWeek ?? null,
             trainingSetup: { programs: s.training.programs ?? null, programId: s.training.programId ?? null, baseline: s.training.baseline ?? null },
             reminderTimes: s.reminders?.times ?? {},
+            schedule: s.reminders?.schedule ?? null,
             gymMonthly: s.prefs?.gymMonthly ?? null,
-            moneyPlan: { budget: s.money?.budget ?? null, income: s.money?.income ?? null },
+            moneyPlan: { budget: s.money.budget, income: s.money.income, subs: s.money.subs, goals: s.money.goals },
             alterName: s.alterName,
             habits: s.habits,
             archivedHabits: s.archivedHabits || [],
@@ -778,6 +884,7 @@ export function StoreProvider({ children }) {
           training: planTraining(s.training, p.training),
           ...planExtras(s, p),
         };
+        return { ...next, completions: caughtUp({ ...s, ...next }, habits.filter((h) => !s.habits.includes(h))) };
       });
     },
     /** Puts back everything the last imported plan replaced (offered on the day it was imported). */
@@ -785,7 +892,11 @@ export function StoreProvider({ children }) {
       update((s) => {
         const u = s.planUndo;
         if (!u) return {};
+        // The habits it brought go, and what they ticked today with them.
+        const known = new Set([...u.habits, ...u.archivedHabits].map((h) => h.id));
+        const today = dayKey();
         return {
+          completions: { ...s.completions, [today]: (s.completions[today] || []).filter((id) => known.has(id)) },
           plan: u.plan,
           yearPlan: u.yearPlan,
           planUndo: null,
@@ -796,7 +907,7 @@ export function StoreProvider({ children }) {
             daysPerWeek: u.daysPerWeek ?? undefined,
             ...(u.trainingSetup ? { programs: u.trainingSetup.programs ?? [], programId: u.trainingSetup.programId, baseline: u.trainingSetup.baseline ?? undefined } : {}),
           },
-          ...(u.reminderTimes ? { reminders: { ...s.reminders, times: u.reminderTimes } } : {}),
+          ...(u.reminderTimes ? { reminders: { ...s.reminders, times: u.reminderTimes, ...('schedule' in u ? { schedule: u.schedule ?? undefined } : {}) } } : {}),
           ...('gymMonthly' in u ? { prefs: { ...s.prefs, gymMonthly: u.gymMonthly } } : {}),
           ...(u.moneyPlan ? { money: { ...s.money, ...u.moneyPlan } } : {}),
           ...(u.alterName ? { alterName: u.alterName } : {}),
@@ -829,19 +940,64 @@ export function StoreProvider({ children }) {
     setMoney(key, value) {
       update((s) => ({ money: { ...s.money, [key]: value } }));
     },
-    addSpend(day, amount, cat) {
+    /** A spend, with an optional note (where) and src ('pay' when Apple Pay logged it). Returns its id. */
+    addSpend(day, amount, cat, { note, src } = {}) {
       const id = uid();
-      update((s) => ({ money: { ...s.money, log: [...s.money.log, { id, day, amount, cat }] } }));
+      const entry = { id, day, amount, cat, ...(note ? { note } : {}), ...(src ? { src } : {}) };
+      update((s) => ({ money: { ...s.money, log: [...s.money.log, entry], noSpend: dropDay(s.money.noSpend, day) } }));
       return id;
+    },
+    updateSpend(id, patch) {
+      update((s) => ({
+        money: {
+          ...s.money,
+          log: s.money.log.map((e) => (e.id === id ? { ...e, ...patch } : e)),
+          noSpend: patch.day ? dropDay(s.money.noSpend, patch.day) : s.money.noSpend,
+        },
+      }));
     },
     deleteSpend(id) {
       update((s) => ({ money: { ...s.money, log: s.money.log.filter((e) => e.id !== id) } }));
     },
+    /** "I spent nothing that day" (or not any more). */
+    setNoSpend(day, on) {
+      update((s) => ({ money: { ...s.money, noSpend: on ? { ...s.money.noSpend, [day]: true } : dropDay(s.money.noSpend, day) } }));
+    },
+    /** Days you forgot to log: about how much they came to, shared out evenly (0: nothing). Returns what undoes it. */
+    fillDays(days, total) {
+      const each = Math.floor((total * 100) / days.length) / 100;
+      const entries = days
+        .map((day, i) => ({ id: uid(), day, amount: i ? each : cents(total - each * (days.length - 1)), cat: 'other', note: 'Estimate', est: true }))
+        .filter((e) => e.amount > 0);
+      const free = Object.fromEntries(days.filter((day) => !entries.some((e) => e.day === day)).map((day) => [day, true]));
+      update((s) => ({ money: { ...s.money, log: [...s.money.log, ...entries], noSpend: { ...s.money.noSpend, ...free } } }));
+      return () =>
+        update((s) => ({
+          money: {
+            ...s.money,
+            log: s.money.log.filter((e) => !entries.some((x) => x.id === e.id)),
+            noSpend: Object.keys(free).reduce(dropDay, s.money.noSpend),
+          },
+        }));
+    },
     addSub({ name, amount, dayOfMonth }, today = dayKey()) {
       update((s) => ({ money: { ...s.money, subs: [...s.money.subs, { id: uid(), name, amount, dayOfMonth, since: today }] } }));
     },
-    deleteSub(id) {
-      update((s) => ({ money: { ...s.money, subs: s.money.subs.filter((x) => x.id !== id) } }));
+    /** A new price counts from tomorrow: what it charged before stays as it was. */
+    updateSub(id, { name, amount, dayOfMonth }, today = dayKey()) {
+      update((s) => {
+        const old = s.money.subs.find((x) => x.id === id);
+        if (!old) return {};
+        const next = { ...old, name, amount, dayOfMonth };
+        const split = amount !== old.amount && hasCharged(old, today);
+        return { money: { ...s.money, subs: s.money.subs.flatMap((x) => (x.id !== id ? [x] : split ? [endSub(old, today), { ...next, id: uid(), since: nextDayKey(today) }] : [next])) } };
+      });
+    },
+    /** Cancelled: it stops charging, and what it charged stays in your history. */
+    deleteSub(id, today = dayKey()) {
+      update((s) => ({
+        money: { ...s.money, subs: s.money.subs.flatMap((x) => (x.id !== id ? [x] : hasCharged(x, today) ? [endSub(x, today)] : [])) },
+      }));
     },
     addGoal({ name, target, by }) {
       update((s) => ({ money: { ...s.money, goals: [...s.money.goals, { id: uid(), name, target, saved: 0, by: by || null }] } }));
@@ -849,8 +1005,21 @@ export function StoreProvider({ children }) {
     /** Puts money in (or takes it out of, with a negative amount) a goal. */
     addToGoal(id, amount) {
       update((s) => ({
-        money: { ...s.money, goals: s.money.goals.map((g) => (g.id === id ? { ...g, saved: Math.max(0, Math.round((g.saved + amount) * 100) / 100) } : g)) },
+        money: { ...s.money, goals: s.money.goals.map((g) => (g.id === id ? { ...g, saved: Math.max(0, cents(g.saved + amount)) } : g)) },
       }));
+    },
+    /** Money kept by itself (quits, skipped wishes) goes to a goal, once. */
+    moveKept(id, amount) {
+      update((s) => ({
+        money: {
+          ...s.money,
+          movedKept: cents((s.money.movedKept || 0) + amount),
+          goals: s.money.goals.map((g) => (g.id === id ? { ...g, saved: cents(g.saved + amount) } : g)),
+        },
+      }));
+    },
+    updateGoal(id, { name, target, by }) {
+      update((s) => ({ money: { ...s.money, goals: s.money.goals.map((g) => (g.id === id ? { ...g, name, target, by: by || null } : g)) } }));
     },
     deleteGoal(id) {
       update((s) => ({ money: { ...s.money, goals: s.money.goals.filter((g) => g.id !== id) } }));
@@ -864,12 +1033,88 @@ export function StoreProvider({ children }) {
         const wish = s.money.wishes.find((w) => w.id === id);
         if (!wish) return {};
         const wishes = s.money.wishes.map((w) => (w.id === id ? { ...w, done, doneDay: day } : w));
-        const log = done === 'bought' ? [...s.money.log, { id: uid(), day, amount: wish.price, cat: 'other', wish: id }] : s.money.log;
+        const log = done === 'bought' ? [...s.money.log, { id: uid(), day, amount: wish.price, cat: guessCat(s, wish.name), note: wish.name, wish: id }] : s.money.log;
         return { money: { ...s.money, wishes, log } };
       });
     },
+    /** Takes back a wish marked bought or skipped by mistake: it waits again, from the day it went in. */
+    reopenWish(id) {
+      update((s) => ({
+        money: {
+          ...s.money,
+          wishes: s.money.wishes.map((w) => (w.id === id ? { ...w, done: null, doneDay: null } : w)),
+          log: s.money.log.filter((e) => e.wish !== id),
+        },
+      }));
+    },
     deleteWish(id) {
-      update((s) => ({ money: { ...s.money, wishes: s.money.wishes.filter((w) => w.id !== id) } }));
+      update((s) => {
+        const wish = s.money.wishes.find((w) => w.id === id);
+        return { money: { ...unmoved(s.money, wish?.done === 'skipped' && wish.price), wishes: s.money.wishes.filter((w) => w.id !== id) } };
+      });
+    },
+
+    // --- The wallet (see wallet.js). Every change keeps today's total for the chart.
+    addAccount({ name, kind, value }, today = dayKey()) {
+      const account = { id: uid(), name, kind, value: cents(value), at: Date.now() };
+      update((s) => ({ money: withWorth({ ...s.money, accounts: [...s.money.accounts, account] }, today, { quiet: true, before: walletTotal(s.money) }) }));
+    },
+    /** A new value (or name) for an account you keep by hand. */
+    updateAccount(id, { name, value }, today = dayKey()) {
+      update((s) => ({
+        money: withWorth(
+          {
+            ...s.money,
+            accounts: s.money.accounts.map((a) =>
+              a.id !== id ? a : { ...a, name: name ?? a.name, ...(value == null ? {} : { value: cents(value), at: Date.now() }) }
+            ),
+          },
+          today
+        ),
+      }));
+    },
+    deleteAccount(id, today = dayKey()) {
+      update((s) => ({ money: withWorth({ ...s.money, accounts: s.money.accounts.filter((a) => a.id !== id) }, today, { quiet: true, before: walletTotal(s.money) }) }));
+    },
+    /** What Trading 212 says now (see t212.js); the first time, the account is added. */
+    syncT212(data, today = dayKey()) {
+      update((s) => {
+        const had = s.money.accounts.find((a) => a.kind === 't212');
+        const at = Date.now();
+        // From a practice account to the real one isn't money you made, just like a new account isn't.
+        const same = !!had && counts(had) === counts({ ...had, ...data });
+        const accounts = had
+          ? s.money.accounts.map((a) => (a.kind === 't212' ? { ...a, ...data, at } : a))
+          : [{ id: uid(), name: 'Trading 212', kind: 't212', ...data, at }, ...s.money.accounts];
+        return { money: withWorth({ ...s.money, accounts }, today, { quiet: !same, before: walletTotal(s.money) }) };
+      });
+    },
+    /** Coins in the Tangem wallet (see cryptoData.js), followed or typed; the first ones add the account. */
+    addCoins(source, prices, today = dayKey()) {
+      update((s) => {
+        const at = Date.now();
+        const had = s.money.accounts.find((a) => a.kind === 'tangem');
+        const next = { ...withSource(had || { id: uid(), name: 'Tangem', kind: 'tangem', prices: {}, sources: [] }, { ...source, id: uid() }, prices), at };
+        const accounts = had ? s.money.accounts.map((a) => (a === had ? next : a)) : [...s.money.accounts, next];
+        // Coins you had all along aren't money you made. A typed amount you change is.
+        const quiet = !source.coin || !had?.sources.some((x) => x.coin === source.coin);
+        return { money: withWorth({ ...s.money, accounts }, today, { quiet, before: walletTotal(s.money) }) };
+      });
+    },
+    removeCoins(id, today = dayKey()) {
+      update((s) => {
+        const accounts = s.money.accounts.map((a) => (a.kind === 'tangem' ? withoutSource(a, id) : a)).filter((a) => a.kind !== 'tangem' || a.sources.length);
+        return { money: withWorth({ ...s.money, accounts }, today, { quiet: true, before: walletTotal(s.money) }) };
+      });
+    },
+    /** What the blockchains and the prices say now (see crypto.js). */
+    syncCoins(checked, today = dayKey()) {
+      update((s) => ({
+        money: withWorth({ ...s.money, accounts: s.money.accounts.map((a) => (a.kind === 'tangem' ? { ...withChecked(a, checked), at: Date.now() } : a)) }, today),
+      }));
+    },
+    markStep(step) {
+      update((s) => ({ money: { ...s.money, stepSeen: Math.max(s.money.stepSeen || 0, step) } }));
     },
     /** An InBody result; one per day, a new one on the same day replaces it. */
     addInbody({ day, fatPct, weight }) {
@@ -934,7 +1179,11 @@ export function StoreProvider({ children }) {
     },
     /** Change a set (kg, reps, rir, type, done) of a session. */
     updateSet(day, exIndex, setIndex, patch) {
-      updateExercise(day, exIndex, (e) => ({ ...e, sets: e.sets.map((x, j) => (j === setIndex ? { ...x, ...patch } : x)) }));
+      updateSession(day, (w) => ({
+        ...w,
+        ...(patch.done ? { lastAt: Date.now() } : {}),
+        exercises: w.exercises.map((e, i) => (i === exIndex ? { ...e, sets: e.sets.map((x, j) => (j === setIndex ? { ...x, ...patch } : x)) } : e)),
+      }));
     },
     /** A new empty row at the end of an exercise (or a warm-up row at the start). */
     addSetRow(day, exIndex, warmup = false) {
@@ -955,6 +1204,10 @@ export function StoreProvider({ children }) {
     },
     removeSet(day, exIndex, setIndex) {
       updateExercise(day, exIndex, (e) => ({ ...e, sets: e.sets.filter((_, j) => j !== setIndex) }));
+    },
+    /** A set just deleted goes back where it was. */
+    putBackSet(day, exIndex, setIndex, set) {
+      updateExercise(day, exIndex, (e) => ({ ...e, sets: [...e.sets.slice(0, setIndex), set, ...e.sets.slice(setIndex)] }));
     },
     /** Add an exercise to a session, with empty rows for its sets. */
     addExercise(day, name, muscle) {
@@ -1005,29 +1258,25 @@ export function StoreProvider({ children }) {
     removeExercise(day, exIndex) {
       updateSession(day, (w) => ({ ...w, exercises: w.exercises.filter((_, i) => i !== exIndex) }));
     },
+    /** An exercise just removed goes back where it was, sets and all. */
+    putBackExercise(day, exIndex, ex) {
+      updateSession(day, (w) => ({ ...w, exercises: [...w.exercises.slice(0, exIndex), ex, ...w.exercises.slice(exIndex)] }));
+    },
     setExerciseNote(day, exIndex, note) {
       updateExercise(day, exIndex, (e) => ({ ...e, note: note || undefined }));
     },
-    /**
-     * Finishing a workout ticks "Gym". Rows you never ticked are dropped (filled-in ones
-     * count as done), and the exercises left with nothing go too.
-     */
-    finishWorkout(day) {
+    /** Finishing a workout ticks "Gym" on its day, even past midnight. `tickedOnly`: see closed() in training.js. */
+    finishWorkout(day, options) {
       update((s) => {
         const w = s.training.sessions[day];
         if (!w) return {};
-        const exercises = w.exercises
-          .map((e) => ({
-            ...e,
-            sets: e.sets
-              .filter((x) => x.done !== false || (x.reps > 0 && x.kg != null))
-              .map((x) => (x.done === false ? { ...x, done: true } : x)),
-          }))
-          .filter((e) => e.sets.length);
-        const finished = { ...w, exercises, finished: true, finishedAt: w.finishedAt || Date.now() };
-        const training = { ...s.training, sessions: { ...s.training.sessions, [day]: finished } };
-        return { training, completions: autoComplete(s, PLAN_HABITS.gym, day) };
+        const training = { ...s.training, sessions: { ...s.training.sessions, [day]: closed(w, options) } };
+        return { training, completions: tickNamed(s, PLAN_HABITS.gym, day) };
       });
+    },
+    /** Milestones that had their party (see strength.js): each one only gets one, ever. */
+    cheerLifts(milestones) {
+      update((s) => ({ training: { ...s.training, cheered: withCheered(s.training.cheered, milestones) } }));
     },
     reopenWorkout(day) {
       updateSession(day, (w) => ({ ...w, finished: false }));
@@ -1036,7 +1285,7 @@ export function StoreProvider({ children }) {
       update((s) => {
         const sessions = { ...s.training.sessions };
         delete sessions[day];
-        return { training: { ...s.training, sessions } };
+        return { training: { ...s.training, sessions }, completions: goesBy(s, PLAN_HABITS.gym, day, !!s.training.sessions[day]?.finished, false) };
       });
     },
 
@@ -1069,9 +1318,6 @@ export function StoreProvider({ children }) {
           },
         };
       });
-    },
-    followProgram(id) {
-      update((s) => ({ training: { ...s.training, programId: id } }));
     },
     deleteProgram(id) {
       update((s) => {
@@ -1112,26 +1358,42 @@ export function StoreProvider({ children }) {
         };
       });
     },
-    /** An exercise you made up, with its muscle group. */
-    addCustomExercise(name, muscle) {
-      update((s) => ({ training: withCustom(s.training, name, muscle) }));
-    },
-    deleteCustomExercise(name) {
-      update((s) => {
-        const custom = { ...(s.training.custom || {}) };
-        delete custom[name];
-        return { training: { ...s.training, custom } };
-      });
-    },
     // ----- Sleep -----
 
     /** Last night's sleep, saved on the day you woke up. 7 h or more ticks "Sleep 7+ h". */
     logSleep(day, entry) {
       update((s) => {
         const next = { ...s, sleep: { ...s.sleep, [day]: entry } };
-        const enough = sleepMinutes(entry) >= SLEEP_GOAL_MIN;
-        return { sleep: next.sleep, completions: enough ? autoComplete(next, SLEEP_HABIT, day) : s.completions };
+        const enough = (night) => sleepMinutes(night) >= SLEEP_GOAL_MIN;
+        return { sleep: next.sleep, completions: goesBy(next, SLEEP_HABIT, day, enough(s.sleep?.[day]), enough(entry)) };
       });
+    },
+    /**
+     * What Apple Health knew and the app didn't (see health.js): weigh-ins and nights by day, and today's
+     * habits done by steps or water. Never replaces what you logged yourself; ticks the same habits as logging it.
+     */
+    importHealth({ weights = {}, scans = [], sleep = {}, ticks = [], today }) {
+      update((s) => {
+        const next = {
+          ...s,
+          body: {
+            ...s.body,
+            weights: { ...weights, ...s.body.weights },
+            inbody: [...(s.body.inbody || []), ...scans.filter((m) => !(s.body.inbody || []).some((x) => x.day === m.day))],
+          },
+          sleep: { ...s.sleep, ...Object.fromEntries(Object.entries(sleep).filter(([d]) => !s.sleep?.[d] || s.sleep[d].from === 'health')) },
+        };
+        if (weights[today] != null) next.completions = autoComplete(next, PLAN_HABITS.weighIn, today);
+        if (sleep[today] && sleepMinutes(next.sleep[today]) >= SLEEP_GOAL_MIN) next.completions = autoComplete(next, SLEEP_HABIT, today);
+        const list = next.completions[today] || [];
+        const add = today === dayKey() ? ticks.filter((id) => !list.includes(id)) : [];
+        const completions = add.length ? { ...next.completions, [today]: [...list, ...add] } : next.completions;
+        return { body: next.body, sleep: next.sleep, completions, reminders: followNights(next) };
+      });
+    },
+    /** What was ticked or logged on the Apple Watch (see watchData.js): `change(state)` gives what is new. */
+    applyWatch(change) {
+      update(change);
     },
     /** Remembers the latest time the app was open in the small hours (automatic). */
     noteLateNight(day, hhmm) {
@@ -1152,14 +1414,19 @@ export function StoreProvider({ children }) {
     markBackedUp() {
       update(() => ({ lastBackupAt: Date.now() }));
     },
-    /** Replaces everything with a backup's state (brought up to date like any saved state). */
+    /** Replaces everything with a backup's state (brought up to date like any saved state). It throws, and changes nothing, if the backup is damaged. */
     restoreBackup(saved) {
-      setState(migrate(saved));
+      const next = migrate(saved);
+      setState((s) => ({ ...next, demo: s?.demo })); // made-up data stays apart, see saved.js
     },
     setReminders(reminders) {
       update(() => ({ reminders }));
     },
+    /** Everything goes, also what isn't in the state: the copies on this iPhone and the Trading 212 key. */
     resetAll() {
+      if (state?.demo) return setState({ ...makeDefaultState(), demo: state.demo }); // made-up data: yours stays, see saved.js
+      forgetCopies();
+      forgetT212();
       setState(makeDefaultState());
     },
   };

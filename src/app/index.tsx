@@ -1,24 +1,41 @@
 import { StatusBar } from 'expo-status-bar';
 import { useEffect, useRef, useState } from 'react';
-import { Animated, AppState, type NativeScrollEvent, type NativeSyntheticEvent, type ScrollViewInstance, StyleSheet, useWindowDimensions, View } from 'react-native';
+import { Animated, AppState, Keyboard, type NativeScrollEvent, type NativeSyntheticEvent, type ScrollViewInstance, StyleSheet, useWindowDimensions, View } from 'react-native';
 import { ScrollView as GestureScrollView } from 'react-native-gesture-handler';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
-import { stageIndexFor } from '../features/alter';
+import { stageIndexFor, wornStage } from '../features/alter';
 import { nowHHMM } from '../features/clock';
 import AlterCover from '../features/AlterCover';
 import EvolutionModal from '../features/EvolutionModal';
 import { addDays, dayKey } from '../features/dates';
 import { runningTimer } from '../features/habitTimers';
+import { justTapped, onTap, tabFor, waitingTab } from '../features/links';
 import { useNow } from '../features/now';
+import { catInfo, eur, guessCat } from '../features/money';
+import { leftToday } from '../features/moneyUi';
 import NightMode from '../features/NightMode';
-import { BarScrollContext, TabContext } from '../features/nav';
+import { BarScrollContext, PageContext, scrollPageToTop, TabContext } from '../features/nav';
+import { challengeToCheer } from '../features/insights';
+import { weightToCheer } from '../features/nutrition';
+import { fmtKg } from '../features/planUi';
+import { quitToCheer } from '../features/life';
+import { cheerLine } from '../features/quitRules';
+import { blockHours } from '../features/focusRules';
+import PartyHost, { celebrate } from '../features/Party';
+import { shortDate } from '../features/plan';
+import { blockXp } from '../features/progression';
 import { syncReminders } from '../features/reminders';
 import { reminderKey } from '../features/remindersConfig';
 import { isReviewed } from '../features/review';
+import HabitCheer from '../features/HabitCheer';
+import FocusCheer from '../features/FocusCheer';
 import ReviewSheet, { REVIEW_FROM_HOUR } from '../features/ReviewSheet';
 import ReviewToast from '../features/ReviewToast';
 import { NIGHT_SCREEN, inNight } from '../features/sleep';
+import { onSpendLink } from '../features/spendLink';
+import { useSheetOpen } from '../features/sheets';
+import SpendSheet from '../features/SpendSheet';
 import AlterScreen from '../features/screens/AlterScreen';
 import MoneyScreen from '../features/screens/MoneyScreen';
 import StatsScreen from '../features/screens/StatsScreen';
@@ -26,7 +43,10 @@ import TodayScreen from '../features/screens/TodayScreen';
 import TrainScreen from '../features/screens/TrainScreen';
 import { computeXp, levelInfo, useStore } from '../features/store';
 import TabBar from '../features/TabBar';
-import { colors } from '../features/theme';
+import { countSets, forgottenWorkout, sessionName } from '../features/training';
+import { setAlterStyle } from '../features/alterStyle';
+import { colors, setAccent } from '../features/theme';
+import ToastHost, { showToast } from '../features/toast';
 
 // Icons whose filled form is the outline turned inside out, like Instagram's: the open tab is a
 // solid white shape with its detail cut out (a tick in a box, a pulse in a heart).
@@ -49,12 +69,15 @@ const CARD_RADIUS = 44;
 const COVER_AFTER_AWAY = 10 * 60 * 1000;
 
 export default function Home() {
-  const { state, markStageSeen, finishTimer, finishHabitTimer } = useStore();
+  const { state, markStageSeen, finishTimer, finishHabitTimer, setPref, addSpend, markQuitCheered, finishWorkout, setNutritionGoal } = useStore();
   // The app opens on your alter: the big cover first, then the Alter tab underneath.
-  const [tab, setTab] = useState<TabKey>('alter');
+  // Opened from a notification or a shortcut on the Home Screen, it goes straight to what was tapped.
+  const [tab, setTab] = useState<TabKey>(() => (waitingTab() as TabKey | null) ?? 'alter');
   // Tabs stay loaded once visited, so drafts and scroll positions survive switching.
-  const [visited, setVisited] = useState<TabKey[]>(['alter']);
+  const [visited, setVisited] = useState<TabKey[]>(() => [tab]);
   const index = TABS.findIndex((t) => t.key === tab);
+
+  const ready = !!state;
 
   // The tabs are pages side by side: swipe left or right to move between them, or tap the tab bar.
   const insets = useSafeAreaInsets();
@@ -113,10 +136,11 @@ export default function Home() {
     return () => clearTimeout(id);
   }, [index]);
   // Pages are as wide as the pager; when that changes (or on the first layout), line the open one up again.
+  // Also once the pages are there: a browser doesn't know contentOffset and would start on an empty one.
   useEffect(() => {
     pageW.current = pageSize.w;
     pager.current?.scrollTo({ x: shown.current * pageSize.w, y: 0, animated: false });
-  }, [pageSize.w]);
+  }, [pageSize.w, ready]);
   // Like Instagram, the tab bar shrinks while the open page is scrolled down and grows back when
   // it is scrolled up, back at the top, or on another tab. The pages report their scrolling here.
   const [bar] = useState(() => {
@@ -157,23 +181,37 @@ export default function Home() {
   const [reviewToast, setReviewToast] = useState<string | null>(null);
   // The day the sheet reviews; null is today.
   const [reviewDay, setReviewDay] = useState<string | null>(null);
-  const openTab = (k: TabKey | 'review') => {
+  // So is logging a spend: openTab('spend'), with what it starts from (see SpendSheet).
+  const [spend, setSpend] = useState<object | null>(null);
+  const openTab = (k: TabKey | 'review' | 'spend', what?: object) => {
+    if (k === 'spend') {
+      setSpend(what ?? {});
+      return;
+    }
     if (k === 'review') {
       setReviewDay(null);
       setReviewOpen(true);
       return;
     }
+    if (k === tab) {
+      // The open tab again: its page goes back to the top.
+      pager.current?.scrollTo({ x: index * pageW.current, y: 0, animated: true });
+      scrollPageToTop(k);
+      return;
+    }
+    // The pages stay as you left them, so a field you were in would keep the keyboard up over the next one.
+    Keyboard.dismiss();
     setTab(k);
     setVisited((v) => (v.includes(k) ? v : [...v, k]));
   };
-  const [cover, setCover] = useState(true);
+  const [cover, setCover] = useState(() => !waitingTab());
   // Coming back after a while counts as opening the app again; a quick look at another app doesn't.
   useEffect(() => {
     let awaySince = 0;
     const sub = AppState.addEventListener('change', (s) => {
       if (s === 'background') awaySince = Date.now();
       if (s !== 'active') return;
-      if (awaySince && Date.now() - awaySince > COVER_AFTER_AWAY) {
+      if (awaySince && Date.now() - awaySince > COVER_AFTER_AWAY && !justTapped()) {
         setCover(true);
         setTab('alter');
         setVisited((v) => (v.includes('alter') ? v : [...v, 'alter']));
@@ -182,6 +220,57 @@ export default function Home() {
     });
     return () => sub.remove();
   }, []);
+  // A notification or a widget on the Home Screen was tapped (see links.js). The food diary opens its sheet
+  // itself (CaloriesView), and Today scrolls to the habits.
+  useEffect(() => {
+    if (!ready) return undefined;
+    let timer: ReturnType<typeof setTimeout>;
+    const stop = onTap('shell', (action: string, about?: string) => {
+      const k = tabFor(action) as TabKey;
+      if (k !== 'alter') setCover(false);
+      if (k === 'train') setPref('trainView', action === 'workout' ? 'workout' : 'calories');
+      setTab(k);
+      setVisited((v) => (v.includes(k) ? v : [...v, k]));
+      clearTimeout(timer);
+      if (action !== 'spend' && action !== 'review') return;
+      // A moment for the app to be on screen: iOS won't open a sheet over an app still arriving.
+      timer = setTimeout(() => {
+        if (action === 'spend') {
+          setSpend({});
+          return;
+        }
+        // Last night's reminder, tapped after midnight, is about the day that just ended.
+        setReviewDay(about === dayKey(addDays(new Date(), -1)) ? about : null);
+        setReviewOpen(true);
+      }, 350);
+    });
+    return () => {
+      clearTimeout(timer);
+      stop();
+    };
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [ready]);
+  // A payment Shortcuts sent over: logged at once, unless the amount is missing or isn't in euros.
+  const heardSpend = useRef<(s: { amount: number | null; place: string; foreign: boolean }) => void>(() => {});
+  useEffect(() => {
+    heardSpend.current = ({ amount, place, foreign }) => {
+      if (!state) return;
+      if (!amount || foreign) {
+        setSpend({ note: place, ...(amount ? { amount } : {}) });
+        return;
+      }
+      const day = dayKey();
+      const cat = guessCat(state, place);
+      const entry = { day, amount, cat, note: place || undefined, src: 'pay' };
+      const id = addSpend(day, amount, cat, entry);
+      const after = { ...state, money: { ...state.money, log: [...state.money.log, { ...entry, id }] } };
+      showToast(`${catInfo(cat).emoji} ${eur(amount)}${place ? ` at ${place}` : ''}${leftToday(after, day)}`, { label: 'Change', onPress: () => setSpend({ entry: { ...entry, id } }) });
+    };
+  });
+  const sheetOpen = useSheetOpen();
+  useEffect(() => (ready ? onSpendLink((s: Parameters<typeof heardSpend.current>[0]) => heardSpend.current(s)) : undefined), [ready]);
+  // Before anything reads the name or the colour of a level.
+  const look = setAlterStyle(state?.prefs?.alterStyle);
   const stage = state ? stageIndexFor(levelInfo(computeXp(state)).level) : 0;
   const seen = state?.seenStage ?? 0;
   // A relapse can cost an evolution; lower the "seen" stage so evolving again is celebrated again.
@@ -195,7 +284,15 @@ export default function Home() {
   // A focus timer that ended while the app was closed or on another screen is counted here.
   const timerOver = !!state?.timer && now.getTime() >= state.timer.endsAt;
   useEffect(() => {
-    if (timerOver) finishTimer();
+    if (!timerOver) return;
+    finishTimer();
+    // With the Focus sheet open, the sheet itself says so.
+    if (state?.timer?.mode !== 'focus' || sheetOpen) return;
+    // A round number of hours has a party of its own (FocusCheer).
+    if (blockHours(state, state.timer)) return;
+    const { startedAt, endsAt } = state.timer;
+    const xp = blockXp(state, state.timer);
+    celebrate({ key: `focus-${endsAt}`, emoji: '⏱️', title: `${Math.round((endsAt - startedAt) / 60000)} min of focus`, sub: xp ? `+${xp} XP` : "You're at today's most focus XP. It still counts." });
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [timerOver]);
   // The same for a habit's countdown (Today counts it to the second while it is on screen).
@@ -207,6 +304,41 @@ export default function Home() {
   }, [habitTimerOver]);
   // At night the sleep screen opens the app instead of the cover; the cover would only sit under it.
   const night = NIGHT_SCREEN && !!state && !state.reminders?.nightOff && inNight(state, nowHHMM(now));
+  // A quit that reached a milestone gets its party once the app is in view.
+  const inView = !!state && !night && !cover && !sheetOpen;
+  const cheer = inView ? quitToCheer(state.quits, now.getTime()) : null;
+  useEffect(() => {
+    if (!cheer) return;
+    celebrate({ key: `quit-${cheer.id}-${cheer.at}`, emoji: '🛡️', title: `${cheer.label} clean`, sub: cheerLine(state?.quits.find((q: { id: string }) => q.id === cheer.id), cheer.label) });
+    markQuitCheered(cheer.id, cheer.at);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [cheer?.at]);
+  // So does a finished challenge: 30 days of protein deserve more than a tick in Settings.
+  const won = inView && !cheer ? challengeToCheer(state, today) : null;
+  useEffect(() => {
+    if (!won) return;
+    celebrate({ key: `challenge-${won.key}`, emoji: won.emoji, title: won.title, sub: 'Challenge complete. Not many people get here.' });
+    setPref('challengesCheered', [...(state?.prefs?.challengesCheered || []), won.key]);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [won?.key]);
+  // And the weight you were after, once for each goal.
+  const weight = inView && !cheer && !won ? weightToCheer(state, today) : null;
+  useEffect(() => {
+    if (!weight) return;
+    celebrate({ key: `weight-${weight.kg}`, emoji: '⚖️', title: `You got to ${fmtKg(weight.kg)} kg`, sub: `${fmtKg(weight.moved)} kg ${weight.lost ? 'lost' : 'gained'}. Now you eat to stay there.` });
+    setNutritionGoal({ ...state?.nutrition.goal, cheered: true });
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [weight?.kg]);
+  // A workout you forgot to finish counts anyway: only the sets you ticked, on its own day.
+  const forgotten = inView ? forgottenWorkout(state.training, now.getTime()) : null;
+  useEffect(() => {
+    if (!forgotten || !state) return;
+    const w = state.training.sessions[forgotten];
+    finishWorkout(forgotten, { tickedOnly: true });
+    const sets = countSets(w);
+    showToast(`💪 ${sessionName(w)} from ${forgotten === dayKey(addDays(now, -1)) ? 'yesterday' : shortDate(forgotten)} finished for you: ${sets} set${sets === 1 ? '' : 's'}`);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [forgotten]);
   // Set while rendering, not in an effect, so the cover never shows for a frame first.
   if (night && cover) setCover(false);
   const remindKey = state ? reminderKey(state, today) : null;
@@ -216,6 +348,11 @@ export default function Home() {
   }, [remindKey]);
   if (!state) return <View style={{ flex: 1, backgroundColor: colors.bg }} />;
   const evolved = stage > seen;
+  // The app wears the colour of the alter you equipped, or the last you have seen: it changes as the level-up closes (or
+  // with another alter or style), and every screen is mounted again to pick it up.
+  const wearing = wornStage(state, Math.min(stage, seen));
+  setAccent(wearing, look);
+  const worn = `${look}${wearing}`;
   // First time this alter is reached: it starts as a black silhouette. Reached again after a relapse: no silhouette.
   const firstTime = stage > Math.max(state.bestStage ?? 0, seen);
   // Every opening of the app (once the alter slides away) brings a soft reminder of a review left
@@ -242,6 +379,7 @@ export default function Home() {
         horizontal
         pagingEnabled
         bounces={false}
+        keyboardDismissMode="on-drag"
         showsHorizontalScrollIndicator={false}
         scrollsToTop={false}
         keyboardShouldPersistTaps="handled"
@@ -271,17 +409,22 @@ export default function Home() {
               importantForAccessibility={on ? 'auto' : 'no-hide-descendants'}
             >
               <Animated.View style={[styles.card, { width: pageSize.w - GAP, paddingTop: insets.top, borderRadius: corner }]}>
-                {visited.includes(key) ? <Screen /> : null}
+                {visited.includes(key) ? (
+                  <PageContext.Provider value={key}>
+                    <Screen key={worn} />
+                  </PageContext.Provider>
+                ) : null}
               </Animated.View>
             </View>
           );
         })}
       </GestureScrollView>
       {/* Floats over the pages, like Instagram: the pages run on under it. */}
-      <TabBar tabs={TABS} active={tab} onChange={openTab} mini={bar.mini} />
+      <TabBar key={`bar${worn}`} tabs={TABS} active={tab} onChange={openTab} mini={bar.mini} />
+      <ToastHost key={`toast${worn}`} />
       {/* Always mounted; it only hides once you're in. */}
-      <AlterCover shown={cover && !night} onOpen={openApp} />
-      <NightMode />
+      <AlterCover key={`cover${worn}`} shown={cover && !night} onOpen={openApp} />
+      <NightMode key={`night${worn}`} />
       {reviewToast ? (
         <ReviewToast
           yesterday={reviewToast !== today}
@@ -292,14 +435,22 @@ export default function Home() {
           onClose={() => setReviewToast(null)}
         />
       ) : null}
-      <ReviewSheet visible={reviewOpen} day={reviewDay} onClose={() => setReviewOpen(false)} />
-      {/* After the cover, so the level-up isn't hidden under it. */}
+      <ReviewSheet key={`review${worn}`} visible={reviewOpen} day={reviewDay} onClose={() => setReviewOpen(false)} />
+      <SpendSheet key={`spend${worn}`} open={spend} onClose={() => setSpend(null)} />
+      <HabitCheer on={inView && !evolved} />
+      <FocusCheer on={inView && !evolved} />
+      <PartyHost />
+      {/* After the cover and any sheet, so the level-up isn't hidden under them. */}
       <EvolutionModal
-        visible={evolved && !cover}
+        key={`evolution${look}`}
+        visible={evolved && !cover && !sheetOpen}
         firstTime={firstTime}
         stage={stage}
+        wearing={wearing}
         name={state.alterName}
-        onClose={() => {
+        onClose={(equip: boolean) => {
+          // Equipped, it is the one of your level and goes on changing with it. Kept, the old one stays until you say so.
+          setPref('alterStage', equip ? null : wearing);
           markStageSeen(stage);
           openTab('alter');
         }}

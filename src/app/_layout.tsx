@@ -5,15 +5,23 @@ import { useEffect } from 'react';
 import { GestureHandlerRootView } from 'react-native-gesture-handler';
 import { SafeAreaProvider } from 'react-native-safe-area-context';
 
+import CrashScreen from '../features/CrashScreen';
+import HealthSync from '../features/HealthSync';
 import { NowProvider } from '../features/now';
 import { StoreProvider } from '../features/store';
 import { colors } from '../features/theme';
 import { WebAlertHost } from '../features/webAlert';
+import WatchSync from '../features/WatchSync';
+import LiveTimer from '../features/LiveTimer';
+import WidgetSync from '../features/WidgetSync';
 
 SplashScreen.preventAutoHideAsync();
 
 // Opening the app straight on a sheet (a reload on the web) still puts the app underneath it.
 export const unstable_settings = { initialRouteName: 'index' };
+
+/** Shown in place of the app if it breaks, instead of closing it (see CrashScreen.js). */
+export { CrashScreen as ErrorBoundary };
 
 export default function RootLayout() {
   // The pixel font (features/theme.js). If it fails to load, the app still opens in the system font.
@@ -37,17 +45,24 @@ export default function RootLayout() {
             {/* Every sheet in the app (features/sheets.js): a native form sheet, like Macros. */}
             <Stack.Screen
               name="sheet/[id]"
-              options={({ route }) => ({
+              options={({ route }) => {
+                const half = Number((route.params as { half?: string } | undefined)?.half) || 0;
+                return {
                 presentation: 'formSheet',
                 // A "half" sheet opens at about half height (like Macros' Copy) and can be pulled up.
-                sheetAllowedDetents: (route.params as { half?: string } | undefined)?.half ? [0.55, 1] : [1],
+                sheetAllowedDetents: half ? [half, 1] : [1],
                 sheetGrabberVisible: true,
                 sheetCornerRadius: 24,
                 contentStyle: { backgroundColor: colors.bg },
-              })}
+                };
+              }}
             />
           </Stack>
           <WebAlertHost />
+          <WidgetSync />
+          <WatchSync />
+          <LiveTimer />
+          <HealthSync />
         </NowProvider>
       </StoreProvider>
     </SafeAreaProvider>

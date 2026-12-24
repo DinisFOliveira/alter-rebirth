@@ -1,0 +1,189 @@
+import { stageIndexFor, stages, wornStage } from './alter';
+import { ALTER_STYLES } from './alterStyle';
+import { MACRO } from './diarySheets';
+import { runningTimer } from './habitTimers';
+import { alterMood } from './insights';
+import { whenOf } from './habitPresets';
+import { iconFor } from './habitIcons';
+import { minuteGoal, stepGoal, waterGoal } from './healthData';
+import { daySummary, eur, monthSummary } from './money';
+import { remaining } from './nutrition';
+import { fmt } from './planUi';
+import { programStatus } from './program';
+import { progression } from './progression';
+import { habitParts, isWeekly, weeklyDoneDay } from './store';
+import { colors } from './theme';
+
+/** What the Home Screen widgets show, worked out from the app's state. No null or undefined: iOS can't store them. */
+
+export function todayProps(state, day) {
+  const r = remaining(state, day);
+  // Before you set a goal there is nothing to be left of: only what you ate.
+  const set = !!state.nutrition?.goal;
+  const goal = set ? r.targets.kcal + r.exercise.kcal : 0;
+  const macro = (label, key, color) => {
+    const eaten = r.food[key] || 0;
+    const target = set ? r.targets[key] || 0 : 0;
+    return {
+      label,
+      short: label[0],
+      amount: target ? `${fmt(eaten)} / ${fmt(target)} g` : `${fmt(eaten)} g`,
+      progress: target ? eaten / target : 0,
+      color: target && eaten > target ? MACRO.over : color,
+    };
+  };
+  return {
+    figure: fmt(set ? Math.abs(r.left) : r.food.kcal),
+    caption: !set ? 'kcal eaten' : r.left < 0 ? 'kcal over' : 'kcal left',
+    progress: goal > 0 ? r.food.kcal / goal : 0,
+    color: set && r.left < 0 ? MACRO.over : MACRO.k,
+    macros: [macro('Protein', 'protein', MACRO.p), macro('Carbs', 'carbs', MACRO.c), macro('Fat', 'fat', MACRO.f)],
+  };
+}
+
+const MOMENTS = [
+  ['morning', 'Morning'],
+  ['day', 'Daytime'],
+  ['evening', 'Evening'],
+  ['week', 'This week'],
+];
+
+/** Two letters for Home Screens in one colour, where emojis can't be told apart: "Log food" → "LF". */
+function initials(name) {
+  const words = name.match(/[\p{L}\p{N}]+/gu) || [];
+  return (words.length > 1 ? words[0][0] + words[1][0] : (words[0] || '?').slice(0, 2)).toUpperCase();
+}
+
+/**
+ * The day's habits in the same groups as the Today tab (HabitList). `counts` is what Apple Health has
+ * counted today: it fills the ring of habits like "10,000 steps". `icon` is a name in habitIcons.js.
+ */
+export function habitGroups(state, day, counts) {
+  const core = programStatus(state, day).coreIds;
+  const doneIds = state.completions[day] || [];
+  const progress = (h) => {
+    if (counts?.day !== day) return 0;
+    const steps = stepGoal(h.name);
+    const water = waterGoal(h.name);
+    const timed = minuteGoal(h);
+    const part = steps ? counts.steps / steps : water ? counts.water / water : timed ? (counts[timed.count] || 0) / timed.min : 0;
+    return Math.min(1, Math.round(part * 20) / 20);
+  };
+  const rows = state.habits.flatMap((h) => {
+    const weekly = isWeekly(h);
+    const done = weekly ? !!weeklyDoneDay(state, h.id, day) : doneIds.includes(h.id);
+    const dot = { key: h.id, icon: iconFor(h), emoji: h.emoji || '⭐', short: initials(h.name), done, core: core.includes(h.id), progress: progress(h) };
+    const parts = habitParts(h);
+    if (!parts) return [{ dot, group: weekly ? 'week' : whenOf(h) }];
+    const ticked = state.parts?.[day]?.[h.id] || [];
+    return parts.map((p) => ({ dot: { ...dot, key: `${h.id}:${p.key}`, icon: iconFor(h, p.key), done: done || ticked.includes(p.key) }, group: weekly ? 'week' : p.when }));
+  });
+  return MOMENTS.map(([key, title]) => ({ title, habits: rows.filter((r) => r.group === key).map((r) => r.dot) })).filter((g) => g.habits.length);
+}
+
+const mix = (a, b, part) =>
+  `#${[1, 3, 5]
+    .map((i) => {
+      const from = parseInt(a.slice(i, i + 2), 16);
+      const to = parseInt(b.slice(i, i + 2), 16);
+      return Math.round(from + (to - from) * part)
+        .toString(16)
+        .padStart(2, '0');
+    })
+    .join('')}`;
+
+const round = (n) => `€${fmt(Math.round(n))}`;
+
+/** What is safe to spend today and what the month has left. Without a budget: what you spent. */
+export function moneyProps(state, day) {
+  const d = daySummary(state, day);
+  const m = monthSummary(state, day);
+  if (d.left == null) {
+    return { title: 'SPENT TODAY', figure: eur(d.spent), caption: `${round(m.spent)} in ${m.name}`, progress: 0, color: colors.accentText, over: false };
+  }
+  const over = d.left < 0;
+  return {
+    title: over ? 'OVER TODAY' : 'SAFE TO SPEND',
+    figure: round(Math.abs(d.left)),
+    caption: m.left < 0 ? `${round(-m.left)} over in ${m.name}` : `${round(m.left)} left in ${m.name}`,
+    // How much of today's money is gone.
+    progress: d.allowance > 0 ? Math.min(1, Math.round((d.spent / d.allowance) * 50) / 50) : 1,
+    color: over ? colors.fire : colors.accent2,
+    over,
+  };
+}
+
+/** The perfect streak and how today's core habits are going, for the Lock Screen. */
+export function streakProps(state, day, today) {
+  const { coreCount, todayCoreDone } = programStatus(state, day);
+  const prog = progression(state, today);
+  // Tomorrow, the streak is worth keeping only if today was perfect.
+  const streak = day === today || prog.todayPerfect ? prog.streak : 0;
+  return {
+    streak,
+    done: todayCoreDone,
+    total: coreCount,
+    line: !coreCount ? 'No core habits yet' : todayCoreDone >= coreCount ? 'Perfect day ✓' : `${coreCount - todayCoreDone} to a perfect day`,
+  };
+}
+
+/** How long a finished countdown stays on the Lock Screen. */
+export const LIVE_LINGER_MS = 10 * 60 * 1000;
+
+/** The countdown to show on the Lock Screen: the rest between sets, then the focus timer, then a habit's. */
+export function liveTimer(state, rest) {
+  if (state.reminders?.off?.timer) return null;
+  if (rest) {
+    const { name, set, of } = rest.next;
+    return { title: 'Rest', over: 'Next set', line: `${name} · set ${set} of ${of}`, symbol: 'dumbbell.fill', color: colors.accentText, from: rest.from, to: rest.endsAt };
+  }
+  if (state.timer) {
+    const { mode, startedAt, endsAt } = state.timer;
+    const focus = mode === 'focus';
+    return {
+      title: focus ? 'Focus' : 'Break',
+      over: focus ? 'Block done' : 'Break over',
+      line: focus ? `${Math.round((endsAt - startedAt) / 60000)} min, one thing at a time` : 'Away from the screen',
+      symbol: focus ? 'brain.head.profile' : 'cup.and.saucer.fill',
+      color: focus ? colors.accentText : colors.fire,
+      from: startedAt,
+      to: endsAt,
+    };
+  }
+  const run = runningTimer(state);
+  const habit = run && state.habits.find((h) => h.id === run.id);
+  if (!habit) return null;
+  const { total } = state.habitTimers[run.id];
+  return {
+    title: habit.name,
+    over: `${habit.name} done`,
+    line: `${Math.round(total / 60000)} min`,
+    symbol: 'timer',
+    color: colors.accentText,
+    from: run.endsAt - total,
+    to: run.endsAt,
+  };
+}
+
+/** The alter you wear, in the style you chose: its place (0 to 9), name and colours. */
+export function wornAlter(state, stage) {
+  const chosen = state.prefs?.alterStyle;
+  const style = ALTER_STYLES.some((s) => s.key === chosen) ? chosen : 'default';
+  const worn = wornStage(state, stage);
+  return { ...stages(style)[worn], style, stage: worn };
+}
+
+/** Which figure (see alterImages.js) and which glow. `day` is today, or tomorrow for what shows after midnight. */
+export function alterLook(state, day, today) {
+  const prog = progression(state, today);
+  // A new alter stays a secret until the app has shown it to you.
+  const s = wornAlter(state, Math.min(stageIndexFor(prog.level), state.seenStage ?? 0));
+  const { stage } = s;
+  const mood = day === today ? alterMood(state, today, prog.todayPerfect, prog.missedYesterday).key : 'calm';
+  const eyes = stage === 0 ? 'calm' : mood === 'tired' ? 'tired' : mood === 'proud' || mood === 'fire' || stage === 9 ? 'bright' : 'calm';
+  return {
+    figure: `${s.style === 'mythic' ? 'themed' : s.style}-${stage + 1}-${eyes}`,
+    label: `Your alter: ${s.name}, level ${prog.level}`,
+    glow: [mix(colors.bg, s.color, 0.1 + 0.02 * stage), mix(colors.bg, s.glow, 0.12 + 0.03 * stage), colors.bg],
+  };
+}

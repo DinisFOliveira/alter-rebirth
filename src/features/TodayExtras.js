@@ -1,16 +1,20 @@
-import React, { useContext } from 'react';
-import { Pressable, StyleSheet, Text, View } from 'react-native';
-import { Ionicons } from '@expo/vector-icons';
+import React, { useContext, useState } from 'react';
+import { Pressable, Text, View } from 'react-native';
 import { Button, Card, LinkList } from './components';
-import { weekSummary } from './insights';
+import { shiftDay } from './dates';
+import { weekToReview } from './insights';
 import { TabContext } from './nav';
 import { REVIEW_XP, isReviewed } from './review';
 import { focusMinutes, haircutStatus, shortClean, socialThisWeek } from './life';
+import { daySummary, eur } from './money';
 import { fmt } from './planUi';
-import { COMEBACK_XP, SOCIAL_XP } from './progression';
+import { celebrate } from './Party';
+import { COMEBACK_XP, SOCIAL_XP, progression } from './progression';
+import { shortDate } from './plan';
 import { dayKey, useStore } from './store';
-import { colors, MIN_TAP, pixel } from './theme';
-import { sessionsPerWeek, weekStart } from './training';
+import { accentStyles, colors, MIN_TAP, pixel } from './theme';
+import { showToast } from './toast';
+import { WeekDoor } from './WeekDoor';
 
 /** How long you've been clean of your main vice. */
 export function AlterNote({ now }) {
@@ -24,6 +28,34 @@ export function AlterNote({ now }) {
           🛡️ {quit.name}: <Text style={{ color: colors.fire, fontWeight: '700' }}>{shortClean(now.getTime() - quit.startedAt)}</Text> clean
         </Text>
       ) : null}
+    </View>
+  );
+}
+
+/** Back after days with nothing in them: was it a break? Then they weren't misses. */
+export function AwayCard({ gap, today }) {
+  const { state, answerAway } = useStore();
+  const answer = (yes) => {
+    if (yes) {
+      const after = progression({ ...state, vacations: [...(state.vacations || []), gap] }, today);
+      const before = progression(state, today);
+      const back = after.xp - before.xp;
+      // A level won back can bring its evolution, which is a party of its own.
+      if (after.level > before.level) showToast(`👋 Welcome back · level ${after.level} again`);
+      else celebrate({ key: `away-${gap.to}`, emoji: '👋', title: 'Welcome back', sub: back > 0 ? `+${fmt(back)} XP back` : 'Nothing lost. Pick up where you left off.' });
+    }
+    answerAway(gap, yes);
+  };
+  return (
+    <View style={styles.missCard} accessibilityRole="summary">
+      <Text style={styles.missTitle}>👋 Were you on a break?</Text>
+      <Text style={styles.missText}>
+        Nothing logged from {shortDate(gap.from)} to {shortDate(gap.to)}. Ill, away or resting: those {gap.days} days don&apos;t have to count as missed.
+      </Text>
+      <View style={{ flexDirection: 'row', gap: 10, marginTop: 12 }}>
+        <Button label="It was a break" onPress={() => answer(true)} style={{ flex: 1 }} />
+        <Button label="Count them" outline color={colors.muted} onPress={() => answer(false)} style={{ flex: 1 }} />
+      </View>
     </View>
   );
 }
@@ -54,38 +86,13 @@ export function NeverMissTwice({ prog }) {
   );
 }
 
-/** Sunday: the week in one card, until you tap "Got it". */
+/** From Sunday evening, and all Monday: your week is ready as a story, until you have looked at it. */
 export function WeekSummaryCard({ today, now }) {
   const { state, setPref } = useStore();
-  const monday = weekStart(today);
-  if (now.getDay() !== 0 || state.prefs?.weekSeen === monday) return null;
-  const w = weekSummary(state, today);
-  const rows = [
-    ['flame', 'Perfect days', `${w.perfect}/${w.days}`],
-    ['barbell', 'Workouts', `${w.workouts}/${sessionsPerWeek(state.training)}`],
-    ['nutrition', 'Protein hit', `${w.protein}/${w.days} days`],
-    ['restaurant', 'Calories', w.avgKcal ? `${fmt(w.avgKcal)} avg · target ${fmt(w.avgTarget)}` : 'not logged'],
-    ['scale', 'Weight', w.weightChange != null ? `${w.weightChange > 0 ? '+' : ''}${w.weightChange.toFixed(2)} kg vs last week` : 'need weigh-ins'],
-    ['moon', 'Reviews', `${w.reviews}/${w.days}`],
-  ];
-  return (
-    <Card style={{ borderColor: colors.accentText, backgroundColor: colors.accentSoft }}>
-      <View style={styles.titleRow}>
-        <Ionicons name="stats-chart" size={16} color={colors.accentText} />
-        <Text style={styles.kicker}>YOUR WEEK</Text>
-      </View>
-      {rows.map(([icon, label, value]) => (
-        <View key={label} style={styles.row} accessible accessibilityLabel={`${label}: ${value}`}>
-          <View style={styles.rowStart}>
-            <Ionicons name={icon} size={15} color={colors.muted} />
-            <Text style={styles.rowLabel}>{label}</Text>
-          </View>
-          <Text style={styles.rowValue}>{value}</Text>
-        </View>
-      ))}
-      <Button label="Got it · new week tomorrow" outline color={colors.accentText} onPress={() => setPref('weekSeen', monday)} style={{ marginTop: 12 }} />
-    </Card>
-  );
+  const look = weekToReview(state, today, now);
+  const [monday, setMonday] = useState(null); // the week whose door was here last: closing its story marks it seen
+  if (look && look.monday !== monday) setMonday(look.monday);
+  return <WeekDoor end={look ? shiftDay(look.monday, 6) : null} title="Your week is ready" onSeen={() => setPref('weekSeen', monday)} />;
 }
 
 /** Vacation mode is on: say so, with a way out. */
@@ -109,6 +116,10 @@ export function VacationBanner({ prog }) {
 export function SocialCard({ today }) {
   const { state, logSocial, undoSocial } = useStore();
   const s = socialThisWeek(state, today);
+  const log = (ok) => {
+    logSocial(today, s.challenge.key, ok);
+    celebrate({ key: `social-${today}`, emoji: '🗣️', title: ok ? 'Challenge done' : 'You went for it', sub: ok ? `+${SOCIAL_XP} XP` : `That's the whole point. +${SOCIAL_XP} XP` });
+  };
   if (s.done) {
     return (
       <View style={styles.socialDone}>
@@ -124,12 +135,12 @@ export function SocialCard({ today }) {
   return (
     <Card>
       <Text style={styles.kicker}>
-        THIS WEEK&apos;S CHALLENGE · {s.step}/{s.of}
+        THIS WEEK&apos;S CHALLENGE · {s.of ? `${s.step}/${s.of}` : `No. ${s.step}`}
       </Text>
       <Text style={styles.socialText}>🗣️ {s.challenge.text}</Text>
       <View style={{ flexDirection: 'row', gap: 10, marginTop: 12 }}>
-        <Button label="✓ Did it" onPress={() => logSocial(today, s.challenge.key, true)} style={{ flex: 1 }} />
-        <Button label="Tried, went badly" outline color={colors.accentText} onPress={() => logSocial(today, s.challenge.key, false)} style={{ flex: 1 }} />
+        <Button label="✓ Did it" onPress={() => log(true)} style={{ flex: 1 }} />
+        <Button label="Tried, went badly" outline color={colors.accentText} onPress={() => log(false)} style={{ flex: 1 }} />
       </View>
     </Card>
   );
@@ -158,6 +169,8 @@ export function DayLinks({ today, now, onFocus, onMinimum, onSupport }) {
   const { state } = useStore();
   const openTab = useContext(TabContext);
   const reviewed = isReviewed(state.journal[today]);
+  const { money } = state;
+  const safe = daySummary(state, today);
   const t = state.timer;
   const blocks = state.focus?.[dayKey(now)] || 0;
   const left = t ? Math.max(0, Math.ceil((t.endsAt - now.getTime()) / 60000)) : 0;
@@ -183,8 +196,19 @@ export function DayLinks({ today, now, onFocus, onMinimum, onSupport }) {
           value: t ? null : `${focusMinutes(state)} min${blocks ? ` · ${blocks} today` : ''}`,
           onPress: onFocus,
         },
+        // Only when you use Money: the quickest way to log, with what today still has.
+        money.log.length || money.budget
+          ? {
+              key: 'spend',
+              icon: 'wallet',
+              color: colors.accent2,
+              label: 'Log a spend',
+              value: safe.left == null ? null : safe.left >= 0 ? `${eur(safe.left)} left today` : `${eur(-safe.left)} over today`,
+              onPress: () => openTab?.('spend'),
+            }
+          : null,
         onMinimum
-          ? { key: 'minimum', icon: 'rainy', color: colors.blue, label: 'Rough day?', sub: 'Switch to the minimum', onPress: onMinimum }
+          ? { key: 'minimum', icon: 'rainy', color: colors.blue, label: 'Rough day?', sub: 'Nothing can be lost', onPress: onMinimum }
           : null,
         onSupport ? { key: 'support', icon: 'heart', color: colors.danger, label: 'Need to talk to someone?', onPress: onSupport } : null,
       ]}
@@ -192,18 +216,12 @@ export function DayLinks({ today, now, onFocus, onMinimum, onSupport }) {
   );
 }
 
-const styles = StyleSheet.create({
+const styles = accentStyles(() => ({
   alterNote: { marginTop: -10, marginBottom: 14, gap: 4 },
-  alterText: { color: colors.muted, fontSize: 14, lineHeight: 20 },
   quitText: { color: colors.muted, fontSize: 13 },
   missCard: { backgroundColor: '#1F1A2E', borderRadius: 14, padding: 14, marginBottom: 14, borderWidth: 1, borderColor: colors.accentText },
   missTitle: { color: colors.text, fontSize: 15, fontWeight: '800' },
   missText: { color: colors.text, fontSize: 13, lineHeight: 19, marginTop: 4 },
-  titleRow: { flexDirection: 'row', alignItems: 'center', gap: 8, marginBottom: 8 },
-  row: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', paddingVertical: 5, gap: 10 },
-  rowStart: { flexDirection: 'row', alignItems: 'center', gap: 8 },
-  rowLabel: { color: colors.muted, fontSize: 14 },
-  rowValue: { color: colors.text, fontSize: 14, fontWeight: '700', flexShrink: 1, textAlign: 'right' },
   vacation: { flexDirection: 'row', alignItems: 'center', gap: 10, backgroundColor: '#10282A', borderRadius: 14, padding: 14, marginBottom: 14, borderWidth: 1, borderColor: '#1F6B66' },
   vacationTitle: { color: colors.text, fontSize: 15, fontWeight: '800' },
   vacationText: { color: colors.text, fontSize: 13, lineHeight: 19, marginTop: 3 },
@@ -211,7 +229,6 @@ const styles = StyleSheet.create({
   link: { color: colors.accentText, fontSize: 15, fontWeight: '600' },
   kicker: { color: colors.accentText, fontSize: 12, fontWeight: '800', letterSpacing: 1.2, ...pixel },
   socialText: { color: colors.text, fontSize: 16, fontWeight: '600', lineHeight: 22, marginTop: 6 },
-  small: { color: colors.muted, fontSize: 12, lineHeight: 17, marginTop: 6 },
   socialDone: { flexDirection: 'row', alignItems: 'center', gap: 10, backgroundColor: colors.card, borderRadius: 14, paddingLeft: 14, paddingRight: 10, marginBottom: 10, borderWidth: 1, borderColor: colors.border },
   socialDoneText: { color: colors.text, fontSize: 13, lineHeight: 19, flex: 1, paddingVertical: 10 },
-});
+}));

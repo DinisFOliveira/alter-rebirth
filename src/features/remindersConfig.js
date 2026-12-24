@@ -3,30 +3,65 @@
  * Reminders are scheduled one by one for the next days, so today's can be skipped once it's done.
  * state.reminders = { on, times: { key: 'HH:MM' }, off: { key: true } }
  */
+import { fromMin, shiftTime, toMin } from './clock';
 import { addDays, dayKey, parseDay } from './dates';
 import { bulkShortfall } from './food';
 import { runningTimer } from './habitTimers';
 import { nextInbody } from './plan';
-import { coreHabitIds, isPerfectDay } from './program';
-import { isReviewed } from './review';
+import { coreHabitIds, isFirstDay, isPerfectDay } from './program';
+import { rulesOn } from './progression';
+import { REVIEW_XP, isReviewed } from './review';
 import { hasWork, sessionsPerWeek, weekStart, weekVolume } from './training';
 import { haircutStatus } from './life';
 import { isRestDay, isVacation, minimumDone, minimumIds } from './wellbeing';
 
+/** `open`: where tapping it leads (see links.js). */
 export const REMINDERS = [
-  { key: 'weigh', label: 'Weigh in', time: '07:30', title: '⚖️ Weigh in', body: 'Before you eat or drink, after the toilet. Log it on Today.' },
-  { key: 'train', label: 'Train (your usual days)', time: '17:30', title: '🏋️ Gym time', body: "Open Train: last time's numbers are waiting to be beaten." },
-  { key: 'eat', label: 'Eat more (bulk, only if far behind)', time: '20:00', title: '🍽️ Calories to go', body: 'You are well short of today in the bulk.' },
-  { key: 'food', label: 'Log food', time: '21:00', title: '📝 Log your food', body: 'Calories and protein for today. 30 seconds, and the plan stays accurate.' },
-  { key: 'review', label: 'Review the day', time: '22:00', title: '🌙 Review your day', body: 'Mood, sleep, wins: 30 seconds.' },
-  { key: 'core', label: 'Core check (only if missing)', time: '23:00', title: '⏳ One hour left', body: 'Check your core habits before midnight.' },
-  { key: 'bed', label: 'Wind down', time: '23:15', title: '😴 Phone down soon', body: 'Sleep is when the bulk turns into muscle. Aim for 7–9 hours.' },
+  { key: 'weigh', open: 'weigh', label: 'Weigh in', time: '07:30', title: '⚖️ Weigh in', body: 'Before you eat or drink, after the toilet. Tap to write it down.' },
+  { key: 'train', open: 'workout', label: 'Train (your usual days)', time: '17:30', title: '🏋️ Gym time', body: "Last time's numbers are waiting to be beaten." },
+  { key: 'eat', open: 'diary', label: 'Eat more (bulk, only if far behind)', time: '20:00', title: '🍽️ Calories to go', body: 'You are well short of today in the bulk.' },
+  { key: 'food', open: 'diary', label: 'Log food', time: '21:00', title: '📝 Log your food', body: 'Calories and protein for today. 30 seconds, and the plan stays accurate.' },
+  { key: 'review', open: 'review', label: 'Review the day', time: '22:00', title: '🌙 Review your day', body: `Mood and energy: 30 seconds, +${REVIEW_XP} XP.` },
+  { key: 'core', open: 'habits', label: 'Core check (only if missing)', time: '23:00', title: '⏳ Before today ends', body: 'Check your core habits before midnight.' },
+  { key: 'bed', open: 'today', label: 'Wind down', time: '23:15', title: '😴 Phone down soon', body: 'Muscle is built asleep. Aim for 7–9 hours.' },
 ];
 
 /** How many days ahead reminders are scheduled (iOS keeps at most 64). */
 export const DAYS_AHEAD = 8;
 
-export const timeOf = (settings, key) => settings.times?.[key] || REMINDERS.find((r) => r.key === key).time;
+/** Days without opening the app after which the daily ones stop: six a day to someone who's away only gets them all turned off. */
+export const AWAY_AFTER = 3;
+export const AWAY_TIME = '19:00';
+
+/** One hello after a few days away and another after a week, instead; null on the other days. */
+export function awayReminder(state, daysAway) {
+  if (daysAway !== AWAY_AFTER && daysAway !== 7) return null;
+  const name = state.alterName || 'Your Alter';
+  return daysAway === 7
+    ? { title: `👋 ${name} is still here`, body: 'A week is nothing. Start again with your easiest habit.' }
+    : { title: `👋 ${name} is waiting`, body: 'A few days off happen. One tick today and you are back.' };
+}
+
+/** Minutes before bed by which these have to come: a warning after you're asleep saves nothing. */
+const BEFORE_BED = { food: 90, core: 75, review: 60 };
+
+/** When a reminder goes out: the time you picked or, until you pick one, a usual time that fits your sleep. */
+export function timeOf(settings, key) {
+  const usual = settings.times?.[key] || REMINDERS.find((r) => r.key === key).time;
+  const sleep = settings.schedule;
+  if (settings.times?.[key] || !sleep) return usual;
+  if (key === 'weigh') return shiftTime(sleep.wake, 15);
+  if (!BEFORE_BED[key]) return usual;
+  const bed = toMin(sleep.bed) + (toMin(sleep.bed) < 12 * 60 ? 24 * 60 : 0); // 00:30 is after 23:00
+  return fromMin(Math.min(toMin(usual), bed - BEFORE_BED[key]));
+}
+
+/** The core check says how much of the day is left, whatever its time. */
+export function reminderTitle(r, settings) {
+  if (r.key !== 'core') return r.title;
+  const hours = Math.round((24 * 60 - toMin(timeOf(settings, 'core'))) / 60);
+  return hours > 12 ? r.title : `⏳ ${hours > 1 ? `${hours} hours` : hours ? 'One hour' : 'Minutes'} left today`;
+}
 
 const trainedOn = (state, day) => hasWork(state.training?.sessions?.[day]);
 
@@ -46,7 +81,8 @@ export const EXTRA_REMINDERS = [
   { key: 'inbody', label: 'InBody day (9:00)' },
   { key: 'quit', label: 'Quit milestones' },
   { key: 'haircut', label: 'Haircut due (10:00)' },
-  { key: 'timer', label: 'Focus or habit timer done' },
+  { key: 'timer', label: 'Timers (focus, habits, rest between sets)' },
+  { key: 'away', label: `If you're away for days (${AWAY_TIME})` },
   { key: 'bills', label: 'Subscription charges (19:00, the day before)' },
 ];
 
@@ -94,7 +130,7 @@ export function reminderBody(r, state, day, today = dayKey()) {
     const done = state.completions[today] || [];
     const ids = state.badDays?.[today] ? minimumIds(state) : coreHabitIds(state);
     const missing = state.habits.filter((h) => ids.includes(h.id) && !done.includes(h.id)).map((h) => h.name);
-    if (missing.length) return `Still to do: ${missing.join(', ')}. Miss it and it's a strike.`;
+    if (missing.length) return `Still to do: ${missing.join(', ')}. ${isFirstDay(state, today) ? 'No strikes on your first day, but every tick is XP.' : rulesOn(state, today).gentle || (rulesOn(state, today).shared && missing.length === 1 && ids.length > 2) ? 'It makes a perfect day.' : "Miss it and it's a strike."}`;
   }
   return r.body;
 }
@@ -108,18 +144,19 @@ export function reminderKey(state, today = dayKey()) {
   return JSON.stringify([
     today,
     s,
+    state.alterName,
     REMINDERS.map((r) => shouldRemind(r.key, state, today, today)),
     reminderBody(REMINDERS.find((r) => r.key === 'core'), state, today, today),
     reminderBody(REMINDERS.find((r) => r.key === 'eat'), state, today, today),
     weekVolume(state.training, today).sessions,
     usualTrainingDays(state, today) ? [...usualTrainingDays(state, today)] : null,
     nextInbody(state, today).due,
-    (state.quits || []).map((q) => q.startedAt),
+    (state.quits || []).map((q) => [q.name, q.startedAt]),
     haircutStatus(state, today)?.dueOn ?? null,
     state.timer?.endsAt ?? null,
     habitTimer,
-    (state.money?.subs || []).map((s) => [s.name, s.amount, s.dayOfMonth]),
-    (state.vacations || []).length,
+    (state.money?.subs || []).map((s) => [s.name, s.amount, s.dayOfMonth, s.until]),
+    (state.vacations || []).map((v) => [v.from, v.to]),
     !!state.badDays?.[today] && minimumDone(state, today),
   ]);
 }

@@ -1,10 +1,11 @@
-import { createContext, useContext } from 'react';
+import { createContext, useCallback, useContext } from 'react';
 
 /**
- * Opens a tab from inside a screen: openTab('train'). Provided by app/index.tsx.
- * @type {import('react').Context<((key: any) => void) | null>}
+ * Opens a tab from inside a screen: openTab('train'). openTab('review') and openTab('spend', { ... })
+ * open those sheets over it. Provided by app/index.tsx.
+ * @type {import('react').Context<((key: any, what?: object) => void) | null>}
  */
-export const TabContext = createContext(/** @type {((key: any) => void) | null} */ (null));
+export const TabContext = createContext(/** @type {((key: any, what?: object) => void) | null} */ (null));
 
 /**
  * Hears a page's scrolling, so the tab bar shrinks while you scroll down and grows back when you
@@ -13,8 +14,31 @@ export const TabContext = createContext(/** @type {((key: any) => void) | null} 
  */
 export const BarScrollContext = createContext(/** @type {((e: any) => void) | null} */ (null));
 
+/**
+ * The tab a page belongs to. Provided by app/index.tsx.
+ * @type {import('react').Context<string | null>}
+ */
+export const PageContext = createContext(/** @type {string | null} */ (null));
+
+/** tab -> its main ScrollView */
+const pages = new Map();
+
+/** Down (or up) a tab's page to `y`, counted from the start of what's in it. */
+export const scrollPageTo = (key, y) => pages.get(key)?.scrollTo?.({ y: Math.max(0, y), animated: true });
+
+/** Back to the top of a tab's page: what tapping the open tab does on an iPhone. */
+export const scrollPageToTop = (key) => scrollPageTo(key, 0);
+
 /** Spread on a page's main ScrollView: <ScrollView {...useBarScroll()}>. */
 export function useBarScroll() {
   const onScroll = useContext(BarScrollContext);
-  return onScroll ? { onScroll, scrollEventThrottle: 16 } : {};
+  const page = useContext(PageContext);
+  const ref = useCallback(
+    (view) => {
+      if (view) pages.set(page, view);
+      else pages.delete(page);
+    },
+    [page]
+  );
+  return onScroll ? { onScroll, scrollEventThrottle: 16, ref } : {};
 }

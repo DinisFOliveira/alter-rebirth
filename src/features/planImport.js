@@ -9,15 +9,16 @@
  *     body: { sex, age, heightCm, weightKg, fatPct, goalFatPct, maintenance },
  *     training: { daysPerWeek, program: library key | { name, days: [{ name, exercises: [{ name, sets, reps }] }] },
  *                 time: 'HH:MM', lifts: [{ exercise, kg, reps }] },   (version 1 had split instead of program)
- *     sleep: { wake, bed }, habits: [{ name, core, weekly }], quits: [name],
- *     money: { gymMonthly, income, budget }, alterName }
+ *     sleep: { wake, bed }, habits: [{ name, core, weekly }], quits: [name, or { name, since, perDay }],
+ *     money: { gymMonthly, income, budget, fixed: [{ name, amount, day }], goals: [{ name, target, saved, by }] }, alterName }
  * Anything missing gets a sensible value, anything unsafe is brought back into range, and every
  * change is listed in `warnings` so you see it before applying the plan.
  */
-import { addDays, dayKey, daysBetween, parseDay } from './dates';
+import { dayKey, daysBetween, shiftDay } from './dates';
 import { PLAN_HABITS, nameKey, presetFor } from './habitPresets';
 import { fromMin } from './clock';
 import { EXERCISES, MUSCLES, exKey, guessMuscle, libraryName, muscleOf } from './exercises';
+import { minKcal } from './plan';
 import { PROGRAMS, libraryProgram, programForSplit } from './programs';
 
 export const PLAN_APP = 'alter-rebirth-plan';
@@ -71,13 +72,16 @@ Round 5 · Food
 
 Round 6 · Habits and quits
 14. Daily habits I want (for example water, reading, steps, stretching, journaling, skincare), and the 2 to 5 that make a day "perfect": my core habits.
-15. Anything I want to quit (for example smoking, vaping, porn, sugar, endless scrolling, gambling).
+15. Anything I want to quit (for example smoking, vaping, porn, sugar, endless scrolling, gambling): if I've already stopped, since when, and about how much it cost me a day.
 
 Round 7 · Money (I can skip it)
-16. My gym's monthly fee, my monthly income, and how much I want to spend a month.
+16. What comes in each month, and how much I want to spend in total (fixed costs included). If I don't know, help me find a number I can keep: list what I usually spend and suggest a budget.
+17. My fixed costs with the day each is charged: gym, phone, Spotify, transport pass, insurance.
+18. What I'm saving for (for example a driving licence, a trip, an emergency fund): how much, by when, and what I already have for it.
+Round totals are enough. Never ask for my bank, account numbers, passwords or API keys, and don't recommend specific investments: the app connects to Trading 212 by itself.
 
 Round 8 · My alter
-17. In the app, my "alter" is the stronger version of me that grows as I keep my habits. What do I want to call it? (Suggest 3 names if I'm not sure.)
+19. In the app, my "alter" is the stronger version of me that grows as I keep my habits. What do I want to call it? (Suggest 3 names if I'm not sure.)
 
 Then show me a short summary of everything and ask if I want changes. Make the PDF only when I say it's good.
 
@@ -104,7 +108,8 @@ Make a PDF named "My Alter plan" with:
 4. Training: my program and why, its workouts, and how to progress: stop each set with 1 to 3 reps left, and when I hit the top of the rep range on every set, add weight next time.
 5. Sleep and recovery, from my wake and bed times.
 6. My habits (core ones marked) and what I'm quitting, with a tip for each quit for the first 2 weeks.
-7. Last, a section "App code" with the code below, filled in for my plan. Use a monospace font small enough that no line wraps, one item per line, plain JSON with no comments.
+7. If I answered round 7, my money on half a page: what is left each day after fixed costs, how much a week gets me to each goal, and 3 small changes that would help me most.
+8. Last, a section "App code" with the code below, filled in for my plan. Use a monospace font small enough that no line wraps, one item per line, plain JSON with no comments.
 
 ${EXAMPLE_NOTE}
 {
@@ -131,8 +136,17 @@ ${EXAMPLE_NOTE}
     {"name": "${PLAN_HABITS.logFood}", "core": true},
     {"name": "Read", "core": false}
   ],
-  "quits": ["Smoking"],
-  "money": {"gymMonthly": 30, "income": 900, "budget": 400},
+  "quits": [{"name": "Smoking", "since": "2026-12-20", "perDay": 4.5}],
+  "money": {
+    "gymMonthly": 30, "income": 900, "budget": 400,
+    "fixed": [
+      {"name": "Gym", "amount": 30, "day": 1},
+      {"name": "Phone", "amount": 15, "day": 8}
+    ],
+    "goals": [
+      {"name": "Driving licence", "target": 700, "saved": 100, "by": "2027-07-01"}
+    ]
+  },
   "alterName": "Atlas"
 }
 
@@ -144,8 +158,9 @@ About the code:
 - "program" is the key of the library program you chose. For my own program, use an object instead of the key:
   "program": {"name": "My plan", "days": [{"name": "Upper", "exercises": [{"name": "Bench press", "sets": 3, "reps": "8-12"}]}]}
 - "lifts": only the working weights I told you, in kg (0 for bodyweight, like pull-ups). An empty list if I gave none.
-- Times are 24-hour HH:MM. Put null for anything in "money" I skipped.
-- Habit and quit names in English and short. "core": true marks the 2 to 5 core habits. Add "weekly": true for a habit done once a week.
+- Times are 24-hour HH:MM.
+- "money" is in euros a month. "budget" is everything I spend, fixed costs included. "fixed" lists each fixed cost once, the gym too, with its "day" of the month (1 to 31). In "goals", "by" is a date or null. Put null or an empty list for anything I skipped.
+- Habit and quit names in English and short. "core": true marks the 2 to 5 core habits. In "quits", "since" is the day I stopped (null if I haven't yet) and "perDay" what it cost me a day in euros (null if nothing). Add "weekly": true for a habit done once a week.
 
 After the PDF, also put the same code in the chat in a code block, so I can copy it. If you can't make files, give me the whole plan in the chat with the code in a code block.
 
@@ -328,7 +343,7 @@ const num = (v) => {
 const clamp = (v, lo, hi) => Math.min(hi, Math.max(lo, v));
 const round = (v, step = 1) => Number((Math.round(v / step) * step).toFixed(6));
 const r2 = (v) => Math.round(v * 100) / 100;
-const shift = (key, n) => dayKey(addDays(parseDay(key), n));
+const shift = shiftDay;
 const short = (s, max) => String(s).replace(/\s+/g, ' ').trim().slice(0, max);
 
 function phaseType(t) {
@@ -416,7 +431,6 @@ const hint = (list, name, fallback) => (list.find(([re]) => re.test(name.toLower
 const DEFAULT_KCAL = { build: 300, cut: -500, maintain: 0 };
 const KCAL_RANGE = { build: [0, 800], cut: [-1000, 0], maintain: [-250, 250] };
 const DEFAULT_PROTEIN = { build: 2.0, cut: 2.2, maintain: 1.8 };
-const MIN_KCAL = { male: 1500, female: 1200 };
 const LABEL = { build: 'Build', cut: 'Cut', maintain: 'Maintain' };
 
 /** The weekly weight change a calorie change leads to, as a range in kg/week. */
@@ -538,8 +552,29 @@ function readMoney(raw) {
     const n = num(v);
     return n != null && n > 0 ? Math.round(clamp(n, 0, max) * 100) / 100 : null;
   };
-  const out = { gymMonthly: amount(m.gymMonthly ?? m.gym ?? m.gymFee, 500), income: amount(m.income, 100000), budget: amount(m.budget ?? m.spend, 100000) };
-  return out.gymMonthly || out.income || out.budget ? out : null;
+  const list = (v) => (Array.isArray(v) ? v : []).filter((x) => x && typeof x === 'object');
+  const fixed = [];
+  for (const f of list(m.fixed ?? m.subscriptions ?? m.fixedCosts).slice(0, 20)) {
+    const name = short(f.name || '', 30);
+    const a = amount(f.amount ?? f.cost ?? f.price, 100000);
+    if (!name || !a || fixed.some((x) => nameKey(x.name) === nameKey(name))) continue;
+    fixed.push({ name, amount: a, dayOfMonth: Math.round(clamp(num(f.day ?? f.dayOfMonth) ?? 1, 1, 31)) });
+  }
+  const goals = [];
+  for (const g of list(m.goals ?? m.savings).slice(0, 10)) {
+    const name = short(g.name || '', 30);
+    const target = amount(g.target ?? g.amount, 10000000);
+    if (!name || !target || goals.some((x) => nameKey(x.name) === nameKey(name))) continue;
+    goals.push({ name, target, saved: amount(g.saved, 10000000) || 0, by: dateOf(g.by ?? g.date) });
+  }
+  const out = {
+    gymMonthly: amount(m.gymMonthly ?? m.gym ?? m.gymFee, 500),
+    income: amount(m.income, 100000),
+    budget: amount(m.budget ?? m.spend, 100000),
+    fixed,
+    goals,
+  };
+  return out.gymMonthly || out.income || out.budget || fixed.length || goals.length ? out : null;
 }
 
 function readName(raw) {
@@ -652,7 +687,7 @@ export function checkPlan(code, { today = dayKey(), current = {} } = {}) {
       warn(`${n} (${LABEL[type]}): ${kcal > 0 ? '+' : ''}${Math.round(kcal)} kcal is out of range for a ${LABEL[type].toLowerCase()}, set to ${fixed > 0 ? '+' : ''}${fixed}.`);
       kcal = fixed;
     }
-    const floor = MIN_KCAL[sex] ?? MIN_KCAL.female;
+    const floor = minKcal({ sex });
     if (maintenance + kcal < floor) {
       const fixed = Math.min(0, floor - maintenance);
       warn(`${n}: raised to ${floor} kcal a day, the safe minimum.`);
@@ -739,7 +774,10 @@ export function checkPlan(code, { today = dayKey(), current = {} } = {}) {
   const quits = [];
   for (const q of (Array.isArray(code.quits) ? code.quits : []).slice(0, 10)) {
     const name = short(typeof q === 'string' ? q : q && typeof q === 'object' ? q.name || '' : '', 40);
-    if (name && !quits.some((x) => nameKey(x) === nameKey(name))) quits.push(name);
+    if (!name || quits.some((x) => nameKey(x.name) === nameKey(name))) continue;
+    const since = dateOf(q.since);
+    const perDay = num(q.perDay);
+    quits.push({ name, since: since && since <= today && since > '1950' ? since : null, perDay: perDay > 0 && perDay <= 1000 ? Math.round(perDay * 100) / 100 : null });
   }
 
   const name = short(typeof code.name === 'string' && code.name.trim() ? code.name : 'My plan', 32);

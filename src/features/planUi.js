@@ -1,10 +1,21 @@
-import React, { useState } from 'react';
+import React, { useEffect, useRef, useState } from 'react';
 import { StyleSheet, Text, TextInput, View } from 'react-native';
 import { KEYBOARD_DONE } from './components';
 import { colors, MIN_TAP } from './theme';
 
 export const fmt = (n) => Math.round(n).toLocaleString('en-GB');
 export const fmtKg = (n) => (Math.round(n * 10) / 10).toFixed(1);
+/** Why the Monday check-in left the calories where they were (`held` in plan.js). */
+export const heldText = ({ eaten, limit }) =>
+  eaten
+    ? `You ate about ${fmt(eaten)} a day: hit the target before it moves.`
+    : limit < 0
+      ? "It's as low as the plan goes. If the scale still won't move, log every bite for two weeks: oil, sauces and drinks count."
+      : "It's as high as the plan goes. If the scale still won't move, log every meal for two weeks, so the plan can see what you need.";
+
+/** Instead of a cut's calories, once there's nothing left to lose safely (`lightest` in plan.js). */
+export const LIGHTEST_TEXT = 'That’s as light as is healthy for your height. Your calories hold you there.';
+
 export const fmtRate = (r) => `${r > 0 ? '+' : ''}${r.toFixed(2)} kg/week`;
 
 /** Parses "61,4" or "61.4"; '' means cleared (null); anything invalid is undefined. */
@@ -15,26 +26,46 @@ export function parseNumber(text, min, max) {
   return Number.isFinite(n) && n >= min && n <= max ? n : undefined;
 }
 
-/** A small numeric field that saves when you leave it. */
-export function NumberField({ label, unit, value, onCommit, min, max, decimals = 0 }) {
+/**
+ * A small numeric field that saves when you leave it, or as you type with `live`: for a form with its own
+ * button, because on the iPhone tapping that button doesn't leave the field.
+ */
+export function NumberField({ label, unit, value, onCommit, min, max, decimals = 0, live = false }) {
   const saved = value != null ? String(value) : '';
   // While you type, the field shows your draft; otherwise it always shows the saved value.
   const [draft, setDraft] = useState(null);
-  const commit = () => {
-    const n = draft == null ? undefined : parseNumber(draft, min, max);
-    setDraft(null);
-    if (n === undefined) return;
+  const [refused, setRefused] = useState(false); // what you typed was out of range, so the saved value came back
+  const save = (n) => {
     const rounded = n == null ? null : Math.round(n * 10 ** decimals) / 10 ** decimals;
     if (rounded !== (value ?? null)) onCommit(rounded);
   };
+  const commit = () => {
+    if (draft == null) return;
+    const n = parseNumber(draft, min, max);
+    setRefused(n === undefined);
+    setDraft(null);
+    if (n !== undefined && !live) save(n);
+  };
+  // Gone while you were typing (another day, a button that closes the form): it saves what you typed.
+  const leave = useRef(commit);
+  useEffect(() => {
+    leave.current = commit;
+  });
+  useEffect(() => () => leave.current(), []);
   return (
     <View style={styles.field}>
       <Text style={styles.fieldLabel}>{label}</Text>
       <View style={styles.inputWrap}>
         <TextInput
           value={draft ?? saved}
-          onChangeText={setDraft}
-          onFocus={() => setDraft(saved)}
+          onChangeText={(v) => {
+            setDraft(v);
+            if (live) save(parseNumber(v, min, max));
+          }}
+          onFocus={() => {
+            setDraft(saved);
+            setRefused(false);
+          }}
           onBlur={commit}
           keyboardType="decimal-pad"
           returnKeyType="done"
@@ -47,6 +78,11 @@ export function NumberField({ label, unit, value, onCommit, min, max, decimals =
         />
         <Text style={styles.unit}>{unit}</Text>
       </View>
+      {refused ? (
+        <Text style={styles.refused} accessibilityLiveRegion="polite">
+          From {min} to {max} {unit}
+        </Text>
+      ) : null}
     </View>
   );
 }
@@ -64,4 +100,5 @@ const styles = StyleSheet.create({
   },
   input: { flex: 1, color: colors.text, fontSize: 17, fontWeight: '700', paddingVertical: 8, minWidth: 0 },
   unit: { color: colors.muted, fontSize: 12, fontWeight: '600' },
+  refused: { color: colors.danger, fontSize: 12, marginTop: 4 },
 });

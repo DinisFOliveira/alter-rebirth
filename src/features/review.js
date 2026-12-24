@@ -6,11 +6,13 @@
  * { reviewed: true, mood, energy: 1-5, sleep: option key, time: [], wins: [] (option keys),
  *   improve, upset: optional text, focusHabit: habit id }
  */
+import { addDays, dayKey, parseDay } from './dates';
 
 export const REVIEW_XP = 15;
 
 export const MOODS = ['😞', '😕', '😐', '🙂', '😄'];
 export const MOOD_LABELS = ['very low', 'low', 'okay', 'good', 'great'];
+export const MOOD_COLORS = ['#8C2F45', '#C0603A', '#C9A83A', '#6DB35A', '#2BD9A6'];
 
 export const ENERGY = ['😩', '🥱', '🙂', '💪', '⚡'];
 export const ENERGY_LABELS = ['drained', 'tired', 'normal', 'energized', 'on fire'];
@@ -68,4 +70,11 @@ export function dayProgress(now = new Date()) {
     hoursLeft: Math.floor(minsLeft / 60),
     minsLeft: minsLeft % 60,
   };
+}
+
+/** Days reviewed in a row, ending with `day`. */
+export function reviewRun(journal, day) {
+  let run = 0;
+  while (isReviewed(journal[dayKey(addDays(parseDay(day), -run))])) run += 1;
+  return run;
 }
