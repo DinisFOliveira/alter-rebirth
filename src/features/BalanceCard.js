@@ -17,7 +17,10 @@ export default function BalanceCard({ state, today, onOpen }) {
   if (!week) return null;
   return (
     <Card>
-      <Text style={styles.title}>Balance</Text>
+      <View style={styles.top}>
+        <Text style={styles.title}>Balance</Text>
+        <Text style={styles.note}>Last 7 days</Text>
+      </View>
       <Text style={styles.line}>{balanceLine(week)}</Text>
       {week.areas.map((a) => {
         const { color, icon, word } = LEVELS[a.level];
