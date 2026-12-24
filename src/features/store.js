@@ -17,6 +17,7 @@ import { EMPTY_MONEY, guessCat, subCharges } from './money';
 import { moneySaved, withBlock } from './life';
 import { blockHours, withLeft } from './focusRules';
 import { cleanBefore } from './quitRules';
+import { EMPTY_SCREEN } from './screenTime';
 import { withChecked, withoutSource, withSource } from './cryptoData';
 import { forgetT212 } from './t212';
 import { counts, walletTotal, withWorth } from './wallet';
@@ -129,6 +130,7 @@ function makeDefaultState() {
     vacations: [], // [{ from, to }], see wellbeing.js
     money: { ...EMPTY_MONEY }, // spends, budget, subscriptions, goals, wish list, wallet: see money.js and wallet.js
     nutrition: { ...EMPTY_NUTRITION }, // calorie goal, food diary, exercise: see nutrition.js
+    screen: { ...EMPTY_SCREEN }, // minutes in the apps you want less of, and the limit: see screenTime.js
   };
 }
 
@@ -159,6 +161,7 @@ function migrate(saved) {
     reminders: over({ on: false, times: {}, off: {} }, saved.reminders),
     prefs: over({ coreOnly: false }, saved.prefs),
     money: over(EMPTY_MONEY, saved.money),
+    screen: over(EMPTY_SCREEN, saved.screen),
     // Saved before the diary existed: you were already on the year plan.
     nutrition: { ...over(EMPTY_NUTRITION, saved.nutrition), goal: saved.nutrition?.goal === undefined ? { mode: 'plan' } : saved.nutrition.goal },
   };
@@ -1394,6 +1397,14 @@ export function StoreProvider({ children }) {
     /** What was ticked or logged on the Apple Watch (see watchData.js): `change(state)` gives what is new. */
     applyWatch(change) {
       update(change);
+    },
+    /** What automations in the Shortcuts app did while the app was closed (see ShortcutsSync.ios.js), in the same way. */
+    applyShortcuts(change) {
+      update(change);
+    },
+    /** Minutes a day for all the apps you want less of together. */
+    setScreenLimit(limit) {
+      update((s) => ({ screen: { ...s.screen, limit } }));
     },
     /** Remembers the latest time the app was open in the small hours (automatic). */
     noteLateNight(day, hhmm) {
