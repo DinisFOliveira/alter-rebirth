@@ -3,8 +3,10 @@
  * state.sleep = { wakeDay: { bed: 'HH:MM', wake: 'HH:MM' } }
  * state.lateNights = { day: 'HH:MM' }: the latest time the app was open between 01:00 and 05:00 (automatic).
  * state.bedTaps = { wakeDay: 'HH:MM' }: when you tapped "Going to sleep" in night mode.
+ * state.reminders.schedule = { bed, wake }: the bedtime for tonight and when you get up. On the way to an earlier one it also
+ * has { goal, since, moved }, and `fixed` once you said no to that.
  */
-import { addDays, dayKey } from './dates';
+import { addDays, dayKey, shiftDay } from './dates';
 import { fromMin, inRange, minutesBetween, roundQuarter, shiftTime } from './clock';
 import { timeOf } from './reminderTimes';
 
@@ -33,24 +35,28 @@ export function inNight(state, hhmm) {
 export const isAsleep = (state, hhmm) => (state.reminders?.schedule ? inNight(state, hhmm) : inRange(hhmm, nightStart(state), shiftTime(nightStart(state), 7 * 60)));
 
 /**
- * The reminder settings with new sleep times: the night screen goes on, and wind-down is 30 min before bed.
- * `follow`: they come from the nights in Apple Health and keep up with them; setting them by hand ends that.
+ * The reminder settings with new sleep times: the night screen goes on, and wind-down is 30 min before bed. A new bedtime
+ * set by hand is where you want it, so it stops moving by itself.
+ * `follow`: the times come from the nights in Apple Health and keep up with them; setting them by hand ends that.
  */
 export const withSchedule = (settings, { bed, wake }, follow = false) => ({
   ...settings,
   nightOff: false,
-  schedule: { bed, wake },
+  schedule: { ...(!follow && settings.schedule?.bed === bed ? settings.schedule : {}), bed, wake },
   scheduleFrom: follow ? 'health' : null,
   times: { ...settings.times, bed: shiftTime(bed, -30) },
 });
 
-/** Your usual times from the nights of the last two weeks (the middle one of each), or null with fewer than 4. */
-export function usualSleep(state, now = new Date()) {
-  const nights = Array.from({ length: 14 }, (_, i) => state.sleep?.[dayKey(addDays(now, -i))]).filter(Boolean);
+/** Counted from noon, so 23:30 comes before 00:30. */
+const fromNoon = (t) => minutesBetween('12:00', t);
+
+/** Your usual times from the nights of the last two weeks (the middle one of each), or null with fewer than 4. `since`: only from that day on. */
+export function usualSleep(state, now = new Date(), since = '') {
+  const days = Array.from({ length: 14 }, (_, i) => dayKey(addDays(now, -i))).filter((d) => d >= since);
+  const nights = days.map((d) => state.sleep?.[d]).filter(Boolean);
   if (nights.length < 4) return null;
-  // Counted from noon, so 23:30 comes before 00:30.
   const middle = (times) => {
-    const sorted = times.map((t) => minutesBetween('12:00', t)).sort((a, b) => a - b);
+    const sorted = times.map(fromNoon).sort((a, b) => a - b);
     return roundQuarter(shiftTime('12:00', sorted[Math.floor((sorted.length - 1) / 2)]));
   };
   return { bed: middle(nights.map((n) => n.bed)), wake: middle(nights.map((n) => n.wake)) };
@@ -66,6 +72,69 @@ export function followNights(state) {
 
 /** Times to start from when asking for them. */
 export const scheduleGuess = (state) => usualSleep(state) || { bed: nightStart(state), wake: shiftTime(nightStart(state), 8 * 60) };
+
+// ---------- An earlier bedtime, a little at a time ----------
+
+const STEP = 15; // minutes
+const GOOD_NIGHTS = 3; // in a row, of the ones you logged
+const SLACK = 15; // minutes past bedtime that still are on time
+const FAR = 30; // minutes: closer than this you can just go to bed
+
+/** Your real bedtime when it is far past `bed`, or null. */
+export function realBedtime(state, bed, now = new Date(), since = '') {
+  const usual = usualSleep(state, now, since)?.bed;
+  const by = usual ? fromNoon(usual) - fromNoon(bed) : 0;
+  return by >= FAR && by <= 6 * 60 ? usual : null;
+}
+
+/** The settings for the bedtime you want. Far from your real one it starts there, and comes nearer with every few good nights. */
+export function towardsBedtime(state, { bed, wake }, now = new Date()) {
+  const from = realBedtime(state, bed, now);
+  const settings = { ...withSchedule(state.reminders, { bed: from ?? bed, wake }), nightOff: !!state.reminders.nightOff };
+  return from ? { ...settings, schedule: { bed: from, wake, goal: bed, since: shiftDay(dayKey(now), 1) } } : settings;
+}
+
+/** The good nights in a row at the bedtime you are on, and the day of the last one logged. */
+function goodNights(state) {
+  const { bed, since } = state.reminders.schedule;
+  const nights = Object.keys(state.sleep || {}).filter((d) => d >= since).sort();
+  const run = nights.reduce((n, d) => (fromNoon(state.sleep[d].bed) - fromNoon(bed) <= SLACK ? n + 1 : 0), 0);
+  return { run, last: nights[nights.length - 1] };
+}
+
+const nearer = ({ bed, goal }) => shiftTime(bed, -Math.min(STEP, minutesBetween(goal, bed)));
+
+/** The settings after a night went in: enough good ones bring bedtime (and wind-down with it) nearer. The same object when nothing changes. */
+export function stepBedtime(state) {
+  const settings = state.reminders;
+  const t = settings?.schedule;
+  if (!t?.goal || t.goal === t.bed) return settings;
+  const { run, last } = goodNights(state);
+  if (run < GOOD_NIGHTS) return settings;
+  const bed = nearer(t);
+  const by = minutesBetween(bed, t.bed);
+  const { times } = settings;
+  return {
+    ...settings,
+    schedule: { ...t, bed, since: shiftDay(last, 1), moved: true },
+    times: times?.bed ? { ...times, bed: shiftTime(times.bed, -by) } : times,
+  };
+}
+
+/** Where you are on the way: { bed, next, goal, left (good nights until it moves), moved (from tonight) }, or null when there is no way to go. */
+export function bedtimePath(state, day = dayKey()) {
+  const t = state.reminders?.schedule;
+  if (!t?.goal) return null;
+  const moved = !!t.moved && t.since > day;
+  return moved || t.goal !== t.bed ? { bed: t.bed, next: nearer(t), goal: t.goal, left: Math.max(1, GOOD_NIGHTS - goodNights(state).run), moved } : null;
+}
+
+/** You go to bed far later than you say: { from, goal } to offer the slow way there. Null once you said no, or with too few nights to tell. */
+export function bedtimeOffer(state, now = new Date()) {
+  const t = state.reminders?.schedule;
+  const from = t && !t.fixed ? realBedtime(state, t.bed, now, t.since) : null;
+  return from ? { from, goal: t.goal ?? t.bed } : null;
+}
 
 export const sleepMinutes = (entry) => (entry ? minutesBetween(entry.bed, entry.wake) : null);
 

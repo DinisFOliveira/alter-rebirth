@@ -370,7 +370,7 @@ export default function TodayScreen() {
       {hour < 12 ? sleepCard : null}
       {/* The weekly question about a habit you don't keep waits for a moment when your coach has nothing to say. */}
       {!guide || away || starting ? null : guide === 'coach' ? (
-        <CoachCard now={now} level={lv.level} onDo={onToggle} onOpen={openArea} onRough={badDayAvailable(state, today).ok && !badToday ? () => setBadDay(today, true) : null}>
+        <CoachCard now={now} level={lv.level} onDo={onToggle} onOpen={openArea}>
           <TidyCard today={today} />
         </CoachCard>
       ) : (

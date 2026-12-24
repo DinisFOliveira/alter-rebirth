@@ -1,25 +1,28 @@
-import React from 'react';
-import { StyleSheet, Text, View } from 'react-native';
-import { PageSheet } from './components';
+import React, { useState } from 'react';
+import { Pressable, StyleSheet, Text, View } from 'react-native';
+import { Ionicons } from '@expo/vector-icons';
+import { KeyboardDoneBar, PageSheet } from './components';
 import { MUSCLES } from './exercises';
+import FixSets from './FixSets';
 import { shortDate } from './plan';
 import { SheetScroll, SheetTitle } from './sheets';
 import { exerciseHistory, exerciseInfo } from './training';
-import { colors, num, numBold } from './theme';
+import { colors, MIN_TAP, num, numBold } from './theme';
 
 const kg = (n) => `${Math.round(n * 10) / 10}`;
 const setText = (s, secs) => `${s.kg > 0 ? `${kg(s.kg)} × ` : ''}${s.reps}${secs ? ' s' : ''}`;
 
-/** An exercise's past: best set, estimated 1RM over time, and every session with it. */
-export default function ExerciseHistory({ name, training, onClose }) {
+/** An exercise's past: best set, estimated 1RM over time, and every session with it. Tap one to correct its sets; `day` opens on that one. */
+export default function ExerciseHistory({ name, day, training, onClose }) {
   return (
     <PageSheet visible={!!name} onClose={onClose}>
-      {name ? <History name={name} training={training} onClose={onClose} /> : null}
+      {name ? <History key={`${name}${day}`} name={name} day={day} training={training} onClose={onClose} /> : null}
     </PageSheet>
   );
 }
 
-function History({ name, training, onClose }) {
+function History({ name, day = null, training, onClose }) {
+  const [fixing, setFixing] = useState(day);
   const info = exerciseInfo(name, training);
   const list = exerciseHistory(training, name);
   const weighted = list.some((h) => h.sets.some((s) => s.kg > 0));
@@ -77,14 +80,26 @@ function History({ name, training, onClose }) {
             </View>
           ) : null}
           <Text style={styles.section}>SESSIONS</Text>
-          {list.map((h) => (
-            <View key={h.day} style={styles.session}>
-              <Text style={styles.day}>{shortDate(h.day)}</Text>
-              <Text style={styles.sets}>{h.sets.map((s) => setText(s, info.secs) + (s.rir != null ? ` (RIR ${s.rir >= 4 ? '4+' : s.rir})` : '')).join('  ·  ')}</Text>
-            </View>
-          ))}
+          {/* The one you came to correct is on top, not under years of others. */}
+          {[...list.filter((h) => h.day === day), ...list.filter((h) => h.day !== day)].map((h) => {
+            const open = fixing === h.day;
+            const sets = h.sets.map((s) => setText(s, info.secs) + (s.rir != null ? ` (RIR ${s.rir >= 4 ? '4+' : s.rir})` : '')).join('  ·  ');
+            return (
+              <View key={h.day} style={styles.session}>
+                <Pressable onPress={() => setFixing(open ? null : h.day)} accessibilityRole="button" aria-expanded={open} accessibilityLabel={`${shortDate(h.day)}: ${sets}`} accessibilityHint="Corrects its sets" style={styles.sessionHead}>
+                  <View style={{ flex: 1 }}>
+                    <Text style={styles.day}>{shortDate(h.day)}</Text>
+                    {open ? null : <Text style={styles.sets}>{sets}</Text>}
+                  </View>
+                  <Ionicons name={open ? 'checkmark' : 'create-outline'} size={18} color={open ? colors.accentText : colors.muted} />
+                </Pressable>
+                {open ? <FixSets name={name} day={h.day} /> : null}
+              </View>
+            );
+          })}
         </>
       )}
+      <KeyboardDoneBar />
     </SheetScroll>
   );
 }
@@ -119,7 +134,8 @@ const styles = StyleSheet.create({
   bar: { width: '70%', maxWidth: 18, borderTopLeftRadius: 4, borderTopRightRadius: 4 },
   axis: { color: colors.muted, fontSize: 11, ...num },
   section: { color: colors.muted, fontSize: 12, fontWeight: '700', letterSpacing: 0.5, marginTop: 22, marginBottom: 4 },
-  session: { borderTopWidth: StyleSheet.hairlineWidth, borderTopColor: colors.border, paddingVertical: 10 },
+  session: { borderTopWidth: StyleSheet.hairlineWidth, borderTopColor: colors.border, paddingVertical: 4 },
+  sessionHead: { flexDirection: 'row', alignItems: 'center', gap: 10, minHeight: MIN_TAP, paddingVertical: 6 },
   day: { color: colors.text, fontSize: 15, fontWeight: '700' },
   sets: { color: colors.muted, fontSize: 14, marginTop: 3, lineHeight: 20, ...num },
 });

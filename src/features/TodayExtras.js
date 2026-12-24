@@ -15,6 +15,8 @@ import { shortDate } from './plan';
 import { dayKey, useStore } from './store';
 import { accentStyles, colors, MIN_TAP, pixel } from './theme';
 import { showToast } from './toast';
+import { timeOffText } from './TimeOff';
+import { TIME_OFF, timeOffNow } from './wellbeing';
 import { WeekDoor } from './WeekDoor';
 
 /** How long you've been clean of your main vice. */
@@ -105,17 +107,23 @@ export function WeekSummaryCard({ today, now }) {
   return <WeekDoor end={look ? shiftDay(look.monday, 6) : null} title="Your week is ready" onSeen={onSeen} />;
 }
 
-/** Vacation mode is on: say so, with a way out. */
-export function VacationBanner({ prog }) {
-  const { endVacation } = useStore();
-  if (!prog.todayVacation) return null;
+/** You are off: what for, until when, and a way out. */
+export function VacationBanner() {
+  const { state, endTimeOff } = useStore();
+  const today = dayKey();
+  const off = timeOffNow(state, today);
+  if (!off || off.from > today) return null;
+  const { icon, name } = TIME_OFF.find((t) => t.key === off.why);
   return (
     <View style={styles.vacation} accessibilityRole="summary">
       <View style={{ flex: 1 }}>
-        <Text style={styles.vacationTitle}>🏖️ Vacation mode</Text>
-        <Text style={styles.vacationText}>Nothing can be lost: no strikes, no penalties. No multipliers either. Habits still give their XP.</Text>
+        <Text style={styles.vacationTitle}>
+          {icon} {name}
+          {off.to ? ` until ${off.to === today ? 'tonight' : shortDate(off.to)}` : ''}
+        </Text>
+        <Text style={styles.vacationText}>{timeOffText(state, off, today)}</Text>
       </View>
-      <Pressable onPress={() => endVacation()} accessibilityRole="button" accessibilityLabel="End vacation mode" style={styles.endBtn}>
+      <Pressable onPress={() => endTimeOff(today)} accessibilityRole="button" accessibilityLabel={`End ${name.toLowerCase()} now`} style={styles.endBtn}>
         <Text style={styles.link}>End</Text>
       </Pressable>
     </View>
