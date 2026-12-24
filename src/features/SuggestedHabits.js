@@ -44,14 +44,14 @@ export default function SuggestedHabits({ onCustom, startOpen = false }) {
         }}
         accessibilityRole="button"
         aria-expanded={open}
-        accessibilityLabel={`Suggested habits, ${left} to pick from`}
+        accessibilityLabel={`Add a habit, ${left} ideas to pick from`}
         style={styles.head}
       >
         <View style={styles.badge}>
           <Ionicons name="sparkles" size={20} color={colors.accentText} />
         </View>
         <View style={{ flex: 1 }}>
-          <Text style={styles.title}>Suggested habits</Text>
+          <Text style={styles.title}>Add a habit</Text>
           <Text style={styles.sub}>
             {left ? `${left} ideas in ${HABIT_GROUPS.length} areas` : 'You have added every suggestion'}
           </Text>

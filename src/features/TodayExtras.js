@@ -5,9 +5,10 @@ import { shiftDay } from './dates';
 import { weekToReview } from './insights';
 import { TabContext } from './nav';
 import { REVIEW_XP, isReviewed } from './review';
-import { focusMinutes, haircutStatus, shortClean, socialThisWeek } from './life';
+import { focusMinutes, shortClean, socialThisWeek } from './life';
 import { daySummary, eur } from './money';
 import { fmt } from './planUi';
+import QuitPage from './QuitPage';
 import { celebrate } from './Party';
 import { COMEBACK_XP, SOCIAL_XP, progression } from './progression';
 import { shortDate } from './plan';
@@ -163,28 +164,16 @@ export function SocialCard({ today }) {
   );
 }
 
-/** Every 4 weeks: time for a haircut. */
-export function HaircutNote({ today }) {
-  const { state, setHaircut } = useStore();
-  const h = haircutStatus(state, today);
-  if (!h?.due) return null;
-  return (
-    <View style={styles.socialDone}>
-      <Text style={styles.socialDoneText}>💇 {h.since} days since your last haircut. Book one?</Text>
-      <Pressable onPress={() => setHaircut(today)} accessibilityRole="button" accessibilityLabel="I got a haircut today" style={styles.endBtn}>
-        <Text style={styles.link}>Done today</Text>
-      </Pressable>
-    </View>
-  );
-}
-
 /**
- * The day's tools in one list: the review (a sheet since it left the tab bar), the focus timer (or the
+ * The day's tools in one list: a hand in a hard moment, the review (a sheet since it left the tab bar), the focus timer (or the
  * one running), the minimum day when it can be taken, and someone to talk to.
  */
 export function DayLinks({ today, now, onFocus, onMinimum, onSupport }) {
   const { state } = useStore();
   const openTab = useContext(TabContext);
+  const [quit, setQuit] = useState(null); // the quit whose hard moment is open
+  // The youngest one is the one that pulls.
+  const urge = [...state.quits].sort((a, b) => b.startedAt - a.startedAt)[0];
   const reviewed = isReviewed(state.journal[today]);
   const { money } = state;
   const safe = daySummary(state, today);
@@ -192,6 +181,7 @@ export function DayLinks({ today, now, onFocus, onMinimum, onSupport }) {
   const blocks = state.focus?.[dayKey(now)] || 0;
   const left = t ? Math.max(0, Math.ceil((t.endsAt - now.getTime()) / 60000)) : 0;
   return (
+    <>
     <LinkList
       style={{ marginTop: 4 }}
       items={[
@@ -213,6 +203,10 @@ export function DayLinks({ today, now, onFocus, onMinimum, onSupport }) {
           value: t ? null : `${focusMinutes(state)} min${blocks ? ` · ${blocks} today` : ''}`,
           onPress: onFocus,
         },
+        // An urge lasts minutes: the way out has to be here, not three taps away.
+        urge
+          ? { key: 'hard', icon: 'leaf', color: colors.gold, label: 'Hard moment?', sub: 'One minute of slow breathing', onPress: () => setQuit({ id: urge.id, breathe: true }) }
+          : null,
         // Only when you use Money: the quickest way to log, with what today still has.
         money.log.length || money.budget
           ? {
@@ -230,6 +224,8 @@ export function DayLinks({ today, now, onFocus, onMinimum, onSupport }) {
         onSupport ? { key: 'support', icon: 'heart', color: colors.danger, label: 'Need to talk to someone?', onPress: onSupport } : null,
       ]}
     />
+    <QuitPage open={quit} now={now.getTime()} onClose={() => setQuit(null)} />
+    </>
   );
 }
 

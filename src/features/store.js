@@ -3,6 +3,7 @@ import { Alert } from 'react-native';
 import { shareText } from './backup';
 import { addDays, dayKey, parseDay, shiftDay } from './dates';
 import { NEW_RULES, levelInfo, progression } from './progression';
+import { quickPlan } from './quickPlan';
 import { DEFAULT_CORE, HABIT_PARTS, PLAN_HABITS, PRESETS_VERSION, SKINCARE, SLEEP_HABIT, isWeekly, nameKey, withShortNames } from './habitPresets';
 import { withFinished, withToggled, without } from './habitTimers';
 import { withTickTimes } from './tickTimes';
@@ -825,6 +826,26 @@ export function StoreProvider({ children }) {
      * follow it, the training split changes, its habits are added (its core habits decide a perfect
      * day from today) and so are its quits. What it replaces can be undone the same day.
      */
+    /** The three questions of a first start, see quickPlan.js. */
+    quickStart({ goal, days, guide }) {
+      const p = quickPlan({ goal, days });
+      update((s) => {
+        let archivedHabits = s.archivedHabits || [];
+        const have = new Set(s.habits.map((h) => nameKey(h.name)));
+        const made = p.habits.filter((h) => !have.has(nameKey(h.name))).map((h) => reviveOrMake(archivedHabits, [h.name, h.emoji, h.stat, h.per]));
+        archivedHabits = archivedHabits.filter((h) => !made.some((m) => m.id === h.id));
+        const habits = [...s.habits, ...made];
+        const coreIds = p.habits.filter((h) => h.core).map((h) => habits.find((x) => nameKey(x.name) === nameKey(h.name)).id);
+        return {
+          habits,
+          archivedHabits,
+          program: withCore(s.program, coreIds),
+          prefs: { ...s.prefs, guide },
+          ...(p.program ? { training: planTraining(s.training, { program: p.program, daysPerWeek: p.days }) } : {}),
+          completions: caughtUp({ ...s, habits }, made),
+        };
+      });
+    },
     applyPlan(p) {
       update((s) => {
         const today = dayKey();

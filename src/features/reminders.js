@@ -11,7 +11,7 @@ import { runningTimer } from './habitTimers';
 import { breakMinutes, haircutStatus, nextQuitMilestone } from './life';
 import { goTo } from './links';
 import { chargesOn, eur } from './money';
-import { AWAY_AFTER, AWAY_TIME, DAYS_AHEAD, awayReminder, daysNudges, daysReminders, promiseReminder } from './remindersConfig';
+import { AWAY_AFTER, AWAY_TIME, DAYS_AHEAD, awakeAt, awayReminder, daysNudges, daysReminders, promiseReminder } from './remindersConfig';
 import { isVacation } from './wellbeing';
 
 export { REMINDERS, timeOf } from './remindersConfig';
@@ -131,7 +131,7 @@ async function schedule(state) {
       if (m && m.at - now.getTime() < DAYS_AHEAD * 24 * 60 * 60 * 1000) {
         await Notifications.scheduleNotificationAsync({
           content: { title: `🏅 ${m.label} free!`, body: `${m.label} without ${q.name.toLowerCase()}. Be proud of that.`, data: { open: 'today' } },
-          trigger: { type: Notifications.SchedulableTriggerInputTypes.DATE, date: new Date(m.at) },
+          trigger: { type: Notifications.SchedulableTriggerInputTypes.DATE, date: new Date(awakeAt(m.at, settings.schedule?.wake)) },
         });
       }
     }
