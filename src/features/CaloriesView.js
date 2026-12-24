@@ -18,8 +18,9 @@ import { TabContext, scrollPageTo } from './nav';
 import { nowHHMM } from './clock';
 import { foodEmoji } from './foodEmoji';
 import { showToast } from './toast';
-import { QUICK_ADD, dayLog, entryTotals, goalNumbers, goalOn, mealForTime, projection, remaining, usualMeal, weeklyLabel } from './nutrition';
-import PlanCard from './PlanCard';
+import { QUICK_ADD, dayLog, entryTotals, goalNumbers, goalOn, mealForTime, projection, remaining, usualMeal } from './nutrition';
+import PlanCard, { TONE } from './PlanCard';
+import { planCheck } from './planCheck';
 import { MEAL_COLOR } from './plateArt';
 import { NumberField, fmt, fmtKg, parseNumber } from './planUi';
 import { useNow } from './now';
@@ -142,10 +143,7 @@ export default function CaloriesView() {
   const proj = finished ? projection(state, day, lastKg) : null;
   const proteinLeft = t.protein - r.food.protein;
   const ideas = goal && back === 0 && r.food.kcal > 0 && proteinLeft > 0 ? proteinSuggestions(proteinLeft, { own: state.nutrition.recent, kcalLeft: r.left }) : [];
-  // Your own goal, with the weight you have by now.
-  const goalNow = goal?.mode === 'custom' ? goalOn(state, day) : null;
-  const g = goalNow ? goalNumbers(goalNow) : null;
-  const leastKcal = g?.min ?? 1200;
+  const leastKcal = goal?.mode === 'custom' ? goalNumbers(goalOn(state, day)).min : 1200;
   const tooLittle = r.food.kcal < leastKcal;
   const log = dayLog(state, day);
   // Copy opens on the day before, like Macros (empty or not); any other day is a tap away.
@@ -154,13 +152,16 @@ export default function CaloriesView() {
   // New food goes in at the time it is now (on any day you look at).
   const nowAt = nowHHMM(now);
   // Tapping a meal on the plate goes down to it. Where things are on the page, each inside the one before it.
-  const places = useRef({ view: 0, log: 0, hours: {} });
+  const places = useRef({ view: 0, log: 0, plan: 0, hours: {} });
   const showMeal = (key) => {
     const first = log.find((grp) => mealForTime(grp.hour) === key);
     const { view, log: list, hours } = places.current;
     if (first) scrollPageTo('train', view + list + (hours[first.hour] ?? 0) - 12);
     else setAdding(nowAt);
   };
+  // With nothing else to say about today, the line under the plate says whether the weight follows; the plan card says why.
+  const check = back === 0 && plate.note === t.label ? planCheck(state, today) : null;
+  const verdict = check && check.tone !== 'unknown' ? check : null;
   // What you usually eat at this time, ready to log.
   const usual = back === 0 ? usualMeal(state, today, nowAt) : null;
   const logUsual = () => {
@@ -369,9 +370,26 @@ export default function CaloriesView() {
               {goal ? <ProgressBar value={want ? got / want : 0} color={color} height={4} /> : null}
             </View>
           ))}
-          <Text style={styles.plateNote} numberOfLines={2}>
-            {plate.note}
-          </Text>
+          {verdict ? (
+            <Pressable
+              onPress={() => scrollPageTo('train', places.current.view + places.current.plan - 12)}
+              accessibilityRole="button"
+              accessibilityLabel={`Your weight: ${verdict.title}`}
+              accessibilityHint="Goes to your goal"
+              hitSlop={8}
+              style={styles.verdict}
+            >
+              <View style={[styles.verdictDot, { backgroundColor: TONE[verdict.tone] }]} />
+              <Text style={styles.verdictText} numberOfLines={1}>
+                {verdict.title}
+              </Text>
+              <Ionicons name="chevron-down" size={14} color={colors.muted} />
+            </Pressable>
+          ) : (
+            <Text style={styles.plateNote} numberOfLines={2}>
+              {plate.note}
+            </Text>
+          )}
         </View>
       </View>
       {usual ? (
@@ -585,38 +603,19 @@ export default function CaloriesView() {
 
       <FoodWeekCard today={today} />
 
-      {goal?.mode === 'custom' && g ? (
-        <Card>
-          <View style={styles.rowBetween}>
-            <Text style={styles.cardTitle}>🎯 Your goal</Text>
-            <Pressable onPress={() => setSetup(true)} accessibilityRole="button" style={styles.change}>
-              <Text style={styles.link}>Change</Text>
-            </Pressable>
-          </View>
-          <Text style={styles.goalLine}>
-            {weeklyLabel(g.weekly)} · {fmt(g.kcal)} kcal a day
-          </Text>
-          {goalNow.reached ? (
-            <Text style={styles.noteStrong}>
-              {goalNow.lightest ? 'That’s as light as is healthy for your height.' : `🎉 You got to ${fmtKg(goalNow.goalKg)} kg.`} Now you eat to stay there.
-            </Text>
-          ) : null}
-          <Text style={styles.muted}>
-            {`Burn before workouts ≈ ${fmt(g.maintenance)} kcal${goalNow.weightKg !== goal.weightKg ? ` at your ${fmtKg(goalNow.weightKg)} kg` : ''} · started at ${fmtKg(goal.weightKg)} kg`}
-            {goalNow.goalKg != null ? ` · goal ${fmtKg(goalNow.goalKg)} kg` : ''}
-            {goalNow.goalKg != null && lastKg != null && g.weekly ? ` · ${fmtKg(Math.abs(goalNow.goalKg - lastKg))} kg to go` : ''}
-          </Text>
-        </Card>
-      ) : null}
-
-      {goal?.mode === 'plan' ? (
-        <>
-          <PlanCard />
-          <Pressable onPress={() => setSetup(true)} accessibilityRole="button" style={styles.changeGoal}>
-            <Text style={styles.link}>Change goal (lose, maintain or gain instead)</Text>
-          </Pressable>
-        </>
-      ) : null}
+      <View
+        onLayout={(e) => {
+          places.current.plan = e.nativeEvent.layout.y;
+        }}
+      >
+        <PlanCard
+          onWeigh={() => {
+            setPicked(null);
+            setWeighing(true);
+          }}
+          onChange={() => setSetup(true)}
+        />
+      </View>
 
       <AddFoodSheet
         visible={!!adding}
@@ -766,7 +765,6 @@ const styles = accentStyles(() => ({
   cardTitle: { color: colors.text, fontSize: 17, fontWeight: '700' },
   muted: { color: colors.muted, fontSize: 13, lineHeight: 19, marginTop: 4 },
   link: { color: colors.accentText, fontSize: 15, fontWeight: '700' },
-  rowBetween: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', gap: 8 },
   head: { flexDirection: 'row', alignItems: 'center', gap: 8 },
   headTitle: { flex: 1, flexDirection: 'row', alignItems: 'center', gap: 6, minHeight: MIN_TAP },
   headDay: { color: colors.text, fontSize: 32, fontWeight: '800', flexShrink: 1 },
@@ -794,6 +792,9 @@ const styles = accentStyles(() => ({
   macroValue: { color: colors.text, fontSize: 15, ...numBold },
   macroOf: { color: colors.muted, fontSize: 12, fontWeight: '600' },
   plateNote: { color: colors.muted, fontSize: 12, lineHeight: 16, height: 32 },
+  verdict: { flexDirection: 'row', alignItems: 'center', gap: 7, height: 32 },
+  verdictDot: { width: 9, height: 9, borderRadius: 5 },
+  verdictText: { color: colors.text, fontSize: 14, fontWeight: '700', flexShrink: 1 },
   groupHead: { flexDirection: 'row', alignItems: 'center', gap: 10, minHeight: MIN_TAP, marginTop: 6 },
   groupTimeBtn: { flexDirection: 'row', alignItems: 'center', gap: 8, minHeight: MIN_TAP },
   groupDot: { width: 9, height: 9, borderRadius: 3 },
@@ -816,7 +817,6 @@ const styles = accentStyles(() => ({
   emptyBtn: { alignSelf: 'stretch' },
   noteRow: { flexDirection: 'row', alignItems: 'center', gap: 12, minHeight: 56, borderTopWidth: StyleSheet.hairlineWidth, borderBottomWidth: StyleSheet.hairlineWidth, borderColor: colors.border, marginBottom: 16 },
   noteText: { flex: 1, color: colors.muted, fontSize: 15 },
-  note: { color: colors.muted, fontSize: 12, lineHeight: 17, marginTop: 10 },
   noteStrong: { color: colors.text, fontSize: 13, fontWeight: '600', marginBottom: 8 },
   ideas: { gap: 6 },
   idea: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', backgroundColor: colors.cardAlt, borderRadius: 12, paddingHorizontal: 12, minHeight: MIN_TAP },
@@ -843,9 +843,7 @@ const styles = accentStyles(() => ({
   projText: { color: colors.text, fontSize: 14, lineHeight: 20 },
   projKg: { color: colors.accent2, fontWeight: '800' },
   lowNote: { color: colors.fire, fontSize: 13, lineHeight: 18, marginTop: 8 },
-  goalLine: { color: colors.text, fontSize: 15, fontWeight: '700', marginTop: 6 },
   change: { minHeight: MIN_TAP, justifyContent: 'center' },
-  changeGoal: { minHeight: MIN_TAP, alignItems: 'center', justifyContent: 'center', marginTop: -4, marginBottom: 10 },
   mini: { flexDirection: 'row', alignItems: 'center', gap: 12, backgroundColor: colors.card, borderRadius: 16, borderWidth: 1, borderColor: colors.border, borderTopColor: colors.borderHi, padding: 14, marginBottom: 14 },
   miniTitle: { color: colors.text, fontSize: 16, fontWeight: '800' },
   miniSub: { color: colors.muted, fontSize: 13, marginTop: 3 },
