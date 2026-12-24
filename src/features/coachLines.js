@@ -92,8 +92,8 @@ export const COACH = {
   // One part of life goes well while another is out of hand. {good} and {bad} are its areas, {note} is the number.
   uneven: [
     ['{good}, strong. {bad}? {note}. Embarrassing.', 'Nice {good}. Shame about {bad}: {note}.', 'You hide behind {good}. Look at {bad}: {note}.'],
-    ['{good} is going well. {bad} is not: {note}.', 'Strong on one side only. {bad}: {note}.', 'You know how to do {good}. Use it on {bad}: {note}.'],
-    ['I love what you do with {good}. {bad} needs you now: {note}.', '{good} is safe. Give {bad} some of that: {note}.', 'Nobody walks on one leg. {bad}: {note}.'],
+    ['It goes well with {good}. Not with {bad}: {note}.', 'Strong on one side only. {bad}: {note}.', 'You know how to do {good}. Use it on {bad}: {note}.'],
+    ['I love what you do with {good}. {bad} needs you now: {note}.', 'You have {good} under control. Give {bad} some of that: {note}.', 'Nobody walks on one leg. {bad}: {note}.'],
   ],
 };
 

@@ -56,7 +56,7 @@ export const VOICES = [
   // 8. On your side, and proud of it.
   {
     bed: ['We won today. Champions sleep.', 'I fight for you all day. Let us both rest.', 'It is {time}. You have nothing left to prove tonight.', 'Your streak is worth more than one more video.', 'Rest up. Tomorrow has no chance against us.'],
-    todo: ['You and me against {habit}. Easy.', 'We do not leave {habit} behind. Not at this level.', '{habit} is all that stands in the way. Go get it.', 'You got here by doing things like {habit}. Do it again.'],
+    todo: ['You and me against {habit}. Easy.', 'We do not leave {habit} behind. Not at this level.', '{habit} stands in the way. Go get it.', 'You got here by doing things like {habit}. Do it again.'],
     done: ['Unstoppable. Truly.', 'Another day won. They are adding up.', 'All of it done. I would follow you anywhere.'],
   },
   // 9. One step from the top.

@@ -12,6 +12,8 @@ import { addDays, dayKey, isWeekly, useStore, weeklyDoneDay } from '../store';
 import { MAX_MINUTES, minutesOf, timerOf } from '../habitTimers';
 import { ensurePermission } from '../reminders';
 import FocusSheet from '../FocusSheet';
+import DoneForToday from '../DoneForToday';
+import { dayOver } from '../dayOver';
 import { AlterNote, AwayCard, DayLinks, NeverMissTwice, SocialCard, VacationBanner, WeekSummaryCard } from '../TodayExtras';
 import DayRing from '../DayRing';
 import HabitIcon from '../HabitIcon';
@@ -87,6 +89,7 @@ export default function TodayScreen() {
   );
   const habitsY = useRef(null);
   const toHabits = useRef(false);
+  const [unfolded, setUnfolded] = useState(null); // the day you wanted to see after it was over
   const showHabits = () => {
     if (!toHabits.current || habitsY.current === null) return;
     toHabits.current = false;
@@ -96,6 +99,7 @@ export default function TodayScreen() {
     () =>
       onTap('habits', () => {
         toHabits.current = true;
+        setUnfolded(dayKey());
         showHabits();
       }),
     []
@@ -305,6 +309,7 @@ export default function TodayScreen() {
     openTab?.(tab);
   };
   const hour = now.getHours();
+  const over = unfolded !== today && !away && dayOver(state, now);
   const hoursLeft = 24 - hour;
 
   // One question about sleep at a time.
@@ -374,7 +379,7 @@ export default function TodayScreen() {
       {/* The night is a morning matter: it waits on top until noon, and below the habits after that. */}
       {hour < 12 ? sleepCard : null}
       {/* The weekly question about a habit you don't keep waits for a moment when your coach has nothing to say. */}
-      {!guide || away || starting ? null : guide === 'coach' ? (
+      {!guide || away || starting || over ? null : guide === 'coach' ? (
         <CoachCard now={now} level={lv.level} onDo={onToggle} onOpen={openArea}>
           <TidyCard today={today} />
         </CoachCard>
@@ -393,6 +398,10 @@ export default function TodayScreen() {
         onPress={() => openTab?.('alter')}
       />
 
+      {over ? (
+        <DoneForToday today={today} onOpen={() => setUnfolded(today)} />
+      ) : (
+        <>
       {showCorePicker ? (
         <Card style={{ borderColor: colors.accentText }}>
           <Text style={styles.cardTitle}>🎯 Pick your core habits</Text>
@@ -470,6 +479,8 @@ export default function TodayScreen() {
         onMinimum={run.coreCount > 0 && !badToday && !prog.todayPerfect && !prog.todayVacation ? askMinimum : undefined}
         onSupport={rough || badToday ? () => setSupport(true) : undefined}
       />
+        </>
+      )}
       <FocusSheet visible={focusOpen} onClose={() => setFocusOpen(false)} />
       <SupportSheet visible={support} onClose={() => setSupport(false)} />
       <KeyboardDoneBar />
