@@ -308,6 +308,9 @@ export function dayExercise(state, day) {
   return { list, kcal: list.reduce((n, e) => n + e.kcal, 0) };
 }
 
+/** The calories a day asks for, exercise in it: the number the diary counts down from. */
+export const kcalGoal = (state, day) => foodTargets(state, day).kcal + dayExercise(state, day).kcal;
+
 /** Goal − food + exercise = remaining, for a day. */
 export function remaining(state, day) {
   const t = foodTargets(state, day);

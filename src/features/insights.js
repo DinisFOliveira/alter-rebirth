@@ -6,7 +6,7 @@
 import { fmtDuration, nowHHMM } from './clock';
 import { dayKey, shiftDay } from './dates';
 import { dayKind, spendsBetween } from './money';
-import { weekAverage, wholeDays } from './plan';
+import { weekAverage } from './plan';
 import { foodTargets } from './nutrition';
 import { isPerfectDay } from './program';
 import { isReviewed } from './review';
@@ -73,9 +73,6 @@ export function weekSummary(state, today) {
   const from = first > monday ? first : monday;
   const days = weekDays(from, today);
   if (!days.length) return null;
-  const food = wholeDays(state.body, days);
-  const avgKcal = food.length ? food.reduce((n, d) => n + state.body.food[d].kcal, 0) / food.length : null;
-  const avgTarget = food.length ? food.reduce((n, d) => n + foodTargets(state, d).kcal, 0) / food.length : null;
   const thisWeek = weekAverage(state.body, today);
   const lastWeek = weekAverage(state.body, shift(today, -7));
   return {
@@ -83,9 +80,6 @@ export function weekSummary(state, today) {
     perfect: days.filter((d) => isPerfectDay(state, d)).length,
     workouts: days.filter((d) => trained(state, d)).length,
     protein: days.filter((d) => proteinHit(state, d)).length,
-    foodDays: food.length,
-    avgKcal,
-    avgTarget,
     weightChange: thisWeek && lastWeek ? thisWeek.kg - lastWeek.kg : null,
     reviews: days.filter((d) => isReviewed(state.journal[d])).length,
     days: days.length,

@@ -11,7 +11,7 @@ import { WHYS, whyPattern } from './guide';
 import { focusTimeOn } from './life';
 import { perObject } from './memo';
 import { dayKind, daySummary, eur } from './money';
-import { foodTargets } from './nutrition';
+import { foodTargets, kcalGoal } from './nutrition';
 import { wholeDays } from './plan';
 import { coreFor, hasCore, isPerfectDay } from './program';
 import { progression } from './progression';
@@ -250,7 +250,7 @@ function foodPage(state, week) {
   if (logged.length < 3) return null;
   const goal = !!state.nutrition?.goal;
   const avg = sum(logged.map((d) => food[d].kcal)) / logged.length;
-  const target = goal ? sum(logged.map((d) => foodTargets(state, d).kcal)) / logged.length : null;
+  const target = goal ? sum(logged.map((d) => kcalGoal(state, d))) / logged.length : null;
   const hit = goal ? week.days.filter((d) => food[d]?.protein != null && food[d].protein >= foodTargets(state, d).protein).length : 0;
   const near = goal && Math.abs(avg - target) <= 150;
   const kg = week.summary.weightChange;
