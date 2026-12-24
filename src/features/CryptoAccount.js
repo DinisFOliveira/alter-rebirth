@@ -1,8 +1,9 @@
 import React, { useState } from 'react';
-import { ActivityIndicator, StyleSheet, Text, TextInput, View } from 'react-native';
+import { ActivityIndicator, Text, TextInput, View } from 'react-native';
 import * as Clipboard from 'expo-clipboard';
 import * as Haptics from 'expo-haptics';
 import Frame, { accountStyles as styles, Safe, Steps, updatedText } from './AccountFrame';
+import CoinRow from './CoinRow';
 import { Button, Card, IconButton, KEYBOARD_DONE, Segments } from './components';
 import { checkAddress, checkPrices, placesOf } from './crypto';
 import { amountText, coinInfo, COINS, heldIn, holdings, looksSecret, netInfo, parseAmount, readAddress, shortAddress } from './cryptoData';
@@ -11,7 +12,7 @@ import { eur } from './money';
 import { askDelete, Chip, moneyStyles as ui } from './moneyUi';
 import { useNow } from './now';
 import { useStore } from './store';
-import { colors, numBold } from './theme';
+import { colors } from './theme';
 
 const SECRET = 'Stop: that looks like a seed phrase or a private key. The app threw it away. Never give it to any app, site or person. The address is under Receive.';
 const HOW = ['In the Tangem app, tap a coin and then Receive.', 'Copy the address and paste it here.'];
@@ -155,27 +156,9 @@ export default function CryptoAccount({ account: a, live, onRefresh, onClose }) 
         </Text>
       ) : null}
       <Card style={{ marginTop: 16 }}>
-        {coins.map((h) => {
-          const { name, symbol, color } = coinInfo(h.coin);
-          return (
-            <View key={h.coin} style={ui.listRow} accessible accessibilityLabel={`${name}, ${amountText(h.amount)} ${symbol}, ${h.price ? eur(h.value) : 'no price yet'}`}>
-              <View style={[own.badge, { backgroundColor: `${color}24` }]}>
-                <Text style={[own.symbol, { color }]} maxFontSizeMultiplier={1.1} numberOfLines={1}>
-                  {symbol}
-                </Text>
-              </View>
-              <View style={{ flex: 1, paddingVertical: 8 }}>
-                <Text style={ui.listText} numberOfLines={1}>
-                  {name}
-                </Text>
-                <Text style={styles.sub}>
-                  {amountText(h.amount)} {symbol}
-                </Text>
-              </View>
-              <Text style={ui.listValue}>{h.price ? eur(h.value) : 'no price yet'}</Text>
-            </View>
-          );
-        })}
+        {coins.map((h) => (
+          <CoinRow key={h.coin} coin={h.coin} amount={h.amount} value={h.price ? h.value : null} />
+        ))}
         {coins.length ? null : <Text style={ui.line}>Nothing there yet.</Text>}
         <Text style={[ui.small, { marginTop: 10 }]}>
           {updatedText(a.at, today)}. {live?.note || 'It goes up and down every day: what counts is the long run.'}
@@ -228,8 +211,3 @@ export default function CryptoAccount({ account: a, live, onRefresh, onClose }) 
     </Frame>
   );
 }
-
-const own = StyleSheet.create({
-  badge: { width: 40, height: 40, borderRadius: 13, alignItems: 'center', justifyContent: 'center' },
-  symbol: { fontSize: 11, ...numBold },
-});

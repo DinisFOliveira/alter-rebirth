@@ -1,8 +1,9 @@
 /**
  * Your wallet (pure logic): what you have, in accounts you keep up to date by hand or that update themselves:
- * Trading 212 (see t212.js) and Tangem (see cryptoData.js).
+ * Trading 212 (see t212.js), Kraken (see krakenData.js) and Tangem (see cryptoData.js).
  *
  * state.money.accounts = [{ id, name, kind, value, at }]     value in €; at: when it was last updated (ms)
+ *   Kraken also has its positions, see krakenData.js
  *   Trading 212 also has { currency, demo, cash, cost, result, positions: [{ name, ticker, qty, value, result }] }
  * state.money.worth = { day: total }                          the total at the end of each day it changed
  * state.money.told = { day: change }                          how much of that was adding or removing an account
@@ -13,12 +14,13 @@ import { eur } from './money';
 
 export const ACCOUNT_KINDS = [
   { key: 't212', icon: 'trending-up', color: '#5CA8FF', label: 'Trading 212', sub: 'Updates by itself', auto: true },
-  { key: 'tangem', icon: 'logo-bitcoin', color: '#F7931A', label: 'Tangem', sub: 'Your crypto, updated by itself', auto: true },
+  { key: 'kraken', icon: 'cube', color: '#9B7BFF', label: 'Kraken', sub: 'Your crypto there, updated by itself', auto: true },
+  { key: 'tangem', icon: 'logo-bitcoin', color: '#F7931A', label: 'Tangem', sub: 'Your crypto wallet, updated by itself', auto: true },
   { key: 'bank', icon: 'business', color: '#2BD9A6', label: 'Bank account' },
   { key: 'card', icon: 'card', color: '#B57BFF', label: 'Digital card', sub: 'Revolut, Moey, Wise…' },
   { key: 'broker', icon: 'stats-chart', color: '#FF9F43', label: 'Other investments', sub: 'DEGIRO, XTB, funds…' },
   { key: 'savings', icon: 'lock-closed', color: '#FFC845', label: 'Savings' },
-  { key: 'crypto', icon: 'logo-bitcoin', color: '#FF9F43', label: 'Other crypto', sub: 'In an exchange, kept by hand' },
+  { key: 'crypto', icon: 'logo-bitcoin', color: '#FF9F43', label: 'Other crypto', sub: 'In another exchange, kept by hand' },
   { key: 'cash', icon: 'cash', color: '#2BD9A6', label: 'Cash' },
 ];
 export const kindInfo = (key) => ACCOUNT_KINDS.find((k) => k.key === key) || ACCOUNT_KINDS[1];
