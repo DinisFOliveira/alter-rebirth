@@ -170,7 +170,7 @@ export function lastCame({ weights, fat, nights, steps, water, workouts, mindful
   // The whole day's, up to the newest one.
   put('water', sip?.at, sip && litres(water.filter((w) => w.at >= dayRange(dayKey(new Date(sip.at))).from).reduce((n, w) => n + w.ml, 0)));
   const workout = newest(workouts, 'end');
-  put('workout', workout?.end, workout && `${Math.round(workout.minutes)} min`);
+  put('workout', workout?.end, workout && `${Math.round(workout.minutes)} min${workout.kcal > 0 ? ` · ${Math.round(workout.kcal)} kcal` : ''}`);
   const calm = newest(mindful, 'end');
   put('mindful', calm?.end, calm && `${Math.max(1, Math.round((calm.end - calm.start) / MIN))} min`);
   put('daylight', daylight?.at, daylight?.at >= from ? `${Math.round(daylight.total)} min` : '');
@@ -276,6 +276,7 @@ export function workoutToSave(state, day, now = Date.now()) {
   const s = state.training?.sessions?.[day];
   if (s?.finished && now - s.finishedAt < WATCH_WAIT) return undefined;
   if (!s?.finished || !s.startedAt || !s.finishedAt || dayKey(new Date(s.startedAt)) !== day) return null;
+  if (s.watch) return null; // the watch's own is there already
   const long = s.finishedAt - s.startedAt;
   if (long < 5 * MIN || long > 5 * HOUR) return null;
   return { from: s.startedAt, to: s.finishedAt, name: sessionName(s) };

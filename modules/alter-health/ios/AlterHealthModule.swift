@@ -11,6 +11,8 @@ private let dietaryProtein = HKQuantityType(.dietaryProtein)
 private let dietaryCarbs = HKQuantityType(.dietaryCarbohydrates)
 private let dietaryFat = HKQuantityType(.dietaryFatTotal)
 private let mindfulSession = HKCategoryType(.mindfulSession)
+private let activeEnergy = HKQuantityType(.activeEnergyBurned)
+private let heartRate = HKQuantityType(.heartRate)
 
 private let strengthTraining: Set<HKWorkoutActivityType> = [.traditionalStrengthTraining, .functionalStrengthTraining, .coreTraining]
 private let cardioTraining: Set<HKWorkoutActivityType> = [
@@ -24,7 +26,10 @@ private let stretchTraining: Set<HKWorkoutActivityType> = [.flexibility, .yoga, 
 private let twoWeeks = 14.0 * 24 * 60 * 60 * 1000
 
 private var readTypes: Set<HKObjectType> {
-  var types: Set<HKObjectType> = [bodyMass, bodyFat, stepCount, dietaryWater, sleepAnalysis, mindfulSession, HKObjectType.workoutType()]
+  // Active calories and heart rate are only read inside a workout.
+  var types: Set<HKObjectType> = [
+    bodyMass, bodyFat, stepCount, dietaryWater, sleepAnalysis, mindfulSession, activeEnergy, heartRate, HKObjectType.workoutType(),
+  ]
   if #available(iOS 17.0, *) { types.insert(HKQuantityType(.timeInDaylight)) }
   return types
 }
@@ -55,9 +60,22 @@ private func metadata(_ id: String) -> [String: Any] {
 
 public class AlterHealthModule: Module {
   private let store = HKHealthStore()
+  private var watching: HKObserverQuery?
 
   public func definition() -> ModuleDefinition {
     Name("AlterHealth")
+
+    Events("onWorkout")
+
+    // Says when a workout comes into Health while the app is open: one you just ended on the watch.
+    OnStartObserving {
+      self.watchWorkouts()
+    }
+
+    OnStopObserving {
+      if let query = self.watching { self.store.stop(query) }
+      self.watching = nil
+    }
 
     Function("isAvailable") { () -> Bool in
       HKHealthStore.isHealthDataAvailable()
@@ -157,7 +175,8 @@ public class AlterHealthModule: Module {
       }
     }
 
-    // Workouts from the watch and other apps, oldest first; this app's own don't count. "minutes" leaves out the pauses.
+    // Workouts from the watch and other apps, oldest first; this app's own don't count. "minutes" leaves out the pauses,
+    // and "kcal" and "bpm" are 0 when they weren't measured or may not be read.
     AsyncFunction("readWorkouts") { (from: Double, to: Double) async throws -> [[String: Double]] in
       let workouts = try await HKSampleQueryDescriptor(
         predicates: [.workout(self.between(from, to))],
@@ -172,6 +191,8 @@ public class AlterHealthModule: Module {
           "strength": strengthTraining.contains(type) ? 1 : 0,
           "cardio": cardioTraining.contains(type) ? 1 : 0,
           "stretch": stretchTraining.contains(type) ? 1 : 0,
+          "kcal": workout.statistics(for: activeEnergy)?.sumQuantity()?.doubleValue(for: .kilocalorie()) ?? 0,
+          "bpm": workout.statistics(for: heartRate)?.averageQuantity()?.doubleValue(for: .count().unitDivided(by: .minute())) ?? 0,
         ]
       }
     }
@@ -305,6 +326,17 @@ public class AlterHealthModule: Module {
       try await self.remove(HKSampleType.stateOfMindType(), "alter.mood.\(day)")
       return true
     }
+  }
+
+  private func watchWorkouts() {
+    guard watching == nil, HKHealthStore.isHealthDataAvailable() else { return }
+    // It also calls once at the start, which only means reading again.
+    let query = HKObserverQuery(sampleType: HKObjectType.workoutType(), predicate: nil) { [weak self] _, done, error in
+      if error == nil { self?.sendEvent("onWorkout") }
+      done()
+    }
+    watching = query
+    store.execute(query)
   }
 
   private func between(_ from: Double, _ to: Double) -> NSPredicate {

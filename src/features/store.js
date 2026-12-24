@@ -24,6 +24,7 @@ import { withChecked, withoutSource, withSource } from './cryptoData';
 import { forgetT212 } from './t212';
 import { counts, walletTotal, withWorth } from './wallet';
 import { addWater } from './water';
+import { withWatch } from './watchWorkout';
 import { EMPTY_NUTRITION, QUICK_ADD, entryTime, entryTotals, foodTargets, mealForTime } from './nutrition';
 import { coreFor } from './program';
 import { examsOn, isVacation, withBadDay, withTimeOff, withoutTimeOff } from './wellbeing';
@@ -1480,7 +1481,7 @@ export function StoreProvider({ children }) {
      * What Apple Health knew and the app didn't (see health.js): weigh-ins and nights by day, and today's
      * habits done by steps or water. Never replaces what you logged yourself; ticks the same habits as logging it.
      */
-    importHealth({ weights = {}, scans = [], sleep = {}, ticks = [], today }) {
+    importHealth({ weights = {}, scans = [], sleep = {}, ticks = [], workouts = [], today }) {
       update((s) => {
         const next = {
           ...s,
@@ -1496,7 +1497,8 @@ export function StoreProvider({ children }) {
         const list = next.completions[today] || [];
         const add = today === dayKey() ? ticks.filter((id) => !list.includes(id)) : [];
         const completions = add.length ? { ...next.completions, [today]: [...list, ...add] } : next.completions;
-        return { body: next.body, sleep: next.sleep, completions, reminders: stepBedtime({ ...next, reminders: followNights(next) }) };
+        const training = withWatch(s.training, workouts, [today, shiftDay(today, -1)]);
+        return { body: next.body, sleep: next.sleep, training, completions, reminders: stepBedtime({ ...next, reminders: followNights(next) }) };
       });
     },
     /** Remembers the latest time the app was open in the small hours (automatic). */
