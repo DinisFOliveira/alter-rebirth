@@ -14,6 +14,7 @@ import { useHealth } from './health';
 import { countedToday } from './healthData';
 import { habitParts, habitStreak, habitWeekStreak, isWeekly, useStore } from './store';
 import { accentStyles, colors, MIN_TAP, numBold } from './theme';
+import { withWater } from './water';
 
 const MOMENTS = [
   { key: 'morning', title: 'Morning', icon: 'sunny', color: colors.gold },
@@ -42,7 +43,7 @@ const ease = () => LayoutAnimation.configureNext(LayoutAnimation.Presets.easeInE
  */
 export default function HabitList({ today, now, coreIds, dayIds, focusId, minimumDay, isDone, onToggle, onPart, onTimer, onTimerEnd, onTimerReset, onMinutes, onShort, coreAction, onEdit, onDelete }) {
   const { state, setPref, updateHabit } = useStore();
-  const { counts } = useHealth();
+  const counts = withWater(useHealth().counts, state, today);
   const [folds, setFolds] = useState({}); // { 'day:group': folded } once you tap a title
   const [menu, setMenu] = useState(null);
   const [page, setPage] = useState(null); // the habit whose page is open

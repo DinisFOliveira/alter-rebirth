@@ -26,6 +26,7 @@ import { useNow } from './now';
 import { dayKey, useStore } from './store';
 import { accentStyles, colors, MIN_TAP, num, numBold } from './theme';
 import WeekStrip from './WeekStrip';
+import WaterCard from './WaterCard';
 
 const MAX_BACK = 60;
 
@@ -403,6 +404,7 @@ export default function CaloriesView() {
         </View>
       </View>
       {scaleFirst ? weightField : null}
+      {back === 0 ? <WaterCard /> : null}
       {usual ? (
         <View style={{ marginTop: 12 }}>
           <Text style={styles.noteStrong}>🔁 Your usual {usual.meal}:</Text>
