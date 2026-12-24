@@ -6,7 +6,7 @@
 import { fmtDuration } from './clock';
 import { shiftDay } from './dates';
 import { dayKind, eur, monthSummary } from './money';
-import { foodTargets } from './nutrition';
+import { foodTargets, kcalGoal } from './nutrition';
 import { coreFor, isPerfectDay } from './program';
 import { SLEEP_GOAL_MIN, sleepMinutes } from './sleep';
 import { hasWork, sessionsPerWeek } from './training';
@@ -34,7 +34,9 @@ function trainingArea(state, today, days) {
   const month = shiftDay(today, -30);
   if (!Object.keys(sessions).some((d) => d >= month && d <= today && hasWork(sessions[d]))) return null;
   const need = Math.max(1, Math.round((sessionsPerWeek(state.training) * days.length) / 7));
-  const n = days.filter((d) => hasWork(sessions[d])).length;
+  // Today's workout can still come: until it does, the seven days before today count too.
+  const count = (list) => list.filter((d) => hasWork(sessions[d])).length;
+  const n = Math.max(count(days), count(days.map((d) => shiftDay(d, -1))));
   return { key: 'training', icon: 'barbell', label: 'Training', tab: 'train', view: 'workout', part: Math.min(1, n / need), note: `${n} of ${plural(need, 'workout')}` };
 }
 
@@ -47,8 +49,8 @@ function foodArea(state, today, days) {
   const share = (d) => {
     const ate = food[d];
     if (ate?.kcal == null) return 0;
-    const want = foodTargets(state, d);
-    return (Math.abs(ate.kcal - want.kcal) <= want.kcal * 0.12 ? 0.5 : 0) + ((ate.protein ?? 0) >= want.protein * 0.95 ? 0.5 : 0);
+    const goal = kcalGoal(state, d);
+    return (Math.abs(ate.kcal - goal) <= goal * 0.12 ? 0.5 : 0) + ((ate.protein ?? 0) >= foodTargets(state, d).protein * 0.95 ? 0.5 : 0);
   };
   const good = past.filter((d) => share(d) === 1).length;
   return { key: 'food', icon: 'restaurant', label: 'Food', tab: 'train', view: 'calories', part: mean(past.map(share)), note: `${plural(good, 'day')} of ${past.length} on target` };
