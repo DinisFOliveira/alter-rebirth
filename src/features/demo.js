@@ -18,7 +18,7 @@ import { SLEEP_GOAL_MIN, sleepMinutes } from './sleep';
 import { exerciseInfo, fromLibrary, makeSession } from './training';
 import { STEPS, walletTotal } from './wallet';
 
-export const DEMO_VERSION = 3;
+export const DEMO_VERSION = 4;
 
 const DAYS = 135;
 const GOOD = 0.75; // of the days; on the others some things still get done, which makes it about 75% in all
@@ -347,8 +347,8 @@ function makeUp(seed, now) {
     journal,
     focus,
     focusTime,
-    vacations: [holiday],
-    badDays: { [days[badWeek + 2].day]: true },
+    vacations: [{ ...holiday, why: 'holiday' }],
+    badDays: { [days[badWeek + 2].day]: { ids: [PLAN_HABITS.weighIn, PLAN_HABITS.logFood].map((name) => habitOf(name).id) } },
     quits: [
       { id: 'demo-q1', name: 'Energy drinks', startedAt: now.getTime() - 47.3 * DAY_MS, bestMs: 47.3 * DAY_MS, cleanMs: 31 * DAY_MS, resets: 1, perDay: 2, kept: 62 },
       { id: 'demo-q2', name: 'Late scrolling', startedAt: now.getTime() - 9.6 * DAY_MS, bestMs: 18 * DAY_MS, cleanMs: 26 * DAY_MS, resets: 2 },

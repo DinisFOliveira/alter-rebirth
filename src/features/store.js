@@ -21,7 +21,8 @@ import { withChecked, withoutSource, withSource } from './cryptoData';
 import { forgetT212 } from './t212';
 import { counts, walletTotal, withWorth } from './wallet';
 import { EMPTY_NUTRITION, QUICK_ADD, entryTime, entryTotals, foodTargets, mealForTime } from './nutrition';
-import { isVacation } from './wellbeing';
+import { coreFor } from './program';
+import { examsOn, isVacation, withBadDay, withTimeOff, withoutTimeOff } from './wellbeing';
 
 export { addDays, dayKey };
 
@@ -127,7 +128,7 @@ function makeDefaultState() {
     focusLeft: {}, // { day: [{ n, p }] } blocks left early: which turn of the day, how far it got (see focusRules.js)
     timer: null, // { mode: 'focus' | 'break', startedAt, endsAt } while a focus timer runs
     habitTimers: {}, // { habitId: { day, total, left, endsAt } } countdowns on habits, see habitTimers.js
-    vacations: [], // [{ from, to }], see wellbeing.js
+    vacations: [], // [{ from, to, why, ids }] time off, see wellbeing.js
     money: { ...EMPTY_MONEY }, // spends, budget, subscriptions, goals, wish list, wallet: see money.js and wallet.js
     nutrition: { ...EMPTY_NUTRITION }, // calorie goal, food diary, exercise: see nutrition.js
   };
@@ -321,10 +322,11 @@ export function computeXp(state) {
 
 export { levelInfo };
 
-/** Away, or a rough day: a habit not done doesn't end its streak, it only waits. */
-export const isDayOff = (state, day) => !!state.badDays?.[day] || isVacation(state, day);
+/** Away, a rough day or, for a habit they don't ask for, exams: not done, it doesn't end its streak, it only waits. */
+export const isDayOff = (state, day, habitId) =>
+  !!state.badDays?.[day] || isVacation(state, day) || (!!habitId && !!examsOn(state, day) && !coreFor(state, day).includes(habitId));
 /** The same for a week with a day like that in it, by its Sunday or any other day it ends on. */
-export const isWeekOff = (state, end) => Array.from({ length: 7 }, (_, i) => shiftDay(end, -i)).some((d) => isDayOff(state, d));
+export const isWeekOff = (state, end, habitId) => Array.from({ length: 7 }, (_, i) => shiftDay(end, -i)).some((d) => isDayOff(state, d, habitId));
 
 /** Consecutive days the habit was done, ending today (or yesterday if today isn't done yet). */
 export function habitStreak(state, habitId, now = new Date()) {
@@ -332,7 +334,7 @@ export function habitStreak(state, habitId, now = new Date()) {
   let d = dayKey(now);
   if (!done(d)) d = shiftDay(d, -1);
   let n = 0;
-  for (; done(d) || isDayOff(state, d); d = shiftDay(d, -1)) if (done(d)) n += 1;
+  for (; done(d) || isDayOff(state, d, habitId); d = shiftDay(d, -1)) if (done(d)) n += 1;
   return n;
 }
 
@@ -342,7 +344,7 @@ export function habitWeekStreak(state, habitId, now = new Date()) {
   let sunday = dayKey(addDays(now, (7 - now.getDay()) % 7)); // the end of this week
   if (!done(dayKey(now))) sunday = shiftDay(sunday, -7);
   let n = 0;
-  for (; done(sunday) || isWeekOff(state, sunday); sunday = shiftDay(sunday, -7)) if (done(sunday)) n += 1;
+  for (; done(sunday) || isWeekOff(state, sunday, habitId); sunday = shiftDay(sunday, -7)) if (done(sunday)) n += 1;
   return n;
 }
 
@@ -612,7 +614,7 @@ export function StoreProvider({ children }) {
     setQuitCost(quitId, perDay) {
       update((s) => ({ quits: s.quits.map((q) => (q.id === quitId ? { ...q, perDay } : q)) }));
     },
-    // ----- Lote 4: social challenges, haircut, focus timer, vacation -----
+    // ----- Lote 4: social challenges, haircut, focus timer, time off -----
 
     /** This week's social challenge, done (ok) or tried and it went badly (still counts). */
     logSocial(day, key, ok) {
@@ -657,22 +659,19 @@ export function StoreProvider({ children }) {
       const now = Date.now();
       update((s) => withFinished(s, now));
     },
-    startVacation(day = dayKey()) {
-      update((s) => ({ vacations: [...(s.vacations || []).filter((v) => v.to), { from: day, to: null }] }));
+    /** Time off, { from, to, why }, both days in it: starts it, changes the one there is, or plans the next. */
+    setTimeOff(off, today = dayKey()) {
+      update((s) => ({ vacations: withTimeOff(s, off, today) }));
     },
-    /** Ends the vacation: yesterday was its last day, so today is judged again. A vacation started today is just removed. */
-    endVacation(day = dayKey()) {
-      update((s) => ({
-        vacations: (s.vacations || [])
-          .filter((v) => v.to || v.from < day)
-          .map((v) => (v.to ? v : { ...v, to: dayKey(addDays(parseDay(day), -1)) })),
-      }));
+    /** Ends it before its time: yesterday was its last day, so today is judged again. One that hasn't had a day is just removed. */
+    endTimeOff(today = dayKey()) {
+      update((s) => ({ vacations: withoutTimeOff(s, today) }));
     },
     /** A break you tell about afterwards (see awayGap): those days weren't misses. `yes` false leaves them as they were. */
     answerAway({ from, to }, yes) {
       update((s) => ({
         prefs: { ...s.prefs, awayAnswered: to },
-        ...(yes ? { vacations: [...(s.vacations || []).filter((v) => v.to), { from, to }, ...(s.vacations || []).filter((v) => !v.to)] } : {}),
+        ...(yes ? { vacations: [...(s.vacations || []), { from, to }] } : {}),
       }));
     },
     // ----- Year plan logs -----
@@ -1390,12 +1389,7 @@ export function StoreProvider({ children }) {
     },
     /** Turn a minimum day on or off. */
     setBadDay(day, on) {
-      update((s) => {
-        const badDays = { ...s.badDays };
-        if (on) badDays[day] = true;
-        else delete badDays[day];
-        return { badDays };
-      });
+      update((s) => ({ badDays: withBadDay(s, day, on) }));
     },
     markBackedUp() {
       update(() => ({ lastBackupAt: Date.now() }));

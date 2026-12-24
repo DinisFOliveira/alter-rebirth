@@ -3,6 +3,7 @@
 
 import { dayKey, daysBetween } from './dates';
 import { isCustomPlan, phaseFor, phaseInfoFor } from './plan';
+import { examsOn } from './wellbeing';
 
 /** Every STREAK_BLOCK perfect days in a row give STREAK_XP bonus XP (see progression.js). */
 export const STREAK_BLOCK = 5;
@@ -25,8 +26,19 @@ export function coreIdsOn(state, day) {
   return ids || state.program?.coreIds || [];
 }
 
-/** The core habits that decide a day: today's, or the ones that applied back then. */
-export const coreFor = (state, day) => (day >= dayKey() ? coreHabitIds(state) : coreIdsOn(state, day));
+/** All your core habits on a day: today's, or the ones that applied back then. */
+export const wholeCore = (state, day) => (day >= dayKey() ? coreHabitIds(state) : coreIdsOn(state, day));
+
+/** Of these core habits, the ones that count on a day: only a few in exams, and never one that isn't in your core. */
+function counted(state, day, core) {
+  const exams = core.length > 1 ? examsOn(state, day) : null;
+  if (!exams) return core;
+  const few = core.filter((id) => exams.ids?.includes(id));
+  return few.length ? few : core.slice(0, 1);
+}
+
+/** The core habits that decide a day. */
+export const coreFor = (state, day) => counted(state, day, wholeCore(state, day));
 
 /** A day with no core habits isn't judged: it can't be perfect and it isn't a miss. */
 export const hasCore = (state, day) => coreFor(state, day).length > 0;
@@ -45,7 +57,7 @@ function coreBefore(state, day) {
 export function isPerfectDay(state, day) {
   const done = state.completions[day] || [];
   const all = (ids) => ids.length > 0 && ids.every((id) => done.includes(id));
-  return all(coreFor(state, day)) || all(coreBefore(state, day));
+  return all(coreFor(state, day)) || all(counted(state, day, coreBefore(state, day)));
 }
 
 /**
@@ -87,5 +99,7 @@ export function programStatus(state, today = dayKey()) {
     todayCoreDone: core.filter((id) => doneToday.includes(id)).length,
     coreCount: core.length,
     coreIds: core,
+    // The ones that decide today: all of them, but in exams.
+    dayIds: coreFor(state, today),
   };
 }
