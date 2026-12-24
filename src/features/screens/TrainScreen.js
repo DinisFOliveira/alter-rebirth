@@ -391,7 +391,7 @@ export default function TrainScreen() {
           ) : (
             <>
               {session.finished ? (
-                <WorkoutDone training={training} weights={weights} day={day} today={today} alterName={state.alterName} onMenu={sessionMenu} onKeep={session.program === program.id && sessionDiffers(program, session) ? () => store.saveSessionToProgram(day) : null} />
+                <WorkoutDone complex={!!state.prefs?.fullMuscles} training={training} weights={weights} day={day} today={today} alterName={state.alterName} onMenu={sessionMenu} onKeep={session.program === program.id && sessionDiffers(program, session) ? () => store.saveSessionToProgram(day) : null} />
               ) : (
                 <Card>
                   <View style={styles.rowBetween}>

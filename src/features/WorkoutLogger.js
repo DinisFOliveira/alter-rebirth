@@ -3,7 +3,7 @@ import { Alert, Keyboard, Platform, Pressable, Text, TextInput, View } from 'rea
 import * as Haptics from 'expo-haptics';
 import { Ionicons } from '@expo/vector-icons';
 import { KEYBOARD_DONE, KeyboardDoneBar, showActions } from './components';
-import { JOINTS, MUSCLES } from './exercises';
+import { JOINTS, muscleLabel } from './exercises';
 import { shortDate } from './plan';
 import { STALL_TIPS, bestE1rm, exerciseInfo, isStalled, lastTime, setScore, suggestion, warmupSets, weeksOff } from './training';
 import { accentStyles, colors, MIN_TAP, num, numBold, textOn } from './theme';
@@ -484,7 +484,7 @@ export function ExerciseCard({ ex, index, current, count, day, training, finishe
             {ex.name}
           </Text>
           <Text style={styles.meta}>
-            {MUSCLES[info.muscle]?.label ?? 'Other'} · {info.reps[0]}–{info.reps[1]} {info.secs ? 'seconds' : 'reps'} · rest {clock(restOf(training, ex.name))}
+            {muscleLabel(ex.name, info.muscle)} · {info.reps[0]}–{info.reps[1]} {info.secs ? 'seconds' : 'reps'} · rest {clock(restOf(training, ex.name))}
           </Text>
         </Pressable>
         {!finished ? (

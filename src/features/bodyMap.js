@@ -76,6 +76,38 @@ const PLATES = {
   },
 };
 
+// The same body for the Complex view: some plates are cut in two, the others only change name.
+const F = PLATES.front;
+const B = PLATES.back;
+const FULL = {
+  front: {
+    upperChest: [[[2, 76], [19, 72], [35, 76], [38, 86], [2, 88]]],
+    midChest: [[[2, 91], [38.5, 89], [35, 101], [21, 109], [8, 106], [2, 99]]],
+    frontDelts: [[[32, 65], [42, 65], [47, 78], [49, 100], [43, 84], [36, 74]]],
+    sideDelts: [[[45, 65], [54, 76], [58, 94], [55, 107], [52, 102], [50, 79]]],
+    biceps: [F.arms[0]],
+    forearms: [FOREARM],
+    abs: F.core.slice(0, 4),
+    obliques: F.core.slice(4),
+    quads: F.quads,
+    calves: F.calves,
+  },
+  back: {
+    traps: [B.back[0]],
+    upperBack: [B.back[1]],
+    lats: [B.back[2]],
+    lowerBack: [B.back[3]],
+    rearDelts: [[[38, 65], [44, 65], [49, 79], [51, 101], [48, 98], [42, 84], [32, 75]]],
+    sideDelts: [[[47, 66], [55, 78], [58, 94], [55, 106], [53, 102], [52, 79]]],
+    triceps: B.arms.slice(0, 2),
+    forearms: [FOREARM],
+    obliques: B.core,
+    glutes: [B.hams[0]],
+    hamstrings: B.hams.slice(1),
+    calves: B.calves,
+  },
+};
+
 const n1 = (n) => Math.round(n * 10) / 10;
 
 /** A closed shape through its points, with every corner cut round by its own radius (or `round`). */
@@ -116,15 +148,17 @@ export const EYES = [
   [MID + 6.5, 26],
 ];
 
-const platesOf = (side) =>
-  Object.entries(PLATES[side]).flatMap(([muscle, list]) =>
+const platesOf = (plates) =>
+  Object.entries(plates).flatMap(([muscle, list]) =>
     list.map((points) => {
       const ys = points.map((p) => p[1]);
       return { muscle, points, d: both(points, CRISP), top: Math.min(...ys), bottom: Math.max(...ys) };
     })
   );
 /** Every plate of a side, with its mirror image: { muscle, points, d, top, bottom }. */
-export const BODY_PLATES = { front: platesOf('front'), back: platesOf('back') };
+export const BODY_PLATES = { front: platesOf(F), back: platesOf(B) };
+/** The same for PARTS, the Complex view. */
+export const PART_PLATES = { front: platesOf(FULL.front), back: platesOf(FULL.back) };
 
 /** How far a point is from a plate: 0 inside it. */
 function distance(points, x, y) {
@@ -142,9 +176,9 @@ function distance(points, x, y) {
 const REACH = 14; // a finger is wider than a calf
 
 /** The muscle under a tap at x, y (in the drawing), or the closest one within reach; null for none. */
-export function muscleAt(side, x, y) {
+export function muscleAt(side, x, y, plates = BODY_PLATES) {
   let best = null;
-  for (const p of BODY_PLATES[side]) {
+  for (const p of plates[side]) {
     const d = distance(p.points, Math.abs(x - MID), y);
     if (d <= REACH && (!best || d < best.d)) best = { d, muscle: p.muscle };
   }

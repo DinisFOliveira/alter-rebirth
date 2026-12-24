@@ -1,11 +1,11 @@
 import React from 'react';
 import { Pressable, StyleSheet, Text, View } from 'react-native';
 import { Card, IconButton } from './components';
-import { MUSCLES } from './exercises';
+import { MUSCLES, PARTS } from './exercises';
 import { dayName } from './moneyUi';
 import { BodyMap } from './MuscleMap';
 import { fmt } from './planUi';
-import { milestoneText, weightText, workoutReport } from './strength';
+import { milestoneText, weightText, workoutReport, halfText, partsIn } from './strength';
 import { accentStyles, colors, MIN_TAP, num, numBold } from './theme';
 
 const kg = (n) => `${Math.round(n * 100) / 100}`;
@@ -33,20 +33,22 @@ function Stat({ value, label }) {
   );
 }
 
-/** The top of a finished workout: how it went, without anything to fill in. `onKeep`: puts today's changes in the program, null when there are none. */
-export default function WorkoutDone({ training, weights, day, today, alterName, onMenu, onKeep = null }) {
+/** The top of a finished workout: how it went, without anything to fill in. `onKeep`: puts today's changes in the program, null when there are none. `complex`: the muscles in full (see MuscleMap). */
+export default function WorkoutDone({ training, weights, day, today, alterName, onMenu, onKeep = null, complex = false }) {
   const r = workoutReport(training, weights, day);
   if (!r) return null;
   const best = against(r, today);
+  const all = complex ? PARTS : MUSCLES;
+  const muscles = complex ? partsIn(training, training.sessions[day]) : r.muscles;
   // In one workout, half of the week's aim lights a muscle up.
   const loads = Object.fromEntries(
-    r.muscles.map(([m, n]) => {
-      const part = Math.min(1, n / (MUSCLES[m].target / 2));
+    muscles.map(([m, n]) => {
+      const part = Math.min(1, n / (all[m].target / 2));
       return [m, { part, state: part >= 1 ? 'enough' : 'some' }];
     })
   );
-  const shown = r.muscles.slice(0, SHOWN);
-  const more = r.muscles.length - shown.length;
+  const shown = muscles.slice(0, SHOWN);
+  const more = muscles.length - shown.length;
   return (
     <Card style={styles.card}>
       <View style={styles.head}>
@@ -84,16 +86,16 @@ export default function WorkoutDone({ training, weights, day, today, alterName, 
         </View>
       ))}
 
-      {r.muscles.length ? (
-        <View style={styles.worked} accessible accessibilityLabel={`What you trained: ${r.muscles.map(([m, n]) => `${MUSCLES[m].label}, ${n} ${n === 1 ? 'set' : 'sets'}`).join('. ')}`}>
-          <BodyMap loads={loads} tag="done" width={176} />
+      {muscles.length ? (
+        <View style={styles.worked} accessible accessibilityLabel={`What you trained: ${muscles.map(([m, n]) => `${all[m].label}, ${halfText(n)} ${n === 1 ? 'set' : 'sets'}`).join('. ')}`}>
+          <BodyMap loads={loads} tag={complex ? 'doneFull' : 'done'} complex={complex} width={176} />
           <View style={{ flex: 1, gap: 5 }}>
             {shown.map(([m, n]) => (
               <View key={m} style={styles.muscle}>
                 <Text style={styles.muscleName} numberOfLines={2}>
-                  {MUSCLES[m].label}
+                  {all[m].label}
                 </Text>
-                <Text style={styles.muscleSets}>{n}</Text>
+                <Text style={styles.muscleSets}>{halfText(n)}</Text>
               </View>
             ))}
             {more > 0 ? <Text style={styles.label}>and {more} more</Text> : null}

@@ -2,7 +2,7 @@ import React, { useState } from 'react';
 import { Pressable, StyleSheet, Text, View } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
 import { KeyboardDoneBar, PageSheet } from './components';
-import { MUSCLES } from './exercises';
+import { muscleLabel } from './exercises';
 import FixSets from './FixSets';
 import { shortDate } from './plan';
 import { SheetScroll, SheetTitle } from './sheets';
@@ -44,7 +44,7 @@ function History({ name, day = null, training, onClose }) {
   return (
     <SheetScroll header={header} headerStyle={{ backgroundColor: colors.bg }} contentStyle={styles.body}>
       <Text style={styles.meta}>
-        {MUSCLES[info.muscle]?.label ?? 'Other'} · {info.reps[0]}–{info.reps[1]} {info.secs ? 'seconds' : 'reps'}
+        {muscleLabel(name, info.muscle)} · {info.reps[0]}–{info.reps[1]} {info.secs ? 'seconds' : 'reps'}
       </Text>
       {list.length === 0 ? (
         <Text style={styles.empty}>Nothing logged yet. Tick your first set and its history starts here.</Text>

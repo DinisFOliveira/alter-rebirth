@@ -33,7 +33,7 @@ import { focusTimeOn, withBlock } from './life';
 import { perObject } from './memo';
 import { STREAK_BLOCK, STREAK_XP, coreFor, hasCore, isFirstDay, isPerfectDay, wholeCore } from './program';
 import { REVIEW_XP, isReviewed } from './review';
-import { prsOn } from './training';
+import { prsOn, workSets } from './training';
 import { badDayAvailable, isRestDay, isVacation, withBadDay } from './wellbeing';
 
 export const RULES = {
@@ -51,17 +51,19 @@ export const RULES = {
  *   streak's bonus instead of ending it. Focus counts by the minute, FOCUS_STEP minutes for 1 XP.
  * - fair: firm, and being one core habit short (of 3 or more) is no miss: the bonus slips SLIP days. The core habits
  *   share CORE_XP a day, the others give a little up to EXTRA_MAX, and a workout counts by its sets.
+ * - work: fair, and warm-up sets don't count in a workout.
  * - gentle: fair, and nothing is ever taken away: no strikes, no relapses. Under fair, a rough day (state.badDays,
  *   one a week) goes by these.
  */
 const FIRST = { missCap: Infinity, relapseMax: Infinity, keepHalf: false, byMinute: false, shared: false, gentle: false };
 const FIRM = { ...FIRST, missCap: 3, relapseMax: 500, keepHalf: true, byMinute: true };
 const FAIR = { ...FIRM, shared: true };
+const WORK = { ...FAIR, workOnly: true };
 const GENTLE = { ...FAIR, gentle: true };
 const ROUGH = { ...GENTLE, rough: true };
-export const RULE_SETS = { first: FIRST, firm: FIRM, fair: FAIR, gentle: GENTLE };
+export const RULE_SETS = { first: FIRST, firm: FIRM, fair: FAIR, work: WORK, gentle: GENTLE };
 /** The rules everyone moves to, from the day this version arrives. */
-export const NEW_RULES = 'fair';
+export const NEW_RULES = 'work';
 export const CORE_XP = 60;
 export const EXTRA_XP = 5;
 export const EXTRA_MAX = 15;
@@ -79,7 +81,7 @@ export function ruleSetOn(state, day) {
 /** The rules that judge a day: its set's, or the gentle ones if you called it a rough day. */
 export function rulesOn(state, day) {
   const set = ruleSetOn(state, day);
-  return set.shared && !set.gentle && state.badDays?.[day] ? ROUGH : set;
+  return set.shared && !set.gentle && state.badDays?.[day] ? { ...ROUGH, workOnly: set.workOnly } : set;
 }
 
 const RESTART_DAYS = 2;
@@ -135,7 +137,7 @@ export function sessionXp(state, day) {
 /** A finished workout's XP: by its sets when the rules say so (a full one has FULL_WORKOUT), plus its records. */
 function workoutXp(session, prs, rules) {
   if (!rules.shared) return WORKOUT_XP + PR_XP * prs;
-  const sets = session.exercises.reduce((n, e) => n + e.sets.length, 0);
+  const sets = session.exercises.reduce((n, e) => n + (rules.workOnly ? workSets(e) : e.sets).length, 0);
   return Math.round(WORKOUT_XP * Math.min(1, sets / FULL_WORKOUT)) + PR_XP * Math.min(MAX_PRS, prs);
 }
 
