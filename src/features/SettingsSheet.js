@@ -7,8 +7,8 @@ import { GuidePicker, WhyInput } from './CoachCard';
 import { Button, Card, IconButton, KEYBOARD_DONE, KeyboardDoneBar, PageSheet } from './components';
 import { addDays, dayKey } from './dates';
 import { guideOf } from './guide';
-import { disconnectHealth, healthAvailable } from './health';
-import HealthCard from './HealthCard';
+import { disconnectHealth } from './health';
+import HealthRow from './HealthSheet';
 import ScreenTimeCard from './ScreenTimeCard';
 import { haircutStatus } from './life';
 import { useNow } from './now';
@@ -161,12 +161,7 @@ function SettingsBody({ onClose }) {
         <Text style={styles.section}>SCROLLING</Text>
         <ScreenTimeCard />
 
-        {healthAvailable() ? (
-          <>
-            <Text style={styles.section}>APPLE HEALTH</Text>
-            <HealthCard />
-          </>
-        ) : null}
+        <HealthRow />
 
         <Text style={styles.section}>LIFE</Text>
         <Card>

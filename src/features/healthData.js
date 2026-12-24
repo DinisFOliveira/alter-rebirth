@@ -176,6 +176,13 @@ export function lastCame({ weights, fat, nights, steps, water, workouts, mindful
   return out;
 }
 
+/** The newest day whose data was saved in Health, from what was sent ({ day: value }), or null. Only the day is known, not the hour. */
+export const lastSaved = (sent) =>
+  Object.keys(sent || {})
+    .filter((d) => sent[d])
+    .sort()
+    .pop() ?? null;
+
 /** "04:09", "Yesterday", "12 Dec". */
 export function whenCame(at, now) {
   const day = dayKey(new Date(at));
