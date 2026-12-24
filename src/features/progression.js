@@ -24,7 +24,7 @@
  * which is still open.
  * All this is the 'first' set of rules; RULE_SETS has the others and what they change.
  */
-import { STAGES } from './alter';
+import { stages } from './alter';
 import { addDays, dayKey, daysBetween, parseDay } from './dates';
 import { focusTimeOn, withBlock } from './life';
 import { STREAK_BLOCK, STREAK_XP, coreFor, hasCore, isFirstDay, isPerfectDay } from './program';
@@ -141,7 +141,7 @@ export function levelInfo(xp) {
   const max = level === MAX_LEVEL;
   const into = Math.max(0, xp - LEVEL_XP[level - 1]);
   const need = max ? 0 : LEVEL_XP[level] - LEVEL_XP[level - 1];
-  return { level, into, need, max, rank: STAGES[level - 1].name };
+  return { level, into, need, max, rank: stages()[level - 1].name };
 }
 
 const MAX_POWER = Math.round((RULES.maxMultiplier - 1) / RULES.streakBonus);

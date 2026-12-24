@@ -5,7 +5,7 @@ import * as Haptics from 'expo-haptics';
 import { Ionicons } from '@expo/vector-icons';
 import AlterAvatar from './AlterAvatar';
 import Scenery from './Scenery';
-import { STAGES, stageIndexFor } from './alter';
+import { stages, stageIndexFor } from './alter';
 import { alterMood } from './insights';
 import { useNow } from './now';
 import { progression } from './progression';
@@ -38,7 +38,7 @@ export default function AlterCover({ shown, onOpen }) {
   const today = dayKey(now);
   const prog = progression(state, today);
   const stageIndex = stageIndexFor(prog.level);
-  const stage = STAGES[stageIndex];
+  const stage = stages()[stageIndex];
   const mood = alterMood(state, today, prog.todayPerfect, prog.missedYesterday);
 
   const [enter] = useState(() => new Animated.Value(0)); // the opening fade

@@ -17,7 +17,7 @@ import DayRing from '../DayRing';
 import HabitIcon from '../HabitIcon';
 import { NewCardBanner } from '../MonthCards';
 import { alterMood } from '../insights';
-import { STAGES, STATS, STAT_KEYS, stageIndexFor } from '../alter';
+import { stages, STATS, STAT_KEYS, stageIndexFor } from '../alter';
 import { PLAN_HABITS, nameKey } from '../habitPresets';
 import { goTo, onTap } from '../links';
 import { TabContext, useBarScroll } from '../nav';
@@ -120,7 +120,7 @@ export default function TodayScreen() {
   const prog = progression(state, today);
   const lv = prog;
   const stageIndex = stageIndexFor(lv.level);
-  const stage = STAGES[stageIndex];
+  const stage = stages()[stageIndex];
   const run = programStatus(state, today);
   const away = awayGap(state, today);
   const coreSet = new Set(run.coreIds);

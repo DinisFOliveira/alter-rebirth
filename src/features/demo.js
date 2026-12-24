@@ -18,7 +18,7 @@ import { SLEEP_GOAL_MIN, sleepMinutes } from './sleep';
 import { exerciseInfo, fromLibrary, makeSession } from './training';
 import { STEPS, walletTotal } from './wallet';
 
-export const DEMO_VERSION = 1;
+export const DEMO_VERSION = 2;
 
 const DAYS = 135;
 const GOOD = 0.75; // of the days; on the others some things still get done, which makes it about 75% in all
@@ -370,7 +370,7 @@ function makeUp(seed, now) {
     haircut: shiftDay(today, -whole(12, 24)),
     reminders: { on: false, times: {}, off: {} }, // nothing made up ever sends a notification
     lastBackupAt: now.getTime() - 2 * DAY_MS,
-    prefs: { coreOnly: false, gymMonthly: 29.9 },
+    prefs: { coreOnly: false, gymMonthly: 29.9, alterStyle: 'themed' },
   };
 }
 

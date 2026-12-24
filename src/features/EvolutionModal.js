@@ -2,9 +2,10 @@ import React, { useEffect, useState } from 'react';
 import { Animated, Easing, Modal, Platform, StyleSheet, Text, View } from 'react-native';
 import * as Haptics from 'expo-haptics';
 import AlterAvatar from './AlterAvatar';
-import { STAGES } from './alter';
+import { stages } from './alter';
+import { alterStyle } from './alterStyle';
 import { Button } from './components';
-import { ACCENTS, colors, pixel, pixelBold } from './theme';
+import { accentsOf, colors, pixel, pixelBold } from './theme';
 
 const native = Platform.OS !== 'web';
 const POP = Easing.bezier(0.34, 1.56, 0.64, 1);
@@ -23,7 +24,7 @@ const REVEAL_AT = SHAKE_FROM + SHAKES * SHAKE_MS;
  * An alter unlocked before (reached again after a relapse) plays the same, without the silhouette.
  */
 export default function EvolutionModal({ stage, name, visible, firstTime = true, onClose }) {
-  const s = STAGES[stage];
+  const s = stages()[stage];
   if (!s) return null;
   return (
     <Modal visible={visible} transparent animationType="fade" onRequestClose={onClose}>
@@ -37,6 +38,7 @@ const buzz = (style) => Haptics.impactAsync(style).catch(() => {});
 function Evolution({ s, stage, name, firstTime, onClose }) {
   const [revealed, setRevealed] = useState(false);
   const [done, setDone] = useState(false);
+  const accents = accentsOf(alterStyle());
   const [a] = useState(() => ({
     appear: new Animated.Value(0),
     shake: new Animated.Value(0),
@@ -120,7 +122,7 @@ function Evolution({ s, stage, name, firstTime, onClose }) {
         <Text style={styles.level}>LEVEL {s.minLevel}</Text>
         <Text style={styles.desc}>{s.desc}</Text>
         {s.motivation ? <Text style={styles.motivation}>{s.motivation}</Text> : null}
-        {ACCENTS[stage] !== ACCENTS[stage - 1] ? <Text style={[styles.newColor, { color: s.color }]}>🎨 The app takes your new colour</Text> : null}
+        {accents[stage] !== accents[stage - 1] ? <Text style={[styles.newColor, { color: s.color }]}>🎨 The app takes your new colour</Text> : null}
         <Button label="Continue" color={s.color} onPress={onClose} style={{ alignSelf: 'stretch', marginTop: 24 }} />
       </Animated.View>
 

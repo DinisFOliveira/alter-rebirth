@@ -1,11 +1,14 @@
-import React, { useEffect, useState, useSyncExternalStore } from 'react';
-import { AccessibilityInfo, Animated, Easing, Platform, Pressable, StyleSheet, View } from 'react-native';
-import * as Haptics from 'expo-haptics';
+import React from 'react';
+import { Animated, Pressable, StyleSheet, View } from 'react-native';
 import Svg, { Circle, Defs, LinearGradient, Path, RadialGradient, Stop } from 'react-native-svg';
-import { STAGES } from './alter';
+import AlterMinimal, { MinimalFigure } from './AlterMinimal';
+import AlterPicture, { PictureFigure } from './AlterPicture';
+import { STAGES, stages } from './alter';
 import { alterArt, spark } from './alterArt';
+import { BLINKS, DRIFTS, go, lookOf, useLife } from './alterLife';
+import { pictureOf } from './alterPictures';
+import { alterStyle } from './alterStyle';
 
-const native = Platform.OS !== 'web';
 const SHEET = '0 0 200 200';
 const SMALL = 70; // under this many points, the finest lines are left out
 const clampStage = (stage) => Math.max(0, Math.min(stage, STAGES.length - 1));
@@ -58,15 +61,6 @@ function Shapes({ art, list, id, small, locked }) {
   );
 }
 
-/** What the face shows. Asleep at level 1, half awake at 2; from 3 on it follows the mood, and at 10 it always shines. */
-function lookOf(lv, mood) {
-  if (lv === 1) return 'asleep';
-  if (mood === 'tired') return 'tired';
-  if (lv === 2) return 'half';
-  if (mood === 'fire') return 'fire';
-  return mood === 'proud' || lv === 10 ? 'proud' : 'calm';
-}
-
 /** The open eyes and what shines around them. With `lids` they are shut instead: asleep, or in the middle of a blink. */
 function Eyes({ art, lv, mood, id, small, lids }) {
   const look = lookOf(lv, mood);
@@ -101,8 +95,8 @@ function Mouth({ art, lv, mood }) {
   return <Path d={d} stroke={art.c.light} strokeWidth={1.1} strokeOpacity={0.6} strokeLinecap="round" fill="none" />;
 }
 
-/** The whole figure, still, for a 200 x 200 drawing: inside another Svg (the month card) or in AlterAvatar. */
-export function AlterFigure({ stage = 0, mood = 'calm', locked = false, tag = '', small = false }) {
+/** The whole figure, still, for a 200 x 200 drawing. */
+function DrawnFigure({ stage = 0, mood = 'calm', locked = false, tag = '', small = false }) {
   const i = clampStage(stage);
   const art = alterArt(i);
   // Ids are per level (and `tag`), so two alters on one screen never share a gradient.
@@ -121,81 +115,39 @@ export function AlterFigure({ stage = 0, mood = 'calm', locked = false, tag = ''
   );
 }
 
-// ---------- Its life ----------
-
-// Reduce Motion, asked once for every alter in the app.
-let still = false;
-let asked = false;
-const listeners = new Set();
-const setStill = (v) => {
-  still = !!v;
-  listeners.forEach((l) => l());
-};
-const subscribe = (l) => {
-  listeners.add(l);
-  if (!asked) {
-    asked = true;
-    AccessibilityInfo.isReduceMotionEnabled().then(setStill, () => {});
-    AccessibilityInfo.addEventListener('reduceMotionChanged', setStill);
-  }
-  return () => listeners.delete(l);
-};
-const useStill = () => useSyncExternalStore(subscribe, () => still, () => false);
-
-const BLINK_MS = 11000;
-// Two blinks in eleven seconds, the second one double: how shut the eyes are, from 0 to 1.
-const BLINKS = { inputRange: [0, 0.3, 0.306, 0.316, 0.324, 0.78, 0.786, 0.794, 0.8, 0.812, 0.818, 0.826, 0.832, 1], outputRange: [0, 0, 1, 1, 0, 0, 1, 1, 0, 0, 1, 1, 0, 0] };
-// Each group of sparks goes up and fades, then starts again from below, unseen. At rest both show.
-const DRIFTS = [
-  { at: [0, 0.45, 0.46, 1], y: [0, -9, 9, 0], o: [0.95, 0, 0, 0.95] },
-  { at: [0, 0.25, 0.26, 0.75, 1], y: [-4, -9, 9, 1, -4], o: [0.6, 0, 0, 1, 0.6] },
-];
+/** The alter in the style in use, still, for a 200 x 200 drawing: inside another Svg (the month card, the focus night). */
+export function AlterFigure(props) {
+  const style = alterStyle();
+  const stage = clampStage(props.stage ?? 0);
+  const pic = pictureOf(style, stage);
+  if (pic) return <PictureFigure {...props} pic={pic} stage={stage} />;
+  return style === 'minimal' ? <MinimalFigure {...props} stage={stage} /> : <DrawnFigure {...props} stage={stage} />;
+}
 
 /**
- * The alter, one for each level (`stage` 0 to 9 is level 1 to 10). It breathes, blinks, opens its wings a little and
- * lets sparks go; the drawings stay still and the phone moves them, so React has nothing to do.
+ * The alter, one for each level (`stage` 0 to 9 is level 1 to 10), in the style in use or in `look`. It breathes, blinks
+ * and lets sparks go; the drawings stay still and the phone moves them, so React has nothing to do.
  * Locked alters (`locked`) are a plain black silhouette: no colour, no glow, no face.
  * With `label` it can be touched: a hop, a flash of light and a light tap back.
+ * `round` is the size of the circle it can fill, where it is a portrait: only the pictures do that.
  */
-export default function AlterAvatar({ stage = 0, size = 220, animated = true, mood = 'calm', locked = false, tag = '', label = '' }) {
+export default function AlterAvatar({ stage = 0, size = 220, animated = true, mood = 'calm', locked = false, tag = '', label = '', look, round = 0 }) {
+  const style = look ?? alterStyle();
   const i = clampStage(stage);
+  const props = { stage: i, size, animated, mood, locked, tag, label };
+  const pic = pictureOf(style, i);
+  if (pic) return <AlterPicture {...props} pic={pic} colors={stages(style)[i]} round={round} />;
+  return style === 'minimal' ? <AlterMinimal {...props} /> : <AlterDrawn {...props} />;
+}
+
+/** The default ones, drawn in shapes: it also opens its wings a little. */
+function AlterDrawn({ stage: i, size, animated, mood, locked, tag, label }) {
   const lv = i + 1;
   const art = alterArt(i);
   const id = `${tag}v${lv}`;
   const { c, orbit, wings, body, sparks } = art;
   const small = size < SMALL;
-  const reduced = useStill();
-  const alive = animated && !reduced;
-  const [a] = useState(() => ({
-    breathe: new Animated.Value(0),
-    turn: new Animated.Value(0),
-    blink: new Animated.Value(0),
-    drift: new Animated.Value(0),
-    hop: new Animated.Value(0),
-    flash: new Animated.Value(0),
-  }));
-
-  useEffect(() => {
-    if (!alive) return undefined;
-    const sine = (toValue) => Animated.timing(a.breathe, { toValue, duration: 2200, easing: Easing.inOut(Easing.sin), useNativeDriver: native });
-    const round = (value, duration) => Animated.timing(value, { toValue: 1, duration, easing: Easing.linear, useNativeDriver: native });
-    const loops = [Animated.sequence([sine(1), sine(0)]), round(a.turn, 140000), round(a.blink, BLINK_MS), round(a.drift, 6400)].map((x) => Animated.loop(x));
-    loops.forEach((l) => l.start());
-    return () => {
-      loops.forEach((l) => l.stop());
-      // Back to the pose it is drawn in: never stopped half way through a blink.
-      Object.values(a).forEach((v) => v.setValue(0));
-    };
-  }, [alive, a]);
-
-  const touch = () => {
-    Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light).catch(() => {});
-    const to = (value, toValue, duration, easing) => Animated.timing(value, { toValue, duration, easing, useNativeDriver: native });
-    a.flash.setValue(0);
-    a.hop.setValue(0);
-    Animated.sequence([to(a.flash, 1, 120, Easing.out(Easing.quad)), to(a.flash, 0, 620, Easing.out(Easing.quad))]).start();
-    if (!reduced) Animated.sequence([to(a.hop, 1, 170, Easing.out(Easing.quad)), Animated.spring(a.hop, { toValue: 0, friction: 4, tension: 90, useNativeDriver: native })]).start();
-  };
+  const { a, touch } = useLife(animated && !small && !locked);
 
   const box = { width: size, height: size };
   const u = size / 200; // one unit of the drawing, in points
@@ -221,9 +173,8 @@ export default function AlterAvatar({ stage = 0, size = 220, animated = true, mo
       </Svg>
     </View>
   );
-  if (small || locked) return <View style={box}>{sheet(<AlterFigure stage={i} mood={mood} locked={locked} tag={tag} small={small} />)}</View>;
+  if (small || locked) return <View style={box}>{sheet(<DrawnFigure stage={i} mood={mood} locked={locked} tag={tag} small={small} />)}</View>;
 
-  const go = (value, outputRange) => value.interpolate({ inputRange: [0, 1], outputRange });
   const shut = a.blink.interpolate(BLINKS);
   const blinks = lookOf(lv, mood) !== 'asleep';
   const view = (

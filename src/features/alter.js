@@ -1,5 +1,6 @@
 import { cleanTotal } from './quitRules';
 import { isReviewed } from './review';
+import { alterStyle, isThemed } from './alterStyle';
 
 // Alter ego: evolution stages (by level) and the four stats habits feed.
 
@@ -16,6 +17,23 @@ export const STAGES = [
   { minLevel: 9, name: 'Radiant', color: '#FF9F43', glow: '#80400F', desc: 'Crowned by months of work. People notice the change.', motivation: 'One level left. Finish what you started.' },
   { minLevel: 10, name: 'Reborn', color: '#FFC845', glow: '#80600F', desc: 'Fully reborn. The person you used to be is gone.', motivation: 'You did it. Now keep it: who you are is what you do every day.' },
 ];
+
+/** The themed alters: each level is a world of its own, from a tomb to the stars. `eye` is the light in its eyes and its sparks. */
+const THEMED = [
+  { name: 'Dormant', color: '#DDBB85', glow: '#4A3416', eye: '#FFE3AE', desc: 'A ruler asleep in the tomb, under years of sand. Every habit you complete clears a little more.', motivation: 'Every habit you tick moves some sand.' },
+  { name: 'Stirring', color: '#6FB8FF', glow: '#0F3A66', eye: '#BFE3FF', desc: 'The ice is cracking. The first days are the hardest, and you showed up.', motivation: 'Keep showing up. At level 3 it stands.' },
+  { name: 'Awakened', color: '#D5DCE8', glow: '#5A1A1C', eye: '#FFF0C8', desc: 'On its feet, with an oath to keep. Your consistency is starting to show.', motivation: 'Now it stands guard. Give it something to protect.' },
+  { name: 'Kindled', color: '#FF8A3D', glow: '#6B2A08', eye: '#FFC98A', desc: 'The fire caught, and it burns from the inside. The habits are starting to feel like yours.', motivation: 'Small sparks, every day. That is how fires start.' },
+  { name: 'Focused', color: '#8A90FF', glow: '#1B1F7A', eye: '#C9CEFF', desc: 'Calm, armoured and exact. Distractions bounce off it now.', motivation: 'You are building armour out of routine. Keep stacking days.' },
+  { name: 'Ascending', color: '#B57CFF', glow: '#3A1470', eye: '#E6C8FF', desc: 'It rises from deep water with its own light. You are becoming someone new.', motivation: 'Halfway. The version of you at level 10 is already on the way.' },
+  { name: 'Winged', color: '#3FD0E8', glow: '#0F5060', eye: '#BDF6FF', desc: 'The first wings. What used to be effort is now just who you are.', motivation: 'The hard part is behind you. Do not land now.' },
+  { name: 'Unleashed', color: '#FF6A5C', glow: '#6B120C', eye: '#FFC46B', desc: 'Everything that used to hold you back now fights on your side.', motivation: 'Few get here. Protect your streak like it is the whole point.' },
+  { name: 'Ascended', color: '#FFC845', glow: '#6B4A05', eye: '#FFF1B8', desc: 'Armour of gold, earned one day at a time. People notice the change.', motivation: 'One level left. Finish what you started.' },
+  { name: 'Reborn', color: '#EDE8FF', glow: '#3A3550', eye: '#FFFFFF', desc: 'Armour is not what holds it together any more: stars are. The person you used to be is gone.', motivation: 'You did it. Now keep it: who you are is what you do every day.' },
+].map((s, i) => ({ ...s, minLevel: STAGES[i].minLevel }));
+
+/** The ten alters as the style in use names and colours them. */
+export const stages = (style = alterStyle()) => (isThemed(style) ? THEMED : STAGES);
 
 export function stageIndexFor(level) {
   let index = 0;

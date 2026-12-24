@@ -44,6 +44,7 @@ import TrainScreen from '../features/screens/TrainScreen';
 import { computeXp, levelInfo, useStore } from '../features/store';
 import TabBar from '../features/TabBar';
 import { countSets, forgottenWorkout, sessionName } from '../features/training';
+import { setAlterStyle } from '../features/alterStyle';
 import { colors, setAccent } from '../features/theme';
 import ToastHost, { showToast } from '../features/toast';
 
@@ -268,6 +269,8 @@ export default function Home() {
   });
   const sheetOpen = useSheetOpen();
   useEffect(() => (ready ? onSpendLink((s: Parameters<typeof heardSpend.current>[0]) => heardSpend.current(s)) : undefined), [ready]);
+  // Before anything reads the name or the colour of a level.
+  const look = setAlterStyle(state?.prefs?.alterStyle);
   const stage = state ? stageIndexFor(levelInfo(computeXp(state)).level) : 0;
   const seen = state?.seenStage ?? 0;
   // A relapse can cost an evolution; lower the "seen" stage so evolving again is celebrated again.
@@ -345,10 +348,11 @@ export default function Home() {
   }, [remindKey]);
   if (!state) return <View style={{ flex: 1, backgroundColor: colors.bg }} />;
   const evolved = stage > seen;
-  // The app wears the colour of the alter you have seen: it changes as the level-up closes, and every screen
-  // is mounted again to pick it up.
-  const worn = Math.min(stage, seen);
-  setAccent(worn);
+  // The app wears the colour of the alter you have seen: it changes as the level-up closes (or with another style of
+  // alters), and every screen is mounted again to pick it up.
+  const wornStage = Math.min(stage, seen);
+  setAccent(wornStage, look);
+  const worn = `${look}${wornStage}`;
   // First time this alter is reached: it starts as a black silhouette. Reached again after a relapse: no silhouette.
   const firstTime = stage > Math.max(state.bestStage ?? 0, seen);
   // Every opening of the app (once the alter slides away) brings a soft reminder of a review left
@@ -438,6 +442,7 @@ export default function Home() {
       <PartyHost />
       {/* After the cover and any sheet, so the level-up isn't hidden under them. */}
       <EvolutionModal
+        key={`evolution${look}`}
         visible={evolved && !cover && !sheetOpen}
         firstTime={firstTime}
         stage={stage}
