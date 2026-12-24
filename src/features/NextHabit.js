@@ -29,18 +29,20 @@ export function nextCore(state, now) {
 export default function NextHabit({ state, now }) {
   const next = nextCore(state, now);
   if (!next) return null;
-  const label = next.done ? 'Perfect day' : next.pick ? 'Pick your core habits' : next.habit.name;
+  // An empty app: Today shows the quicker ways to begin (StartCard).
+  const empty = !state.habits.length;
+  const label = next.done ? 'Perfect day' : next.pick ? (empty ? 'Start here' : 'Pick your core habits') : next.habit.name;
   const small = next.habit ? (next.later ? 'TONIGHT' : 'NEXT') : null;
   const count = next.left > 1 ? `${next.left} left` : next.left ? 'Last one' : null;
   return (
     <Pressable
-      onPress={() => goTo('habits')}
+      onPress={() => goTo(empty ? 'today' : 'habits')}
       accessibilityRole="button"
       accessibilityLabel={[small && (next.later ? 'Tonight' : 'Next'), label, count].filter(Boolean).join(', ')}
-      accessibilityHint="Opens today's habits"
+      accessibilityHint={empty ? 'Opens Today' : "Opens today's habits"}
       style={({ pressed }) => [styles.row, pressed && { opacity: 0.7 }]}
     >
-      {next.habit ? <HabitIcon habit={next.habit} /> : <Text style={styles.emoji}>{next.done ? '✅' : '🎯'}</Text>}
+      {next.habit ? <HabitIcon habit={next.habit} /> : <Text style={styles.emoji}>{next.done ? '✅' : empty ? '👋' : '🎯'}</Text>}
       <View style={{ flex: 1 }}>
         {small ? <Text style={styles.small}>{small}</Text> : null}
         <Text style={styles.label} numberOfLines={1}>

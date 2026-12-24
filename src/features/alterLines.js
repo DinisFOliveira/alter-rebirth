@@ -92,6 +92,7 @@ export const SOFT = {
 };
 const AWAY = ['You are on vacation. So am I.', 'Nothing to do today. Enjoy it.', 'Rest is part of the plan. Have fun.'];
 const ILL = ['Rest. Getting well is the only job today.', 'Water, sleep, repeat. I will be here.', 'Nothing can be lost. Get well first.'];
+const EMPTY = ['Nothing to do yet. Pick a few habits on Today.', 'Give me one habit. We start there.', 'You choose the habits. I grow with them.'];
 
 const LOW_DAYS = 2; // days in a row of low mood before it softens
 const EVENING = '17:00';
@@ -126,6 +127,7 @@ export function linesFor(state, now, level, turn = 0) {
   if (state.badDays?.[day] || lowMoodDays(state, day) >= LOW_DAYS) return { lines: asleep ? SOFT.bed : SOFT.day };
   if (asleep) return { lines: voice.bed };
   if (isVacation(state, day)) return { lines: timeOffNow(state, day)?.why === 'ill' ? ILL : AWAY };
+  if (!state.habits.length) return { lines: EMPTY };
   const missing = missingHabits(state, now);
   if (!missing.length) return { lines: voice.done };
   const habit = missing[turn % missing.length];

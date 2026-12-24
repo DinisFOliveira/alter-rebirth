@@ -170,6 +170,7 @@ export function goalStatus(state, day) {
 /**
  * The day's food targets: from the custom goal, or from the year plan (also the default before any
  * goal is set). `mode` says which; `plan` holds the year plan's targets when it's that one.
+ * Before any goal no protein is enough: the plan's numbers aren't yours yet, so no day reaches them.
  */
 export function foodTargets(state, day) {
   const goal = goalOn(state, day);
@@ -178,7 +179,7 @@ export function foodTargets(state, day) {
     return { mode: 'custom', kcal: g.kcal, protein: g.protein, carbs: g.carbs, fat: g.fat, color: AIM_COLOR[goal.reached ? 'maintain' : goal.aim] || '#2BD9A6', label: weeklyLabel(g.weekly), maintenance: g.maintenance };
   }
   const t = dayTargets(state, day);
-  return { mode: 'plan', kcal: t.kcal, protein: t.protein, carbs: t.carbs, fat: t.fat, color: t.info.color, label: `${t.info.name} phase`, maintenance: t.maintenance.value, plan: t };
+  return { mode: 'plan', kcal: t.kcal, protein: goal ? t.protein : Infinity, carbs: t.carbs, fat: t.fat, color: t.info.color, label: `${t.info.name} phase`, maintenance: t.maintenance.value, plan: t };
 }
 
 // ---------- The diary ----------

@@ -140,7 +140,8 @@ export default function CaloriesView() {
   // Where days like this one lead: only once you say the day is fully logged, so it isn't half a day.
   const finished = !!state.nutrition?.done?.[day];
   const plate = plateOf(state, day, back === 0 && !finished, r);
-  const proj = finished ? projection(state, day, lastKg) : null;
+  // Before a goal the app doesn't know what your body burns.
+  const proj = finished && goal ? projection(state, day, lastKg) : null;
   const proteinLeft = t.protein - r.food.protein;
   const ideas = goal && back === 0 && r.food.kcal > 0 && proteinLeft > 0 ? proteinSuggestions(proteinLeft, { own: state.nutrition.recent, kcalLeft: r.left }) : [];
   const leastKcal = goal?.mode === 'custom' ? goalNumbers(goalOn(state, day)).min : 1200;
@@ -171,6 +172,8 @@ export default function CaloriesView() {
   };
 
   const logged = (d) => !!state.nutrition?.diary?.[d]?.length;
+  // Is there any other day to copy from?
+  const canCopy = Object.keys(state.nutrition?.diary || {}).some((d) => d !== day && logged(d));
   const allIds = log.flatMap((grp) => grp.entries.map((e) => e.id));
   const onDay = (d) => (d === today ? 'today' : d === dayKey(addDays(now, -1)) ? 'yesterday' : parseDay(d).toLocaleDateString('en-GB', { day: 'numeric', month: 'short' }));
   const moveJob = (ids, at, copy) =>
@@ -229,7 +232,7 @@ export default function CaloriesView() {
       title: dayLabel,
       anchor: anchorOf(ev),
       items: [
-        { label: 'Copy from another day', icon: 'documents-outline', onPress: () => setCopying('any') },
+        ...(canCopy ? [{ label: 'Copy from another day', icon: 'documents-outline', onPress: () => setCopying('any') }] : []),
         ...(allIds.length ? [{ label: 'Select', icon: 'checkmark-circle-outline', onPress: () => setSelecting([]) }] : []),
         { label: note ? 'Edit note' : 'Add a note', icon: 'create-outline', onPress: () => setNoting(true) },
         ...(allIds.length ? [{ label: 'Save as one of my meals', icon: 'bookmark-outline', onPress: () => setSaving({ totals: r.diary.totals }) }] : []),
@@ -501,16 +504,22 @@ export default function CaloriesView() {
           <Ionicons name="restaurant-outline" size={40} color={colors.muted} />
           <Text style={styles.emptyTitle}>{r.legacy ? 'Only the totals' : 'Nothing logged'}</Text>
           <Text style={styles.emptyText}>
-            {r.legacy ? 'This day has no list of foods. Add one and the totals stay as a “Quick add”.' : 'Add what you ate, or copy from a day you’ve already logged.'}
+            {r.legacy
+              ? 'This day has no list of foods. Add one and the totals stay as a “Quick add”.'
+              : canCopy
+                ? 'Add what you ate, or copy from a day you’ve already logged.'
+                : 'Add what you ate.'}
           </Text>
           <Button label="＋  Add food" onPress={() => setAdding(nowAt)} style={styles.emptyBtn} />
-          <Button
-            label={copyLabel}
-            outline
-            color={colors.text}
-            onPress={() => setCopying('before')}
-            style={[styles.emptyBtn, { marginTop: 10 }]}
-          />
+          {canCopy ? (
+            <Button
+              label={copyLabel}
+              outline
+              color={colors.text}
+              onPress={() => setCopying('before')}
+              style={[styles.emptyBtn, { marginTop: 10 }]}
+            />
+          ) : null}
         </View>
       )}
 
@@ -592,7 +601,7 @@ export default function CaloriesView() {
                 If every day were like this one, you would weigh about <Text style={styles.projKg}>{fmtKg(proj)} kg</Text> in 5 weeks.
               </>
             ) : (
-              'Log your weight to see where days like this one lead.'
+              `${goal ? 'Log your weight' : 'Set a calorie goal'} to see where days like this one lead.`
             )}
           </Text>
           {tooLittle ? (

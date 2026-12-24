@@ -72,8 +72,8 @@ export function refresher(store, load, from) {
       const key = await store.read();
       if (!key) throw new AccountError('none', `The key isn’t on this iPhone. Connect ${from} again.`);
       const account = await load(key);
-      // Disconnected while it was on its way: the account doesn't come back.
-      if (!(await store.read())) throw new AccountError('none', `${from} is disconnected.`);
+      // Disconnected while it was on its way, or connected with another key: this account doesn't come back.
+      if (JSON.stringify(await store.read()) !== JSON.stringify(key)) throw new AccountError('none', `${from} is disconnected.`);
       return account;
     })().finally(() => {
       running = null;
