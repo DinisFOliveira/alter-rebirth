@@ -1,6 +1,11 @@
 import { useEffect, useRef } from 'react';
-import { healthAvailable, onAppFront, syncHealth, useHealth } from './health';
+import { dayKey } from './dates';
+import { healthAvailable, offerHealth, onAppFront, syncHealth, useHealth } from './health';
+import { handmade } from './healthData';
 import { useStore } from './store';
+
+/** Made-up data (see demo.js) never goes to anybody's Health. */
+const mayUse = (state) => !!state && !state.demo && healthAvailable();
 
 /** Keeps Apple Health and the app in step: when it opens, and a little after each change. Draws nothing. */
 export default function HealthSync() {
@@ -8,18 +13,28 @@ export default function HealthSync() {
   const { on } = useHealth();
   const latest = useRef(null);
   useEffect(() => {
-    latest.current = state && { state, importHealth };
+    latest.current = { state, importHealth };
   });
 
   useEffect(() => {
     if (!healthAvailable()) return undefined;
-    return onAppFront(() => latest.current && syncHealth(latest.current.state, latest.current.importHealth));
+    return onAppFront(() => mayUse(latest.current.state) && syncHealth(latest.current.state, latest.current.importHealth));
   }, []);
 
   useEffect(() => {
-    if (!on || !state || !healthAvailable()) return undefined;
+    if (!on || !mayUse(state)) return undefined;
     const id = setTimeout(() => syncHealth(latest.current.state, latest.current.importHealth), 2000);
     return () => clearTimeout(id);
+  }, [on, state]);
+
+  // The moment to offer it: right after you did by hand something it does by itself.
+  const before = useRef(null);
+  useEffect(() => {
+    const was = before.current;
+    before.current = state;
+    if (on || !was || !mayUse(state)) return;
+    const offer = handmade(was, state, dayKey());
+    if (offer) setTimeout(() => offerHealth(offer), 3000); // after the XP it earned
   }, [on, state]);
   return null;
 }

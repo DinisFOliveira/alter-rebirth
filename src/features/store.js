@@ -20,6 +20,7 @@ import { cleanBefore } from './quitRules';
 import { withChecked, withoutSource, withSource } from './cryptoData';
 import { forgetT212 } from './t212';
 import { counts, walletTotal, withWorth } from './wallet';
+import { addWater } from './water';
 import { EMPTY_NUTRITION, QUICK_ADD, entryTime, entryTotals, foodTargets, mealForTime } from './nutrition';
 
 export { addDays, dayKey };
@@ -129,6 +130,7 @@ function makeDefaultState() {
     vacations: [], // [{ from, to }], see wellbeing.js
     money: { ...EMPTY_MONEY }, // spends, budget, subscriptions, goals, wish list, wallet: see money.js and wallet.js
     nutrition: { ...EMPTY_NUTRITION }, // calorie goal, food diary, exercise: see nutrition.js
+    water: {}, // { day: ml } logged in the app, see water.js
   };
 }
 
@@ -1356,6 +1358,15 @@ export function StoreProvider({ children }) {
             programId: program.id,
           },
         };
+      });
+    },
+    // ----- Water -----
+
+    /** `ml` more water (less, to undo). `elsewhere`: what Apple Health counted that day from other places, see water.js. */
+    addWater(day, ml, elsewhere = 0) {
+      update((s) => {
+        const { water, completions } = addWater(s, day, ml, elsewhere);
+        return water === s.water ? {} : { water, completions };
       });
     },
     // ----- Sleep -----
