@@ -148,20 +148,20 @@ export function trendAlerts(state, today) {
 
 // ---------- Runs and challenges ----------
 
-/** Days in a row where `test` holds, ending today (or yesterday while today isn't done yet), and the best ever. */
-function dayRun(test, today, first) {
+/** Days in a row where `test` holds, ending today (or yesterday while today isn't done yet), and the best ever. Time off holds the run. */
+function dayRun(state, test, today, first) {
   let best = 0;
   let run = 0;
   for (let d = first; d <= today; d = shift(d, 1)) {
     if (test(d)) {
       run += 1;
       best = Math.max(best, run);
-    } else if (d !== today) run = 0;
+    } else if (d !== today && !isVacation(state, d)) run = 0;
   }
   return { current: run, best };
 }
 
-/** Full weeks in a row with every planned session, plus this week once it's complete. */
+/** Full weeks in a row with every planned session, plus this week once it's complete. A week with two or more days off holds the run. */
 function trainingWeeks(state, today, first) {
   const perWeek = Math.max(1, sessionsPerWeek(state.training));
   let best = 0;
@@ -172,7 +172,7 @@ function trainingWeeks(state, today, first) {
     if (n >= perWeek) {
       run += 1;
       best = Math.max(best, run);
-    } else if (m !== thisMonday) run = 0;
+    } else if (m !== thisMonday && weekDays(m, shift(m, 6)).filter((d) => isVacation(state, d)).length < 2) run = 0;
   }
   return { current: run, best };
 }
@@ -197,8 +197,8 @@ const challengeTitle = (c, state) => c.title ?? `${c.goal} weeks of ${Math.max(1
 export function challenges(state, today) {
   const first = firstDay(state, today);
   const runs = {
-    protein30: dayRun((d) => proteinHit(state, d), today, first),
-    weigh14: dayRun((d) => weighed(state, d), today, first),
+    protein30: dayRun(state, (d) => proteinHit(state, d), today, first),
+    weigh14: dayRun(state, (d) => weighed(state, d), today, first),
     train4w: trainingWeeks(state, today, first),
   };
   return CHALLENGES.map((c) => ({ ...c, title: challengeTitle(c, state), ...runs[c.key] }));
@@ -212,7 +212,7 @@ export function challengeToCheer(state, today) {
   const cheered = state.prefs?.challengesCheered || [];
   const justWon = (goal, test) => {
     let run = test(today) ? 1 : 0;
-    for (let d = shift(today, -1); run <= goal + 1 && test(d); d = shift(d, -1)) run += 1;
+    for (let d = shift(today, -1); run <= goal + 1 && (test(d) || isVacation(state, d)); d = shift(d, -1)) if (test(d)) run += 1;
     return run === goal || run === goal + 1;
   };
   const won = (c) => {
