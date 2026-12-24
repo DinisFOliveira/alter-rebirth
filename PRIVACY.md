@@ -40,9 +40,9 @@ Some buttons open another app or website, such as a help page, Shortcuts, or a p
 It is optional. If you start or join a group, the app sends:
 
 - the name you typed for the group
-- your best set in up to 40 exercises (weight and repetitions)
-- how much stronger you got in the last weeks, in percent, and over how many exercises
-- this week's workouts: days, sets and total weight
+- your best set in up to 40 exercises (weight and repetitions), and how it grew over the last 12 weeks
+- how much stronger you got in the last four weeks, in percent, and over how many exercises
+- this week's workouts: days, sets (also day by day) and total weight
 
 It is updated while you are in the group, along with the time of the last update. Up to 12 people who have the group's code can see it. Nothing from Apple Health, and no habits, food, body weight, mood or money, is sent.
 

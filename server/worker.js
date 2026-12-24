@@ -14,7 +14,7 @@ const LETTERS = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789'; // none that look like anoth
 const CODE = /^[A-HJ-NP-Z2-9]{8}$/;
 const MOST_MEMBERS = 12;
 const MOST_LIFTS = 40;
-const BIGGEST = 12000; // characters in a request
+const BIGGEST = 24000; // characters in a request
 const QUIET_MS = 90 * 24 * 60 * 60 * 1000; // nobody heard from you in this long: you leave the group
 
 class Refused extends Error {
@@ -44,6 +44,9 @@ const hash = async (text) => [...new Uint8Array(await crypto.subtle.digest('SHA-
 /** A number from 0 to `most`, kept to 1/`per`, or null. */
 const number = (v, most, per = 1) => (typeof v === 'number' && v >= 0 && v <= most ? Math.round(v * per) / per : null);
 
+/** A short list of them. What isn't a number becomes null. */
+const numbers = (list, longest, most, per) => (Array.isArray(list) ? list.slice(-longest) : []).map((v) => number(v, most, per));
+
 /** Letters, numbers and signs people use in a name, 1 to 20 of them as people count: a family emoji is one. */
 export function cleanName(name) {
   // U+200D is what holds a family emoji together. Everything else that can't be seen goes.
@@ -64,10 +67,16 @@ export function cleanScores(s) {
     const reps = number(set?.[1], 200);
     if (/^[A-Za-z][A-Za-z0-9 ()'’&/-]{1,39}$/.test(name) && !(name in {}) && kg != null && reps > 0) lifts[name] = [kg, reps];
   }
+  // The way there: the best at the end of each week, for the lifts above.
+  const past = {};
+  for (const name of Object.keys(lifts)) {
+    const line = numbers(s.past && Object.hasOwn(s.past, name) ? s.past[name] : null, 12, 1500, 10);
+    if (line.some((v) => v != null)) past[name] = line;
+  }
   const w = s?.week;
-  const week = typeof w?.from === 'string' && /^\d{4}-\d\d-\d\d$/.test(w.from) ? { from: w.from, days: number(w.days, 7) ?? 0, sets: number(w.sets, 1000) ?? 0, kg: number(w.kg, 1e6) ?? 0 } : null;
-  const up = s?.up && Number.isFinite(s.up.part) ? { part: number(Math.min(1, Math.max(0, s.up.part)), 1, 1000), lifts: number(s.up.lifts, 100) ?? 0 } : null;
-  return { lifts, week, up };
+  const week = typeof w?.from === 'string' && /^\d{4}-\d\d-\d\d$/.test(w.from) ? { from: w.from, days: number(w.days, 7) ?? 0, sets: number(w.sets, 1000) ?? 0, kg: number(w.kg, 1e6) ?? 0, by: numbers(w.by, 7, 1000).map((v) => v ?? 0) } : null;
+  const up = s?.up && Number.isFinite(s.up.part) ? { part: number(Math.min(1, Math.max(0, s.up.part)), 1, 1000), lifts: number(s.up.lifts, 100) ?? 0, line: numbers(s.up.line, 8, 1, 1000).map((v) => v ?? 0) } : null;
+  return { lifts, past, week, up };
 }
 
 // ---------- The database ----------

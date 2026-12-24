@@ -6,7 +6,7 @@
  * A new feature that needs data to be seen adds it here, and DEMO_VERSION goes up so everyone gets it.
  */
 import { stageIndexFor } from './alter';
-import { myScores, withMembers } from './board';
+import { myScores, withMembers, worth } from './board';
 import { fromMin, toMin } from './clock';
 import { dayKey, parseDay, shiftDay } from './dates';
 import { DEFAULT_CORE, HABIT_GROUPS, PLAN_HABITS, PRESETS_VERSION, SKINCARE, SLEEP_HABIT } from './habitPresets';
@@ -20,7 +20,7 @@ import { exerciseInfo, fromLibrary, makeSession } from './training';
 import { STEPS, walletTotal } from './wallet';
 import { waterGoal } from './water';
 
-export const DEMO_VERSION = 12;
+export const DEMO_VERSION = 14;
 
 const DAYS = 135;
 const GOOD = 0.75; // of the days; on the others some things still get done, which makes it about 75% in all
@@ -30,21 +30,32 @@ const DAY_MS = 24 * 60 * 60 * 1000;
 function demoBoard(training, today, name) {
   const mine = myScores(training, today);
   const at = parseDay(today).getTime();
-  const friend = (id, who, { times, skip, days, up }) => ({
-    id,
-    name: who,
-    at,
-    scores: {
-      lifts: Object.fromEntries(
-        Object.entries(mine.lifts)
-          .filter((_, i) => i % skip !== 1)
-          .map(([lift, [kg, reps]], i) => [lift, [Math.max(kg ? 2.5 : 0, Math.round((kg * (times + ((i * 7) % 5) * 0.03)) / 2.5) * 2.5), Math.max(1, reps - (i % 3))]])
-      ),
-      week: { from: mine.week.from, days, sets: days * 17, kg: days * Math.round(5200 * times) },
-      up: { part: up, lifts: 7 },
-    },
-  });
-  const members = [{ id: 'demo-me', name, at, scores: mine }, friend('demo-b1', 'Rui', { times: 1.08, skip: 5, days: 2, up: 0.012 }), friend('demo-b2', 'Marta', { times: 0.6, skip: 4, days: 3, up: 0.071 }), friend('demo-b3', 'Tiago', { times: 0.88, skip: 3, days: 1, up: 0.034 })];
+  /** How someone got from one number to another, in `n` steps: some weeks nothing, some weeks a jump. */
+  const climb = (seed, from, to, n) => {
+    const { chance, between } = dice(seed);
+    const steps = Array.from({ length: n - 1 }, () => (chance(0.4) ? 0 : between(0.3, 1)));
+    const all = steps.reduce((a, b) => a + b, 0) || 1;
+    return [0, ...steps].map((_, i, list) => from + ((to - from) * list.slice(0, i + 1).reduce((a, b) => a + b, 0)) / all);
+  };
+  // `on`: the sets of each day of the week, from Monday.
+  const friend = (id, who, { seed, times, skip, on, up, gain }) => {
+    const by = mine.week.by.map((_, i) => on.slice(0, i + 1).reduce((a, b) => a + b, 0));
+    const days = on.slice(0, by.length).filter(Boolean).length;
+    const lifts = Object.fromEntries(
+      Object.entries(mine.lifts)
+        .filter(([lift], i) => i % skip !== 1 || ['Bench press', 'Squat', 'Overhead press'].includes(lift))
+        .map(([lift, [kg, reps]], i) => [lift, [Math.max(kg ? 2.5 : 0, Math.round((kg * (times + ((i * 7) % 5) * 0.03)) / 2.5) * 2.5), Math.max(1, reps - (i % 3))]])
+    );
+    const past = Object.fromEntries(Object.entries(lifts).map(([lift, set], i) => [lift, climb(seed + i, worth(set) * (1 - gain), worth(set), 12).map((v) => Math.round(v * 10) / 10)]));
+    const week = { from: mine.week.from, days, sets: by[by.length - 1], kg: days * Math.round(5200 * times), by };
+    return { id, name: who, at, scores: { lifts, past, week, up: { part: up, lifts: 7, line: climb(seed, 0, up, 8) } } };
+  };
+  const members = [
+    { id: 'demo-me', name, at, scores: mine }, 
+    friend('demo-b1', 'Rui', { seed: 11, times: 1.02, skip: 5, on: [16, 0, 18, 0, 17, 0, 0], up: 0.012, gain: 0.05 }),
+    friend('demo-b2', 'Marta', { seed: 23, times: 0.72, skip: 4, on: [18, 17, 0, 16, 0, 18, 0], up: 0.071, gain: 0.24 }),
+    friend('demo-b3', 'Tiago', { seed: 37, times: 0.9, skip: 3, on: [0, 17, 0, 0, 15, 0, 14], up: 0.034, gain: 0.14 }),
+  ];
   return { ...withMembers({ code: 'DEM2AB34', id: 'demo-me', name }, members, '', today, at), sample: true };
 }
 
