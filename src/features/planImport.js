@@ -79,7 +79,7 @@ Round 7 · Money (I can skip it)
 16. What comes in each month, and how much I want to spend in total (fixed costs included). If I don't know, help me find a number I can keep: list what I usually spend and suggest a budget.
 17. My fixed costs with the day each is charged: gym, phone, Spotify, transport pass, insurance.
 18. What I'm saving for (for example a driving licence, a trip, an emergency fund): how much, by when, and what I already have for it.
-Round totals are enough. Never ask for my bank, account numbers, passwords or API keys, and don't recommend specific investments: the app connects to Trading 212 by itself.
+Round totals are enough. Never ask for my bank, account numbers, passwords or API keys, and don't recommend specific investments: the app connects to Trading 212 and Kraken by itself.
 
 Round 8 · My alter
 19. In the app, my "alter" is the stronger version of me that grows as I keep my habits. What do I want to call it? (Suggest 3 names if I'm not sure.)
