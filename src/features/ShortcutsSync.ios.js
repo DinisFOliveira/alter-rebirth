@@ -1,0 +1,71 @@
+import { useEffect, useRef } from 'react';
+import { AppState } from 'react-native';
+import { requireOptionalNativeModule } from 'expo';
+import { dayKey } from './dates';
+import { onAppFront } from './health';
+import { catInfo, eur, guessCat } from './money';
+import { useNow } from './now';
+import { progression } from './progression';
+import { screenOrders, withScreen } from './screenTime';
+import { readSpends, withSpends } from './shortcutSpends';
+import { openSpendLink } from './spendLink';
+import { useStore } from './store';
+import { showToast } from './toast';
+
+// Only the installed iPhone app has the native part (modules/alter-shortcuts): not Expo Go.
+const native = requireOptionalNativeModule('AlterShortcuts');
+const SAVED_MS = 2000; // by then the state with them in it is on the disk
+
+/** Takes over what automations in the Shortcuts app did while this app was closed, and tells the iPhone your limit. Draws nothing. */
+export default function ShortcutsSync() {
+  const { state, applyShortcuts } = useStore();
+  const today = dayKey(useNow());
+  const taken = useRef(new Set());
+  const latest = useRef(state);
+  useEffect(() => {
+    latest.current = state;
+  });
+  const ready = !!state && !state.demo;
+
+  useEffect(() => {
+    if (!native || !ready) return undefined;
+    const take = () => {
+      // The iPhone takes the question as "this app is on the screen now".
+      if (AppState.currentState !== 'active') return;
+      const report = JSON.parse(native.screen());
+      const { ready: spends, odd, ids } = readSpends(native.waitingSpends(), taken.current);
+      applyShortcuts((s) => ({ ...withScreen(s, report), ...withSpends(s, spends) }));
+      if (ids.length) {
+        ids.forEach((id) => taken.current.add(id));
+        setTimeout(() => native.forgetSpends(ids), SAVED_MS);
+      }
+      if (spends.length) showToast(said(latest.current, spends));
+      // One at a time: it opens the sheet for you to finish it.
+      if (odd.length) {
+        native.forgetSpends([odd[0].id]);
+        openSpendLink(odd[0].link);
+      }
+    };
+    const stop = onAppFront(take);
+    // Paid with this app open.
+    const sub = native.addListener('onSpend', take);
+    return () => {
+      stop();
+      sub.remove();
+    };
+    // The day is in here to settle yesterday when midnight comes with the app open.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [ready, today]);
+
+  const orders = ready ? JSON.stringify(screenOrders(state, progression(state, today).level, today)) : null;
+  useEffect(() => {
+    if (native && orders) native.setOrders(orders);
+  }, [orders]);
+  return null;
+}
+
+function said(state, spends) {
+  const [{ amount, place }] = spends;
+  if (spends.length === 1) return `${catInfo(guessCat(state, place)).emoji} ${eur(amount)}${place ? ` at ${place}` : ''}`;
+  return `${spends.length} payments logged, ${eur(spends.reduce((n, x) => n + x.amount, 0))}`;
+}
