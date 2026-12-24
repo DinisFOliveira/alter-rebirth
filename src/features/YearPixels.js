@@ -9,7 +9,6 @@ import { MOOD_COLORS, MOODS } from './review';
 import { PageSheet, SheetScroll, SheetTitle } from './sheets';
 import { useStore } from './store';
 import { colors, MIN_TAP, num, numBold } from './theme';
-import { isVacation } from './wellbeing';
 
 const DAYS = {
   perfect: { color: '#2BD9A6', label: 'Perfect' },
@@ -54,7 +53,7 @@ function Body({ onClose }) {
     Array.from({ length: new Date(m.getFullYear(), m.getMonth() + 1, 0).getDate() }, (_, y) => {
       const day = dayKey(new Date(m.getFullYear(), m.getMonth(), y + 1));
       const mood = state.journal[day]?.mood;
-      const status = day <= today && isVacation(state, day) ? 'away' : dayStatus(state, day, today);
+      const status = dayStatus(state, day, today);
       return { day, x, y, status, mood, color: by === 'mood' ? (MOOD_COLORS[mood - 1] ?? EMPTY) : (DAYS[status]?.color ?? EMPTY) };
     })
   );
