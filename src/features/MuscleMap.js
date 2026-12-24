@@ -2,12 +2,13 @@ import React, { useState } from 'react';
 import { Pressable, StyleSheet, Text, View } from 'react-native';
 import Svg, { Defs, Ellipse, LinearGradient, Path, Stop } from 'react-native-svg';
 import { Ionicons } from '@expo/vector-icons';
-import { BODY_H, BODY_PATH, BODY_PLATES, BODY_W, EYES, JOINT_PATH, muscleAt } from './bodyMap';
+import { BODY_H, BODY_PATH, BODY_PLATES, BODY_W, EYES, JOINT_PATH, PART_PLATES, muscleAt } from './bodyMap';
 import { Card, ProgressBar } from './components';
-import { MUSCLES } from './exercises';
+import { MUSCLES, PARTS } from './exercises';
 import { dayName } from './moneyUi';
 import { shortDate } from './plan';
-import { daysFor, lastTrained, muscleLoad } from './strength';
+import { useStore } from './store';
+import { daysFor, daysForPart, halfText as half, lastTrained, muscleLoad, partsWeek } from './strength';
 import { accentStyles, colors, MIN_TAP, numBold } from './theme';
 
 const EMPTY = '#2C2C42';
@@ -27,14 +28,15 @@ const warm = () => (colors.accentText === colors.fire || colors.accentText === c
 const colorOf = (state) => (state === 'over' ? warm() : state === 'enough' ? mix(colors.accentText, '#FFFFFF', 0.4) : state === 'some' ? mix(colors.accent, colors.accentText, 0.3) : EMPTY);
 
 /** One side of the body. A plate fills from the bottom up; full it shines, and too much turns it warm. */
-function Side({ side, loads, picked, onPick, tag }) {
+function Side({ side, loads, picked, onPick, tag, complex }) {
   const [size, setSize] = useState(null); // only to know where a tap is
-  const plates = BODY_PLATES[side].map((p, i) => ({ ...p, id: `${tag}${side}${i}`, load: loads[p.muscle] || { state: 'none', part: 0 } }));
+  const drawn = complex ? PART_PLATES : BODY_PLATES;
+  const plates = drawn[side].map((p, i) => ({ ...p, id: `${tag}${side}${i}`, load: loads[p.muscle] || { state: 'none', part: 0 } }));
   const tap = (e) => {
     // The phone gives locationX; the browser's click only has offsetX.
     const x = e.nativeEvent.locationX ?? e.nativeEvent.offsetX;
     const y = e.nativeEvent.locationY ?? e.nativeEvent.offsetY;
-    if (size) onPick(muscleAt(side, (x / size.width) * BODY_W, (y / size.height) * BODY_H));
+    if (size) onPick(muscleAt(side, (x / size.width) * BODY_W, (y / size.height) * BODY_H, drawn));
   };
   return (
     <Pressable onPress={onPick ? tap : undefined} disabled={!onPick} onLayout={(e) => setSize(e.nativeEvent.layout)} style={styles.side}>
@@ -79,31 +81,44 @@ function Side({ side, loads, picked, onPick, tag }) {
 }
 
 /** The body from the front and the back. `loads`: { muscle: { state, part } } (see muscleLoad). `onPick(muscle or null)` is told what you tap. */
-export function BodyMap({ loads, picked = null, onPick, tag, width }) {
+export function BodyMap({ loads, picked = null, onPick, tag, width, complex = false }) {
   return (
     <View style={[styles.bodies, width && { width }]}>
-      <Side side="front" loads={loads} picked={picked} onPick={onPick} tag={tag} />
-      <Side side="back" loads={loads} picked={picked} onPick={onPick} tag={tag} />
+      <Side side="front" loads={loads} picked={picked} onPick={onPick} tag={tag} complex={complex} />
+      <Side side="back" loads={loads} picked={picked} onPick={onPick} tag={tag} complex={complex} />
     </View>
   );
 }
 
-const KEYS = Object.keys(MUSCLES);
 const LEGEND = [
   ['some', 'On the way'],
   ['enough', 'Enough'],
   ['over', 'Too much'],
 ];
-const setsText = (n) => `${n} ${n === 1 ? 'set' : 'sets'}`;
+const setsText = (n) => `${half(n)} ${n === 1 ? 'set' : 'sets'}`;
+const VIEWS = [
+  [false, 'Basic'],
+  [true, 'Complex'],
+];
 
 /** Train › Workout: this week's hard sets on a body. `week` comes from weekVolume, `next` is the program day that comes next. */
 export default function MuscleMap({ training, week, today, next }) {
   const [picked, setPicked] = useState(null);
   const [list, setList] = useState(false);
-  const loads = Object.fromEntries(KEYS.map((m) => [m, muscleLoad(m, week.sets[m])]));
+  const { state, setPref } = useStore();
+  const complex = !!state.prefs?.fullMuscles;
+  const all = complex ? PARTS : MUSCLES;
+  const KEYS = Object.keys(all);
+  const full = complex ? partsWeek(training, week.from, today) : null;
+  const sets = full ? full.sets : week.sets;
+  const loads = Object.fromEntries(KEYS.map((m) => [m, muscleLoad(m, sets[m])]));
   const enough = KEYS.filter((m) => loads[m].part >= 1).length;
-  const last = lastTrained(training, today);
-  const none = KEYS.filter((m) => !week.sets[m]);
+  const last = full ? full.last : lastTrained(training, today);
+  const none = KEYS.filter((m) => !sets[m]);
+  const show = (on) => {
+    setPicked(null);
+    setPref('fullMuscles', on);
+  };
 
   return (
     <Card>
@@ -114,17 +129,24 @@ export default function MuscleMap({ training, week, today, next }) {
           <Text style={styles.of}>/{KEYS.length} enough</Text>
         </Text>
       </View>
+      <View style={styles.views} accessibilityRole="radiogroup">
+        {VIEWS.map(([on, label]) => (
+          <Pressable key={label} onPress={() => show(on)} accessibilityRole="radio" aria-checked={complex === on} hitSlop={{ top: 6, bottom: 6 }} style={[styles.view, complex === on && styles.viewOn]}>
+            <Text style={[styles.viewText, complex === on && { color: colors.text }]}>{label}</Text>
+          </Pressable>
+        ))}
+      </View>
       <View
         accessible
         accessibilityRole="image"
-        accessibilityLabel={`Sets this week. ${KEYS.map((m) => `${MUSCLES[m].label} ${week.sets[m]} of ${MUSCLES[m].target}`).join(', ')}`}
+        accessibilityLabel={`Sets this week. ${KEYS.map((m) => `${all[m].label} ${half(sets[m])} of ${all[m].target}`).join(', ')}`}
         style={styles.map}
       >
-        <BodyMap loads={loads} picked={picked} onPick={(m) => setPicked(m === picked ? null : m)} tag="week" />
+        <BodyMap loads={loads} picked={picked} onPick={(m) => setPicked(m === picked ? null : m)} tag={complex ? 'full' : 'week'} complex={complex} />
       </View>
       <View style={styles.panel}>
         {picked ? (
-          <Picked muscle={picked} sets={week.sets[picked]} load={loads[picked]} last={last[picked]} days={daysFor(training, picked)} next={next} today={today} />
+          <Picked info={all[picked]} sets={sets[picked]} load={loads[picked]} last={last[picked]} days={complex ? daysForPart(training, picked) : daysFor(training, picked)} next={next} today={today} />
         ) : (
           <>
             <View style={styles.legend}>
@@ -138,8 +160,10 @@ export default function MuscleMap({ training, week, today, next }) {
             <Text style={[styles.muted, styles.center]} numberOfLines={2}>
               {none.length === KEYS.length
                 ? `A new week since Monday ${shortDate(week.from)}. Tap a muscle to see when you last trained it.`
-                : none.length
-                  ? `Nothing yet for ${none.map((m) => MUSCLES[m].label.toLowerCase()).join(', ')}.`
+                : none.length > 7
+                  ? `${none.length} muscles got nothing yet. Tap one to see its workouts.`
+                  : none.length
+                  ? `Nothing yet for ${none.map((m) => all[m].label.toLowerCase()).join(', ')}.`
                   : 'Every muscle got something this week.'}
             </Text>
           </>
@@ -151,21 +175,21 @@ export default function MuscleMap({ training, week, today, next }) {
       </Pressable>
       {list ? (
         <View style={styles.list}>
-          <Text style={styles.muted}>Since Monday {shortDate(week.from)} · aim 10–20 hard sets per muscle</Text>
+          <Text style={styles.muted}>Since Monday {shortDate(week.from)}{complex ? '. A set counts ½ for a muscle that only helps.' : ' · aim 10–20 hard sets per muscle'}</Text>
           {KEYS.map((key) => {
-            const { label, target } = MUSCLES[key];
-            const n = week.sets[key];
-            const { state } = loads[key];
+            const { label, target } = all[key];
+            const n = sets[key];
+            const load = loads[key].state;
             return (
-              <View key={key} accessible accessibilityLabel={`${label}: ${n} of ${target} sets${last[key] ? `, last trained ${dayName(last[key], today)}` : ''}`}>
+              <View key={key} accessible accessibilityLabel={`${label}: ${half(n)} of ${target} sets${last[key] ? `, last trained ${dayName(last[key], today)}` : ''}`}>
                 <View style={styles.rowBetween}>
                   <Text style={styles.muscle}>{label}</Text>
-                  <Text style={[styles.muscleCount, loads[key].part >= 1 && { color: colorOf(state) }]}>
-                    {n} / {target}
-                    {state === 'over' ? ' · too many' : ''}
+                  <Text style={[styles.muscleCount, loads[key].part >= 1 && { color: colorOf(load) }]}>
+                    {half(n)} / {target}
+                    {load === 'over' ? ' · too many' : ''}
                   </Text>
                 </View>
-                <ProgressBar value={n / target} color={colorOf(state)} height={6} />
+                <ProgressBar value={n / target} color={colorOf(load)} height={6} />
               </View>
             );
           })}
@@ -178,8 +202,8 @@ export default function MuscleMap({ training, week, today, next }) {
 const HINT = { none: 'Nothing yet this week', enough: 'Enough for this week', over: 'More than enough: let it rest' };
 
 /** The muscle you tapped: its sets, when it last worked, and the workouts that train it (★ is next). */
-function Picked({ muscle, sets, load, last, days, next, today }) {
-  const { label, target } = MUSCLES[muscle];
+function Picked({ info, sets, load, last, days, next, today }) {
+  const { label, target } = info;
   const when = last ? dayName(last, today) : null;
   return (
     <View accessible accessibilityLiveRegion="polite">
@@ -188,12 +212,12 @@ function Picked({ muscle, sets, load, last, days, next, today }) {
           {label}
         </Text>
         <Text style={styles.pickedSets}>
-          {sets}
+          {half(sets)}
           <Text style={styles.of}> of {setsText(target)}</Text>
         </Text>
       </View>
       <Text style={styles.muted} numberOfLines={1}>
-        {load.state === 'some' ? `${target - sets} more for enough` : HINT[load.state]}
+        {load.state === 'some' ? `${half(target - sets)} more for enough` : HINT[load.state]}
         {when ? ` · last trained ${when === shortDate(last) ? when : when.toLowerCase()}` : ' · never trained yet'}
       </Text>
       <Text style={styles.muted} numberOfLines={1}>
@@ -210,6 +234,10 @@ const styles = accentStyles(() => ({
   of: { color: colors.muted, fontSize: 14, ...numBold },
   muted: { color: colors.muted, fontSize: 13, lineHeight: 19 },
   center: { textAlign: 'center' },
+  views: { flexDirection: 'row', marginTop: 12, padding: 3, borderRadius: 12, backgroundColor: colors.cardAlt },
+  view: { flex: 1, minHeight: 34, borderRadius: 9, alignItems: 'center', justifyContent: 'center' },
+  viewOn: { backgroundColor: colors.borderHi },
+  viewText: { color: colors.muted, fontSize: 14, fontWeight: '600' },
   map: { marginTop: 8 },
   bodies: { flexDirection: 'row', justifyContent: 'center' },
   side: { flex: 1, maxWidth: 190, aspectRatio: BODY_W / BODY_H },
