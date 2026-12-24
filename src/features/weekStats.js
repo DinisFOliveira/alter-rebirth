@@ -3,9 +3,11 @@
  * show isn't there, and a hard week is never a list of what went wrong.
  */
 import { stageIndexFor } from './alter';
+import { balance } from './balance';
 import { fmtDuration, minutesBetween, roundQuarter, shiftTime } from './clock';
 import { daysBetween, parseDay, shiftDay } from './dates';
 import { foundWins, weekSummary } from './insights';
+import { WHYS, whyPattern } from './guide';
 import { focusTimeOn } from './life';
 import { perObject } from './memo';
 import { dayKind, daySummary, eur } from './money';
@@ -309,6 +311,15 @@ function momentPage(state, week) {
 
 // ---------- One thing for next week ----------
 
+const COUNTED = { 3: 'Three times', 4: 'Four times', 5: 'Five times' };
+const CAUSES = {
+  forgot: (h) => ['Tie it to something', `Do ${h} right after a thing you never forget, like brushing your teeth.`],
+  time: (h) => [`${h} first`, 'What goes first in the morning gets done.'],
+  phone: () => ['The phone sleeps in the kitchen', 'Out of reach is the only limit that works.'],
+  mood: (h) => ['Five minutes count', `${h} for five minutes is a yes. Stop after that if you want.`],
+  much: () => ['One core habit less', 'Fewer that you keep beat many that you don’t.'],
+};
+
 /**
  * The one thing that would help most next week: { key, icon, title, why }. Small, and about what to do, never about
  * what went wrong.
@@ -318,6 +329,17 @@ export function weekFocus(state, week) {
   const away = lights.filter((l) => l.kind === 'away').length;
   if (away >= 4) return { key: 'back', icon: 'leaf', title: 'Come back gently', why: 'One core habit on Monday is enough to start again.' };
 
+  // The same answer three times is a cause, and it can be taken away. A habit that keeps failing can't.
+  const said = whyPattern(state, week.to);
+  if (said) {
+    const about = (state.habits || []).find((h) => h.id === said.id)?.name ?? 'it';
+    const [title, end] = CAUSES[said.why](about);
+    return { key: 'cause', id: said.id, icon: 'key', title, why: `${COUNTED[said.times] ?? `${said.times} times`} you told me: “${WHYS.find((w) => w.key === said.why).label}”. ${end}` };
+  }
+  // One part of life can't pay for another: the week is as good as its weakest one.
+  const parts = balance(state, week.to);
+  if (parts?.lopsided && parts.weakest.key === 'money') return { key: 'money', icon: 'wallet', title: 'Money first', why: `${parts.strongest.label} went well. Money: ${parts.weakest.note.toLowerCase()}.` };
+
   const judged = days.filter((d) => hasCore(state, d) && !isVacation(state, d) && !isRestDay(state, d));
   const perfect = judged.filter((d) => isPerfectDay(state, d)).length;
   const habit = (id) => (state.habits || []).find((h) => h.id === id);
@@ -326,13 +348,13 @@ export function weekFocus(state, week) {
   const doneOn = (id) => days.filter((d) => state.completions?.[d]?.includes(id)).length;
   if (!perfect && (judged.length >= 4 || days.length < 4) && core.length) {
     const easy = habit(most(core, doneOn));
-    return { key: 'one', icon: 'sunny', title: 'One perfect day', why: `Just one, early in the week. Start with ${easy.name}, your easiest.` };
+    return { key: 'one', id: easy.id, icon: 'sunny', title: 'One perfect day', why: `Just one, early in the week. Start with ${easy.name}, your easiest.` };
   }
 
   // The habit that was the only thing between you and a perfect day.
   const alone = (id) => judged.filter((d) => !isPerfectDay(state, d) && missing(d).length === 1 && missing(d)[0] === id).length;
   const last = most(core, alone);
-  if (last && core.length > 1 && alone(last) >= 2) return { key: 'piece', icon: 'flag', title: `${habit(last).name} first`, why: `It was the only thing missing on ${alone(last)} days.` };
+  if (last && core.length > 1 && alone(last) >= 2) return { key: 'piece', id: last, icon: 'flag', title: `${habit(last).name} first`, why: `It was the only thing missing on ${alone(last)} days.` };
 
   const nights = days.map((d) => state.sleep?.[d]).filter((n) => sleepMinutes(n) > 0);
   const avg = nights.length ? Math.round(sum(nights.map(sleepMinutes)) / nights.length) : null;
@@ -359,7 +381,7 @@ export function weekFocus(state, week) {
   const times = rare ? doneOn(rare) : 7;
   if (days.length === 7 && times <= 5) {
     const { name } = habit(rare);
-    return { key: 'more', icon: 'trending-up', title: times ? `${name}, one more day` : `${name}, once`, why: times ? `You did it on ${plural(times, 'day')}. Next week, ${times + 1}.` : 'One day is a good start.' };
+    return { key: 'more', id: rare, icon: 'trending-up', title: times ? `${name}, one more day` : `${name}, once`, why: times ? `You did it on ${plural(times, 'day')}. Next week, ${times + 1}.` : 'One day is a good start.' };
   }
 
   return { key: 'again', icon: 'repeat', title: 'The same again', why: days.length < 4 ? 'A good start. Keep the rhythm.' : 'This week worked. Keep the rhythm.' };
@@ -370,6 +392,8 @@ function endPage(state, week, pages) {
   const xp = sum(days.map((d) => week.earned[d] || 0));
   const page = (key) => pages.find((p) => p?.key === key);
   const [train, sleep, lights] = [page('train'), page('sleep'), page('lights')];
+  const parts = balance(state, week.to);
+  const uneven = parts?.lopsided ? parts : null;
   const upTo = first && first.level < prog.level ? prog.level : null; // a level you moved up to this week
   return {
     key: 'end',
@@ -381,7 +405,7 @@ function endPage(state, week, pages) {
     lights: week.lights,
     streak: prog.streak,
     focus: weekFocus(state, week),
-    title: upTo ? `You reached level ${upTo}` : lights.perfect >= 5 ? 'What a week' : 'That was your week',
+    title: upTo ? `You reached level ${upTo}` : lights.perfect >= 5 ? (uneven ? `Strong week. ${uneven.weakest.label} stayed behind.` : 'What a week') : 'That was your week',
     // What the picture you share says: nothing about money or food.
     lines: [
       lights.perfect ? `${lights.perfect} of ${days.length} days perfect` : lights.big ? `${lights.big} ${lights.title}` : null,

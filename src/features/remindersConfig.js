@@ -4,13 +4,13 @@
  * state.reminders = { on, times: { key: 'HH:MM' }, off: { key: true } }
  */
 import { fromMin, toMin } from './clock';
-import { addDays, dayKey, parseDay } from './dates';
+import { addDays, dayKey, parseDay, shiftDay } from './dates';
 import { bulkShortfall } from './food';
 import { runningTimer } from './habitTimers';
 import { coachLine, toneOf } from './coachLines';
 import { guideOf, isCoach, pressure } from './guide';
 import { VOICES } from './alterLines';
-import { nextInbody } from './plan';
+import { nextInbody, wholeDays } from './plan';
 import { coreHabitIds, isFirstDay, isPerfectDay } from './program';
 import { progression, rulesOn } from './progression';
 import { REMINDERS, timeOf } from './reminderTimes';
@@ -76,7 +76,8 @@ export function shouldRemind(key, state, day, today = dayKey()) {
     case 'weigh':
       return !(isToday && state.body.weights[today] != null);
     case 'food':
-      return !(isToday && state.body.food[today]?.kcal != null);
+      // Breakfast alone isn't the day's log.
+      return !(isToday && wholeDays(state.body, Array.from({ length: 14 }, (_, i) => shiftDay(today, -i))).includes(today));
     case 'review':
       return !(isToday && isReviewed(state.journal[today]));
     case 'eat':
@@ -180,13 +181,25 @@ const namesOf = (habits) => (habits.length > 2 ? `${habits.length} core habits` 
 
 /** Habits you asked to be reminded of, each at its time: they come whatever the other settings are. */
 export function daysNudges(state, day, today = dayKey()) {
-  if (isVacation(state, day)) return [];
+  if (isVacation(state, day) || state.badDays?.[day]) return [];
   const level = progression(state, today).level;
   return Object.entries(state.prefs?.nudges || {}).flatMap(([id, at]) => {
     const h = state.habits.find((x) => x.id === id);
     if (!h || (day === today && (state.completions[today] || []).includes(id))) return [];
     return [{ key: `nudge-${id}`, open: 'habits', at, title: `${h.emoji} ${h.name}`, body: isCoach(state) ? coachLine('push', toneOf(level), day, { habit: h.name }) : 'The reminder you asked for.' }];
   });
+}
+
+const SLEEPING = '22:00';
+
+/** `ms`, or half an hour after you wake up when it falls in the night: good news can wait for the morning. */
+export function awakeAt(ms, wake = '08:00') {
+  const at = new Date(ms);
+  const time = fromMin(at.getHours() * 60 + at.getMinutes());
+  const up = fromMin(toMin(wake) + 30);
+  if (time >= up && time < SLEEPING) return ms;
+  const day = parseDay(time >= SLEEPING ? shiftDay(dayKey(at), 1) : dayKey(at));
+  return day.setHours(Math.floor(toMin(up) / 60), toMin(up) % 60, 0, 0);
 }
 
 /** Your word (guide.js): { at (ms), title, body, open } while it stands, or null. */

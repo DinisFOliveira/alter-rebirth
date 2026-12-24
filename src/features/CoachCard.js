@@ -1,5 +1,5 @@
 import React, { useState } from 'react';
-import { LayoutAnimation, Pressable, Text, View } from 'react-native';
+import { LayoutAnimation, Pressable, Text, TextInput, View } from 'react-native';
 import * as Haptics from 'expo-haptics';
 import { Ionicons } from '@expo/vector-icons';
 import { VOICES } from './alterLines';
@@ -7,15 +7,18 @@ import { balance } from './balance';
 import { nowHHMM, shiftTime } from './clock';
 import { coachLine, toneOf } from './coachLines';
 import { shiftDay } from './dates';
-import { GUIDES, WHYS, isCoach, laterTimes, nextUp, nudgeTime, promiseNow, timeOn, withWhy } from './guide';
-import { coreHabitIds } from './program';
+import { GUIDES, WHYS, isCoach, laterTimes, nextUp, nudgeTime, promiseNow, tidy, timeOn, withWhy } from './guide';
+import { WHY_MAX } from './planImport';
+import { coreHabitIds, isPerfectDay } from './program';
 import { ensurePermission } from './reminders';
+import { isReviewed } from './review';
 import { isAsleep } from './sleep';
 import { dayKey, useStore } from './store';
 import { accentStyles, colors, MIN_TAP } from './theme';
 import { isVacation } from './wellbeing';
 
 const FIVE = 10 * 60 * 1000; // five minutes of it, and a few to get going
+const DAY_OVER = 20;
 
 /**
  * What your coach has to say at this moment: { text, habit, word, area }, or null. `habit` is what it asks for, `word`
@@ -30,6 +33,7 @@ export function coachSays(state, now, level) {
   if (word) return { text: say('broken', { habit: word.habit.name, time: word.time, now: nowHHMM(now) }), habit: word.habit, word };
   const habit = nextUp(state, now);
   if (habit) return { text: ask(level, today, habit), habit };
+  if (now.getHours() >= DAY_OVER && isPerfectDay(state, today) && isReviewed(state.journal[today])) return { text: say('over') };
   // Nothing to ask for: your word, if you kept it, or the part of your week that is out of hand.
   const p = state.prefs?.promise;
   if (p?.day === today && (state.completions[today] || []).includes(p.id)) return { text: say('kept') };
@@ -42,24 +46,27 @@ export function coachSays(state, now, level) {
 
 /**
  * Your coach on Today, over the head of your alter in the ring: it asks for one core habit at a time. You did it, you
- * say when, or you say no and it asks why; every answer changes something. Nothing to ask for, nothing on screen.
+ * say when, or you say no and it asks why; every answer changes something. With nothing to say, `children` take its place.
  */
-export default function CoachCard({ now, level, onDo, onOpen }) {
+export default function CoachCard({ now, level, onDo, onOpen, onRough, children }) {
   const { state, setPref, toggleCore } = useStore();
   const [step, setStep] = useState(null); // 'when' | 'why' | one of WHYS, with the habit it is about
   const today = dayKey(now);
   const tone = toneOf(level);
   const say = (key, fill, slot) => coachLine(key, tone, today, fill, slot);
   const says = coachSays(state, now, level);
-  if (!says && !step) return null;
+  if (!says && !step) return children ?? null;
   const word = says?.word;
   const up = step?.habit ?? says?.habit;
+  const { why: reason } = state.prefs ?? {}; // why you are doing all this, in your own words
   const move = (next) => {
     LayoutAnimation.configureNext(LayoutAnimation.Presets.easeInEaseOut);
     Haptics.selectionAsync().catch(() => {});
     setStep(next);
   };
   // It comes back at that time, also with the app closed.
+  const soon = { label: 'In ten minutes', main: true, onPress: () => promise(now.getTime() + FIVE) };
+  const fine = (label) => ({ label, quiet: true, onPress: () => move(null) });
   const promise = (at, day = today) => {
     ensurePermission().catch(() => {});
     setPref('promise', { id: up.id, at, day });
@@ -86,7 +93,7 @@ export default function CoachCard({ now, level, onDo, onOpen }) {
   let buttons = [];
   if (step?.name === 'when') {
     text = `${up.name}. When?`;
-    buttons = [...laterTimes(state, now, up.id).map((t) => ({ label: t, onPress: () => promise(timeOn(today, t)) })), { label: 'Back', quiet: true, onPress: () => move(null) }];
+    buttons = [...laterTimes(state, now, up.id).map((t) => ({ label: t, onPress: () => promise(timeOn(today, t)) })), fine('Back')];
   } else if (step?.name === 'why') {
     text = say('why');
     buttons = WHYS.map(({ key, label }) => ({ label, onPress: () => answer(key) }));
@@ -97,11 +104,14 @@ export default function CoachCard({ now, level, onDo, onOpen }) {
     text = say('time');
     buttons = [{ label: 'OK', onPress: () => move(null) }];
   } else if (step?.name === 'mood') {
-    text = say('mood');
-    buttons = [
-      { label: 'Five minutes', main: true, onPress: () => promise(now.getTime() + FIVE) },
-      { label: 'Not today', quiet: true, onPress: () => move(null) },
-    ];
+    text = reason ? `You told me why: “${reason}”. Five minutes.` : say('mood');
+    buttons = [{ ...soon, label: 'Five minutes' }, fine('Not today')];
+  } else if (step?.name === 'phone') {
+    text = say('phone', { habit: up.name });
+    buttons = [soon, fine('Not today')];
+  } else if (step?.name === 'ill') {
+    text = say('ill');
+    buttons = [...(onRough ? [{ label: 'Make it a rough day', main: true, onPress: () => { move(null); onRough(); } }] : []), fine('OK')];
   } else if (step?.name === 'much') {
     const only = coreHabitIds(state).length < 2;
     text = say('much');
@@ -109,7 +119,7 @@ export default function CoachCard({ now, level, onDo, onOpen }) {
       ? [{ label: 'OK', onPress: () => move(null) }]
       : [
           { label: 'Take it out of my core', main: true, onPress: () => { toggleCore(up.id); move(null); } },
-          { label: 'Keep it', quiet: true, onPress: () => move(null) },
+          fine('Keep it'),
         ];
   } else if (word && !word.broken) {
     buttons = [{ label: 'Done already', onPress: () => onDo(word.habit) }];
@@ -155,18 +165,86 @@ function ask(level, today, habit) {
   return lines[(Number(today.slice(8)) + habit.name.length) % lines.length].replace('{habit}', () => habit.name);
 }
 
-/** Asked once on Today, and changed in Settings after that. */
+/** Asked once on Today, and changed in Settings after that: how it treats you, and why you are doing this. */
 export function GuideQuestion({ name }) {
-  const { setPref } = useStore();
+  const { state, setPref } = useStore();
+  const [picked, setPicked] = useState(null);
+  const [why, setWhy] = useState('');
+  const next = (fn) => {
+    LayoutAnimation.configureNext(LayoutAnimation.Presets.easeInEaseOut);
+    fn();
+  };
+  const save = () =>
+    next(() => {
+      if (why.trim()) setPref('why', why.trim());
+      setPref('guide', picked);
+    });
   return (
     <View style={styles.card}>
-      <Text style={styles.text}>How should {name} treat you?</Text>
-      <GuidePicker
-        onPick={(key) => {
-          LayoutAnimation.configureNext(LayoutAnimation.Presets.easeInEaseOut);
-          setPref('guide', key);
-        }}
-      />
+      <Text style={styles.text}>{picked ? 'Why are you doing this?' : `How should ${name} treat you?`}</Text>
+      {picked ? (
+        <>
+          <WhyInput value={why} onChange={setWhy} onDone={save} />
+          <Pressable onPress={save} accessibilityRole="button" style={({ pressed }) => [styles.button, styles.main, pressed && { opacity: 0.7 }]}>
+            <Text style={[styles.buttonText, { color: '#FFFFFF' }]}>{why.trim() ? 'Save' : 'Skip'}</Text>
+          </Pressable>
+        </>
+      ) : (
+        <GuidePicker onPick={(key) => next(() => (state.prefs?.why ? setPref('guide', key) : setPicked(key)))} />
+      )}
+    </View>
+  );
+}
+
+/** One sentence of yours, which comes back only when you are about to let go. */
+export function WhyInput({ value, onChange, onDone }) {
+  return (
+    <TextInput
+      value={value}
+      onChangeText={onChange}
+      onBlur={onDone}
+      multiline
+      submitBehavior="blurAndSubmit"
+      returnKeyType="done"
+      maxLength={WHY_MAX}
+      placeholder="One honest sentence. You get it back when you are about to let go."
+      placeholderTextColor={colors.muted}
+      accessibilityLabel="Why you are doing this"
+      style={styles.why}
+    />
+  );
+}
+
+const TIDY = {
+  heavy: (name) => [`You keep missing ${name}, and it costs you every day.`, 'Take it out of my core'],
+  unused: (name) => [`${name}: not once in two weeks.`, 'Put it away'],
+  automatic: (name) => [`${name} is part of you now. Free its place for something harder?`, 'Out of my core'],
+};
+
+/** One question a week, so the app stays as small as what you use (see tidy in guide.js). */
+export function TidyCard({ today }) {
+  const { state, setPref, toggleCore, deleteHabit } = useStore();
+  const ask = tidy(state, today);
+  if (!ask) return null;
+  const { kind, habit } = ask;
+  const [text, label] = TIDY[kind](habit.name);
+  const answer = (go) => {
+    LayoutAnimation.configureNext(LayoutAnimation.Presets.easeInEaseOut);
+    if (go && kind === 'unused') deleteHabit(habit.id);
+    else if (go) toggleCore(habit.id);
+    setPref('tidied', { ...state.prefs?.tidied, [habit.id]: today });
+  };
+  return (
+    <View style={styles.card} accessibilityRole="summary">
+      <Text style={styles.text}>{text}</Text>
+      <View style={styles.buttons}>
+        <Pressable onPress={() => answer(true)} accessibilityRole="button" style={({ pressed }) => [styles.button, pressed && { opacity: 0.7 }]}>
+          <Text style={styles.buttonText}>{label}</Text>
+        </Pressable>
+        <Pressable onPress={() => answer(false)} accessibilityRole="button" style={({ pressed }) => [styles.button, styles.quiet, pressed && { opacity: 0.7 }]}>
+          <Text style={[styles.buttonText, { color: colors.muted }]}>Keep it</Text>
+        </Pressable>
+      </View>
     </View>
   );
 }
@@ -211,6 +289,7 @@ const styles = accentStyles(() => ({
   main: { backgroundColor: colors.accent, borderColor: colors.accent },
   quiet: { backgroundColor: 'transparent', borderColor: 'transparent' },
   buttonText: { color: colors.text, fontSize: 15, fontWeight: '700' },
+  why: { minHeight: 72, borderRadius: 13, borderWidth: 1, borderColor: colors.border, backgroundColor: colors.cardAlt, color: colors.text, fontSize: 16, lineHeight: 22, paddingHorizontal: 14, paddingTop: 12, paddingBottom: 12, textAlignVertical: 'top' },
   guides: { flexDirection: 'row', gap: 10 },
   guide: { flex: 1, padding: 14, borderRadius: 16, gap: 6, backgroundColor: colors.cardAlt, borderWidth: 1.5, borderColor: colors.border },
   guideOn: { borderColor: colors.accentText, backgroundColor: colors.accentSoft },

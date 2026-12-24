@@ -3,6 +3,7 @@ import { Pressable, ScrollView, Text, View } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
 import { Card, IconButton, Segments, Title } from '../components';
 import AttributeRow from '../AttributeRow';
+import { balance } from '../balance';
 import BalanceCard from '../BalanceCard';
 import FoodWeekCard from '../FoodWeekCard';
 import HabitGarden from '../HabitGarden';
@@ -25,6 +26,8 @@ import { trendAlerts } from '../insights';
 import { useNow } from '../now';
 import { dayKey } from '../dates';
 
+const ALERT_AREA = { protein: 'food', train: 'training', sleep: 'sleep' };
+
 export default function StatsScreen() {
   // The page tells the tab bar how it scrolls, so the bar shrinks on the way down.
   const barScroll = useBarScroll();
@@ -44,7 +47,9 @@ export default function StatsScreen() {
   const [habit, setHabit] = useState(null); // the habit whose page is open
   const view = state.prefs?.progressView === 'health' ? 'health' : 'habits';
   const today = dayKey(useNow());
-  const alerts = trendAlerts(state, today);
+  // What holds you back is already on the balance card: said once is enough.
+  const weakest = balance(state, today)?.weakest;
+  const alerts = trendAlerts(state, today).filter((a) => weakest?.level !== 'low' || ALERT_AREA[a.key] !== weakest.key);
 
   return (
     <ScrollView {...barScroll} contentContainerStyle={{ padding: 20, paddingBottom: TAB_BAR_SPACE }}>
@@ -62,9 +67,9 @@ export default function StatsScreen() {
         </Pressable>
       ) : null}
 
-      <AttributeRow />
-
       <BalanceCard state={state} today={today} onOpen={openArea} />
+
+      <AttributeRow />
 
       {alerts.length ? (
         <View style={styles.alerts} accessibilityRole="summary">

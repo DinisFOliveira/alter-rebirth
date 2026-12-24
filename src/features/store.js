@@ -3,6 +3,7 @@ import { Alert } from 'react-native';
 import { shareText } from './backup';
 import { addDays, dayKey, parseDay, shiftDay } from './dates';
 import { NEW_RULES, levelInfo, progression } from './progression';
+import { quickPlan } from './quickPlan';
 import { DEFAULT_CORE, HABIT_PARTS, PLAN_HABITS, PRESETS_VERSION, SKINCARE, SLEEP_HABIT, isWeekly, nameKey, withShortNames } from './habitPresets';
 import { withFinished, withToggled, without } from './habitTimers';
 import { withTickTimes } from './tickTimes';
@@ -35,6 +36,7 @@ const makeHabit = ([name, emoji, stat, per]) => ({
   name,
   emoji,
   stat: stat || 'discipline',
+  added: dayKey(),
   xp: DEFAULT_HABIT_XP,
   ...(nameKey(name) === nameKey(SKINCARE) ? { parts: 'skincare' } : {}),
   ...(per === 'week' ? { per: 'week' } : {}),
@@ -396,6 +398,7 @@ function planExtras(s, p) {
   if (p.sleep || p.training?.time) out.reminders = { ...s.reminders, times, schedule };
   if (p.money?.gymMonthly) out.prefs = { ...s.prefs, gymMonthly: p.money.gymMonthly };
   if (p.guide) out.prefs = { ...(out.prefs || s.prefs), guide: p.guide };
+  if (p.why) out.prefs = { ...(out.prefs || s.prefs), why: p.why };
   if (p.money) {
     const { budget, income, fixed, goals } = p.money;
     out.money = {
@@ -825,6 +828,26 @@ export function StoreProvider({ children }) {
      * follow it, the training split changes, its habits are added (its core habits decide a perfect
      * day from today) and so are its quits. What it replaces can be undone the same day.
      */
+    /** The three questions of a first start, see quickPlan.js. */
+    quickStart({ goal, days, guide }) {
+      const p = quickPlan({ goal, days });
+      update((s) => {
+        let archivedHabits = s.archivedHabits || [];
+        const have = new Set(s.habits.map((h) => nameKey(h.name)));
+        const made = p.habits.filter((h) => !have.has(nameKey(h.name))).map((h) => reviveOrMake(archivedHabits, [h.name, h.emoji, h.stat, h.per]));
+        archivedHabits = archivedHabits.filter((h) => !made.some((m) => m.id === h.id));
+        const habits = [...s.habits, ...made];
+        const coreIds = p.habits.filter((h) => h.core).map((h) => habits.find((x) => nameKey(x.name) === nameKey(h.name)).id);
+        return {
+          habits,
+          archivedHabits,
+          program: withCore(s.program, coreIds),
+          prefs: { ...s.prefs, guide },
+          ...(p.program ? { training: planTraining(s.training, { program: p.program, daysPerWeek: p.days }) } : {}),
+          completions: caughtUp({ ...s, habits }, made),
+        };
+      });
+    },
     applyPlan(p) {
       update((s) => {
         const today = dayKey();
@@ -877,6 +900,7 @@ export function StoreProvider({ children }) {
             schedule: s.reminders?.schedule ?? null,
             gymMonthly: s.prefs?.gymMonthly ?? null,
             guide: s.prefs?.guide ?? null,
+            why: s.prefs?.why ?? null,
             moneyPlan: { budget: s.money.budget, income: s.money.income, subs: s.money.subs, goals: s.money.goals },
             alterName: s.alterName,
             habits: s.habits,
@@ -916,7 +940,7 @@ export function StoreProvider({ children }) {
             ...(u.trainingSetup ? { programs: u.trainingSetup.programs ?? [], programId: u.trainingSetup.programId, baseline: u.trainingSetup.baseline ?? undefined } : {}),
           },
           ...(u.reminderTimes ? { reminders: { ...s.reminders, times: u.reminderTimes, ...('schedule' in u ? { schedule: u.schedule ?? undefined } : {}) } } : {}),
-          ...('gymMonthly' in u ? { prefs: { ...s.prefs, gymMonthly: u.gymMonthly, ...('guide' in u ? { guide: u.guide } : {}) } } : {}),
+          ...('gymMonthly' in u ? { prefs: { ...s.prefs, gymMonthly: u.gymMonthly, ...('guide' in u ? { guide: u.guide } : {}), ...('why' in u ? { why: u.why } : {}) } } : {}),
           ...(u.moneyPlan ? { money: { ...s.money, ...u.moneyPlan } } : {}),
           ...(u.alterName ? { alterName: u.alterName } : {}),
           habits: u.habits,

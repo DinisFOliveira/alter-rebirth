@@ -5,9 +5,10 @@ import { shiftDay } from './dates';
 import { weekToReview } from './insights';
 import { TabContext } from './nav';
 import { REVIEW_XP, isReviewed } from './review';
-import { focusMinutes, haircutStatus, shortClean, socialThisWeek } from './life';
+import { focusMinutes, shortClean, socialThisWeek } from './life';
 import { daySummary, eur } from './money';
 import { fmt } from './planUi';
+import QuitPage from './QuitPage';
 import { celebrate } from './Party';
 import { COMEBACK_XP, SOCIAL_XP, progression } from './progression';
 import { shortDate } from './plan';
@@ -63,7 +64,7 @@ export function AwayCard({ gap, today }) {
 }
 
 /** The day after a miss: don't let it become two (`quiet`: your coach says so already, or you want no pushing). Also shows a comeback or redemption in progress. */
-export function NeverMissTwice({ prog, quiet }) {
+export function NeverMissTwice({ prog, quiet, why }) {
   if (prog.todayVacation) return null;
   const lines = [];
   const slipped = prog.missedYesterday && !prog.todayPerfect && !quiet;
@@ -77,6 +78,8 @@ export function NeverMissTwice({ prog, quiet }) {
     );
   }
   if (!lines.length) return null;
+  // The day after a relapse is the day your own reason is worth the most.
+  if (prog.comebackWaiting && why) lines.push(`You said why: “${why}”.`);
   return (
     <View style={styles.missCard} accessibilityRole="summary">
       <Text style={styles.missTitle}>{slipped ? '↩️ Never miss twice' : '↩️ Getting back up'}</Text>
@@ -95,7 +98,13 @@ export function WeekSummaryCard({ today, now }) {
   const look = weekToReview(state, today, now);
   const [monday, setMonday] = useState(null); // the week whose door was here last: closing its story marks it seen
   if (look && look.monday !== monday) setMonday(look.monday);
-  return <WeekDoor end={look ? shiftDay(look.monday, 6) : null} title="Your week is ready" onSeen={() => setPref('weekSeen', monday)} />;
+  // What it picked for next week isn't said once and forgotten: your coach asks for it first (see guide.js).
+  const onSeen = (story) => {
+    setPref('weekSeen', monday);
+    const { id } = story?.pages.find((p) => p.key === 'end')?.focus ?? {};
+    setPref('weekHabit', id ? { id, from: shiftDay(monday, 7) } : null);
+  };
+  return <WeekDoor end={look ? shiftDay(look.monday, 6) : null} title="Your week is ready" onSeen={onSeen} />;
 }
 
 /** You are off: what for, until when, and a way out. */
@@ -121,10 +130,18 @@ export function VacationBanner() {
   );
 }
 
+const IGNORED = 21; // days without one done: from then on the card is a line, until you open it
+
 /** One social challenge a week, from easy to hard. Going for it is the win, whatever happens. */
 export function SocialCard({ today }) {
   const { state, logSocial, undoSocial } = useStore();
+  const [open, setOpen] = useState(false);
   const s = socialThisWeek(state, today);
+  const since = shiftDay(today, -IGNORED);
+  const ignored = (state.program?.judgeFrom ?? today) < since && !(state.social?.log || []).some((e) => e.day > since);
+  if (ignored && !open) {
+    return <LinkList items={[{ key: 'social', icon: 'chatbubbles', color: colors.accentText, label: 'This week’s challenge', onPress: () => setOpen(true) }]} />;
+  }
   const log = (ok) => {
     logSocial(today, s.challenge.key, ok);
     celebrate({ key: `social-${today}`, emoji: '🗣️', title: ok ? 'Challenge done' : 'You went for it', sub: ok ? `+${SOCIAL_XP} XP` : `That's the whole point. +${SOCIAL_XP} XP` });
@@ -155,28 +172,16 @@ export function SocialCard({ today }) {
   );
 }
 
-/** Every 4 weeks: time for a haircut. */
-export function HaircutNote({ today }) {
-  const { state, setHaircut } = useStore();
-  const h = haircutStatus(state, today);
-  if (!h?.due) return null;
-  return (
-    <View style={styles.socialDone}>
-      <Text style={styles.socialDoneText}>💇 {h.since} days since your last haircut. Book one?</Text>
-      <Pressable onPress={() => setHaircut(today)} accessibilityRole="button" accessibilityLabel="I got a haircut today" style={styles.endBtn}>
-        <Text style={styles.link}>Done today</Text>
-      </Pressable>
-    </View>
-  );
-}
-
 /**
- * The day's tools in one list: the review (a sheet since it left the tab bar), the focus timer (or the
+ * The day's tools in one list: a hand in a hard moment, the review (a sheet since it left the tab bar), the focus timer (or the
  * one running), the minimum day when it can be taken, and someone to talk to.
  */
 export function DayLinks({ today, now, onFocus, onMinimum, onSupport }) {
   const { state } = useStore();
   const openTab = useContext(TabContext);
+  const [quit, setQuit] = useState(null); // the quit whose hard moment is open
+  // The youngest one is the one that pulls.
+  const urge = [...state.quits].sort((a, b) => b.startedAt - a.startedAt)[0];
   const reviewed = isReviewed(state.journal[today]);
   const { money } = state;
   const safe = daySummary(state, today);
@@ -184,6 +189,7 @@ export function DayLinks({ today, now, onFocus, onMinimum, onSupport }) {
   const blocks = state.focus?.[dayKey(now)] || 0;
   const left = t ? Math.max(0, Math.ceil((t.endsAt - now.getTime()) / 60000)) : 0;
   return (
+    <>
     <LinkList
       style={{ marginTop: 4 }}
       items={[
@@ -205,6 +211,10 @@ export function DayLinks({ today, now, onFocus, onMinimum, onSupport }) {
           value: t ? null : `${focusMinutes(state)} min${blocks ? ` · ${blocks} today` : ''}`,
           onPress: onFocus,
         },
+        // An urge lasts minutes: the way out has to be here, not three taps away.
+        urge
+          ? { key: 'hard', icon: 'leaf', color: colors.gold, label: 'Hard moment?', sub: 'One minute of slow breathing', onPress: () => setQuit({ id: urge.id, breathe: true }) }
+          : null,
         // Only when you use Money: the quickest way to log, with what today still has.
         money.log.length || money.budget
           ? {
@@ -222,6 +232,8 @@ export function DayLinks({ today, now, onFocus, onMinimum, onSupport }) {
         onSupport ? { key: 'support', icon: 'heart', color: colors.danger, label: 'Need to talk to someone?', onPress: onSupport } : null,
       ]}
     />
+    <QuitPage open={quit} now={now.getTime()} onClose={() => setQuit(null)} />
+    </>
   );
 }
 
