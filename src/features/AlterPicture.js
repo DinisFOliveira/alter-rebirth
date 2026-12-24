@@ -19,15 +19,14 @@ const SPARKS = [
 ];
 
 /** A themed alter, still, for a 200 x 200 drawing: inside another Svg (the month card, the focus night). */
-export function PictureFigure({ pic, stage = 0, mood = 'calm', locked = false }) {
+export function PictureFigure({ pic, lids, stage = 0, mood = 'calm', locked = false }) {
   const k = 200 / SHEET;
   if (locked) return <SvgImage href={pic.dark} x={0} y={0} width={200} height={200} />;
   return (
     <>
       <SvgImage href={pic.base} x={0} y={0} width={200} height={200} />
-      {pic.eyes && mood === 'asleep' ? (
-        <Path d={lidsOf(pic.pupils)} transform={`scale(${k})`} stroke={LID} strokeWidth={9} strokeLinecap="round" fill="none" />
-      ) : pic.eyes ? (
+      {pic.eyes && mood === 'asleep' && lids ? <Path d={lidsOf(pic.pupils)} transform={`scale(${k})`} stroke={LID} strokeWidth={9} strokeLinecap="round" fill="none" /> : null}
+      {pic.eyes && mood !== 'asleep' ? (
         <G opacity={lookOf(stage + 1, mood) === 'tired' ? 0.5 : 1}>
           <SvgImage href={pic.eyes} x={pic.box[0] * k} y={pic.box[1] * k} width={pic.box[2] * k} height={pic.box[3] * k} />
         </G>
@@ -39,11 +38,12 @@ export function PictureFigure({ pic, stage = 0, mood = 'calm', locked = false })
 /**
  * A themed alter. The picture stays as it is and the phone moves its pieces: it breathes, blinks, its own light pulses
  * (lava, ice, flames) and sparks go up, or sand comes down while it sleeps. `round` shows it as a portrait in a circle
- * of that size, from the chest up. See AlterAvatar for the rest.
+ * of that size, from the chest up. Asleep, `lids` draws its shut eyes; without, the armour is empty (the Mythic ones).
+ * See AlterAvatar for the rest.
  */
-export default function AlterPicture({ pic, colors: c, stage, size, round, animated, mood, locked, tag, label }) {
+export default function AlterPicture({ pic, lids, colors: c, stage, size, round, animated, mood, locked, tag, label, onTouch }) {
   const lv = stage + 1;
-  const { a, touch } = useLife(animated && !locked, mood === 'asleep');
+  const { a, touch } = useLife(animated && !locked, mood === 'asleep', onTouch);
   const id = `${tag}p${lv}`;
   if (locked) return <Image source={pic.dark} style={{ width: size, height: size }} resizeMode="contain" fadeDuration={0} />;
   // Small: head and shoulders, or there would be nothing to tell them apart by.
@@ -84,11 +84,12 @@ export default function AlterPicture({ pic, colors: c, stage, size, round, anima
         {layer(pic.base)}
         {/* Its own light, stronger with every breath. */}
         <Animated.View style={[FILL, { opacity: go(a.breathe, asleep ? [0, 0.15] : [0.08, 0.5]) }]}>{layer(pic.glow)}</Animated.View>
-        {pic.eyes && asleep ? (
+        {pic.eyes && asleep && lids ? (
           <Svg width={S} height={S} viewBox={`0 0 ${SHEET} ${SHEET}`} style={FILL}>
             <Path d={lidsOf(pic.pupils)} stroke={c.eye} strokeWidth={9} strokeOpacity={0.85} strokeLinecap="round" fill="none" />
           </Svg>
-        ) : pic.eyes ? (
+        ) : null}
+        {pic.eyes && !asleep ? (
           <Animated.View
             style={{
               position: 'absolute',

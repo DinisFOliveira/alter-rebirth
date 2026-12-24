@@ -115,10 +115,10 @@ export function MinimalFigure({ stage = 0, mood = 'calm', locked = false, tag = 
 }
 
 /** A minimalistic alter that breathes. See AlterAvatar for what it takes. */
-export default function AlterMinimal({ stage, size, animated, mood, locked, tag, label }) {
+export default function AlterMinimal({ stage, size, animated, mood, locked, tag, label, onTouch }) {
   const s = STAGES[stage];
   const lv = stage + 1;
-  const { a, touch } = useLife(animated && !locked, mood === 'asleep');
+  const { a, touch } = useLife(animated && !locked, mood === 'asleep', onTouch);
   const id = `${tag}aura${lv}`;
   const view = (
     <Animated.View style={{ width: size, height: size, alignItems: 'center', justifyContent: 'center', transform: [{ translateY: go(a.hop, [0, -size * 0.06]) }] }}>

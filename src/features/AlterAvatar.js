@@ -121,7 +121,7 @@ export function AlterFigure(props) {
   const style = alterStyle();
   const stage = clampStage(props.stage ?? 0);
   const pic = pictureOf(style, stage);
-  if (pic) return <PictureFigure {...props} pic={pic} stage={stage} />;
+  if (pic) return <PictureFigure {...props} pic={pic} stage={stage} lids={style !== 'mythic'} />;
   return style === 'minimal' ? <MinimalFigure {...props} stage={stage} /> : <DrawnFigure {...props} stage={stage} />;
 }
 
@@ -129,26 +129,26 @@ export function AlterFigure(props) {
  * The alter, one for each level (`stage` 0 to 9 is level 1 to 10), in the style in use or in `look`. It breathes, blinks
  * and lets sparks go; the drawings stay still and the phone moves them, so React has nothing to do.
  * Locked alters (`locked`) are a plain black silhouette: no colour, no glow, no face.
- * With `label` it can be touched: a hop, a flash of light and a light tap back.
+ * With `label` it can be touched: a hop, a flash of light and a light tap back, and `onTouch`.
  * `round` is the size of the circle it can fill, where it is a portrait: only the pictures do that.
  */
-export default function AlterAvatar({ stage = 0, size = 220, animated = true, mood = 'calm', locked = false, tag = '', label = '', look, round = 0 }) {
+export default function AlterAvatar({ stage = 0, size = 220, animated = true, mood = 'calm', locked = false, tag = '', label = '', onTouch, look, round = 0 }) {
   const style = look ?? alterStyle();
   const i = clampStage(stage);
-  const props = { stage: i, size, animated, mood, locked, tag, label };
+  const props = { stage: i, size, animated, mood, locked, tag, label, onTouch };
   const pic = pictureOf(style, i);
-  if (pic) return <AlterPicture {...props} pic={pic} colors={stages(style)[i]} round={round} />;
+  if (pic) return <AlterPicture {...props} lids={style !== 'mythic'} pic={pic} colors={stages(style)[i]} round={round} />;
   return style === 'minimal' ? <AlterMinimal {...props} /> : <AlterDrawn {...props} />;
 }
 
 /** The default ones, drawn in shapes: it also opens its wings a little. */
-function AlterDrawn({ stage: i, size, animated, mood, locked, tag, label }) {
+function AlterDrawn({ stage: i, size, animated, mood, locked, tag, label, onTouch }) {
   const lv = i + 1;
   const art = alterArt(i);
   const id = `${tag}v${lv}`;
   const { c, orbit, wings, body, sparks } = art;
   const small = size < SMALL;
-  const { a, touch } = useLife(animated && !small && !locked, mood === 'asleep');
+  const { a, touch } = useLife(animated && !small && !locked, mood === 'asleep', onTouch);
 
   const box = { width: size, height: size };
   const u = size / 200; // one unit of the drawing, in points

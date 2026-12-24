@@ -46,9 +46,9 @@ export function lookOf(lv, mood) {
 
 /**
  * The values that move an alter (`a`), looping while `animated` and unless the phone asks for less motion, and what a
- * touch does. `asleep`: it breathes slowly.
+ * touch does (`onTouch` too). `asleep`: it breathes slowly.
  */
-export function useLife(animated, asleep = false) {
+export function useLife(animated, asleep = false, onTouch) {
   const reduced = useSyncExternalStore(subscribe, () => still, () => false);
   const alive = animated && !reduced;
   const [a] = useState(() => ({
@@ -74,6 +74,7 @@ export function useLife(animated, asleep = false) {
   }, [alive, asleep, a]);
 
   const touch = () => {
+    onTouch?.();
     Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light).catch(() => {});
     const to = (value, toValue, duration, easing) => Animated.timing(value, { toValue, duration, easing, useNativeDriver: native });
     a.flash.setValue(0);
