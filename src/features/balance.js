@@ -44,7 +44,8 @@ function foodArea(state, today, days) {
   if (!state.nutrition?.goal) return null;
   const food = state.body?.food || {};
   const past = days.filter((d) => d < today);
-  if (!past.length || !past.some((d) => food[d]?.kcal != null)) return null;
+  // Without a goal no day can be on target.
+  if (!state.nutrition?.goal || !past.some((d) => food[d]?.kcal != null)) return null;
   // Half for the calories, half for the protein. A day you didn't log can't be called good.
   const share = (d) => {
     const ate = food[d];

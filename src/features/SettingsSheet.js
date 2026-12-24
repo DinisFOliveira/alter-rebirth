@@ -1,6 +1,7 @@
 import React, { useState } from 'react';
 import { Alert, Linking, Platform, Pressable, StyleSheet, Switch, Text, TextInput, View } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
+import { forgetCopies } from './backup';
 import BackupCard from './BackupCard';
 import ChallengesCard from './ChallengesCard';
 import { GuidePicker, WhyInput } from './CoachCard';
@@ -11,6 +12,7 @@ import { disconnectHealth } from './health';
 import HealthRow from './HealthSheet';
 import { haircutStatus } from './life';
 import { useNow } from './now';
+import { followsPlan } from './nutrition';
 import { parseNumber } from './planUi';
 import LevelsCard from './LevelsCard';
 import PlanSetupSheet from './PlanSetupSheet';
@@ -77,14 +79,14 @@ function SettingsBody({ onClose }) {
           <Pressable
             onPress={() => setPlanOpen(true)}
             accessibilityRole="button"
-            accessibilityLabel={custom ? `Your plan: ${state.plan.name}` : 'Your plan: the year plan. Make one of your own'}
+            accessibilityLabel={custom ? `Your plan: ${state.plan.name}` : followsPlan(state) ? 'Your plan: the year plan. Make one of your own' : 'Make a plan with an AI'}
             style={styles.planRow}
           >
             <View style={styles.planIcon}>
               <Ionicons name="compass" size={22} color={colors.accentText} />
             </View>
             <View style={{ flex: 1 }}>
-              <Text style={styles.label}>{custom ? state.plan.name : 'Year plan'}</Text>
+              <Text style={styles.label}>{custom ? state.plan.name : followsPlan(state) ? 'Year plan' : 'Make a plan with an AI'}</Text>
               {custom ? <Text style={styles.small}>{planDays(state.plan)} days</Text> : null}
             </View>
             <Ionicons name="chevron-forward" size={18} color={colors.muted} />
@@ -245,11 +247,12 @@ function SettingsBody({ onClose }) {
           onPress={() =>
             ask(
               'Erase everything?',
-              'Habits, food, workouts, money, reviews and XP will be deleted, and Trading 212 and Kraken disconnected. This cannot be undone.',
+              `Habits, food, workouts, money, reviews and XP will be deleted, and Trading 212 and Kraken disconnected.${state.board ? ' You also leave your group of friends.' : ''} This cannot be undone.`,
               'Erase',
               () => {
                 // Otherwise Health would fill the empty app again.
                 disconnectHealth({ forget: true });
+                forgetCopies();
                 resetAll();
                 onClose();
               }

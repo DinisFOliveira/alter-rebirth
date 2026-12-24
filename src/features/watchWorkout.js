@@ -8,6 +8,7 @@ const MIN = 60 * 1000;
 const HOUR = 60 * MIN;
 const SHORT = 5; // minutes: started by mistake
 const BEFORE = 3 * HOUR; // typed in after the gym
+const TYPED = 20 * MIN; // ticking it all afterwards takes less than doing it
 const OPEN_FOR = 3 * HOUR;
 const RECENT = 3 * HOUR;
 
@@ -18,7 +19,8 @@ const apart = (list) => list.reduce((kept, w) => (kept.some((k) => shared(k, w) 
 
 /**
  * What the watch measured of a session, or null. `workouts` are the strength ones in Health, oldest first:
- * [{ start, end, minutes, kcal, bpm }]. All that ran at the same time, or else the last one before it.
+ * [{ start, end, minutes, kcal, bpm }]. All that ran at the same time. If it was only typed in afterwards, the last
+ * one before it.
  */
 export function watchOf(session, workouts, now = Date.now()) {
   if (!session?.startedAt) return null;
@@ -28,7 +30,9 @@ export function watchOf(session, workouts, now = Date.now()) {
   const own = { start: session.startedAt, end: Math.max(session.startedAt + 1, until) };
   const real = apart(workouts.filter((w) => w.minutes >= SHORT));
   const during = real.filter((w) => shared(own, w) > 0);
-  const mine = during.length ? during : real.filter((w) => w.end <= own.start && own.start - w.end <= BEFORE).slice(-1);
+  const typed = session.finished && last - session.startedAt < TYPED;
+  const before = typed ? real.filter((w) => w.end <= own.start && own.start - w.end <= BEFORE).slice(-1) : [];
+  const mine = during.length ? during : before;
   if (!mine.length) return null;
   const sum = (key) => mine.reduce((n, w) => n + (w[key] || 0), 0);
   const heart = mine.filter((w) => w.bpm > 0);

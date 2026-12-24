@@ -63,8 +63,14 @@ async function pricesFor(held) {
     if (e.code !== 'pair') throw e;
     return ask('/0/public/Ticker');
   });
-  const stocks = held.some((h) => h.stock) ? ask('/0/public/Ticker?asset_class=tokenized_asset').catch(() => ({})) : {};
-  return { ...(await stocks), ...(await coins) };
+  // No answer is no reason to call them worth nothing: then the numbers from before stay.
+  const stocks = held.some((h) => h.stock)
+    ? ask('/0/public/Ticker?asset_class=tokenized_asset').catch((e) => {
+        if (e.code !== 'pair') throw e;
+        return {};
+      })
+    : {};
+  return Object.assign({}, ...(await Promise.all([stocks, coins])));
 }
 
 async function load(key) {

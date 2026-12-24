@@ -18,7 +18,9 @@ const NOT_MONEY = ['KFEE', 'FEE'];
  * earning rewards…), and a staked one can say for how many days. `stock`: a share as a token, like "TSLAx.T".
  */
 export function assetOf(balance) {
-  const [whole, ...how] = balance.split('.');
+  // Only capitals come after the point: the one in "BRK.Bx" is part of the name.
+  const [, whole, kept] = /^(.+?)((?:\.[A-Z0-9]+)*)$/.exec(balance) || [balance, balance, ''];
+  const how = kept.split('.');
   const plain = how.includes('S') ? whole.replace(/^([A-Z]+)\d\d$/, '$1') : whole;
   const old = OLD.exec(plain);
   const base = old ? old[1] || old[2] : SAME[plain] || plain;
@@ -75,4 +77,4 @@ export function readKraken(held, prices) {
 }
 
 /** Does a key do more than look? It must not be able to trade, withdraw or move anything. */
-export const canMove = (permissions) => (Array.isArray(permissions) ? permissions : []).some((p) => !/^(query|export|view|read)/i.test(p) && /withdraw|deposit|trad|order|earn|transfer|allocat/i.test(p));
+export const canMove = (permissions) => (Array.isArray(permissions) ? permissions : []).some((p) => !/^(query|export|view|read)|\bws\b|websocket/i.test(p));

@@ -36,7 +36,7 @@ export const DEFAULT_CORE = [PLAN_HABITS.weighIn, PLAN_HABITS.logFood, PLAN_HABI
 export const HABIT_GROUPS = [
   {
     key: 'plan',
-    title: 'Year plan',
+    title: 'Weight goal',
     emoji: '⚖️',
     since: 2,
     habits: [

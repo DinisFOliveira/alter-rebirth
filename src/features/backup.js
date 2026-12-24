@@ -4,7 +4,7 @@
  */
 import { Platform } from 'react-native';
 import * as DocumentPicker from 'expo-document-picker';
-import { File, Paths } from 'expo-file-system';
+import { Directory, File, Paths } from 'expo-file-system';
 import * as Sharing from 'expo-sharing';
 import { dayKey } from './dates';
 
@@ -53,6 +53,18 @@ export async function shareText(saved) {
   if (!(await Sharing.isAvailableAsync())) throw new Error('Sharing is not available on this device.');
   await Sharing.shareAsync(file.uri, { mimeType: 'application/json', UTI: 'public.json', dialogTitle: 'Save your backup' });
   return true;
+}
+
+/** Erasing everything: the copies made to share or open a backup go too. */
+export function forgetCopies() {
+  if (Platform.OS === 'web') return;
+  try {
+    for (const f of Paths.cache.list()) if (f instanceof File && f.name.startsWith(APP) && f.name.endsWith('.json')) f.delete();
+    const picked = new Directory(Paths.cache, 'DocumentPicker');
+    if (picked.exists) picked.delete();
+  } catch {
+    // iOS clears this folder by itself too.
+  }
 }
 
 /** Lets you pick a backup file; returns { state } or { error }, or null if you cancel. */

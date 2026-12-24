@@ -1,6 +1,6 @@
 import React from 'react';
 import { Pressable, Text, View } from 'react-native';
-import { estimatedMaintenance } from './plan';
+import { DEFAULT_PLAN, estimatedMaintenance } from './plan';
 import { NumberField, fmt } from './planUi';
 import { useStore } from './store';
 import { accentStyles, colors, MIN_TAP } from './theme';
@@ -21,11 +21,16 @@ const FIELDS = [
   ],
 ];
 
+const BODY = ['startWeight', 'heightCm', 'age'];
+
 /** The plan's starting numbers, editable. Maintenance is only used until it can be measured. */
 export default function PlanFields() {
   const { state, updatePlan } = useStore();
   const plan = state.plan;
   const estimate = estimatedMaintenance(plan);
+  // Still the examples, or what the app worked out: maintenance follows your body until you type your own.
+  const worked = plan.maintenance === estimate || [...BODY, 'maintenance'].every((k) => plan[k] === DEFAULT_PLAN[k]);
+  const change = (key, v) => updatePlan({ [key]: v, ...(worked && BODY.includes(key) ? { maintenance: estimatedMaintenance({ ...plan, [key]: v }) } : {}) });
 
   return (
     <View style={{ gap: 10 }}>
@@ -41,7 +46,7 @@ export default function PlanFields() {
               max={max}
               decimals={decimals}
               // A starting number can be changed, never left empty.
-              onCommit={(v) => (v == null ? null : updatePlan({ [key]: v }))}
+              onCommit={(v) => (v == null ? null : change(key, v))}
             />
           ))}
         </View>

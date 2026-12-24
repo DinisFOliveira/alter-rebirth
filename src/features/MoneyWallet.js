@@ -1,5 +1,5 @@
 import React, { useEffect, useState } from 'react';
-import { ActivityIndicator, AppState, Pressable, StyleSheet, Text, TextInput, View } from 'react-native';
+import { ActivityIndicator, Pressable, StyleSheet, Text, TextInput, View } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
 import { KEY_FRESH } from './accountKey';
 import AccountSheet from './AccountSheet';
@@ -17,34 +17,9 @@ import { refreshT212 } from './t212';
 import { colors, MIN_TAP, num, numBold } from './theme';
 import SavingsJar from './SavingsJar';
 import { showToast } from './toast';
+import { useLive } from './useLive';
 import { amountIn, counts, kindInfo, staleDays, stepFor, stepReached, walletTotal, worthChange } from './wallet';
 import WorthChart from './WorthChart';
-
-/**
- * An account that updates itself, when you open the page or come back to the app: how the last time went and
- * refresh() to do it now. `at`: when its numbers are from. `load` may return a note about what didn't come.
- */
-function useLive(at, fresh, load) {
-  const [last, setLast] = useState(/** @type {{ busy: boolean, error: string | null, code?: string, at?: number, note?: string | null }} */ ({ busy: false, error: null }));
-  const refresh = async () => {
-    setLast({ busy: true, error: null });
-    try {
-      setLast({ busy: false, error: null, note: await load() });
-    } catch (e) {
-      setLast({ busy: false, error: e.message, code: e.code, at });
-    }
-  };
-  useEffect(() => {
-    if (!at) return undefined;
-    const check = () => Date.now() - at > fresh && refresh();
-    check();
-    const sub = AppState.addEventListener('change', (s) => s === 'active' && check());
-    return () => sub.remove();
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [at]);
-  // What went wrong is old news once there are newer numbers, like after connecting again with a new key.
-  return { ...(last.error && last.at !== at ? { busy: last.busy, error: null } : last), refresh };
-}
 
 /** Money › Wallet: what you have, what you are saving for, and what you kept without trying. */
 export default function MoneyWallet({ now, today }) {

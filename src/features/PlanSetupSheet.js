@@ -6,6 +6,7 @@ import { File } from 'expo-file-system';
 import { Button, Card, KeyboardDoneBar, PageSheet } from './components';
 import { parseDay } from './dates';
 import { useNow } from './now';
+import { followsPlan } from './nutrition';
 import { PHASE_INFO, isCustomPlan, planDays, planPhases, shortDate } from './plan';
 import { findPlanCode, planPrompt, readPlan } from './planImport';
 import { fmt, fmtKg, fmtRate } from './planUi';
@@ -77,6 +78,7 @@ function SetupBody({ onClose }) {
   const [startToday, setStartToday] = useState(false);
   const [applied, setApplied] = useState(false);
   const custom = isCustomPlan(state.plan);
+  const follows = custom || followsPlan(state); // the year plan is only yours once you pick it
   const run = programStatus(state, today);
   const canUndo = state.planUndo?.day === today;
 
@@ -165,7 +167,7 @@ function SetupBody({ onClose }) {
     const plan = startToday ? { ...found.plan, start: today } : found.plan;
     ask(
       'Use this plan?',
-      `"${plan.name}" replaces your ${custom ? 'current plan' : 'year plan'}. Calories, training and core habits follow it from today. Your history and XP stay. You can undo it today.`,
+      `${follows ? `"${plan.name}" replaces your ${custom ? 'current plan' : 'year plan'}. ` : ''}Calories, training and core habits follow it from today. Your history and XP stay. You can undo it today.`,
       'Use this plan',
       () => {
         applyPlan(plan);
@@ -203,20 +205,27 @@ function SetupBody({ onClose }) {
                 {dateLabel(state.plan.firstStart)} → {dateLabel(planPhases(state.plan).pop().until)}
               </Text>
             </>
+          ) : !follows ? (
+            <>
+              <Text style={styles.planName}>No plan yet</Text>
+              <Text style={styles.small}>Make one with an AI below. Or pick the year plan the app comes with, in Train › Calories.</Text>
+            </>
           ) : (
             <>
               <Text style={styles.planName}>Year plan</Text>
               <Text style={styles.small}>The plan the app comes with: build from September, cut until 31 May, maintain over the summer.</Text>
             </>
           )}
-          <Text style={[styles.status, { color: run.phase.color }]}>
-            {run.pending
-              ? `Starts in ${run.startsIn} ${run.startsIn === 1 ? 'day' : 'days'}`
-              : run.after
-                ? 'Complete · calories stay at maintenance'
-                : `${run.phase.name} · day ${run.day} of ${run.totalDays}`}
-          </Text>
-          {applied ? <Text style={styles.ok}>✓ Your plan is on. Today, Train and the Alter screen follow it now.</Text> : null}
+          {follows ? (
+            <Text style={[styles.status, { color: run.phase.color }]}>
+              {run.pending
+                ? `Starts in ${run.startsIn} ${run.startsIn === 1 ? 'day' : 'days'}`
+                : run.after
+                  ? 'Complete · calories stay at maintenance'
+                  : `${run.phase.name} · day ${run.day} of ${run.totalDays}`}
+            </Text>
+          ) : null}
+          {applied ? <Text style={styles.ok}>✓ Your plan is on. Today and Train follow it now.</Text> : null}
           {canUndo || custom ? (
             <View style={styles.links}>
               {canUndo ? (
@@ -251,8 +260,8 @@ function SetupBody({ onClose }) {
             </View>
           ))}
           <Text style={[styles.small, { marginTop: 12 }]}>
-            Then the app adapts: calories and macros on Today, the phases on the Alter screen, your program and first weights on
-            Train, reminder times, the core habits that make a perfect day, your quit timers, and what is safe to spend on Money.
+            Then the app adapts: calories, macros and phases in Train › Calories, your program and first weights on Train, reminder
+            times, the core habits that make a perfect day, your quit timers, and what is safe to spend on Money.
           </Text>
         </Card>
 

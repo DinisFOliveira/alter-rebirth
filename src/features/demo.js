@@ -6,6 +6,7 @@
  * A new feature that needs data to be seen adds it here, and DEMO_VERSION goes up so everyone gets it.
  */
 import { stageIndexFor } from './alter';
+import { myScores, withMembers } from './board';
 import { fromMin, toMin } from './clock';
 import { dayKey, parseDay, shiftDay } from './dates';
 import { DEFAULT_CORE, HABIT_GROUPS, PLAN_HABITS, PRESETS_VERSION, SKINCARE, SLEEP_HABIT } from './habitPresets';
@@ -19,11 +20,33 @@ import { exerciseInfo, fromLibrary, makeSession } from './training';
 import { STEPS, walletTotal } from './wallet';
 import { waterGoal } from './water';
 
-export const DEMO_VERSION = 10;
+export const DEMO_VERSION = 12;
 
 const DAYS = 135;
 const GOOD = 0.75; // of the days; on the others some things still get done, which makes it about 75% in all
 const DAY_MS = 24 * 60 * 60 * 1000;
+
+/** A group for the leaderboard: three friends who do most of the same lifts, one stronger and two getting there. */
+function demoBoard(training, today, name) {
+  const mine = myScores(training, today);
+  const at = parseDay(today).getTime();
+  const friend = (id, who, { times, skip, days, up }) => ({
+    id,
+    name: who,
+    at,
+    scores: {
+      lifts: Object.fromEntries(
+        Object.entries(mine.lifts)
+          .filter((_, i) => i % skip !== 1)
+          .map(([lift, [kg, reps]], i) => [lift, [Math.max(kg ? 2.5 : 0, Math.round((kg * (times + ((i * 7) % 5) * 0.03)) / 2.5) * 2.5), Math.max(1, reps - (i % 3))]])
+      ),
+      week: { from: mine.week.from, days, sets: days * 17, kg: days * Math.round(5200 * times) },
+      up: { part: up, lifts: 7 },
+    },
+  });
+  const members = [{ id: 'demo-me', name, at, scores: mine }, friend('demo-b1', 'Rui', { times: 1.08, skip: 5, days: 2, up: 0.012 }), friend('demo-b2', 'Marta', { times: 0.6, skip: 4, days: 3, up: 0.071 }), friend('demo-b3', 'Tiago', { times: 0.88, skip: 3, days: 1, up: 0.034 })];
+  return { ...withMembers({ code: 'DEM2AB34', id: 'demo-me', name }, members, '', today, at), sample: true };
+}
 
 /** Random numbers that come out the same for the same seed (mulberry32). */
 function dice(seed) {
@@ -369,6 +392,8 @@ function makeUp(seed, now) {
     { id: 'demo-fund-goal', name: 'Emergency fund', target: 3000, saved: whole(40, 52) * 50, by: null },
   ];
 
+  const training = { sessions, programs: [program], programId: program.id, rests: { 'Romanian deadlift': 150 } };
+
   return {
     demo: null, // set by demoState
     presetsVersion: PRESETS_VERSION,
@@ -381,7 +406,8 @@ function makeUp(seed, now) {
     program: { startDay: first, judgeFrom: first, planCore: true, coreIds, coreHistory: [{ from: first, ids: coreIds }], xpRules: [{ from: first, key: NEW_RULES, soft: true }] },
     body: { weights, food, inbody },
     nutrition: { goal, diary, exercise: {}, foods: [], recent: [], done: Object.fromEntries(days.filter((d) => d.day !== today && d.good && diary[d.day]).map((d) => [d.day, true])), notes: {} },
-    training: { sessions, programs: [program], programId: program.id, rests: { 'Romanian deadlift': 150 } },
+    training,
+    board: demoBoard(training, today, 'Alex'),
     sleep,
     water,
     journal,

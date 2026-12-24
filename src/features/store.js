@@ -19,6 +19,8 @@ import { followNights, SLEEP_GOAL_MIN, sleepMinutes, stepBedtime } from './sleep
 import { EMPTY_MONEY, autoSaved, guessCat, subCharges } from './money';
 import { moneySaved, withBlock } from './life';
 import { blockHours, withLeft } from './focusRules';
+import { withMembers } from './board';
+import { dropGroup } from './boardApi';
 import { cleanBefore } from './quitRules';
 import { withChecked, withoutSource, withSource } from './cryptoData';
 import { forgetKraken } from './kraken';
@@ -137,6 +139,7 @@ function makeDefaultState() {
     money: { ...EMPTY_MONEY }, // spends, budget, subscriptions, goals, wish list, wallet: see money.js and wallet.js
     nutrition: { ...EMPTY_NUTRITION }, // calorie goal, food diary, exercise: see nutrition.js
     water: {}, // { day: ml } logged in the app, see water.js
+    board: null, // the group of friends you compare workouts with, see board.js
   };
 }
 
@@ -1249,7 +1252,8 @@ export function StoreProvider({ children }) {
     updateSet(day, exIndex, setIndex, patch) {
       updateSession(day, (w) => ({
         ...w,
-        ...(patch.done ? { lastAt: Date.now() } : {}),
+        // Correcting an old workout doesn't make it last until now.
+        ...(patch.done && (!w.finishedAt || w.goesOn) ? { lastAt: Date.now() } : {}),
         exercises: w.exercises.map((e, i) => (i === exIndex ? { ...e, sets: e.sets.map((x, j) => (j === setIndex ? { ...x, ...patch } : x)) } : e)),
       }));
     },
@@ -1482,7 +1486,7 @@ export function StoreProvider({ children }) {
      * What Apple Health knew and the app didn't (see health.js): weigh-ins and nights by day, and today's
      * habits done by steps or water. Never replaces what you logged yourself; ticks the same habits as logging it.
      */
-    importHealth({ weights = {}, scans = [], sleep = {}, ticks = [], workouts = [], today }) {
+    importHealth({ weights = {}, scans = [], sleep = {}, ticks = [], workouts = [], days = [], today }) {
       update((s) => {
         const next = {
           ...s,
@@ -1498,7 +1502,7 @@ export function StoreProvider({ children }) {
         const list = next.completions[today] || [];
         const add = today === dayKey() ? ticks.filter((id) => !list.includes(id)) : [];
         const completions = add.length ? { ...next.completions, [today]: [...list, ...add] } : next.completions;
-        const training = withWatch(s.training, workouts, [today, shiftDay(today, -1)]);
+        const training = withWatch(s.training, workouts, days);
         return { body: next.body, sleep: next.sleep, training, completions, reminders: stepBedtime({ ...next, reminders: followNights(next) }) };
       });
     },
@@ -1524,12 +1528,26 @@ export function StoreProvider({ children }) {
     setReminders(reminders) {
       update(() => ({ reminders }));
     },
-    /** Everything goes, also what isn't in the state: the copies on this iPhone and the keys of Trading 212 and Kraken. */
+    /** You are in a group of friends now (see boardApi.js). `sent`: the scores it got, as text. */
+    enterBoard({ code, id, name, members }, sent) {
+      update(() => ({ board: { code, id, name, members, sent, at: Date.now(), news: null } }));
+    },
+    syncBoard(code, members, sent, today = dayKey()) {
+      update((s) => (s.board?.code === code ? { board: withMembers(s.board, members, sent, today, Date.now()) } : {}));
+    },
+    seenBoard() {
+      update((s) => (s.board ? { board: { ...s.board, news: null } } : {}));
+    },
+    exitBoard() {
+      update(() => ({ board: null }));
+    },
+    /** Everything goes, also what isn't in the state: the copies on this iPhone, the keys of Trading 212 and Kraken, and you in the leaderboard. */
     resetAll() {
       if (state?.demo) return setState({ ...makeDefaultState(), demo: state.demo }); // made-up data: yours stays, see saved.js
       forgetCopies();
       forgetT212();
       forgetKraken();
+      if (state?.board) dropGroup(state.board.code).catch(() => {});
       setState(makeDefaultState());
     },
   };

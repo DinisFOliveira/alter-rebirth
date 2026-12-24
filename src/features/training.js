@@ -175,7 +175,9 @@ export function workoutDay(training, nowMs = Date.now()) {
   const yesterday = dayKey(addDays(now, -1));
   const s = training?.sessions?.[yesterday];
   if (!s?.startedAt || nowMs - s.startedAt > OPEN_FOR) return today;
-  return !s.finished || (s.finishedAt && dayKey(new Date(s.finishedAt)) === today) ? yesterday : today;
+  // Ended just now, also when the watch says it was before midnight: its report stays a while.
+  const over = Math.max(s.finishedAt || 0, s.lastAt || 0);
+  return !s.finished || nowMs - over < STILL_THERE || dayKey(new Date(over)) === today ? yesterday : today;
 }
 
 /** The last week's workout with sets ticked that you never finished, once it can't still be going: its day, or null. */
