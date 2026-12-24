@@ -11,6 +11,7 @@ import { NowProvider } from '../features/now';
 import { StoreProvider } from '../features/store';
 import { colors } from '../features/theme';
 import { WebAlertHost } from '../features/webAlert';
+import ShortcutsSync from '../features/ShortcutsSync';
 import WatchSync from '../features/WatchSync';
 import LiveTimer from '../features/LiveTimer';
 import WidgetSync from '../features/WidgetSync';
@@ -61,6 +62,7 @@ export default function RootLayout() {
           <WebAlertHost />
           <WidgetSync />
           <WatchSync />
+          <ShortcutsSync />
           <LiveTimer />
           <HealthSync />
         </NowProvider>

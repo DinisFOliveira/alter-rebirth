@@ -10,11 +10,13 @@ import { hillAt } from './gardenArt';
 import { Hill, NightSky, Plant } from './HabitGarden';
 import { shiftTime } from './clock';
 import { nudgeTime } from './guide';
-import { isWeekly } from './habitPresets';
+import { isWeekly, nameKey } from './habitPresets';
 import { STAGES, habitStats, heatMap } from './habitStats';
 import { dayName } from './moneyUi';
 import { useNow } from './now';
 import { ensurePermission } from './reminders';
+import ScreenTimeCard from './ScreenTimeCard';
+import { SCREEN_HABIT } from './screenTime';
 import { PageSheet, SheetScroll, SheetTitle } from './sheets';
 import { useStore } from './store';
 import { colors, MIN_TAP, num, numBold } from './theme';
@@ -79,6 +81,7 @@ export function HabitBody({ habit, onClose }) {
         </>
       ) : null}
       {isWeekly(habit) ? null : <Nudge habit={habit} />}
+      {nameKey(habit.name) === nameKey(SCREEN_HABIT) ? <ScreenTimeCard style={{ marginTop: 14 }} /> : null}
     </SheetScroll>
   );
 }

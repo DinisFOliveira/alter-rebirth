@@ -12,6 +12,7 @@ import QuitPage from './QuitPage';
 import { celebrate } from './Party';
 import { COMEBACK_XP, SOCIAL_XP, progression } from './progression';
 import { shortDate } from './plan';
+import { screenLine } from './screenTime';
 import { dayKey, useStore } from './store';
 import { accentStyles, colors, MIN_TAP, pixel } from './theme';
 import { showToast } from './toast';
@@ -23,7 +24,8 @@ import { WeekDoor } from './WeekDoor';
 export function AlterNote({ now }) {
   const { state } = useStore();
   const quit = state.quits[0];
-  if (!quit) return null;
+  const scrolling = screenLine(state, dayKey(now));
+  if (!quit && !scrolling) return null;
   return (
     <View style={styles.alterNote}>
       {quit ? (
@@ -31,6 +33,7 @@ export function AlterNote({ now }) {
           🛡️ {quit.name}: <Text style={{ color: colors.fire, fontWeight: '700' }}>{shortClean(now.getTime() - quit.startedAt)}</Text> clean
         </Text>
       ) : null}
+      {scrolling ? <Text style={styles.quitText}>📱 {scrolling}</Text> : null}
     </View>
   );
 }

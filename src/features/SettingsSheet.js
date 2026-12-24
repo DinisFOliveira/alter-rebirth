@@ -9,6 +9,7 @@ import { addDays, dayKey } from './dates';
 import { guideOf } from './guide';
 import { disconnectHealth, healthAvailable } from './health';
 import HealthCard from './HealthCard';
+import ScreenTimeCard from './ScreenTimeCard';
 import { haircutStatus } from './life';
 import { useNow } from './now';
 import { parseNumber } from './planUi';
@@ -156,6 +157,9 @@ function SettingsBody({ onClose }) {
 
         <Text style={styles.section}>REMINDERS</Text>
         <RemindersCard />
+
+        <Text style={styles.section}>SCROLLING</Text>
+        <ScreenTimeCard />
 
         {healthAvailable() ? (
           <>

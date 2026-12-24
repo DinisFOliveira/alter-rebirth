@@ -19,7 +19,7 @@ import { exerciseInfo, fromLibrary, makeSession } from './training';
 import { STEPS, walletTotal } from './wallet';
 import { waterGoal } from './water';
 
-export const DEMO_VERSION = 6;
+export const DEMO_VERSION = 7;
 
 const DAYS = 135;
 const GOOD = 0.75; // of the days; on the others some things still get done, which makes it about 75% in all
@@ -319,6 +319,15 @@ function makeUp(seed, now) {
     }
   }
 
+  // ----- Scrolling: the last three weeks, within the limit on most good days -----
+  const screen = { limit: 60, days: {}, heard: {}, ticked: {} };
+  for (const { day, good } of days.slice(-21)) {
+    const share = day === today ? Math.min(1, minute / 1380) : 1;
+    const min = (good ? between(28, 58) : between(62, 125)) * share;
+    screen.days[day] = { TikTok: Math.round(min * 0.6), Instagram: Math.round(min * 0.4) };
+  }
+  screen.heard = { TikTok: now.getTime() - 48 * 60000, Instagram: now.getTime() - 3.2 * 60 * 60000 };
+
   // ----- Money -----
   const log = [];
   const noSpend = {};
@@ -364,6 +373,7 @@ function makeUp(seed, now) {
     journal,
     focus,
     focusTime,
+    screen,
     vacations: [{ ...holiday, why: 'holiday' }],
     badDays: { [days[badWeek + 2].day]: { ids: [PLAN_HABITS.weighIn, PLAN_HABITS.logFood].map((name) => habitOf(name).id) } },
     quits: [
