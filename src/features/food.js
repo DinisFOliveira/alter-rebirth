@@ -1,7 +1,7 @@
 /**
  * Quick food logging: protein top-ups and the "eat more" check for the bulk (pure logic).
  */
-import { followsPlan, foodTargets } from './nutrition';
+import { followsPlan, foodTargets, kcalGoal } from './nutrition';
 
 /** Simple protein foods, per portion. `label(n)` names n portions; `same`: the names you may have it under. */
 const PROTEIN_FOODS = [
@@ -66,6 +66,6 @@ export function bulkShortfall(state, day) {
   if (kcal == null) return null;
   const t = foodTargets(state, day);
   if (t.mode !== 'plan' || t.plan.phase.key !== 'build') return null;
-  const short = t.kcal - kcal;
+  const short = kcalGoal(state, day) - kcal;
   return short >= FAR_BEHIND_KCAL ? short : null;
 }

@@ -3,7 +3,7 @@
  * the one sentence worth reading about them. Going over is never a fault here, least of all while you gain.
  */
 import { shiftDay } from './dates';
-import { MEALS, QUICK_ADD, dayExercise, entryTime, entryTotals, foodTargets, goalOn, mealForTime, remaining, servingUnit } from './nutrition';
+import { MEALS, QUICK_ADD, entryTime, entryTotals, foodTargets, goalOn, kcalGoal, mealForTime, remaining, servingUnit } from './nutrition';
 import { wholeDays } from './plan';
 
 /** This close to the goal is on it: nobody weighs an egg twice. */
@@ -93,7 +93,7 @@ export function foodWeek(state, today) {
       day,
       kcal,
       protein,
-      goal: t ? t.kcal + dayExercise(state, day).kcal : 0,
+      goal: hasGoal ? kcalGoal(state, day) : 0,
       want: t?.protein || 0,
       hit: !!t && protein > 0 && protein >= t.protein,
       part: kcal > 0 && !whole.has(day),

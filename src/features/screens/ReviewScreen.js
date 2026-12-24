@@ -16,7 +16,7 @@ import { useNow } from '../now';
 import { sleepBucket, sleepMinutes } from '../sleep';
 import { fmtDuration } from '../clock';
 import { foundWins } from '../insights';
-import { foodTargets } from '../nutrition';
+import { foodTargets, kcalGoal } from '../nutrition';
 import { fmt } from '../planUi';
 import { countSets, prsOn, sessionName } from '../training';
 import SupportSheet from '../SupportSheet';
@@ -200,7 +200,7 @@ export default function ReviewScreen({ day, header, onSaved }) {
   const kind = dayKind(state, d);
   const spent = spendsBetween(state, d, d).reduce((n, e) => n + e.amount, 0);
   const summary = [
-    food ? `🍽️ ${fmt(food.kcal || 0)}${of(fmt(target?.kcal ?? 0))} kcal · ${food.protein ?? 0}${of(target?.protein)} g protein` : isPast ? '🍽️ Food not logged' : '🍽️ Food not logged yet',
+    food ? `🍽️ ${fmt(food.kcal || 0)}${of(fmt(target ? kcalGoal(state, d) : 0))} kcal · ${food.protein ?? 0}${of(target?.protein)} g protein` : isPast ? '🍽️ Food not logged' : '🍽️ Food not logged yet',
     sessionSets ? `🏋️ ${sessionName(session)} · ${sessionSets} ${sessionSets === 1 ? 'set' : 'sets'}${prs.length ? ` · 🏆 ${prs.join(', ')}` : ''}` : isPast ? '🏋️ No workout' : '🏋️ No workout today',
     spent ? `💶 ${eur(spent)} spent${kind === 'under' ? ' · in control ✓' : ''}` : kind === 'zero' ? '💶 No-spend day ★' : null,
     slept != null ? `😴 ${fmtDuration(slept)} of sleep ${isPast ? 'the night before' : 'last night'}` : null,
