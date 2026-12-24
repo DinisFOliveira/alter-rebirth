@@ -5,6 +5,7 @@
 import { shiftDay, daysBetween, parseDay } from './dates';
 import { PLAN_HABITS, nameKey } from './habitPresets';
 import { perObject } from './memo';
+import { timesOf } from './habitWeek';
 import { habitParts, habitStreak, habitWeekStreak, isDayOff, isWeekOff, isWeekly } from './store';
 import { usualTime } from './tickTimes';
 import { sessionsPerWeek } from './training';
@@ -59,9 +60,9 @@ function calendar(state, today) {
 /** The days that don't count for a habit: in exams, only for the ones they don't ask for. */
 const offFor = (state, { days, off, exams }, habit) => (exams ? days.map((d) => isDayOff(state, d, habit.id)) : off);
 
-/** How many times a week a habit asks for: once, the workouts of your program for Gym, or every day. */
+/** How many times a week a habit asks for: as many as it says, the workouts of your program for a daily Gym, or every day. */
 function timesAWeek(state, habit) {
-  if (isWeekly(habit)) return 1;
+  if (isWeekly(habit)) return timesOf(habit);
   if (nameKey(habit.name) !== nameKey(PLAN_HABITS.gym)) return 7;
   const n = state.training ? sessionsPerWeek(state.training) : 7;
   return n >= 1 ? n : 7;
@@ -69,7 +70,7 @@ function timesAWeek(state, habit) {
 
 /** Strength day by day since the first time, with the size of the plant. */
 function grow({ days, off, weekday }, from, done, habit, times) {
-  const weekly = isWeekly(habit);
+  const weekly = isWeekly(habit) && times === 1;
   const gain = 1 - KEEP_DONE ** (7 / times);
   let value = 0;
   let stage = 0;
@@ -152,6 +153,16 @@ const longestRun = (keys, step, off) => {
   return best;
 };
 
+/** The Mondays of the weeks a habit was done as many times as it asked for; `list` are its days, in order. */
+function fullWeeks(habit, list) {
+  const had = {};
+  for (const day of list) {
+    const monday = shiftDay(day, -((parseDay(day).getDay() + 6) % 7));
+    had[monday] = (had[monday] || 0) + 1;
+  }
+  return Object.keys(had).filter((monday) => had[monday] >= timesOf(habit, monday));
+}
+
 /** The last 26 weeks of a habit, Monday first: a list of weeks of 7 { day, kind }. */
 export function heatMap(state, habit, today) {
   const cal = calendar(state, today);
@@ -188,18 +199,18 @@ export function habitStats(state, habit, today) {
   const first = list[0] ?? null;
   const weekly = isWeekly(habit);
   const times = timesAWeek(state, habit);
+  const once = weekly && times === 1;
   const from = first ? daysBetween(cal.days[0], first) : cal.days.length;
   const { series, idle } = grow({ ...cal, off }, from, done, habit, times);
   const last = series[series.length - 1];
   const now = parseDay(today);
-  const weekday = (day) => (parseDay(day).getDay() + 6) % 7;
-  // Share of the Mondays, Tuesdays... it was done on; for a weekly habit, of the times it was done.
-  const weekdays = Array.from({ length: 7 }, () => ({ done: 0, of: weekly ? total : 0 }));
+  // Share of the Mondays, Tuesdays... it was done on; for one done once a week, of the times it was done.
+  const weekdays = Array.from({ length: 7 }, () => ({ done: 0, of: once ? total : 0 }));
   for (let i = from; i < cal.days.length; i += 1) {
     const at = weekdays[(cal.weekday + i) % 7];
     const did = done.has(cal.days[i]);
     if (did) at.done += 1;
-    if (!weekly && (did || (!off[i] && cal.days[i] < today))) at.of += 1;
+    if (!once && (did || (!off[i] && cal.days[i] < today))) at.of += 1;
   }
   // Leaning starts after about two misses in its own rhythm, and is complete some ten later (four for a weekly one).
   const gap = idle / (7 / times);
@@ -212,9 +223,10 @@ export function habitStats(state, habit, today) {
     doneToday: done.has(today),
     streak: weekly ? habitWeekStreak(state, habit.id, now) : habitStreak(state, habit.id, now),
     best: weekly
-      ? longestRun([...new Set(list.map((d) => shiftDay(d, -weekday(d))))], 7, (monday) => isWeekOff(state, shiftDay(monday, 6), habit.id))
+      ? longestRun(fullWeeks(habit, list), 7, (monday) => isWeekOff(state, shiftDay(monday, 6), habit.id))
       : longestRun(list, 1, (d) => isDayOff(state, d, habit.id)),
     unit: weekly ? 'week' : 'day',
+    times,
     strength: Math.round(last?.value ?? 0),
     stage: last?.stage ?? 0,
     lean: Math.max(0, Math.min(1, (gap - 2) / (times === 1 ? 4 : 10))),

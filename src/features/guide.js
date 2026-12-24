@@ -11,10 +11,12 @@ import { fromMin, nowHHMM, shiftTime, toMin } from './clock';
 import { dayKey, parseDay, shiftDay } from './dates';
 import { missingHabits } from './alterLines';
 import { PLAN_HABITS, isWeekly, nameKey } from './habitPresets';
+import { isGym } from './habitWeek';
 import { coreFor, coreHabitIds } from './program';
 import { progression } from './progression';
 import { nightStart } from './sleep';
 import { usualTime } from './tickTimes';
+import { sessionsPerWeek } from './training';
 import { isVacation, lowMoodDays } from './wellbeing';
 
 export const GUIDES = [
@@ -178,6 +180,7 @@ const AUTOMATIC = 0.95;
 
 /**
  * One question a week, at most, to keep the app no bigger than you need: { kind, habit } or null.
+ * - 'rest': Gym asks every day and your program doesn't, so every day of rest looks like a miss ({ times }: its workouts a week).
  * - 'heavy': a core habit missed on five of the last seven days that counted. It costs you every day and gives nothing.
  * - 'unused': a habit not done in two weeks.
  * - 'automatic': a core habit done practically every day for two months. It is yours now, and its place can go to a harder one.
@@ -191,6 +194,11 @@ export function tidy(state, today) {
   const counted = (n) => Array.from({ length: n }, (_, i) => shiftDay(today, -1 - i)).filter((d) => d >= from && !isVacation(state, d) && !state.badDays?.[d]);
   const did = (id, days) => days.filter((d) => (state.completions?.[d] || []).includes(id)).length;
   const core = coreHabitIds(state);
+
+  const gym = state.habits.find((h) => isGym(h) && !isWeekly(h));
+  const times = gym && state.training ? sessionsPerWeek(state.training) : 7;
+  const trains = counted(UNUSED).some((d) => state.training?.sessions?.[d]?.finished);
+  if (open(gym) && trains && times >= 1 && times < 7) return { kind: 'rest', habit: gym, times };
 
   const week = counted(7);
   if (core.length > 1 && week.length >= 6) {

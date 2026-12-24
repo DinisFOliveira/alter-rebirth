@@ -6,8 +6,9 @@
  */
 import { coreFor, coreHabitIds } from './program';
 import { nowHHMM } from './clock';
-import { dayKey } from './dates';
+import { dayKey, shiftDay } from './dates';
 import { isWeekly, whenOf } from './habitPresets';
+import { weekOf } from './habitWeek';
 import { isAsleep } from './sleep';
 import { isVacation, lowMoodDays, timeOffNow } from './wellbeing';
 
@@ -95,13 +96,15 @@ const ILL = ['Rest. Getting well is the only job today.', 'Water, sleep, repeat.
 const LOW_DAYS = 2; // days in a row of low mood before it softens
 const EVENING = '17:00';
 
-/** The habits still to do today, core ones first. The evening ones wait for the evening, and weekly ones are never late. */
+/** The habits still to do today, core ones first. The evening ones wait for the evening, and one counted by the week comes up
+ * only when its week needs today, or when you picked it last night for today. */
 export function missingHabits(state, now) {
   const day = dayKey(now);
   const done = state.completions?.[day] || [];
   const core = coreHabitIds(state);
   const early = nowHHMM(now) < EVENING;
-  const left = state.habits.filter((h) => !done.includes(h.id) && !isWeekly(h) && !(early && whenOf(h) === 'evening'));
+  const focus = state.journal?.[shiftDay(day, -1)]?.focusHabit;
+  const left = state.habits.filter((h) => !done.includes(h.id) && (!isWeekly(h) || h.id === focus || weekOf(state, h, day).due) && !(early && whenOf(h) === 'evening'));
   return [...left.filter((h) => core.includes(h.id)), ...left.filter((h) => !core.includes(h.id))];
 }
 
