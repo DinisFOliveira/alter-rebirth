@@ -339,7 +339,7 @@ function makeUp(seed, now) {
     tickedAt: Object.fromEntries(Object.entries(tickedAt).filter(([d]) => d > shiftDay(today, -120))),
     parts,
     alterName: 'Nova',
-    program: { startDay: first, judgeFrom: first, planCore: true, coreIds, coreHistory: [{ from: first, ids: coreIds }], xpRules: [{ from: first, key: NEW_RULES }] },
+    program: { startDay: first, judgeFrom: first, planCore: true, coreIds, coreHistory: [{ from: first, ids: coreIds }], xpRules: [{ from: first, key: NEW_RULES, soft: true }] },
     body: { weights, food, inbody },
     nutrition: { goal, diary, exercise: {}, foods: [], recent: [], done: Object.fromEntries(days.filter((d) => d.day !== today && d.good && diary[d.day]).map((d) => [d.day, true])), notes: {} },
     training: { sessions, programs: [program], programId: program.id },

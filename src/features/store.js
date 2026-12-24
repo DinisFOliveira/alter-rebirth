@@ -72,7 +72,7 @@ const makeProgram = (startDay, coreIds) => ({
   planCore: true,
   coreIds,
   coreHistory: [{ from: startDay, ids: coreIds }],
-  xpRules: [{ from: startDay, key: NEW_RULES }],
+  xpRules: [{ from: startDay, key: NEW_RULES, soft: true }],
 });
 
 /** New core habits from today on; today's earlier change (if any) is replaced. */
@@ -115,7 +115,7 @@ function makeDefaultState() {
     sleep: {}, // { wakeDay: { bed, wake } }, see sleep.js
     lateNights: {}, // { day: 'HH:MM' } the app was open between 01:00 and 05:00
     bedTaps: {}, // { wakeDay: 'HH:MM' } tapped "Going to sleep" in night mode
-    badDays: {}, // { day: true } minimum days, see wellbeing.js
+    badDays: {}, // { day: { ids } } minimum days, see wellbeing.js
     lastBackupAt: null,
     meals: [], // favourite meals: [{ id, name, kcal, protein }]
     prefs: { coreOnly: false }, // Today shows only the core habits; gymMonthly (€), weekSeen, alterStyle (see alterStyle.js)
@@ -179,6 +179,9 @@ function migrate(saved) {
   delete program.hardMode;
   // New XP rules count from the day they arrive: the past keeps what it earned and lost.
   if (!program.xpRules) program = { ...program, xpRules: [{ from: dayKey(), key: NEW_RULES }] };
+  // So does the soft way back after a relapse. On rules from today it waits a day: nobody relapses that soon.
+  const last = program.xpRules[program.xpRules.length - 1];
+  if (last?.key === NEW_RULES && !last.soft && last.from < dayKey()) program = { ...program, xpRules: [...program.xpRules, { from: dayKey(), key: NEW_RULES, soft: true }] };
   // One time: the year plan's habits become the core habits (from today; past days keep their old core).
   if (!program.planCore) {
     const planCore = defaultCoreIds(habits);
@@ -1372,7 +1375,7 @@ export function StoreProvider({ children }) {
     },
     // ----- Sleep -----
 
-    /** Last night's sleep, saved on the day you woke up. 7 h or more ticks "Sleep 7+ h". */
+    /** Last night's sleep, saved on the day you woke up. 7 h or more ticks "Sleep 7+ h", and the third good night in a row can bring bedtime nearer. */
     logSleep(day, entry) {
       update((s) => {
         const next = { ...s, sleep: { ...s.sleep, [day]: entry } };
@@ -1387,7 +1390,7 @@ export function StoreProvider({ children }) {
     tapBedtime(wakeDay, hhmm) {
       update((s) => ({ bedTaps: { ...s.bedTaps, [wakeDay]: hhmm } }));
     },
-    /** Turn a minimum day on or off. */
+    /** Turn a minimum day on or off: today, or yesterday said afterwards (see roughYesterday). A second one in a week does nothing. */
     setBadDay(day, on) {
       update((s) => ({ badDays: withBadDay(s, day, on) }));
     },
