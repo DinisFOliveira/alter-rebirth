@@ -55,7 +55,7 @@ export default function AlterScreen() {
   const scene = sceneFor(prog.streak);
   const stage = stages()[stageIndex];
   const lastStrike = prog.strikes === RULES.strikesToRelapse - 1;
-  const healNote = prog.healIn ? `${prog.healIn} perfect ${prog.healIn === 1 ? 'day' : 'days'} in a row ${prog.healIn === 1 ? 'heals' : 'heal'} a strike.` : '';
+  const healNote = !prog.healIn ? '' : prog.healIn === 1 ? 'The next perfect day heals a strike.' : `${prog.healIn} perfect days in a row heal a strike.`;
   const strikeNote = lastStrike ? `One more missed day and ${state.alterName} drops a level. ${healNote}`.trim() : healNote;
 
   return (

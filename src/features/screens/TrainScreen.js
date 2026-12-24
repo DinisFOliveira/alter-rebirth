@@ -310,6 +310,23 @@ export default function TrainScreen() {
                       );
                     })}
                   </View>
+                  {/* Above the list: it is what you came for, and the times change what is below. */}
+                  <View style={styles.startRow}>
+                    <Button label="Start" accessibilityHint={chosen.name} disabled={chosen.exercises.length > 0 && !plan.exercises.length} onPress={() => askStart(chosen.id, shorter.includes(time) ? time : null)} style={{ flex: 1 }} />
+                    {shorter.map((m) => (
+                      <Pressable
+                        key={m}
+                        onPress={() => setTime(time === m ? null : m)}
+                        accessibilityRole="checkbox"
+                        aria-checked={time === m}
+                        accessibilityLabel={`Only ${m} minutes today`}
+                        accessibilityHint="Keeps the first exercises and leaves the others out, only today"
+                        style={[styles.time, time === m && { backgroundColor: colors.accentSoft, borderColor: colors.accent }]}
+                      >
+                        <Text style={[styles.timeText, time === m && { color: colors.accentText }]}>{m} min</Text>
+                      </Pressable>
+                    ))}
+                  </View>
                   <View style={styles.preview}>
                     {plan.exercises.map((e, i) => {
                       const info = exerciseInfo(e.name, training, e);
@@ -358,22 +375,6 @@ export default function TrainScreen() {
                       </Pressable>
                     </View>
                   ))}
-                  <View style={styles.startRow}>
-                    <Button label="Start" accessibilityHint={chosen.name} disabled={chosen.exercises.length > 0 && !plan.exercises.length} onPress={() => askStart(chosen.id, shorter.includes(time) ? time : null)} style={{ flex: 1 }} />
-                    {shorter.map((m) => (
-                      <Pressable
-                        key={m}
-                        onPress={() => setTime(time === m ? null : m)}
-                        accessibilityRole="checkbox"
-                        aria-checked={time === m}
-                        accessibilityLabel={`Only ${m} minutes today`}
-                        accessibilityHint="Keeps the first exercises and leaves the others out, only today"
-                        style={[styles.time, time === m && { backgroundColor: colors.accentSoft, borderColor: colors.accent }]}
-                      >
-                        <Text style={[styles.timeText, time === m && { color: colors.accentText }]}>{m} min</Text>
-                      </Pressable>
-                    ))}
-                  </View>
                 </>
               ) : null}
               <View style={styles.links}>

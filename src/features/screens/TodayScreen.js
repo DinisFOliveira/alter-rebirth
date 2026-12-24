@@ -33,7 +33,7 @@ import StartCard from '../StartCard';
 import BedtimeCard, { asksBedtime } from '../BedtimeCard';
 import SupportSheet from '../SupportSheet';
 import { showToast } from '../toast';
-import { BAD_DAY_EVERY, LOW_MOOD_DAYS, awayGap, badDayAvailable, isVacation, lowMoodDays, minimumIds, minimumNames } from '../wellbeing';
+import { BAD_DAY_EVERY, LOW_MOOD_DAYS, awayGap, badDayAvailable, isVacation, lowMoodDays, minimumIds, minimumNames, timeOffNow } from '../wellbeing';
 
 const HABIT_EMOJIS = [
   '💪', '🏋️', '🏃', '🤸', '💧', '🥗', '💊', '😴', '📚', '🗣️', '🧘', '☀️',
@@ -65,6 +65,7 @@ function greeting(h) {
 }
 
 // In words: the pixel font's numbers are hard to tell apart.
+const OFF_LINE = { holiday: 'Enjoy it', ill: 'Get well' };
 const COUNT = ['None', 'One', 'Two', 'Three', 'Four', 'Five', 'Six', 'Seven', 'Eight', 'Nine', 'Ten'];
 
 export default function TodayScreen() {
@@ -278,6 +279,8 @@ export default function TodayScreen() {
       ? 'No core habits yet'
       : prog.todayPerfect
         ? 'Perfect day'
+        : prog.todayVacation
+          ? OFF_LINE[timeOffNow(state, today)?.why] ?? 'Day off'
         : badToday
           ? 'Rough day'
           : prog.restart && !prog.todayNear
@@ -285,7 +288,7 @@ export default function TodayScreen() {
             : `${COUNT[left] ?? left} to go`;
   const ringNote =
     (prog.todayVacation
-      ? 'Time off: nothing is lost'
+      ? 'Nothing is lost'
       : badToday
         ? prog.todayRest
           ? 'Your streak is safe'
