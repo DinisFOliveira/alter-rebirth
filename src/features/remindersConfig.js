@@ -11,7 +11,7 @@ import { coachLine, toneOf } from './coachLines';
 import { guideOf, isCoach, pressure } from './guide';
 import { VOICES } from './alterLines';
 import { nextInbody, wholeDays } from './plan';
-import { coreHabitIds, isFirstDay, isPerfectDay } from './program';
+import { coreFor, isFirstDay, isPerfectDay } from './program';
 import { progression, rulesOn } from './progression';
 import { REMINDERS, timeOf } from './reminderTimes';
 import { isReviewed } from './review';
@@ -70,8 +70,8 @@ export const EXTRA_REMINDERS = [
 /** Should this reminder go out on `day`? Today's is skipped once it's done. */
 export function shouldRemind(key, state, day, today = dayKey()) {
   const isToday = day === today;
-  // On vacation nothing can be lost, so the "save your day" nudges stay quiet.
-  if ((key === 'core' || key === 'eat') && isVacation(state, day)) return false;
+  // On holiday or ill nothing can be lost and nobody trains, so those nudges stay quiet.
+  if ((key === 'core' || key === 'eat' || key === 'train') && isVacation(state, day)) return false;
   switch (key) {
     case 'weigh':
       return !(isToday && state.body.weights[today] != null);
@@ -85,7 +85,7 @@ export function shouldRemind(key, state, day, today = dayKey()) {
       return isToday && bulkShortfall(state, today) != null;
     case 'core':
       // No core habits picked: nothing to lose, so no warning.
-      if (!coreHabitIds(state).length) return false;
+      if (!coreFor(state, day).length) return false;
       return !(isToday && (isPerfectDay(state, today) || isRestDay(state, today)));
     case 'train': {
       if (isToday && trainedOn(state, today)) return false;
@@ -112,9 +112,9 @@ export function reminderBody(r, state, day, today = dayKey()) {
   }
   if (r.key === 'core' && day === today) {
     const done = state.completions[today] || [];
-    const ids = state.badDays?.[today] ? minimumIds(state) : coreHabitIds(state);
+    const ids = state.badDays?.[today] ? minimumIds(state, today) : coreFor(state, today);
     const missing = state.habits.filter((h) => ids.includes(h.id) && !done.includes(h.id)).map((h) => h.name);
-    if (missing.length) return `Still to do: ${missing.join(', ')}. ${isFirstDay(state, today) ? 'No strikes on your first day, but every tick is XP.' : rulesOn(state, today).gentle || (rulesOn(state, today).shared && missing.length === 1 && ids.length > 2) ? 'It makes a perfect day.' : "Miss it and it's a strike."}`;
+    if (missing.length) return `Still to do: ${missing.join(', ')}. ${isFirstDay(state, today) ? 'No strikes on your first day, but every tick is XP.' : rulesOn(state, today).gentle || progression(state, today).todayNear || (rulesOn(state, today).shared && missing.length === 1 && ids.length > 2) ? 'It makes a perfect day.' : "Miss it and it's a strike."}`;
   }
   return r.body;
 }
@@ -154,7 +154,7 @@ export function daysReminders(state, day, today = dayKey()) {
   const tone = toneOf(level);
   const name = state.alterName || 'Your Alter';
   const done = isToday ? state.completions[today] || [] : [];
-  const core = coreHabitIds(state);
+  const core = coreFor(state, day);
   const left = state.habits.filter((h) => core.includes(h.id) && !done.includes(h.id));
 
   const list = REMINDERS.filter((r) => !settings.off?.[r.key] && !(isSupport(state) && PUSHY.includes(r.key)) && shouldRemind(r.key, state, day, today) && !ignored(r.key, state, day, today)).map((r) => {
@@ -236,7 +236,7 @@ export function reminderKey(state, today = dayKey()) {
     state.timer?.endsAt ?? null,
     habitTimer,
     (state.money?.subs || []).map((s) => [s.name, s.amount, s.dayOfMonth, s.until]),
-    (state.vacations || []).map((v) => [v.from, v.to]),
+    (state.vacations || []).map((v) => [v.from, v.to, v.why]),
     !!state.badDays?.[today] && minimumDone(state, today),
   ]);
 }

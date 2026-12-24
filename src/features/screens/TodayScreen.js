@@ -12,6 +12,8 @@ import { addDays, dayKey, isWeekly, useStore, weeklyDoneDay } from '../store';
 import { MAX_MINUTES, minutesOf, timerOf } from '../habitTimers';
 import { ensurePermission } from '../reminders';
 import FocusSheet from '../FocusSheet';
+import DoneForToday from '../DoneForToday';
+import { dayOver } from '../dayOver';
 import { AlterNote, AwayCard, DayLinks, NeverMissTwice, SocialCard, VacationBanner, WeekSummaryCard } from '../TodayExtras';
 import DayRing from '../DayRing';
 import HabitIcon from '../HabitIcon';
@@ -33,7 +35,7 @@ import StartCard from '../StartCard';
 import BedtimeCard, { asksBedtime } from '../BedtimeCard';
 import SupportSheet from '../SupportSheet';
 import { showToast } from '../toast';
-import { BAD_DAY_EVERY, LOW_MOOD_DAYS, awayGap, badDayAvailable, isVacation, lowMoodDays, minimumIds, minimumNames } from '../wellbeing';
+import { BAD_DAY_EVERY, LOW_MOOD_DAYS, awayGap, badDayAvailable, isVacation, lowMoodDays, minimumIds, minimumNames, timeOffNow } from '../wellbeing';
 
 const HABIT_EMOJIS = [
   '💪', '🏋️', '🏃', '🤸', '💧', '🥗', '💊', '😴', '📚', '🗣️', '🧘', '☀️',
@@ -65,6 +67,7 @@ function greeting(h) {
 }
 
 // In words: the pixel font's numbers are hard to tell apart.
+const OFF_LINE = { holiday: 'Enjoy it', ill: 'Get well' };
 const COUNT = ['None', 'One', 'Two', 'Three', 'Four', 'Five', 'Six', 'Seven', 'Eight', 'Nine', 'Ten'];
 
 export default function TodayScreen() {
@@ -86,6 +89,7 @@ export default function TodayScreen() {
   );
   const habitsY = useRef(null);
   const toHabits = useRef(false);
+  const [unfolded, setUnfolded] = useState(null); // the day you wanted to see after it was over
   const showHabits = () => {
     if (!toHabits.current || habitsY.current === null) return;
     toHabits.current = false;
@@ -95,6 +99,7 @@ export default function TodayScreen() {
     () =>
       onTap('habits', () => {
         toHabits.current = true;
+        setUnfolded(dayKey());
         showHabits();
       }),
     []
@@ -139,7 +144,7 @@ export default function TodayScreen() {
   const xpToast = (habit) => {
     const after = [...doneToday, habit.id];
     const gain = (progression({ ...state, completions: { ...state.completions, [today]: after } }, today).earned[today] ?? 0) - (prog.earned[today] ?? 0);
-    const perfectAfter = !prog.todayVacation && run.coreIds.length > 0 && run.coreIds.every((id) => after.includes(id));
+    const perfectAfter = !prog.todayVacation && run.dayIds.length > 0 && run.dayIds.every((id) => after.includes(id));
     const mult = prog.multiplier;
     // Ticking "Weigh in" isn't telling the plan what the scale said.
     const weighed = nameKey(habit.name) !== nameKey(PLAN_HABITS.weighIn) || state.body.weights[today] != null;
@@ -239,9 +244,9 @@ export default function TodayScreen() {
     return null;
   };
 
-  // On a minimum day only the minimum habits decide the day.
+  // On a minimum day only the minimum habits decide the day, and in exams only a few of the core ones.
   const badToday = !!state.badDays?.[today];
-  const dayIds = new Set(badToday ? minimumIds(state) : run.coreIds);
+  const dayIds = new Set(badToday ? minimumIds(state, today) : run.dayIds);
   // No core habits yet: pick them here (the card stays until you tap Done).
   const showCorePicker = state.habits.length > 0 && (run.coreCount === 0 || pickingCore);
   const coreChoices = state.habits.filter((h) => !isWeekly(h));
@@ -278,12 +283,16 @@ export default function TodayScreen() {
       ? 'No core habits yet'
       : prog.todayPerfect
         ? 'Perfect day'
+        : prog.todayVacation
+          ? OFF_LINE[timeOffNow(state, today)?.why] ?? 'Day off'
         : badToday
           ? 'Rough day'
-          : `${COUNT[left] ?? left} to go`;
+          : prog.restart && !prog.todayNear
+            ? `${prog.restart.need === 1 ? 'One is' : 'Two are'} enough today`
+            : `${COUNT[left] ?? left} to go`;
   const ringNote =
     (prog.todayVacation
-      ? '🏖️ Vacation: nothing is lost'
+      ? 'Nothing is lost'
       : badToday
         ? prog.todayRest
           ? 'Your streak is safe'
@@ -292,7 +301,7 @@ export default function TodayScreen() {
           ? 'They decide your day'
           : prog.todayPerfect
             ? `🔥 Earning ×${prog.multiplier.toFixed(2)} XP`
-            : `Close the ring for ×${prog.multiplier.toFixed(2)} XP`) + strikes;
+            : `${prog.restart && prog.todayNear ? 'Safe today. ' : ''}Close the ring for ×${prog.multiplier.toFixed(2)} XP`) + strikes;
   const mood = moodNow(state, now, prog);
   // Where an area of your week lives (balance.js).
   const openArea = ({ tab, view }) => {
@@ -300,6 +309,7 @@ export default function TodayScreen() {
     openTab?.(tab);
   };
   const hour = now.getHours();
+  const over = unfolded !== today && !away && dayOver(state, now);
   const hoursLeft = 24 - hour;
 
   // One question about sleep at a time.
@@ -320,8 +330,8 @@ export default function TodayScreen() {
       <Title sub={dateLabel}>{greeting(hour)}</Title>
       <AlterNote now={now} />
 
-      <VacationBanner prog={prog} />
-      {away ? <AwayCard gap={away} today={today} /> : <NeverMissTwice prog={prog} quiet={!!guide} why={state.prefs?.why} />}
+      <VacationBanner />
+      {away ? <AwayCard gap={away} today={today} /> : <NeverMissTwice prog={prog} today={today} quiet={!!guide} why={state.prefs?.why} />}
       {/* One voice at a time: your coach takes the place of the warnings, and support has none. */}
       {guide || !state.habits.length || starting ? null : <GuideQuestion name={alterCalled(state)} />}
       <NewCardBanner today={today} />
@@ -332,7 +342,7 @@ export default function TodayScreen() {
             ⏳ {hoursLeft <= 1 ? 'Less than an hour' : `${hoursLeft} hours`} left {safe ? 'for a perfect day' : 'to save today'}
           </Text>
           <Text style={styles.warningText}>
-            Still to do: {missingCore.map((h) => h.name).join(', ')}.{' '}
+            {prog.restart && !safe ? `${prog.restart.need - prog.restart.done === 1 ? 'One' : 'Two'} of these and today is safe` : 'Still to do'}: {missingCore.map((h) => h.name).join(', ')}.{' '}
             {safe ? `${prog.todayNear ? 'Today is safe already. ' : ''}Finish for ×${prog.multiplier.toFixed(2)} XP.` : `A miss costs ${prog.missCost} XP${prog.missRelapses ? ' and a relapse' : ''}.`}
           </Text>
         </View>
@@ -369,7 +379,7 @@ export default function TodayScreen() {
       {/* The night is a morning matter: it waits on top until noon, and below the habits after that. */}
       {hour < 12 ? sleepCard : null}
       {/* The weekly question about a habit you don't keep waits for a moment when your coach has nothing to say. */}
-      {!guide || away || starting ? null : guide === 'coach' ? (
+      {!guide || away || starting || over ? null : guide === 'coach' ? (
         <CoachCard now={now} level={lv.level} onDo={onToggle} onOpen={openArea}>
           <TidyCard today={today} />
         </CoachCard>
@@ -388,6 +398,10 @@ export default function TodayScreen() {
         onPress={() => openTab?.('alter')}
       />
 
+      {over ? (
+        <DoneForToday today={today} onOpen={() => setUnfolded(today)} />
+      ) : (
+        <>
       {showCorePicker ? (
         <Card style={{ borderColor: colors.accentText }}>
           <Text style={styles.cardTitle}>🎯 Pick your core habits</Text>
@@ -465,6 +479,8 @@ export default function TodayScreen() {
         onMinimum={run.coreCount > 0 && !badToday && !prog.todayPerfect && !prog.todayVacation ? askMinimum : undefined}
         onSupport={rough || badToday ? () => setSupport(true) : undefined}
       />
+        </>
+      )}
       <FocusSheet visible={focusOpen} onClose={() => setFocusOpen(false)} />
       <SupportSheet visible={support} onClose={() => setSupport(false)} />
       <KeyboardDoneBar />

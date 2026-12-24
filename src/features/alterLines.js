@@ -8,7 +8,7 @@ import { nowHHMM } from './clock';
 import { dayKey } from './dates';
 import { isWeekly, whenOf } from './habitPresets';
 import { isAsleep } from './sleep';
-import { isVacation, lowMoodDays } from './wellbeing';
+import { isVacation, lowMoodDays, timeOffNow } from './wellbeing';
 
 export const VOICES = [
   // 1. Asleep for a thousand years, and not happy to be woken.
@@ -56,7 +56,7 @@ export const VOICES = [
   // 8. On your side, and proud of it.
   {
     bed: ['We won today. Champions sleep.', 'I fight for you all day. Let us both rest.', 'It is {time}. You have nothing left to prove tonight.', 'Your streak is worth more than one more video.', 'Rest up. Tomorrow has no chance against us.'],
-    todo: ['You and me against {habit}. Easy.', 'We do not leave {habit} behind. Not at this level.', '{habit} is all that stands in the way. Go get it.', 'You got here by doing things like {habit}. Do it again.'],
+    todo: ['You and me against {habit}. Easy.', 'We do not leave {habit} behind. Not at this level.', '{habit} stands in the way. Go get it.', 'You got here by doing things like {habit}. Do it again.'],
     done: ['Unstoppable. Truly.', 'Another day won. They are adding up.', 'All of it done. I would follow you anywhere.'],
   },
   // 9. One step from the top.
@@ -79,6 +79,7 @@ export const SOFT = {
   day: ['Today only the minimum counts. That is enough.', 'I am not going anywhere. Take it slowly.', 'You opened the app. On a day like this, that counts.', 'Hard days pass. Is there someone you could talk to today?'],
 };
 const AWAY = ['You are on vacation. So am I.', 'Nothing to do today. Enjoy it.', 'Rest is part of the plan. Have fun.'];
+const ILL = ['Rest. Getting well is the only job today.', 'Water, sleep, repeat. I will be here.', 'Nothing can be lost. Get well first.'];
 
 const LOW_DAYS = 2; // days in a row of low mood before it softens
 const EVENING = '17:00';
@@ -104,7 +105,7 @@ export function linesFor(state, now, level, turn = 0) {
   const asleep = isAsleep(state, nowHHMM(now));
   if (state.badDays?.[day] || lowMoodDays(state, day) >= LOW_DAYS) return { lines: asleep ? SOFT.bed : SOFT.day };
   if (asleep) return { lines: voice.bed };
-  if (isVacation(state, day)) return { lines: AWAY };
+  if (isVacation(state, day)) return { lines: timeOffNow(state, day)?.why === 'ill' ? ILL : AWAY };
   const missing = missingHabits(state, now);
   return missing.length ? { lines: voice.todo, habit: missing[turn % missing.length].name } : { lines: voice.done };
 }

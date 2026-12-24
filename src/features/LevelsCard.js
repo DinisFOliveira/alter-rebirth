@@ -48,7 +48,7 @@ export default function LevelsCard() {
     run.coreCount === 0
       ? `Pick core habits to start: ${STREAK_BLOCK} perfect days in a row give +${STREAK_XP} XP.`
       : prog.todayVacation
-        ? 'On vacation: the streak is paused.'
+        ? 'Time off: the streak is paused.'
         : justClosed
           ? `${prog.streak} in a row: +${STREAK_XP} XP today! The next ${STREAK_BLOCK} start tomorrow.`
           : `${left} more perfect ${left === 1 ? 'day' : 'days'} in a row for +${STREAK_XP} XP`;

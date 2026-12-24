@@ -15,7 +15,7 @@ import { todaysWorkout, withHurt, withNote, withoutHurt } from './workoutToday';
 import { EXERCISES } from './exercises';
 import { shiftTime } from './clock';
 import { followNights, SLEEP_GOAL_MIN, sleepMinutes, stepBedtime } from './sleep';
-import { EMPTY_MONEY, guessCat, subCharges } from './money';
+import { EMPTY_MONEY, autoSaved, guessCat, subCharges } from './money';
 import { moneySaved, withBlock } from './life';
 import { blockHours, withLeft } from './focusRules';
 import { cleanBefore } from './quitRules';
@@ -431,8 +431,11 @@ const dropDay = (days, day) => {
   delete next[day];
   return next;
 };
-/** When something that kept you money is deleted or taken back, what it kept no longer counts as moved to a goal either. */
-const unmoved = (money, kept) => (kept > 0 && money.movedKept ? { ...money, movedKept: Math.max(0, cents(money.movedKept - kept)) } : money);
+/** After something that kept you money is deleted or taken back: no more can count as moved to a goal than what is still kept. */
+function capMoved(s) {
+  const { total } = autoSaved(s, Date.now());
+  return s.money.movedKept > total ? { ...s.money, movedKept: cents(total) } : s.money;
+}
 
 /** Has this subscription charged anything up to today? */
 const hasCharged = (sub, today) => subCharges({ money: { subs: [sub] } }, sub.since || '2020-01-01', today).length > 0;
@@ -602,8 +605,8 @@ export function StoreProvider({ children }) {
     },
     deleteQuit(quitId) {
       update((s) => {
-        const quit = s.quits.find((q) => q.id === quitId);
-        return { quits: s.quits.filter((q) => q.id !== quitId), money: unmoved(s.money, quit && moneySaved(quit, Date.now())) };
+        const quits = s.quits.filter((q) => q.id !== quitId);
+        return { quits, money: capMoved({ ...s, quits }) };
       });
     },
     /** Saving a review that says you slept 7 h or more ticks "Sleep 7+ h" (today only). */
@@ -1056,15 +1059,20 @@ export function StoreProvider({ children }) {
         money: {
           ...s.money,
           movedKept: cents((s.money.movedKept || 0) + amount),
-          goals: s.money.goals.map((g) => (g.id === id ? { ...g, saved: cents(g.saved + amount) } : g)),
+          goals: s.money.goals.map((g) => (g.id === id ? { ...g, saved: cents(g.saved + amount), kept: cents((g.kept || 0) + amount) } : g)),
         },
       }));
     },
     updateGoal(id, { name, target, by }) {
       update((s) => ({ money: { ...s.money, goals: s.money.goals.map((g) => (g.id === id ? { ...g, name, target, by: by || null } : g)) } }));
     },
+    /** The kept money in it can go to another goal, unless this one was reached: then it was spent on it. */
     deleteGoal(id) {
-      update((s) => ({ money: { ...s.money, goals: s.money.goals.filter((g) => g.id !== id) } }));
+      update((s) => {
+        const goal = s.money.goals.find((g) => g.id === id);
+        const back = goal && goal.saved < goal.target ? Math.min(goal.kept || 0, goal.saved) : 0;
+        return { money: { ...s.money, movedKept: Math.max(0, cents((s.money.movedKept || 0) - back)), goals: s.money.goals.filter((g) => g.id !== id) } };
+      });
     },
     addWish({ name, price }, today = dayKey()) {
       update((s) => ({ money: { ...s.money, wishes: [...s.money.wishes, { id: uid(), name, price, added: today, done: null, doneDay: null }] } }));
@@ -1082,20 +1090,15 @@ export function StoreProvider({ children }) {
     /** Takes back a wish marked bought or skipped by mistake: it waits again, from the day it went in. */
     reopenWish(id) {
       update((s) => {
-        const wish = s.money.wishes.find((w) => w.id === id);
+        const wishes = s.money.wishes.map((w) => (w.id === id ? { ...w, done: null, doneDay: null } : w));
         return {
-          money: {
-            ...unmoved(s.money, wish?.done === 'skipped' && wish.price),
-            wishes: s.money.wishes.map((w) => (w.id === id ? { ...w, done: null, doneDay: null } : w)),
-            log: s.money.log.filter((e) => e.wish !== id),
-          },
+          money: capMoved({ ...s, money: { ...s.money, wishes, log: s.money.log.filter((e) => e.wish !== id) } }),
         };
       });
     },
     deleteWish(id) {
       update((s) => {
-        const wish = s.money.wishes.find((w) => w.id === id);
-        return { money: { ...unmoved(s.money, wish?.done === 'skipped' && wish.price), wishes: s.money.wishes.filter((w) => w.id !== id) } };
+        return { money: capMoved({ ...s, money: { ...s.money, wishes: s.money.wishes.filter((w) => w.id !== id) } }) };
       });
     },
 
@@ -1357,9 +1360,11 @@ export function StoreProvider({ children }) {
     },
     deleteWorkout(day) {
       update((s) => {
-        const sessions = { ...s.training.sessions };
-        delete sessions[day];
-        return { training: { ...s.training, sessions }, completions: goesBy(s, PLAN_HABITS.gym, day, !!s.training.sessions[day]?.finished, false) };
+        const { [day]: gone, ...sessions } = s.training.sessions;
+        // Its tick goes with it, on the day it was done: after midnight that is still yesterday.
+        const gym = gone?.finished ? s.habits.find((h) => nameKey(h.name) === nameKey(PLAN_HABITS.gym))?.id : null;
+        const list = s.completions[day] || [];
+        return { training: { ...s.training, sessions }, completions: list.includes(gym) ? { ...s.completions, [day]: list.filter((x) => x !== gym) } : s.completions };
       });
     },
 

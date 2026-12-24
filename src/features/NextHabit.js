@@ -5,7 +5,7 @@ import { missingHabits } from './alterLines';
 import { nextUp } from './guide';
 import HabitIcon from './HabitIcon';
 import { goTo } from './links';
-import { coreHabitIds, isPerfectDay } from './program';
+import { coreFor, isPerfectDay } from './program';
 import { dayKey } from './store';
 import { colors } from './theme';
 import { isVacation } from './wellbeing';
@@ -14,7 +14,7 @@ import { isVacation } from './wellbeing';
 export function nextCore(state, now) {
   const day = dayKey(now);
   if (isVacation(state, day) || state.badDays?.[day]) return null;
-  const ids = coreHabitIds(state);
+  const ids = coreFor(state, day);
   if (!ids.length) return { pick: true };
   if (isPerfectDay(state, day)) return { done: true };
   const done = state.completions[day] || [];
