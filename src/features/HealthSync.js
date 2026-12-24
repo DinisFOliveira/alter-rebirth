@@ -1,6 +1,6 @@
 import { useEffect, useRef } from 'react';
 import { dayKey } from './dates';
-import { healthAvailable, offerHealth, onAppFront, syncHealth, useHealth } from './health';
+import { healthAvailable, offerHealth, onAppFront, onWorkout, syncHealth, useHealth } from './health';
 import { handmade } from './healthData';
 import { useStore } from './store';
 
@@ -26,6 +26,12 @@ export default function HealthSync() {
     const id = setTimeout(() => syncHealth(latest.current.state, latest.current.importHealth), 2000);
     return () => clearTimeout(id);
   }, [on, state]);
+
+  // The phone is often open on the workout when you end it on the watch: it doesn't wait for the next time you open the app.
+  useEffect(() => {
+    if (!on) return undefined;
+    return onWorkout(() => mayUse(latest.current.state) && syncHealth(latest.current.state, latest.current.importHealth));
+  }, [on]);
 
   // The moment to offer it: right after you did by hand something it does by itself.
   const before = useRef(null);

@@ -19,7 +19,7 @@ import { exerciseInfo, fromLibrary, makeSession } from './training';
 import { STEPS, walletTotal } from './wallet';
 import { waterGoal } from './water';
 
-export const DEMO_VERSION = 8;
+export const DEMO_VERSION = 9;
 
 const DAYS = 135;
 const GOOD = 0.75; // of the days; on the others some things still get done, which makes it about 75% in all
@@ -252,7 +252,10 @@ function makeUp(seed, now) {
       return { ...ex, ...(LIFT_NOTES[ex.name] ? { note: LIFT_NOTES[ex.name] } : {}), sets: ex.sets.map((_, n) => ({ kg, reps: Math.max(1, Math.min(high, top - (n > 1 ? whole(0, 2) : 0) - (good ? 0 : 1))), done: true })) };
     });
     const until = from + (48 + exercises.length * 2.5 + between(-5, 9)) * 60000;
-    sessions[day] = { ...w, exercises, finished: true, startedAt: from, lastAt: until, finishedAt: until };
+    // Most of them had the watch on too: Apple's Workout app timed it, a little less than here.
+    const minutes = Math.round((until - from) / 60000) - 2;
+    const watch = turn % 5 ? { watch: { from: from + 60000, to: until, minutes, kcal: Math.round(minutes * (5.1 + (turn % 4) * 0.3)), bpm: 112 + ((turn * 7) % 15) } } : {};
+    sessions[day] = { ...w, exercises, finished: true, startedAt: from, lastAt: until, finishedAt: until, ...watch };
     tick(day, PLAN_HABITS.gym, (until - parseDay(day).getTime()) / 60000);
   }
 

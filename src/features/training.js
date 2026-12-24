@@ -16,6 +16,7 @@
  * }
  * program = { id, name, from?, perWeek, days: [{ id, name, exercises: [{ name, sets, reps: [low, high], muscle? }] }] }
  * session = { program, day, name, finished, startedAt, lastAt? (the last set ticked), finishedAt?, goesOn? (see reopened),
+ *             watch? (what the Apple Watch measured, see watchWorkout.js),
  *             short?, left?, spared? (see workoutToday.js),
  *             exercises: [{ name, muscle?, planned, reps?, note?, for?, was? (what you swapped it for), moved?, sets: [{ kg, reps, rir?, type?, done? }] }] }
  * A set with done: false is a row not ticked yet; type 'warmup' sets don't count as hard sets.
@@ -25,6 +26,7 @@ import { addDays, dayKey, daysBetween, parseDay } from './dates';
 import { BARBELL, EXERCISES, MUSCLES, exKey } from './exercises';
 import { perObject } from './memo';
 import { libraryProgram, programForSplit } from './programs';
+import { watchEnd } from './watchWorkout';
 
 export { EXERCISES, MUSCLES };
 export const WEEKLY_MAX = 20;
@@ -233,7 +235,7 @@ export function closed(session, { tickedOnly = false } = {}) {
   const { goesOn, ...rest } = session;
   if (undone.length) rest.left = [...(session.left || []), ...undone];
   const wentOn = goesOn && session.lastAt > session.finishedAt;
-  return { ...rest, exercises, finished: true, finishedAt: (!wentOn && session.finishedAt) || endOf(session) };
+  return { ...rest, exercises, finished: true, finishedAt: (!wentOn && session.finishedAt) || watchEnd(session) || endOf(session) };
 }
 
 /**
@@ -423,11 +425,13 @@ export const sessionKg = perObject((session) => {
   return kg;
 });
 
+/** How long a workout took: by the watch, which leaves out the pauses, or from start to finish. Null when nobody knows. */
+export const sessionMinutes = (s) => s?.watch?.minutes || (s?.startedAt && s.finishedAt ? Math.max(1, Math.round((s.finishedAt - s.startedAt) / 60000)) : null);
+
 /** Totals for a session: hard sets, volume (kg × reps), new records and minutes it took. */
 export function sessionSummary(training, day) {
   const s = training.sessions[day];
-  const minutes = s.startedAt && s.finishedAt ? Math.max(1, Math.round((s.finishedAt - s.startedAt) / 60000)) : null;
-  return { sets: countSets(s), volume: Math.round(sessionKg(s)), prs: prsOn(training, day), name: sessionName(s), minutes };
+  return { sets: countSets(s), volume: Math.round(sessionKg(s)), prs: prsOn(training, day), name: sessionName(s), minutes: sessionMinutes(s) };
 }
 
 /** Exercises with a new record on a day (compared with every day before it). */

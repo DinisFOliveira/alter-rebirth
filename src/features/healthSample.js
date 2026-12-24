@@ -16,7 +16,7 @@ export function healthSample(now) {
     last: {
       sleep: { at: at(0, 7, 24), text: '7h 12m' },
       steps: { at: at(0, 11, 40), text: '6,240' },
-      workout: { at: at(1, 18, 52), text: '58 min' },
+      workout: { at: at(1, 18, 52), text: '58 min · 324 kcal' },
       weight: { at: at(0, 7, 31), text: '77.3 kg' },
       water: { at: at(0, 11, 5), text: '1.25 L' },
       mindful: { at: at(1, 22, 10), text: '10 min' },
