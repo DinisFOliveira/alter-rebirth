@@ -2,7 +2,7 @@ import React, { useState } from 'react';
 import { LayoutAnimation, Pressable, Text, TextInput, View } from 'react-native';
 import * as Haptics from 'expo-haptics';
 import { Ionicons } from '@expo/vector-icons';
-import { VOICES } from './alterLines';
+import { VOICES, isLast } from './alterLines';
 import { balance } from './balance';
 import { nowHHMM, shiftTime } from './clock';
 import { coachLine, toneOf } from './coachLines';
@@ -32,7 +32,7 @@ export function coachSays(state, now, level) {
   if (word && !word.broken) return { text: `${word.habit.name} at ${word.time}. I remember.`, habit: word.habit, word };
   if (word) return { text: say('broken', { habit: word.habit.name, time: word.time, now: nowHHMM(now) }), habit: word.habit, word };
   const habit = nextUp(state, now);
-  if (habit) return { text: ask(level, today, habit), habit };
+  if (habit) return { text: ask(state, level, today, habit), habit };
   if (now.getHours() >= DAY_OVER && isPerfectDay(state, today) && isReviewed(state.journal[today])) return { text: say('over') };
   // Nothing to ask for: your word, if you kept it, or the part of your week that is out of hand.
   const p = state.prefs?.promise;
@@ -161,8 +161,9 @@ export default function CoachCard({ now, level, onDo, onOpen, children }) {
 const morning = (state) => shiftTime(state.reminders?.schedule?.wake ?? '08:00', 45);
 
 /** What it says when you tap it at your level, about this habit: the same line all day. */
-function ask(level, today, habit) {
-  const lines = VOICES[Math.max(0, Math.min(level, VOICES.length) - 1)].todo;
+function ask(state, level, today, habit) {
+  const voice = VOICES[Math.max(0, Math.min(level, VOICES.length) - 1)];
+  const lines = isLast(state, today, habit) ? voice.last : voice.todo;
   return lines[(Number(today.slice(8)) + habit.name.length) % lines.length].replace('{habit}', () => habit.name);
 }
 
