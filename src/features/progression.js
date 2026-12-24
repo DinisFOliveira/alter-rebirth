@@ -27,6 +27,7 @@
 import { stages } from './alter';
 import { addDays, dayKey, daysBetween, parseDay } from './dates';
 import { focusTimeOn, withBlock } from './life';
+import { perObject } from './memo';
 import { STREAK_BLOCK, STREAK_XP, coreFor, hasCore, isFirstDay, isPerfectDay } from './program';
 import { REVIEW_XP, isReviewed } from './review';
 import { prsOn } from './training';
@@ -116,13 +117,13 @@ function dayParts(state, d, xpById, rules) {
   return { habits, workout, prs, extra: focus + social, near: rules.shared && core.length > 2 && coreDone === core.length - 1 };
 }
 
-/** A finished workout's XP: by its sets when the rules say so (a full one has FULL_WORKOUT), plus its records. */
 /** What a day's workout gives once it is finished, by that day's rules. */
 export function sessionXp(state, day) {
   const session = state.training?.sessions?.[day];
   return session ? workoutXp(session, prsOn(state.training, day).length, rulesOn(state, day)) : 0;
 }
 
+/** A finished workout's XP: by its sets when the rules say so (a full one has FULL_WORKOUT), plus its records. */
 function workoutXp(session, prs, rules) {
   if (!rules.shared) return WORKOUT_XP + PR_XP * prs;
   const sets = session.exercises.reduce((n, e) => n + e.sets.length, 0);
@@ -153,8 +154,18 @@ export function levelInfo(xp) {
 const MAX_POWER = Math.round((RULES.maxMultiplier - 1) / RULES.streakBonus);
 export const multiplierFor = (streakDays) => Math.min(RULES.maxMultiplier, 1 + RULES.streakBonus * streakDays);
 
-/** Replays the whole history and returns XP, level, streak, strikes and what happened. */
+const replays = perObject(() => new Map());
+
+/** Replays the whole history and returns XP, level, streak, strikes and what happened. Once per state: a dozen places ask. */
 export function progression(state, today = dayKey()) {
+  const known = replays(state);
+  const key = `${today} ${dayKey()}`; // today goes by the core habits you have now
+  if (!known.has(key)) known.set(key, replay(state, today));
+  const prog = known.get(key);
+  return { ...prog, ...levelInfo(prog.xp) }; // the rank's name depends on the style of alters
+}
+
+function replay(state, today) {
   const xpById = Object.fromEntries([...(state.archivedHabits || []), ...state.habits].map((h) => [h.id, h.xp]));
   const startDay = state.program?.startDay || today;
   const judgeFrom = state.program?.judgeFrom || today;
@@ -283,7 +294,6 @@ export function progression(state, today = dayKey()) {
   const missedYesterday = events.some((e) => e.day === yesterday && (e.type === 'miss' || e.type === 'relapse'));
   return {
     xp,
-    ...levelInfo(xp),
     streak: streak + (todayPerfect ? 1 : 0),
     // What finishing today's core habits is worth (or is already giving).
     multiplier: multiplierFor(power + 1),

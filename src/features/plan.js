@@ -271,11 +271,10 @@ function trendBetween(body, from, to, minPoints) {
 
 /** Average weight over the 7 days ending on `day`. */
 export function weekAverage(body, day) {
-  const from = shift(day, -6);
-  const vals = Object.entries(body.weights)
-    .filter(([k]) => k >= from && k <= day)
-    .map(([, kg]) => kg);
-  return vals.length ? { kg: vals.reduce((a, b) => a + b, 0) / vals.length, count: vals.length } : null;
+  return once(body, `average ${day}`, () => {
+    const days = daysWithin(body.weights, shift(day, -6), shift(day, 1));
+    return days.length ? { kg: days.reduce((n, d) => n + body.weights[d], 0) / days.length, count: days.length } : null;
+  });
 }
 
 /** Your average weight in the week before a Monday, or null with fewer than 2 weigh-ins. */
@@ -291,14 +290,13 @@ export function weekWeight(body, monday) {
  * (you started using the app later), then the last one before; only then the plan's start weight.
  */
 export function weightNear(state, day, until = day) {
-  const days = Object.keys(state.body.weights).sort();
-  let best = null;
-  for (const k of days) {
-    const d = Math.abs(daysBetween(k, day));
-    if (d <= 7 && (!best || d < best.d)) best = { d, k };
-  }
-  const found = best?.k ?? days.find((k) => k > day && k <= until) ?? days.filter((k) => k < day && daysBetween(k, day) <= 60).pop();
-  return found ? state.body.weights[found] : state.plan.startWeight;
+  const { weights } = state.body;
+  const gap = (k) => Math.abs(daysBetween(k, day));
+  const near = daysWithin(weights, shift(day, -7), shift(day, 8));
+  const found = near.length
+    ? near.reduce((a, b) => (gap(b) < gap(a) ? b : a))
+    : (daysWithin(weights, shift(day, 1), shift(until, 1))[0] ?? daysWithin(weights, shift(day, -60), day).pop());
+  return found ? weights[found] : state.plan.startWeight;
 }
 
 /**
