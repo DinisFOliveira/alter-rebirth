@@ -17,8 +17,9 @@ import { NEW_RULES, levelInfo, progression } from './progression';
 import { SLEEP_GOAL_MIN, sleepMinutes } from './sleep';
 import { exerciseInfo, fromLibrary, makeSession } from './training';
 import { STEPS, walletTotal } from './wallet';
+import { waterGoal } from './water';
 
-export const DEMO_VERSION = 2;
+export const DEMO_VERSION = 3;
 
 const DAYS = 135;
 const GOOD = 0.75; // of the days; on the others some things still get done, which makes it about 75% in all
@@ -264,6 +265,18 @@ function makeUp(seed, now) {
     }
     for (const name in WEEKLY) if (weekday === WEEKLY[name] && day !== today && chance(0.78)) tick(day, name, around(1020, 90));
   }
+  // Water: the days with the habit ticked got to its goal, the others stopped short. Dice of its own, so the rest stays as it was.
+  const water = {};
+  const sips = dice(seed + 1);
+  const goalMl = waterGoal('3L of water');
+  for (const { day, good, away } of days) {
+    const ticked = completions[day]?.includes(habitOf('3L of water').id);
+    const all = goalMl + (ticked ? sips.whole(0, 2) : -sips.whole(1, good ? 4 : 7)) * 250;
+    // Today it goes down glass by glass from breakfast on.
+    const part = day === today && !ticked ? Math.min(1, Math.max(0, (minute - 450) / 720)) : 1;
+    const ml = Math.floor((all * part) / 250) * 250;
+    if (ml && (ticked || !away)) water[day] = ml;
+  }
   // Read is one tick away from its next milestone: ticking it today brings the party.
   const read = habitOf('Read').id;
   const readDays = days.map((d) => d.day).filter((d) => d !== today && completions[d]?.includes(read));
@@ -279,7 +292,7 @@ function makeUp(seed, now) {
     if (day === today || !(day === shiftDay(today, -1) || chance(good ? 0.82 : 0.5))) continue;
     const slept = sleepMinutes(sleep[day]);
     const trained = !!sessions[day];
-    const mood = Math.max(0, Math.min(4, Math.round(around(good ? 3.1 : 1.8, 1.1) + (trained ? 0.3 : 0) + (slept != null && slept < 380 ? -0.6 : 0))));
+    const mood = Math.max(1, Math.min(5, Math.round(around(good ? 4.1 : 2.8, 1.1) + (trained ? 0.3 : 0) + (slept != null && slept < 380 ? -0.6 : 0))));
     const energy = Math.max(1, Math.min(5, Math.round(around(slept != null && slept < 400 ? 2.4 : 3.6, 1))));
     const working = weekday > 0 && weekday < 6 && !away;
     const time = [working ? 'work' : 'rest', trained && 'exercise', chance(0.4) && 'people', chance(0.25) && 'outdoors', chance(0.3) && 'chores', chance(0.35) && 'tv', !good && chance(0.6) && 'social'].filter(Boolean);
@@ -344,6 +357,7 @@ function makeUp(seed, now) {
     nutrition: { goal, diary, exercise: {}, foods: [], recent: [], done: Object.fromEntries(days.filter((d) => d.day !== today && d.good && diary[d.day]).map((d) => [d.day, true])), notes: {} },
     training: { sessions, programs: [program], programId: program.id },
     sleep,
+    water,
     journal,
     focus,
     focusTime,
