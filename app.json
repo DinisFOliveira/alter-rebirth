@@ -172,7 +172,8 @@
           "faceIDPermission": false
         }
       ],
-      "@bacons/apple-targets"
+      "@bacons/apple-targets",
+      "./modules/alter-shortcuts/plugin.js"
     ],
     "experiments": {
       "typedRoutes": true,
