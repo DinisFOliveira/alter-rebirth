@@ -16,7 +16,7 @@ import { AlterNote, AwayCard, DayLinks, HaircutNote, NeverMissTwice, SocialCard,
 import DayRing from '../DayRing';
 import HabitIcon from '../HabitIcon';
 import { NewCardBanner } from '../MonthCards';
-import { alterMood } from '../insights';
+import { moodNow } from '../insights';
 import { stages, STATS, STAT_KEYS, stageIndexFor, wornStage } from '../alter';
 import { PLAN_HABITS, nameKey } from '../habitPresets';
 import { goTo, onTap } from '../links';
@@ -290,7 +290,7 @@ export default function TodayScreen() {
           : prog.todayPerfect
             ? `🔥 Earning ×${prog.multiplier.toFixed(2)} XP`
             : `Close the ring for ×${prog.multiplier.toFixed(2)} XP`) + strikes;
-  const mood = alterMood(state, today, prog.todayPerfect, prog.missedYesterday);
+  const mood = moodNow(state, now, prog);
   const hour = now.getHours();
   const hoursLeft = 24 - hour;
 
