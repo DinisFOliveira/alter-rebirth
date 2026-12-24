@@ -1206,9 +1206,9 @@ export function StoreProvider({ children }) {
 
     /** Start the session for a day: a workout of the program you follow, or an empty one (no dayId). */
     /** `logKg: false` is a quick workout: sets are only ticked (reps, no weight). `minutes`: short on time, see workoutToday.js. */
-    startWorkout(day, dayId, logKg = true, minutes = null) {
+    startWorkout(day, dayId, logKg = true, minutes = null, startedAt = Date.now()) {
       update((s) => {
-        const session = { ...todaysWorkout(s.training, activeProgram(s.training), dayId, minutes), ...(logKg ? {} : { logKg: false }) };
+        const session = { ...todaysWorkout(s.training, activeProgram(s.training), dayId, minutes), startedAt, ...(logKg ? {} : { logKg: false }) };
         return { training: { ...s.training, sessions: { ...s.training.sessions, [day]: session } } };
       });
     },

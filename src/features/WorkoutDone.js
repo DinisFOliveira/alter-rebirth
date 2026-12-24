@@ -1,4 +1,5 @@
 import React from 'react';
+import { Ionicons } from '@expo/vector-icons';
 import { Pressable, StyleSheet, Text, View } from 'react-native';
 import { Card, IconButton } from './components';
 import { MUSCLES, PARTS } from './exercises';
@@ -66,6 +67,12 @@ export default function WorkoutDone({ training, weights, day, today, alterName, 
         <Stat value={r.sets} label={r.sets === 1 ? 'set' : 'sets'} />
         {r.kg > 0 ? <Stat value={fmt(r.kg)} label="kg moved" /> : r.reps > 0 ? <Stat value={r.reps} label="reps" /> : null}
       </View>
+      {r.watch ? (
+        <View style={styles.watch} accessible accessibilityLabel={`${r.watch}, from your watch`}>
+          <Ionicons name="watch-outline" size={16} color={colors.muted} />
+          <Text style={styles.watchText}>{r.watch}</Text>
+        </View>
+      ) : null}
       {best ? <Text style={[styles.against, best.up && { color: colors.accent2 }]}>{best.up ? `↑ ${best.text}` : best.text}</Text> : null}
 
       {r.milestones.map((m) => (
@@ -121,6 +128,8 @@ const styles = accentStyles(() => ({
   kicker: { color: colors.accent2, fontSize: 12, fontWeight: '800', letterSpacing: 1.2 },
   name: { color: colors.text, fontSize: 24, fontWeight: '800', marginTop: 2 },
   stats: { flexDirection: 'row', gap: 8, marginTop: 12 },
+  watch: { flexDirection: 'row', alignItems: 'center', gap: 6, marginTop: 12 },
+  watchText: { color: colors.text, fontSize: 15, fontWeight: '600', ...num },
   stat: { flex: 1, backgroundColor: colors.cardAlt, borderRadius: 12, paddingVertical: 10, alignItems: 'center', paddingHorizontal: 6 },
   value: { color: colors.text, fontSize: 24, ...numBold },
   label: { color: colors.muted, fontSize: 12, marginTop: 1 },

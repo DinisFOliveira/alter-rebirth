@@ -6,7 +6,8 @@
  */
 import { EXERCISES, MUSCLES, PARTS, partsOf } from './exercises';
 import { perObject } from './memo';
-import { activeProgram, countSets, e1rm, exerciseInfo, hasWork, isWork, prsOn, sessionKg, sessionName, setScore, workSets, WEEKLY_MAX } from './training';
+import { watchText } from './watchWorkout';
+import { activeProgram, countSets, e1rm, exerciseInfo, hasWork, isWork, prsOn, sessionKg, sessionMinutes, sessionName, setScore, workSets, WEEKLY_MAX } from './training';
 
 // 60 kg × 10 is 80, but the computer can say 79.99999999.
 const EPS = 1e-6;
@@ -380,7 +381,8 @@ export function workoutReport(training, weights, day) {
   }));
   return {
     name: sessionName(s),
-    minutes: s.startedAt && s.finishedAt ? Math.max(1, Math.round((s.finishedAt - s.startedAt) / 60000)) : null,
+    minutes: sessionMinutes(s),
+    watch: s.watch ? watchText(s.watch) : '',
     sets: countSets(s),
     reps: sets.reduce((n, x) => n + (x.reps || 0), 0),
     kg,

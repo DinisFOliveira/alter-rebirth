@@ -26,6 +26,7 @@ import { scrollPageTo, scrollPageToTop, useBarScroll } from '../nav';
 import { remindRest } from '../reminders';
 import { accentStyles, colors, MIN_TAP, numBold, TAB_BAR_SPACE, textOn } from '../theme';
 import { showToast } from '../toast';
+import { watchEnd, watchText } from '../watchWorkout';
 import { hurtToAsk, shortTimes, todaysWorkout } from '../workoutToday';
 import {
   activeProgram,
@@ -50,6 +51,7 @@ import {
 const kg = (n) => `${Math.round(n * 100) / 100}`;
 const fmtSet = (s, secs) => `${s.kg > 0 ? `${kg(s.kg)} kg × ` : ''}${s.reps}${secs ? ' s' : s.kg > 0 ? '' : ' reps'}${s.rir != null ? ` (RIR ${s.rir >= 4 ? '4+' : s.rir})` : ''}`;
 const AWAKE_FOR = 15 * 60 * 1000;
+const SETTLE = 4000;
 
 const HOW_TO_PROGRESS = [
   'Stop each set with 1–3 reps left (RIR). Not to failure every set, never sloppy.',
@@ -143,6 +145,27 @@ export default function TrainScreen() {
         : `${prs.length === 1 ? `${prs[0]} · ` : ''}${sets} set${sets === 1 ? '' : 's'} · ${xp}`,
     });
   }, [done, state, training, weights, day, cheerLifts]);
+  // Ended on the watch, with every set ticked here: it finishes by itself, once, a moment after the last thing you
+  // touched. Opened again to correct a set, it stays open.
+  const endedAt = watchEnd(session);
+  const allDone = loggedSets > 0 && loggedSets === plannedSets;
+  const closedFor = useRef(null);
+  const { finishWorkout } = store;
+  useEffect(() => {
+    if (!endedAt || closedFor.current === endedAt || !(done || allDone)) return undefined;
+    if (done) {
+      closedFor.current = endedAt;
+      return undefined;
+    }
+    const id = setInterval(() => {
+      if (Keyboard.isVisible?.()) return; // still typing
+      closedFor.current = endedAt;
+      finishing.current = true;
+      finishWorkout(day);
+      setRest(null);
+    }, SETTLE);
+    return () => clearInterval(id);
+  }, [endedAt, done, allDone, day, session, finishWorkout]);
   const view = state.prefs?.trainView === 'calories' ? 'calories' : 'workout';
   // Forgotten open, it lets the phone sleep again.
   const awake = !!session && !session.finished && now.getTime() - (session.lastAt || session.startedAt) < AWAKE_FOR;
@@ -410,6 +433,14 @@ export default function TrainScreen() {
                       🏆 {state.alterName}: &quot;{prsToday.length === 1 ? `New record on ${prsToday[0]}! I felt that.` : `${prsToday.length} records today. We are getting strong.`}&quot;
                     </Text>
                   ) : null}
+                  {endedAt ? (
+                    <View style={styles.ended} accessibilityLiveRegion="polite">
+                      <Ionicons name="watch-outline" size={18} color={colors.accent2} />
+                      <Text style={styles.endedText}>
+                        Ended on your watch: {[`${session.watch.minutes} min`, watchText(session.watch)].filter(Boolean).join(' · ')}.{allDone ? '' : ' Tick your last sets and it finishes by itself.'}
+                      </Text>
+                    </View>
+                  ) : null}
                   {session.exercises.length === 0 ? <Text style={[styles.muted, { marginTop: 8 }]}>An empty workout: add the exercises you do, one by one.</Text> : null}
                 </Card>
               )}
@@ -567,6 +598,8 @@ const styles = accentStyles(() => ({
   previewName: { color: colors.text, fontSize: 15 },
   previewLast: { color: colors.muted, fontSize: 12, marginTop: 1 },
   previewSets: { color: colors.muted, fontSize: 14, ...numBold, fontWeight: '600' },
+  ended: { flexDirection: 'row', alignItems: 'flex-start', gap: 8, marginTop: 12 },
+  endedText: { flex: 1, color: colors.text, fontSize: 14, lineHeight: 20 },
   sparedText: { color: colors.muted, fontSize: 13, lineHeight: 18, marginTop: 8 },
   sore: { flexDirection: 'row', alignItems: 'center', gap: 10, marginTop: 6 },
   soreText: { flex: 1, color: colors.text, fontSize: 14, lineHeight: 19 },
