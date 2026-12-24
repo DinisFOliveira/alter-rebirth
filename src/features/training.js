@@ -9,11 +9,15 @@
  *   custom: { name: { muscle } },          exercises you created
  *   baseline: { name: { kg, reps } },      working weights from an imported plan, before your first log
  *   cheered?: { lift: milestone },         the milestones already celebrated, see strength.js
+ *   rests?: { name: seconds },             the rest you changed, by exercise
+ *   hurts?,                                joints that hurt, see workoutToday.js
+ *   makeup?: 'YYYY-MM-DD',                 the day you chose for a workout you missed, see missed.js
  *   split?, daysPerWeek?                   from an imported plan, before programs existed
  * }
  * program = { id, name, from?, perWeek, days: [{ id, name, exercises: [{ name, sets, reps: [low, high], muscle? }] }] }
  * session = { program, day, name, finished, startedAt, lastAt? (the last set ticked), finishedAt?, goesOn? (see reopened),
- *             exercises: [{ name, muscle?, planned, reps?, sets: [{ kg, reps, rir?, type?, done? }] }] }
+ *             short?, left?, spared? (see workoutToday.js),
+ *             exercises: [{ name, muscle?, planned, reps?, note?, for?, was? (what you swapped it for), moved?, sets: [{ kg, reps, rir?, type?, done? }] }] }
  * A set with done: false is a row not ticked yet; type 'warmup' sets don't count as hard sets.
  * Sessions saved before this (template, sets without `done`) still read the same.
  */
@@ -217,16 +221,17 @@ export function nextDay(training, program, day = dayKey()) {
 
 /**
  * A session once it's finished: rows you never ticked are dropped (filled-in ones count as done, unless
- * `tickedOnly`: the app is the one finishing it), and the exercises left with nothing go too.
+ * `tickedOnly`: the app is the one finishing it), and the exercises left with nothing go too (their names stay in `left`).
  */
 export function closed(session, { tickedOnly = false } = {}) {
-  const exercises = session.exercises
-    .map((e) => ({
-      ...e,
-      sets: e.sets.filter((x) => x.done !== false || (!tickedOnly && x.reps > 0 && x.kg != null)).map((x) => (x.done === false ? { ...x, done: true } : x)),
-    }))
-    .filter((e) => e.sets.length);
+  const all = session.exercises.map((e) => ({
+    ...e,
+    sets: e.sets.filter((x) => x.done !== false || (!tickedOnly && x.reps > 0 && x.kg != null)).map((x) => (x.done === false ? { ...x, done: true } : x)),
+  }));
+  const exercises = all.filter((e) => e.sets.length);
+  const undone = all.filter((e) => !e.sets.length).map((e) => e.for ?? e.was ?? e.name);
   const { goesOn, ...rest } = session;
+  if (undone.length) rest.left = [...(session.left || []), ...undone];
   const wentOn = goesOn && session.lastAt > session.finishedAt;
   return { ...rest, exercises, finished: true, finishedAt: (!wentOn && session.finishedAt) || endOf(session) };
 }
@@ -237,11 +242,35 @@ export function closed(session, { tickedOnly = false } = {}) {
  */
 export const reopened = (session, nowMs = Date.now()) => ({ ...session, finished: false, goesOn: nowMs - session.finishedAt <= STILL_THERE });
 
-/** Did a session change its workout's exercises (added, removed, swapped or reordered)? */
+/**
+ * What a session says its workout is made of, from now on: [{ name, ex? (the session's own) }]. What was only for that
+ * day is undone: exercises left out for time or because it hurt are back, one that stood in for another is that other
+ * one, and what was moved (a machine was taken) is in its place.
+ */
+export function meantExercises(planned, session) {
+  const isPlanned = (name) => planned.some((e) => e.name === name);
+  const list = [];
+  const back = new Set([...(session.left || []), ...(session.spared || [])]);
+  for (const ex of session.exercises) {
+    const name = ex.for ?? ex.name;
+    if (ex.moved && isPlanned(name)) back.add(name);
+    else if (!ex.for) list.push({ name, ex });
+    else if (isPlanned(name) && !list.some((x) => x.name === name)) list.push({ name });
+  }
+  planned.forEach(({ name }, i) => {
+    const before = planned.slice(0, i).map((e) => e.name);
+    if (!back.has(name) || list.filter((x) => x.name === name).length > before.filter((x) => x === name).length) return;
+    const places = list.map((x) => (isPlanned(x.name) ? x.name : x.ex?.was));
+    list.splice(Math.max(-1, ...before.map((x) => places.lastIndexOf(x))) + 1, 0, { name });
+  });
+  return list;
+}
+
+/** Did a session change its workout's exercises (added, removed or swapped), beyond what was only for that day? */
 export function sessionDiffers(program, session) {
   const d = program?.days?.find((x) => x.id === session.day && session.program === program.id);
   if (!d) return false;
-  return d.exercises.map((e) => e.name).join('|') !== session.exercises.map((e) => e.name).join('|');
+  return d.exercises.map((e) => e.name).join('|') !== meantExercises(d.exercises, session).map((e) => e.name).join('|');
 }
 
 // ---------- History ----------
@@ -284,11 +313,15 @@ const fmtKgNum = (kg) => `${Math.round(kg * 100) / 100}`;
 const BREAK_DAYS = 14;
 const LONG_BREAK_DAYS = 28;
 
-/** Weeks without any workout since the last time you did an exercise (0 if you kept training). */
-export function weeksOff(training, last, day = dayKey()) {
+/**
+ * Weeks without any workout since the last time you did an exercise (0 if you kept training). One that sat out because
+ * it hurt was off too, whatever else you trained: it comes back lighter.
+ */
+export function weeksOff(training, last, day = dayKey(), name = null) {
   if (!last?.day) return 0;
   const days = sessionDays(training).filter((d) => d >= last.day && d < day && hasWork(training.sessions[d]));
-  const longest = [...days, day].reduce((n, d, i, all) => (i ? Math.max(n, daysBetween(all[i - 1], d)) : 0), 0);
+  const satOut = (s) => s.spared?.includes(name) || s.exercises.some((e) => e.for === name);
+  const longest = name && days.some((d) => satOut(training.sessions[d])) ? daysBetween(last.day, day) : [...days, day].reduce((n, d, i, all) => (i ? Math.max(n, daysBetween(all[i - 1], d)) : 0), 0);
   return longest >= BREAK_DAYS ? Math.floor(longest / 7) : 0;
 }
 

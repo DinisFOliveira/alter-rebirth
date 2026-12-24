@@ -274,13 +274,13 @@ export function weightText(kg) {
 
 // ---------- A workout, once it is done ----------
 
-/** The last time you did the same workout before a day, or null. One of your own has nothing to compare with. */
+/** The last time you did the same workout before a day, or null. One of your own, or one cut short for time, has nothing to compare with. */
 function sameBefore(training, day) {
   const s = training.sessions[day];
   const name = sessionName(s);
-  if (s.program === null) return null;
+  if (s.program === null || s.short) return null;
   const at = byDay(training.sessions)
-    .filter((d) => d < day && hasWork(training.sessions[d]) && sessionName(training.sessions[d]) === name)
+    .filter((d) => d < day && hasWork(training.sessions[d]) && !training.sessions[d].short && sessionName(training.sessions[d]) === name)
     .pop();
   return at ? { day: at, sets: countSets(training.sessions[at]), kg: sessionKg(training.sessions[at]) } : null;
 }
