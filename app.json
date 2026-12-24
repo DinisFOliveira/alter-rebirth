@@ -9,6 +9,11 @@
     "userInterfaceStyle": "dark",
     "backgroundColor": "#0B0B12",
     "ios": {
+      "icon": {
+        "light": "./assets/images/icon.png",
+        "dark": "./assets/images/icon-dark.png",
+        "tinted": "./assets/images/icon-tinted.png"
+      },
       "bundleIdentifier": "com.kkiy.alterrebirth",
       "supportsTablet": false,
       "infoPlist": {
@@ -17,7 +22,7 @@
     },
     "android": {
       "adaptiveIcon": {
-        "backgroundColor": "#E6F4FE",
+        "backgroundColor": "#7A1FE0",
         "foregroundImage": "./assets/images/android-icon-foreground.png",
         "backgroundImage": "./assets/images/android-icon-background.png",
         "monochromeImage": "./assets/images/android-icon-monochrome.png"
@@ -34,8 +39,8 @@
         "expo-splash-screen",
         {
           "backgroundColor": "#0B0B12",
-          "image": "./assets/images/icon.png",
-          "imageWidth": 120
+          "image": "./assets/images/splash.png",
+          "imageWidth": 200
         }
       ],
       "expo-sharing",
