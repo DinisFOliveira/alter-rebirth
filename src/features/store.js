@@ -1,18 +1,20 @@
 import React, { createContext, useContext, useEffect, useState } from 'react';
 import { Alert } from 'react-native';
 import { shareText } from './backup';
-import { addDays, dayKey, parseDay } from './dates';
+import { addDays, dayKey, parseDay, shiftDay } from './dates';
 import { NEW_RULES, levelInfo, progression } from './progression';
-import { DEFAULT_CORE, HABIT_PARTS, PLAN_HABITS, PRESETS_VERSION, SKINCARE, SLEEP_HABIT, nameKey, withShortNames } from './habitPresets';
+import { quickPlan } from './quickPlan';
+import { DEFAULT_CORE, HABIT_PARTS, PLAN_HABITS, PRESETS_VERSION, SKINCARE, SLEEP_HABIT, isWeekly, nameKey, withShortNames } from './habitPresets';
 import { withFinished, withToggled, without } from './habitTimers';
 import { withTickTimes } from './tickTimes';
 import { DEFAULT_PLAN, EMPTY_BODY, cycleFor, isCustomPlan, shortDate } from './plan';
 import { forgetCopies, keepCopy, loadSaved, readUnread, save } from './saved';
 import { withCheered } from './strength';
-import { EMPTY_TRAINING, activeProgram, closed, exerciseInfo, fromLibrary, makeSession, newExercise } from './training';
+import { EMPTY_TRAINING, activeProgram, closed, exerciseInfo, fromLibrary, meantExercises, newExercise, reopened } from './training';
+import { todaysWorkout, withHurt, withNote, withoutHurt } from './workoutToday';
 import { EXERCISES } from './exercises';
 import { shiftTime } from './clock';
-import { followNights, SLEEP_GOAL_MIN, sleepMinutes } from './sleep';
+import { followNights, SLEEP_GOAL_MIN, sleepMinutes, stepBedtime } from './sleep';
 import { EMPTY_MONEY, guessCat, subCharges } from './money';
 import { moneySaved, withBlock } from './life';
 import { blockHours, withLeft } from './focusRules';
@@ -20,7 +22,10 @@ import { cleanBefore } from './quitRules';
 import { withChecked, withoutSource, withSource } from './cryptoData';
 import { forgetT212 } from './t212';
 import { counts, walletTotal, withWorth } from './wallet';
+import { addWater } from './water';
 import { EMPTY_NUTRITION, QUICK_ADD, entryTime, entryTotals, foodTargets, mealForTime } from './nutrition';
+import { coreFor } from './program';
+import { examsOn, isVacation, withBadDay, withTimeOff, withoutTimeOff } from './wellbeing';
 
 export { addDays, dayKey };
 
@@ -33,13 +38,14 @@ const makeHabit = ([name, emoji, stat, per]) => ({
   name,
   emoji,
   stat: stat || 'discipline',
+  added: dayKey(),
   xp: DEFAULT_HABIT_XP,
   ...(nameKey(name) === nameKey(SKINCARE) ? { parts: 'skincare' } : {}),
   ...(per === 'week' ? { per: 'week' } : {}),
 });
 
 /** A weekly habit counts as done all week once it's done on any day from Monday. */
-export const isWeekly = (habit) => habit?.per === 'week';
+export { isWeekly };
 
 /** The day this week (Monday to `day`) a weekly habit was done, or null. */
 export function weeklyDoneDay(state, habitId, day = dayKey()) {
@@ -70,7 +76,7 @@ const makeProgram = (startDay, coreIds) => ({
   planCore: true,
   coreIds,
   coreHistory: [{ from: startDay, ids: coreIds }],
-  xpRules: [{ from: startDay, key: NEW_RULES }],
+  xpRules: [{ from: startDay, key: NEW_RULES, soft: true }],
 });
 
 /** New core habits from today on; today's earlier change (if any) is replaced. */
@@ -113,7 +119,7 @@ function makeDefaultState() {
     sleep: {}, // { wakeDay: { bed, wake } }, see sleep.js
     lateNights: {}, // { day: 'HH:MM' } the app was open between 01:00 and 05:00
     bedTaps: {}, // { wakeDay: 'HH:MM' } tapped "Going to sleep" in night mode
-    badDays: {}, // { day: true } minimum days, see wellbeing.js
+    badDays: {}, // { day: { ids } } minimum days, see wellbeing.js
     lastBackupAt: null,
     meals: [], // favourite meals: [{ id, name, kcal, protein }]
     prefs: { coreOnly: false }, // Today shows only the core habits; gymMonthly (€), weekSeen, alterStyle (see alterStyle.js)
@@ -126,9 +132,10 @@ function makeDefaultState() {
     focusLeft: {}, // { day: [{ n, p }] } blocks left early: which turn of the day, how far it got (see focusRules.js)
     timer: null, // { mode: 'focus' | 'break', startedAt, endsAt } while a focus timer runs
     habitTimers: {}, // { habitId: { day, total, left, endsAt } } countdowns on habits, see habitTimers.js
-    vacations: [], // [{ from, to }], see wellbeing.js
+    vacations: [], // [{ from, to, why, ids }] time off, see wellbeing.js
     money: { ...EMPTY_MONEY }, // spends, budget, subscriptions, goals, wish list, wallet: see money.js and wallet.js
     nutrition: { ...EMPTY_NUTRITION }, // calorie goal, food diary, exercise: see nutrition.js
+    water: {}, // { day: ml } logged in the app, see water.js
   };
 }
 
@@ -177,6 +184,9 @@ function migrate(saved) {
   delete program.hardMode;
   // New XP rules count from the day they arrive: the past keeps what it earned and lost.
   if (!program.xpRules) program = { ...program, xpRules: [{ from: dayKey(), key: NEW_RULES }] };
+  // So does the soft way back after a relapse. On rules from today it waits a day: nobody relapses that soon.
+  const last = program.xpRules[program.xpRules.length - 1];
+  if (last?.key === NEW_RULES && !last.soft && last.from < dayKey()) program = { ...program, xpRules: [...program.xpRules, { from: dayKey(), key: NEW_RULES, soft: true }] };
   // One time: the year plan's habits become the core habits (from today; past days keep their old core).
   if (!program.planCore) {
     const planCore = defaultCoreIds(habits);
@@ -320,28 +330,29 @@ export function computeXp(state) {
 
 export { levelInfo };
 
+/** Away, a rough day or, for a habit they don't ask for, exams: not done, it doesn't end its streak, it only waits. */
+export const isDayOff = (state, day, habitId) =>
+  !!state.badDays?.[day] || isVacation(state, day) || (!!habitId && !!examsOn(state, day) && !coreFor(state, day).includes(habitId));
+/** The same for a week with a day like that in it, by its Sunday or any other day it ends on. */
+export const isWeekOff = (state, end, habitId) => Array.from({ length: 7 }, (_, i) => shiftDay(end, -i)).some((d) => isDayOff(state, d, habitId));
+
 /** Consecutive days the habit was done, ending today (or yesterday if today isn't done yet). */
 export function habitStreak(state, habitId, now = new Date()) {
   const done = (k) => (state.completions[k] || []).includes(habitId);
-  let d = new Date(now);
-  if (!done(dayKey(d))) d = addDays(d, -1);
+  let d = dayKey(now);
+  if (!done(d)) d = shiftDay(d, -1);
   let n = 0;
-  while (done(dayKey(d))) {
-    n += 1;
-    d = addDays(d, -1);
-  }
+  for (; done(d) || isDayOff(state, d, habitId); d = shiftDay(d, -1)) if (done(d)) n += 1;
   return n;
 }
 
 /** Consecutive weeks a weekly habit was done, ending this week (or last week if not done yet). */
 export function habitWeekStreak(state, habitId, now = new Date()) {
-  let sunday = addDays(now, (7 - now.getDay()) % 7); // the end of this week
-  if (!weeklyDoneDay(state, habitId, dayKey(now))) sunday = addDays(sunday, -7);
+  const done = (k) => !!weeklyDoneDay(state, habitId, k);
+  let sunday = dayKey(addDays(now, (7 - now.getDay()) % 7)); // the end of this week
+  if (!done(dayKey(now))) sunday = shiftDay(sunday, -7);
   let n = 0;
-  while (weeklyDoneDay(state, habitId, dayKey(sunday))) {
-    n += 1;
-    sunday = addDays(sunday, -7);
-  }
+  for (; done(sunday) || isWeekOff(state, sunday, habitId); sunday = shiftDay(sunday, -7)) if (done(sunday)) n += 1;
   return n;
 }
 
@@ -389,6 +400,8 @@ function planExtras(s, p) {
   const schedule = p.sleep?.bed && p.sleep?.wake ? { bed: p.sleep.bed, wake: p.sleep.wake } : s.reminders?.schedule;
   if (p.sleep || p.training?.time) out.reminders = { ...s.reminders, times, schedule };
   if (p.money?.gymMonthly) out.prefs = { ...s.prefs, gymMonthly: p.money.gymMonthly };
+  if (p.guide) out.prefs = { ...(out.prefs || s.prefs), guide: p.guide };
+  if (p.why) out.prefs = { ...(out.prefs || s.prefs), why: p.why };
   if (p.money) {
     const { budget, income, fixed, goals } = p.money;
     out.money = {
@@ -406,13 +419,16 @@ function planExtras(s, p) {
 
 const cents = (n) => Math.round(n * 100) / 100;
 const nextDayKey = (day) => dayKey(addDays(parseDay(day), 1));
+/** The 1st of the month after a day's. */
+const nextMonth = (day) => dayKey(new Date(Number(day.slice(0, 4)), Number(day.slice(5, 7)), 1));
+const maxDay = (a, b) => ((a || '') > b ? a : b);
 const dropDay = (days, day) => {
   if (!days?.[day]) return days || {};
   const next = { ...days };
   delete next[day];
   return next;
 };
-/** When something that kept you money is deleted, what it kept no longer counts as moved to a goal either. */
+/** When something that kept you money is deleted or taken back, what it kept no longer counts as moved to a goal either. */
 const unmoved = (money, kept) => (kept > 0 && money.movedKept ? { ...money, movedKept: Math.max(0, cents(money.movedKept - kept)) } : money);
 
 /** Has this subscription charged anything up to today? */
@@ -607,7 +623,7 @@ export function StoreProvider({ children }) {
     setQuitCost(quitId, perDay) {
       update((s) => ({ quits: s.quits.map((q) => (q.id === quitId ? { ...q, perDay } : q)) }));
     },
-    // ----- Lote 4: social challenges, haircut, focus timer, vacation -----
+    // ----- Lote 4: social challenges, haircut, focus timer, time off -----
 
     /** This week's social challenge, done (ok) or tried and it went badly (still counts). */
     logSocial(day, key, ok) {
@@ -652,22 +668,19 @@ export function StoreProvider({ children }) {
       const now = Date.now();
       update((s) => withFinished(s, now));
     },
-    startVacation(day = dayKey()) {
-      update((s) => ({ vacations: [...(s.vacations || []).filter((v) => v.to), { from: day, to: null }] }));
+    /** Time off, { from, to, why }, both days in it: starts it, changes the one there is, or plans the next. */
+    setTimeOff(off, today = dayKey()) {
+      update((s) => ({ vacations: withTimeOff(s, off, today) }));
     },
-    /** Ends the vacation: yesterday was its last day, so today is judged again. A vacation started today is just removed. */
-    endVacation(day = dayKey()) {
-      update((s) => ({
-        vacations: (s.vacations || [])
-          .filter((v) => v.to || v.from < day)
-          .map((v) => (v.to ? v : { ...v, to: dayKey(addDays(parseDay(day), -1)) })),
-      }));
+    /** Ends it before its time: yesterday was its last day, so today is judged again. One that hasn't had a day is just removed. */
+    endTimeOff(today = dayKey()) {
+      update((s) => ({ vacations: withoutTimeOff(s, today) }));
     },
     /** A break you tell about afterwards (see awayGap): those days weren't misses. `yes` false leaves them as they were. */
     answerAway({ from, to }, yes) {
       update((s) => ({
         prefs: { ...s.prefs, awayAnswered: to },
-        ...(yes ? { vacations: [...(s.vacations || []).filter((v) => v.to), { from, to }, ...(s.vacations || []).filter((v) => !v.to)] } : {}),
+        ...(yes ? { vacations: [...(s.vacations || []), { from, to }] } : {}),
       }));
     },
     // ----- Year plan logs -----
@@ -818,6 +831,26 @@ export function StoreProvider({ children }) {
      * follow it, the training split changes, its habits are added (its core habits decide a perfect
      * day from today) and so are its quits. What it replaces can be undone the same day.
      */
+    /** The three questions of a first start, see quickPlan.js. */
+    quickStart({ goal, days, guide }) {
+      const p = quickPlan({ goal, days });
+      update((s) => {
+        let archivedHabits = s.archivedHabits || [];
+        const have = new Set(s.habits.map((h) => nameKey(h.name)));
+        const made = p.habits.filter((h) => !have.has(nameKey(h.name))).map((h) => reviveOrMake(archivedHabits, [h.name, h.emoji, h.stat, h.per]));
+        archivedHabits = archivedHabits.filter((h) => !made.some((m) => m.id === h.id));
+        const habits = [...s.habits, ...made];
+        const coreIds = p.habits.filter((h) => h.core).map((h) => habits.find((x) => nameKey(x.name) === nameKey(h.name)).id);
+        return {
+          habits,
+          archivedHabits,
+          program: withCore(s.program, coreIds),
+          prefs: { ...s.prefs, guide },
+          ...(p.program ? { training: planTraining(s.training, { program: p.program, daysPerWeek: p.days }) } : {}),
+          completions: caughtUp({ ...s, habits }, made),
+        };
+      });
+    },
     applyPlan(p) {
       update((s) => {
         const today = dayKey();
@@ -869,6 +902,8 @@ export function StoreProvider({ children }) {
             reminderTimes: s.reminders?.times ?? {},
             schedule: s.reminders?.schedule ?? null,
             gymMonthly: s.prefs?.gymMonthly ?? null,
+            guide: s.prefs?.guide ?? null,
+            why: s.prefs?.why ?? null,
             moneyPlan: { budget: s.money.budget, income: s.money.income, subs: s.money.subs, goals: s.money.goals },
             alterName: s.alterName,
             habits: s.habits,
@@ -908,7 +943,7 @@ export function StoreProvider({ children }) {
             ...(u.trainingSetup ? { programs: u.trainingSetup.programs ?? [], programId: u.trainingSetup.programId, baseline: u.trainingSetup.baseline ?? undefined } : {}),
           },
           ...(u.reminderTimes ? { reminders: { ...s.reminders, times: u.reminderTimes, ...('schedule' in u ? { schedule: u.schedule ?? undefined } : {}) } } : {}),
-          ...('gymMonthly' in u ? { prefs: { ...s.prefs, gymMonthly: u.gymMonthly } } : {}),
+          ...('gymMonthly' in u ? { prefs: { ...s.prefs, gymMonthly: u.gymMonthly, ...('guide' in u ? { guide: u.guide } : {}), ...('why' in u ? { why: u.why } : {}) } } : {}),
           ...(u.moneyPlan ? { money: { ...s.money, ...u.moneyPlan } } : {}),
           ...(u.alterName ? { alterName: u.alterName } : {}),
           habits: u.habits,
@@ -983,14 +1018,18 @@ export function StoreProvider({ children }) {
     addSub({ name, amount, dayOfMonth }, today = dayKey()) {
       update((s) => ({ money: { ...s.money, subs: [...s.money.subs, { id: uid(), name, amount, dayOfMonth, since: today }] } }));
     },
-    /** A new price counts from tomorrow: what it charged before stays as it was. */
+    /**
+     * A new price counts from tomorrow: what it charged before stays as it was. Charged already this month, it waits
+     * for the next, so moving the day too can't charge the month twice. Added today, it is only a mistake put right.
+     */
     updateSub(id, { name, amount, dayOfMonth }, today = dayKey()) {
       update((s) => {
         const old = s.money.subs.find((x) => x.id === id);
         if (!old) return {};
         const next = { ...old, name, amount, dayOfMonth };
-        const split = amount !== old.amount && hasCharged(old, today);
-        return { money: { ...s.money, subs: s.money.subs.flatMap((x) => (x.id !== id ? [x] : split ? [endSub(old, today), { ...next, id: uid(), since: nextDayKey(today) }] : [next])) } };
+        const split = amount !== old.amount && old.since !== today && hasCharged(old, today);
+        const since = split && hasCharged({ ...old, since: maxDay(old.since, `${today.slice(0, 7)}-01`) }, today) ? nextMonth(today) : nextDayKey(today);
+        return { money: { ...s.money, subs: s.money.subs.flatMap((x) => (x.id !== id ? [x] : split ? [endSub(old, today), { ...next, id: uid(), since }] : [next])) } };
       });
     },
     /** Cancelled: it stops charging, and what it charged stays in your history. */
@@ -1039,13 +1078,16 @@ export function StoreProvider({ children }) {
     },
     /** Takes back a wish marked bought or skipped by mistake: it waits again, from the day it went in. */
     reopenWish(id) {
-      update((s) => ({
-        money: {
-          ...s.money,
-          wishes: s.money.wishes.map((w) => (w.id === id ? { ...w, done: null, doneDay: null } : w)),
-          log: s.money.log.filter((e) => e.wish !== id),
-        },
-      }));
+      update((s) => {
+        const wish = s.money.wishes.find((w) => w.id === id);
+        return {
+          money: {
+            ...unmoved(s.money, wish?.done === 'skipped' && wish.price),
+            wishes: s.money.wishes.map((w) => (w.id === id ? { ...w, done: null, doneDay: null } : w)),
+            log: s.money.log.filter((e) => e.wish !== id),
+          },
+        };
+      });
     },
     deleteWish(id) {
       update((s) => {
@@ -1140,11 +1182,10 @@ export function StoreProvider({ children }) {
     // ----- Training -----
 
     /** Start the session for a day: a workout of the program you follow, or an empty one (no dayId). */
-    /** `logKg: false` is a quick workout: sets are only ticked (reps, no weight). */
-    startWorkout(day, dayId, logKg = true) {
+    /** `logKg: false` is a quick workout: sets are only ticked (reps, no weight). `minutes`: short on time, see workoutToday.js. */
+    startWorkout(day, dayId, logKg = true, minutes = null) {
       update((s) => {
-        const program = activeProgram(s.training);
-        const session = { ...makeSession(program, dayId), ...(logKg ? {} : { logKg: false }) };
+        const session = { ...todaysWorkout(s.training, activeProgram(s.training), dayId, minutes), ...(logKg ? {} : { logKg: false }) };
         return { training: { ...s.training, sessions: { ...s.training.sessions, [day]: session } } };
       });
     },
@@ -1215,7 +1256,7 @@ export function StoreProvider({ children }) {
         const w = s.training.sessions[day];
         if (!w) return {};
         const info = exerciseInfo(name, s.training);
-        const ex = newExercise(name, 3, [...info.reps], muscle || null);
+        const ex = withNote(s.training, newExercise(name, 3, [...info.reps], muscle || null));
         return {
           training: {
             ...withCustom(s.training, name, muscle),
@@ -1235,7 +1276,10 @@ export function StoreProvider({ children }) {
           const next = { ...e, name, reps: [...info.reps], sets: e.sets.map((x) => ({ kg: null, reps: null, done: false, ...(x.type ? { type: x.type } : {}) })) };
           if (muscle) next.muscle = muscle;
           else delete next.muscle;
-          return next;
+          if (next.for === name) delete next.for;
+          next.was = e.was ?? e.name;
+          if (next.was === name) delete next.was;
+          return withNote(s.training, next);
         });
         return {
           training: {
@@ -1245,25 +1289,52 @@ export function StoreProvider({ children }) {
         };
       });
     },
-    moveExercise(day, exIndex, by) {
+    /** Do an exercise earlier or later than planned, only today: a machine is taken, or free again. */
+    moveExercise(day, exIndex, to) {
       updateSession(day, (w) => {
-        const to = exIndex + by;
-        if (to < 0 || to >= w.exercises.length) return w;
         const exercises = [...w.exercises];
         const [ex] = exercises.splice(exIndex, 1);
-        exercises.splice(to, 0, ex);
+        exercises.splice(to, 0, { ...ex, moved: true });
         return { ...w, exercises };
       });
     },
+    /** One standing in for another that hurts leaves that one out too: the program keeps it. */
     removeExercise(day, exIndex) {
-      updateSession(day, (w) => ({ ...w, exercises: w.exercises.filter((_, i) => i !== exIndex) }));
+      updateSession(day, (w) => {
+        const planned = w.exercises[exIndex]?.for;
+        return { ...w, exercises: w.exercises.filter((_, i) => i !== exIndex), ...(planned ? { spared: [...(w.spared || []), planned] } : {}) };
+      });
     },
     /** An exercise just removed goes back where it was, sets and all. */
     putBackExercise(day, exIndex, ex) {
       updateSession(day, (w) => ({ ...w, exercises: [...w.exercises.slice(0, exIndex), ex, ...w.exercises.slice(exIndex)] }));
     },
+    /** The note comes back every time you do that exercise ('' takes it away for good), see withNote. */
     setExerciseNote(day, exIndex, note) {
-      updateExercise(day, exIndex, (e) => ({ ...e, note: note || undefined }));
+      updateExercise(day, exIndex, (e) => ({ ...e, note }));
+    },
+    /** The rest between sets of an exercise, from now on. */
+    setRest(name, seconds) {
+      update((s) => ({ training: { ...s.training, rests: { ...s.training.rests, [name]: seconds } } }));
+    },
+    /** "It hurts", said of an exercise in the workout of `day` (see workoutToday.js). */
+    sayHurt(day, joint, name) {
+      update((s) => ({ training: withHurt(s.training, activeProgram(s.training), day, joint, name) }));
+    },
+    /** Said by mistake: the hurts and the workout as they were. */
+    takeBackHurt(day, hurts, session) {
+      update((s) => ({ training: { ...s.training, hurts, sessions: session ? { ...s.training.sessions, [day]: session } : s.training.sessions } }));
+    },
+    /** Two weeks on, it still hurts: what loads it stays out until you say it's fine. */
+    stillHurts(joint) {
+      update((s) => ({ training: { ...s.training, hurts: { ...s.training.hurts, [joint]: { ...s.training.hurts?.[joint], physio: true } } } }));
+    },
+    endHurt(joint) {
+      update((s) => ({ training: withoutHurt(s.training, joint) }));
+    },
+    /** The day for a workout you missed (see missed.js): its reminder comes that day. */
+    setMakeup(day) {
+      update((s) => ({ training: { ...s.training, makeup: day } }));
     },
     /** Finishing a workout ticks "Gym" on its day, even past midnight. `tickedOnly`: see closed() in training.js. */
     finishWorkout(day, options) {
@@ -1279,7 +1350,7 @@ export function StoreProvider({ children }) {
       update((s) => ({ training: { ...s.training, cheered: withCheered(s.training.cheered, milestones) } }));
     },
     reopenWorkout(day) {
-      updateSession(day, (w) => ({ ...w, finished: false }));
+      updateSession(day, (w) => reopened(w));
     },
     deleteWorkout(day) {
       update((s) => {
@@ -1337,8 +1408,9 @@ export function StoreProvider({ children }) {
             ? d
             : {
                 ...d,
-                exercises: w.exercises.map((e) => {
-                  const old = d.exercises.find((x) => x.name === e.name);
+                exercises: meantExercises(d.exercises, w).map(({ name, ex: e }) => {
+                  const old = d.exercises.find((x) => x.name === name);
+                  if (!e) return old;
                   const sets = old?.sets ?? (e.sets.filter((x) => x.type !== 'warmup').length || e.planned || 3);
                   const ex = { name: e.name, sets, reps: e.reps || old?.reps || [...exerciseInfo(e.name, s.training).reps] };
                   if (e.muscle) ex.muscle = e.muscle;
@@ -1358,14 +1430,23 @@ export function StoreProvider({ children }) {
         };
       });
     },
+    // ----- Water -----
+
+    /** `ml` more water (less, to undo). `elsewhere`: what Apple Health counted that day from other places, see water.js. */
+    addWater(day, ml, elsewhere = 0) {
+      update((s) => {
+        const { water, completions } = addWater(s, day, ml, elsewhere);
+        return water === s.water ? {} : { water, completions };
+      });
+    },
     // ----- Sleep -----
 
-    /** Last night's sleep, saved on the day you woke up. 7 h or more ticks "Sleep 7+ h". */
+    /** Last night's sleep, saved on the day you woke up. 7 h or more ticks "Sleep 7+ h", and the third good night in a row can bring bedtime nearer. */
     logSleep(day, entry) {
       update((s) => {
         const next = { ...s, sleep: { ...s.sleep, [day]: entry } };
         const enough = (night) => sleepMinutes(night) >= SLEEP_GOAL_MIN;
-        return { sleep: next.sleep, completions: goesBy(next, SLEEP_HABIT, day, enough(s.sleep?.[day]), enough(entry)) };
+        return { sleep: next.sleep, reminders: stepBedtime(next), completions: goesBy(next, SLEEP_HABIT, day, enough(s.sleep?.[day]), enough(entry)) };
       });
     },
     /**
@@ -1388,7 +1469,7 @@ export function StoreProvider({ children }) {
         const list = next.completions[today] || [];
         const add = today === dayKey() ? ticks.filter((id) => !list.includes(id)) : [];
         const completions = add.length ? { ...next.completions, [today]: [...list, ...add] } : next.completions;
-        return { body: next.body, sleep: next.sleep, completions, reminders: followNights(next) };
+        return { body: next.body, sleep: next.sleep, completions, reminders: stepBedtime({ ...next, reminders: followNights(next) }) };
       });
     },
     /** What was ticked or logged on the Apple Watch (see watchData.js): `change(state)` gives what is new. */
@@ -1402,14 +1483,9 @@ export function StoreProvider({ children }) {
     tapBedtime(wakeDay, hhmm) {
       update((s) => ({ bedTaps: { ...s.bedTaps, [wakeDay]: hhmm } }));
     },
-    /** Turn a minimum day on or off. */
+    /** Turn a minimum day on or off: today, or yesterday said afterwards (see roughYesterday). A second one in a week does nothing. */
     setBadDay(day, on) {
-      update((s) => {
-        const badDays = { ...s.badDays };
-        if (on) badDays[day] = true;
-        else delete badDays[day];
-        return { badDays };
-      });
+      update((s) => ({ badDays: withBadDay(s, day, on) }));
     },
     markBackedUp() {
       update(() => ({ lastBackupAt: Date.now() }));

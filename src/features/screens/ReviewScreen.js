@@ -14,8 +14,8 @@ import { showToast } from '../toast';
 import { useNow } from '../now';
 import { sleepBucket, sleepMinutes } from '../sleep';
 import { fmtDuration } from '../clock';
-import { foundWins, weekWins } from '../insights';
-import { followsPlan, foodTargets } from '../nutrition';
+import { foundWins } from '../insights';
+import { foodTargets } from '../nutrition';
 import { fmt } from '../planUi';
 import { countSets, prsOn, sessionName } from '../training';
 import SupportSheet from '../SupportSheet';
@@ -148,8 +148,9 @@ export default function ReviewScreen({ day, header, onSaved }) {
   const openTab = useContext(TabContext);
   const now = useNow();
   const today = dayKey(now);
-  // The day being reviewed: today, or yesterday when it was left unreviewed.
-  const d = day || today;
+  // The day being reviewed: today, or yesterday when it was left unreviewed. Set when the review opens, so one
+  // started before midnight and saved after it still goes on the evening it is about.
+  const [d] = useState(day || today);
   const isPast = d !== today;
   const saved = state.journal[d];
   // A new review starts with the wins the app already knows about.
@@ -203,7 +204,6 @@ export default function ReviewScreen({ day, header, onSaved }) {
     spent ? `💶 ${eur(spent)} spent${kind === 'under' ? ' · in control ✓' : ''}` : kind === 'zero' ? '💶 No-spend day ★' : null,
     slept != null ? `😴 ${fmtDuration(slept)} of sleep ${isPast ? 'the night before' : 'last night'}` : null,
   ].filter(Boolean);
-  const wins = weekWins(state, d);
   const time = dayProgress(now);
 
   const canSave = draft.mood > 0;
@@ -258,8 +258,8 @@ export default function ReviewScreen({ day, header, onSaved }) {
           <Fact value={`+${xpToday}`} label={isPast ? 'XP that day' : 'XP today'} color="#FFC845" />
           <Fact
             value={run.todayDone ? '✅' : `${run.todayCoreDone}/${run.coreCount}`}
-            label={followsPlan(state) ? `${run.phase.name} · day ${run.phaseDay}` : 'core habits'}
-            color={followsPlan(state) ? run.phase.color : colors.accentText}
+            label="core habits"
+            color={colors.accentText}
           />
         </View>
         {summary.map((l) => (
@@ -355,19 +355,6 @@ export default function ReviewScreen({ day, header, onSaved }) {
         {canSave ? (done ? `+${REVIEW_XP} XP earned` : 'Saving builds your Spirit') : 'Rate your mood to save'}
       </Text>
 
-      {wins.length ? (
-        <>
-          <Text style={styles.section}>This week&apos;s wins</Text>
-          <Card>
-            {wins.map((w) => (
-              <Text key={w} style={styles.winLine}>
-                {w}
-              </Text>
-            ))}
-          </Card>
-        </>
-      ) : null}
-
       {past.length ? <Text style={styles.section}>Past reviews</Text> : null}
       {past.map(([k, e]) => {
         const date = new Date(`${k}T12:00:00`).toLocaleDateString('en-GB', { weekday: 'short', day: 'numeric', month: 'short' }).replace(',', '');
@@ -411,7 +398,6 @@ const styles = accentStyles(() => ({
   moreBtn: { minHeight: MIN_TAP, paddingVertical: 8, justifyContent: 'center', alignItems: 'center', marginBottom: 14, borderRadius: 14, borderWidth: 1, borderColor: colors.border, borderStyle: 'dashed', paddingHorizontal: 12 },
   moreText: { color: colors.muted, fontSize: 14, fontWeight: '600', textAlign: 'center' },
   moreSub: { color: colors.accent2, fontSize: 13, marginTop: 2, textAlign: 'center' },
-  winLine: { color: colors.text, fontSize: 14, lineHeight: 22 },
   supportLink: { minHeight: MIN_TAP, justifyContent: 'center', marginTop: -4, marginBottom: 6 },
   supportText: { color: '#5CA8FF', fontSize: 14, fontWeight: '600' },
   rowBetween: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center' },

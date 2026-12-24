@@ -1,12 +1,12 @@
 import React from 'react';
-import { StyleSheet, Text, View } from 'react-native';
+import { Pressable, StyleSheet, Text, View } from 'react-native';
 import { Card, IconButton } from './components';
 import { MUSCLES } from './exercises';
 import { dayName } from './moneyUi';
 import { BodyMap } from './MuscleMap';
 import { fmt } from './planUi';
 import { milestoneText, weightText, workoutReport } from './strength';
-import { accentStyles, colors, num, numBold } from './theme';
+import { accentStyles, colors, MIN_TAP, num, numBold } from './theme';
 
 const kg = (n) => `${Math.round(n * 100) / 100}`;
 const setText = ({ set, secs }) => `${set.kg > 0 ? `${kg(set.kg)} kg × ` : ''}${set.reps}${secs ? ' s' : set.kg > 0 ? '' : ' reps'}`;
@@ -33,8 +33,8 @@ function Stat({ value, label }) {
   );
 }
 
-/** The top of a finished workout: how it went, without anything to fill in. */
-export default function WorkoutDone({ training, weights, day, today, alterName, onMenu }) {
+/** The top of a finished workout: how it went, without anything to fill in. `onKeep`: puts today's changes in the program, null when there are none. */
+export default function WorkoutDone({ training, weights, day, today, alterName, onMenu, onKeep = null }) {
   const r = workoutReport(training, weights, day);
   if (!r) return null;
   const best = against(r, today);
@@ -103,6 +103,11 @@ export default function WorkoutDone({ training, weights, day, today, alterName, 
       <Text style={styles.alter}>
         {alterName}: &quot;{r.records.length > 1 ? 'We are getting strong. Now eat and sleep.' : r.records.length ? 'I felt that. Now eat and sleep.' : 'Good work. Now eat, sleep, grow.'}&quot;
       </Text>
+      {onKeep ? (
+        <Pressable onPress={onKeep} accessibilityRole="button" style={({ pressed }) => [styles.keep, { opacity: pressed ? 0.6 : 1 }]}>
+          <Text style={styles.keepText}>Do today&apos;s exercises from now on</Text>
+        </Pressable>
+      ) : null}
     </Card>
   );
 }
@@ -126,4 +131,6 @@ const styles = accentStyles(() => ({
   muscleName: { color: colors.muted, fontSize: 13, flexShrink: 1 },
   muscleSets: { color: colors.text, fontSize: 15, ...numBold },
   alter: { color: colors.muted, fontSize: 13, lineHeight: 19, marginTop: 14 },
+  keep: { minHeight: MIN_TAP, justifyContent: 'center', marginTop: 4, marginBottom: -8 },
+  keepText: { color: colors.accentText, fontSize: 15, fontWeight: '600' },
 }));

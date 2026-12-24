@@ -2,7 +2,7 @@ Pod::Spec.new do |s|
   s.name           = 'AlterHealth'
   s.version        = '1.0.0'
   s.summary        = 'Apple Health for Alter Rebirth'
-  s.description    = 'Reads weight, sleep, steps, water, workouts, mindfulness and daylight from Apple Health and saves food, weigh-ins, workouts and mood to it'
+  s.description    = 'Reads weight, sleep, steps, water, workouts, mindfulness and daylight from Apple Health and saves food, water, weigh-ins, workouts and mood to it'
   s.author         = ''
   s.homepage       = 'https://github.com/DinisFOliveira/alter-rebirth'
   s.license        = { type: 'UNLICENSED' }

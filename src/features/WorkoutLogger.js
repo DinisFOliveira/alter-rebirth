@@ -1,13 +1,14 @@
 import React, { useEffect, useRef, useState } from 'react';
-import { Alert, Platform, Pressable, Text, TextInput, View } from 'react-native';
+import { Alert, Keyboard, Platform, Pressable, Text, TextInput, View } from 'react-native';
 import * as Haptics from 'expo-haptics';
 import { Ionicons } from '@expo/vector-icons';
 import { KEYBOARD_DONE, KeyboardDoneBar, showActions } from './components';
-import { MUSCLES } from './exercises';
+import { JOINTS, MUSCLES } from './exercises';
 import { shortDate } from './plan';
 import { STALL_TIPS, bestE1rm, exerciseInfo, isStalled, lastTime, setScore, suggestion, warmupSets, weeksOff } from './training';
 import { accentStyles, colors, MIN_TAP, num, numBold, textOn } from './theme';
 import { showToast } from './toast';
+import { restOf } from './workoutToday';
 
 /**
  * Logging a workout, one exercise per card, like a gym notebook:
@@ -29,6 +30,9 @@ const parse = (t, max) => {
   return Number.isFinite(n) && n >= 0 && n <= max ? n : undefined;
 };
 const KG_STEP = 2.5;
+const FOLD_AFTER = 700; // ms: the last tick turns green, and a number still being typed is saved, before the card folds
+const SMALL_REST = 60;
+const REP_SLOP = { top: 6, bottom: 6, left: 6, right: 6 }; // − and + are narrow, and gym hands aren't
 const RIR_STEPS = [null, 0, 1, 2, 3, 4];
 const TYPE_LABEL = { warmup: 'W', drop: 'D', failure: 'F' };
 const TYPE_COLOR = { warmup: colors.fire, drop: colors.blue, failure: colors.danger };
@@ -276,7 +280,7 @@ function SetRow({ set, label, type, prev, target, info, finished, name, logKg, o
               onPress={() => stepReps(-1)}
               accessibilityRole="button"
               accessibilityLabel={`One ${what === 'reps' ? 'rep' : 'second'} less, ${a11yName}`}
-              hitSlop={{ top: 6, bottom: 6 }}
+              hitSlop={REP_SLOP}
               style={({ pressed }) => [styles.repBtn, !logKg && styles.repBtnWide, { opacity: pressed ? 0.5 : 1 }]}
             >
               <Ionicons name="remove" size={16} color={colors.accentText} />
@@ -298,7 +302,7 @@ function SetRow({ set, label, type, prev, target, info, finished, name, logKg, o
               onPress={() => stepReps(1)}
               accessibilityRole="button"
               accessibilityLabel={`One ${what === 'reps' ? 'rep' : 'second'} more, ${a11yName}`}
-              hitSlop={{ top: 6, bottom: 6 }}
+              hitSlop={REP_SLOP}
               style={({ pressed }) => [styles.repBtn, !logKg && styles.repBtnWide, { opacity: pressed ? 0.5 : 1 }]}
             >
               <Ionicons name="add" size={16} color={colors.accentText} />
@@ -343,17 +347,24 @@ function SetRow({ set, label, type, prev, target, info, finished, name, logKg, o
 /**
  * `logKg` false: a quick workout, sets are only ticked (no KG or RIR).
  * `onSetCount(n)` is told the new number of working sets after one is added or deleted.
+ * Once its last set is ticked it folds into one line, so the next exercise is there without scrolling
+ * (`onFold`, and `onPlace(y)` for where the card is). Tap the line to open it again.
+ * `current`: where the exercise you're on is, to bring this one forward.
  */
-export function ExerciseCard({ ex, index, count, day, training, finished, logKg = true, cutting = false, rest, onRestChange, onRestDismiss, actions, onSwap, onNote, onHistory, onSetDone, onSetCount }) {
+export function ExerciseCard({ ex, index, current, count, day, training, finished, logKg = true, cutting = false, rest, onRestChange, onRestDismiss, actions, onSwap, onNote, onHistory, onSetDone, onSetCount, onFold, onPlace }) {
   const info = exerciseInfo(ex.name, training, ex);
   const last = lastTime(training, ex.name, day, { withKg: logKg });
-  const off = weeksOff(training, last, day);
+  const off = weeksOff(training, last, day, ex.name);
   const tip = suggestion(ex.name, last, info, { off, cutting });
   const stalled = !finished && !off && !cutting && isStalled(training, ex.name, day);
   const best = bestE1rm(training, ex.name, day);
   const [low] = info.reps;
   const works = ex.sets.filter((s) => s.type !== 'warmup');
   const doneWork = works.filter((s) => s.done !== false).length;
+  const complete = works.length > 0 && doneWork >= works.length;
+  const [folded, setFolded] = useState(complete);
+  const folding = useRef(null);
+  useEffect(() => () => clearTimeout(folding.current), []);
   const hasWarmups = ex.sets.some((s) => s.type === 'warmup');
   const workKg = works.find((s) => s.kg > 0)?.kg ?? tip.kg;
   const warmups = !finished && !hasWarmups && doneWork === 0 ? warmupSets(ex.name, workKg, info) : [];
@@ -379,7 +390,15 @@ export function ExerciseCard({ ex, index, count, day, training, finished, logKg 
     const pr = best > 0 && setScore(values) > best && ex.sets[j].type !== 'warmup';
     Haptics.notificationAsync(pr ? Haptics.NotificationFeedbackType.Success : Haptics.NotificationFeedbackType.Warning).catch(() => {});
     actions.updateSet(day, index, j, { ...values, done: true });
-    onSetDone(ex.sets[j].type === 'warmup' ? 60 : info.rest, pr);
+    const warmup = ex.sets[j].type === 'warmup';
+    onSetDone(warmup ? SMALL_REST : restOf(training, ex.name), warmup);
+    if (warmup || doneWork + 1 < works.length) return;
+    Keyboard.dismiss();
+    clearTimeout(folding.current);
+    folding.current = setTimeout(() => {
+      setFolded(true);
+      onFold();
+    }, FOLD_AFTER);
   };
 
   const setMenu = (j) => {
@@ -404,17 +423,28 @@ export function ExerciseCard({ ex, index, count, day, training, finished, logKg 
     ]);
   };
 
+  const askWhere = () =>
+    showActions(
+      'Where does it hurt?',
+      Object.entries(JOINTS).map(([joint, { label }]) => ({
+        label,
+        onPress: () => {
+          const { hurts, sessions } = training;
+          actions.sayHurt(day, joint, ex.name);
+          showToast(`${label}: what loads it is swapped for 2 weeks`, { label: 'Undo', onPress: () => actions.takeBackHurt(day, hurts, sessions[day]) });
+        },
+      }))
+    );
+
+  // Its history is a tap on its name, and the warm-up has a line of its own on the card.
   const menu = () =>
     showActions(ex.name, [
+      index < count - 1 ? { label: 'Do it last', onPress: () => actions.moveExercise(day, index, count - 1) } : null,
+      current >= 0 && current < index ? { label: 'Do it now', onPress: () => actions.moveExercise(day, index, current) } : null,
       { label: 'Swap for another exercise', onPress: onSwap },
-      { label: 'History and records', onPress: onHistory },
-      warmups.length ? { label: 'Add warm-up sets', onPress: () => actions.addWarmups(day, index, warmups) } : null,
-      {
-        label: ex.note ? 'Change the note' : 'Add a note',
-        onPress: onNote,
-      },
-      index > 0 ? { label: 'Move up', onPress: () => actions.moveExercise(day, index, -1) } : null,
-      index < count - 1 ? { label: 'Move down', onPress: () => actions.moveExercise(day, index, 1) } : null,
+      { label: 'It hurts', onPress: askWhere },
+      { label: ex.note ? 'Change the note' : 'Add a note', onPress: onNote },
+      ex.note ? { label: 'Remove the note', onPress: () => actions.setExerciseNote(day, index, '') } : null,
       {
         label: 'Remove exercise',
         destructive: true,
@@ -425,16 +455,36 @@ export function ExerciseCard({ ex, index, count, day, training, finished, logKg 
       },
     ].filter(Boolean));
 
+  const timer = rest && !finished ? <RestTimer key={rest.since} since={rest.since} target={rest.target} onChange={onRestChange} onDismiss={onRestDismiss} /> : null;
+  const place = onPlace && ((e) => onPlace(e.nativeEvent.layout.y));
+
+  if (complete && folded && !finished) {
+    const sets = ex.sets.filter((s) => s.type !== 'warmup');
+    const kg = sets[0].kg || 0;
+    const did = sets.every((s) => (s.kg || 0) === kg)
+      ? `${kg > 0 ? `${kgText(kg)} kg × ` : ''}${sets.map((s) => s.reps).join(', ')}${unit}`
+      : sets.map((s) => `${kgText(s.kg || 0)} × ${s.reps}`).join(' · ');
+    return (
+      <View style={[styles.card, styles.folded]} onLayout={place}>
+        <Pressable onPress={() => setFolded(false)} accessibilityRole="button" aria-expanded={false} accessibilityLabel={`${ex.name} done: ${did}`} accessibilityHint="Opens its sets" style={styles.foldedHead}>
+          <Text style={[styles.name, { flexShrink: 1 }]}>✅ {ex.name}</Text>
+          <Text style={styles.foldedSets}>{did}</Text>
+        </Pressable>
+        {timer}
+      </View>
+    );
+  }
+
   return (
-    <View style={styles.card}>
+    <View style={styles.card} onLayout={place}>
       <View style={styles.head}>
         <Pressable onPress={onHistory} accessibilityRole="button" accessibilityHint="Shows its history and records" style={{ flex: 1 }}>
           <Text style={styles.name}>
-            {works.length && doneWork >= works.length ? '✅ ' : ''}
+            {complete ? '✅ ' : ''}
             {ex.name}
           </Text>
           <Text style={styles.meta}>
-            {MUSCLES[info.muscle]?.label ?? 'Other'} · {info.reps[0]}–{info.reps[1]} {info.secs ? 'seconds' : 'reps'} · rest {clock(info.rest)}
+            {MUSCLES[info.muscle]?.label ?? 'Other'} · {info.reps[0]}–{info.reps[1]} {info.secs ? 'seconds' : 'reps'} · rest {clock(restOf(training, ex.name))}
           </Text>
         </Pressable>
         {!finished ? (
@@ -444,18 +494,15 @@ export function ExerciseCard({ ex, index, count, day, training, finished, logKg 
         ) : null}
       </View>
 
+      {ex.for ? <Text style={styles.lastLine}>Instead of {ex.for}</Text> : null}
       {!finished ? <Text style={[styles.tip, tip.up && { color: colors.accent2 }]}>{tip.up ? '⬆️ ' : '🎯 '}{tip.text}</Text> : null}
       {!finished && last ? <Text style={styles.lastLine}>{last.day ? `Last time ${shortDate(last.day)}` : 'From the weights in your plan'}</Text> : null}
       {ex.note ? <Text style={styles.note}>📝 {ex.note}</Text> : null}
       {stalled ? (
-        <View style={styles.stall}>
-          <Text style={styles.stallTitle}>⚠️ No progress here in 3 sessions</Text>
-          {STALL_TIPS.map((t) => (
-            <Text key={t} style={styles.stallText}>
-              • {t}
-            </Text>
-          ))}
-        </View>
+        <Pressable onPress={() => Alert.alert('No progress in 3 sessions', STALL_TIPS.join('\n\n'))} accessibilityRole="button" style={({ pressed }) => [styles.warmup, { opacity: pressed ? 0.6 : 1 }]}>
+          <Text style={styles.warmupText}>⚠️ No progress in 3 sessions</Text>
+          <Text style={styles.warmupAdd}>What to do</Text>
+        </Pressable>
       ) : null}
       {warmups.length ? (
         <Pressable
@@ -500,7 +547,7 @@ export function ExerciseCard({ ex, index, count, day, training, finished, logKg 
           />
         ))}
       </View>
-      {rest && !finished ? <RestTimer key={rest.since} since={rest.since} target={rest.target} onChange={onRestChange} onDismiss={onRestDismiss} /> : null}
+      {timer}
       {!finished ? (
         <Pressable
           onPress={() => {
@@ -522,15 +569,15 @@ export function ExerciseCard({ ex, index, count, day, training, finished, logKg 
 const styles = accentStyles(() => ({
   card: { backgroundColor: colors.card, borderRadius: 18, borderWidth: 1, borderColor: colors.border, borderTopColor: colors.borderHi, padding: 12, marginBottom: 12 },
   head: { flexDirection: 'row', alignItems: 'center', marginRight: -6 },
+  folded: { paddingVertical: 4 },
+  foldedHead: { flexDirection: 'row', flexWrap: 'wrap', justifyContent: 'space-between', alignItems: 'center', alignContent: 'center', columnGap: 10, minHeight: MIN_TAP, paddingVertical: 4 },
+  foldedSets: { color: colors.muted, fontSize: 14, ...num },
   name: { color: colors.accentText, fontSize: 17, fontWeight: '700' },
   meta: { color: colors.muted, fontSize: 12, marginTop: 2 },
   more: { width: MIN_TAP, height: MIN_TAP, alignItems: 'center', justifyContent: 'center' },
   tip: { color: colors.text, fontSize: 13, marginTop: 6, lineHeight: 18 },
   lastLine: { color: colors.muted, fontSize: 12, marginTop: 2 },
   note: { color: colors.text, fontSize: 13, marginTop: 6, lineHeight: 18, fontStyle: 'italic' },
-  stall: { backgroundColor: '#2A2010', borderRadius: 10, padding: 10, marginTop: 8 },
-  stallTitle: { color: colors.fire, fontSize: 13, fontWeight: '700' },
-  stallText: { color: colors.text, fontSize: 12, lineHeight: 18, marginTop: 2 },
   warmup: { flexDirection: 'row', alignItems: 'center', gap: 8, backgroundColor: '#2A2010', borderRadius: 10, paddingHorizontal: 10, minHeight: 40, marginTop: 8 },
   warmupText: { flex: 1, color: colors.fire, fontSize: 13, ...num },
   warmupAdd: { color: colors.fire, fontSize: 14, fontWeight: '800' },

@@ -2,7 +2,7 @@ import React, { useState } from 'react';
 import { StyleSheet, Text, View } from 'react-native';
 import { Button, Card } from './components';
 import { connectHealth, healthAvailable } from './health';
-import { NIGHT_SCREEN, scheduleGuess, withSchedule } from './sleep';
+import { NIGHT_SCREEN, realBedtime, scheduleGuess, towardsBedtime, withSchedule } from './sleep';
 import { TimeStepper } from './SleepCard';
 import { useStore } from './store';
 import { colors } from './theme';
@@ -27,9 +27,10 @@ export default function BedtimeCard() {
       setFailed(String(e?.message || e));
     }
   };
+  const real = realBedtime(state, times.bed);
   return (
     <Card>
-      <Text style={styles.title}>🌙 When do you sleep?</Text>
+      <Text style={styles.title}>🌙 When do you want to sleep?</Text>
       <Text style={styles.text}>
         At bedtime the app turns into a calm screen that sends you to sleep.{' '}
         {healthAvailable()
@@ -42,9 +43,10 @@ export default function BedtimeCard() {
         <TimeStepper label="Bedtime" value={times.bed} onChange={(bed) => setEdit({ ...times, bed })} />
         <TimeStepper label="Wake up" value={times.wake} onChange={(wake) => setEdit({ ...times, wake })} />
       </View>
+      {real ? <Text style={styles.text}>It starts at {real}, your usual, and comes 15 min earlier after every 3 good nights.</Text> : null}
       <View style={styles.row}>
         <Button label="No thanks" outline color={colors.muted} onPress={() => setPref('bedtimeAsked', true)} style={{ flex: 1 }} />
-        <Button label="Save" outline={healthAvailable()} onPress={() => setReminders(withSchedule(state.reminders, times))} style={{ flex: 1 }} />
+        <Button label="Save" outline={healthAvailable()} onPress={() => setReminders(towardsBedtime(state, times))} style={{ flex: 1 }} />
       </View>
     </Card>
   );

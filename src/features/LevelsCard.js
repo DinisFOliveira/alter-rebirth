@@ -57,11 +57,6 @@ export default function LevelsCard() {
     <Card>
       <View style={styles.streakHead}>
         <Text style={styles.subTitle}>STREAK BONUS</Text>
-        {prog.streak > 0 ? (
-          <Text style={styles.streakCount}>
-            🔥 {prog.streak} {prog.streak === 1 ? 'day' : 'days'} in a row
-          </Text>
-        ) : null}
       </View>
       <View
         style={styles.blocks}
@@ -112,7 +107,6 @@ export default function LevelsCard() {
 
 const styles = accentStyles(() => ({
   streakHead: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'baseline', gap: 8 },
-  streakCount: { color: colors.fire, fontSize: 13, fontWeight: '800', marginBottom: 6 },
   blocks: { flexDirection: 'row', gap: 6 },
   block: {
     flex: 1,

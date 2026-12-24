@@ -1,6 +1,6 @@
 /**
- * Apple Health. Reads weigh-ins, body fat, sleep and what today adds up to (steps, water, training, mindfulness,
- * daylight); saves food, weigh-ins, workouts and the mood of your reviews.
+ * Apple Health. Reads weigh-ins, body fat, sleep and what today adds up to (steps, water, training, stretching,
+ * mindfulness, daylight); saves food, water, weigh-ins, workouts and the mood of your reviews.
  *
  * The connection belongs to this iPhone, not to the app's data, so it has its own storage and is not
  * in the backups. Nothing read here leaves the phone.
@@ -12,24 +12,31 @@ import { AppState } from 'react-native';
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import { requireOptionalNativeModule } from 'expo';
 import { dayKey } from './dates';
-import { countedDone, dayRange, foodToSave, moodToSave, lastDays, scansToAdd, sleepByDay, weightsByDay, workoutToSave } from './healthData';
+import { dayRange, foodToSave, lastCame, lastDays, moodToSave, nightsToAdd, reachedIds, scansToAdd, sleepByDay, todayCounts, weightsByDay, workoutToSave } from './healthData';
 import { read as readKey } from './saved';
 import { showToast } from './toast';
 
 const KEY = 'alter-rebirth-health';
 const WEIGHT_DAYS = 90;
 const SLEEP_DAYS = 14;
+const RECENT_DAYS = 14; // of what only counts today: enough to say when the last one came
 const SAVE_DAYS = 30;
+const TRIES = 3;
+const OFFERS = 3;
+const HOUR = 60 * 60 * 1000;
 
 const EMPTY = {
   on: false,
   lastSync: null,
   error: null,
-  counts: null, // { day, steps, water, strength, cardio, mindful, daylight }: today's, water in ml and the rest in minutes
-  ticked: null, // { day, ids }: habits ticked from the counts, so unticking one sticks
+  counts: null, // what today adds up to, see todayCounts in healthData.js
+  last: {}, // { kind: { at, text } }: the newest of each kind that came in, for Settings
+  denied: [], // what Health said it won't take from us: 'food', 'mood'... (about reading it never says)
+  offers: { n: 0, day: null }, // how often it offered to connect, and when, see offerHealth
+  ticked: null, // { day, ids }: habits Health has seen reach their goal, so unticking one sticks
   scans: [], // days whose body fat was brought in, so one you delete doesn't come back
   seen: {}, // { day: kg } weigh-ins that came from Health: not saved back, and not brought back once deleted
-  sent: { food: {}, weight: {}, workout: {}, mood: {} }, // { day: what was last saved }
+  sent: { food: {}, water: {}, weight: {}, workout: {}, mood: {} }, // { day: what was last saved }
 };
 
 let info = EMPTY;
@@ -60,7 +67,7 @@ const subscribe = (l) => {
   return () => listeners.delete(l);
 };
 
-/** The connection: { on, lastSync, error, counts }. */
+/** The connection: { on, lastSync, error, counts, last, denied }. */
 export const useHealth = () => useSyncExternalStore(subscribe, () => info, () => info);
 
 let native; // undefined until first asked for
@@ -77,59 +84,80 @@ export const healthAvailable = () => !!health();
 
 const inWindow = (map, days) => Object.fromEntries(Object.entries(map).filter(([day]) => days.has(day)));
 
+let asked = false;
+/** An update of the app that reads or saves something new has to ask for it: iOS shows only what is new. Once per start. */
+async function askForNew(h) {
+  if (asked || AppState.currentState !== 'active') return;
+  asked = true;
+  if (await h.needsAsking()) await h.requestAuthorization();
+}
+
 /** Brings in what Health knows. `apply` puts it in the app (see importHealth in store.js). */
 async function read(h, state, today, apply) {
   const now = Date.now();
   const since = (n) => dayRange(lastDays(today, n)[n - 1]).from;
   const start = dayRange(today).from;
-  const [weights, fat, sleep, steps, water, trained, mindful, daylight] = await Promise.all([
-    h.readWeights(since(WEIGHT_DAYS), now).then(weightsByDay),
-    h.readBodyFat(since(WEIGHT_DAYS), now),
-    // A night starts the evening before.
-    h.readSleep(since(SLEEP_DAYS + 1), now).then(sleepByDay),
-    h.readSteps(start, now),
-    h.readWater(start, now),
-    h.readWorkouts(start, now),
-    h.readMindful(start, now),
-    h.readDaylight(start, now),
-  ]);
+  const first = !info.lastSync;
+  // The first time the nights go as far back as the weigh-ins, so the charts have something to say.
+  const sleepDays = first ? WEIGHT_DAYS : SLEEP_DAYS;
 
+  // One kind that fails doesn't stop the others. All of them failing is Health being locked.
+  let failed;
+  const ask = (query) =>
+    query.catch((e) => {
+      failed = e;
+      return null;
+    });
+  const [weights, fat, sleep, steps, water, workouts, mindful, daylight] = await Promise.all(
+    [
+      h.readWeights(since(WEIGHT_DAYS), now),
+      h.readBodyFat(since(WEIGHT_DAYS), now),
+      // A night starts the evening before.
+      h.readSleep(since(sleepDays + 1), now),
+      h.readSteps(start, now),
+      h.readWater(since(RECENT_DAYS), now),
+      h.readWorkouts(since(RECENT_DAYS), now),
+      h.readMindful(since(RECENT_DAYS), now),
+      h.readDaylight(start, now),
+    ].map(ask)
+  );
+  if (![weights, fat, sleep, steps, water, workouts, mindful, daylight].some(Boolean)) throw failed;
+
+  const byDay = weightsByDay(weights || []);
   const seen = inWindow(info.seen, new Set(lastDays(today, WEIGHT_DAYS)));
   const newWeights = {};
-  for (const [day, kg] of Object.entries(weights)) {
+  for (const [day, kg] of Object.entries(byDay)) {
     const have = state.body.weights[day];
     if (have == null && seen[day] !== kg) newWeights[day] = kg;
     if (have == null || have === kg) seen[day] = kg;
   }
-  const scans = scansToAdd(fat, {
-    weights: { ...weights, ...state.body.weights },
+  const scans = scansToAdd(fat || [], {
+    weights: { ...byDay, ...state.body.weights },
     inbody: state.body.inbody || [],
     seen: info.scans,
     from: state.plan.firstStart,
   });
-  const newSleep = {};
-  for (const [day, night] of Object.entries(sleep)) {
-    const have = state.sleep?.[day];
-    if (!have || (have.from === 'health' && (have.bed !== night.bed || have.wake !== night.wake))) newSleep[day] = night;
-  }
+  const nights = sleepByDay(sleep || []);
+  const newSleep = nightsToAdd(nights, state.sleep, lastDays(today, sleepDays));
+  const counts = todayCounts({ steps, water, workouts, mindful, daylight }, { today, own: state.water?.[today], before: info.counts });
   const already = info.ticked?.day === today ? info.ticked.ids : [];
-  const counts = {
-    day: today,
-    steps: Math.round(steps),
-    water: Math.round(water),
-    strength: Math.round(trained.strength),
-    cardio: Math.round(trained.cardio),
-    mindful: Math.round(mindful),
-    daylight: Math.round(daylight),
-  };
-  const ticks = countedDone(state, today, counts).filter((id) => !already.includes(id));
+  const reached = reachedIds(state, counts);
+  const done = state.completions[today] || [];
+  const ticks = reached.filter((id) => !already.includes(id) && !done.includes(id));
 
   if (!info.on) return; // disconnected meanwhile
-  set({ seen, scans: [...info.scans, ...scans.map((m) => m.day)], counts, ticked: { day: today, ids: [...already, ...ticks] } });
-  if (Object.keys(newWeights).length || Object.keys(newSleep).length || scans.length || ticks.length) {
-    apply({ weights: newWeights, scans, sleep: newSleep, ticks, today });
-  }
-  if (scans.length) showToast(`📏 ${scans[scans.length - 1].fatPct}% body fat, from Health. It's in your plan.`);
+  set({
+    seen,
+    scans: [...info.scans, ...scans.map((m) => m.day)],
+    counts,
+    last: { ...info.last, ...lastCame({ weights, fat, nights, steps, water, workouts, mindful, daylight }, today) },
+    ticked: { day: today, ids: reached },
+  });
+  const [kilos, slept] = [Object.keys(newWeights).length, Object.keys(newSleep).length];
+  if (kilos || slept || scans.length || ticks.length) apply({ weights: newWeights, scans, sleep: newSleep, ticks, today });
+  const many = (n, word) => n && `${n} ${word}${n === 1 ? '' : 's'}`;
+  if (first && (kilos || slept)) showToast(`❤️ From Health: ${[many(kilos, 'weigh-in'), many(slept, 'night')].filter(Boolean).join(' and ')}`);
+  else if (scans.length) showToast(`📏 ${scans[scans.length - 1].fatPct}% body fat, from Health. It's in your plan.`);
 }
 
 /** Saves the days that changed since last time. */
@@ -140,6 +168,7 @@ async function save(h, state, today) {
     for (const day of days) {
       if (!info.on) return;
       const value = valueOf(day);
+      if (value === undefined) continue; // not yet
       const now = value == null ? undefined : JSON.stringify(value);
       if (now === info.sent[kind][day]) continue;
       if (!(await (value == null ? clear(day) : write(day, value)))) return;
@@ -154,6 +183,8 @@ async function save(h, state, today) {
     return h.saveFood(day, from, to, f.kcal, f.protein, f.carbs, f.fat);
   };
   await each('food', (day) => foodToSave(state, day), food, (day) => food(day, { kcal: 0, protein: 0, carbs: 0, fat: 0 }));
+  // One sample a day, at the time of the last glass.
+  await each('water', (day) => state.water?.[day] || null, (day, ml) => h.saveWater(day, day === today ? Date.now() : dayRange(day).from + 12 * HOUR, ml), (day) => h.saveWater(day, 0, 0));
   await each(
     'weight',
     (day) => {
@@ -161,16 +192,17 @@ async function save(h, state, today) {
       return kg == null || info.seen[day] === kg ? null : kg;
     },
     // Today's is saved as now; an older one as that morning.
-    (day, kg) => h.saveWeight(day, day === today ? Date.now() : dayRange(day).from + 8 * 60 * 60 * 1000, kg),
+    (day, kg) => h.saveWeight(day, day === today ? Date.now() : dayRange(day).from + 8 * HOUR, kg),
     (day) => h.saveWeight(day, 0, 0)
   );
   await each('workout', (day) => workoutToSave(state, day), (day, w) => h.saveWorkout(day, w.from, w.to, w.name), (day) => h.deleteWorkout(day));
   // Today's is saved as now; an older one as that evening.
-  await each('mood', (day) => moodToSave(state, day), (day, v) => h.saveMood(day, day === today ? Date.now() : dayRange(day).from + 21 * 60 * 60 * 1000, v), (day) => h.deleteMood(day));
+  await each('mood', (day) => moodToSave(state, day), (day, v) => h.saveMood(day, day === today ? Date.now() : dayRange(day).from + 21 * HOUR, v), (day) => h.deleteMood(day));
 }
 
 let running = null;
 let next = null;
+const moment = (ms) => new Promise((resolve) => setTimeout(resolve, ms));
 
 /** Reads and saves. One at a time: a call during a sync runs once more after it, with the newest state. */
 export function syncHealth(state, apply) {
@@ -178,17 +210,24 @@ export function syncHealth(state, apply) {
   running ??= (async () => {
     await load();
     const h = health();
+    let tries = 0;
     while (next && h && info.on) {
       const job = next;
       next = null;
       const today = dayKey();
       try {
-        // Health is locked together with the iPhone; coming back to the app tries again.
+        await askForNew(h);
         await read(h, job.state, today, job.apply);
         await save(h, job.state, today);
-        set({ lastSync: Date.now(), error: null });
+        if (info.on) set({ lastSync: Date.now(), error: null, denied: h.savesDenied() });
       } catch (e) {
-        set({ error: String(e?.message || e) });
+        tries += 1;
+        if (tries >= TRIES) set({ error: String(e?.message || e) });
+        else {
+          // Health is locked together with the iPhone, and opens a moment after it.
+          await moment(2000);
+          next ??= job;
+        }
       }
     }
     next = null;
@@ -204,14 +243,23 @@ export async function connectHealth() {
   await health()?.requestAuthorization();
   // Everything is saved again (you may have cleared Health), and what you took away meanwhile goes too.
   const stale = (map) => Object.fromEntries(Object.keys(map).map((day) => [day, '']));
-  const { food, weight, workout, mood } = info.sent;
-  set({ on: true, lastSync: null, error: null, sent: { food: stale(food), weight: stale(weight), workout: stale(workout), mood: stale(mood) } });
+  const sent = Object.fromEntries(Object.entries(info.sent).map(([kind, map]) => [kind, stale(map)]));
+  set({ on: true, lastSync: null, error: null, sent });
 }
 
 /** Stops syncing. What is already in Health stays there. `forget` starts over, for when the app's data is erased. */
 export async function disconnectHealth({ forget = false } = {}) {
   await load();
-  set(forget ? EMPTY : { on: false, counts: null, error: null });
+  set(forget ? EMPTY : { on: false, counts: null, last: {}, error: null, offers: { n: OFFERS, day: null } });
+}
+
+/** Offers to connect (see handmade in healthData.js). Once a day at most, three times in all, and never after you disconnect. */
+export async function offerHealth(text) {
+  await load();
+  const { n, day } = info.offers;
+  if (info.on || n >= OFFERS || day === dayKey()) return;
+  set({ offers: { n: n + 1, day: dayKey() } });
+  showToast(`❤️ ${text}`, { label: 'Connect', onPress: () => connectHealth().catch(() => {}) });
 }
 
 /** Calls back when the app opens and every time it comes to the front. */

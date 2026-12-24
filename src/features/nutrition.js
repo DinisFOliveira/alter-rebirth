@@ -74,7 +74,8 @@ export function bmr({ sex, age, heightCm, weightKg }) {
 /** Everything a custom goal works out to: calories, macros in grams, the date you'd get there. */
 export function goalNumbers(goal) {
   const activity = ACTIVITIES.find((a) => a.key === goal.activity) || ACTIVITIES[0];
-  const maintenance = round10(bmr(goal) * activity.factor);
+  // The formula, and what your own scale said about it since (`adjusts`, from the plan card).
+  const maintenance = round10(bmr(goal) * activity.factor) + (goal.adjust || 0);
   const weekly = goal.aim === 'maintain' ? 0 : goal.weekly || 0;
   const raw = round10(maintenance + (weekly * KCAL_PER_KG) / 7);
   const min = MIN_KCAL[goal.sex] || MIN_KCAL.male;
@@ -122,7 +123,9 @@ export function goalOn(state, day) {
     reached = past >= 0 || (reached && past > -1);
   }
   const lightest = reached && low != null && to === low && goal.goalKg !== low;
-  return { ...goal, goalKg: goal.goalKg == null ? null : to, weightKg, reached, lightest, weekly: reached ? 0 : goal.weekly };
+  // A day keeps the calories it had: a change counts from the day you made it.
+  const adjust = (goal.adjusts || []).reduce((n, a) => (a.day <= day ? n + a.kcal : n), 0);
+  return { ...goal, goalKg: goal.goalKg == null ? null : to, weightKg, reached, lightest, adjust, weekly: reached ? 0 : goal.weekly };
 }
 
 /** The weight you wanted, reached and not celebrated yet: { kg, moved, lost } or null. */

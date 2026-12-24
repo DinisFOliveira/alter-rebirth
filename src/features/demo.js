@@ -17,8 +17,9 @@ import { NEW_RULES, levelInfo, progression } from './progression';
 import { SLEEP_GOAL_MIN, sleepMinutes } from './sleep';
 import { exerciseInfo, fromLibrary, makeSession } from './training';
 import { STEPS, walletTotal } from './wallet';
+import { waterGoal } from './water';
 
-export const DEMO_VERSION = 2;
+export const DEMO_VERSION = 6;
 
 const DAYS = 135;
 const GOOD = 0.75; // of the days; on the others some things still get done, which makes it about 75% in all
@@ -96,6 +97,8 @@ const LIFTS = {
   'Calf raise': [50, 0.35], 'Cable crunch': [30, 0.35], 'Incline dumbbell press': [18, 0.3], 'Seated cable row': [45, 0.24],
   'Dumbbell shoulder press': [14, 0.3], 'Hip thrust': [70, 0.45], 'Bulgarian split squat': [12, 0.4], 'Leg extension': [37.5, 0.3],
 };
+
+const LIFT_NOTES = { 'Leg press': 'Seat on 4, feet high', 'Lat pulldown': 'Thumbs over the bar' };
 
 /** The habits: how often each gets done on a good and on a bad day, and at what time. The plan's own come from the logs. */
 const HABITS = {
@@ -177,7 +180,8 @@ function makeUp(seed, now) {
     }
     if (!good && chance(0.5)) continue; // nothing logged
 
-    const target = foodTargets({ nutrition: { goal }, body: { weights, food: {}, inbody: [] } }, day);
+    // A copy: what is worked out from a day's weights is kept for as long as they are, and more are still to come.
+    const target = foodTargets({ nutrition: { goal }, body: { weights: { ...weights }, food: {}, inbody: [] } }, day);
     const plates = [
       ['breakfast', around(495, 30), pick(BREAKFASTS)],
       ['lunch', around(790, 35), !good && chance(0.4) ? pick(TREATS) : pick(LUNCHES)],
@@ -242,7 +246,7 @@ function makeUp(seed, now) {
       const kg = kg0 ? Math.floor(exact / step) * step : 0;
       const ready = kg0 ? (exact - kg) / step : share; // close to the next plate: more reps
       const top = Math.round(low + (high - low) * ready + between(-0.6, 0.8));
-      return { ...ex, sets: ex.sets.map((_, n) => ({ kg, reps: Math.max(1, Math.min(high, top - (n > 1 ? whole(0, 2) : 0) - (good ? 0 : 1))), done: true })) };
+      return { ...ex, ...(LIFT_NOTES[ex.name] ? { note: LIFT_NOTES[ex.name] } : {}), sets: ex.sets.map((_, n) => ({ kg, reps: Math.max(1, Math.min(high, top - (n > 1 ? whole(0, 2) : 0) - (good ? 0 : 1))), done: true })) };
     });
     const until = from + (48 + exercises.length * 2.5 + between(-5, 9)) * 60000;
     sessions[day] = { ...w, exercises, finished: true, startedAt: from, lastAt: until, finishedAt: until };
@@ -264,6 +268,18 @@ function makeUp(seed, now) {
     }
     for (const name in WEEKLY) if (weekday === WEEKLY[name] && day !== today && chance(0.78)) tick(day, name, around(1020, 90));
   }
+  // Water: the days with the habit ticked got to its goal, the others stopped short. Dice of its own, so the rest stays as it was.
+  const water = {};
+  const sips = dice(seed + 1);
+  const goalMl = waterGoal('3L of water');
+  for (const { day, good, away } of days) {
+    const ticked = completions[day]?.includes(habitOf('3L of water').id);
+    const all = goalMl + (ticked ? sips.whole(0, 2) : -sips.whole(1, good ? 4 : 7)) * 250;
+    // Today it goes down glass by glass from breakfast on.
+    const part = day === today && !ticked ? Math.min(1, Math.max(0, (minute - 450) / 720)) : 1;
+    const ml = Math.floor((all * part) / 250) * 250;
+    if (ml && (ticked || !away)) water[day] = ml;
+  }
   // Read is one tick away from its next milestone: ticking it today brings the party.
   const read = habitOf('Read').id;
   const readDays = days.map((d) => d.day).filter((d) => d !== today && completions[d]?.includes(read));
@@ -279,7 +295,7 @@ function makeUp(seed, now) {
     if (day === today || !(day === shiftDay(today, -1) || chance(good ? 0.82 : 0.5))) continue;
     const slept = sleepMinutes(sleep[day]);
     const trained = !!sessions[day];
-    const mood = Math.max(0, Math.min(4, Math.round(around(good ? 3.1 : 1.8, 1.1) + (trained ? 0.3 : 0) + (slept != null && slept < 380 ? -0.6 : 0))));
+    const mood = Math.max(1, Math.min(5, Math.round(around(good ? 4.1 : 2.8, 1.1) + (trained ? 0.3 : 0) + (slept != null && slept < 380 ? -0.6 : 0))));
     const energy = Math.max(1, Math.min(5, Math.round(around(slept != null && slept < 400 ? 2.4 : 3.6, 1))));
     const working = weekday > 0 && weekday < 6 && !away;
     const time = [working ? 'work' : 'rest', trained && 'exercise', chance(0.4) && 'people', chance(0.25) && 'outdoors', chance(0.3) && 'chores', chance(0.35) && 'tv', !good && chance(0.6) && 'social'].filter(Boolean);
@@ -339,16 +355,17 @@ function makeUp(seed, now) {
     tickedAt: Object.fromEntries(Object.entries(tickedAt).filter(([d]) => d > shiftDay(today, -120))),
     parts,
     alterName: 'Nova',
-    program: { startDay: first, judgeFrom: first, planCore: true, coreIds, coreHistory: [{ from: first, ids: coreIds }], xpRules: [{ from: first, key: NEW_RULES }] },
+    program: { startDay: first, judgeFrom: first, planCore: true, coreIds, coreHistory: [{ from: first, ids: coreIds }], xpRules: [{ from: first, key: NEW_RULES, soft: true }] },
     body: { weights, food, inbody },
     nutrition: { goal, diary, exercise: {}, foods: [], recent: [], done: Object.fromEntries(days.filter((d) => d.day !== today && d.good && diary[d.day]).map((d) => [d.day, true])), notes: {} },
-    training: { sessions, programs: [program], programId: program.id },
+    training: { sessions, programs: [program], programId: program.id, rests: { 'Romanian deadlift': 150 } },
     sleep,
+    water,
     journal,
     focus,
     focusTime,
-    vacations: [holiday],
-    badDays: { [days[badWeek + 2].day]: true },
+    vacations: [{ ...holiday, why: 'holiday' }],
+    badDays: { [days[badWeek + 2].day]: { ids: [PLAN_HABITS.weighIn, PLAN_HABITS.logFood].map((name) => habitOf(name).id) } },
     quits: [
       { id: 'demo-q1', name: 'Energy drinks', startedAt: now.getTime() - 47.3 * DAY_MS, bestMs: 47.3 * DAY_MS, cleanMs: 31 * DAY_MS, resets: 1, perDay: 2, kept: 62 },
       { id: 'demo-q2', name: 'Late scrolling', startedAt: now.getTime() - 9.6 * DAY_MS, bestMs: 18 * DAY_MS, cleanMs: 26 * DAY_MS, resets: 2 },
@@ -368,9 +385,10 @@ function makeUp(seed, now) {
     meals: [{ id: 'demo-m1', name: 'Chicken and rice', kcal: 690, protein: 48 }, { id: 'demo-m2', name: 'Oats with milk', kcal: 390, protein: 17 }],
     social: { log: days.filter((d) => d.weekday === 0 && d.day !== today).map((d, n) => ({ day: d.day, key: SOCIAL_LADDER[n % SOCIAL_LADDER.length].key, ok: chance(0.75) })).filter(() => chance(0.7)) },
     haircut: shiftDay(today, -whole(12, 24)),
-    reminders: { on: false, times: {}, off: {} }, // nothing made up ever sends a notification
+    // Nothing made up ever sends a notification or covers the screen at night. On the way to an earlier bedtime.
+    reminders: { on: false, times: {}, off: {}, nightOff: true, schedule: { bed: '23:45', wake: '07:30', goal: '23:00', since: shiftDay(today, -1), moved: true } },
     lastBackupAt: now.getTime() - 2 * DAY_MS,
-    prefs: { coreOnly: false, gymMonthly: 29.9, alterStyle: 'themed' },
+    prefs: { coreOnly: false, gymMonthly: 29.9, alterStyle: 'themed', guide: 'coach' },
   };
 }
 
