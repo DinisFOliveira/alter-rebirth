@@ -4,6 +4,10 @@
 <dict>
   <key>WKApplication</key>
   <true/>
+  <key>WKBackgroundModes</key>
+  <array>
+    <string>self-care</string>
+  </array>
   <key>ITSAppUsesNonExemptEncryption</key>
   <false/>
 </dict>

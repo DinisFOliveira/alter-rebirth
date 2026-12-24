@@ -1,21 +1,42 @@
 import { useEffect, useRef, useState } from 'react';
 import { requireOptionalNativeModule } from 'expo';
+import { Asset } from 'expo-asset';
+import { ALTER_IMAGES, VERSION } from './alterImages';
 import { dayKey } from './dates';
+import { useHealth } from './health';
+import { useLiveRest } from './liveRest';
 import { useNow } from './now';
 import { useStore } from './store';
+import { workoutDay } from './training';
 import { actionId, watchSnapshot, withWatchActions } from './watchData';
 
 // Only the installed iPhone app has the native part (modules/watch-link): not Expo Go.
 const native = requireOptionalNativeModule('WatchLink');
 const KEEP = 30; // confirmed actions the watch is told about; it forgets them once it has heard
 
+/** The alter's picture goes by itself, when it changes. The native side keeps it until the watch has it. */
+function sendPicture(name) {
+  const picture = ALTER_IMAGES[name];
+  if (!picture) return;
+  Asset.fromModule(picture)
+    .downloadAsync()
+    .then((asset) => native.sendPicture(`${name}-v${VERSION}`, asset.localUri || asset.uri))
+    .catch(() => {});
+}
+
 /** Sends the day to the Apple Watch and does what was done there. Draws nothing. */
 export default function WatchSync() {
   const { state, applyWatch } = useStore();
-  const today = dayKey(useNow());
+  const now = useNow();
+  const today = dayKey(now);
+  const gym = state ? workoutDay(state.training, now.getTime()) : today;
+  const rest = useLiveRest();
+  const { counts, last } = useHealth();
+  const drankAt = last?.water?.at;
   const [done, setDone] = useState([]); // ids of the watch's actions that are already in the state
   const taken = useRef(new Set());
   const sent = useRef('');
+  const pictured = useRef('');
   const ready = !!state;
 
   useEffect(() => {
@@ -39,13 +60,15 @@ export default function WatchSync() {
     if (!native || !state) return undefined;
     // A little after the last change, and only when the watch would show something different.
     const id = setTimeout(() => {
-      const json = JSON.stringify(watchSnapshot(state, today));
+      const snapshot = watchSnapshot(state, today, { gym, rest, counts, drankAt });
+      if (snapshot.alter.picture !== pictured.current) sendPicture((pictured.current = snapshot.alter.picture));
+      const json = JSON.stringify(snapshot);
       const key = `${json}${done.join()}`;
       if (key === sent.current) return;
       sent.current = key;
       native.send(json, done);
     }, 400);
     return () => clearTimeout(id);
-  }, [state, today, done]);
+  }, [state, today, gym, rest, counts, drankAt, done]);
   return null;
 }
