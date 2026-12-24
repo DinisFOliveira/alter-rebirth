@@ -35,17 +35,20 @@ export const DRIFTS = [
 /** From one value to another as `value` goes from 0 to 1. */
 export const go = (value, outputRange) => value.interpolate({ inputRange: [0, 1], outputRange });
 
-/** What the face shows. Asleep at level 1, half awake at 2; from 3 on it follows the mood, and at 10 it always shines. */
+/** What the face shows. Asleep at bedtime and at level 1, half awake at 2; from 3 on it follows the mood, and at 10 it always shines. */
 export function lookOf(lv, mood) {
-  if (lv === 1) return 'asleep';
+  if (lv === 1 || mood === 'asleep') return 'asleep';
   if (mood === 'tired') return 'tired';
   if (lv === 2) return 'half';
   if (mood === 'fire') return 'fire';
   return mood === 'proud' || lv === 10 ? 'proud' : 'calm';
 }
 
-/** The values that move an alter (`a`), looping while `animated` and unless the phone asks for less motion, and what a touch does. */
-export function useLife(animated) {
+/**
+ * The values that move an alter (`a`), looping while `animated` and unless the phone asks for less motion, and what a
+ * touch does (`onTouch` too). `asleep`: it breathes slowly.
+ */
+export function useLife(animated, asleep = false, onTouch) {
   const reduced = useSyncExternalStore(subscribe, () => still, () => false);
   const alive = animated && !reduced;
   const [a] = useState(() => ({
@@ -59,7 +62,7 @@ export function useLife(animated) {
 
   useEffect(() => {
     if (!alive) return undefined;
-    const sine = (toValue) => Animated.timing(a.breathe, { toValue, duration: 2200, easing: Easing.inOut(Easing.sin), useNativeDriver: native });
+    const sine = (toValue) => Animated.timing(a.breathe, { toValue, duration: asleep ? 3600 : 2200, easing: Easing.inOut(Easing.sin), useNativeDriver: native });
     const round = (value, duration) => Animated.timing(value, { toValue: 1, duration, easing: Easing.linear, useNativeDriver: native });
     const loops = [Animated.sequence([sine(1), sine(0)]), round(a.turn, 140000), round(a.blink, BLINK_MS), round(a.drift, 6400)].map((x) => Animated.loop(x));
     loops.forEach((l) => l.start());
@@ -68,9 +71,10 @@ export function useLife(animated) {
       // Back to the pose it is drawn in: never stopped half way through a blink.
       Object.values(a).forEach((v) => v.setValue(0));
     };
-  }, [alive, a]);
+  }, [alive, asleep, a]);
 
   const touch = () => {
+    onTouch?.();
     Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light).catch(() => {});
     const to = (value, toValue, duration, easing) => Animated.timing(value, { toValue, duration, easing, useNativeDriver: native });
     a.flash.setValue(0);

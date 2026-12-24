@@ -1,7 +1,8 @@
 import React from 'react';
 import { Platform } from 'react-native';
-import Svg, { Circle, Defs, G, LinearGradient, Path, RadialGradient, Rect, Stop, Text as SvgText } from 'react-native-svg';
+import Svg, { Circle, ClipPath, Defs, G, LinearGradient, Path, RadialGradient, Rect, Stop, Text as SvgText } from 'react-native-svg';
 import { AlterFigure } from './AlterAvatar';
+import { HallArt } from './DungeonHall';
 import { sceneFor } from './Scenery';
 import { stages } from './alter';
 import { lightColor, lightFill, noise } from './WeekPages';
@@ -32,6 +33,9 @@ export default function WeekCard({ story, width, svgRef }) {
           <Stop offset="0.6" stopColor={scene.sky[1]} />
           <Stop offset="1" stopColor={scene.sky[2]} />
         </LinearGradient>
+        <ClipPath id="wcTop">
+          <Rect width={CARD_W} height={PANEL + 40} rx={24} />
+        </ClipPath>
         <RadialGradient id="wcGlow" cx="50%" cy="50%" r="50%">
           <Stop offset="0" stopColor={s.color} stopOpacity={0.45} />
           <Stop offset="1" stopColor={s.color} stopOpacity={0} />
@@ -43,8 +47,16 @@ export default function WeekCard({ story, width, svgRef }) {
       </Defs>
       <Rect width={CARD_W} height={PANEL + 40} rx={24} fill="url(#wcSky)" />
       {scene.stars ? STARS.map((st, i) => <Circle key={i} cx={st.x} cy={st.y} r={st.r} fill="#FFFFFF" fillOpacity={0.5} />) : null}
-      <Path d={`M0 224 L62 196 L108 218 L170 200 L236 224 L268 206 L${CARD_W} 220 V${PANEL} H0 Z`} fill={scene.land[0]} />
-      <Path d={`M0 246 Q80 226 160 240 T${CARD_W} 238 V${PANEL} H0 Z`} fill={scene.land[1]} />
+      {scene.hall ? (
+        <G clipPath="url(#wcTop)">
+          <HallArt scene={scene} width={CARD_W} height={PANEL} id="wcHall" />
+        </G>
+      ) : (
+        <>
+          <Path d={`M0 224 L62 196 L108 218 L170 200 L236 224 L268 206 L${CARD_W} 220 V${PANEL} H0 Z`} fill={scene.land[0]} />
+          <Path d={`M0 246 Q80 226 160 240 T${CARD_W} 238 V${PANEL} H0 Z`} fill={scene.land[1]} />
+        </>
+      )}
 
       {text(34, story.range, 13, '#FFFFFF', '600')}
       <Circle cx={150} cy={194} r={84} fill="url(#wcGlow)" />

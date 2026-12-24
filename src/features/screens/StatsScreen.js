@@ -128,8 +128,7 @@ export default function StatsScreen() {
         </>
       ) : (
         <>
-          <SleepChart />
-          <MoodChart />
+          <FoodWeekCard today={today} onOpen={() => openTrain('calories')} />
 
           <Card>
             <Text style={styles.cardTitle}>Weight</Text>
@@ -138,7 +137,8 @@ export default function StatsScreen() {
             </View>
           </Card>
 
-          <FoodWeekCard today={today} onOpen={() => openTrain('calories')} />
+          <SleepChart />
+          <MoodChart />
         </>
       )}
 

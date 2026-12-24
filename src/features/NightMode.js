@@ -1,12 +1,16 @@
 import React, { useEffect, useState } from 'react';
-import { Pressable, StyleSheet, Text, View } from 'react-native';
+import { Pressable, StyleSheet, Text, useWindowDimensions, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
+import AlterAvatar from './AlterAvatar';
+import { SpeechBubble, useAlterTalk } from './AlterTalk';
+import { stageIndexFor, wornStage } from './alter';
 import { Button } from './components';
 import { addDays, dayKey } from './dates';
 import { inRange, nowHHMM } from './clock';
 import { LATE_FROM, LATE_TO, NIGHT_SCREEN, inNight } from './sleep';
 import SupportSheet from './SupportSheet';
 import { useNow } from './now';
+import { progression } from './progression';
 import { useStore } from './store';
 import { accentStyles, colors, num } from './theme';
 
@@ -23,11 +27,15 @@ const wakeDayOf = (d) => (d.getHours() < 12 ? dayKey(d) : dayKey(addDays(d, 1)))
 export default function NightMode() {
   const { state, noteLateNight, tapBedtime } = useStore();
   const insets = useSafeAreaInsets();
+  const { height } = useWindowDimensions();
   const now = useNow();
   const [snoozedUntil, setSnoozedUntil] = useState(0);
   const [support, setSupport] = useState(false);
   const hhmm = nowHHMM(now);
   const late = inRange(hhmm, LATE_FROM, LATE_TO);
+  const { level } = progression(state, dayKey(now));
+  const { said, talk } = useAlterTalk(state, now, level);
+  const alterSize = Math.min(220, height * 0.27);
 
   // Being on the phone in the small hours is remembered, so the morning guess is honest.
   useEffect(() => {
@@ -46,7 +54,11 @@ export default function NightMode() {
   return (
     <View style={[styles.overlay, { paddingTop: insets.top + 40, paddingBottom: insets.bottom + 24 }]} accessibilityViewIsModal>
       <View style={{ flex: 1, justifyContent: 'center' }}>
-        <Text style={styles.moon}>🌙</Text>
+        {/* Your alter is in bed already. Tap it and it sends you there too. */}
+        <View style={styles.alter}>
+          <AlterAvatar stage={wornStage(state, stageIndexFor(level))} size={alterSize} mood="asleep" tag="night" label={`${state.alterName}, asleep`} onTouch={talk} />
+          <SpeechBubble said={said} bottom={alterSize * 0.86} />
+        </View>
         <Text style={styles.time} accessibilityRole="header">
           {hhmm}
         </Text>
@@ -75,7 +87,7 @@ export default function NightMode() {
 
 const styles = accentStyles(() => ({
   overlay: { ...StyleSheet.absoluteFill, backgroundColor: '#05050A', paddingHorizontal: 28, zIndex: 50 },
-  moon: { fontSize: 56, textAlign: 'center' },
+  alter: { alignItems: 'center' },
   time: { color: colors.text, fontSize: 48, fontWeight: '200', textAlign: 'center', marginTop: 8, ...num },
   title: { color: colors.text, fontSize: 22, fontWeight: '800', textAlign: 'center', marginTop: 16 },
   text: { color: colors.muted, fontSize: 15, lineHeight: 22, textAlign: 'center', marginTop: 10 },
