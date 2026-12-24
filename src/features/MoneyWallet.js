@@ -1,17 +1,19 @@
 import React, { useEffect, useState } from 'react';
 import { ActivityIndicator, AppState, Pressable, StyleSheet, Text, TextInput, View } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
+import { KEY_FRESH } from './accountKey';
 import AccountSheet from './AccountSheet';
 import { Button, Card, IconButton, KEYBOARD_DONE, ProgressBar, PromptModal, showActions } from './components';
 import { checkWallet, CRYPTO_FRESH } from './crypto';
 import { addDays, dayKey, parseDay } from './dates';
+import { refreshKraken } from './kraken';
 import { costPerWorkout } from './life';
 import { WISH_WAIT, autoSaved, eur, goalStatus, parseEuros, wishStatus } from './money';
 import { askDelete, Chip, dayName, moneyStyles as ui, TextLink } from './moneyUi';
 import { celebrate } from './Party';
 import { shortDate } from './plan';
 import { useStore } from './store';
-import { T212_FRESH, refreshT212 } from './t212';
+import { refreshT212 } from './t212';
 import { colors, MIN_TAP, num, numBold } from './theme';
 import SavingsJar from './SavingsJar';
 import { showToast } from './toast';
@@ -46,12 +48,15 @@ function useLive(at, fresh, load) {
 
 /** Money › Wallet: what you have, what you are saving for, and what you kept without trying. */
 export default function MoneyWallet({ now, today }) {
-  const { state, syncT212, syncCoins, markStep } = useStore();
+  const { state, syncKeyed, syncCoins, markStep } = useStore();
   const { accounts } = state.money;
   const [open, setOpen] = useState(null); // {} to add an account, { id } for one of yours
   const tangem = accounts.find((a) => a.kind === 'tangem');
+  // Made-up ones (see demo.js) have no key to ask with.
+  const since = (kind) => accounts.find((a) => a.kind === kind && !a.sample)?.at;
   const live = {
-    t212: useLive(accounts.find((a) => a.kind === 't212')?.at, T212_FRESH, async () => syncT212(await refreshT212())),
+    t212: useLive(since('t212'), KEY_FRESH, async () => syncKeyed('t212', await refreshT212())),
+    kraken: useLive(since('kraken'), KEY_FRESH, async () => syncKeyed('kraken', await refreshKraken())),
     tangem: useLive(tangem?.at, CRYPTO_FRESH, async () => {
       const now = await checkWallet(tangem);
       syncCoins(now);
@@ -96,7 +101,7 @@ function Total({ money, today, onAdd }) {
       <Card>
         <Text style={ui.kicker}>YOUR WALLET</Text>
         <Text style={[ui.line, { fontSize: 16, lineHeight: 23 }]}>See everything you have in one number, and watch it grow.</Text>
-        <Text style={ui.small}>Trading 212 and Tangem update by themselves. A bank account, Revolut or cash you update when you like.</Text>
+        <Text style={ui.small}>Trading 212, Kraken and Tangem update by themselves. A bank account, Revolut or cash you update when you like.</Text>
         <Button label="＋ Add an account" onPress={onAdd} style={{ marginTop: 14 }} />
       </Card>
     );

@@ -19,7 +19,7 @@ import { exerciseInfo, fromLibrary, makeSession } from './training';
 import { STEPS, walletTotal } from './wallet';
 import { waterGoal } from './water';
 
-export const DEMO_VERSION = 9;
+export const DEMO_VERSION = 10;
 
 const DAYS = 135;
 const GOOD = 0.75; // of the days; on the others some things still get done, which makes it about 75% in all
@@ -355,6 +355,19 @@ function makeUp(seed, now) {
     { id: 'demo-card', name: 'Digital card', kind: 'card', value: r2(between(60, 240)), at },
     { id: 'demo-savings', name: 'Savings', kind: 'savings', value: whole(48, 60) * 50, at },
     { id: 'demo-fund', name: 'World index fund', kind: 'broker', value: r2(between(1300, 1800)), at },
+    {
+      id: 'demo-kraken',
+      name: 'Kraken',
+      kind: 'kraken',
+      sample: true, // no key behind it, so it doesn't try to update
+      value: 268.4,
+      at,
+      positions: [
+        { coin: 'btc', symbol: 'BTC', name: 'Bitcoin', amount: 0.0035, value: 158.1 },
+        { coin: 'sol', symbol: 'SOL', name: 'Solana', amount: 1.52, value: 84.9 },
+        { coin: 'EUR', symbol: 'EUR', name: 'Euros', amount: 25.4, value: 25.4 },
+      ],
+    },
   ];
   const total = walletTotal({ accounts });
   const worth = {};

@@ -22,10 +22,11 @@ import { blockHours, withLeft } from './focusRules';
 import { cleanBefore } from './quitRules';
 import { EMPTY_SCREEN } from './screenTime';
 import { withChecked, withoutSource, withSource } from './cryptoData';
+import { forgetKraken } from './kraken';
 import { forgetT212 } from './t212';
-import { counts, walletTotal, withWorth } from './wallet';
 import { addWater } from './water';
 import { withWatch } from './watchWorkout';
+import { counts, kindInfo, walletTotal, withWorth } from './wallet';
 import { EMPTY_NUTRITION, QUICK_ADD, entryTime, entryTotals, foodTargets, mealForTime } from './nutrition';
 import { coreFor } from './program';
 import { examsOn, isVacation, withBadDay, withTimeOff, withoutTimeOff } from './wellbeing';
@@ -1147,16 +1148,16 @@ export function StoreProvider({ children }) {
     deleteAccount(id, today = dayKey()) {
       update((s) => ({ money: withWorth({ ...s.money, accounts: s.money.accounts.filter((a) => a.id !== id) }, today, { quiet: true, before: walletTotal(s.money) }) }));
     },
-    /** What Trading 212 says now (see t212.js); the first time, the account is added. */
-    syncT212(data, today = dayKey()) {
+    /** What an account read with a key says now (`kind`: 't212' or 'kraken'); the first time, it is added. */
+    syncKeyed(kind, data, today = dayKey()) {
       update((s) => {
-        const had = s.money.accounts.find((a) => a.kind === 't212');
+        const had = s.money.accounts.find((a) => a.kind === kind);
         const at = Date.now();
         // From a practice account to the real one isn't money you made, just like a new account isn't.
         const same = !!had && counts(had) === counts({ ...had, ...data });
         const accounts = had
-          ? s.money.accounts.map((a) => (a.kind === 't212' ? { ...a, ...data, at } : a))
-          : [{ id: uid(), name: 'Trading 212', kind: 't212', ...data, at }, ...s.money.accounts];
+          ? s.money.accounts.map((a) => (a === had ? { ...a, sample: undefined, ...data, at } : a))
+          : [{ id: uid(), name: kindInfo(kind).label, kind, ...data, at }, ...s.money.accounts];
         return { money: withWorth({ ...s.money, accounts }, today, { quiet: !same, before: walletTotal(s.money) }) };
       });
     },
@@ -1538,11 +1539,12 @@ export function StoreProvider({ children }) {
     setReminders(reminders) {
       update(() => ({ reminders }));
     },
-    /** Everything goes, also what isn't in the state: the copies on this iPhone and the Trading 212 key. */
+    /** Everything goes, also what isn't in the state: the copies on this iPhone and the keys of Trading 212 and Kraken. */
     resetAll() {
       if (state?.demo) return setState({ ...makeDefaultState(), demo: state.demo }); // made-up data: yours stays, see saved.js
       forgetCopies();
       forgetT212();
+      forgetKraken();
       setState(makeDefaultState());
     },
   };
