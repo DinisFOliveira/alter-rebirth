@@ -3,6 +3,7 @@ import { Animated, Pressable } from 'react-native';
 import Svg, { Circle, Defs, Ellipse, LinearGradient, Path, RadialGradient, Stop } from 'react-native-svg';
 import { STAGES } from './alter';
 import { go, useLife } from './alterLife';
+import { Zzz } from './AlterSleep';
 
 const SPARKS = [
   [38, 60, 3],
@@ -21,7 +22,7 @@ export function MinimalFigure({ stage = 0, mood = 'calm', locked = false, tag = 
   const lv = i + 1;
   const s = locked ? { ...STAGES[i], color: '#000000', glow: '#000000' } : STAGES[i];
   // Tired: eyes half shut. Proud or on fire (or fully reborn): bright golden eyes.
-  const tired = lv > 1 && mood === 'tired';
+  const tired = lv > 1 && (mood === 'tired' || mood === 'asleep');
   const bright = mood === 'proud' || mood === 'fire' || lv >= 10;
   const fill = locked ? 1 : lv === 1 ? 0.55 : lv === 2 ? 0.8 : 1;
   const sparks = lv >= 9 ? 8 : lv >= 6 ? 6 : lv >= 4 ? 4 : 0;
@@ -117,7 +118,7 @@ export function MinimalFigure({ stage = 0, mood = 'calm', locked = false, tag = 
 export default function AlterMinimal({ stage, size, animated, mood, locked, tag, label }) {
   const s = STAGES[stage];
   const lv = stage + 1;
-  const { a, touch } = useLife(animated && !locked);
+  const { a, touch } = useLife(animated && !locked, mood === 'asleep');
   const id = `${tag}aura${lv}`;
   const view = (
     <Animated.View style={{ width: size, height: size, alignItems: 'center', justifyContent: 'center', transform: [{ translateY: go(a.hop, [0, -size * 0.06]) }] }}>
@@ -141,6 +142,7 @@ export default function AlterMinimal({ stage, size, animated, mood, locked, tag,
           <MinimalFigure stage={stage} mood={mood} locked={locked} tag={tag} />
         </Svg>
       </Animated.View>
+      {mood === 'asleep' && !locked ? <Zzz drift={a.drift} size={size} color={s.color} /> : null}
     </Animated.View>
   );
   if (!label) return view;

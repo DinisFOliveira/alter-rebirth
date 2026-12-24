@@ -11,7 +11,7 @@ import { Button, Card, ProgressBar, PromptModal } from '../components';
 import { useBarScroll } from '../nav';
 import { colors, pixelBold, TAB_BAR_SPACE } from '../theme';
 import { dayKey, useStore } from '../store';
-import { alterMood } from '../insights';
+import { moodNow } from '../insights';
 import { RULES, progression } from '../progression';
 import { useNow } from '../now';
 
@@ -25,7 +25,7 @@ export default function AlterScreen() {
   const today = dayKey(now);
   const prog = progression(state, today);
   const lv = prog;
-  const mood = alterMood(state, today, prog.todayPerfect, prog.missedYesterday);
+  const mood = moodNow(state, now, prog);
   const [pathOpen, setPathOpen] = useState(false);
   // The style picked shows in the card at once; the app takes it as the card closes, because every screen is made again.
   const [style, setStyle] = useState(alterStyle);
@@ -58,7 +58,7 @@ export default function AlterScreen() {
         <View style={styles.hero} onLayout={(e) => setHero({ w: e.nativeEvent.layout.width, h: e.nativeEvent.layout.height })}>
           {/* The sky follows your perfect days in a row. */}
           <View style={StyleSheet.absoluteFill} pointerEvents="none" accessibilityElementsHidden importantForAccessibility="no-hide-descendants">
-            <Scenery streak={prog.streak} width={hero.w} height={hero.h} tag="alter" />
+            <Scenery streak={prog.streak} width={hero.w} height={hero.h} tag="alter" asleep={mood.key === 'asleep'} moonY={mood.key === 'asleep' ? 0.14 : 0.3} />
           </View>
           <Pressable
             onPress={() => setRenaming(true)}

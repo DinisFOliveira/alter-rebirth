@@ -2,6 +2,7 @@ import React from 'react';
 import { Animated, Pressable, StyleSheet, View } from 'react-native';
 import Svg, { Circle, Defs, LinearGradient, Path, RadialGradient, Stop } from 'react-native-svg';
 import AlterMinimal, { MinimalFigure } from './AlterMinimal';
+import { Zzz } from './AlterSleep';
 import AlterPicture, { PictureFigure } from './AlterPicture';
 import { STAGES, stages } from './alter';
 import { alterArt, spark } from './alterArt';
@@ -147,7 +148,7 @@ function AlterDrawn({ stage: i, size, animated, mood, locked, tag, label }) {
   const id = `${tag}v${lv}`;
   const { c, orbit, wings, body, sparks } = art;
   const small = size < SMALL;
-  const { a, touch } = useLife(animated && !small && !locked);
+  const { a, touch } = useLife(animated && !small && !locked, mood === 'asleep');
 
   const box = { width: size, height: size };
   const u = size / 200; // one unit of the drawing, in points
@@ -209,7 +210,7 @@ function AlterDrawn({ stage: i, size, animated, mood, locked, tag, label }) {
           </>
         ) : null}
       </Animated.View>
-      {sparks.map((group, n) => {
+      {(mood === 'asleep' ? [] : sparks).map((group, n) => {
         const { at, y, o } = DRIFTS[n];
         const drift = (outputRange) => a.drift.interpolate({ inputRange: at, outputRange });
         return (
@@ -220,6 +221,7 @@ function AlterDrawn({ stage: i, size, animated, mood, locked, tag, label }) {
           </Animated.View>
         );
       })}
+      {mood === 'asleep' ? <Zzz drift={a.drift} size={size} color={c.light} /> : null}
       {label ? (
         <Animated.View style={[StyleSheet.absoluteFill, { opacity: a.flash, transform: [{ scale: go(a.flash, [0.7, 1.1]) }] }]} pointerEvents="none">
           {light('flash', { cy: 108, r: 90, stops: [[0, '#FFFFFF', 0.7], [0.35, c.light, 0.45], [1, c.base, 0]] })}

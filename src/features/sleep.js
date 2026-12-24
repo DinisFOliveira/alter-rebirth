@@ -29,6 +29,9 @@ export function inNight(state, hhmm) {
   return inRange(hhmm, t.bed, long > 3 * 60 ? shiftTime(t.wake, -60) : t.wake);
 }
 
+/** Whether your alter is in bed: the night you gave, or seven hours from your usual bedtime until you give one. */
+export const isAsleep = (state, hhmm) => (state.reminders?.schedule ? inNight(state, hhmm) : inRange(hhmm, nightStart(state), shiftTime(nightStart(state), 7 * 60)));
+
 /** The reminder settings with new sleep times: the night screen goes on, and wind-down is 30 min before bed. */
 export const withSchedule = (settings, { bed, wake }) => ({
   ...settings,

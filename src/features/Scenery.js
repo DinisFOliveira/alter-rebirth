@@ -1,4 +1,6 @@
 import React from 'react';
+import { alterStyle, isThemed } from './alterStyle';
+import { HALLS, HallArt } from './DungeonHall';
 import Svg, { Circle, Defs, LinearGradient, Path, RadialGradient, Rect, Stop } from 'react-native-svg';
 
 /**
@@ -14,13 +16,15 @@ const SCENES = [
   { from: 30, name: 'a golden day', sky: ['#0E2A63', '#3F8FD6', '#FFE08A'], land: ['#D9A24A', '#A5661A', '#573408'], stars: 0, sun: { x: 0.82, y: 0.27, r: 0.1, color: '#FFE89A' }, clouds: ['#FFFFFF', 0.55] },
 ];
 
-/** The scene for this many perfect days in a row, and the days until the next one (null at the last). */
-export function sceneFor(streak) {
+/** The scene for this many perfect days in a row, and the days until the next one (null at the last). `hall`: it is indoors. */
+export function sceneFor(streak, style = alterStyle()) {
+  const hall = isThemed(style);
+  const list = hall ? HALLS : SCENES;
   let i = 0;
-  SCENES.forEach((s, k) => {
+  list.forEach((s, k) => {
     if (streak >= s.from) i = k;
   });
-  return { ...SCENES[i], next: SCENES[i + 1] ? SCENES[i + 1].from - streak : null, nextName: SCENES[i + 1]?.name ?? null };
+  return { ...list[i], hall, next: list[i + 1] ? list[i + 1].from - streak : null, nextName: list[i + 1]?.name ?? null };
 }
 
 // Stars stay where they are from one day to the next.
@@ -44,10 +48,18 @@ const CLOUDS = [
 // Pines on the hill in front, out of the alter's way: [x, y of the foot, height].
 const PINES = [[0.03, 0.892, 0.05], [0.075, 0.88, 0.066], [0.125, 0.867, 0.045], [0.875, 0.872, 0.05], [0.925, 0.872, 0.07], [0.975, 0.872, 0.052]];
 
-export default function Scenery({ streak = 0, width, height, tag = '', moonY = 0.3 }) {
-  const s = sceneFor(streak);
+/** `asleep`: night outside, the lights out in the hall, however many days you have. */
+export default function Scenery({ streak = 0, width, height, tag = '', moonY = 0.3, asleep = false }) {
+  const s = sceneFor(asleep ? 0 : streak);
   if (!(width > 0 && height > 0)) return null;
   const id = `${tag}sky${s.from}`;
+  if (s.hall) {
+    return (
+      <Svg width={width} height={height}>
+        <HallArt scene={s} width={width} height={height} id={id} />
+      </Svg>
+    );
+  }
   const x = (n) => (n * width).toFixed(1);
   const y = (n) => (n * height).toFixed(1);
   const unit = Math.min(width, height);

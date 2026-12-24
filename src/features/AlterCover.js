@@ -6,7 +6,7 @@ import { Ionicons } from '@expo/vector-icons';
 import AlterAvatar from './AlterAvatar';
 import Scenery from './Scenery';
 import { stages, stageIndexFor, wornStage } from './alter';
-import { alterMood } from './insights';
+import { moodNow } from './insights';
 import { useNow } from './now';
 import { progression } from './progression';
 import { dayKey, useStore } from './store';
@@ -39,7 +39,7 @@ export default function AlterCover({ shown, onOpen }) {
   const prog = progression(state, today);
   const stageIndex = wornStage(state, stageIndexFor(prog.level));
   const stage = stages()[stageIndex];
-  const mood = alterMood(state, today, prog.todayPerfect, prog.missedYesterday);
+  const mood = moodNow(state, now, prog);
 
   const [enter] = useState(() => new Animated.Value(0)); // the opening fade
   const [lift] = useState(() => new Animated.Value(0)); // finger drag, then the exit
@@ -109,7 +109,7 @@ export default function AlterCover({ shown, onOpen }) {
       {...pan.panHandlers}
     >
       <View style={StyleSheet.absoluteFill} pointerEvents="none" accessibilityElementsHidden importantForAccessibility="no-hide-descendants">
-        <Scenery streak={prog.streak} width={width} height={height} tag="cover" />
+        <Scenery streak={prog.streak} width={width} height={height} tag="cover" asleep={mood.key === 'asleep'} />
       </View>
       <Pressable
         onPress={open}
