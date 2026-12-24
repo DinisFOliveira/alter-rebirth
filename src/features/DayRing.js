@@ -60,7 +60,7 @@ export default function DayRing({ done, total, line, note, level, stage, stageCo
               })
             : null}
         </Svg>
-        <AlterAvatar stage={stage} size={164} mood={mood} tag="ring" />
+        <AlterAvatar stage={stage} size={164} round={SIZE - WIDTH * 2 - 6} mood={mood} tag="ring" />
       </View>
       <Text style={styles.line} numberOfLines={1} adjustsFontSizeToFit>
         {line}

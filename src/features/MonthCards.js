@@ -4,7 +4,7 @@ import * as Haptics from 'expo-haptics';
 import { Ionicons } from '@expo/vector-icons';
 import Svg, { Defs, G, LinearGradient, Rect, Stop, Text as SvgText } from 'react-native-svg';
 import { AlterFigure } from './AlterAvatar';
-import { STAGES } from './alter';
+import { stages } from './alter';
 import { Button, Card } from './components';
 import { daysBetween } from './dates';
 import { cardLines, monthCards, monthName, newCard } from './cardRules';
@@ -22,7 +22,7 @@ const PLAIN = Platform.OS === 'ios' ? 'System' : 'sans-serif';
 function CardArt({ card, width, back = false, svgRef }) {
   // Face down it gives nothing away.
   const color = back ? '#A3A9BC' : card.tier.color;
-  const s = STAGES[back ? 0 : card.stage];
+  const s = stages()[back ? 0 : card.stage];
   const lines = cardLines(card);
   const id = `${card.month}${width}${back ? 'b' : ''}`;
   const text = (y, value, size, fill, font = fonts.pixelBold, weight = 'normal') => (

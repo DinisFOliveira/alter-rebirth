@@ -1,11 +1,12 @@
 import { Platform, StyleSheet } from 'react-native';
+import { isThemed } from './alterStyle';
 
 /**
  * The app's highlight colour, one per level, so growing shows everywhere: `fill` is behind white text (over 4.5:1),
  * `text` goes on dark cards, `soft` is a faint wash. The first levels are grey alters, so they keep the blue.
  */
 const BLUE = { fill: '#2F6FE4', text: '#5CA8FF', soft: 'rgba(47, 111, 228, 0.14)' };
-export const ACCENTS = [
+const ACCENTS = [
   BLUE,
   BLUE,
   BLUE,
@@ -17,11 +18,26 @@ export const ACCENTS = [
   { fill: '#B5530C', text: '#FF9F43', soft: 'rgba(255, 159, 67, 0.12)' },
   { fill: '#8A6400', text: '#FFC845', soft: 'rgba(255, 200, 69, 0.12)' },
 ];
+// The themed alters bring a colour from the first level.
+const THEMED = [
+  { fill: '#8A6428', text: '#DDBB85', soft: 'rgba(221, 187, 133, 0.12)' },
+  { fill: '#1F6BC4', text: '#6FB8FF', soft: 'rgba(111, 184, 255, 0.13)' },
+  { fill: '#5C6A82', text: '#D5DCE8', soft: 'rgba(213, 220, 232, 0.1)' },
+  { fill: '#B8500F', text: '#FF8A3D', soft: 'rgba(255, 138, 61, 0.12)' },
+  { fill: '#585EE8', text: '#9A9FFF', soft: 'rgba(110, 116, 255, 0.15)' },
+  { fill: '#8A4BE0', text: '#B98AFF', soft: 'rgba(181, 124, 255, 0.14)' },
+  { fill: '#0C7489', text: '#3FD0E8', soft: 'rgba(63, 208, 232, 0.12)' },
+  { fill: '#CC362B', text: '#FF7466', soft: 'rgba(255, 106, 92, 0.13)' },
+  { fill: '#8A6400', text: '#FFC845', soft: 'rgba(255, 200, 69, 0.12)' },
+  { fill: '#6F6496', text: '#EDE8FF', soft: 'rgba(237, 232, 255, 0.11)' },
+];
+/** The ten highlight colours that go with a style of alters. */
+export const accentsOf = (style) => (isThemed(style) ? THEMED : ACCENTS);
 let accent = BLUE;
 
 /** Sets the highlight colour of a stage (0 to 9). app/index.tsx calls it, and mounts the screens again when it changes. */
-export function setAccent(stage) {
-  accent = ACCENTS[stage] ?? BLUE;
+export function setAccent(stage, style = 'default') {
+  accent = accentsOf(style)[stage] ?? BLUE;
 }
 
 /**
