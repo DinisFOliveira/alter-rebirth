@@ -116,7 +116,7 @@ function makeDefaultState() {
     badDays: {}, // { day: true } minimum days, see wellbeing.js
     lastBackupAt: null,
     meals: [], // favourite meals: [{ id, name, kcal, protein }]
-    prefs: { coreOnly: false }, // Today shows only the core habits; gymMonthly (€), weekSeen
+    prefs: { coreOnly: false }, // Today shows only the core habits; gymMonthly (€), weekSeen, alterStyle (see alterStyle.js)
     parts: {}, // { day: { habitId: ['am', 'pm'] } } for habits done in parts
     tickedAt: {}, // { day: { habitId: 'HH:MM' } } when today's habits were ticked, see tickTimes.js
     social: { log: [] }, // social challenges: [{ day, key, ok }]
@@ -467,7 +467,12 @@ export function StoreProvider({ children }) {
   }, [state]);
 
   // Whatever ticks a habit, the time it happened is noted here.
-  const update = (fn) => setState((s) => withTickTimes(s, { ...s, ...fn(s) }));
+  // Nothing to change leaves the state as it is: a new one would be saved and drawn again, for ever if an effect asks for it.
+  const update = (fn) =>
+    setState((s) => {
+      const patch = fn(s);
+      return patch && Object.keys(patch).length ? withTickTimes(s, { ...s, ...patch }) : s;
+    });
   const updateSession = (day, fn) =>
     update((s) => {
       const w = s.training.sessions[day];

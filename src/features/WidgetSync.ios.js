@@ -17,7 +17,7 @@ const HAS_WIDGETS = !!requireOptionalNativeModule('ExpoWidgets');
 async function sharedPicture(folder, name, picture) {
   if (!folder || !picture) return '';
   try {
-    const file = new File(folder, `${name}.png`);
+    const file = new File(folder, name);
     if (!file.exists) {
       const asset = await Asset.fromModule(picture).downloadAsync();
       await new File(asset.localUri || asset.uri).copy(file);
@@ -52,7 +52,7 @@ async function updateWidgets(state, today, counts) {
   ];
   const entries = [];
   for (const { date, look } of looks) {
-    const image = await sharedPicture(widgetsDirectory, `alter-v${VERSION}-${look.figure}`, ALTER_IMAGES[look.figure]);
+    const image = await sharedPicture(widgetsDirectory, `alter-v${VERSION}-${look.figure}.webp`, ALTER_IMAGES[look.figure]);
     entries.push({ date, props: { image, label: look.label, glow: look.glow } });
   }
   AlterWidget.updateTimeline(entries);
@@ -60,7 +60,7 @@ async function updateWidgets(state, today, counts) {
   const habitDays = [now, ...days].map((date) => ({ date, groups: habitGroups(state, dayKey(date), counts) }));
   const icons = {};
   for (const { icon } of habitDays.flatMap((d) => d.groups).flatMap((g) => g.habits)) {
-    if (icon) icons[icon] ??= await sharedPicture(widgetsDirectory, `habit-v${ICONS_VERSION}-${icon}`, HABIT_ICONS[icon]);
+    if (icon) icons[icon] ??= await sharedPicture(widgetsDirectory, `habit-v${ICONS_VERSION}-${icon}.png`, HABIT_ICONS[icon]);
   }
   HabitsWidget.updateTimeline(
     habitDays.map(({ date, groups }) => ({

@@ -3,7 +3,7 @@ import { Platform } from 'react-native';
 import Svg, { Circle, Defs, G, LinearGradient, Path, RadialGradient, Rect, Stop, Text as SvgText } from 'react-native-svg';
 import { AlterFigure } from './AlterAvatar';
 import { sceneFor } from './Scenery';
-import { STAGES } from './alter';
+import { stages } from './alter';
 import { lightColor, lightFill, noise } from './WeekPages';
 import { fonts } from './theme';
 
@@ -17,7 +17,7 @@ const STARS = Array.from({ length: 22 }, (_, i) => ({ x: 10 + noise(i + 1) * 280
 /** The week in one picture: your alter under its seven lights. One drawing, so it can be shared. */
 export default function WeekCard({ story, width, svgRef }) {
   const page = story.pages[story.pages.length - 1];
-  const s = STAGES[page.stage];
+  const s = stages()[page.stage];
   const scene = sceneFor(page.streak);
   const text = (y, value, size, fill, weight = 'normal', font = PLAIN) => (
     <SvgText key={`${y}${value}`} x={CARD_W / 2} y={y} fontSize={size} fill={fill} fontFamily={font} fontWeight={weight} textAnchor="middle">

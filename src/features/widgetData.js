@@ -1,4 +1,5 @@
-import { STAGES, stageIndexFor } from './alter';
+import { stageIndexFor, stages, wornStage } from './alter';
+import { ALTER_STYLES } from './alterStyle';
 import { MACRO } from './diarySheets';
 import { runningTimer } from './habitTimers';
 import { alterMood } from './insights';
@@ -164,17 +165,25 @@ export function liveTimer(state, rest) {
   };
 }
 
+/** The alter you wear, in the style you chose: its place (0 to 9), name and colours. */
+export function wornAlter(state, stage) {
+  const chosen = state.prefs?.alterStyle;
+  const style = ALTER_STYLES.some((s) => s.key === chosen) ? chosen : 'default';
+  const worn = wornStage(state, stage);
+  return { ...stages(style)[worn], style, stage: worn };
+}
+
 /** Which figure (see alterImages.js) and which glow. `day` is today, or tomorrow for what shows after midnight. */
 export function alterLook(state, day, today) {
   const prog = progression(state, today);
   // A new alter stays a secret until the app has shown it to you.
-  const stage = Math.min(stageIndexFor(prog.level), state.seenStage ?? 0);
-  const s = STAGES[stage];
+  const s = wornAlter(state, Math.min(stageIndexFor(prog.level), state.seenStage ?? 0));
+  const { stage } = s;
   const mood = day === today ? alterMood(state, today, prog.todayPerfect, prog.missedYesterday).key : 'calm';
   const eyes = stage === 0 ? 'calm' : mood === 'tired' ? 'tired' : mood === 'proud' || mood === 'fire' || stage === 9 ? 'bright' : 'calm';
   return {
-    figure: `${stage + 1}-${eyes}`,
-    label: `Your alter: ${s.name}, level ${stage + 1}`,
+    figure: `${s.style === 'mythic' ? 'themed' : s.style}-${stage + 1}-${eyes}`,
+    label: `Your alter: ${s.name}, level ${prog.level}`,
     glow: [mix(colors.bg, s.color, 0.1 + 0.02 * stage), mix(colors.bg, s.glow, 0.12 + 0.03 * stage), colors.bg],
   };
 }

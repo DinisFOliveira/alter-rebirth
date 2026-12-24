@@ -2,13 +2,12 @@
  * What the Apple Watch shows (targets/watch), and what is done there. Nothing here talks to the watch:
  * see WatchSync.ios.js for that. The names must match Snapshot.swift.
  */
-import { STAGES } from './alter';
 import { dayKey } from './dates';
 import { CATEGORIES } from './money';
 import { fmt } from './planUi';
 import { progression } from './progression';
 import { habitParts, isWeekly, weeklyDoneDay } from './store';
-import { habitGroups, moneyProps, todayProps } from './widgetData';
+import { habitGroups, moneyProps, todayProps, wornAlter } from './widgetData';
 
 /** The day, already worded: the watch only draws it. No null or undefined in here. */
 export function watchSnapshot(state, day) {
@@ -23,7 +22,7 @@ export function watchSnapshot(state, day) {
     }),
   }));
   const prog = progression(state, day);
-  const stage = STAGES[prog.level - 1];
+  const stage = wornAlter(state, prog.level - 1);
   const food = todayProps(state, day);
   const money = moneyProps(state, day);
   return {
