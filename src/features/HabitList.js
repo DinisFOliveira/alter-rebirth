@@ -12,6 +12,7 @@ import { whenOf } from './habitPresets';
 import { countdown, minutesOf, runningTimer, timerOf } from './habitTimers';
 import { useHealth } from './health';
 import { countedToday } from './healthData';
+import { habitDone, isCounted, weekOf } from './habitWeek';
 import { habitParts, habitStreak, habitWeekStreak, isWeekly, useStore } from './store';
 import { accentStyles, colors, MIN_TAP, numBold } from './theme';
 import { withWater } from './water';
@@ -56,13 +57,17 @@ export default function HabitList({ today, now, coreIds, dayIds, focusId, minimu
   const coreOnly = canFilter && !!state.prefs?.coreOnly;
   const shown = coreOnly ? state.habits.filter(isMain) : state.habits;
   const hidden = state.habits.length - shown.length;
-  const doneCount = shown.filter(isDone).length;
+  // One counted by the week isn't in today's count until it is done, or until its week needs today.
+  const asked = shown.filter((h) => !isWeekly(h) || habitDone(state, h, today) || weekOf(state, h, today).due);
+  const doneCount = asked.filter(isDone).length;
 
   // A habit done in parts gives one row for each part, in its own part of the day.
   const rows = shown.flatMap((h) => {
     const parts = habitParts(h);
     const group = (when) => (minimumDay ? (dayIds.has(h.id) ? 'asks' : 'bonus') : isWeekly(h) ? 'week' : when);
-    if (!parts) return [{ key: h.id, habit: h, done: isDone(h), group: group(whenOf(h)) }];
+    // Its circle is about today; the row fades when the week has nothing left to ask.
+    const week = isWeekly(h) ? weekOf(state, h, today) : null;
+    if (!parts) return [{ key: h.id, habit: h, done: isDone(h), ticked: isCounted(h) ? week.today : isDone(h), week, group: group(whenOf(h)) }];
     const ticked = state.parts?.[today]?.[h.id] || [];
     return parts.map((part) => ({
       key: `${h.id}:${part.key}`,
@@ -114,8 +119,8 @@ export default function HabitList({ today, now, coreIds, dayIds, focusId, minimu
         <Text style={styles.heading} accessibilityRole="header">
           Habits
         </Text>
-        <Text style={styles.count} accessibilityLabel={`${doneCount} of ${shown.length} done`}>
-          {doneCount}/{shown.length}
+        <Text style={styles.count} accessibilityLabel={`${doneCount} of ${asked.length} done today`}>
+          {doneCount}/{asked.length}
         </Text>
         <View style={{ flex: 1 }} />
         {canFilter ? (
@@ -135,8 +140,8 @@ export default function HabitList({ today, now, coreIds, dayIds, focusId, minimu
           </Pressable>
         ) : null}
       </View>
-      <ProgressBar value={doneCount / shown.length} color={colors.accent2} height={6} />
-      {!coreOnly && doneCount === shown.length ? <Text style={styles.allDone}>Every habit done 🎉</Text> : null}
+      <ProgressBar value={asked.length ? doneCount / asked.length : 0} color={colors.accent2} height={6} />
+      {!coreOnly && asked.length && doneCount === asked.length ? <Text style={styles.allDone}>Every habit done 🎉</Text> : null}
 
       {groups.map((g) => {
         const done = g.rows.filter((r) => r.done).length;
@@ -159,7 +164,7 @@ export default function HabitList({ today, now, coreIds, dayIds, focusId, minimu
               <Text style={styles.title}>{g.title}</Text>
               {complete ? (
                 <Ionicons name="checkmark-circle" size={18} color={colors.accent2} />
-              ) : (
+              ) : g.key === 'week' ? null : ( // its rows say how the week is going
                 <Text style={styles.groupCount}>
                   {done}/{g.rows.length}
                 </Text>
@@ -262,14 +267,14 @@ function HabitRow({ row, first, core, focus, showPart, streak, counted, minutes,
           </View>
         </Pressable>
       ) : null}
-      <HoldTick done={done} part={timer ? 1 - timer.left / timer.total : 0} hold={hold} onTick={onTick} onShort={onShort} />
+      <HoldTick done={row.ticked ?? done} part={timer ? 1 - timer.left / timer.total : 0} hold={hold} onTick={onTick} onShort={onShort} />
     </View>
   );
 }
 
 /** The part of a row that opens the habit's page, or the menu when held. Screen readers tick the habit from here, without holding. */
 function RowMain({ row, core, focus, showPart, streak, counted, timerText, counting, items, onPress, onTick, onLongPress, ...rest }) {
-  const { habit: h, part, done } = row;
+  const { habit: h, part, done, week } = row;
   const stat = STATS[h.stat || 'discipline'];
   const unit = isWeekly(h) ? 'week' : 'day';
   const label = [
@@ -277,6 +282,8 @@ function RowMain({ row, core, focus, showPart, streak, counted, timerText, count
     part?.label,
     timerText ? `timer ${timerText}` : null,
     counted ? `${counted} today` : null,
+    week && isCounted(h) ? `${week.count} of ${week.times} this week` : null,
+    week?.due ? 'today counts' : null,
     core ? 'core habit' : null,
     focus ? "today's focus" : null,
     streak > 1 ? `${streak} ${unit} streak` : null,
@@ -291,9 +298,9 @@ function RowMain({ row, core, focus, showPart, streak, counted, timerText, count
       onLongPress={onLongPress}
       delayLongPress={350}
       accessibilityRole="checkbox"
-      aria-checked={done}
+      aria-checked={row.ticked ?? done}
       accessibilityLabel={label.filter(Boolean).join(', ')}
-      accessibilityHint={done ? 'Double-tap to mark as not done' : 'Double-tap to mark as done'}
+      accessibilityHint={row.ticked ?? done ? 'Double-tap to mark as not done' : 'Double-tap to mark as done'}
       accessibilityActions={items.map((a) => ({ name: a.label, label: a.label }))}
       onAccessibilityAction={(ev) => items.find((a) => a.label === ev.nativeEvent.actionName)?.onPress()}
       style={({ pressed }) => [styles.main, pressed && { opacity: 0.6 }]}
@@ -309,10 +316,21 @@ function RowMain({ row, core, focus, showPart, streak, counted, timerText, count
         </View>
         {timerText ? <Text style={[styles.timer, !counting && { color: colors.muted }]}>{timerText}</Text> : null}
         {counted ? <Text style={styles.counted}>{counted} today</Text> : null}
+        {week && (isCounted(h) || week.due) ? <Week week={week} counted={isCounted(h)} color={stat.color} /> : null}
         {focus && !timerText ? <Text style={styles.focus}>{"Today's focus"}</Text> : null}
       </View>
       {streak > 2 ? <Text style={styles.streak}>🔥 {streak}</Text> : null}
     </Pressable>
+  );
+}
+
+/** The week of a habit that asks for a few times: a dot for each, and a word on the days it can't wait any longer. */
+function Week({ week: { count, times, due }, counted, color }) {
+  return (
+    <View style={styles.week}>
+      {counted ? Array.from({ length: Math.max(times, count) }, (_, i) => <View key={i} style={[styles.dot, i < count && { backgroundColor: color, borderColor: color }]} />) : null}
+      <Text style={[styles.weekText, counted && { marginLeft: 3 }, due && styles.due]}>{due ? 'Today counts' : `${count} of ${times}`}</Text>
+    </View>
   );
 }
 
@@ -359,6 +377,10 @@ const styles = accentStyles(() => ({
   name: { color: colors.text, fontSize: 17, fontWeight: '500', flexShrink: 1 },
   focus: { color: colors.gold, fontSize: 13, fontWeight: '600', marginTop: 1 },
   counted: { color: colors.muted, fontSize: 13, marginTop: 1 },
+  week: { flexDirection: 'row', alignItems: 'center', gap: 5, marginTop: 3 },
+  dot: { width: 9, height: 9, borderRadius: 5, borderWidth: 1.5, borderColor: colors.muted },
+  due: { color: colors.gold, fontWeight: '600' },
+  weekText: { color: colors.muted, fontSize: 13 },
   streak: { color: colors.muted, fontSize: 14, ...numBold },
   foot: { color: colors.muted, fontSize: 13, textAlign: 'center', marginTop: 12, marginBottom: 8 },
 }));

@@ -15,6 +15,7 @@
  * change is listed in `warnings` so you see it before applying the plan.
  */
 import { dayKey, daysBetween, shiftDay } from './dates';
+import { isGym } from './habitWeek';
 import { PLAN_HABITS, nameKey, presetFor } from './habitPresets';
 import { fromMin } from './clock';
 import { EXERCISES, MUSCLES, exKey, guessMuscle, libraryName, muscleOf } from './exercises';
@@ -135,7 +136,8 @@ ${EXAMPLE_NOTE}
   "sleep": {"wake": "07:30", "bed": "23:30"},
   "habits": [
     {"name": "${PLAN_HABITS.logFood}", "core": true},
-    {"name": "Read", "core": false}
+    {"name": "Read", "core": false},
+    {"name": "Cardio", "core": false, "times": 2}
   ],
   "quits": [{"name": "Smoking", "since": "2026-12-20", "perDay": 4.5}],
   "money": {
@@ -163,7 +165,7 @@ About the code:
 - "lifts": only the working weights I told you, in kg (0 for bodyweight, like pull-ups). An empty list if I gave none.
 - Times are 24-hour HH:MM.
 - "money" is in euros a month. "budget" is everything I spend, fixed costs included. "fixed" lists each fixed cost once, the gym too, with its "day" of the month (1 to 31). In "goals", "by" is a date or null. Put null or an empty list for anything I skipped.
-- Habit and quit names in English and short. "core": true marks the 2 to 5 core habits. In "quits", "since" is the day I stopped (null if I haven't yet) and "perDay" what it cost me a day in euros (null if nothing). Add "weekly": true for a habit done once a week.
+- Habit and quit names in English and short. "core": true marks the 2 to 5 core habits, which must be things for every day. "times" is how many times a week, only for a habit that isn't for every day ("${PLAN_HABITS.gym}" follows my workouts by itself). In "quits", "since" is the day I stopped (null if I haven't yet) and "perDay" what it cost me a day in euros (null if nothing). Add "weekly": true for a habit done once a week.
 
 After the PDF, also put the same code in the chat in a code block, so I can copy it. If you can't make files, give me the whole plan in the chat with the code in a code block.
 
@@ -430,6 +432,14 @@ const STAT_HINTS = [
   [/read|book|study|learn|language|course|code|program|write|plan/, 'mind'],
   [/meditat|pray|gratitude|journal|breath|outside|sun|nature|kind|friend|family/, 'spirit'],
 ];
+/** Times a week the plan gives a habit: Gym goes by the workouts, the others by "times" or words like "3x a week". 7 when it doesn't say. */
+function timesAsked(name, h, workouts) {
+  if (isGym({ name })) return workouts >= 1 ? workouts : 7;
+  if (!h || typeof h !== 'object') return 7;
+  const said = num(h.times ?? h.timesPerWeek ?? /^\s*([1-6])\s*(?:x|×|times)/i.exec(String(h.per ?? h.frequency ?? ''))?.[1]);
+  return said >= 1 && said < 7 ? Math.round(said) : 7;
+}
+
 const hint = (list, name, fallback) => (list.find(([re]) => re.test(name.toLowerCase())) || [null, fallback])[1];
 
 const DEFAULT_KCAL = { build: 300, cut: -500, maintain: 0 };
@@ -757,7 +767,8 @@ export function checkPlan(code, { today = dayKey(), current = {} } = {}) {
     if (seen.has(nameKey(name))) continue;
     seen.add(nameKey(name));
     const preset = presetFor(name);
-    const weekly = preset ? preset[3]?.per === 'week' : !!(h && typeof h === 'object' && (h.weekly === true || /week/i.test(String(h.per ?? h.frequency ?? ''))));
+    const times = timesAsked(name, h, daysPerWeek);
+    const weekly = times < 7 || (preset ? preset[3]?.per === 'week' : !!(h && typeof h === 'object' && (h.weekly === true || /week/i.test(String(h.per ?? h.frequency ?? '')))));
     const coreAsked = !!(h && typeof h === 'object' && (h.core === true || h.core === 'true' || h.core === 'yes'));
     if (coreAsked && weekly) warn(`"${name}" is weekly, so it can't decide a day: not a core habit.`);
     habits.push({
@@ -765,6 +776,7 @@ export function checkPlan(code, { today = dayKey(), current = {} } = {}) {
       emoji: preset ? preset[1] : hint(EMOJI_HINTS, name, '✅'),
       stat: preset ? preset[2] : hint(STAT_HINTS, name, 'discipline'),
       per: weekly ? 'week' : undefined,
+      ...(times < 7 ? { times } : {}),
       core: coreAsked && !weekly,
     });
   }

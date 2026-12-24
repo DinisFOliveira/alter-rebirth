@@ -21,6 +21,7 @@ const PRESETS = HABIT_GROUPS.flatMap((g) => g.habits);
 export function quickPlan({ goal, days }) {
   const { core, extra } = QUICK_GOALS.find((g) => g.key === goal) ?? QUICK_GOALS[2];
   const names = [...core, ...(days ? [PLAN_HABITS.gym] : []), ...extra];
+  // Gym takes its times a week from `days` (see timesForNew in habitWeek.js).
   const habits = names.map((n) => {
     const [name, emoji, stat, o] = PRESETS.find((h) => h[0] === n);
     return { name, emoji, stat, per: o?.per, core: core.includes(n) };

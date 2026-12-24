@@ -9,11 +9,13 @@ import {
   Modal,
   Platform,
   Pressable,
+  ScrollView,
   StyleSheet,
   Text,
   TextInput,
   View,
 } from 'react-native';
+import HowOften from './HowOften';
 import { accentStyles, colors, MIN_TAP, pixelBold, radius, textOn } from './theme';
 
 /**
@@ -212,6 +214,7 @@ export function PromptModal({
   choiceLabel,
   submitLabel = 'Add',
   initial,
+  often,
   keyboardType,
   onSubmit,
   onClose,
@@ -228,6 +231,7 @@ export function PromptModal({
           choiceLabel={choiceLabel}
           submitLabel={submitLabel}
           initial={initial}
+          often={often}
           keyboardType={keyboardType}
           onSubmit={onSubmit}
           onClose={onClose}
@@ -237,22 +241,24 @@ export function PromptModal({
   );
 }
 
-function PromptSheet({ title, placeholder, emojis, choices, choiceLabel, submitLabel, initial, keyboardType, onSubmit, onClose }) {
+function PromptSheet({ title, placeholder, emojis, choices, choiceLabel, submitLabel, initial, often, keyboardType, onSubmit, onClose }) {
   const [text, setText] = useState(initial?.text ?? '');
   const [emoji, setEmoji] = useState(initial?.emoji ?? (emojis ? emojis[0] : null));
   const [choice, setChoice] = useState(initial?.choice ?? (choices ? choices[0].key : null));
 
+  const [times, setTimes] = useState(often?.times ?? 7);
+
   const close = () => onClose();
   const submit = () => {
     if (!text.trim()) return;
-    onSubmit(text.trim(), emoji, choice);
+    onSubmit(text.trim(), emoji, choice, times);
     close();
   };
 
   return (
       <KeyboardAvoidingView behavior={Platform.OS === 'ios' ? 'padding' : undefined} style={styles.backdrop}>
         <Pressable
-          style={{ flex: 1 }}
+          style={{ flex: 1, minHeight: 64 }}
           onPress={close}
           accessibilityRole="button"
           accessibilityLabel="Close"
@@ -261,57 +267,63 @@ function PromptSheet({ title, placeholder, emojis, choices, choiceLabel, submitL
           <Text style={styles.sheetTitle} accessibilityRole="header">
             {title}
           </Text>
-          <TextInput
-            value={text}
-            onChangeText={setText}
-            placeholder={placeholder}
-            placeholderTextColor={colors.muted}
-            style={styles.input}
-            accessibilityLabel={title}
-            keyboardType={keyboardType}
-            autoFocus
-            returnKeyType="done"
-            onSubmitEditing={submit}
-          />
-          {emojis ? (
-            <View style={styles.emojiRow} accessibilityRole="radiogroup" accessibilityLabel="Icon">
-              {emojis.map((e) => (
-                <Pressable
-                  key={e}
-                  onPress={() => setEmoji(e)}
-                  accessibilityRole="radio"
-                  accessibilityLabel={`Icon ${e}`}
-                  aria-selected={emoji === e}
-                  style={[styles.emoji, emoji === e && styles.emojiOn]}
-                >
-                  <Text style={{ fontSize: 22 }}>{e}</Text>
-                </Pressable>
-              ))}
-            </View>
-          ) : null}
-          {choices ? (
-            <>
-              {choiceLabel ? <Text style={styles.choiceLabel}>{choiceLabel}</Text> : null}
-              <View style={styles.emojiRow} accessibilityRole="radiogroup" accessibilityLabel={choiceLabel}>
-                {choices.map((c) => {
-                  const on = choice === c.key;
-                  const bg = c.color || colors.accent;
-                  return (
-                    <Pressable
-                      key={c.key}
-                      onPress={() => setChoice(c.key)}
-                      accessibilityRole="radio"
-                      accessibilityLabel={c.a11yLabel || c.label}
-                      aria-selected={on}
-                      style={[styles.chip, on && { backgroundColor: bg }]}
-                    >
-                      <Text style={[styles.chipText, on && { color: textOn(bg) }]}>{c.label}</Text>
-                    </Pressable>
-                  );
-                })}
+          {/* Scrolls over the keyboard, so the buttons under it are always in sight. */}
+          <ScrollView style={{ flexShrink: 1 }} keyboardShouldPersistTaps="handled" keyboardDismissMode="on-drag" showsVerticalScrollIndicator={false} bounces={false}>
+            <TextInput
+              value={text}
+              onChangeText={setText}
+              placeholder={placeholder}
+              placeholderTextColor={colors.muted}
+              style={styles.input}
+              accessibilityLabel={title}
+              keyboardType={keyboardType}
+              autoFocus
+              returnKeyType="done"
+              // With more to choose, Done only puts the keyboard away.
+              onSubmitEditing={emojis || choices ? undefined : submit}
+            />
+            {emojis ? (
+              <View style={styles.emojiRow} accessibilityRole="radiogroup" accessibilityLabel="Icon">
+                {emojis.map((e) => (
+                  <Pressable
+                    key={e}
+                    onPress={() => setEmoji(e)}
+                    accessibilityRole="radio"
+                    accessibilityLabel={`Icon ${e}`}
+                    aria-selected={emoji === e}
+                    style={[styles.emoji, emoji === e && styles.emojiOn]}
+                  >
+                    <Text style={{ fontSize: 22 }}>{e}</Text>
+                  </Pressable>
+                ))}
               </View>
-            </>
-          ) : null}
+            ) : null}
+            {choices ? (
+              <>
+                {choiceLabel ? <Text style={styles.choiceLabel}>{choiceLabel}</Text> : null}
+                <View style={styles.emojiRow} accessibilityRole="radiogroup" accessibilityLabel={choiceLabel}>
+                  {choices.map((c) => {
+                    const on = choice === c.key;
+                    const bg = c.color || colors.accent;
+                    return (
+                      <Pressable
+                        key={c.key}
+                        onPress={() => setChoice(c.key)}
+                        accessibilityRole="radio"
+                        accessibilityLabel={c.a11yLabel || c.label}
+                        aria-selected={on}
+                        style={[styles.chip, on && { backgroundColor: bg }]}
+                      >
+                        <Text style={[styles.chipText, on && { color: textOn(bg) }]}>{c.label}</Text>
+                      </Pressable>
+                    );
+                  })}
+                </View>
+              </>
+            ) : null}
+            {/* A habit's own: how many times a week (see HowOften). */}
+            {often ? <HowOften times={times} onChange={setTimes} core={often.core} style={{ marginBottom: 8 }} /> : null}
+          </ScrollView>
           <View style={{ flexDirection: 'row', gap: 12, marginTop: 8 }}>
             <Button label="Cancel" outline color={colors.muted} onPress={close} style={{ flex: 1 }} />
             <Button label={submitLabel} onPress={submit} style={{ flex: 1 }} />
@@ -370,6 +382,7 @@ const styles = accentStyles(() => ({
     borderTopRightRadius: 26,
     padding: 22,
     paddingBottom: 40,
+    flexShrink: 1,
   },
   sheetTitle: { color: colors.text, fontSize: 20, fontWeight: '800', marginBottom: 14 },
   input: {
