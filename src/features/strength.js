@@ -15,10 +15,13 @@ const byDay = (sessions) => Object.keys(sessions || {}).sort();
 
 // ---------- Muscles ----------
 
-/** How far a muscle is this week: `part` of its aim, and whether that's nothing, some, enough or too much. */
-export function muscleLoad(key, sets) {
-  const { target } = MUSCLES[key] || PARTS[key];
-  const state = !(sets > 0) ? 'none' : sets > WEEKLY_MAX ? 'over' : sets >= target ? 'enough' : 'some';
+// In full, the sets where a muscle only helps count too, so it takes more to be too much.
+const PARTS_MAX = 25;
+
+/** How far a muscle is this week: `part` of its aim (see aimsOf), and whether that's nothing, some, enough or too much. */
+export function muscleLoad(key, sets, aim = 0) {
+  const target = aim || (MUSCLES[key] || PARTS[key]).target;
+  const state = !(sets > 0) ? 'none' : sets > (MUSCLES[key] ? WEEKLY_MAX : PARTS_MAX) ? 'over' : sets >= target ? 'enough' : 'some';
   return { state, part: Math.min(1, (sets || 0) / target) };
 }
 
@@ -91,6 +94,28 @@ export function partsIn(training, session) {
     if (n) addParts(sets, ex.name, exerciseInfo(ex.name, training, ex).muscle, n);
   }
   return Object.entries(sets).sort((a, b) => b[1] - a[1]);
+}
+
+/**
+ * The sets a week each muscle has to get: what a full week of your program gives it, and never more than its own target.
+ * So a week with every workout done is a week with every muscle done. 0: your program doesn't train it.
+ * When the days don't fill whole weeks (three workouts of an A and B), it is the week that gives the least.
+ */
+export function aimsOf(training, complex = false) {
+  const all = complex ? PARTS : MUSCLES;
+  const { days, perWeek } = activeProgram(training);
+  const given = days.map((d) => {
+    const sets = {};
+    for (const ex of d.exercises) {
+      const { muscle } = exerciseInfo(ex.name, training, ex);
+      if (complex) addParts(sets, ex.name, muscle, ex.sets || 0);
+      else sets[muscle] = (sets[muscle] || 0) + (ex.sets || 0);
+    }
+    return sets;
+  });
+  const weeks = given.map((_, from) => Array.from({ length: perWeek || days.length }, (__, i) => given[(from + i) % given.length]));
+  const least = (key) => Math.min(...weeks.map((week) => week.reduce((sum, sets) => sum + (sets[key] || 0), 0)));
+  return Object.fromEntries(Object.keys(all).map((key) => [key, weeks.length ? Math.min(all[key].target, least(key)) : 0]));
 }
 
 /** 5.5 is 5½: a helping muscle gets half a set. */

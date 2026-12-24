@@ -163,11 +163,9 @@ export default function HabitGarden({ today, onOpen }) {
         <Text style={styles.title} accessibilityRole="header">
           Your garden
         </Text>
-        <View style={styles.count} accessible accessibilityLabel={`${lit} of ${list.length} done today`}>
+        <View style={styles.count} accessible accessibilityLabel={`${lit} done today`}>
           <View style={[styles.flyCore, !lit && { backgroundColor: colors.muted }]} />
-          <Text style={styles.countText}>
-            {lit}/{list.length} today
-          </Text>
+          <Text style={styles.countText}>{lit} done today</Text>
         </View>
       </View>
       <View style={{ height }} onLayout={(e) => setWidth(e.nativeEvent.layout.width || width)}>

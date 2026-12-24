@@ -5,7 +5,7 @@ import { MUSCLES, PARTS } from './exercises';
 import { dayName } from './moneyUi';
 import { BodyMap } from './MuscleMap';
 import { fmt } from './planUi';
-import { milestoneText, weightText, workoutReport, halfText, partsIn } from './strength';
+import { aimsOf, milestoneText, weightText, workoutReport, halfText, partsIn } from './strength';
 import { accentStyles, colors, MIN_TAP, num, numBold } from './theme';
 
 const kg = (n) => `${Math.round(n * 100) / 100}`;
@@ -40,10 +40,11 @@ export default function WorkoutDone({ training, weights, day, today, alterName, 
   const best = against(r, today);
   const all = complex ? PARTS : MUSCLES;
   const muscles = complex ? partsIn(training, training.sessions[day]) : r.muscles;
+  const aims = aimsOf(training, complex);
   // In one workout, half of the week's aim lights a muscle up.
   const loads = Object.fromEntries(
     muscles.map(([m, n]) => {
-      const part = Math.min(1, n / (all[m].target / 2));
+      const part = Math.min(1, n / ((aims[m] || all[m].target) / 2));
       return [m, { part, state: part >= 1 ? 'enough' : 'some' }];
     })
   );
