@@ -26,7 +26,7 @@ import { trendAlerts } from '../insights';
 import { useNow } from '../now';
 import { dayKey } from '../dates';
 
-const ALERT_AREA = { protein: 'food', kcal: 'food', train: 'training', sleep: 'sleep' };
+const ALERT_AREA = { protein: 'food', train: 'training', sleep: 'sleep' };
 
 export default function StatsScreen() {
   // The page tells the tab bar how it scrolls, so the bar shrinks on the way down.

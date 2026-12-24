@@ -1,5 +1,6 @@
 import React, { useState } from 'react';
 import { Pressable, Text, View } from 'react-native';
+import * as Haptics from 'expo-haptics';
 import { Ionicons } from '@expo/vector-icons';
 import { Button, Card } from './components';
 import { daysBetween } from './dates';
@@ -20,7 +21,7 @@ const SOON = 7; // days before a new phase that it is worth reading what changes
  * The calories themselves are on the plate.
  */
 export default function PlanCard({ onWeigh, onChange }) {
-  const { state } = useStore();
+  const { state, setNutritionGoal } = useStore();
   const [open, setOpen] = useState(false);
   const today = dayKey(useNow());
   const check = planCheck(state, today);
@@ -57,6 +58,17 @@ export default function PlanCard({ onWeigh, onChange }) {
       {own ? <Way own={own} when={check.when} /> : <Phases bar={phaseBar(state, today)} next={comingUp(state, today)} />}
 
       <Text style={styles.advice}>{check.advice}</Text>
+      {check.fix ? (
+        <Button
+          label={`${check.fix > 0 ? 'Add' : 'Take off'} ${Math.abs(check.fix)} kcal a day`}
+          onPress={() => {
+            Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success).catch(() => {});
+            const goal = state.nutrition.goal;
+            setNutritionGoal({ ...goal, adjusts: [...(goal.adjusts || []), { day: today, kcal: check.fix }] });
+          }}
+          style={{ marginTop: 12 }}
+        />
+      ) : null}
       {check.weigh ? <Button label="Weigh in" outline color={colors.accentText} onPress={onWeigh} style={{ marginTop: 12 }} /> : null}
 
       {notes.map(({ text, color = colors.text }) => (

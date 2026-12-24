@@ -11,7 +11,6 @@ import { addDays, parseDay } from './dates';
 import { proteinSuggestions } from './food';
 import FoodPlate, { PlateIcon } from './FoodPlate';
 import { plateOf } from './foodStats';
-import FoodWeekCard from './FoodWeekCard';
 import { onTap } from './links';
 import GoalSetupSheet from './GoalSetupSheet';
 import { TabContext, scrollPageTo } from './nav';
@@ -50,6 +49,7 @@ function ask(title, text, okLabel, onOk) {
 
 /** Kilos from one weigh-in to the next that are more likely a typo. */
 const ODD_KG = 4;
+const EVENING = 18; // before that nobody has finished eating
 
 const latestWeight = (state, upTo) => {
   const days = Object.keys(state.body.weights)
@@ -597,11 +597,9 @@ export default function CaloriesView() {
             <Text style={styles.link}>Not finished yet</Text>
           </Pressable>
         </View>
-      ) : r.food.kcal > 0 ? (
-        <Button label={`✓ Finish ${back === 0 ? "today's" : "this day's"} log`} outline color={colors.accent2} onPress={() => finishDiary(day)} style={{ marginBottom: 14 }} />
+      ) : r.food.kcal > 0 && back === 0 && now.getHours() >= EVENING ? (
+        <Button label="✓ Finish today's log" outline color={colors.accent2} onPress={() => finishDiary(day)} style={{ marginBottom: 14 }} />
       ) : null}
-
-      <FoodWeekCard today={today} />
 
       <View
         onLayout={(e) => {

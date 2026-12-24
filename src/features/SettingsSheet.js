@@ -12,7 +12,6 @@ import { useNow } from './now';
 import { parseNumber } from './planUi';
 import { currentVacation } from './wellbeing';
 import LevelsCard from './LevelsCard';
-import PlanFields from './PlanFields';
 import PlanSetupSheet from './PlanSetupSheet';
 import { isCustomPlan, planDays, shortDate } from './plan';
 import RemindersCard from './RemindersCard';
@@ -47,9 +46,8 @@ function ask(title, text, okLabel, onOk) {
 }
 
 function SettingsBody({ onClose }) {
-  const { state, setAlterName, setPref, deleteMeal, resetAll, startVacation, endVacation, setHaircut } = useStore();
-  const [name, setName] = useState(null); // draft while typing
-  const [why, setWhy] = useState(null); // the same
+  const { state, setPref, deleteMeal, resetAll, startVacation, endVacation, setHaircut } = useStore();
+  const [why, setWhy] = useState(null); // draft while typing
   const [gym, setGym] = useState(null); // draft of the gym fee
   const [planOpen, setPlanOpen] = useState(false);
   const custom = isCustomPlan(state.plan);
@@ -66,11 +64,6 @@ function SettingsBody({ onClose }) {
     setGym(null);
   };
 
-  const saveName = () => {
-    const n = (name ?? '').trim().slice(0, 24);
-    if (n) setAlterName(n);
-    setName(null);
-  };
 
   return (
     <View style={styles.screen}>
@@ -100,20 +93,6 @@ function SettingsBody({ onClose }) {
 
         <Text style={styles.section}>YOUR ALTER</Text>
         <Card>
-          <Text style={styles.label}>Name</Text>
-          <TextInput
-            value={name ?? state.alterName}
-            onChangeText={setName}
-            onBlur={saveName}
-            onSubmitEditing={saveName}
-            returnKeyType="done"
-            maxLength={24}
-            placeholder="e.g. Phoenix"
-            placeholderTextColor={colors.muted}
-            accessibilityLabel="Your alter's name"
-            style={styles.input}
-          />
-          <View style={styles.divider} />
           <Text style={[styles.label, { marginBottom: 10 }]}>How it treats you</Text>
           <GuidePicker value={guideOf(state)} onPick={(key) => setPref('guide', key)} />
           <Text style={[styles.label, { marginTop: 16, marginBottom: 10 }]}>Why you are doing this</Text>
@@ -253,11 +232,6 @@ function SettingsBody({ onClose }) {
             </Card>
           </>
         ) : null}
-
-        <Text style={styles.section}>{custom ? 'YOUR PLAN' : 'YEAR PLAN'} · STARTING POINT</Text>
-        <Card>
-          <PlanFields />
-        </Card>
 
         <Text style={styles.section}>FOOD DATABASES</Text>
         <Card>

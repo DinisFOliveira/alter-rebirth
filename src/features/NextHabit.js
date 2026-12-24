@@ -2,6 +2,7 @@ import React from 'react';
 import { Pressable, StyleSheet, Text, View } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
 import { missingHabits } from './alterLines';
+import { nextUp } from './guide';
 import HabitIcon from './HabitIcon';
 import { goTo } from './links';
 import { coreHabitIds, isPerfectDay } from './program';
@@ -18,8 +19,9 @@ export function nextCore(state, now) {
   if (isPerfectDay(state, day)) return { done: true };
   const done = state.completions[day] || [];
   const left = ids.filter((id) => !done.includes(id));
-  // The one the alter talks about. During the day the evening ones aren't missing yet: then it is only said that they are for tonight.
-  const ready = missingHabits(state, now).find((h) => left.includes(h.id));
+  // The one your coach asks for on Today, or the one the alter talks about. During the day the evening ones aren't missing yet: then it is only said that they are for tonight.
+  const up = nextUp(state, now);
+  const ready = left.includes(up?.id) ? up : missingHabits(state, now).find((h) => left.includes(h.id));
   return { habit: ready || state.habits.find((h) => left.includes(h.id)), later: !ready, left: left.length };
 }
 
