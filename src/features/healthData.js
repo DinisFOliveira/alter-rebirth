@@ -8,6 +8,7 @@ import { PLAN_HABITS, nameKey } from './habitPresets';
 import { minutesOf } from './habitTimers';
 import { dayDiary } from './nutrition';
 import { shortDate } from './plan';
+import { isCounted } from './habitWeek';
 import { isWeekly } from './store';
 import { sessionName } from './training';
 import { habitWater, isWaterHabit, litres, NO_COUNTS, waterElsewhere, waterGoal } from './water';
@@ -234,7 +235,7 @@ export function reachedIds(state, counts) {
     return !!goal && counts[goal.count] >= goal.min;
   };
   const drunk = (h) => isWaterHabit(h) && reached(habitWater(state, h), counts.water);
-  return state.habits.filter((h) => !isWeekly(h) && (reached(stepGoal(h.name), counts.steps) || drunk(h) || timed(h))).map((h) => h.id);
+  return state.habits.filter((h) => (!isWeekly(h) || isCounted(h)) && (reached(stepGoal(h.name), counts.steps) || drunk(h) || timed(h))).map((h) => h.id);
 }
 
 /** The ones that aren't ticked yet. */
@@ -247,7 +248,7 @@ export function handmade(before, after, day) {
   if (after.sleep?.[day] && !before.sleep?.[day]) return 'Apple Health can log your nights for you';
   const had = before.completions[day] || [];
   const ticked = (after.completions[day] || []).filter((id) => !had.includes(id));
-  const habit = after.habits.find((h) => ticked.includes(h.id) && !isWeekly(h) && (stepGoal(h.name) != null || HANDS_FREE.includes(minuteGoal(h)?.count)));
+  const habit = after.habits.find((h) => ticked.includes(h.id) && (!isWeekly(h) || isCounted(h)) && (stepGoal(h.name) != null || HANDS_FREE.includes(minuteGoal(h)?.count)));
   return habit ? `Apple Health can tick "${habit.name}" for you` : null;
 }
 

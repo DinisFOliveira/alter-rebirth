@@ -4,6 +4,7 @@
  */
 import { VOICES, linesFor } from './alterLines';
 import { dayKey, parseDay, shiftDay } from './dates';
+import { isCounted, weekOf } from './habitWeek';
 import { CATEGORIES } from './money';
 import { phaseFor } from './plan';
 import { fmt } from './planUi';
@@ -26,7 +27,9 @@ export function watchSnapshot(state, day, { gym = day, rest = null, counts, dran
       const [id, part] = splitKey(dot.key);
       const habit = byId.get(id);
       const label = part && habitParts(habit)?.find((p) => p.key === part)?.label;
-      return { key: dot.key, emoji: dot.emoji, name: label ? `${habit.name}, ${label}` : habit.name, done: dot.done, core: dot.core, weekly: habit.per === 'week', evening: g.title === 'Evening' };
+      // Done for the whole week, or not for today: the watch keeps it and never asks for it. One of several times is today's.
+      const today = isCounted(habit) && dot.done && !weekOf(state, habit, day).met;
+      return { key: dot.key, emoji: dot.emoji, name: label ? `${habit.name}, ${label}` : habit.name, done: dot.done, core: dot.core, weekly: isWeekly(habit) && !today, evening: g.title === 'Evening' };
     })
   );
   const prog = progression(state, day);
@@ -198,7 +201,8 @@ function withHabit(state, a) {
   const habit = state.habits.find((h) => h.id === id);
   if (!habit) return state;
   // Done on another day this week: that is the tick to take back, and there's no need for a second one.
-  if (isWeekly(habit)) day = weeklyDoneDay(state, id, day) || day;
+  // One of several times a week has a tick of its own each day.
+  if (isWeekly(habit) && !isCounted(habit)) day = weeklyDoneDay(state, id, day) || day;
   const list = state.completions[day] || [];
   const all = habitParts(habit)?.map((p) => p.key);
   let ticked = list.includes(id) ? all : state.parts?.[day]?.[id] || [];

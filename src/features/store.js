@@ -6,11 +6,12 @@ import { NEW_RULES, levelInfo, progression } from './progression';
 import { quickPlan } from './quickPlan';
 import { DEFAULT_CORE, HABIT_PARTS, PLAN_HABITS, PRESETS_VERSION, SKINCARE, SLEEP_HABIT, isWeekly, nameKey, withShortNames } from './habitPresets';
 import { withFinished, withToggled, without } from './habitTimers';
+import { gymFollows, timesForNew, weekOf, withTimes } from './habitWeek';
 import { withTickTimes } from './tickTimes';
 import { DEFAULT_PLAN, EMPTY_BODY, cycleFor, isCustomPlan, shortDate } from './plan';
 import { forgetCopies, keepCopy, loadSaved, readUnread, save } from './saved';
 import { withCheered } from './strength';
-import { EMPTY_TRAINING, activeProgram, closed, exerciseInfo, fromLibrary, meantExercises, newExercise, reopened } from './training';
+import { EMPTY_TRAINING, activeProgram, closed, exerciseInfo, fromLibrary, meantExercises, newExercise, reopened, sessionsPerWeek } from './training';
 import { todaysWorkout, withHurt, withNote, withoutHurt } from './workoutToday';
 import { EXERCISES } from './exercises';
 import { shiftTime } from './clock';
@@ -34,7 +35,7 @@ const DEFAULT_HABIT_XP = 10;
 
 const uid = () => Date.now().toString(36) + Math.random().toString(36).slice(2, 7);
 
-const makeHabit = ([name, emoji, stat, per]) => ({
+const makeHabit = ([name, emoji, stat]) => ({
   id: uid(),
   name,
   emoji,
@@ -42,13 +43,11 @@ const makeHabit = ([name, emoji, stat, per]) => ({
   added: dayKey(),
   xp: DEFAULT_HABIT_XP,
   ...(nameKey(name) === nameKey(SKINCARE) ? { parts: 'skincare' } : {}),
-  ...(per === 'week' ? { per: 'week' } : {}),
 });
 
-/** A weekly habit counts as done all week once it's done on any day from Monday. */
 export { isWeekly };
 
-/** The day this week (Monday to `day`) a weekly habit was done, or null. */
+/** The day this week (Monday to `day`) a habit was last done, or null. */
 export function weeklyDoneDay(state, habitId, day = dayKey()) {
   for (let d = day, i = 0; i < 7; i += 1) {
     if ((state.completions[d] || []).includes(habitId)) return d;
@@ -89,11 +88,11 @@ function withCore(program, coreIds) {
 
 /**
  * A habit (by name) back from the archive with its id, so its history and streak come back too;
- * otherwise a new one.
+ * otherwise a new one. `workouts`: how many a week your program has, for Gym.
  */
-function reviveOrMake(archived, [name, emoji, stat, per]) {
-  const old = archived.find((h) => nameKey(h.name) === nameKey(name));
-  return old || makeHabit([name, emoji, stat, per]);
+function reviveOrMake(archived, habit, workouts) {
+  const old = archived.find((h) => nameKey(h.name) === nameKey(habit.name));
+  return old || withTimes(makeHabit([habit.name, habit.emoji, habit.stat]), timesForNew(habit, workouts), dayKey());
 }
 
 /** A fresh install starts with no habits: you pick them from the suggestions on Today. */
@@ -351,14 +350,24 @@ export function habitStreak(state, habitId, now = new Date()) {
   return n;
 }
 
-/** Consecutive weeks a weekly habit was done, ending this week (or last week if not done yet). */
+/** Consecutive weeks a habit was done as many times as it asks for, ending this week (or last week if not there yet). */
 export function habitWeekStreak(state, habitId, now = new Date()) {
-  const done = (k) => !!weeklyDoneDay(state, habitId, k);
+  const habit = [...state.habits, ...(state.archivedHabits || [])].find((h) => h.id === habitId) || { id: habitId, per: 'week' };
+  const done = (k) => weekOf(state, habit, k).met;
   let sunday = dayKey(addDays(now, (7 - now.getDay()) % 7)); // the end of this week
   if (!done(dayKey(now))) sunday = shiftDay(sunday, -7);
   let n = 0;
   for (; done(sunday) || isWeekOff(state, sunday, habitId); sunday = shiftDay(sunday, -7)) if (done(sunday)) n += 1;
   return n;
+}
+
+const PROGRAM_KEYS = ['programs', 'programId', 'daysPerWeek', 'split'];
+/** The state after a change, with Gym asking for the workouts of the program you follow now. */
+function withGym(before, after) {
+  const [was, now] = [before.training, after.training];
+  if (was === now || !was || !now || PROGRAM_KEYS.every((k) => was[k] === now[k])) return after;
+  const habits = gymFollows(after.habits, sessionsPerWeek(was), sessionsPerWeek(now), dayKey());
+  return habits === after.habits ? after : { ...after, habits };
 }
 
 // ---------- Provider ----------
@@ -495,7 +504,7 @@ export function StoreProvider({ children }) {
   const update = (fn) =>
     setState((s) => {
       const patch = fn(s);
-      return patch && Object.keys(patch).length ? withTickTimes(s, { ...s, ...patch }) : s;
+      return patch && Object.keys(patch).length ? withGym(s, withTickTimes(s, { ...s, ...patch })) : s;
     });
   const updateSession = (day, fn) =>
     update((s) => {
@@ -540,11 +549,11 @@ export function StoreProvider({ children }) {
         };
       });
     },
-    addHabit(name, emoji, stat = 'discipline') {
-      actions.addHabits([{ name, emoji, stat }]);
+    addHabit(name, emoji, stat = 'discipline', times = undefined) {
+      actions.addHabits([{ name, emoji, stat, times }]);
     },
     /**
-     * Add several habits at once ([{ name, emoji, stat, per }]), skipping names that already exist.
+     * Add several habits at once ([{ name, emoji, stat, per, times }]), skipping names that already exist.
      * A habit you had before comes back from the archive with its history.
      */
     addHabits(list) {
@@ -555,7 +564,7 @@ export function StoreProvider({ children }) {
         for (const h of list) {
           if (have.has(nameKey(h.name))) continue;
           have.add(nameKey(h.name));
-          fresh.push(reviveOrMake(archived, [h.name, h.emoji, h.stat, h.per]));
+          fresh.push(reviveOrMake(archived, h, sessionsPerWeek(s.training)));
         }
         const back = new Set(fresh.map((h) => h.id));
         const habits = [...s.habits, ...fresh];
@@ -564,6 +573,17 @@ export function StoreProvider({ children }) {
     },
     updateHabit(habitId, changes) {
       update((s) => ({ habits: s.habits.map((h) => (h.id === habitId ? { ...h, ...changes } : h)) }));
+    },
+    /** How many times a week a habit asks for, 7 for every day. One counted by the week can't decide a day: it leaves the core. */
+    setHabitTimes(habitId, times) {
+      update((s) => {
+        const today = dayKey();
+        const coreIds = s.program.coreIds || [];
+        return {
+          habits: s.habits.map((h) => (h.id === habitId ? withTimes(h, times, today) : h)),
+          program: times < 7 && coreIds.includes(habitId) ? withCore(s.program, coreIds.filter((id) => id !== habitId)) : s.program,
+        };
+      });
     },
     setAlterName(alterName) {
       update(() => ({ alterName }));
@@ -845,7 +865,7 @@ export function StoreProvider({ children }) {
       update((s) => {
         let archivedHabits = s.archivedHabits || [];
         const have = new Set(s.habits.map((h) => nameKey(h.name)));
-        const made = p.habits.filter((h) => !have.has(nameKey(h.name))).map((h) => reviveOrMake(archivedHabits, [h.name, h.emoji, h.stat, h.per]));
+        const made = p.habits.filter((h) => !have.has(nameKey(h.name))).map((h) => reviveOrMake(archivedHabits, h, p.days));
         archivedHabits = archivedHabits.filter((h) => !made.some((m) => m.id === h.id));
         const habits = [...s.habits, ...made];
         const coreIds = p.habits.filter((h) => h.core).map((h) => habits.find((x) => nameKey(x.name) === nameKey(h.name)).id);
@@ -886,7 +906,7 @@ export function StoreProvider({ children }) {
         for (const h of p.habits) {
           let habit = habits.find((x) => nameKey(x.name) === nameKey(h.name));
           if (!habit) {
-            habit = reviveOrMake(archivedHabits, [h.name, h.emoji, h.stat, h.per]);
+            habit = reviveOrMake(archivedHabits, h, p.training?.daysPerWeek);
             archivedHabits = archivedHabits.filter((x) => x.id !== habit.id);
             habits = [...habits, habit];
           }

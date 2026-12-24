@@ -4,6 +4,7 @@ import * as Haptics from 'expo-haptics';
 import { Button, Card, ProgressBar } from '../components';
 import { SheetScroll } from '../sheets';
 import { accentStyles, colors, MIN_TAP, pixel, textOn } from '../theme';
+import { weekOf } from '../habitWeek';
 import { dayKey, isWeekly, useStore } from '../store';
 import { dayKind, eur, spendsBetween } from '../money';
 import { TabContext } from '../nav';
@@ -181,8 +182,8 @@ export default function ReviewScreen({ day, header, onSaved }) {
   // What today looked like, worked out from the rest of the app.
   const doneIds = state.completions[d] || [];
   const habitsDone = state.habits.filter((h) => doneIds.includes(h.id));
-  // A weekly habit has all week: it only counts on the day you did it.
-  const habitsAsked = state.habits.filter((h) => !isWeekly(h) || doneIds.includes(h.id));
+  // A weekly habit has all week: it only counts on the day you did it, or when the week needed that day.
+  const habitsAsked = state.habits.filter((h) => !isWeekly(h) || doneIds.includes(h.id) || weekOf(state, h, d).due);
   const xpToday = progression(state, today).earned[d] ?? 0;
   const run = programStatus(state, d);
   // Food, training and sleep, already summed up from the rest of the app.
