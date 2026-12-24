@@ -10,13 +10,13 @@ import { guideOf } from './guide';
 import { haircutStatus } from './life';
 import { useNow } from './now';
 import { parseNumber } from './planUi';
-import { currentVacation } from './wellbeing';
 import LevelsCard from './LevelsCard';
 import PlanSetupSheet from './PlanSetupSheet';
-import { isCustomPlan, planDays, shortDate } from './plan';
+import { isCustomPlan, planDays } from './plan';
 import RemindersCard from './RemindersCard';
 import { useStore } from './store';
 import { SheetScroll, SheetTitle } from './sheets';
+import TimeOff from './TimeOff';
 import { accentStyles, colors, MIN_TAP, pixel } from './theme';
 import { SOUND_CHOICES, playSound, soundOf } from './tickSound';
 
@@ -46,7 +46,7 @@ function ask(title, text, okLabel, onOk) {
 }
 
 function SettingsBody({ onClose }) {
-  const { state, setPref, deleteMeal, resetAll, startVacation, endVacation, setHaircut } = useStore();
+  const { state, setPref, deleteMeal, resetAll, setHaircut } = useStore();
   const [why, setWhy] = useState(null); // draft while typing
   const [gym, setGym] = useState(null); // draft of the gym fee
   const [planOpen, setPlanOpen] = useState(false);
@@ -54,7 +54,6 @@ function SettingsBody({ onClose }) {
   const meals = state.meals || [];
   const now = useNow();
   const today = dayKey(now);
-  const vacation = currentVacation(state);
   const hair = haircutStatus(state, today);
 
   const saveGym = () => {
@@ -158,18 +157,7 @@ function SettingsBody({ onClose }) {
 
         <Text style={styles.section}>LIFE</Text>
         <Card>
-          <View style={styles.switchRow}>
-            <View style={{ flex: 1 }}>
-              <Text style={styles.label}>🏖️ Vacation mode</Text>
-              {vacation ? <Text style={styles.small}>Since {vacation.from === today ? 'today' : shortDate(vacation.from)}</Text> : null}
-            </View>
-            <Switch
-              value={!!vacation}
-              onValueChange={(v) => (v ? startVacation(today) : endVacation(today))}
-              trackColor={{ true: colors.accent }}
-              accessibilityLabel="Vacation mode"
-            />
-          </View>
+          <TimeOff today={today} />
 
           <View style={styles.divider} />
           <Text style={styles.label}>🏋️ Gym fee per month (€)</Text>

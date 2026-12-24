@@ -18,7 +18,7 @@ import { SLEEP_GOAL_MIN, sleepMinutes } from './sleep';
 import { exerciseInfo, fromLibrary, makeSession } from './training';
 import { STEPS, walletTotal } from './wallet';
 
-export const DEMO_VERSION = 4;
+export const DEMO_VERSION = 5;
 
 const DAYS = 135;
 const GOOD = 0.75; // of the days; on the others some things still get done, which makes it about 75% in all
@@ -342,7 +342,7 @@ function makeUp(seed, now) {
     tickedAt: Object.fromEntries(Object.entries(tickedAt).filter(([d]) => d > shiftDay(today, -120))),
     parts,
     alterName: 'Nova',
-    program: { startDay: first, judgeFrom: first, planCore: true, coreIds, coreHistory: [{ from: first, ids: coreIds }], xpRules: [{ from: first, key: NEW_RULES }] },
+    program: { startDay: first, judgeFrom: first, planCore: true, coreIds, coreHistory: [{ from: first, ids: coreIds }], xpRules: [{ from: first, key: NEW_RULES, soft: true }] },
     body: { weights, food, inbody },
     nutrition: { goal, diary, exercise: {}, foods: [], recent: [], done: Object.fromEntries(days.filter((d) => d.day !== today && d.good && diary[d.day]).map((d) => [d.day, true])), notes: {} },
     training: { sessions, programs: [program], programId: program.id, rests: { 'Romanian deadlift': 150 } },
@@ -350,8 +350,8 @@ function makeUp(seed, now) {
     journal,
     focus,
     focusTime,
-    vacations: [holiday],
-    badDays: { [days[badWeek + 2].day]: true },
+    vacations: [{ ...holiday, why: 'holiday' }],
+    badDays: { [days[badWeek + 2].day]: { ids: [PLAN_HABITS.weighIn, PLAN_HABITS.logFood].map((name) => habitOf(name).id) } },
     quits: [
       { id: 'demo-q1', name: 'Energy drinks', startedAt: now.getTime() - 47.3 * DAY_MS, bestMs: 47.3 * DAY_MS, cleanMs: 31 * DAY_MS, resets: 1, perDay: 2, kept: 62 },
       { id: 'demo-q2', name: 'Late scrolling', startedAt: now.getTime() - 9.6 * DAY_MS, bestMs: 18 * DAY_MS, cleanMs: 26 * DAY_MS, resets: 2 },
@@ -371,7 +371,8 @@ function makeUp(seed, now) {
     meals: [{ id: 'demo-m1', name: 'Chicken and rice', kcal: 690, protein: 48 }, { id: 'demo-m2', name: 'Oats with milk', kcal: 390, protein: 17 }],
     social: { log: days.filter((d) => d.weekday === 0 && d.day !== today).map((d, n) => ({ day: d.day, key: SOCIAL_LADDER[n % SOCIAL_LADDER.length].key, ok: chance(0.75) })).filter(() => chance(0.7)) },
     haircut: shiftDay(today, -whole(12, 24)),
-    reminders: { on: false, times: {}, off: {} }, // nothing made up ever sends a notification
+    // Nothing made up ever sends a notification or covers the screen at night. On the way to an earlier bedtime.
+    reminders: { on: false, times: {}, off: {}, nightOff: true, schedule: { bed: '23:45', wake: '07:30', goal: '23:00', since: shiftDay(today, -1), moved: true } },
     lastBackupAt: now.getTime() - 2 * DAY_MS,
     prefs: { coreOnly: false, gymMonthly: 29.9, alterStyle: 'themed', guide: 'coach' },
   };

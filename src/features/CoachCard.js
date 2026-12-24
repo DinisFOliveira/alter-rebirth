@@ -48,8 +48,8 @@ export function coachSays(state, now, level) {
  * Your coach on Today, over the head of your alter in the ring: it asks for one core habit at a time. You did it, you
  * say when, or you say no and it asks why; every answer changes something. With nothing to say, `children` take its place.
  */
-export default function CoachCard({ now, level, onDo, onOpen, onRough, children }) {
-  const { state, setPref, toggleCore } = useStore();
+export default function CoachCard({ now, level, onDo, onOpen, children }) {
+  const { state, setPref, toggleCore, setTimeOff } = useStore();
   const [step, setStep] = useState(null); // 'when' | 'why' | one of WHYS, with the habit it is about
   const today = dayKey(now);
   const tone = toneOf(level);
@@ -111,7 +111,7 @@ export default function CoachCard({ now, level, onDo, onOpen, onRough, children 
     buttons = [soon, fine('Not today')];
   } else if (step?.name === 'ill') {
     text = say('ill');
-    buttons = [...(onRough ? [{ label: 'Make it a rough day', main: true, onPress: () => { move(null); onRough(); } }] : []), fine('OK')];
+    buttons = [{ label: 'Rest for three days', main: true, onPress: () => { move(null); setTimeOff({ from: today, to: shiftDay(today, 2), why: 'ill' }, today); } }, fine('Just today')];
   } else if (step?.name === 'much') {
     const only = coreHabitIds(state).length < 2;
     text = say('much');
