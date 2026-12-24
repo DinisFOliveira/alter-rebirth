@@ -26,7 +26,7 @@ import { isPerfectDay, programStatus } from '../program';
 import { useNow } from '../now';
 import { isCustomPlan } from '../plan';
 import { celebrate } from '../Party';
-import CoachCard, { GuideQuestion } from '../CoachCard';
+import CoachCard, { GuideQuestion, TidyCard } from '../CoachCard';
 import { guideOf } from '../guide';
 import SleepCard from '../SleepCard';
 import StartCard from '../StartCard';
@@ -318,7 +318,7 @@ export default function TodayScreen() {
       <AlterNote now={now} />
 
       <VacationBanner prog={prog} />
-      {away ? <AwayCard gap={away} today={today} /> : <NeverMissTwice prog={prog} quiet={!!guide} />}
+      {away ? <AwayCard gap={away} today={today} /> : <NeverMissTwice prog={prog} quiet={!!guide} why={state.prefs?.why} />}
       {/* One voice at a time: your coach takes the place of the warnings, and support has none. */}
       {guide || !state.habits.length || starting ? null : <GuideQuestion name={state.alterName || 'your alter'} />}
       <NewCardBanner today={today} />
@@ -367,7 +367,14 @@ export default function TodayScreen() {
       ) : null}
 
       <StartCard show={starting} />
-      {guide === 'coach' && !away && !starting ? <CoachCard now={now} level={lv.level} onDo={onToggle} onOpen={openArea} /> : null}
+      {/* The weekly question about a habit you don't keep waits for a moment when your coach has nothing to say. */}
+      {!guide || away || starting ? null : guide === 'coach' ? (
+        <CoachCard now={now} level={lv.level} onDo={onToggle} onOpen={openArea} onRough={badDayAvailable(state, today).ok && !badToday ? () => setBadDay(today, true) : null}>
+          <TidyCard today={today} />
+        </CoachCard>
+      ) : (
+        <TidyCard today={today} />
+      )}
       <DayRing
         done={dayIds.size - missingCore.length}
         total={dayIds.size}

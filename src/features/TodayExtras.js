@@ -61,7 +61,7 @@ export function AwayCard({ gap, today }) {
 }
 
 /** The day after a miss: don't let it become two (`quiet`: your coach says so already, or you want no pushing). Also shows a comeback or redemption in progress. */
-export function NeverMissTwice({ prog, quiet }) {
+export function NeverMissTwice({ prog, quiet, why }) {
   if (prog.todayVacation) return null;
   const lines = [];
   const slipped = prog.missedYesterday && !prog.todayPerfect && !quiet;
@@ -75,6 +75,8 @@ export function NeverMissTwice({ prog, quiet }) {
     );
   }
   if (!lines.length) return null;
+  // The day after a relapse is the day your own reason is worth the most.
+  if (prog.comebackWaiting && why) lines.push(`You said why: “${why}”.`);
   return (
     <View style={styles.missCard} accessibilityRole="summary">
       <Text style={styles.missTitle}>{slipped ? '↩️ Never miss twice' : '↩️ Getting back up'}</Text>
@@ -93,7 +95,13 @@ export function WeekSummaryCard({ today, now }) {
   const look = weekToReview(state, today, now);
   const [monday, setMonday] = useState(null); // the week whose door was here last: closing its story marks it seen
   if (look && look.monday !== monday) setMonday(look.monday);
-  return <WeekDoor end={look ? shiftDay(look.monday, 6) : null} title="Your week is ready" onSeen={() => setPref('weekSeen', monday)} />;
+  // What it picked for next week isn't said once and forgotten: your coach asks for it first (see guide.js).
+  const onSeen = (story) => {
+    setPref('weekSeen', monday);
+    const { id } = story?.pages.find((p) => p.key === 'end')?.focus ?? {};
+    setPref('weekHabit', id ? { id, from: shiftDay(monday, 7) } : null);
+  };
+  return <WeekDoor end={look ? shiftDay(look.monday, 6) : null} title="Your week is ready" onSeen={onSeen} />;
 }
 
 /** Vacation mode is on: say so, with a way out. */
@@ -113,10 +121,18 @@ export function VacationBanner({ prog }) {
   );
 }
 
+const IGNORED = 21; // days without one done: from then on the card is a line, until you open it
+
 /** One social challenge a week, from easy to hard. Going for it is the win, whatever happens. */
 export function SocialCard({ today }) {
   const { state, logSocial, undoSocial } = useStore();
+  const [open, setOpen] = useState(false);
   const s = socialThisWeek(state, today);
+  const since = shiftDay(today, -IGNORED);
+  const ignored = (state.program?.judgeFrom ?? today) < since && !(state.social?.log || []).some((e) => e.day > since);
+  if (ignored && !open) {
+    return <LinkList items={[{ key: 'social', icon: 'chatbubbles', color: colors.accentText, label: 'This week’s challenge', onPress: () => setOpen(true) }]} />;
+  }
   const log = (ok) => {
     logSocial(today, s.challenge.key, ok);
     celebrate({ key: `social-${today}`, emoji: '🗣️', title: ok ? 'Challenge done' : 'You went for it', sub: ok ? `+${SOCIAL_XP} XP` : `That's the whole point. +${SOCIAL_XP} XP` });

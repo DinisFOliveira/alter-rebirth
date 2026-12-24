@@ -3,13 +3,14 @@
  * Support measures and stays quiet. Coach speaks first: it asks for one habit at a time, takes your word for when, comes
  * back at that time, and when a habit slips it asks why and changes something.
  *
- * What it keeps, all in state.prefs: promise { id, at, day }, whys { day: { id, why } }, nudges { habitId: 'HH:MM' }
- * and dropped { day, ids } (what you said no to today).
+ * What it keeps, all in state.prefs: why (your own words), promise { id, at, day }, whys { day: { id, why } },
+ * nudges { habitId: 'HH:MM' }, dropped { day, ids } (what you said no to today), weekHabit { id, from } (the one your
+ * last week's story picked) and tidied { habitId: day } (what you said to keep, see tidy below).
  */
 import { fromMin, nowHHMM, shiftTime, toMin } from './clock';
 import { dayKey, parseDay, shiftDay } from './dates';
 import { missingHabits } from './alterLines';
-import { PLAN_HABITS, nameKey } from './habitPresets';
+import { PLAN_HABITS, isWeekly, nameKey } from './habitPresets';
 import { coreFor, coreHabitIds } from './program';
 import { nightStart } from './sleep';
 import { usualTime } from './tickTimes';
@@ -55,9 +56,15 @@ export function pressure(state, today) {
 
 // ---------- One thing at a time ----------
 
+/** What you chose yourself: last night's focus for today, and what your week's story said to work on. */
+function chosen(state, today) {
+  const week = state.prefs?.weekHabit;
+  return [state.journal?.[shiftDay(today, -1)]?.focusHabit, week && shiftDay(week.from, 7) > today ? week.id : null].filter(Boolean);
+}
+
 /**
- * The core habit to ask for now, or null: first the ones whose usual time has gone by, the latest first, then the ones
- * with no usual time. One whose hour is still to come isn't late, so it is left alone until the evening.
+ * The habit to ask for now, or null: first what you chose, then the core ones whose usual time has gone by, the latest
+ * first, then the ones with no usual time. One whose hour is still to come isn't late, so it is left alone until the evening.
  */
 export function nextUp(state, now) {
   const today = dayKey(now);
@@ -70,9 +77,11 @@ export function nextUp(state, now) {
     if (!at) return time >= '12:00' ? 0 : -1;
     return toMin(time) - toMin(at);
   };
-  const left = missingHabits(state, now).filter((h) => core.includes(h.id) && !no.includes(h.id));
-  if (time >= '20:00') return left[0] ?? null;
-  return left.map((h) => ({ h, by: late(h) })).filter((x) => x.by >= 0).sort((a, b) => b.by - a.by)[0]?.h ?? null;
+  const mine = chosen(state, today);
+  const place = (h) => (mine.includes(h.id) ? mine.indexOf(h.id) : mine.length);
+  const left = missingHabits(state, now).filter((h) => (core.includes(h.id) || mine[0] === h.id) && !no.includes(h.id));
+  const due = time >= '20:00' ? left.map((h) => ({ h, by: 0 })) : left.map((h) => ({ h, by: late(h) })).filter((x) => x.by >= 0);
+  return due.sort((a, b) => place(a.h) - place(b.h) || b.by - a.by)[0]?.h ?? null;
 }
 
 const WEIGH = nameKey(PLAN_HABITS.weighIn);
@@ -116,8 +125,10 @@ export function promiseNow(state, now) {
 export const WHYS = [
   { key: 'forgot', label: 'I forgot' },
   { key: 'time', label: 'No time' },
+  { key: 'phone', label: 'My phone' },
   { key: 'mood', label: "Didn't feel like it" },
-  { key: 'much', label: "It's too much" },
+  { key: 'much', label: 'Too much' },
+  { key: 'ill', label: "I'm ill" },
 ];
 
 const DAYS_KEPT = 60;
@@ -129,6 +140,20 @@ export function withWhy(state, today, id, why) {
   return { ...kept, [today]: { id, why } };
 }
 
+/** The answer you gave three times or more in the last three weeks: { why, times, id (the habit it is about most) }, or null. */
+export function whyPattern(state, today) {
+  const first = shiftDay(today, -21);
+  const said = Object.entries(state.prefs?.whys || {}).filter(([d, w]) => d > first && d <= today && w.why !== 'ill').map(([, w]) => w);
+  const top = (list, key) => {
+    const n = {};
+    for (const x of list) n[x[key]] = (n[x[key]] || 0) + 1;
+    return Object.entries(n).sort((a, b) => b[1] - a[1])[0];
+  };
+  const [why, times] = top(said, 'why') ?? [];
+  if (!times || times < 3) return null;
+  return { why, times, id: top(said.filter((w) => w.why === why), 'id')[0] };
+}
+
 /** When a daily nudge for a habit makes sense: a little before you usually do it, or else a while after waking up. */
 export function nudgeTime(state, habitId) {
   const usual = usualTime(state, habitId);
@@ -137,13 +162,46 @@ export function nudgeTime(state, habitId) {
   return wake ? shiftTime(wake, 60) : '09:00';
 }
 
-/** Core habits you keep leaving out: missed on at least five of the last seven days that counted. The first one, or null. */
-export function heavyHabit(state, today) {
-  const ids = coreHabitIds(state);
-  if (ids.length < 2) return null;
+// ---------- What you don't use leaves ----------
+
+const ASK_AGAIN = 60; // days before asking about the same habit again
+const ONE_A_WEEK = 7;
+const UNUSED = 14;
+const LONG = 60;
+const AUTOMATIC = 0.95;
+
+/**
+ * One question a week, at most, to keep the app no bigger than you need: { kind, habit } or null.
+ * - 'heavy': a core habit missed on five of the last seven days that counted. It costs you every day and gives nothing.
+ * - 'unused': a habit not done in two weeks.
+ * - 'automatic': a core habit done practically every day for two months. It is yours now, and its place can go to a harder one.
+ */
+export function tidy(state, today) {
   const from = state.program?.judgeFrom ?? today;
-  const days = Array.from({ length: 7 }, (_, i) => shiftDay(today, -1 - i)).filter((d) => d >= from && !isVacation(state, d) && !state.badDays?.[d]);
-  const missed = (id) => days.filter((d) => coreFor(state, d).includes(id) && !(state.completions?.[d] || []).includes(id)).length;
-  const id = ids.map((x) => ({ x, n: missed(x) })).filter(({ n }) => n >= 5).sort((a, b) => b.n - a.n)[0]?.x;
-  return state.habits.find((h) => h.id === id) ?? null;
+  const kept = state.prefs?.tidied || {};
+  if (pressure(state, today) === 2 || Object.values(kept).some((d) => d > shiftDay(today, -ONE_A_WEEK))) return null;
+  const open = (h) => h && !(kept[h.id] > shiftDay(today, -ASK_AGAIN));
+  const find = (id) => state.habits.find((h) => h.id === id);
+  const counted = (n) => Array.from({ length: n }, (_, i) => shiftDay(today, -1 - i)).filter((d) => d >= from && !isVacation(state, d) && !state.badDays?.[d]);
+  const did = (id, days) => days.filter((d) => (state.completions?.[d] || []).includes(id)).length;
+  const core = coreHabitIds(state);
+
+  const week = counted(7);
+  if (core.length > 1 && week.length >= 6) {
+    const missed = core.map((id) => ({ id, n: week.filter((d) => coreFor(state, d).includes(id)).length - did(id, week) }));
+    const worst = missed.filter((x) => x.n >= 5 && open(find(x.id))).sort((a, b) => b.n - a.n)[0];
+    if (worst) return { kind: 'heavy', habit: find(worst.id) };
+  }
+  const fortnight = counted(UNUSED);
+  // Only one you did use at some point, or have had around for two weeks: a habit added yesterday is not a leftover.
+  if (fortnight.length >= UNUSED - 2) {
+    const old = state.habits.find((h) => !core.includes(h.id) && open(h) && !isWeekly(h) && !did(h.id, fortnight) && !(state.completions?.[today] || []).includes(h.id) && (h.added ? h.added < shiftDay(today, -UNUSED) : true));
+    if (old) return { kind: 'unused', habit: old };
+  }
+  const long = counted(LONG);
+  if (core.length > 2 && long.length >= LONG - 5) {
+    const done = core.find((id) => open(find(id)) && coreFor(state, long[long.length - 1]).includes(id) && did(id, long) >= long.length * AUTOMATIC);
+    if (done) return { kind: 'automatic', habit: find(done) };
+  }
+  return null;
 }

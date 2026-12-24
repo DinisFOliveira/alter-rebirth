@@ -41,8 +41,16 @@ export const COACH = {
   // The answers.
   forgot: [['Then I will not let you forget. Every day at {time}.'], ['Then I remind you, every day at {time}.'], ['Easy to fix. I will remind you every day at {time}.']],
   time: [['There was time. It went somewhere else. Tomorrow it goes first.'], ['Then tomorrow it goes first, before the day fills up.'], ['Some days are full. Tomorrow we do it first.']],
+  phone: [['Of course it was. Phone in another room, ten minutes, {habit}.'], ['Honest, at least. Put it in another room and do {habit} now: ten minutes.'], ['It gets everybody. Leave it in another room for ten minutes and do {habit}.']],
+  ill: [['Then rest. Today asks nothing of you.'], ['Then today asks nothing of you. Drink water, sleep.'], ['Then we rest. Getting better is the only habit today.']],
   mood: [['Nobody asked how you feel. Five minutes. Go.'], ['You do not need to feel like it. Do five minutes, then stop if you want.'], ['I know. Start with five minutes. You can stop after that.']],
   much: [['Then stop pretending. Fewer promises, and keep them.'], ['Fewer promises you keep beat many you do not.'], ['Then let us carry less for a while. That is not giving up.']],
+  // Nothing left today.
+  over: [
+    ['Done. All of it. Now get off this phone.', 'Nothing left here. Go live, or sleep.'],
+    ['Everything is done. Close me.', 'That was today. Put the phone down.'],
+    ['You did it all. Go and enjoy the evening.', 'Nothing left to do here. Good night, champion.'],
+  ],
   // Daily notifications.
   weigh: [
     ['Scale. Before breakfast. Now.', 'Numbers do not lie. Step on it.', 'You are up. The scale is waiting.', 'Afraid of a number? Weigh in.', 'No scale, no plan. Only wishes.', 'Up. Bathroom. Scale. In that order.'],

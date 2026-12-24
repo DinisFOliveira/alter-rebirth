@@ -6,6 +6,7 @@ import QuitHero from './QuitHero';
 import { daysText } from './quitRules';
 import { SheetScroll, SheetTitle } from './sheets';
 import { useStill } from './slowClock';
+import { useStore } from './store';
 import SupportSheet from './SupportSheet';
 import { colors, MIN_TAP } from './theme';
 
@@ -29,6 +30,8 @@ export default function HardMoment({ quit, look, onBack, onClose }) {
   const [support, setSupport] = useState(false);
   const [step, setStep] = useState(-1); // -1 while you settle, then one for each part of a breath
   const [light] = useState(() => new Animated.Value(0));
+  const { state } = useStore();
+  const { why } = state.prefs ?? {}; // your own words, for exactly this moment
   const still = useStill();
   const done = step >= STEPS;
   const phase = step >= 0 && !done ? PHASES[step % PHASES.length] : null;
@@ -83,7 +86,8 @@ export default function HardMoment({ quit, look, onBack, onClose }) {
             <Text style={styles.word} accessibilityRole="header">
               You stayed with it
             </Text>
-            <Text style={styles.line}>{look.total >= 86400000 ? `${daysText(look.total)} clean in all, and this minute too.` : 'Every great light starts as a small one.'}</Text>
+            <Text style={styles.line}>{look.total >= 86400000 ? `${daysText(look.total)} clean in all, and this minute too.` : why ? 'Your own words:' : 'Every great light starts as a small one.'}</Text>
+            {why ? <Text style={styles.why}>“{why}”</Text> : null}
             <Button label="Once more" color={colors.gold} onPress={again} style={{ marginTop: 26 }} />
             <Button label="Talk to someone" outline color={colors.accentText} onPress={() => setSupport(true)} style={{ marginTop: 10 }} />
           </View>
@@ -127,4 +131,5 @@ const styles = StyleSheet.create({
   talkText: { color: '#AEB6DD', fontSize: 15, fontWeight: '600' },
   end: { padding: 24, paddingBottom: 40 },
   line: { color: colors.muted, fontSize: 16, lineHeight: 23, textAlign: 'center', marginTop: 6 },
+  why: { color: colors.text, fontSize: 18, lineHeight: 26, fontWeight: '600', textAlign: 'center', marginTop: 14 },
 });

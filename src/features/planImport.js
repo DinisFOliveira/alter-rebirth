@@ -10,7 +10,7 @@
  *     training: { daysPerWeek, program: library key | { name, days: [{ name, exercises: [{ name, sets, reps }] }] },
  *                 time: 'HH:MM', lifts: [{ exercise, kg, reps }] },   (version 1 had split instead of program)
  *     sleep: { wake, bed }, habits: [{ name, core, weekly }], quits: [name, or { name, since, perDay }],
- *     money: { gymMonthly, income, budget, fixed: [{ name, amount, day }], goals: [{ name, target, saved, by }] }, alterName, guide: 'support' | 'coach' }
+ *     money: { gymMonthly, income, budget, fixed: [{ name, amount, day }], goals: [{ name, target, saved, by }] }, alterName, guide: 'support' | 'coach', why }
  * Anything missing gets a sensible value, anything unsafe is brought back into range, and every
  * change is listed in `warnings` so you see it before applying the plan.
  */
@@ -48,7 +48,7 @@ HOW TO INTERVIEW ME
 - Be honest and encouraging, never shaming.
 
 Round 1 · Goal
-1. What I want: lose fat, build muscle, both, get stronger, or be ready for a date or an event. And why it matters to me.
+1. What I want: lose fat, build muscle, both, get stronger, or be ready for a date or an event. And why it matters to me: ask until it is one honest sentence in my own words, because the app gives it back to me when I'm about to quit.
 2. How long the plan should be (2 weeks to 2 years) and the day it starts.
 
 Round 2 · Body and health
@@ -149,7 +149,8 @@ ${EXAMPLE_NOTE}
     ]
   },
   "alterName": "Atlas",
-  "guide": "coach"
+  "guide": "coach",
+  "why": "I want to be the friend who shows up, not the one who is always tired"
 }
 
 About the code:
@@ -205,7 +206,8 @@ function looseJson(src) {
   const str = () => {
     i += 1;
     let s = '';
-    while (i < n && src[i] !== '"') {
+    // A quote with more words after it is part of the text: "I'm "done" being tired".
+    while (i < n && (src[i] !== '"' || !/^"\s*([,:}\]]|\/\/|$)/.test(src.slice(i, i + 60)))) {
       const ch = src[i];
       if (ch === '\\') {
         const e = src[i + 1];
@@ -584,6 +586,12 @@ function readName(raw) {
   return n || null;
 }
 
+export const WHY_MAX = 140;
+function readWhy(raw) {
+  const text = typeof raw === 'string' ? raw.replace(/["“”]/g, '').replace(/\s+/g, ' ').trim() : '';
+  return text ? text.slice(0, WHY_MAX) : null;
+}
+
 /** Activity factor from training days, for the maintenance estimate. */
 export const activityForDays = (days) => (days == null ? 1.55 : days <= 0 ? 1.2 : days <= 2 ? 1.375 : days <= 5 ? 1.55 : 1.725);
 
@@ -797,6 +805,7 @@ export function checkPlan(code, { today = dayKey(), current = {} } = {}) {
       sleep: readSleep(code.sleep),
       money: readMoney(code.money),
       alterName: readName(code.alterName ?? code.alter),
+      why: readWhy(code.why),
       guide: ['support', 'coach'].find((g) => g === String(code.guide ?? '').trim().toLowerCase()) ?? null,
       habits,
       quits,

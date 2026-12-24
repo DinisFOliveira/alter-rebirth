@@ -33,6 +33,7 @@ const makeHabit = ([name, emoji, stat, per]) => ({
   name,
   emoji,
   stat: stat || 'discipline',
+  added: dayKey(),
   xp: DEFAULT_HABIT_XP,
   ...(nameKey(name) === nameKey(SKINCARE) ? { parts: 'skincare' } : {}),
   ...(per === 'week' ? { per: 'week' } : {}),
@@ -390,6 +391,7 @@ function planExtras(s, p) {
   if (p.sleep || p.training?.time) out.reminders = { ...s.reminders, times, schedule };
   if (p.money?.gymMonthly) out.prefs = { ...s.prefs, gymMonthly: p.money.gymMonthly };
   if (p.guide) out.prefs = { ...(out.prefs || s.prefs), guide: p.guide };
+  if (p.why) out.prefs = { ...(out.prefs || s.prefs), why: p.why };
   if (p.money) {
     const { budget, income, fixed, goals } = p.money;
     out.money = {
@@ -871,6 +873,7 @@ export function StoreProvider({ children }) {
             schedule: s.reminders?.schedule ?? null,
             gymMonthly: s.prefs?.gymMonthly ?? null,
             guide: s.prefs?.guide ?? null,
+            why: s.prefs?.why ?? null,
             moneyPlan: { budget: s.money.budget, income: s.money.income, subs: s.money.subs, goals: s.money.goals },
             alterName: s.alterName,
             habits: s.habits,
@@ -910,7 +913,7 @@ export function StoreProvider({ children }) {
             ...(u.trainingSetup ? { programs: u.trainingSetup.programs ?? [], programId: u.trainingSetup.programId, baseline: u.trainingSetup.baseline ?? undefined } : {}),
           },
           ...(u.reminderTimes ? { reminders: { ...s.reminders, times: u.reminderTimes, ...('schedule' in u ? { schedule: u.schedule ?? undefined } : {}) } } : {}),
-          ...('gymMonthly' in u ? { prefs: { ...s.prefs, gymMonthly: u.gymMonthly, ...('guide' in u ? { guide: u.guide } : {}) } } : {}),
+          ...('gymMonthly' in u ? { prefs: { ...s.prefs, gymMonthly: u.gymMonthly, ...('guide' in u ? { guide: u.guide } : {}), ...('why' in u ? { why: u.why } : {}) } } : {}),
           ...(u.moneyPlan ? { money: { ...s.money, ...u.moneyPlan } } : {}),
           ...(u.alterName ? { alterName: u.alterName } : {}),
           habits: u.habits,

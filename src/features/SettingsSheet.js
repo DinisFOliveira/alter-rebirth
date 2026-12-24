@@ -3,7 +3,7 @@ import { Alert, Linking, Platform, Pressable, StyleSheet, Switch, Text, TextInpu
 import { Ionicons } from '@expo/vector-icons';
 import BackupCard from './BackupCard';
 import ChallengesCard from './ChallengesCard';
-import { GuidePicker } from './CoachCard';
+import { GuidePicker, WhyInput } from './CoachCard';
 import { Button, Card, IconButton, KEYBOARD_DONE, KeyboardDoneBar, PageSheet } from './components';
 import { addDays, dayKey } from './dates';
 import { guideOf } from './guide';
@@ -49,6 +49,7 @@ function ask(title, text, okLabel, onOk) {
 function SettingsBody({ onClose }) {
   const { state, setAlterName, setPref, deleteMeal, resetAll, startVacation, endVacation, setHaircut } = useStore();
   const [name, setName] = useState(null); // draft while typing
+  const [why, setWhy] = useState(null); // the same
   const [gym, setGym] = useState(null); // draft of the gym fee
   const [planOpen, setPlanOpen] = useState(false);
   const custom = isCustomPlan(state.plan);
@@ -115,6 +116,8 @@ function SettingsBody({ onClose }) {
           <View style={styles.divider} />
           <Text style={[styles.label, { marginBottom: 10 }]}>How it treats you</Text>
           <GuidePicker value={guideOf(state)} onPick={(key) => setPref('guide', key)} />
+          <Text style={[styles.label, { marginTop: 16, marginBottom: 10 }]}>Why you are doing this</Text>
+          <WhyInput value={why ?? state.prefs?.why ?? ''} onChange={setWhy} onDone={() => why != null && setPref('why', why.trim() || null)} />
         </Card>
 
         <Text style={styles.section}>LEVELS</Text>
