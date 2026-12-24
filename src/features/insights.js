@@ -30,7 +30,7 @@ export function alterMood(state, today, perfectToday, missedYesterday) {
   if (prs.length) return { key: 'proud', emoji: '🏆', text: `New record on ${prs[0]} today. I felt that one.` };
   if (perfectToday) return { key: 'fire', emoji: '🔥', text: 'Every core habit done today. This is who we are now.' };
   if (trained(state, today)) return { key: 'strong', emoji: '💪', text: 'We trained today. Now eat and sleep so it sticks.' };
-  if (isVacation(state, today)) return { key: 'rest', emoji: '🏖️', text: 'Vacation. Recharge: nothing can be lost.' };
+  if (isVacation(state, today)) return { key: 'rest', emoji: '🔋', text: 'Time off. Recharge: nothing can be lost.' };
   const mins = sleepMinutes(state.sleep?.[today]);
   if (mins != null && mins < 6 * 60) return { key: 'tired', emoji: '😴', text: `Running on ${fmtDuration(mins)} of sleep. Go easy and get to bed early.` };
   const late = lateNight(state, today);

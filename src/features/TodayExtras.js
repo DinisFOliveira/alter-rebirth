@@ -10,7 +10,7 @@ import { daySummary, eur } from './money';
 import { fmt } from './planUi';
 import QuitPage from './QuitPage';
 import { celebrate } from './Party';
-import { COMEBACK_XP, SOCIAL_XP, progression } from './progression';
+import { COMEBACK_XP, SOCIAL_XP, progression, roughYesterday } from './progression';
 import { shortDate } from './plan';
 import { dayKey, useStore } from './store';
 import { accentStyles, colors, MIN_TAP, pixel } from './theme';
@@ -64,11 +64,15 @@ export function AwayCard({ gap, today }) {
 }
 
 /** The day after a miss: don't let it become two (`quiet`: your coach says so already, or you want no pushing). Also shows a comeback or redemption in progress. */
-export function NeverMissTwice({ prog, quiet, why }) {
+export function NeverMissTwice({ prog, today, quiet, why }) {
+  const { state, setBadDay } = useStore();
   if (prog.todayVacation) return null;
   const lines = [];
   const slipped = prog.missedYesterday && !prog.todayPerfect && !quiet;
-  if (slipped) {
+  const rough = roughYesterday(state, today);
+  if (prog.restart) {
+    lines.push(prog.todayNear ? 'Today is safe. Anything more is extra.' : `The way back starts small: ${prog.restart.need === 1 ? 'one core habit is' : 'two core habits are'} enough today.`);
+  } else if (slipped) {
     lines.push('Yesterday slipped. Never miss twice: today is the day that counts. Start with the easiest core habit, now.');
   }
   if (prog.comebackWaiting) lines.push(`💪 Comeback bonus: your first perfect day after the relapse gives +${COMEBACK_XP} XP.`);
@@ -77,17 +81,22 @@ export function NeverMissTwice({ prog, quiet, why }) {
       `🔁 Redemption: ${prog.redemption.run}/${prog.redemption.need} perfect days in a row win back ${prog.redemption.back} XP from the relapse.`
     );
   }
-  if (!lines.length) return null;
+  if (!lines.length && !rough) return null;
   // The day after a relapse is the day your own reason is worth the most.
   if (prog.comebackWaiting && why) lines.push(`You said why: “${why}”.`);
   return (
     <View style={styles.missCard} accessibilityRole="summary">
-      <Text style={styles.missTitle}>{slipped ? '↩️ Never miss twice' : '↩️ Getting back up'}</Text>
+      <Text style={styles.missTitle}>{slipped && !prog.restart ? '↩️ Never miss twice' : lines.length ? '↩️ Getting back up' : '🌧️ Was yesterday a rough day?'}</Text>
       {lines.map((l) => (
         <Text key={l} style={styles.missText}>
           {l}
         </Text>
       ))}
+      {rough ? (
+        <Pressable onPress={() => setBadDay(rough.day, true)} accessibilityRole="button" style={styles.roughLink}>
+          <Text style={styles.roughText}>{lines.length ? 'It was a rough day' : 'Yes'}, don’t count it (once a week)</Text>
+        </Pressable>
+      ) : null}
     </View>
   );
 }
@@ -242,6 +251,8 @@ const styles = accentStyles(() => ({
   quitText: { color: colors.muted, fontSize: 13 },
   missCard: { backgroundColor: '#1F1A2E', borderRadius: 14, padding: 14, marginBottom: 14, borderWidth: 1, borderColor: colors.accentText },
   missTitle: { color: colors.text, fontSize: 15, fontWeight: '800' },
+  roughLink: { minHeight: MIN_TAP, justifyContent: 'center', alignSelf: 'flex-start' },
+  roughText: { color: colors.accentText, fontSize: 14, fontWeight: '700' },
   missText: { color: colors.text, fontSize: 13, lineHeight: 19, marginTop: 4 },
   vacation: { flexDirection: 'row', alignItems: 'center', gap: 10, backgroundColor: '#10282A', borderRadius: 14, padding: 14, marginBottom: 14, borderWidth: 1, borderColor: '#1F6B66' },
   vacationTitle: { color: colors.text, fontSize: 15, fontWeight: '800' },

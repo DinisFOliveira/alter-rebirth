@@ -111,7 +111,8 @@ export default function CoachCard({ now, level, onDo, onOpen, children }) {
     buttons = [soon, fine('Not today')];
   } else if (step?.name === 'ill') {
     text = say('ill');
-    buttons = [{ label: 'Rest for three days', main: true, onPress: () => { move(null); setTimeOff({ from: today, to: shiftDay(today, 2), why: 'ill' }, today); } }, fine('Just today')];
+    const rest = (label, days, main) => ({ label, main, onPress: () => { move(null); setTimeOff({ from: today, to: shiftDay(today, days - 1), why: 'ill' }, today); } });
+    buttons = [rest('Rest for three days', 3, true), rest('Just today', 1)];
   } else if (step?.name === 'much') {
     const only = coreHabitIds(state).length < 2;
     text = say('much');

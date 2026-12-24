@@ -91,7 +91,7 @@ export function balance(state, today) {
 
 /** One sentence about it, for the card. */
 export function balanceLine({ areas, weakest, strongest, lopsided }) {
-  if (lopsided) return `${strongest.label} is strong. ${weakest.label} is what holds you back.`;
+  if (lopsided) return `You are strong on ${strongest.label.toLowerCase()}. What holds you back: ${weakest.label.toLowerCase()}.`;
   if (weakest.level === 'low') return `${weakest.label} needs you most.`;
   if (areas.every((a) => a.level === 'good')) return 'Everything is moving together. Keep it this way.';
   return `Even week. ${weakest.label} has the most to gain.`;
