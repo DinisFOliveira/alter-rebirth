@@ -1,11 +1,12 @@
 import { StatusBar } from 'expo-status-bar';
 import { useEffect, useRef, useState } from 'react';
-import { Animated, AppState, Keyboard, type NativeScrollEvent, type NativeSyntheticEvent, type ScrollViewInstance, StyleSheet, useWindowDimensions, View } from 'react-native';
+import { Animated, AppState, type GestureResponderEvent, Keyboard, type NativeScrollEvent, type NativeSyntheticEvent, type ScrollViewInstance, StyleSheet, useWindowDimensions, View } from 'react-native';
 import { ScrollView as GestureScrollView } from 'react-native-gesture-handler';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { stageIndexFor, wornStage } from '../features/alter';
 import { nowHHMM } from '../features/clock';
+import { coachSays } from '../features/CoachCard';
 import AlterCover from '../features/AlterCover';
 import EvolutionModal from '../features/EvolutionModal';
 import { addDays, dayKey } from '../features/dates';
@@ -120,6 +121,20 @@ export default function Home() {
     const k = TABS[i].key;
     setTab(k);
     setVisited((v) => (v.includes(k) ? v : [...v, k]));
+  };
+  // A finger that goes sideways is a swipe, never a tap. Left alone, the button under it lets go only once the pages have
+  // moved, so a quick flick (or one on the first or last page, which can't move) would also press it.
+  const touchFrom = useRef({ x: 0, y: 0 });
+  const swipeNotTap = {
+    onStartShouldSetResponderCapture: (e: GestureResponderEvent) => {
+      touchFrom.current = { x: e.nativeEvent.pageX, y: e.nativeEvent.pageY };
+      return false;
+    },
+    // Past the 10 points iOS itself needs to start a scroll, so the rows that scroll sideways still do.
+    onMoveShouldSetResponderCapture: (e: GestureResponderEvent) => {
+      const dx = Math.abs(e.nativeEvent.pageX - touchFrom.current.x);
+      return dx > 12 && dx > Math.abs(e.nativeEvent.pageY - touchFrom.current.y);
+    },
   };
   // A tab chosen any other way (the tab bar, a link, coming back to the app): the pages follow.
   // Next door they slide over; further away they jump, like a tab bar.
@@ -304,6 +319,12 @@ export default function Home() {
   }, [habitTimerOver]);
   // At night the sleep screen opens the app instead of the cover; the cover would only sit under it.
   const night = NIGHT_SCREEN && !!state && !state.reminders?.nightOff && inNight(state, nowHHMM(now));
+  // Your coach asks for a habit on the cover: under it is the place to do it, not your alter.
+  const asking = !!state && cover && !!coachSays(state, now, 1)?.habit;
+  if (asking && tab !== 'today') {
+    setTab('today');
+    if (!visited.includes('today')) setVisited([...visited, 'today']);
+  }
   // A quit that reached a milestone gets its party once the app is in view.
   const inView = !!state && !night && !cover && !sheetOpen;
   const cheer = inView ? quitToCheer(state.quits, now.getTime()) : null;
@@ -405,6 +426,7 @@ export default function Home() {
           return (
             <View
               key={key}
+              {...swipeNotTap}
               style={{ width: pageSize.w, height: pageSize.h }}
               accessibilityElementsHidden={!on}
               importantForAccessibility={on ? 'auto' : 'no-hide-descendants'}

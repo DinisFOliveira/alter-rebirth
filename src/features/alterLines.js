@@ -6,9 +6,8 @@
 import { coreHabitIds } from './program';
 import { nowHHMM } from './clock';
 import { dayKey } from './dates';
-import { whenOf } from './habitPresets';
+import { isWeekly, whenOf } from './habitPresets';
 import { isAsleep } from './sleep';
-import { isWeekly } from './store';
 import { isVacation, lowMoodDays } from './wellbeing';
 
 export const VOICES = [
@@ -94,10 +93,14 @@ export function missingHabits(state, now) {
   return [...left.filter((h) => core.includes(h.id)), ...left.filter((h) => !core.includes(h.id))];
 }
 
+/** With "Support" on it is never hard on you: it speaks like it does near the top (see guide.js). */
+const voiceOf = (state, level) => VOICES[Math.max(0, Math.min(state.prefs?.guide === 'support' ? Math.max(level, KIND) : level, VOICES.length) - 1)];
+const KIND = 7;
+
 /** Which lines fit this moment, and the habit they are about. `turn` counts the taps: each one is about the next habit. */
 export function linesFor(state, now, level, turn = 0) {
   const day = dayKey(now);
-  const voice = VOICES[Math.max(0, Math.min(level, VOICES.length) - 1)];
+  const voice = voiceOf(state, level);
   const asleep = isAsleep(state, nowHHMM(now));
   if (state.badDays?.[day] || lowMoodDays(state, day) >= LOW_DAYS) return { lines: asleep ? SOFT.bed : SOFT.day };
   if (asleep) return { lines: voice.bed };

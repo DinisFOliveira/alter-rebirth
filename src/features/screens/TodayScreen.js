@@ -26,6 +26,8 @@ import { isPerfectDay, programStatus } from '../program';
 import { useNow } from '../now';
 import { isCustomPlan } from '../plan';
 import { celebrate } from '../Party';
+import CoachCard, { GuideQuestion } from '../CoachCard';
+import { guideOf } from '../guide';
 import SleepCard from '../SleepCard';
 import StartCard from '../StartCard';
 import BedtimeCard, { asksBedtime } from '../BedtimeCard';
@@ -291,6 +293,12 @@ export default function TodayScreen() {
             ? `🔥 Earning ×${prog.multiplier.toFixed(2)} XP`
             : `Close the ring for ×${prog.multiplier.toFixed(2)} XP`) + strikes;
   const mood = moodNow(state, now, prog);
+  const guide = guideOf(state);
+  // Where an area of your week lives (balance.js).
+  const openArea = ({ tab, view }) => {
+    if (view) setPref('trainView', view);
+    openTab?.(tab);
+  };
   const hour = now.getHours();
   const hoursLeft = 24 - hour;
 
@@ -310,10 +318,12 @@ export default function TodayScreen() {
       <AlterNote now={now} />
 
       <VacationBanner prog={prog} />
-      {away ? <AwayCard gap={away} today={today} /> : <NeverMissTwice prog={prog} />}
+      {away ? <AwayCard gap={away} today={today} /> : <NeverMissTwice prog={prog} quiet={!!guide} />}
+      {/* One voice at a time: your coach takes the place of the warnings, and support has none. */}
+      {guide || !state.habits.length || starting ? null : <GuideQuestion name={state.alterName || 'your alter'} />}
       <NewCardBanner today={today} />
 
-      {hour >= 17 && missingCore.length && !badToday && !prog.todayVacation && !prog.todayPerfect && !prog.firstDay ? (
+      {!guide && hour >= 17 && missingCore.length && !badToday && !prog.todayVacation && !prog.todayPerfect && !prog.firstDay ? (
         <View style={[styles.warning, safe ? styles.warningCalm : hoursLeft <= 3 && styles.warningHot]} accessibilityRole="alert">
           <Text style={styles.warningTitle}>
             ⏳ {hoursLeft <= 1 ? 'Less than an hour' : `${hoursLeft} hours`} left {safe ? 'for a perfect day' : 'to save today'}
@@ -357,6 +367,7 @@ export default function TodayScreen() {
       ) : null}
 
       <StartCard show={starting} />
+      {guide === 'coach' && !away && !starting ? <CoachCard now={now} level={lv.level} onDo={onToggle} onOpen={openArea} /> : null}
       <DayRing
         done={dayIds.size - missingCore.length}
         total={dayIds.size}

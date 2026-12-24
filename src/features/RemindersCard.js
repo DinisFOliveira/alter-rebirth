@@ -2,7 +2,7 @@ import React from 'react';
 import { Alert, Linking, Pressable, Switch, Text, View } from 'react-native';
 import { Card } from './components';
 import { REMINDERS, ensurePermission, shiftTime, supported, timeOf } from './reminders';
-import { EXTRA_REMINDERS } from './remindersConfig';
+import { EXTRA_REMINDERS, PUSHY, isSupport } from './remindersConfig';
 import { NIGHT_SCREEN, scheduleGuess, withSchedule } from './sleep';
 import { TimeStepper } from './SleepCard';
 import { useStore } from './store';
@@ -93,7 +93,7 @@ export default function RemindersCard() {
 
       {settings.on ? (
         <View style={{ marginTop: 6 }}>
-          {[...REMINDERS, ...EXTRA_REMINDERS].map((r) => {
+          {[...REMINDERS, ...EXTRA_REMINDERS].filter((r) => !(isSupport(state) && PUSHY.includes(r.key))).map((r) => {
             const enabled = !settings.off?.[r.key];
             const time = r.time ? timeOf(settings, r.key) : null;
             return (

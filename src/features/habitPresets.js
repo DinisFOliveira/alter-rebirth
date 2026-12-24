@@ -240,6 +240,9 @@ export function withShortNames(habits) {
   });
 }
 
+/** Done once a week, any day (habit.per), rather than every day. */
+export const isWeekly = (habit) => habit?.per === 'week';
+
 /** The part of the day a habit belongs to: the one you chose, its preset's, or a guess from its name. */
 export function whenOf(habit) {
   if (habit.when) return habit.when;
