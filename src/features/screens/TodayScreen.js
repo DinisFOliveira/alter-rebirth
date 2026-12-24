@@ -255,8 +255,8 @@ export default function TodayScreen() {
   const badToday = !!state.badDays?.[today];
   const dayIds = new Set(badToday ? minimumIds(state, today) : run.dayIds);
   // No core habits yet: pick them here (the card stays until you tap Done).
-  const showCorePicker = state.habits.length > 0 && (run.coreCount === 0 || pickingCore);
   const coreChoices = state.habits.filter((h) => !isWeekly(h));
+  const showCorePicker = coreChoices.length > 0 && (run.coreCount === 0 || pickingCore);
   // With these rules today can't hurt any more: what's missing only makes it perfect.
   const safe = !prog.missCost || prog.todayNear;
   const missingCore = state.habits.filter((h) => dayIds.has(h.id) && !doneToday.includes(h.id));

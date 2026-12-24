@@ -140,7 +140,10 @@ async function read(h, state, today, apply) {
   });
   const nights = sleepByDay(sleep || []);
   const newSleep = nightsToAdd(nights, state.sleep, lastDays(today, sleepDays));
-  const counts = todayCounts({ steps, water, workouts, mindful, daylight }, { today, own: state.water?.[today], before: info.counts });
+  // A workout from before midnight that is logged here counts for the day it began.
+  const eve = state.training.sessions[lastDays(today, 2)[1]]?.startedAt;
+  const todays = workouts && workouts.filter((w) => !(w.strength && eve && w.start < start && w.end > eve));
+  const counts = todayCounts({ steps, water, workouts: todays, mindful, daylight }, { today, own: state.water?.[today], before: info.counts });
   const already = info.ticked?.day === today ? info.ticked.ids : [];
   const reached = reachedIds(state, counts);
   const done = state.completions[today] || [];
@@ -155,10 +158,10 @@ async function read(h, state, today, apply) {
     ticked: { day: today, ids: reached },
   });
   const [kilos, slept] = [Object.keys(newWeights).length, Object.keys(newSleep).length];
-  // Yesterday's too: one that ended past midnight, or that you only see in the morning.
+  // Also those of the last days: you may have finished here first, and only open the app again now.
   const timed = (workouts || []).filter((w) => w.strength);
-  const worn = withWatch(state.training, timed, lastDays(today, 2)) !== state.training;
-  if (kilos || slept || scans.length || ticks.length || worn) apply({ weights: newWeights, scans, sleep: newSleep, ticks, workouts: timed, today });
+  const worn = withWatch(state.training, timed, lastDays(today, RECENT_DAYS)) !== state.training;
+  if (kilos || slept || scans.length || ticks.length || worn) apply({ weights: newWeights, scans, sleep: newSleep, ticks, workouts: timed, days: lastDays(today, RECENT_DAYS), today });
   const many = (n, word) => n && `${n} ${word}${n === 1 ? '' : 's'}`;
   if (first && (kilos || slept)) showToast(`❤️ From Health: ${[many(kilos, 'weigh-in'), many(slept, 'night')].filter(Boolean).join(' and ')}`);
   else if (scans.length) showToast(`📏 ${scans[scans.length - 1].fatPct}% body fat, from Health. It's in your plan.`);

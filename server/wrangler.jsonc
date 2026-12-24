@@ -1,0 +1,14 @@
+{
+  "$schema": "node_modules/wrangler/config-schema.json",
+  "name": "alter-rebirth-leaderboard",
+  "main": "worker.js",
+  "compatibility_date": "2026-12-01",
+  // The zeros only hold the place: the "Deploy to Cloudflare" button makes a database and writes its id here, in your copy.
+  // To put it online any other way, delete database_id and wrangler makes the database by itself.
+  "d1_databases": [{ "binding": "DB", "database_name": "alter-rebirth-leaderboard", "database_id": "00000000-0000-0000-0000-000000000000" }],
+  // At most 60 requests a minute from one place, so nobody can guess codes or fill the database.
+  "ratelimits": [{ "name": "LIMITER", "namespace_id": "2612", "simple": { "limit": 60, "period": 60 } }],
+  // Every night: who hasn't been heard from in 90 days is deleted.
+  "triggers": { "crons": ["20 4 * * *"] },
+  "observability": { "enabled": false }
+}

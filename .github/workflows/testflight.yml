@@ -26,6 +26,7 @@ on:
     paths-ignore:
       - "**/*.md"
       - "LICENSE"
+      - "server/**"
   workflow_dispatch:
 
 permissions:

@@ -25,6 +25,7 @@ import { cheerLine } from '../features/quitRules';
 import { blockHours } from '../features/focusRules';
 import PartyHost, { celebrate } from '../features/Party';
 import { shortDate } from '../features/plan';
+import { isFirstDay } from '../features/program';
 import { blockXp } from '../features/progression';
 import { syncReminders } from '../features/reminders';
 import { reminderKey } from '../features/remindersConfig';
@@ -382,9 +383,12 @@ export default function Home() {
   // skipped (only days the app was already in use). Skipping it costs nothing.
   const yesterday = dayKey(addDays(now, -1));
   const usedSince = state.program?.judgeFrom ?? today;
-  const reviewDue =
-    now.getHours() >= REVIEW_FROM_HOUR
-      ? isReviewed(state.journal[today]) ? null : today
+  // The first day, with nothing done yet, has nothing to review. Nor has an app with no habits.
+  const didToday = !!state.completions[today]?.length || !!state.body.food[today] || countSets(state.training.sessions[today]) > 0;
+  const reviewDue = !state.habits.length
+    ? null
+    : now.getHours() >= REVIEW_FROM_HOUR
+      ? isReviewed(state.journal[today]) || (isFirstDay(state, today) && !didToday) ? null : today
       : yesterday >= usedSince && !isReviewed(state.journal[yesterday]) ? yesterday : null;
   const openApp = () => {
     setCover(false);
