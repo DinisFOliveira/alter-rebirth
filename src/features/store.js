@@ -4,7 +4,7 @@ import { shareText } from './backup';
 import { addDays, dayKey, parseDay, shiftDay } from './dates';
 import { NEW_RULES, levelInfo, progression } from './progression';
 import { quickPlan } from './quickPlan';
-import { DEFAULT_CORE, HABIT_PARTS, PLAN_HABITS, PRESETS_VERSION, SKINCARE, SLEEP_HABIT, isWeekly, nameKey, withShortNames } from './habitPresets';
+import { DEFAULT_CORE, HABIT_PARTS, MACROS_HABIT, PLAN_HABITS, PRESETS_VERSION, SKINCARE, SLEEP_HABIT, isWeekly, nameKey, withShortNames } from './habitPresets';
 import { withFinished, withToggled, without } from './habitTimers';
 import { gymFollows, timesForNew, weekOf, withTimes } from './habitWeek';
 import { withTickTimes } from './tickTimes';
@@ -26,7 +26,8 @@ import { withChecked, withoutSource, withSource } from './cryptoData';
 import { forgetKraken } from './kraken';
 import { forgetT212 } from './t212';
 import { counts, kindInfo, walletTotal, withWorth } from './wallet';
-import { EMPTY_NUTRITION, QUICK_ADD, entryTime, entryTotals, foodTargets, mealForTime } from './nutrition';
+import { EMPTY_NUTRITION, QUICK_ADD, entryTime, entryTotals, foodTargets, kcalGoal, mealForTime } from './nutrition';
+import { macrosHit, reviewTicks } from './selfTicks';
 import { coreFor } from './program';
 import { examsOn, isVacation, withBadDay, withTimeOff, withoutTimeOff } from './wellbeing';
 
@@ -262,6 +263,8 @@ function caughtUp(s, added) {
     [PLAN_HABITS.protein]: food?.protein != null && food.protein >= foodTargets(s, day).protein,
     [PLAN_HABITS.gym]: !!s.training.sessions[day]?.finished,
     [SLEEP_HABIT]: sleepMinutes(s.sleep?.[day]) >= SLEEP_GOAL_MIN,
+    [MACROS_HABIT]: macrosHit(food, foodTargets(s, day).protein, kcalGoal(s, day)),
+    ...reviewTicks(s.journal?.[day]),
   };
   const names = new Set(added.map((h) => nameKey(h.name)));
   return Object.keys(logged)
@@ -271,7 +274,7 @@ function caughtUp(s, added) {
 
 /**
  * A day's food set to { kcal, protein } (both null clears it). Ticks "Log food", and
- * "Protein" once it's reached (today only, see autoComplete).
+ * "Protein" and "Macros" once they're reached (today only, see autoComplete).
  */
 function withFood(s, day, { kcal, protein }) {
   const food = { ...s.body.food };
@@ -283,6 +286,8 @@ function withFood(s, day, { kcal, protein }) {
   if (protein != null || was.protein != null) {
     const goal = foodTargets(next, day).protein;
     next.completions = goesBy(next, PLAN_HABITS.protein, day, was.protein != null && was.protein >= goal, protein != null && protein >= goal);
+    const hit = (f) => macrosHit(f, goal, kcalGoal(next, day));
+    next.completions = goesBy(next, MACROS_HABIT, day, hit(was), hit(food[day]));
   }
   return { body: next.body, completions: next.completions };
 }
@@ -630,12 +635,15 @@ export function StoreProvider({ children }) {
         return { quits, money: capMoved({ ...s, quits }) };
       });
     },
-    /** Saving a review that says you slept 7 h or more ticks "Sleep 7+ h" (today only). */
+    /** Saving a review ticks what it shows (today only): "Sleep 7+ h" when it says so, and see reviewTicks. */
     saveJournal(day, entry) {
       update((s) => {
         const next = { ...s, journal: { ...s.journal, [day]: entry } };
         const slept = (e) => !!e?.reviewed && SLEEP_OPTIONS_7.includes(e.sleep);
-        return { journal: next.journal, completions: goesBy(next, SLEEP_HABIT, day, slept(s.journal[day]), slept(entry)) };
+        next.completions = goesBy(next, SLEEP_HABIT, day, slept(s.journal[day]), slept(entry));
+        const [was, is] = [reviewTicks(s.journal[day]), reviewTicks(entry)];
+        for (const name of Object.keys(is)) next.completions = goesBy(next, name, day, was[name], is[name]);
+        return { journal: next.journal, completions: next.completions };
       });
     },
     /** The party for a milestone (by when it was reached) only comes once. */
