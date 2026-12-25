@@ -59,6 +59,9 @@ const latestWeight = (state, upTo) => {
   return days.length ? state.body.weights[days[days.length - 1]] : null;
 };
 
+/** What is under an exercise's name: when and how long, and why its calories aren't added. */
+const exerciseMeta = (e) => [e.at, e.minutes && `${e.minutes} min`, e.auto && 'From your workout in Train', e.planned && 'Already in your plan'].filter(Boolean).join(' · ');
+
 /** The calorie diary: goal − food + exercise = remaining, meals, exercise and your goal. */
 export default function CaloriesView() {
   const { state, logWeight, deleteDiary, deleteDiaryMany, duplicateDiary, moveDiary, repeatDiary, addBurn, deleteBurn, saveMeal, finishDiary, setDayNote } = useStore();
@@ -525,17 +528,23 @@ export default function CaloriesView() {
         {r.exercise.list.map((e) => (
           <Pressable
             key={e.id}
-            onPress={e.auto ? undefined : () => ask('Delete this exercise?', `${e.name}, ${e.kcal} kcal`, 'Delete', () => deleteBurn(day, e.id))}
+            onPress={
+              e.auto
+                ? undefined
+                : e.from === 'health'
+                  ? () => ask('Leave this one out?', `${e.name}, ${e.kcal} kcal. It stays in Apple Health.`, 'Leave out', () => deleteBurn(day, e.id))
+                  : () => ask('Delete this exercise?', `${e.name}, ${e.kcal} kcal`, 'Delete', () => deleteBurn(day, e.id))
+            }
             disabled={e.auto}
             accessibilityRole={e.auto ? 'text' : 'button'}
-            accessibilityLabel={`${e.name}, ${e.kcal} calories`}
+            accessibilityLabel={[e.name, `${e.kcal} calories`, exerciseMeta(e)].filter(Boolean).join(', ')}
             style={styles.exEntry}
           >
             <View style={{ flex: 1 }}>
               <Text style={styles.entryName}>{e.name}</Text>
-              {e.auto ? <Text style={styles.entryMeta}>From your workout in Train</Text> : null}
+              {exerciseMeta(e) ? <Text style={styles.entryMeta}>{exerciseMeta(e)}</Text> : null}
             </View>
-            <Text style={styles.entryKcal}>{fmt(e.kcal)}</Text>
+            <Text style={[styles.entryKcal, e.planned && { color: colors.muted }]}>{fmt(e.kcal)}</Text>
           </Pressable>
         ))}
         {burn ? (

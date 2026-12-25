@@ -19,7 +19,7 @@ const sample = __DEV__ ? require('./healthSample').healthSample : null;
 const READS = [
   ['sleep', 'Sleep', 'Fills in your nights'],
   ['steps', 'Steps', 'Ticks your steps habit'],
-  ['workout', 'Workouts', 'Ticks gym or cardio, and times your workout'],
+  ['workout', 'Workouts', 'Ticks gym or cardio, and goes into Exercise'],
   ['weight', 'Weight', 'Becomes your weigh-in'],
   ['water', 'Water', 'Adds to what you log here'],
   ['fat', 'Body fat', 'Goes into your plan'],

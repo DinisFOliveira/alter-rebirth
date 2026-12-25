@@ -21,7 +21,7 @@ import { placesOf, pointsFor, pointsIn, worth } from './strongest';
 import { exerciseInfo, fromLibrary, makeSession } from './training';
 import { STEPS, walletTotal } from './wallet';
 
-export const DEMO_VERSION = 28;
+export const DEMO_VERSION = 29;
 
 const DAYS = 135;
 const GOOD = 0.75; // of the days; on the others some things still get done, which makes it about 75% in all
@@ -379,6 +379,14 @@ function makeUp(seed, now) {
     delete tickedAt[d]?.[off];
   }
 
+  // ----- What the watch recorded besides the gym: a run on the cardio days, and today's walk -----
+  const exercise = {};
+  days.forEach(({ day }, i) => {
+    const ran = completions[day]?.includes(habitOf('Cardio').id);
+    const [name, kcal, minutes, at] = ran ? ['Running', 236 + ((i * 37) % 60), 24 + (i % 6), '18:35'] : ['Walking', 187, 43, '17:20'];
+    if (ran || (day === today && past(day, 1090))) exercise[day] = [{ id: `h${msAt(day, 1040)}`, name, kcal, minutes, at, from: 'health' }];
+  });
+
   // ----- Reviews: how a day felt goes with how it went -----
   const journal = {};
   for (const { day, good, away, weekday } of days) {
@@ -471,7 +479,7 @@ function makeUp(seed, now) {
     alterName: 'Nova',
     program: { startDay: first, judgeFrom: first, planCore: true, coreIds, coreHistory: [{ from: first, ids: coreIds }], xpRules: [{ from: first, key: NEW_RULES, soft: true }] },
     body: { weights, food, inbody },
-    nutrition: { goal, diary, exercise: {}, foods: [], recent: [], done: Object.fromEntries(days.filter((d) => d.day !== today && d.good && diary[d.day]).map((d) => [d.day, true])), notes: {} },
+    nutrition: { goal, diary, exercise, foods: [], recent: [], done: Object.fromEntries(days.filter((d) => d.day !== today && d.good && diary[d.day]).map((d) => [d.day, true])), notes: {} },
     training,
     board: demoBoard(training, today, 'Alex'),
     sleep,
