@@ -37,9 +37,12 @@ if (supported) {
   });
   // Buttons only where something writes the answer down with the app closed: the installed iPhone app, not Expo Go.
   if (requireOptionalNativeModule('AlterShortcuts')) {
-    for (const [category, buttons] of Object.entries(BUTTONS)) {
-      Notifications.setNotificationCategoryAsync(category, buttons.map(({ id, title }) => ({ identifier: id, buttonTitle: title, options: { opensAppToForeground: false } }))).catch(() => {});
-    }
+    // One at a time: asked for all together, Expo only keeps the last group.
+    (async () => {
+      for (const [category, buttons] of Object.entries(BUTTONS)) {
+        await Notifications.setNotificationCategoryAsync(category, buttons.map(({ id, title }) => ({ identifier: id, buttonTitle: title, options: { opensAppToForeground: false } })));
+      }
+    })().catch(() => {});
   }
   // Tapping one goes to what it is about, also when that tap is what opened the app.
   let last = null;
