@@ -1,28 +1,29 @@
 import React, { useState } from 'react';
-import { ActivityIndicator, Pressable, ScrollView, Share, Text, TextInput, View } from 'react-native';
+import { ActivityIndicator, Pressable, Share, Text, TextInput, View } from 'react-native';
 import * as Haptics from 'expo-haptics';
 import Frame, { accountStyles, Safe, updatedText } from './AccountFrame';
-import { codeText, invitation, liftTable, readCode, sharedLifts, standing } from './board';
+import { codeText, invitation, latestRecords, pastWeeks, readCode, standing } from './board';
 import { joinGroup, leaveGroup, startGroup } from './boardApi';
+import BoardBody from './BoardBody';
+import { monthName } from './cardRules';
 import { Button, Card, Segments } from './components';
-import { askDelete, Chip, moneyStyles as ui, TextLink } from './moneyUi';
-import { looks, raceOf } from './race';
+import { askDelete, dayName, moneyStyles as ui, TextLink } from './moneyUi';
+import { shortDate } from './plan';
+import { looks, monthDays, raceOf } from './race';
 import RaceChart, { Badge } from './RaceChart';
 import { useStore } from './store';
 import { accentStyles, colors, num, numBold, pixel } from './theme';
 
 const VIEWS = [
-  ['week', 'This week'],
-  ['lifts', 'Strength'],
-  ['up', 'Progress'],
+  ['week', 'Week'],
+  ['body', 'Body'],
+  ['month', 'Records'],
 ];
 const NOTES = {
   week: 'By sets, warm-ups left out. Every Monday starts at zero.',
-  lifts: 'By estimated max: a good set of five counts, so nobody has to risk a single.',
-  up: 'Over your last four weeks. Here the strongest has no head start.',
+  body: 'By your best set of the last 12 weeks. Stop training a muscle and someone else takes it.',
+  month: 'A record is beating your own best on an exercise, so the strongest has no head start. It starts again every month.',
 };
-const TITLES = { week: 'Sets this week', up: 'Stronger than 4 weeks ago' };
-const MOST_LIFTS = 10;
 const MEDALS = [colors.gold, '#C9CEDA', '#D08B5B'];
 
 /** The leaderboard: the tables of your group, or how to start one. */
@@ -74,7 +75,7 @@ function Join({ mine, old, error: why, onClose }) {
       <Button label={busy === 'start' ? 'Starting…' : 'Start a new group'} outline color={colors.accentText} onPress={() => enter('start', () => startGroup(called, mine))} disabled={!!busy || !called} />
       {old ? <Button label="Forget the old group" outline color={colors.danger} onPress={exitBoard} disabled={!!busy} style={{ marginTop: 10 }} /> : null}
       <Safe>
-        Only people with the code see it: your name here, your best sets, how they grew and this week&apos;s workouts. Your weight, food, habits and money are never shared. It gives no XP.
+        Only people with the code see it: your name here, your best sets, your records and how much you train. Your weight, food, habits and money are never shared. It gives no XP.
       </Safe>
     </Frame>
   );
@@ -83,16 +84,16 @@ function Join({ mine, old, error: why, onClose }) {
 function Group({ board, live, today, onClose }) {
   const { exitBoard } = useStore();
   const [view, setView] = useState('week');
-  const [picked, setPicked] = useState(null);
   const [leaving, setLeaving] = useState(false);
-  const lifts = sharedLifts(board);
-  const lift = lifts.includes(picked) ? picked : lifts[0];
   const [one, setOne] = useState(null); // whose line stands out
-  const { rows, lines } = view === 'lifts' && !lift ? { rows: [], lines: [] } : raceOf(board, view, lift, today);
   const look = looks(board);
-  const { place, text } = standing(rows, view);
-  const title = TITLES[view] || `${lift} · estimated max`;
-  const unit = view === 'week' ? '' : view === 'up' ? '%' : rows[0]?.value.endsWith('kg') ? ' kg' : '';
+  const table = (rows) => (
+    <View style={styles.table}>
+      {rows.map((r) => (
+        <Row key={r.id} row={r} look={look[r.id]} picked={r.id === one} onPress={view === 'body' ? null : () => setOne(r.id === one ? null : r.id)} />
+      ))}
+    </View>
+  );
   const alone = board.members.length < 2;
 
   const gone = () => {
@@ -124,35 +125,9 @@ function Group({ board, live, today, onClose }) {
       ) : (
         <>
           <Segments options={VIEWS} value={view} onChange={setView} />
-          {view === 'lifts' && lifts.length ? (
-            <ScrollView horizontal showsHorizontalScrollIndicator={false} style={styles.lifts} contentContainerStyle={styles.liftsIn} accessibilityRole="radiogroup" accessibilityLabel="Exercise">
-              {lifts.slice(0, MOST_LIFTS).map((name) => {
-                const lead = liftTable(board, name)[0]?.me;
-                return <Chip key={name} role="radio" on={name === lift} label={`${lead ? '👑 ' : ''}${name}`} a11y={lead ? `${name}, you lead` : name} onPress={() => setPicked(name)} />;
-              })}
-            </ScrollView>
-          ) : null}
-          <Card>
-            {lines.length ? (
-              <>
-                <View style={styles.head}>
-                  {place ? <Text style={styles.place}>{place}</Text> : null}
-                  <View style={{ flex: 1 }}>
-                    <Text style={styles.gap}>{text}</Text>
-                    <Text style={styles.sub}>{title}</Text>
-                  </View>
-                </View>
-                <RaceChart lines={lines} look={look} view={view} about={`${view} ${lift}`} unit={unit} picked={lines.some((l) => l.id === one) ? one : null} label={`${title}. ${rows.filter((r) => r.rank).map((r) => `${r.rank}. ${r.name}, ${r.value}`).join('. ')}`} />
-              </>
-            ) : (
-              <Text style={ui.line}>{view === 'week' ? 'Nobody trained this week yet. The first set takes the lead.' : view === 'up' ? 'The race starts when someone has two weeks of workouts.' : 'No exercise in common yet. Lifts that two of you have done show up here.'}</Text>
-            )}
-            <View style={styles.table}>
-              {rows.map((r) => (
-                <Row key={r.id} row={r} look={look[r.id]} picked={r.id === one} onPress={() => setOne(r.id === one ? null : r.id)} />
-              ))}
-            </View>
-          </Card>
+          {view === 'body' ? <BoardBody board={board} look={look} today={today} table={table} /> : <Race key={view} board={board} look={look} view={view} today={today} one={one} table={table} />}
+          {view === 'week' ? <Winners board={board} look={look} today={today} /> : null}
+          {view === 'month' ? <Feed board={board} look={look} today={today} /> : null}
           <Text style={styles.note}>{NOTES[view]}</Text>
         </>
       )}
@@ -181,15 +156,107 @@ function Group({ board, live, today, onClose }) {
   );
 }
 
+/** Everyone's line this week or this month, and the table. */
+function Race({ board, look, view, today, one, table }) {
+  const { rows, lines } = raceOf(board, view, null, today);
+  const { place, text } = standing(rows, view);
+  const title = view === 'week' ? 'Sets this week' : `Records in ${monthName(today.slice(0, 7))}`;
+  const month = today.slice(0, 8);
+  return (
+    <Card>
+      {lines.length ? (
+        <>
+          <View style={styles.head}>
+            {place ? <Text style={styles.place}>{place}</Text> : null}
+            <View style={{ flex: 1 }}>
+              <Text style={styles.gap}>{text}</Text>
+              <Text style={styles.sub}>{title}</Text>
+            </View>
+          </View>
+          <RaceChart
+            lines={lines}
+            look={look}
+            about={view}
+            ends={view === 'month' ? [shortDate(`${month}01`), shortDate(`${month}${monthDays(today)}`)] : null}
+            picked={lines.some((l) => l.id === one) ? one : null}
+            label={`${title}. ${rows.map((r) => `${r.rank}. ${r.name}, ${r.value}`).join('. ')}`}
+          />
+        </>
+      ) : (
+        <Text style={ui.line}>{view === 'week' ? 'Nobody trained this week yet. The first set takes the lead.' : `No records in ${monthName(today.slice(0, 7))} yet. Beat your own best on any exercise.`}</Text>
+      )}
+      {table(rows)}
+    </Card>
+  );
+}
+
+/** Who won each of the last weeks. */
+function Winners({ board, look, today }) {
+  const weeks = pastWeeks(board, today);
+  if (!weeks.some((w) => w.sets)) return null;
+  const wins = (id) => weeks.filter((w) => w.ids.includes(id)).length;
+  const mine = wins(board.id);
+  return (
+    <Card>
+      <View style={styles.between}>
+        <Text style={styles.cardTitle}>Past winners</Text>
+        <Text style={styles.sub}>{mine ? `You won ${mine} of ${weeks.length}` : 'None is yours yet'}</Text>
+      </View>
+      <View style={styles.weeks}>
+        {weeks.map((w) => {
+          const who = w.ids.includes(board.id) ? board.id : w.ids[0];
+          const names = w.ids.map((id) => board.members.find((m) => m.id === id).name).join(' and ');
+          return (
+            <View key={w.from} style={styles.week} accessible accessibilityLabel={`Week of ${shortDate(w.from)}: ${names ? `${names}, ${w.sets} sets` : 'nobody trained'}`}>
+              {who ? <Badge look={look[who]} size={30} ring="transparent" /> : <View style={styles.off} />}
+              <Text style={styles.weekSets}>{w.sets || '–'}</Text>
+              <Text style={styles.weekDay} numberOfLines={1}>
+                {`${Number(w.from.slice(8))}/${Number(w.from.slice(5, 7))}`}
+              </Text>
+            </View>
+          );
+        })}
+      </View>
+    </Card>
+  );
+}
+
+/** The latest records, yours and theirs. */
+function Feed({ board, look, today }) {
+  const list = latestRecords(board, today);
+  if (!list.length) return null;
+  return (
+    <Card>
+      <Text style={styles.cardTitle}>Latest</Text>
+      {list.map((n) => (
+        <View key={n.key} style={styles.news} accessible accessibilityLabel={`${n.me ? 'You' : n.name}, ${n.lift}, ${n.set}, was ${n.was}, ${dayName(n.day, today)}`}>
+          <Badge look={look[n.id]} size={34} ring="transparent" />
+          <View style={{ flex: 1 }}>
+            <Text style={styles.name} numberOfLines={1}>
+              {n.lift}
+            </Text>
+            <Text style={styles.sub}>{`${n.me ? 'You' : n.name} · ${dayName(n.day, today)}`}</Text>
+          </View>
+          <View style={{ alignItems: 'flex-end' }}>
+            <Text style={styles.newsSet}>{n.set}</Text>
+            <Text style={styles.sub}>{`was ${n.was}`}</Text>
+          </View>
+        </View>
+      ))}
+    </Card>
+  );
+}
+
 /** A place in the table. Tap it and that line stands out. */
 function Row({ row: { rank, name, me, value, sub }, look, picked, onPress }) {
   return (
     <Pressable
-      onPress={rank ? onPress : undefined}
-      accessibilityRole="button"
+      onPress={onPress}
+      disabled={!onPress}
+      accessibilityRole={onPress ? 'button' : undefined}
       accessibilityState={{ selected: picked }}
       accessibilityLabel={`${rank ? `${rank}. ` : ''}${me ? `You, ${name}` : name}, ${value}, ${sub}`}
-      accessibilityHint={rank ? 'Shows only this line' : undefined}
+      accessibilityHint={onPress ? 'Shows only this line' : undefined}
       style={({ pressed }) => [styles.row, me && styles.mine, picked && { borderColor: look.color }, pressed && { opacity: 0.7 }]}
     >
       <Text style={[styles.rank, { color: MEDALS[rank - 1] || colors.muted }]} maxFontSizeMultiplier={1.2}>
@@ -201,7 +268,9 @@ function Row({ row: { rank, name, me, value, sub }, look, picked, onPress }) {
           {name}
           {me ? <Text style={styles.you}> · you</Text> : null}
         </Text>
-        <Text style={styles.sub}>{sub}</Text>
+        <Text style={styles.sub} numberOfLines={1}>
+          {sub}
+        </Text>
       </View>
       <Text style={styles.value}>{value}</Text>
     </Pressable>
@@ -209,8 +278,15 @@ function Row({ row: { rank, name, me, value, sub }, look, picked, onPress }) {
 }
 
 const styles = accentStyles(() => ({
-  lifts: { marginHorizontal: -20, marginBottom: 14, flexGrow: 0 },
-  liftsIn: { paddingHorizontal: 20, gap: 8 },
+  between: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', gap: 10 },
+  cardTitle: { color: colors.text, fontSize: 17, fontWeight: '700' },
+  weeks: { flexDirection: 'row', marginTop: 14, marginHorizontal: -4 },
+  week: { flex: 1, alignItems: 'center', gap: 3 },
+  off: { width: 30, height: 30, borderRadius: 15, borderWidth: 1.5, borderColor: colors.borderHi, borderStyle: 'dashed' },
+  weekSets: { color: colors.text, fontSize: 14, ...numBold },
+  weekDay: { color: colors.muted, fontSize: 11, ...num },
+  news: { flexDirection: 'row', alignItems: 'center', gap: 10, minHeight: 56 },
+  newsSet: { color: colors.text, fontSize: 15, ...numBold },
   head: { flexDirection: 'row', alignItems: 'center', gap: 12, marginBottom: 6 },
   // Not in the pixel font: its 2 looks like an 8.
   place: { color: colors.accentText, fontSize: 36, ...numBold },

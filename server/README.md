@@ -7,9 +7,9 @@ You start a group in the app, get a code like `ABCD-EFGH` and send it to your fr
 ## What it keeps
 
 - the name you chose
-- your best set of each exercise, and how it grew over the last 12 weeks
-- how much stronger you got in the last four weeks
-- this week's workouts: days, sets and kilos
+- your best set of each exercise in the last 12 weeks, and how it grew
+- this week's workouts: days, sets and kilos, and the sets of the 8 weeks before
+- this month's records
 - when your app last sent something
 
 There are no accounts, emails or passwords, and it doesn't keep IP addresses. Only the people in your group get to see it. When you leave, or after 90 days without a sign of your app, you are deleted. Cloudflare can restore a database for 7 days, so a last trace is gone a week after that.

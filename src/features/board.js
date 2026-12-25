@@ -7,32 +7,30 @@
  *   name: yours, typed for the group. Never the alter's: that one is private
  *   members = [{ id, name, at, scores }], you included; sent: the scores you sent last, as text; news: who passed whom
  * scores = {
- *   lifts: { 'Bench press': [kg, reps] },   the best set ever, kg 0 for moves with your own weight
- *   past: { 'Bench press': [82, 82, 86.5] },  the best one at the end of each of the last 12 weeks, this one last
+ *   lifts: { 'Bench press': [kg, reps] },   the best set of the last 12 weeks, kg 0 for moves with your own weight
+ *   past: { 'Bench press': [82, 82, 86.5] },  what it was at the end of each of those weeks, this one last
  *   week: { from, days, sets, kg, by },     this week's workouts; by: the sets so far at the end of each day
- *   up: { part, lifts, line } | null,       how much stronger than four weeks ago (0.05 is 5%), over how many lifts;
- *                                           line: how it got there, a point every four days
+ *   weeks: [40, 52, 0, ...],                the sets of the 8 weeks before it, the latest last
+ *   records: { month, by, last },           this month's: by: how many so far at the end of each day, and the latest:
+ *                                           [[exercise, day, kg, reps, and the best until then: kg, reps]]
  * }
+ * What you stop doing goes away after those 12 weeks: a place has to be kept.
  * Only exercises of the app's own list are sent: a name you made up stays yours.
  */
 import { EXERCISES } from './exercises';
-import { dayKey, daysBetween, shiftDay } from './dates';
+import { daysBetween, shiftDay } from './dates';
 import { perObject } from './memo';
-import { countSets, e1rm, hasWork, isWork, sessionKg, weekStart } from './training';
+import { bestIn, labelOf, MOST_REPS, muscleOf, PLACES, toBeat } from './strongest';
+import { countSets, e1rm, hasWork, isWork, prsOn, sessionKg, setScore, weekStart } from './training';
 
-/** A set longer than this says little about how heavy you can go. */
-const MOST_REPS = 12;
 const MOST_LIFTS = 40;
-/** Progress: the last four weeks, next to the eight before them. */
-const NOW_DAYS = 28;
-const BEFORE_DAYS = 56;
-/** Of a line that shows how someone got where they are. */
+/** 60 kg on one of these isn't 60 kg on the one in another gym. */
+const DIFFER = ['machine', 'cable'];
+/** How long a set counts, and how far back a line goes. */
 const PAST_WEEKS = 12;
-const UP_POINTS = 7;
-/** One good day on one machine isn't getting stronger: it takes this many lifts. */
-export const UP_LIFTS = 3;
-
-const back = (day, n) => shiftDay(day, -n);
+/** Finished weeks you can look back on. */
+export const OLD_WEEKS = 8;
+const MOST_NEWS = 6;
 
 /** The best set of each day, for every exercise that can be compared: { name: { own, days: [{ day, v, kg, reps }] } }. */
 const bestSets = perObject((sessions) => {
@@ -45,8 +43,8 @@ const bestSets = perObject((sessions) => {
       const own = info.equip === 'bodyweight';
       for (const s of ex.sets) {
         // A pull-up with a belt can't be measured against one without it.
-        if (!isWork(s) || !(s.reps > 0) || (own ? s.kg > 0 : !(s.kg > 0) || s.reps > MOST_REPS)) continue;
-        const v = own ? s.reps : e1rm(s.kg, s.reps);
+        if (!isWork(s) || !(s.reps > 0) || (own ? s.kg > 0 : !(s.kg > 0))) continue;
+        const v = worth([own ? 0 : s.kg, s.reps]);
         const line = (out[ex.name] ||= { own, days: [] });
         const last = line.days[line.days.length - 1];
         const set = { day, v, kg: own ? 0 : s.kg, reps: s.reps };
@@ -59,30 +57,30 @@ const bestSets = perObject((sessions) => {
 });
 
 const r1 = (n) => Math.round(n * 10) / 10;
-const r3 = (n) => Math.round(n * 1000) / 1000;
 const top = (days) => days.reduce((a, b) => (b.v > a.v ? b : a));
 
-/** How much stronger you got: the average over your lifts, or null while there is too little to tell. */
-function progress(lines, today) {
-  const now = back(today, NOW_DAYS - 1);
-  const before = back(now, BEFORE_DAYS);
-  const parts = [];
-  for (const { own, days } of Object.values(lines)) {
-    if (own) continue;
-    const old = days.filter((d) => d.day >= before && d.day < now);
-    const recent = days.filter((d) => d.day >= now && d.day <= today);
-    // New to it: the first day is where you started.
-    const from = old.length ? top(old) : recent.shift();
-    if (!from || !recent.length) continue;
-    parts.push((until) => {
-      const so = recent.filter((d) => d.day <= until);
-      return so.length ? Math.min(0.5, Math.max(-0.2, top(so).v / from.v - 1)) : 0;
-    });
+const mondayBack = (from, n) => shiftDay(from, -7 * n);
+
+/** This month's records, the same ones Train counts in each workout, and the latest with the set they beat. */
+function recordsOf(sessions, today) {
+  const month = today.slice(0, 7);
+  const by = Array(Number(today.slice(8))).fill(0);
+  const last = [];
+  const best = {};
+  for (const day of Object.keys(sessions).sort()) {
+    if (day > today) break;
+    const done = sessions[day].finished !== false;
+    const names = done && day.slice(0, 7) === month ? prsOn({ sessions }, day) : [];
+    for (let i = Number(day.slice(8)) - 1; names.length && i < by.length; i += 1) by[i] += names.length;
+    for (const { name, sets } of sessions[day].exercises || []) {
+      const set = sets.filter((s) => isWork(s) && s.reps > 0).reduce((a, b) => (a && setScore(a) >= setScore(b) ? a : b), null);
+      if (!set || (best[name] && setScore(best[name]) >= setScore(set))) continue;
+      // The name of an exercise you made up stays on your phone.
+      if (names.includes(name) && best[name] && EXERCISES[name] && !EXERCISES[name].secs) last.push([name, day, set.kg || 0, set.reps, best[name].kg || 0, best[name].reps]);
+      best[name] = set;
+    }
   }
-  if (parts.length < UP_LIFTS) return null;
-  const at = (until) => Math.max(0, r3(parts.reduce((n, part) => n + part(until), 0) / parts.length));
-  const line = Array.from({ length: UP_POINTS }, (_, i) => at(back(today, ((UP_POINTS - 1 - i) * NOW_DAYS) / UP_POINTS)));
-  return { part: at(today), lifts: parts.length, line: [0, ...line] };
+  return { month, by, last: last.reverse().slice(0, MOST_NEWS) };
 }
 
 /** Everything the others get to see. */
@@ -92,28 +90,41 @@ export function myScores(training, today) {
   const from = weekStart(today);
   const soFar = daysBetween(from, today) + 1;
   const week = { from, days: 0, sets: 0, kg: 0, by: Array(soFar).fill(0) };
+  const weeks = Array(OLD_WEEKS).fill(0);
   for (const [day, s] of Object.entries(sessions)) {
-    if (day < from || day > today || s.finished === false || !hasWork(s)) continue;
+    if (day > today || s.finished === false || !hasWork(s)) continue;
+    if (day < from) {
+      const ago = daysBetween(weekStart(day), from) / 7;
+      if (ago <= OLD_WEEKS) weeks[OLD_WEEKS - ago] += countSets(s);
+      continue;
+    }
     week.days += 1;
     week.sets += countSets(s);
     week.kg += Math.round(sessionKg(s));
     for (let i = daysBetween(from, day); i < soFar; i += 1) week.by[i] += countSets(s);
   }
+  const oldest = shiftDay(today, -7 * PAST_WEEKS);
   const last = (name) => lines[name].days[lines[name].days.length - 1].day;
-  const names = Object.keys(lines).sort((a, b) => last(b).localeCompare(last(a)) || a.localeCompare(b));
+  const names = Object.keys(lines).filter((name) => last(name) > oldest && last(name) <= today).sort((a, b) => last(b).localeCompare(last(a)) || a.localeCompare(b));
   const lifts = {};
   const past = {};
+  /** The best one in the 12 weeks up to a day. */
+  const bestAt = (days, end) => {
+    const start = shiftDay(end, -7 * PAST_WEEKS);
+    const those = days.filter((d) => d.day > start && d.day <= end);
+    return those.length ? top(those) : null;
+  };
   for (const name of names.slice(0, MOST_LIFTS)) {
     const { days } = lines[name];
-    const { kg, reps } = top(days);
+    const { kg, reps } = bestAt(days, today);
     lifts[name] = [kg, reps];
     past[name] = Array.from({ length: PAST_WEEKS }, (_, i) => {
-      const next = shiftDay(from, -7 * (PAST_WEEKS - 2 - i)); // the Monday after that week
-      const done = days.filter((d) => d.day < next && d.day <= today);
-      return done.length ? r1(top(done).v) : null;
+      const sunday = shiftDay(from, 6 - 7 * (PAST_WEEKS - 1 - i));
+      const set = bestAt(days, sunday < today ? sunday : today);
+      return set ? r1(set.v) : null;
     });
   }
-  return { lifts, past, week, up: progress(lines, today) };
+  return { lifts, past, week, weeks, records: recordsOf(sessions, today) };
 }
 
 // ---------- The tables ----------
@@ -121,7 +132,7 @@ export function myScores(training, today) {
 const plain = (kg) => `${Math.round(kg * 100) / 100}`;
 const plural = (n, one) => `${n} ${one}${n === 1 ? '' : 's'}`;
 /** What a set is worth in a table: kilos of an estimated max, or repetitions. */
-export const worth = ([kg, reps]) => (kg > 0 ? e1rm(kg, reps) : reps);
+export const worth = ([kg, reps]) => (kg > 0 ? e1rm(kg, Math.min(reps, MOST_REPS)) : reps);
 
 /** Best first, by `score`. The same result shares the place. */
 function ranked(rows, me) {
@@ -141,30 +152,106 @@ export function weekTable({ members, id }, today) {
   );
 }
 
-/** Who got stronger. The ones it can't tell about come last, without a place: too few workouts, or gone quiet. */
-export function progressTable({ members, id }, today) {
-  const quiet = (m) => daysBetween(dayKey(new Date(m.at)), today) >= NOW_DAYS;
-  const has = (m) => m.scores?.up?.lifts >= UP_LIFTS && !quiet(m);
-  return [
-    ...ranked(
-      members.filter(has).map(({ id: who, name, scores: { up } }) => ({ id: who, name, score: Math.round(up.part * 1000), value: `+${(up.part * 100).toFixed(1)}%`, sub: plural(up.lifts, 'lift') })),
-      id
-    ),
-    ...members.filter((m) => !has(m)).map((m) => ({ id: m.id, name: m.name, me: m.id === id, rank: null, value: '–', sub: quiet(m) ? 'Quiet for four weeks' : 'Needs two weeks of workouts' })),
-  ];
+/** The sets someone did in the week of that Monday. */
+function setsIn({ scores }, monday) {
+  const { week, weeks } = scores || {};
+  if (!week) return 0;
+  const ago = daysBetween(monday, week.from) / 7;
+  return ago === 0 ? week.sets : (ago > 0 && weeks?.[weeks.length - ago]) || 0;
 }
 
-/** The ones everybody asks about. */
-const CLASSICS = ['Bench press', 'Squat', 'Deadlift', 'Overhead press', 'Pull-up'];
+/** Who won the weeks before this one, oldest first: [{ from, sets, ids }]. A draw has two winners, a week off none. */
+export function pastWeeks({ members }, today) {
+  return Array.from({ length: OLD_WEEKS }, (_, i) => {
+    const from = mondayBack(weekStart(today), OLD_WEEKS - i);
+    const all = members.map((m) => [m.id, setsIn(m, from)]);
+    const sets = Math.max(...all.map((x) => x[1]));
+    return { from, sets, ids: sets ? all.filter((x) => x[1] === sets).map((x) => x[0]) : [] };
+  });
+}
 
-/** The lifts at least two of you have done: the classics, then the most shared and the biggest. */
-export function sharedLifts({ members }) {
+/** This month's records, everyone against their own best: the strongest has no head start. */
+export function monthTable({ members, id }, today) {
+  return ranked(
+    members.map((m) => {
+      const { by = [], last = [] } = m.scores?.records?.month === today.slice(0, 7) ? m.scores.records : {};
+      const n = by[by.length - 1] || 0;
+      return { id: m.id, name: m.name, score: n, value: plural(n, 'record'), sub: n ? (last[0] ? `Last: ${last[0][0]}` : '') : 'Nothing yet' };
+    }),
+    id
+  );
+}
+
+const setText = (kg, reps) => (kg > 0 ? `${plain(kg)} kg × ${reps}` : plural(reps, 'rep'));
+
+/** The group's latest records this month: [{ key, id, name, me, lift, day, set, was }]. */
+export function latestRecords({ members, id }, today) {
+  return members
+    .flatMap((m) =>
+      (m.scores?.records?.month === today.slice(0, 7) ? m.scores.records.last || [] : []).map(([lift, day, kg, reps, kg0, reps0]) => ({ key: `${m.id} ${day} ${lift}`, id: m.id, name: m.name, me: m.id === id, lift, day, set: setText(kg, reps), was: setText(kg0, reps0) }))
+    )
+    .sort((a, b) => b.day.localeCompare(a.day) || b.me - a.me)
+    .slice(0, MOST_NEWS);
+}
+
+// ---------- The body ----------
+
+/** One muscle, by what your best set for it is worth (see strongest.js). `best`: that set. */
+export function muscleTable({ members, id }, muscle) {
+  return ranked(
+    members.flatMap((m) => {
+      const best = bestIn(m.scores?.lifts, muscle);
+      if (!best) return [];
+      const score = Math.floor(best.value + 1e-6);
+      return [{ id: m.id, name: m.name, score, value: `${best.exact ? '' : '≈ '}${score} kg`, sub: `${setText(best.kg, best.reps)} · ${best.lift}`, best }];
+    }),
+    id
+  );
+}
+
+/** Whose each muscle is: { chest: rows, ... }, the strongest first. */
+export const bodyOf = (board) => Object.fromEntries(PLACES.map((m) => [m, muscleTable(board, m)]));
+
+/** How many muscles each one holds, the most first. Two who are level both do. */
+export function heldTable({ members, id }, body) {
+  return ranked(
+    members.map((m) => ({ id: m.id, name: m.name, score: PLACES.filter((p) => body[p].some((r) => r.id === m.id && r.rank === 1)).length })),
+    id
+  );
+}
+
+/** The muscle to look at first: the one you are closest to taking. With all of them yours, the one closest to being lost. */
+export function nextMuscle(body) {
+  const mine = PLACES.map((m) => {
+    const me = body[m].find((r) => r.me);
+    const first = body[m][0];
+    if (!first) return null;
+    const second = body[m].find((r) => !r.me);
+    return me?.rank === 1 ? { m, gap: second ? 10 + (me.score - second.score) / me.score : 30 } : { m, gap: me ? (first.score - me.score) / first.score : 5 };
+  }).filter(Boolean);
+  return mine.sort((a, b) => a.gap - b.gap)[0]?.m || PLACES[0];
+}
+
+/** What takes a muscle, in your own exercise, or what keeps it: one line. */
+export function planFor(rows, muscle) {
+  const me = rows.find((r) => r.me);
+  if (!rows.length) return 'Free for the first one who trains it.';
+  if (me?.rank === 1) {
+    const second = rows.find((r) => !r.me);
+    return !second ? 'Nobody else trained it in 12 weeks.' : second.rank === 1 ? 'You share it. One more rep makes it yours.' : null;
+  }
+  const set = toBeat(me?.best, muscle, rows[0].score);
+  return set ? `${set.lift} ${setText(set.kg, set.reps)} takes it.` : null;
+}
+
+/** The lifts for a muscle that at least two of you do, the most shared first. Not on machines, which differ from gym to gym. */
+export function sharedLifts({ members }, muscle) {
   const count = {};
-  for (const m of members) for (const name of Object.keys(m.scores?.lifts || {})) if (EXERCISES[name]) count[name] = (count[name] || 0) + 1;
-  const place = (name) => (CLASSICS.includes(name) ? CLASSICS.indexOf(name) : CLASSICS.length);
+  for (const m of members) for (const name of Object.keys(m.scores?.lifts || {})) if (muscleOf(name) === muscle && !DIFFER.includes(EXERCISES[name].equip)) count[name] = (count[name] || 0) + 1;
+  const order = Object.keys(EXERCISES);
   return Object.keys(count)
     .filter((name) => count[name] > 1)
-    .sort((a, b) => place(a) - place(b) || count[b] - count[a] || (EXERCISES[b].rest || 0) - (EXERCISES[a].rest || 0) || a.localeCompare(b));
+    .sort((a, b) => count[b] - count[a] || order.indexOf(a) - order.indexOf(b));
 }
 
 /** One lift: by estimated max, so nobody has to try a single to win. */
@@ -175,7 +262,7 @@ export function liftTable({ members, id }, name) {
       .map((m) => {
         const set = m.scores.lifts[name];
         const [kg, reps] = set;
-        return { id: m.id, name: m.name, score: Math.floor(worth(set) + 1e-6), value: kg > 0 ? `${Math.floor(worth(set) + 1e-6)} kg` : plural(reps, 'rep'), sub: kg > 0 ? `${plain(kg)} kg × ${reps}` : 'In one set' };
+        return { id: m.id, name: m.name, score: Math.floor(worth(set) + 1e-6), value: kg > 0 ? `${Math.floor(worth(set) + 1e-6)} kg` : plural(reps, 'rep'), sub: kg > 0 ? setText(kg, reps) : 'In one set' };
       }),
     id
   );
@@ -184,38 +271,42 @@ export function liftTable({ members, id }, name) {
 /** How far you are from the one ahead, or how far ahead you are: { place, text }. */
 export function standing(rows, view) {
   const me = rows.find((r) => r.me && r.rank);
-  if (!me) return { place: null, text: view === 'up' ? 'Two weeks of workouts and you’re in' : 'You haven’t done this one yet' };
+  if (!me) return { place: null, text: view === 'body' ? 'Not yours yet' : 'You haven’t done this one yet' };
   const others = rows.filter((r) => !r.me && r.rank);
   const place = ordinal(me.rank);
   const other = me.rank === 1 ? others[0] : others.filter((r) => r.rank < me.rank).pop();
   if (!other) return { place, text: 'Nobody else is here yet' };
   const gap = Math.abs(me.score - other.score);
   if (!gap) return { place, text: `Level with ${other.name}` };
-  const much = view === 'up' ? `${(gap / 10).toFixed(1)}%` : view === 'week' ? plural(gap, 'set') : me.value.endsWith('kg') ? `${gap} kg` : plural(gap, 'rep');
+  const much = view === 'month' ? plural(gap, 'record') : view === 'week' ? plural(gap, 'set') : me.value.endsWith('kg') ? `${gap} kg` : plural(gap, 'rep');
   return { place, text: me.rank === 1 ? `${much} ahead of ${other.name}` : `${much} behind ${other.name}` };
 }
 
 // ---------- News ----------
 
-/** Who passed whom between two answers, the best news first, or null: { text, good }. */
+/** Who took what between two answers, the best news first, or null: { text, good }. */
 export function newsBetween(before, after, today) {
-  const table = (board, name) => (name ? liftTable(board, name) : weekTable(board, today));
-  const place = (rows, id) => rows.find((r) => r.id === id)?.rank;
-  const shared = sharedLifts(before);
   const found = [];
-  for (const name of [...sharedLifts(after).filter((n) => shared.includes(n)), null]) {
-    const [old, now] = [table(before, name), table(after, name)];
-    const [mine, mineNow] = [place(old, after.id), place(now, after.id)];
-    if (!mine || !mineNow) continue;
-    for (const r of now) {
-      const theirs = place(old, r.id);
-      if (r.me || !theirs) continue;
-      const where = name ? `on ${name}` : 'this week';
-      // A draw in the week is mostly Monday, with everyone at zero: starting first isn't passing.
-      if (!name && theirs === mine) continue;
-      if (theirs <= mine && mineNow < r.rank) found.push({ text: `You passed ${r.name} ${where}`, good: true });
-      else if (mine <= theirs && r.rank < mineNow) found.push({ text: `${r.name} passed you ${where}`, good: false });
-    }
+  const [old, now] = [bodyOf(before), bodyOf(after)];
+  for (const m of PLACES) {
+    const holds = (rows, id) => rows.some((r) => r.id === id && r.rank === 1);
+    const what = labelOf(m).toLowerCase();
+    if (now[m].length < 2 || !old[m].length) continue;
+    const had = old[m][0];
+    const has = now[m][0];
+    if (has.me && !holds(old[m], has.id) && now[m][1].rank > 1) found.push({ text: `You took ${what} from ${had.name}`, good: true });
+    // Only when you were still training it: what you let go isn't taken. And joining the group isn't taking either.
+    else if (!has.me && had.me && before.members.some((x) => x.id === has.id) && old[m][1]?.rank !== 1 && now[m].some((r) => r.me)) found.push({ text: `${has.name} took ${what} from you`, good: false });
+  }
+  const place = (rows, id) => rows.find((r) => r.id === id)?.rank;
+  const [week, weekNow] = [weekTable(before, today), weekTable(after, today)];
+  const [mine, mineNow] = [place(week, after.id), place(weekNow, after.id)];
+  for (const r of weekNow) {
+    const theirs = place(week, r.id);
+    // A draw is mostly Monday, with everyone at zero: starting first isn't passing.
+    if (r.me || !theirs || !mine || theirs === mine) continue;
+    if (theirs < mine && mineNow < r.rank) found.push({ text: `You passed ${r.name} this week`, good: true });
+    else if (mine < theirs && r.rank < mineNow) found.push({ text: `${r.name} passed you this week`, good: false });
   }
   return found.find((n) => n.good) || found[0] || null;
 }
