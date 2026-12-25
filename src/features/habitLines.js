@@ -5,7 +5,7 @@
  */
 import { fmtDuration, nowHHMM } from './clock';
 import { dayKey } from './dates';
-import { habitKey } from './habitGoals';
+import { habitKey, isAvoiding } from './habitGoals';
 import { nameKey } from './habitPresets';
 import { isGym, timesOf, weekOf } from './habitWeek';
 import { foodTargets } from './nutrition';
@@ -62,7 +62,7 @@ export const HABIT_LINES = {
 /** Habits that take the whole day (or are about not doing something): no "get it out of the way early" for these. In the
  * evening there can still be time for the ones you do. */
 const ALL_DAY = new Set(['Protein', 'Macros', 'Water', 'Steps'].map(nameKey));
-export const isAllDay = (habit, evening) => /^(no|low|less) /i.test(habit.name) || (!evening && ALL_DAY.has(habitKey(habit)));
+export const isAllDay = (habit, evening) => isAvoiding(habit) || (!evening && ALL_DAY.has(habitKey(habit)));
 
 const BY_KEY = new Map(Object.entries(HABIT_LINES).map(([name, lines]) => [nameKey(name), lines]));
 

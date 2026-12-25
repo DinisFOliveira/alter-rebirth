@@ -19,7 +19,7 @@ import { daysBetween, shiftDay } from './dates';
 import { chargeDays, everyOf, nextCharge, yearlyCost } from './costDays';
 import { moneySaved } from './life';
 import { perObject } from './memo';
-import { weekStart } from './training';
+import { hasWork, weekStart } from './training';
 
 export const EMPTY_MONEY = { log: [], noSpend: {}, budget: null, income: null, subs: [], goals: [], wishes: [], movedKept: 0, accounts: [], worth: {}, stepSeen: 0, care: true };
 
@@ -330,6 +330,23 @@ export function usualNames(state, today, max = 4) {
 
 /** The gym's own fee, whose old category is Supplements now. Not "Gym gloves". */
 const GYM_FEE = /^gym( (fee|month|membership|pass))?$|\b(ginasio|solinca|holmes place|crossfit)\b|fitness/;
+/** What the gym costs in a month: { fee, fixed }, from your fixed costs (its name there), or as typed in Settings. */
+export function gymFee(state) {
+  const cost = activeSubs(state).find((s) => GYM_FEE.test(plain(s.name).trim()));
+  if (cost) return { fee: Math.round((yearlyCost(cost) / 12) * 100) / 100, fixed: cost.name };
+  const fee = state.prefs?.gymMonthly;
+  return fee > 0 ? { fee, fixed: null } : null;
+}
+
+/** Gym cost per workout this month: the monthly fee over the workouts so far (null without a fee). */
+export function costPerWorkout(state, today) {
+  const gym = gymFee(state);
+  if (!gym) return null;
+  const month = today.slice(0, 7);
+  const workouts = Object.entries(state.training?.sessions || {}).filter(([d, s]) => d.startsWith(month) && d <= today && hasWork(s)).length;
+  return { fee: gym.fee, workouts, each: workouts ? gym.fee / workouts : null };
+}
+
 /** Looking after yourself: haircut, pharmacy, dentist, creams, the gym itself. */
 const CARE = /haircut|barber|barbearia|barbeir|hair (?:salon|studio)|cabeleireir|hairdresser|farmacia|pharmacy|dentist|\b(corte de cabelo|wells|sephora|notino|druni|primor|skincare|gym|ginasio|solinca|holmes place|crossfit)\b|fitness/;
 
