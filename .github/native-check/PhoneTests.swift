@@ -26,7 +26,8 @@ final class PhoneTests: XCTestCase {
 
   private func say(_ line: String) {
     report.append(line)
-    try? report.joined(separator: "\n").write(to: folder.appendingPathComponent("\(name.contains("Swipes") ? "swipes" : "pages").txt"), atomically: true, encoding: .utf8)
+    let file = name.contains("Swipes") ? "swipes" : name.contains("Widgets") ? "widgets" : "pages"
+    try? report.joined(separator: "\n").write(to: folder.appendingPathComponent("\(file).txt"), atomically: true, encoding: .utf8)
   }
 
   private func shoot(_ name: String) {
@@ -147,5 +148,50 @@ final class PhoneTests: XCTestCase {
       }
     }
     say("done")
+  }
+
+  /// Every widget as the iPhone itself draws it: in the gallery, with what the app has just handed them.
+  func testWidgets() {
+    open()
+    sleep(8) // the pictures are copied for the widgets the first time
+    let home = XCUIApplication(bundleIdentifier: "com.apple.springboard")
+    XCUIDevice.shared.press(.home)
+    sleep(2)
+    home.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.72)).press(forDuration: 2.5)
+    sleep(1)
+    shoot("widget-a-edit")
+    let edit = home.buttons["Edit"]
+    if edit.waitForExistence(timeout: 5) { edit.tap() }
+    let add = home.buttons["Add Widget"]
+    guard add.waitForExistence(timeout: 5) else {
+      say("No way to add a widget\n\(home.debugDescription)")
+      return XCTFail("No way to add a widget")
+    }
+    add.tap()
+    let search = home.searchFields.firstMatch
+    guard search.waitForExistence(timeout: 15) else {
+      say("No search\n\(home.debugDescription)")
+      shoot("widget-b-gallery")
+      return XCTFail("No search in the gallery")
+    }
+    search.tap()
+    search.typeText("Alter")
+    sleep(3)
+    shoot("widget-b-search")
+    // The app's own icon, under the gallery, has the same name: the last one that can be touched is the gallery's.
+    let named = NSPredicate(format: "label BEGINSWITH 'Alter Rebirth'")
+    let rows = (home.collectionViews.cells.matching(named).allElementsBoundByIndex + home.staticTexts.matching(named).allElementsBoundByIndex).filter { $0.isHittable && $0.frame.minY > search.frame.maxY - 1 }
+    guard let row = rows.first else {
+      say("Not in the gallery\n\(home.debugDescription)")
+      return XCTFail("The app is not in the gallery")
+    }
+    row.tap()
+    sleep(4)
+    for at in 1...20 {
+      shoot(String(format: "widget-%02d", at))
+      say("\(at): \(home.staticTexts.allElementsBoundByIndex.filter { $0.isHittable }.map { $0.label }.joined(separator: " | "))")
+      home.coordinate(withNormalizedOffset: CGVector(dx: 0.85, dy: 0.5)).press(forDuration: 0, thenDragTo: home.coordinate(withNormalizedOffset: CGVector(dx: 0.15, dy: 0.5)), withVelocity: XCUIGestureVelocity(rawValue: 1500), thenHoldForDuration: 0)
+      sleep(2)
+    }
   }
 }
