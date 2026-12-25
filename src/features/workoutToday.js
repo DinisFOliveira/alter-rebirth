@@ -43,7 +43,8 @@ export const hurtBy = (training, ex) =>
 export const hurtToAsk = (training, today = dayKey()) => Object.keys(training?.hurts || {}).find((j) => JOINTS[j] && !training.hurts[j]?.physio && !(training.hurts[j]?.until > today)) ?? null;
 
 // Not something to learn from an app that swaps it in by itself: only for who does them already.
-const TRICKY = ['Good morning', 'Deadlift', 'Kettlebell swing', 'Nordic curl', 'Ab wheel rollout', 'Upright row', 'Pike push-up', 'Sumo deadlift', 'Stiff-leg deadlift', 'Rack pull', 'Push press', 'Pendlay row', 'Box squat', 'Sissy squat', 'Glute-ham raise', 'Decline push-up'];
+const TRICKY = ['Good morning', 'Deadlift', 'Kettlebell swing', 'Nordic curl', 'Ab wheel rollout', 'Upright row', 'Pike push-up', 'Sumo deadlift', 'Stiff-leg deadlift', 'Rack pull', 'Push press', 'Pendlay row', 'Box squat', 'Sissy squat', 'Glute-ham raise', 'Decline push-up',
+  'Archer push-up', 'Pseudo planche push-up', 'One-arm push-up', 'Straight-bar dip', 'Ring dip', 'Scapular pull-up', 'Negative pull-up', 'Band-assisted pull-up', 'Chest-to-bar pull-up', 'Archer pull-up', 'Muscle-up', 'Tuck front lever', 'Front lever', 'Tuck front lever row', 'Elevated pike push-up', 'Wall handstand', 'Handstand', 'Handstand push-up', 'Tuck planche', 'Ring curl', 'Bodyweight triceps extension', 'Assisted pistol squat', 'Pistol squat', 'Jump squat', 'Tuck L-sit', 'L-sit', 'Toes-to-bar', 'Dragon flag'];
 const LEGS = ['quads', 'hams'];
 // Listed as a cable exercise, but at home it's a dumbbell: it says nothing about the machines you have.
 const ANYWHERE = 'Overhead triceps extension';

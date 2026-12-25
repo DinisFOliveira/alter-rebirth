@@ -36,7 +36,7 @@ function deviceLocale() {
 }
 
 /** The library programs, one per line, for the prompt. */
-const programList = () => PROGRAMS.map((p) => `- "${p.key}": ${p.name} (${p.level}, ${p.place === 'none' ? 'no equipment' : p.place === 'dumbbells' ? 'dumbbells at home' : 'gym'}). ${p.blurb}`).join('\n');
+const programList = () => PROGRAMS.map((p) => `- "${p.key}": ${p.name} (${p.level}, ${p.place === 'none' ? 'no equipment' : p.place === 'dumbbells' ? 'dumbbells at home' : p.place === 'bar' ? 'calisthenics, with a pull-up bar and parallel bars' : 'gym'}). ${p.blurb}`).join('\n');
 
 /** The prompt to send an AI: it interviews you, then makes the PDF with the plan code. */
 export const planPrompt = (today = dayKey(), locale = deviceLocale()) => `I want a personal plan for the app Alter Rebirth: habits, training, food, sleep and money. Interview me first, then make my plan as a PDF the app can read. Today is ${today}.

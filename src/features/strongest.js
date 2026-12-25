@@ -18,13 +18,13 @@ const TYPICAL = {
   'Bench press': 100, 'Decline bench press': 105, 'Smith machine bench press': 103, 'Dumbbell bench press': 40, 'Dumbbell floor press': 40, 'Machine chest press': 101,
   'Incline bench press': 90, 'Incline dumbbell press': 37, 'Smith machine incline press': 92, 'Incline machine press': 95,
   'Chest fly': 34, 'Low-to-high cable fly': 28, 'Pec deck': 92, 'Dumbbell fly': 25, 'Incline dumbbell fly': 23,
-  Dips: 110, 'Push-up': 85, 'Incline push-up': 80, 'Decline push-up': 88,
+  Dips: 110, 'Straight-bar dip': 105, 'Ring dip': 98, 'Archer push-up': 62, 'Pseudo planche push-up': 60, 'One-arm push-up': 52, 'Push-up': 85, 'Incline push-up': 80, 'Decline push-up': 88,
 
   'Barbell row': 91, 'Pendlay row': 88, 'Dumbbell row': 44, 'T-bar row': 90, 'Chest-supported row': 78, 'Machine row': 92, 'Seated cable row': 88, 'Single-arm cable row': 44, 'Inverted row': 80,
-  'Lat pulldown': 85, 'Close-grip lat pulldown': 87, 'Single-arm lat pulldown': 42, 'Straight-arm pulldown': 42, 'Dumbbell pullover': 40, 'Pull-up': 98, 'Chin-up': 101, 'Neutral-grip pull-up': 100,
+  'Lat pulldown': 85, 'Close-grip lat pulldown': 87, 'Single-arm lat pulldown': 42, 'Straight-arm pulldown': 42, 'Dumbbell pullover': 40, 'Pull-up': 98, 'Chin-up': 101, 'Neutral-grip pull-up': 100, 'Chest-to-bar pull-up': 88, 'Archer pull-up': 78, 'Muscle-up': 76,
   Shrug: 44, 'Barbell shrug': 125, 'Rack pull': 188, 'Machine back extension': 110, 'Back extension': 58,
 
-  'Overhead press': 65, 'Push press': 84, 'Dumbbell shoulder press': 31, 'Arnold press': 27, 'Machine shoulder press': 70, 'Smith machine shoulder press': 72, 'Pike push-up': 70, 'Front raise': 17,
+  'Overhead press': 65, 'Push press': 84, 'Dumbbell shoulder press': 31, 'Arnold press': 27, 'Machine shoulder press': 70, 'Smith machine shoulder press': 72, 'Pike push-up': 70, 'Elevated pike push-up': 75, 'Handstand push-up': 78, 'Front raise': 17,
   'Lateral raise': 17, 'Cable lateral raise': 13, 'Machine lateral raise': 48, 'Upright row': 52,
   'Rear delt fly': 16, 'Cable rear delt fly': 12, 'Reverse pec deck': 58, 'Face pull': 44,
 
@@ -32,10 +32,10 @@ const TYPICAL = {
   'Preacher curl': 42, 'Machine curl': 45, 'Cable curl': 46, 'Behind-the-back cable curl': 17,
   'Hammer curl': 24, 'Rope hammer curl': 46, 'Reverse curl': 36, 'Wrist curl': 23, 'Reverse wrist curl': 12,
   'Skull crusher': 44, 'Dumbbell skull crusher': 17, 'Dumbbell triceps extension': 32, 'Triceps kickback': 15, 'Close-grip bench press': 88,
-  'Triceps pushdown': 56, 'Single-arm pushdown': 22, 'Overhead triceps extension': 48, 'Machine triceps extension': 60, 'Machine dip': 95, 'Bench dip': 75, 'Diamond push-up': 72,
+  'Triceps pushdown': 56, 'Single-arm pushdown': 22, 'Overhead triceps extension': 48, 'Machine triceps extension': 60, 'Machine dip': 95, 'Bench dip': 75, 'Diamond push-up': 72, 'Bodyweight triceps extension': 60, 'Ring curl': 50,
 
   Squat: 136, 'Box squat': 136, 'Front squat': 108, 'Smith machine squat': 140, 'Hack squat': 158, 'Belt squat': 135, 'Pendulum squat': 120, 'Leg press': 236, 'Single-leg leg press': 120,
-  'Goblet squat': 46, 'Dumbbell squat': 44, 'Bulgarian split squat': 32, 'Walking lunge': 31, 'Reverse lunge': 31, 'Barbell lunge': 80, 'Step-up': 31, 'Leg extension': 103,
+  'Goblet squat': 46, 'Dumbbell squat': 44, 'Bulgarian split squat': 32, 'Walking lunge': 31, 'Reverse lunge': 31, 'Barbell lunge': 80, 'Step-up': 31, 'Leg extension': 103, 'Pistol squat': 80,
 
   Deadlift: 160, 'Sumo deadlift': 162, 'Trap bar deadlift': 170, 'Romanian deadlift': 127, 'Stiff-leg deadlift': 120, 'Smith machine Romanian deadlift': 128, 'Good morning': 75,
   'Dumbbell Romanian deadlift': 48, 'Single-leg Romanian deadlift': 32, 'Hip thrust': 146, 'Machine hip thrust': 154, 'Dumbbell hip thrust': 60, 'Cable pull-through': 66,
@@ -43,7 +43,7 @@ const TYPICAL = {
   'Leg curl': 66, 'Seated leg curl': 77, 'Standing leg curl': 35, 'Nordic curl': 50, 'Glute-ham raise': 47,
 
   'Calf raise': 143, 'Smith machine calf raise': 143, 'Leg press calf raise': 205, 'Dumbbell calf raise': 50, 'Seated calf raise': 95, 'Single-leg calf raise': 112,
-  'Cable crunch': 68, 'Machine crunch': 70, 'Hanging leg raise': 37, 'Hanging knee raise': 30, 'Ab wheel rollout': 44, 'Cable woodchop': 42, 'Pallof press': 32, 'Side bend': 44,
+  'Cable crunch': 68, 'Machine crunch': 70, 'Hanging leg raise': 37, 'Hanging knee raise': 30, 'Ab wheel rollout': 44, 'Toes-to-bar': 38, 'Dragon flag': 50, 'Cable woodchop': 42, 'Pallof press': 32, 'Side bend': 44,
 };
 
 /** Moves with your own weight count as if everyone weighed this, so nobody's weight has to be told, or can be guessed. */
@@ -51,7 +51,8 @@ const BODY = 70;
 /** How much of it each one moves. A pull-up or a dip moves it all. */
 const OWN = {
   'Push-up': 0.65, 'Incline push-up': 0.5, 'Decline push-up': 0.72, 'Inverted row': 0.6, 'Pike push-up': 0.7, 'Bench dip': 0.6, 'Diamond push-up': 0.65,
-  'Hanging leg raise': 0.35, 'Hanging knee raise': 0.25, 'Ab wheel rollout': 0.45, 'Back extension': 0.5, 'Nordic curl': 0.6, 'Glute-ham raise': 0.5,
+  'Archer push-up': 0.65, 'Pseudo planche push-up': 0.65, 'One-arm push-up': 0.7, 'Elevated pike push-up': 0.8, 'Handstand push-up': 0.95, 'Bodyweight triceps extension': 0.6, 'Ring curl': 0.5, 'Pistol squat': 0.9,
+  'Toes-to-bar': 0.4, 'Dragon flag': 0.6, 'Hanging leg raise': 0.35, 'Hanging knee raise': 0.25, 'Ab wheel rollout': 0.45, 'Back extension': 0.5, 'Nordic curl': 0.6, 'Glute-ham raise': 0.5,
 };
 /** More repetitions than this say little about how strong you are: the rest is stamina. */
 export const MOST_REPS = 12;

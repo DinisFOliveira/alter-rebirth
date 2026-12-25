@@ -37,6 +37,11 @@ export const EXERCISES = {
   'Low-to-high cable fly': X('chest', 10, 15, 2.5, 90, 'cable'),
   'Incline push-up': X('chest', 10, 25, 0, 75, 'bodyweight'),
   'Decline push-up': X('chest', 8, 20, 0, 90, 'bodyweight'),
+  'Archer push-up': X('chest', 5, 12, 0, 120, 'bodyweight'),
+  'Pseudo planche push-up': X('chest', 5, 12, 0, 120, 'bodyweight'),
+  'One-arm push-up': X('chest', 3, 8, 0, 150, 'bodyweight'),
+  'Straight-bar dip': X('chest', 5, 15, 0, 120, 'bodyweight'),
+  'Ring dip': X('chest', 5, 12, 0, 150, 'bodyweight'),
 
   // Back
   'Barbell row': X('back', 6, 10, 2.5, 150, 'barbell'),
@@ -61,6 +66,15 @@ export const EXERCISES = {
   'Rack pull': X('back', 5, 8, 5, 180, 'barbell'),
   'Machine back extension': X('back', 10, 15, 5, 90, 'machine'),
   Superman: X('back', 12, 20, 0, 45, 'bodyweight'),
+  'Scapular pull-up': X('back', 8, 15, 0, 60, 'bodyweight'),
+  'Negative pull-up': X('back', 3, 6, 0, 120, 'bodyweight'),
+  'Band-assisted pull-up': X('back', 6, 12, 0, 120, 'bodyweight'),
+  'Chest-to-bar pull-up': X('back', 3, 8, 0, 180, 'bodyweight'),
+  'Archer pull-up': X('back', 3, 8, 0, 180, 'bodyweight'),
+  'Muscle-up': X('back', 1, 5, 0, 180, 'bodyweight'),
+  'Tuck front lever': X('back', 8, 20, 0, 120, 'bodyweight', { secs: true }),
+  'Front lever': X('back', 5, 15, 0, 150, 'bodyweight', { secs: true }),
+  'Tuck front lever row': X('back', 4, 10, 0, 150, 'bodyweight'),
 
   // Shoulders
   'Overhead press': X('shoulders', 6, 10, 2.5, 150, 'barbell'),
@@ -79,6 +93,11 @@ export const EXERCISES = {
   'Front raise': X('shoulders', 12, 15, 1, 60, 'dumbbell'),
   'Machine lateral raise': X('shoulders', 12, 20, 2.5, 60, 'machine'),
   'Cable rear delt fly': X('shoulders', 12, 20, 1.25, 60, 'cable'),
+  'Elevated pike push-up': X('shoulders', 5, 12, 0, 120, 'bodyweight'),
+  'Wall handstand': X('shoulders', 20, 60, 0, 90, 'bodyweight', { secs: true }),
+  'Handstand': X('shoulders', 10, 40, 0, 90, 'bodyweight', { secs: true }),
+  'Handstand push-up': X('shoulders', 3, 10, 0, 150, 'bodyweight'),
+  'Tuck planche': X('shoulders', 5, 20, 0, 120, 'bodyweight', { secs: true }),
 
   // Arms
   'Biceps curl': X('arms', 10, 15, 1, 75, 'dumbbell'),
@@ -110,6 +129,8 @@ export const EXERCISES = {
   'Single-arm pushdown': X('arms', 10, 15, 1.25, 60, 'cable'),
   'Machine triceps extension': X('arms', 10, 15, 2.5, 75, 'machine'),
   'Machine dip': X('arms', 8, 12, 5, 120, 'machine'),
+  'Ring curl': X('arms', 6, 12, 0, 90, 'bodyweight'),
+  'Bodyweight triceps extension': X('arms', 8, 15, 0, 90, 'bodyweight'),
 
   // Quads
   Squat: X('quads', 5, 8, 2.5, 180, 'barbell'),
@@ -133,6 +154,9 @@ export const EXERCISES = {
   'Single-leg leg press': X('quads', 10, 15, 5, 120, 'machine'),
   'Sissy squat': X('quads', 8, 15, 0, 90, 'bodyweight'),
   'Wall sit': X('quads', 30, 60, 0, 60, 'bodyweight', { secs: true }),
+  'Assisted pistol squat': X('quads', 5, 12, 0, 90, 'bodyweight'),
+  'Pistol squat': X('quads', 3, 10, 0, 120, 'bodyweight'),
+  'Jump squat': X('quads', 8, 15, 0, 90, 'bodyweight'),
 
   // Hamstrings & glutes
   Deadlift: X('hams', 3, 6, 5, 210, 'barbell'),
@@ -189,34 +213,65 @@ export const EXERCISES = {
   'Russian twist': X('core', 16, 30, 0, 45, 'bodyweight'),
   'Cable woodchop': X('core', 10, 15, 2.5, 60, 'cable'),
   'Side bend': X('core', 12, 20, 2, 45, 'dumbbell'),
+  'Tuck L-sit': X('core', 10, 30, 0, 60, 'bodyweight', { secs: true }),
+  'L-sit': X('core', 8, 25, 0, 90, 'bodyweight', { secs: true }),
+  'Toes-to-bar': X('core', 5, 12, 0, 90, 'bodyweight'),
+  'Dragon flag': X('core', 3, 8, 0, 120, 'bodyweight'),
 };
 
 // Exercises that do the same job, so one can stand in for another when its machine is taken.
 const MOVES = [
-  ['Bench press', 'Dumbbell bench press', 'Machine chest press', 'Dips', 'Push-up', 'Decline bench press', 'Smith machine bench press', 'Dumbbell floor press', 'Incline push-up'],
+  ['Bench press', 'Dumbbell bench press', 'Machine chest press', 'Dips', 'Push-up', 'Decline bench press', 'Smith machine bench press', 'Dumbbell floor press', 'Incline push-up', 'Archer push-up', 'Pseudo planche push-up', 'One-arm push-up', 'Straight-bar dip', 'Ring dip'],
   ['Incline bench press', 'Incline dumbbell press', 'Smith machine incline press', 'Incline machine press', 'Decline push-up'],
   ['Chest fly', 'Pec deck', 'Dumbbell fly', 'Incline dumbbell fly', 'Low-to-high cable fly'],
-  ['Barbell row', 'Dumbbell row', 'T-bar row', 'Chest-supported row', 'Machine row', 'Seated cable row', 'Inverted row', 'Pendlay row', 'Single-arm cable row'],
-  ['Lat pulldown', 'Close-grip lat pulldown', 'Pull-up', 'Chin-up', 'Neutral-grip pull-up', 'Single-arm lat pulldown'],
-  ['Overhead press', 'Dumbbell shoulder press', 'Machine shoulder press', 'Arnold press', 'Pike push-up', 'Push press', 'Smith machine shoulder press'],
+  ['Barbell row', 'Dumbbell row', 'T-bar row', 'Chest-supported row', 'Machine row', 'Seated cable row', 'Inverted row', 'Pendlay row', 'Single-arm cable row', 'Tuck front lever row'],
+  ['Lat pulldown', 'Close-grip lat pulldown', 'Pull-up', 'Chin-up', 'Neutral-grip pull-up', 'Single-arm lat pulldown', 'Scapular pull-up', 'Negative pull-up', 'Band-assisted pull-up', 'Chest-to-bar pull-up', 'Archer pull-up', 'Muscle-up'],
+  ['Overhead press', 'Dumbbell shoulder press', 'Machine shoulder press', 'Arnold press', 'Pike push-up', 'Push press', 'Smith machine shoulder press', 'Elevated pike push-up', 'Handstand push-up'],
   ['Front raise', 'Lateral raise', 'Cable lateral raise', 'Upright row', 'Machine lateral raise'],
   ['Rear delt fly', 'Reverse pec deck', 'Face pull', 'Cable rear delt fly'],
-  ['Biceps curl', 'Barbell curl', 'EZ-bar curl', 'Hammer curl', 'Incline dumbbell curl', 'Preacher curl', 'Cable curl', 'Concentration curl', 'Spider curl', 'Dumbbell preacher curl', 'Machine curl', 'Behind-the-back cable curl', 'Rope hammer curl', 'Reverse curl'],
-  ['Triceps pushdown', 'Overhead triceps extension', 'Skull crusher', 'Close-grip bench press', 'Bench dip', 'Diamond push-up', 'Dumbbell skull crusher', 'Dumbbell triceps extension', 'Triceps kickback', 'Single-arm pushdown', 'Machine triceps extension', 'Machine dip'],
+  ['Biceps curl', 'Barbell curl', 'EZ-bar curl', 'Hammer curl', 'Incline dumbbell curl', 'Preacher curl', 'Cable curl', 'Concentration curl', 'Spider curl', 'Dumbbell preacher curl', 'Machine curl', 'Behind-the-back cable curl', 'Rope hammer curl', 'Reverse curl', 'Ring curl'],
+  ['Triceps pushdown', 'Overhead triceps extension', 'Skull crusher', 'Close-grip bench press', 'Bench dip', 'Diamond push-up', 'Dumbbell skull crusher', 'Dumbbell triceps extension', 'Triceps kickback', 'Single-arm pushdown', 'Machine triceps extension', 'Machine dip', 'Bodyweight triceps extension'],
   ['Squat', 'Front squat', 'Hack squat', 'Smith machine squat', 'Leg press', 'Goblet squat', 'Bodyweight squat', 'Box squat', 'Belt squat', 'Pendulum squat', 'Dumbbell squat', 'Single-leg leg press'],
   ['Bulgarian split squat', 'Walking lunge', 'Step-up', 'Lunge', 'Barbell lunge', 'Reverse lunge'],
   ['Deadlift', 'Romanian deadlift', 'Dumbbell Romanian deadlift', 'Single-leg Romanian deadlift', 'Good morning', 'Back extension', 'Kettlebell swing', 'Sumo deadlift', 'Trap bar deadlift', 'Stiff-leg deadlift', 'Smith machine Romanian deadlift', 'Rack pull', 'Machine back extension', 'Superman'],
   ['Hip thrust', 'Glute bridge', 'Cable kickback', 'Hip abduction', 'Dumbbell hip thrust', 'Machine hip thrust', 'Single-leg hip thrust', 'Cable pull-through', 'Machine glute kickback'],
   ['Leg curl', 'Seated leg curl', 'Nordic curl', 'Standing leg curl', 'Glute-ham raise'],
   ['Calf raise', 'Seated calf raise', 'Single-leg calf raise', 'Leg press calf raise', 'Smith machine calf raise', 'Dumbbell calf raise'],
-  ['Cable crunch', 'Hanging leg raise', 'Crunch', 'Machine crunch', 'Sit-up', 'Decline sit-up', 'Reverse crunch', 'Lying leg raise', 'Hanging knee raise'],
+  ['Cable crunch', 'Hanging leg raise', 'Crunch', 'Machine crunch', 'Sit-up', 'Decline sit-up', 'Reverse crunch', 'Lying leg raise', 'Hanging knee raise', 'Toes-to-bar', 'Dragon flag'],
   ['Straight-arm pulldown', 'Dumbbell pullover'],
+  ['Tuck front lever', 'Front lever'],
+  ['Wall handstand', 'Handstand', 'Tuck planche'],
   ['Shrug', 'Barbell shrug'],
   ['Wrist curl', 'Reverse wrist curl', 'Dead hang'],
-  ['Leg extension', 'Sissy squat', 'Wall sit'],
+  ['Leg extension', 'Sissy squat', 'Wall sit', 'Assisted pistol squat', 'Pistol squat', 'Jump squat'],
   ['Bicycle crunch', 'Russian twist', 'Cable woodchop', 'Side bend'],
-  ['Ab wheel rollout', 'Dead bug', 'Pallof press', 'Plank', 'Side plank', 'Hollow hold'],
+  ['Ab wheel rollout', 'Dead bug', 'Pallof press', 'Plank', 'Side plank', 'Hollow hold', 'Tuck L-sit', 'L-sit'],
 ];
+
+// With your own weight you get stronger by changing to a harder version, not by adding kilos: from the first one up.
+const LADDERS = [
+  ['Incline push-up', 'Push-up', 'Archer push-up', 'One-arm push-up'],
+  ['Decline push-up', 'Pseudo planche push-up'],
+  ['Bench dip', 'Dips', 'Straight-bar dip', 'Ring dip'],
+  ['Scapular pull-up', 'Negative pull-up', 'Pull-up', 'Chest-to-bar pull-up', 'Muscle-up'],
+  ['Band-assisted pull-up', 'Chin-up', 'Pull-up'],
+  ['Neutral-grip pull-up', 'Archer pull-up'],
+  ['Inverted row', 'Tuck front lever row'],
+  ['Tuck front lever', 'Front lever'],
+  ['Pike push-up', 'Elevated pike push-up', 'Handstand push-up'],
+  ['Wall handstand', 'Handstand'],
+  ['Bodyweight squat', 'Lunge', 'Assisted pistol squat', 'Pistol squat'],
+  ['Glute bridge', 'Single-leg hip thrust'],
+  ['Hanging knee raise', 'Hanging leg raise', 'Toes-to-bar'],
+  ['Crunch', 'Lying leg raise', 'Dragon flag'],
+  ['Plank', 'Hollow hold', 'Tuck L-sit', 'L-sit'],
+];
+
+/** The next version up of a move with your own weight, or null. */
+export function harderThan(name) {
+  const ladder = LADDERS.find((l) => l.includes(name) && l[l.length - 1] !== name);
+  return ladder ? ladder[ladder.indexOf(name) + 1] : null;
+}
 
 /** Do two exercises train the same movement? */
 export const sameMove = (a, b) => MOVES.some((m) => m.includes(a) && m.includes(b));
@@ -235,6 +290,7 @@ export const JOINTS = {
       'Squat', 'Front squat', 'Smith machine squat', 'Good morning', 'Kettlebell swing',
       'Hanging leg raise', 'Ab wheel rollout', 'Plank', 'Side plank',
       'Neutral-grip pull-up', 'Single-arm lat pulldown', 'Dumbbell pullover', 'Dead hang', 'Behind-the-back cable curl', 'Dumbbell skull crusher', 'Dumbbell triceps extension', 'Machine dip', 'Box squat', 'Barbell lunge', 'Hanging knee raise',
+      'Scapular pull-up', 'Negative pull-up', 'Band-assisted pull-up', 'Chest-to-bar pull-up', 'Archer pull-up', 'Muscle-up', 'Tuck front lever', 'Front lever', 'Tuck front lever row', 'Ring curl', 'Bodyweight triceps extension', 'L-sit', 'Tuck L-sit', 'Toes-to-bar', 'Dragon flag',
     ],
   },
   elbow: {
@@ -245,6 +301,7 @@ export const JOINTS = {
       'Pull-up', 'Chin-up', 'Overhead press', 'Dumbbell shoulder press', 'Machine shoulder press', 'Arnold press', 'Upright row', 'Pike push-up',
       'Plank', 'Side plank', 'Ab wheel rollout',
       'Decline bench press', 'Smith machine bench press', 'Dumbbell floor press', 'Incline machine press', 'Incline push-up', 'Decline push-up', 'Neutral-grip pull-up', 'Push press', 'Smith machine shoulder press',
+      'Scapular pull-up', 'Negative pull-up', 'Band-assisted pull-up', 'Chest-to-bar pull-up', 'Archer pull-up', 'Muscle-up', 'Tuck front lever', 'Front lever', 'Tuck front lever row', 'Archer push-up', 'Pseudo planche push-up', 'One-arm push-up', 'Straight-bar dip', 'Ring dip', 'Elevated pike push-up', 'Wall handstand', 'Handstand', 'Handstand push-up', 'Tuck planche', 'L-sit', 'Tuck L-sit',
     ],
   },
   back: {
@@ -256,6 +313,7 @@ export const JOINTS = {
       'Deadlift', 'Romanian deadlift', 'Dumbbell Romanian deadlift', 'Single-leg Romanian deadlift', 'Good morning', 'Back extension', 'Kettlebell swing',
       'Calf raise', 'Cable crunch', 'Hanging leg raise', 'Crunch', 'Ab wheel rollout',
       'Pendlay row', 'Rack pull', 'Barbell shrug', 'Machine back extension', 'Superman', 'Push press', 'Box squat', 'Dumbbell squat', 'Barbell lunge', 'Sumo deadlift', 'Trap bar deadlift', 'Stiff-leg deadlift', 'Smith machine Romanian deadlift', 'Cable pull-through', 'Smith machine calf raise', 'Machine crunch', 'Sit-up', 'Decline sit-up', 'Reverse crunch', 'Lying leg raise', 'Hanging knee raise', 'Hollow hold', 'Bicycle crunch', 'Russian twist', 'Cable woodchop', 'Side bend',
+      'Front lever', 'Tuck front lever', 'Tuck front lever row', 'Toes-to-bar', 'Dragon flag', 'Handstand', 'Handstand push-up',
     ],
   },
   knee: {
@@ -272,6 +330,7 @@ export const JOINTS = {
       'Biceps curl', 'Barbell curl', 'EZ-bar curl', 'Incline dumbbell curl', 'Preacher curl', 'Cable curl',
       'Skull crusher', 'Close-grip bench press', 'Bench dip', 'Diamond push-up', 'Front squat', 'Kettlebell swing', 'Ab wheel rollout',
       'Decline bench press', 'Smith machine bench press', 'Dumbbell floor press', 'Incline push-up', 'Decline push-up', 'Push press', 'Smith machine shoulder press', 'Concentration curl', 'Spider curl', 'Dumbbell preacher curl', 'Machine curl', 'Behind-the-back cable curl', 'Reverse curl', 'Wrist curl', 'Reverse wrist curl', 'Dead hang', 'Dumbbell skull crusher', 'Barbell lunge',
+      'Archer push-up', 'Pseudo planche push-up', 'One-arm push-up', 'Straight-bar dip', 'Ring dip', 'Muscle-up', 'Elevated pike push-up', 'Wall handstand', 'Handstand', 'Handstand push-up', 'Tuck planche', 'Bodyweight triceps extension', 'L-sit', 'Tuck L-sit',
     ],
   },
 };
@@ -347,6 +406,17 @@ const WORKS = [
   ['Wrist curl|Reverse wrist curl|Dead hang', 'forearms', ''],
   ['Rack pull', 'lowerBack traps', 'upperBack glutes hamstrings forearms'],
   ['Bicycle crunch|Russian twist', 'obliques abs', ''],
+  ['Archer push-up|Pseudo planche push-up|One-arm push-up|Straight-bar dip|Ring dip', 'midChest', 'triceps frontDelts'],
+  ['Negative pull-up|Band-assisted pull-up|Chest-to-bar pull-up|Archer pull-up', 'lats', 'biceps upperBack'],
+  ['Scapular pull-up', 'upperBack', 'lats traps'],
+  ['Muscle-up', 'lats', 'midChest triceps upperBack biceps'],
+  ['Tuck front lever|Front lever|Tuck front lever row', 'lats upperBack', 'abs'],
+  ['Elevated pike push-up|Handstand push-up', 'frontDelts', 'triceps sideDelts'],
+  ['Wall handstand|Handstand|Tuck planche', 'frontDelts', 'traps abs'],
+  ['Ring curl', 'biceps', 'forearms'],
+  ['Bodyweight triceps extension', 'triceps', ''],
+  ['Assisted pistol squat|Pistol squat|Jump squat', 'quads', 'glutes'],
+  ['Tuck L-sit|L-sit|Toes-to-bar|Dragon flag', 'abs', ''],
   ['Pallof press|Side plank|Cable woodchop|Side bend', 'obliques', 'abs'],
 ];
 const partList = (s) => s.split(' ').filter(Boolean);
