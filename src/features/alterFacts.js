@@ -12,6 +12,7 @@ import { spendsBetween, eur } from './money';
 import { perObject } from './memo';
 import { coreFor, isPerfectDay } from './program';
 import { progression } from './progression';
+import { proteinMoment } from './proteinLine';
 import { SLEEP_GOAL_MIN, lateNight, sleepMinutes } from './sleep';
 import { usualTime } from './tickTimes';
 import { countSets, hasWork, isWork, prsOn, sessionKg, sessionMinutes } from './training';
@@ -416,7 +417,7 @@ export function moment(state, now, { turn = 0, heard, asleep = false }) {
   if (asleep) return turn ? null : fresh(lateCount(state, now), LATE_EVERY);
   if (!turn) {
     const date = dateLine(day);
-    const now1 = fresh(firstOf(state, day)) ?? fresh(justDid(state, now, heard), NOD_EVERY) ?? fresh(ownWords(state, now)) ?? fresh(date && { key: `date:${day}`, text: date });
+    const now1 = fresh(firstOf(state, day)) ?? fresh(justDid(state, now, heard), NOD_EVERY) ?? fresh(ownWords(state, now)) ?? fresh(proteinMoment(state, now)) ?? fresh(date && { key: `date:${day}`, text: date });
     if (now1) return now1;
     if (coreFor(state, day).length && !isPerfectDay(state, day)) return null;
   }
