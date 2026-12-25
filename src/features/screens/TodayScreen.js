@@ -2,14 +2,14 @@ import React, { useCallback, useContext, useEffect, useRef, useState } from 'rea
 import { Alert, LayoutAnimation, Platform, Pressable, ScrollView, Text, View } from 'react-native';
 import * as Haptics from 'expo-haptics';
 import SuggestedHabits from '../SuggestedHabits';
-import { playSound, prepareSound, soundOf } from '../tickSound';
-import YesterdaySheet from '../YesterdaySheet';
+import { playSound } from '../tickSound';
+import { useHabitTick } from '../useHabitTick';
 import HabitList from '../HabitList';
 import { Button, Card, IconButton, KeyboardDoneBar, PromptModal, Title } from '../components';
 import { accentStyles, colors, MIN_TAP, TAB_BAR_SPACE } from '../theme';
 import { RULES, progression } from '../progression';
-import { habitDone, isCounted, timesOf, weekOf } from '../habitWeek';
-import { addDays, dayKey, isWeekly, useStore, weeklyDoneDay } from '../store';
+import { timesOf } from '../habitWeek';
+import { addDays, dayKey, isWeekly, useStore } from '../store';
 import { MAX_MINUTES, minutesOf, timerOf } from '../habitTimers';
 import { ensurePermission } from '../reminders';
 import FocusSheet from '../FocusSheet';
@@ -21,24 +21,21 @@ import HabitIcon from '../HabitIcon';
 import { NewCardBanner } from '../MonthCards';
 import { moodNow } from '../insights';
 import { stages, STATS, STAT_KEYS, stageIndexFor, wornStage } from '../alter';
-import { PLAN_HABITS, nameKey } from '../habitPresets';
-import { goTo, onTap } from '../links';
+import { onTap } from '../links';
 import { TabContext, useBarScroll } from '../nav';
 import { CaloriesMini } from '../CaloriesView';
-import { isPerfectDay, programStatus } from '../program';
+import { programStatus } from '../program';
 import { useNow } from '../now';
 import { isCustomPlan } from '../plan';
-import { celebrate } from '../Party';
 import CoachCard, { GuideQuestion, TidyCard } from '../CoachCard';
 import { alterCalled, guideOf } from '../guide';
-import { NIGHT_ENDS } from '../review';
 import SettingsSheet from '../SettingsSheet';
 import SleepCard from '../SleepCard';
 import StartCard from '../StartCard';
 import BedtimeCard, { asksBedtime } from '../BedtimeCard';
 import SupportSheet from '../SupportSheet';
 import { showToast } from '../toast';
-import { BAD_DAY_EVERY, LOW_MOOD_DAYS, awayGap, badDayAvailable, isVacation, lowMoodDays, minimumIds, minimumNames, timeOffNow } from '../wellbeing';
+import { BAD_DAY_EVERY, LOW_MOOD_DAYS, awayGap, badDayAvailable, lowMoodDays, minimumIds, minimumNames, timeOffNow } from '../wellbeing';
 
 const HABIT_EMOJIS = [
   '💪', '🏋️', '🏃', '🤸', '💧', '🥗', '💊', '😴', '📚', '🗣️', '🧘', '☀️',
@@ -76,7 +73,7 @@ const COUNT = ['None', 'One', 'Two', 'Three', 'Four', 'Five', 'Six', 'Seven', 'E
 export default function TodayScreen() {
   // The page tells the tab bar how it scrolls, so the bar shrinks on the way down.
   const barScroll = useBarScroll();
-  const { state, toggleHabit, togglePart, addHabit, updateHabit, setHabitTimes, deleteHabit, toggleCore, setBadDay, toggleHabitTimer, resetHabitTimer, finishHabitTimer, setPref } =
+  const { state, addHabit, updateHabit, setHabitTimes, deleteHabit, toggleCore, setBadDay, toggleHabitTimer, resetHabitTimer, finishHabitTimer, setPref } =
     useStore();
   const [focusOpen, setFocusOpen] = useState(false);
   // Opened from a reminder or the habits widget: straight to them, past the cards on top. The first time, the page
@@ -118,7 +115,6 @@ export default function TodayScreen() {
   };
   const [pickingCore, setPickingCore] = useState(false);
   const [editing, setEditing] = useState(null);
-  const [asking, setAsking] = useState(null); // { habit, part?, isLast? }: ticked, but yesterday is missing
   const [timing, setTiming] = useState(null); // the habit whose minutes you are changing
   const openTab = useContext(TabContext);
   const editInitial = editing
@@ -132,8 +128,7 @@ export default function TodayScreen() {
   const [wasEmpty] = useState(() => !state.habits.length);
   const guide = guideOf(state);
   const starting = wasEmpty && !guide && !isCustomPlan(state.plan) && !Object.keys(state.completions).some((d) => d < today);
-  // One counted by the week has nothing left to ask once it was done today, or as many times as it wants.
-  const isDone = (h) => habitDone(state, h, today);
+  const { isDone, onToggle, onPart, xpToast, sound, sheet } = useHabitTick();
   const prog = progression(state, today);
   const lv = prog;
   const stageIndex = wornStage(state, stageIndexFor(lv.level));
@@ -143,94 +138,6 @@ export default function TodayScreen() {
   const coreSet = new Set(run.coreIds);
   // The habit picked in last night's Review as today's focus.
   const focusId = state.journal[dayKey(addDays(now, -1))]?.focusHabit;
-
-  const sound = soundOf(state);
-  useEffect(() => {
-    prepareSound(sound);
-  }, [sound]);
-
-  /** What ticking a habit earns, shown for a moment: "+10 XP". */
-  const xpToast = (habit) => {
-    const after = [...doneToday, habit.id];
-    const gain = (progression({ ...state, completions: { ...state.completions, [today]: after } }, today).earned[today] ?? 0) - (prog.earned[today] ?? 0);
-    const perfectAfter = !prog.todayVacation && run.dayIds.length > 0 && run.dayIds.every((id) => after.includes(id));
-    const mult = prog.multiplier;
-    // Ticking "Weigh in" isn't telling the plan what the scale said.
-    const weighed = nameKey(habit.name) !== nameKey(PLAN_HABITS.weighIn) || state.body.weights[today] != null;
-    const ask = weighed ? null : { label: 'Log the weight', onPress: () => goTo('weigh') };
-    const week = isCounted(habit) ? weekOf({ ...state, completions: { ...state.completions, [today]: after } }, habit, today) : null;
-    if (week?.count === week?.times && week) {
-      celebrate({ key: `week-${habit.id}-${today}`, emoji: '🎯', title: `${habit.name}, ${week.count} of ${week.times}`, sub: 'This week is done' });
-    } else if (perfectAfter && !prog.todayPerfect) {
-      celebrate({ key: `perfect-${today}`, emoji: '🔥', title: 'Perfect day', sub: `Habit XP ×${mult.toFixed(2)} today` });
-    } else {
-      // The extras' XP for the day can be full already.
-      const said = week && week.count < week.times ? `  ·  ${week.count} of ${week.times} this week` : '';
-      showToast((gain > 0 ? `+${gain} XP` : `✓ ${habit.name}`) + said, ask);
-    }
-  };
-
-  const tick = (habit) => {
-    const counted = isCounted(habit);
-    const wasDone = counted ? doneToday.includes(habit.id) : isDone(habit);
-    Haptics.impactAsync(wasDone ? Haptics.ImpactFeedbackStyle.Light : Haptics.ImpactFeedbackStyle.Medium).catch(() => {});
-    if (!wasDone) {
-      playSound(sound);
-      xpToast(habit);
-    }
-    // A part of the day that is all done folds away.
-    LayoutAnimation.configureNext(LayoutAnimation.Presets.easeInEaseOut);
-    // One done once a week is unticked on the day it was done; the others have a tick of their own each day.
-    toggleHabit(habit.id, isWeekly(habit) && !counted && wasDone ? weeklyDoneDay(state, habit.id, today) : today);
-  };
-
-  // The last part completes the habit.
-  const tickPart = (habit, part, isLast) => {
-    Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light).catch(() => {});
-    if (isLast) xpToast(habit);
-    if (!isDone(habit) && !state.parts?.[today]?.[habit.id]?.includes(part)) playSound(sound);
-    LayoutAnimation.configureNext(LayoutAnimation.Presets.easeInEaseOut);
-    togglePart(habit.id, part, today);
-  };
-
-  // A habit you do most days that yesterday is missing was probably done and forgotten, so ticking it
-  // asks which day it is for, until you say "today" once: a day that went badly isn't ten questions the next
-  // morning. After midnight it is asked for every habit: yesterday has only just ended.
-  const yesterday = dayKey(addDays(now, -1));
-  const missedYesterday = (habit, part) => {
-    if ((isWeekly(habit) && !isCounted(habit)) || isVacation(state, yesterday)) return false;
-    const doneOn = (day) => (state.completions[day] || []).includes(habit.id);
-    if (doneOn(yesterday) || (part && state.parts?.[yesterday]?.[habit.id]?.includes(part))) return false;
-    if (now.getHours() < NIGHT_ENDS) return true;
-    if (isWeekly(habit)) return false; // a day without it is no surprise
-    return state.prefs?.notYesterday !== today && [2, 3, 4, 5, 6, 7, 8].some((n) => doneOn(dayKey(addDays(now, -n))));
-  };
-  const onToggle = (habit) => {
-    if (!isDone(habit) && missedYesterday(habit)) setAsking({ habit });
-    else tick(habit);
-  };
-  const onPart = (habit, part, isLast) => {
-    const ticked = isDone(habit) || state.parts?.[today]?.[habit.id]?.includes(part);
-    if (!ticked && missedYesterday(habit, part)) setAsking({ habit, part, isLast });
-    else tickPart(habit, part, isLast);
-  };
-  const onPickDay = (day) => {
-    const { habit, part, isLast } = asking;
-    setAsking(null);
-    if (day === 'today') {
-      if (now.getHours() >= NIGHT_ENDS) setPref('notYesterday', today);
-      if (part) tickPart(habit, part, isLast);
-      else tick(habit);
-      return;
-    }
-    Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Medium).catch(() => {});
-    playSound(sound);
-    if (part) togglePart(habit.id, part, yesterday);
-    else toggleHabit(habit.id, yesterday);
-    const after = { ...state, completions: { ...state.completions, [yesterday]: [...(state.completions[yesterday] || []), habit.id] } };
-    const saved = !part && !isPerfectDay(state, yesterday) && isPerfectDay(after, yesterday);
-    showToast(saved ? '🔥 Yesterday is a perfect day now' : `Counted for yesterday: ${habit.name}`);
-  };
 
   // Habits with a time: ▶ counts it down and ticks it at the end.
   const onTimer = (habit) => {
@@ -564,7 +471,7 @@ export default function TodayScreen() {
         }}
         onClose={() => setTiming(null)}
       />
-      <YesterdaySheet asking={asking?.habit} onPick={onPickDay} onClose={() => setAsking(null)} />
+      {sheet}
     </ScrollView>
     </View>
   );

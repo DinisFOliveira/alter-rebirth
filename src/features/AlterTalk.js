@@ -1,6 +1,8 @@
 import React, { useEffect, useRef, useState } from 'react';
 import { AccessibilityInfo, Animated, Easing, Platform, StyleSheet, Text, View } from 'react-native';
 import { pickLine } from './alterLines';
+import { hear, heard } from './heard';
+import { nextCore } from './nextRules';
 
 const native = Platform.OS !== 'web';
 // Long enough to read it twice.
@@ -16,7 +18,10 @@ export function useAlterTalk(state, now, level) {
     return () => clearTimeout(id);
   }, [said]);
   const talk = () => {
-    last.current = pickLine(state, now, level, last.current);
+    // The first tap is about the habit the row under it asks for.
+    const first = nextCore(state, now)?.habit?.id;
+    last.current = pickLine(state, now, level, last.current, Math.random(), { first, heard: heard() });
+    hear(last.current.line, last.current.day, !state.demo);
     setSaid(last.current);
     AccessibilityInfo.announceForAccessibility?.(last.current.text);
   };

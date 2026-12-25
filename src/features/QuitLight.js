@@ -2,9 +2,23 @@ import React from 'react';
 import { Animated, StyleSheet, View } from 'react-native';
 import Svg, { Circle, Defs, Ellipse, G, LinearGradient, Path, RadialGradient, Rect, Stop } from 'react-native-svg';
 import { randomOf, starsPath } from './gardenArt';
+import { townPaths } from './quitTown';
 import { useSlowClock, wave } from './slowClock';
 
 const STRIPES = ['#E4574F', '#3F8FE0', '#E58A2E', '#20A884', '#9A62E6'];
+/** The colour of each quit's stripes: its own, or the next one free, so two on the same page never look alike. */
+export function stripesOf(quits) {
+  const used = [];
+  return Object.fromEntries(
+    quits.map(({ id }) => {
+      const own = Math.floor(randomOf(`light${id}`)() * STRIPES.length);
+      const at = STRIPES.map((_, i) => (own + i) % STRIPES.length).find((i) => !used.includes(i)) ?? own;
+      used.push(at);
+      return [id, STRIPES[at]];
+    })
+  );
+}
+
 const LAMP = '#FFE7A3';
 const WARM = '#FFC868';
 
@@ -98,6 +112,15 @@ function Lighthouse({ built, color, tag }) {
   );
 }
 
+/** The tail of a whale, and the rings it leaves. */
+const Whale = ({ x, y, s = 1 }) => (
+  <G transform={`translate(${x} ${y}) scale(${s})`}>
+    <Path d="M-3 0C-2 -7 -2 -10 -3 -13C-8 -13 -13 -16 -15 -21C-9 -21 -3 -20 0 -15C3 -20 9 -21 15 -21C13 -16 8 -13 3 -13C2 -10 2 -7 4 0Z" fill="#4A5AA8" />
+    <Path d="M0 -15C3 -20 9 -21 15 -21C13 -16 8 -13 3 -13C2 -10 2 -7 4 0H1Z" fill="#6E7FD0" />
+    <Path d="M-10 1h20M-16 4h10M4 4h13" stroke="#B9C4FF" strokeOpacity={0.6} strokeWidth={1.4} strokeLinecap="round" />
+  </G>
+);
+
 const Boat = ({ x, y, s = 1, sail = '#EEF0FA' }) => (
   <G transform={`translate(${x} ${y}) scale(${s})`}>
     <Path d="M-13 0H13L8.5 6H-8.5Z" fill="#5A3F55" />
@@ -108,16 +131,23 @@ const Boat = ({ x, y, s = 1, sail = '#EEF0FA' }) => (
   </G>
 );
 
+const ROCK = [0, 1, 2, 3, 4, 5, 6, 7, 8];
+/** Rocking from side to side, `deg` degrees each way. */
+const tilt = (clock, deg) => clock.interpolate({ inputRange: ROCK.map((i) => i / 8), outputRange: ROCK.map((i) => `${(deg * Math.sin((i / 8) * Math.PI * 4 + 0.8)).toFixed(2)}deg`) });
+
 /**
  * A quit as a lighthouse by the sea. `built` (0 to 11, see PIECES in quitRules.js) says what there is of it: a lantern on
- * a rock at first, a tower that rises, its great light after a month, and more after that. Two quits never share the
- * colour of their stripes by chance: it follows the `id`. `alive` lets the light breathe, on the phone alone.
+ * a rock at first, a tower that rises, its great light after a month, and more after that.
+ *
+ * Across the water is a town (quitTown.js) with a window lit for each of the `home` boats that got there. `boat` is how far
+ * today's is, from 0 (leaving, on the right) to 1 (home), or null for none. `rough`: it is the hard part of the day; `bright`: it has just been got
+ * through, and the whole town is up.
+ * `color` is the one of its stripes (stripesOf). `alive` lets the light breathe and the boat rock, on the phone alone.
  */
-export default function QuitLight({ built, id, width, height, alive = false }) {
+export default function QuitLight({ built, id, color = STRIPES[0], home = 0, boat = null, rough = false, bright = false, width, height, alive = false }) {
   const clock = useSlowClock(8000, alive);
   if (!(width > 0 && height > 0)) return null;
   const tag = `quit${id}${Math.round(height)}`.replace(/[^\w]/g, '');
-  const color = STRIPES[Math.floor(randomOf(`light${id}`)() * STRIPES.length)];
   const sky = skyFor(built);
   const sea = height * 0.8;
   const s = height / 200;
@@ -126,6 +156,10 @@ export default function QuitLight({ built, id, width, height, alive = false }) {
   const lamp = { x, y: foot - 95 * s };
   const dawn = built >= 10;
   const far = width * 1.2;
+  const town = townPaths(id, home);
+  // Today's boat goes in front of the rock, all the way to the town.
+  const sail = { x: width * (0.95 - 0.8 * (boat ?? 0)), y: sea + 19 * s };
+  const swell = rough ? 2.4 : 1;
   return (
     <View style={StyleSheet.absoluteFill} pointerEvents="none" accessibilityElementsHidden importantForAccessibility="no-hide-descendants">
       <Svg width={width} height={height}>
@@ -162,8 +196,8 @@ export default function QuitLight({ built, id, width, height, alive = false }) {
         ) : null}
         {dawn ? (
           <>
-            <Circle cx={width * 0.36} cy={sea} r={height * 0.42} fill={`url(#${tag}glow)`} />
-            <Circle cx={width * 0.36} cy={sea + (built >= 11 ? -height * 0.05 : height * 0.03)} r={height * 0.1} fill="#FFE3A0" />
+            <Circle cx={width * 0.45} cy={sea} r={height * 0.42} fill={`url(#${tag}glow)`} />
+            <Circle cx={width * 0.45} cy={sea + (built >= 11 ? -height * 0.05 : height * 0.03)} r={height * 0.1} fill="#FFE3A0" />
           </>
         ) : null}
         <Rect y={sea} width={width} height={height - sea} fill={`url(#${tag}sea)`} />
@@ -174,11 +208,37 @@ export default function QuitLight({ built, id, width, height, alive = false }) {
           strokeWidth={1.4}
           strokeLinecap="round"
         />
-        {built >= 8 ? <Boat x={width * 0.45} y={sea + 5 * s} s={s} /> : null}
+        {bright ? <Circle cx={62 * s} cy={sea} r={height * 0.5} fill={`url(#${tag}glow)`} /> : null}
+        {/* The coast across the water, and its town. */}
+        <Path d={`M0 ${sea}V${sea - 7 * s}Q${30 * s} ${sea - 9 * s} ${62 * s} ${sea - 5 * s}T${140 * s} ${sea}Z`} fill={dawn ? '#3A2A5C' : '#141A46'} />
+        {home ? (
+          <G transform={`translate(0 ${sea}) scale(${s})`}>
+            {town.rows.map((r) => (
+              <G key={r.key}>
+                <Path d={r.houses} fill={(dawn ? ['#543A70', '#614377', '#6B4B7F', '#755387', '#7F5B8F'] : ['#202759', '#262D66', '#2B3371', '#30397B', '#353F85'])[r.key]} stroke={dawn ? '#8C6A9A' : '#3F4992'} strokeWidth={0.5} />
+                {r.dark ? <Path d={r.dark} fill="#0D1130" fillOpacity={0.75} /> : null}
+                <Path d={r.lit} fill="#FFD98A" />
+              </G>
+            ))}
+            <Circle cx={town.newest[0]} cy={town.newest[1]} r={6.5} fill={`url(#${tag}glow)`} />
+          </G>
+        ) : null}
+        {rough ? (
+          /* Rows of steep little waves. */
+          <Path
+            d={[[-0.02, 0.045, 30], [0.03, 0.095, 28], [-0.04, 0.15, 30]].map(([a, b, n]) => `M${(a * width).toFixed(1)} ${(sea + b * height).toFixed(1)}${`q${6.5 * s} ${6 * s} ${13 * s} 0`.repeat(n)}`).join('')}
+            stroke={dawn ? '#FFE3C0' : '#B9C4FF'}
+            strokeOpacity={0.55}
+            strokeWidth={1.4}
+            strokeLinejoin="round"
+            fill="none"
+          />
+        ) : null}
+        {built >= 8 ? <Whale x={(122 * s + x - 88 * s) / 2} y={sea + 7 * s} s={s * 0.62} /> : null}
         {built >= 11 ? (
           <>
-            <Boat x={width * 0.12} y={sea + 2 * s} s={s * 0.6} sail="#FFD9A0" />
-            <Boat x={width * 0.26} y={sea + 9 * s} s={s * 0.8} sail="#F7B5A5" />
+            <Boat x={width * 0.07} y={sea + 6 * s} s={s * 0.5} sail="#FFD9A0" />
+            <Boat x={width * 0.24} y={sea + 9 * s} s={s * 0.55} sail="#F7B5A5" />
           </>
         ) : null}
         {dawn ? (
@@ -219,6 +279,20 @@ export default function QuitLight({ built, id, width, height, alive = false }) {
           </G>
         </Svg>
       </View>
+      {boat == null ? null : (
+        <Animated.View
+          style={{
+            position: 'absolute',
+            left: sail.x - 20 * s,
+            top: sail.y - 32 * s,
+            transform: [{ translateY: wave(clock, -swell * s, swell * s, 2) }, { rotate: tilt(clock, rough ? 7 : 2.5) }],
+          }}
+        >
+          <Svg width={40 * s} height={44 * s}>
+            <Boat x={20 * s} y={32 * s} s={s * 0.95} />
+          </Svg>
+        </Animated.View>
+      )}
     </View>
   );
 }

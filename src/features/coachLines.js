@@ -1,100 +1,141 @@
 /**
  * What your alter says when it speaks first, as your coach: on its card and in notifications. The tone follows your level,
- * like its lines when you tap it (alterLines.js): 0 hard (levels 1 to 3), 1 firm (4 to 6), 2 on your side (7 to 10).
+ * like its lines when you tap it (alterLines.js): 0 dry (levels 1 to 3), 1 firm (4 to 6), 2 on your side (7 to 10), and 3
+ * gentle, on heavy days, whatever the level. Dry is about the excuse, never about you, your body or your food.
  * {habit}, {time} and {now} are filled in.
  */
+import { isHeavy } from './alterLines';
 import { parseDay } from './dates';
+import { pressure } from './guide';
 
 export const toneOf = (level) => (level <= 3 ? 0 : level <= 6 ? 1 : 2);
 
+/** The tone for a day: gentle when it is heavy, and never the dry one while everything is slipping: that hasn't helped. */
+export function toneFor(state, level, today) {
+  if (isHeavy(state, today)) return 3;
+  return pressure(state, today) === 2 ? Math.max(1, toneOf(level)) : toneOf(level);
+}
+
+/** The lines of a tone and the ones all of them share, one of each in turn. */
+const mix = (all, ...tones) => tones.map((own) => Array.from({ length: Math.max(own.length, all.length) }, (_, i) => [own[i], all[i]]).flat().filter(Boolean));
+
 export const COACH = {
-  // You gave a time.
+  // You gave a time. It stays on the card until then, so it says what and when.
   promised: [
-    ['{time}. I will be watching.', '{time}. Do not make me come and find you.', 'Fine. {time}. Your word, not mine.'],
-    ['{time}. I will hold you to it.', 'Deal. {habit} at {time}.', '{time} it is. I do not forget.'],
-    ['{time}. I trust you.', '{habit} at {time}. It is a date.', 'Good. See you at {time}.'],
+    ['{habit} at {time}. I heard you.', '{habit}, {time}. Your word, not mine.', '{time}: {habit}. I will be there.'],
+    ['{habit} at {time}. I remember.', 'Deal. {habit} at {time}.', '{time} it is. {habit}.'],
+    ['{habit} at {time}. It is a date.', 'See you at {time}. {habit}.', '{habit} at {time}. Go enjoy the time until then.'],
   ],
   // The time came.
   due: [
-    ['It is {time}. {habit}. You said so yourself.', '{time}. Now we see what your word is worth. {habit}.', 'Time is up. {habit}. No new stories.'],
+    ['It is {time}. {habit}. You said so yourself.', '{time}. {habit}. Here I am.', 'Time is up. {habit}.'],
     ['It is {time}. {habit}, as agreed.', 'You picked {time} for {habit}. Here we are.', '{habit}. This is the moment you chose.'],
-    ['{time}, like you said. {habit} and you are free.', 'I am back. {habit}, together, now.', 'You said {time}. I know you meant it. {habit}.'],
+    ['{time}, like you said. {habit}?', 'I am back. {habit}, together, now.', 'You said {time}, so here I am. {habit}.'],
   ],
   // It went by.
   broken: [
-    ['You said {time}. It is {now}. So?', '{habit} at {time}, you said. I am not laughing.', 'Your word lasted until {time}. Fix it.'],
-    ['You said {time}. It is {now} and {habit} is still open.', '{time} came and went. {habit} did not happen. Yet.', 'We had a deal: {habit} at {time}. There is still today.'],
+    ['You said {time}. It is {now}. {habit}?', '{habit} was for {time}. Pick another time, or do it now.', '{time} came and went. {habit} is still here.'],
+    ['You said {time}. It is {now} and {habit} is still open.', '{time} went by without {habit}. There is still today.', 'We said {habit} at {time}. Now, or a new time?'],
     ['{time} slipped by. It happens. {habit} now?', 'We said {time}. Still time for {habit}.', 'I kept your place. {habit} is waiting.'],
   ],
   // You kept it.
   kept: [
-    ['You kept your word. Interesting.', 'Said and done. Do it again.'],
-    ['Said it, did it. That is how it starts.', 'Your word is worth something.'],
-    ['Exactly like you said. I am proud of you.', 'You keep your promises. That is rare.'],
+    ['You said it and you did it. Noted.', 'Said and done. Do it again.', 'So your word is good. I will remember that.'],
+    ['Said it, did it. That is how it starts.', 'Your word is worth something.', 'You said a time and kept it. Clean.'],
+    ['Exactly like you said. I am proud of you.', 'You kept your word. That is rare.', 'Said, done. I never doubted it. Almost never.'],
   ],
   // You say no: what got in the way?
   why: [
-    ['No? Then tell me what got in the way.', 'And the reason is?'],
-    ['All right. What got in the way?', 'Not today, then. What happened?'],
-    ['That is fine. What got in the way?', 'Tell me what made it hard.'],
+    ['All right. What got in the way?', 'Fine. And the reason?', 'No, then. What was it?'],
+    ['All right. What got in the way?', 'Not today, then. What happened?', 'What made it hard today?'],
+    ['That is fine. What got in the way?', 'Tell me what made it hard.', 'No problem. What was it?'],
   ],
   // The answers.
-  forgot: [['Then I will not let you forget. Every day at {time}.'], ['Then I remind you, every day at {time}.'], ['Easy to fix. I will remind you every day at {time}.']],
-  time: [['There was time. It went somewhere else. Tomorrow it goes first.'], ['Then tomorrow it goes first, before the day fills up.'], ['Some days are full. Tomorrow we do it first.']],
-  phone: [['Of course it was. Phone in another room, ten minutes, {habit}.'], ['Honest, at least. Put it in another room for ten minutes. {habit} first.'], ['It gets everybody. Leave it in another room for ten minutes, and then {habit}.']],
-  ill: [['Then rest. Today asks nothing of you.'], ['Then today asks nothing of you. Drink water, sleep.'], ['Then we rest. Getting better is the only habit today.']],
-  mood: [['Nobody asked how you feel. Five minutes. Go.'], ['You do not need to feel like it. Do five minutes, then stop if you want.'], ['I know. Start with five minutes. You can stop after that.']],
-  much: [['Then stop pretending. Fewer promises, and keep them.'], ['Fewer promises you keep beat many you do not.'], ['Then let us carry less for a while. That is not giving up.']],
+  forgot: [['Then I will not let you forget. Every day at {time}.', 'My job, then. Every day at {time}.'], ['Then I remind you, every day at {time}.', 'Easy. A nudge every day at {time}.'], ['Easy to fix. I will remind you every day at {time}.', 'Let me hold that one for you. Every day at {time}.']],
+  time: [['Then tomorrow it goes first.', 'Tomorrow, before the day fills up. I will be there.'], ['Then tomorrow it goes first, before the day fills up.', 'Full days happen. Tomorrow it goes first.'], ['Some days are full. Tomorrow we do it first.', 'It happens. Tomorrow it gets the first hour.']],
+  phone: [['It is good at that. Put it in another room for ten minutes. {habit}.', 'Phone in another room, ten minutes, {habit}.'], ['Honest, at least. Put it in another room for ten minutes. {habit} first.', 'Ten minutes without it, and {habit} is done.'], ['It gets everybody. Leave it in another room for ten minutes, and then {habit}.', 'Mine would too. Ten minutes in another room, then {habit}.']],
+  ill: [['Then rest. Today asks nothing of you.', 'Bed. That is the whole plan.'], ['Then today asks nothing of you. Drink water, sleep.', 'Rest. The list can wait.'], ['Then we rest. Getting better is the only habit today.', 'Get well. I will keep everything as it is.']],
+  mood: [['Fair. Do five minutes without feeling like it. Then you may stop.', 'You do not have to feel like it. Five minutes.'], ['You do not need to feel like it. Do five minutes, then stop if you want.', 'Nobody feels like it. Five minutes, then decide.'], ['I know. Start with five minutes. You can stop after that.', 'Then do a small one. Five minutes, and I will not say another word.']],
+  much: [['Then fewer promises, and keep them.', 'Carry less, then. I mean it.'], ['Fewer promises you keep beat many you do not.', 'Then the list is wrong, not you. Take something off it.'], ['Then let us carry less for a while. That is not giving up.', 'The list should fit you, not the other way round.']],
   // Nothing left today.
   over: [
     ['Done. All of it. Now get off this phone.', 'Nothing left here. Go live, or sleep.'],
     ['Everything is done. Close me.', 'That was today. Put the phone down.'],
-    ['You did it all. Go and enjoy the evening.', 'Nothing left to do here. Good night, champion.'],
+    ['You did it all. Go and enjoy the evening.', 'Nothing left to do here. Good night.'],
   ],
   // Daily notifications.
-  weigh: [
-    ['Scale. Before breakfast. Now.', 'Numbers do not lie. Step on it.', 'You are up. The scale is waiting.', 'Afraid of a number? Weigh in.', 'No scale, no plan. Only wishes.', 'Up. Bathroom. Scale. In that order.'],
-    ['Morning. Weigh in before you eat.', 'One number, ten seconds. Go.', 'Start the day with the truth: the scale.', 'Up or down, today’s number does not matter. Having it does.', 'The scale first, coffee after.', 'Ten seconds now, a straight line later.'],
-    ['Good morning. Quick stop at the scale?', 'New day. Weigh in and forget about it.', 'One small win before breakfast: weigh in.', 'Whatever it says, you are fine. Weigh in.', 'Morning. The scale, then the day.', 'It is only a dot on a line. Add today’s.'],
+  weigh: mix(
+    ['The scale first, coffee after.', 'One number, one dot on a line. Weigh in.', 'Today’s number does not matter. Having it does.', 'Weigh in before breakfast, then forget about it.', 'Up, bathroom, scale. In that order.', 'It is only a measurement. Weigh in.', 'Weigh in while you are half asleep. It is easier.', 'One number says nothing. A month of them does.'],
+    ['Scale. Before breakfast.', 'You are up. The scale is waiting.', 'No speech at this hour. Weigh in.', 'Step on it. It does not bite.'],
+    ['Morning. Weigh in before you eat.', 'One number, ten seconds. Go.', 'The plan needs one number from you. Weigh in.', 'Ten seconds now, a straight line later.'],
+    ['Good morning. Quick stop at the scale?', 'New day. Weigh in and forget about it.', 'Whatever it says, you are fine. Weigh in.', 'Morning. The scale, then the good part.']
+  ),
+  train: mix(
+    ['Training day. Shoes first.', 'The first set is the hardest one to start.', 'A short workout is still a workout.', 'Go badly if you have to. But go.', 'Nobody there knows what kind of day you had. That helps.', 'You do not have to feel ready.', 'The bag, the shoes, the door.', 'An hour from now it is behind you.'],
+    ['The gym is open. So is the door.', 'The sofa never spotted anyone.', 'Gym. Now would be good.', 'I am already there. Where are you?'],
+    ['Gym time. Beat last time by one rep.', 'Shoes on. The rest follows.', 'Bad workouts count. Skipped ones do not.', 'Training day. Keep it simple and go.'],
+    ['Time to train. One more brick in the wall.', 'Let us go. I like this part.', 'Your numbers are waiting to be beaten.', 'Best hour of the day. Come on.']
+  ),
+  // A training day after a short night. {slept}: how long it was.
+  tired: [
+    ['You slept {slept}. Go light, or go tomorrow.', '{slept} of sleep. Two reps in the tank today.'],
+    ['Short night: {slept}. Go light, two reps in the tank.', 'You slept {slept}. A light one today, and bed early.'],
+    ['You slept {slept}. An easy one today is a good one.', 'After {slept} of sleep, light counts. So does resting.'],
   ],
-  train: [
-    ['The gym is open. What is your excuse today?', 'The bar does not care how tired you are. Go.', 'You skip, someone else does not. Bag. Shoes. Out.', 'The sofa never built anything.', 'You wanted this body. Go and get it.', 'Tired? Good. Go anyway.'],
-    ['Gym time. Beat last time by one rep.', 'Shoes on. The rest follows.', 'An hour from now you will be glad you went.', 'You do not have to feel ready. You have to show up.', 'Bad workouts count too. Skipped ones do not.', 'Your usual hour. Your usual place. Go.'],
-    ['Time to train. You know how good you feel after.', 'Your numbers are waiting to be beaten.', 'Let us go. One more brick in the wall.', 'This is who you are now. Off we go.', 'I packed the motivation. You bring the bag.', 'Best hour of the day. Come on.'],
-  ],
+  // {left}: how many kcal, in the bulk.
   eat: [
-    ['You eat like you do not want to grow.', 'Plate. Again. You are far behind.', 'Muscle is not made of air. Eat.'],
-    ['Far behind on food today. Fix it with one big meal.', 'You trained for this. Now feed it.', 'Still a lot to eat. A shake is the quick way.'],
-    ['We are short on food today. A big shake solves most of it.', 'Feed the work you did. One more meal.', 'A little more on the plate tonight.'],
+    ['About {left} kcal to go. A big shake does most of it.', '{left} kcal still open. One more plate.', 'You trained for this. {left} kcal to feed it.'],
+    ['About {left} kcal still to eat. Fix it with one big meal.', 'Still {left} kcal. A shake with milk and oats is the quick way.', '{left} kcal to go. Rice, eggs, done.'],
+    ['We are {left} kcal short today. A big shake solves most of it.', 'Feed the work you did. About {left} kcal to go.', 'A little more on the plate tonight: about {left} kcal.'],
   ],
-  food: [
-    ['What did you eat? Write it down. All of it.', 'If it is not logged, you are guessing.', 'Hiding something? Log your food.', 'An empty diary. Did you fast, or did you forget?', 'The plan is blind today. Log your food.', 'Even the bad meal. Above all the bad meal.'],
-    ['Log today while you still remember it.', 'Thirty seconds: what did you eat?', 'Close the food for today.', 'A rough guess beats an empty day.', 'Same breakfast as always? One tap copies it.', 'Your plan learns from this. Log today.'],
-    ['Quick one: today’s food.', 'Shall we close the plate for today?', 'Log it now, and the evening is yours.', 'No judging. Only numbers. What did you eat?', 'It does not have to be exact. It has to be there.', 'Tell me what was for lunch.'],
-  ],
-  review: [
-    ['Look back at today. Honestly, this time.', 'One minute. How was it really?', 'Answer for your day.', 'Who ran today, you or the phone?', 'Say it out loud: was today good enough?', 'Close the day. Do not just let it end.'],
-    ['How did today go? One minute.', 'Look back before you look away.', 'Two taps, and today is closed.', 'What would you do again tomorrow?', 'Mood, energy, done.', 'A day you look back on teaches you something.'],
-    ['Tell me about your day.', 'How are you, really? One minute.', 'Let us close the day together.', 'What was the good part?', 'Good or bad, I want to hear it.', 'You did today. Now let it go.'],
-  ],
+  food: mix(
+    ['Log today while you still remember it.', 'Thirty seconds: what did you eat?', 'A rough guess beats no number.', 'It does not have to be exact. It has to be there.', 'No judging. Only numbers.', 'Your plan learns from this. Log today.', 'Dinner done? Write it down and forget it.', 'Close the food for today.'],
+    ['Food log. Then you are free.', 'If it is not written down, I have to guess.', 'The food log has a hole in it. Fill it.', 'Write it down. No comments from me.'],
+    ['Finish the food log while it is fresh.', 'Good days and odd days both go in.', 'One last thing for the plan: today’s food.', 'Half a minute for the food log.'],
+    ['Quick one: today’s food.', 'What was the best thing you ate today? Log that one first.', 'Log it now, and the evening is yours.', 'Shall we write down today’s food?']
+  ),
+  review: mix(
+    ['How was today? One minute.', 'Two taps, and today is closed.', 'What would you do again tomorrow?', 'What was the good part?', 'Good or bad, I want to hear it.', 'Look back before you look away.', 'Mood, energy, done.', 'Before the day goes: how was it?'],
+    ['Report. How was today?', 'One minute. How was it really?', 'Who ran today, you or the phone?', 'Close the day. Do not just let it end.'],
+    ['Close today before you open tomorrow.', 'One honest minute about today.', 'A day you look back on teaches you something.', 'What got in the way today? Write it down.'],
+    ['Tell me about your day.', 'How are you, really? One minute.', 'Let us close the day together.', 'You did today. Now let it go.']
+  ),
   // An hour nobody asked for: only while things are slipping.
-  push: [
-    ['{habit}. You have been letting it slide. I noticed.', 'Another day, same story? {habit}. Prove me wrong.', 'I am back. So is {habit}.', '{habit}. The longer you wait, the more I write.'],
-    ['This week needs a turn. Start with {habit}.', '{habit}, now, and the day changes.', 'Do not wait for tonight. {habit}.', 'One thing: {habit}. Only that.'],
-    ['Let us not lose this week. {habit}?', 'One small step back on track: {habit}.', 'You have come back before. {habit} first.', 'I would rather nag you than lose you. {habit}.'],
-  ],
+  push: mix(
+    ['One thing: {habit}. Only that.', 'This week can still turn. {habit}.', 'Start small: {habit}.', 'Do not wait for tonight. {habit}.', 'Forget the rest of the list. {habit}.', 'One tick and you are moving: {habit}.', 'Yesterday does not matter. {habit}.', 'Good moment for {habit}.', 'If today had one job, it is {habit}.', 'Small and now beats big and later. {habit}.', 'Where were we? {habit}.', '{habit}. You will not regret that one.'],
+    ['I am back. So is {habit}.', '{habit}. I will keep asking.', 'Same question as always: {habit}?', 'Prove me wrong. {habit}.', 'I have all day. You do not. {habit}.', 'Still here. Still {habit}.', 'You can ignore me. {habit} stays open anyway.', 'Surprise me. {habit}.'],
+    ['This week needs a turn. Start with {habit}.', 'A week turns on one day. {habit}.', 'Back to basics: {habit}.', 'Put me down after this. {habit}.', 'Stand up first. Then {habit}.', 'No big plan. {habit}.', 'Do not fix the whole week. Only this: {habit}.', 'There is a gap in your day somewhere. {habit} goes in it.'],
+    ['Let us not lose this week. {habit}?', 'One small step back on track: {habit}.', 'I would rather nag you than lose you. {habit}.', 'Still on your side. {habit}?', 'Come on. {habit}, and I go quiet.', 'It does not have to be a good day for {habit}.', 'Hey. {habit}. That is the whole message.', 'You and me, five minutes from now: {habit}.']
+  ),
   // The last one of the day.
-  last: [
-    ['Last call: {habit}. After that it is a zero.', 'The day is dying and {habit} is still open.', 'Now or not at all. {habit}.'],
-    ['Last call for today: {habit}.', 'Before you put the phone down: {habit}.', 'There is still time for {habit}. Barely.'],
-    ['One last thing before you rest: {habit}.', '{habit}. Do not leave it for tomorrow.', 'You can still save today. {habit}.'],
-  ],
-  // One part of life goes well while another is out of hand. {good} and {bad} are its areas, {note} is the number.
+  last: mix(
+    ['Still open today: {habit}.', 'There is still time for {habit}.', 'Before the phone goes down: {habit}.', 'The day closes soon. {habit} still gets in.', 'Last call for today: {habit}.', 'One last look: {habit}.', 'Not over yet: {habit}.', 'Today still has room for {habit}.'],
+    ['Midnight does not wait. {habit}.', '{habit}. After midnight it is too late.', 'The clock is winning. {habit}.', 'Tick tock. {habit}.'],
+    ['Finish the page: {habit}.', 'You still have today. {habit}.', '{habit}, and the day is complete.', 'Close it properly: {habit}.'],
+    ['One last thing before you rest: {habit}.', 'You can still save today. {habit}.', 'I left the light on for {habit}.', '{habit}, then good night.']
+  ),
+  // One part of life goes well while another is out of hand. {good} and {bad} are its areas ({Good} and {Bad} where they
+  // start a sentence), {note} is the number.
   uneven: [
-    ['{good}, strong. {bad}? {note}. Embarrassing.', 'Nice {good}. Shame about {bad}: {note}.', 'You hide behind {good}. Look at {bad}: {note}.'],
-    ['It goes well with {good}. Not with {bad}: {note}.', 'Strong on one side only. {bad}: {note}.', 'You know how to do {good}. Use it on {bad}: {note}.'],
-    ['I love what you do with {good}. {bad} needs you now: {note}.', 'You have {good} under control. Give {bad} some of that: {note}.', 'Nobody walks on one leg. {bad}: {note}.'],
+    ['{Good}: strong. {Bad}: {note}.', 'Nice {good}. Now look at {bad}: {note}.', '{Bad} is hiding behind {good}: {note}.', '{Good} carries this week. {Bad} does not: {note}.'],
+    ['{Good} goes well. {Bad}, less: {note}.', 'Strong on one side. {Bad}: {note}.', 'You know how to do {good}. Use it on {bad}: {note}.', '{Bad} has the most to gain right now: {note}.'],
+    ['{Good} is under control. {Bad} could use you: {note}.', 'Nobody walks on one leg. {Bad}: {note}.', 'I love what you do with {good}. {Bad} next: {note}.', '{Bad} would like some of what {good} gets: {note}.'],
   ],
+};
+
+/** For heavy days (a rough day, or low mood for days). What isn't here uses the warm one. */
+export const GENTLE = {
+  broken: ['{time} went by. That is all right. {habit}, or let it go today.'],
+  kept: ['You kept your word on a hard day. That is a big thing.'],
+  why: ['That is fine. What got in the way?', 'No problem at all. What was it?'],
+  mood: ['That is allowed. Five minutes, or nothing today. Both are fine.'],
+  weigh: ['Good morning. If you are up for it, weigh in. Breakfast either way.', 'Morning. The scale if you like, something to eat for sure.', 'Good morning. Start slowly today.', 'Morning. You do not have to weigh in today. Breakfast, though.', 'Good morning. Light, water, and then the rest.'],
+  train: ['Training, only if it would do you good today. A walk is fine too.', 'If the gym is too much, go round the block. Air helps.', 'Move a little if you can. It does not have to be the gym.', 'A short walk would be plenty today.', 'No gym is fine today. A bit of air would be nice.'],
+  food: ['Did you eat today? One line in the log is enough.', 'I hope you ate something good today. One line is enough.', 'Food log: one thing is plenty today.', 'Something warm tonight? One line in the log and you are done.', 'If cooking is too much, bread and eggs count. One line in the log.'],
+  review: ['How are you tonight? Two taps are enough.', 'You do not have to write anything. Just tap how it was.', 'I would like to know how you are. Two taps.', 'However today was, it is nearly over. How are you?', 'Whatever kind of day it was, you can put it down here.', 'Was anything a little better today? Small counts.'],
+  last: ['If you can: {habit}. If not, sleep. That helps more.', 'Only if today lets you: {habit}.', '{habit}, if there is anything left in you. If not, rest.', 'No need to finish the list. {habit}, if you feel like it.', 'The day may end with things still open. {habit}, or bed.'],
+  // Instead of the one above while a rough day can still be called.
+  offer: ['Too much today? Call it a rough day on Today, and nothing is lost.', 'Today can be a rough day. One tap on Today, and nothing is lost.'],
 };
 
 const DAY = 24 * 60 * 60 * 1000;
@@ -102,7 +143,7 @@ const spread = (text) => [...text].reduce((n, c) => (n * 31 + c.charCodeAt(0)) %
 
 /** A line for a day: always the same one that day, never the one of the day before. `slot` tells several of one day apart. */
 export function coachLine(key, tone, day, fill = {}, slot = 0) {
-  const lines = COACH[key][tone];
+  const lines = (tone === 3 && GENTLE[key]) || COACH[key][Math.min(tone, 2)];
   const n = Math.round(parseDay(day).getTime() / DAY) + spread(key) + slot;
   return fillIn(lines[n % lines.length], fill);
 }

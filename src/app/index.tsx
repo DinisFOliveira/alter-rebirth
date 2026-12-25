@@ -324,7 +324,8 @@ export default function Home() {
   // At night the sleep screen opens the app instead of the cover; the cover would only sit under it.
   const night = NIGHT_SCREEN && !!state && !state.reminders?.nightOff && inNight(state, nowHHMM(now));
   // With something your coach asks for, the place to do it is under the cover, not your alter.
-  const asking = !!state && cover && !!coachSays(state, now, 1)?.habit;
+  const says = state && cover ? coachSays(state, now, 1) : null;
+  const asking = !!says && 'habit' in says && !!says.habit;
   if (asking && tab !== 'today') {
     setTab('today');
     if (!visited.includes('today')) setVisited([...visited, 'today']);
