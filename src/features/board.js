@@ -7,7 +7,7 @@
  *   name: yours, typed for the group. Never the alter's: that one is private
  *   members = [{ id, name, at, scores }], you included; sent: the scores you sent last, as text; news: who passed whom
  * scores = {
- *   lifts: { 'Bench press': [kg, reps] },   the best set of the last 12 weeks, kg 0 for moves with your own weight
+ *   lifts: { 'Bench press': [kg, reps] },   the best set of the last 12 weeks. With your own weight, kg is what you added to it
  *   past: { 'Bench press': [82, 82, 86.5] },  what it was at the end of each of those weeks, this one last
  *   week: { from, days, sets, kg, by },     this week's workouts; by: the sets so far at the end of each day
  *   weeks: [40, 52, 0, ...],                the sets of the 8 weeks before it, the latest last
@@ -20,8 +20,8 @@
 import { EXERCISES } from './exercises';
 import { daysBetween, shiftDay } from './dates';
 import { perObject } from './memo';
-import { labelOf, MOST_REPS, PLACES, placesOf, pointsIn, toBeat } from './strongest';
-import { countSets, e1rm, hasWork, isWork, prsOn, sessionKg, setScore, weekStart } from './training';
+import { capped, labelOf, PLACES, placesOf, pointsIn, setText, toBeat, worth } from './strongest';
+import { countSets, hasWork, isWork, prsOn, sessionKg, setScore, weekStart } from './training';
 
 const MOST_LIFTS = 40;
 /** 60 kg on one of these isn't 60 kg on the one in another gym. */
@@ -32,7 +32,7 @@ const PAST_WEEKS = 12;
 export const OLD_WEEKS = 8;
 const MOST_NEWS = 6;
 
-/** The best set of each day, for every exercise that can be compared: { name: { own, days: [{ day, v, kg, reps }] } }. */
+/** The best set of each day, for every exercise that can be compared: { name: { days: [{ day, v, kg, reps }] } }. */
 const bestSets = perObject((sessions) => {
   const out = {};
   for (const day of Object.keys(sessions).sort()) {
@@ -42,12 +42,12 @@ const bestSets = perObject((sessions) => {
       if (!info || info.secs) continue;
       const own = info.equip === 'bodyweight';
       for (const s of ex.sets) {
-        // A pull-up with a belt can't be measured against one without it.
-        if (!isWork(s) || !(s.reps > 0) || (own ? s.kg > 0 : !(s.kg > 0))) continue;
-        const v = worth([own ? 0 : s.kg, s.reps]);
-        const line = (out[ex.name] ||= { own, days: [] });
+        if (!isWork(s) || !(s.reps > 0) || (!own && !(s.kg > 0))) continue;
+        const kg = s.kg > 0 ? s.kg : 0;
+        const v = worth(ex.name, [kg, s.reps]);
+        const line = (out[ex.name] ||= { days: [] });
         const last = line.days[line.days.length - 1];
-        const set = { day, v, kg: own ? 0 : s.kg, reps: s.reps };
+        const set = { day, v, kg, reps: s.reps };
         if (last?.day !== day) line.days.push(set);
         else if (v > last.v) Object.assign(last, set);
       }
@@ -83,6 +83,19 @@ function recordsOf(sessions, today) {
   return { month, by, last: last.reverse().slice(0, MOST_NEWS) };
 }
 
+/** The best one in the 12 weeks up to a day. `but`: a day to leave out. */
+const bestAt = (days, end, but) => {
+  const start = shiftDay(end, -7 * PAST_WEEKS);
+  const those = days.filter((d) => d.day > start && d.day <= end && d.day !== but);
+  return those.length ? top(those) : null;
+};
+
+/** Your best set of every exercise in the 12 weeks up to a day: { lift: [kg, reps] }. */
+export function bestSetsBy(sessions, end, but) {
+  const found = Object.entries(bestSets(sessions)).map(([lift, { days }]) => [lift, bestAt(days, end, but)]);
+  return Object.fromEntries(found.filter((x) => x[1]).map(([lift, { kg, reps }]) => [lift, [kg, reps]]));
+}
+
 /** Everything the others get to see. */
 export function myScores(training, today) {
   const sessions = training?.sessions || {};
@@ -108,12 +121,6 @@ export function myScores(training, today) {
   const names = Object.keys(lines).filter((name) => last(name) > oldest && last(name) <= today).sort((a, b) => last(b).localeCompare(last(a)) || a.localeCompare(b));
   const lifts = {};
   const past = {};
-  /** The best one in the 12 weeks up to a day. */
-  const bestAt = (days, end) => {
-    const start = shiftDay(end, -7 * PAST_WEEKS);
-    const those = days.filter((d) => d.day > start && d.day <= end);
-    return those.length ? top(those) : null;
-  };
   for (const name of names.slice(0, MOST_LIFTS)) {
     const { days } = lines[name];
     const { kg, reps } = bestAt(days, today);
@@ -129,10 +136,7 @@ export function myScores(training, today) {
 
 // ---------- The tables ----------
 
-const plain = (kg) => `${Math.round(kg * 100) / 100}`;
 const plural = (n, one) => `${n} ${one}${n === 1 ? '' : 's'}`;
-/** What a set is worth in a table: kilos of an estimated max, or repetitions. */
-export const worth = ([kg, reps]) => (kg > 0 ? e1rm(kg, Math.min(reps, MOST_REPS)) : reps);
 
 /** Best first, by `score`. The same result shares the place. */
 function ranked(rows, me) {
@@ -182,13 +186,11 @@ export function monthTable({ members, id }, today) {
   );
 }
 
-const setText = (kg, reps) => (kg > 0 ? `${plain(kg)} kg × ${reps}` : plural(reps, 'rep'));
-
 /** The group's latest records this month: [{ key, id, name, me, lift, day, set, was }]. */
 export function latestRecords({ members, id }, today) {
   return members
     .flatMap((m) =>
-      (m.scores?.records?.month === today.slice(0, 7) ? m.scores.records.last || [] : []).map(([lift, day, kg, reps, kg0, reps0]) => ({ key: `${m.id} ${day} ${lift}`, id: m.id, name: m.name, me: m.id === id, lift, day, set: setText(kg, reps), was: setText(kg0, reps0) }))
+      (m.scores?.records?.month === today.slice(0, 7) ? m.scores.records.last || [] : []).map(([lift, day, kg, reps, kg0, reps0]) => ({ key: `${m.id} ${day} ${lift}`, id: m.id, name: m.name, me: m.id === id, lift, day, set: setText(lift, kg, reps), was: setText(lift, kg0, reps0) }))
     )
     .sort((a, b) => b.day.localeCompare(a.day) || b.me - a.me)
     .slice(0, MOST_NEWS);
@@ -196,8 +198,8 @@ export function latestRecords({ members, id }, today) {
 
 // ---------- The body ----------
 
-/** Everyone's best sets as numbers, for the points: { lift: estimated max, or repetitions }. */
-const valuesOf = (lifts) => Object.fromEntries(Object.entries(lifts || {}).map(([lift, set]) => [lift, worth(set)]));
+/** Best sets as numbers, for the points: { lift: estimated max, or repetitions }. */
+export const valuesOf = (lifts) => Object.fromEntries(Object.entries(lifts || {}).filter(([lift]) => EXERCISES[lift]).map(([lift, set]) => [lift, capped(lift, worth(lift, set), set[0])]));
 
 /** One muscle, by points (see strongest.js). `from`: the exercises they come from. */
 export function muscleTable({ members, id }, muscle) {
@@ -207,8 +209,7 @@ export function muscleTable({ members, id }, muscle) {
       const got = pointsIn(valuesOf(lifts), muscle);
       if (!got) return [];
       const [{ lift }] = got.from;
-      const more = got.from.length - 1;
-      return [{ id: m.id, name: m.name, score: Math.floor(got.points + 1e-6), value: `${Math.floor(got.points + 1e-6)}`, sub: `${setText(...lifts[lift])} · ${lift}`, more, from: got.from, sets: lifts }];
+      return [{ id: m.id, name: m.name, score: Math.floor(got.points + 1e-6), value: `${Math.floor(got.points + 1e-6)}`, sub: `${setText(lift, ...lifts[lift])} · ${lift}`, from: got.from, sets: lifts }];
     }),
     id
   );
@@ -247,7 +248,7 @@ export function planFor(rows, muscle) {
   }
   if (!me) return `Train it to get in. ${rows[0].name} has ${rows[0].score} points.`;
   const set = toBeat(me.sets, valuesOf(me.sets), muscle, rows[0].score);
-  return set ? `${set.lift} ${setText(set.kg, set.reps)} takes it.` : 'Too far for one set. It takes a few weeks.';
+  return set ? `${set.lift} ${setText(set.lift, set.kg, set.reps)} takes it.` : 'Too far for one set. It takes a few weeks.';
 }
 
 /** The lifts for a muscle that at least two of you do, the most shared first. Not on machines, which differ from gym to gym. */
@@ -260,15 +261,16 @@ export function sharedLifts({ members }, muscle) {
     .sort((a, b) => count[b] - count[a] || order.indexOf(a) - order.indexOf(b));
 }
 
-/** One lift: by estimated max, so nobody has to try a single to win. */
+/** One lift: by estimated max, so nobody has to try a single to win. With your own weight, by repetitions. */
 export function liftTable({ members, id }, name) {
   return ranked(
     members
       .filter((m) => m.scores?.lifts?.[name])
       .map((m) => {
         const set = m.scores.lifts[name];
-        const [kg, reps] = set;
-        return { id: m.id, name: m.name, score: Math.floor(worth(set) + 1e-6), value: kg > 0 ? `${Math.floor(worth(set) + 1e-6)} kg` : plural(reps, 'rep'), sub: kg > 0 ? setText(kg, reps) : 'In one set' };
+        const own = EXERCISES[name].equip === 'bodyweight';
+        const score = Math.floor(worth(name, set) + 1e-6);
+        return { id: m.id, name: m.name, score, value: own ? plural(score, 'rep') : `${score} kg`, sub: !own ? setText(name, ...set) : set[0] > 0 ? `As hard as ${setText(name, ...set)}` : 'In one set' };
       }),
     id
   );

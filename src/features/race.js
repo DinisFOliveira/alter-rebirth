@@ -3,8 +3,8 @@
  * everything goes on the screen. Every line ends at its result, so the first one is always on top.
  */
 import { daysBetween } from './dates';
-import { liftTable, monthTable, muscleTable, weekTable, worth } from './board';
-import { pointsIn } from './strongest';
+import { liftTable, monthTable, muscleTable, weekTable } from './board';
+import { capped, placesOf, pointsIn, worth } from './strongest';
 import { weekStart } from './training';
 
 /** More lines than this can't be told apart. The table has everyone. */
@@ -38,12 +38,12 @@ function pointsOf({ scores }, view, of, today) {
   if (view === 'month') return daily(records?.month === today.slice(0, 7) ? records.by : [], Number(today.slice(8)), monthDays(today));
   const late = week?.from ? Math.max(0, daysBetween(week.from, from) / 7) : 0;
   const lineOf = (lift) => {
-    const end = worth(lifts[lift]);
+    const end = worth(lift, lifts[lift]);
     const line = past?.[lift]?.length > 1 ? past[lift] : [end, end];
     return upTo([...line.slice(0, -1), end], late);
   };
-  // A muscle is an average, worked out again for each of those weeks.
-  const lines = view === 'body' ? Object.keys(lifts).map((lift) => [lift, lineOf(lift)]) : [];
+  // A muscle goes by several exercises, so it is worked out again for each of those weeks.
+  const lines = view === 'body' ? Object.keys(lifts).filter((lift) => placesOf(lift).length).map((lift) => [lift, lineOf(lift).map((v) => v && capped(lift, v, lifts[lift][0]))]) : [];
   const weeks = Math.max(2, ...lines.map((l) => l[1].length));
   const at = (i) => pointsIn(Object.fromEntries(lines.map(([lift, line]) => [lift, line[line.length - weeks + i]]).filter((x) => x[1] != null)), of)?.points;
   const list = view === 'body' ? Array.from({ length: weeks }, (_, i) => at(i)) : lineOf(of);

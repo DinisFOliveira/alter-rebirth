@@ -6,7 +6,7 @@
  * A new feature that needs data to be seen adds it here, and DEMO_VERSION goes up so everyone gets it.
  */
 import { stageIndexFor } from './alter';
-import { myScores, withMembers, worth } from './board';
+import { myScores, withMembers } from './board';
 import { fromMin, toMin } from './clock';
 import { dayKey, parseDay, shiftDay } from './dates';
 import { EXERCISES } from './exercises';
@@ -17,11 +17,11 @@ import { SOCIAL_LADDER } from './life';
 import { entryTotals, foodTargets } from './nutrition';
 import { NEW_RULES, levelInfo, progression } from './progression';
 import { SLEEP_GOAL_MIN, sleepMinutes } from './sleep';
-import { placesOf, pointsFor, pointsIn } from './strongest';
+import { placesOf, pointsFor, pointsIn, worth } from './strongest';
 import { exerciseInfo, fromLibrary, makeSession } from './training';
 import { STEPS, walletTotal } from './wallet';
 
-export const DEMO_VERSION = 20;
+export const DEMO_VERSION = 21;
 
 const DAYS = 135;
 const GOOD = 0.75; // of the days; on the others some things still get done, which makes it about 75% in all
@@ -38,7 +38,7 @@ function demoBoard(training, today, name) {
     const all = steps.reduce((a, b) => a + b, 0) || 1;
     return [0, ...steps].map((_, i, list) => from + ((to - from) * list.slice(0, i + 1).reduce((a, b) => a + b, 0)) / all);
   };
-  const best = Object.fromEntries(Object.entries(mine.lifts).map(([lift, set]) => [lift, worth(set)]));
+  const best = Object.fromEntries(Object.entries(mine.lifts).map(([lift, set]) => [lift, worth(lift, set)]));
   // `on`: the sets of each day of the week, from Monday. `does`: their exercises, and how strong next to you.
   const friend = (id, who, { seed, on, does, gain, weeks, records }) => {
     const by = mine.week.by.map((_, i) => on.slice(0, i + 1).reduce((a, b) => a + b, 0));
@@ -54,7 +54,7 @@ function demoBoard(training, today, name) {
         return [lift, [Math.max(step, Math.round(max / (1 + reps / 30) / step) * step), reps]];
       })
     );
-    const past = Object.fromEntries(Object.entries(lifts).map(([lift, set], i) => [lift, climb(seed + i, worth(set) * (1 - gain), worth(set), 12).map((v) => Math.round(v * 10) / 10)]));
+    const past = Object.fromEntries(Object.entries(lifts).map(([lift, set], i) => [lift, climb(seed + i, worth(lift, set) * (1 - gain), worth(lift, set), 12).map((v) => Math.round(v * 10) / 10)]));
     const week = { from: mine.week.from, days, sets: by[by.length - 1], kg: days * Math.round(5200 * Object.values(does)[0]), by };
     const date = Number(today.slice(8));
     const monthBy = climb(seed + 50, 0, (records * date) / 25, date).map(Math.round);
@@ -150,7 +150,7 @@ const SPENDS = [
 // Where each exercise starts (kg) and how much it grows in four and a half months.
 const LIFTS = {
   'Bench press': [55, 0.24], 'Barbell row': [50, 0.24], 'Overhead press': [32.5, 0.2], 'Lat pulldown': [45, 0.24], 'Lateral raise': [7, 0.35],
-  'Biceps curl': [10, 0.3], 'Triceps pushdown': [20, 0.3], 'Hammer curl': [10, 0.3], 'Overhead triceps extension': [15, 0.3], 'Chest fly': [35, 0.3], Squat: [65, 0.36], 'Romanian deadlift': [60, 0.36], 'Leg press': [110, 0.4], 'Leg curl': [32.5, 0.3],
+  'Biceps curl': [10, 0.3], 'Triceps pushdown': [20, 0.3], 'Hammer curl': [10, 0.3], 'Overhead triceps extension': [15, 0.3], 'Chest fly': [12.5, 0.3], Squat: [65, 0.36], 'Romanian deadlift': [60, 0.36], 'Leg press': [110, 0.4], 'Leg curl': [32.5, 0.3],
   'Calf raise': [50, 0.35], 'Cable crunch': [30, 0.35], 'Incline dumbbell press': [18, 0.3], 'Seated cable row': [45, 0.24],
   'Dumbbell shoulder press': [14, 0.3], 'Hip thrust': [70, 0.45], 'Bulgarian split squat': [12, 0.4], 'Leg extension': [37.5, 0.3],
 };
