@@ -164,11 +164,20 @@ final class PhoneTests: XCTestCase {
     let home = XCUIApplication(bundleIdentifier: "com.apple.springboard")
     XCUIDevice.shared.press(.home)
     sleep(2)
-    home.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.72)).press(forDuration: 2.5)
+    // Held on an empty place the simulator doesn't always answer: the menu of the app's own icon has the same way in.
+    let edit = home.buttons["Edit"]
+    home.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.6)).press(forDuration: 2.5)
+    if !edit.waitForExistence(timeout: 4) {
+      let icon = home.icons["Alter Rebirth"].firstMatch
+      if icon.waitForExistence(timeout: 5) { icon.press(forDuration: 1.6) }
+      sleep(1)
+      shoot("widget-a-menu")
+      let way = home.buttons["Edit Home Screen"]
+      if way.waitForExistence(timeout: 5) { way.tap() }
+    }
+    if edit.waitForExistence(timeout: 6) { edit.tap() }
     sleep(1)
     shoot("widget-a-edit")
-    let edit = home.buttons["Edit"]
-    if edit.waitForExistence(timeout: 5) { edit.tap() }
     let add = home.buttons["Add Widget"]
     guard add.waitForExistence(timeout: 5) else {
       say("No way to add a widget\n\(home.debugDescription)")
