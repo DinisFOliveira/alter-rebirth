@@ -19,19 +19,23 @@ func group(_ sets: [String: Int], from: String = "2026-12-21") -> [RaceAnswer.Me
   return try! JSONDecoder().decode(RaceAnswer.self, from: Data("{\"members\":[\(json.joined(separator: ","))]}".utf8)).members
 }
 
-func same(_ got: RaceNews?, _ title: String?, _ body: String? = nil, at: Date? = nil, _ what: String) {
+func same(_ got: RaceNews?, _ title: String, _ body: String, at: Date? = nil, _ what: String) {
   precondition(got?.title == title && got?.body == body && got?.at == at, "\(what): \(String(describing: got))")
+}
+
+func nothing(_ got: RaceNews?, _ what: String) {
+  precondition(got == nil, "\(what): \(String(describing: got))")
 }
 
 var notes = RaceNotes()
 let noon = at(23, 12)
-same(Race.news(orders(), group(["me": 20, "r": 20]), &notes, now: noon), nil, "level isn't passing")
+nothing(Race.news(orders(), group(["me": 20, "r": 20]), &notes, now: noon), "level isn't passing")
 same(Race.news(orders(), group(["me": 20, "r": 24, "m": 10]), &notes, now: noon), "Rui passed you", "24 sets to your 20. Upper A takes it back.", "passed")
-same(Race.news(orders(), group(["me": 20, "r": 30, "m": 10]), &notes, now: noon), nil, "said once, also when they do more")
+nothing(Race.news(orders(), group(["me": 20, "r": 30, "m": 10]), &notes, now: noon), "said once, also when they do more")
 same(Race.news(orders(), group(["me": 20, "r": 30, "m": 60]), &notes, now: noon), "Marta passed you", "60 sets to your 20. 41 sets to take it back.", "another one, too far for a workout")
 same(Race.news(orders(mine: 40), group(["me": 40, "r": 41]), &notes, now: noon), "Rui passed you", "41 sets to your 40. Upper A takes it back.", "you did more and they passed you again")
 same(Race.news(orders(mine: 40, next: nil), group(["me": 40, "t": 41]), &notes, now: noon), "Tiago passed you", "41 sets to your 40. 2 sets to take it back.", "no program")
-same(Race.news(orders(mine: 40, ahead: []), group(["me": 40, "m": 90]), &notes, now: noon), nil, "somebody you were behind of already")
+nothing(Race.news(orders(mine: 40, ahead: []), group(["me": 40, "m": 90]), &notes, now: noon), "somebody you were behind of already")
 
 notes = RaceNotes()
 same(Race.news(orders(), group(["me": 20, "r": 24, "m": 22]), &notes, now: noon), "Marta and Rui passed you", "Marta is 2 sets ahead. Upper A takes it back.", "two at once, the closest first")
@@ -41,7 +45,7 @@ same(Race.news(orders(), group(["me": 20, "r": 24, "m": 21, "t": 30]), &notes, n
 // At night it waits for the morning, and says them together.
 notes = RaceNotes()
 same(Race.news(orders(), group(["me": 20, "r": 24]), &notes, now: at(23, 23, 45)), "Rui passed you", "24 sets to your 20. Upper A takes it back.", at: at(24, 8), "before midnight")
-same(Race.news(orders(), group(["me": 20, "r": 24]), &notes, now: at(24, 2)), nil, "said once at night too")
+nothing(Race.news(orders(), group(["me": 20, "r": 24]), &notes, now: at(24, 2)), "said once at night too")
 same(Race.news(orders(), group(["me": 20, "r": 24, "m": 23]), &notes, now: at(24, 6)), "Marta and Rui passed you", "Marta is 3 sets ahead. Upper A takes it back.", at: at(24, 8), "after midnight, with the one that waits")
 same(Race.news(orders(), group(["me": 20, "r": 24, "m": 23, "t": 25]), &notes, now: at(24, 8)), "Tiago passed you", "25 sets to your 20. Upper A takes it back.", "the night is over")
 notes = RaceNotes()
@@ -51,10 +55,10 @@ same(Race.news(orders(quiet: ["01:00", "09:30"]), group(["me": 20, "r": 24]), &n
 notes = RaceNotes()
 same(Race.news(orders(), group(["me": 20, "r": 24]), &notes, now: at(27, 15)), "Rui passed you", "24 sets to your 20, and the week ends tonight.", "Sunday")
 notes = RaceNotes()
-same(Race.news(orders(), group(["me": 20, "r": 24]), &notes, now: at(27, 23, 50)), nil, "by Monday morning it is over")
-same(Race.news(orders(), group(["me": 20, "r": 24]), &notes, now: at(28, 12)), nil, "a new week")
-same(Race.news(orders(), group(["me": 20, "r": 24], from: "2026-12-14"), &notes, now: noon), nil, "a friend's last week")
-same(Race.news(orders(mute: ["2026-12-23"]), group(["me": 20, "r": 24]), &notes, now: noon), nil, "a day off")
+nothing(Race.news(orders(), group(["me": 20, "r": 24]), &notes, now: at(27, 23, 50)), "by Monday morning it is over")
+nothing(Race.news(orders(), group(["me": 20, "r": 24]), &notes, now: at(28, 12)), "a new week")
+nothing(Race.news(orders(), group(["me": 20, "r": 24], from: "2026-12-14"), &notes, now: noon), "a friend's last week")
+nothing(Race.news(orders(mute: ["2026-12-23"]), group(["me": 20, "r": 24]), &notes, now: noon), "a day off")
 
 // What JavaScript sends, and members without scores.
 let sent = "{\"url\":\"https://s.example/groups/A/scores\",\"body\":\"{}\",\"id\":\"me\",\"from\":\"2026-12-21\",\"mine\":3,\"ahead\":[\"r\"],\"quiet\":[\"23:30\",\"08:00\"],\"mute\":[],\"next\":null}"
