@@ -5,7 +5,7 @@ import SuggestedHabits from '../SuggestedHabits';
 import { playSound, prepareSound, soundOf } from '../tickSound';
 import YesterdaySheet from '../YesterdaySheet';
 import HabitList from '../HabitList';
-import { Button, Card, KeyboardDoneBar, PromptModal, Title } from '../components';
+import { Button, Card, IconButton, KeyboardDoneBar, PromptModal, Title } from '../components';
 import { accentStyles, colors, MIN_TAP, TAB_BAR_SPACE } from '../theme';
 import { RULES, progression } from '../progression';
 import { habitDone, isCounted, timesOf, weekOf } from '../habitWeek';
@@ -31,6 +31,7 @@ import { isCustomPlan } from '../plan';
 import { celebrate } from '../Party';
 import CoachCard, { GuideQuestion, TidyCard } from '../CoachCard';
 import { alterCalled, guideOf } from '../guide';
+import SettingsSheet from '../SettingsSheet';
 import SleepCard from '../SleepCard';
 import StartCard from '../StartCard';
 import BedtimeCard, { asksBedtime } from '../BedtimeCard';
@@ -108,6 +109,12 @@ export default function TodayScreen() {
   useEffect(() => onTap('focus', () => setFocusOpen(true)), []);
   const [support, setSupport] = useState(false);
   const [adding, setAdding] = useState(false);
+  const [ideas, setIdeas] = useState(false); // the suggested habits, opened from the ＋ beside "Habits"
+  const [settings, setSettings] = useState(false);
+  const toggleIdeas = () => {
+    LayoutAnimation.configureNext(LayoutAnimation.Presets.easeInEaseOut);
+    setIdeas(!ideas);
+  };
   const [pickingCore, setPickingCore] = useState(false);
   const [editing, setEditing] = useState(null);
   const [asking, setAsking] = useState(null); // { habit, part?, isLast? }: ticked, but yesterday is missing
@@ -334,7 +341,9 @@ export default function TodayScreen() {
       keyboardDismissMode="on-drag"
       automaticallyAdjustKeyboardInsets
     >
-      <Title sub={dateLabel}>{greeting(hour)}</Title>
+      <Title sub={dateLabel} right={<IconButton icon="settings-outline" label="Settings" size={26} color={colors.accentText} onPress={() => setSettings(true)} />}>
+        {greeting(hour)}
+      </Title>
       <AlterNote now={now} />
 
       <VacationBanner />
@@ -467,18 +476,27 @@ export default function TodayScreen() {
           coreAction={coreAction}
           onEdit={setEditing}
           onDelete={confirmDelete}
-        />
+          adding={ideas}
+          onAdd={starting ? undefined : toggleIdeas}
+        >
+          {ideas && !starting ? (
+            <View style={{ marginTop: 14, marginBottom: -14 }}>
+              <SuggestedHabits onCustom={() => setAdding(true)} onClose={toggleIdeas} startOpen />
+            </View>
+          ) : null}
+        </HabitList>
         </View>
       ) : null}
 
-      <View style={{ marginTop: 8 }}>
-        <SuggestedHabits key={starting ? 'start' : 'later'} onCustom={() => setAdding(true)} startOpen={starting} />
-      </View>
+      {/* Later it opens from the ＋ beside "Habits": adding one isn't a daily thing. */}
+      {starting || !state.habits.length ? (
+        <View style={{ marginTop: 8 }}>
+          <SuggestedHabits onCustom={() => setAdding(true)} startOpen={starting} />
+        </View>
+      ) : null}
 
       {hour < 12 ? null : sleepCard}
       <CaloriesMini />
-      <WeekSummaryCard today={today} now={now} />
-      {starting ? null : <SocialCard today={today} />}
       <DayLinks
         today={today}
         now={now}
@@ -486,12 +504,16 @@ export default function TodayScreen() {
         onMinimum={run.coreCount > 0 && !badToday && !prog.todayPerfect && !prog.todayVacation ? askMinimum : undefined}
         onSupport={rough || badToday ? () => setSupport(true) : undefined}
       />
+      {/* What belongs to the week comes after what belongs to the day. */}
+      <WeekSummaryCard today={today} now={now} />
+      {starting ? null : <SocialCard today={today} />}
         </>
       )}
       <FocusSheet visible={focusOpen} onClose={() => setFocusOpen(false)} />
       <SupportSheet visible={support} onClose={() => setSupport(false)} />
       <KeyboardDoneBar />
 
+      <SettingsSheet visible={settings} onClose={() => setSettings(false)} />
       <PromptModal
         visible={adding}
         title="New habit"

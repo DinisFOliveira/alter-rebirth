@@ -16,9 +16,9 @@ const AREA_OF = Object.fromEntries(HABIT_GROUPS.map((g) => [g.key, g]));
 
 /**
  * Suggested habits on Today, by area: pick an area, tap a habit to add it. Closed until you tap
- * it, unless there are no habits yet; a habit you deleted comes back with its history.
+ * it, unless there are no habits yet or it was asked for (`onClose` then takes it away); a habit you deleted comes back with its history.
  */
-export default function SuggestedHabits({ onCustom, startOpen = false }) {
+export default function SuggestedHabits({ onCustom, onClose, startOpen = false }) {
   const { state, addHabits } = useStore();
   const have = new Set(state.habits.map((h) => nameKey(h.name)));
   const missingIn = (g) => g.habits.filter(([n]) => !have.has(nameKey(n)));
@@ -40,6 +40,7 @@ export default function SuggestedHabits({ onCustom, startOpen = false }) {
     <Card style={styles.card}>
       <Pressable
         onPress={() => {
+          if (onClose) return onClose();
           LayoutAnimation.configureNext(LayoutAnimation.Presets.easeInEaseOut);
           setOpen((o) => !o);
         }}
