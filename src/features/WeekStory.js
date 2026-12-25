@@ -15,9 +15,9 @@ const SOFT = Easing.bezier(0.22, 1, 0.36, 1);
 
 /**
  * Your week, full screen, one page at a time (see weekStats.js for what is in it). Tap the right side to go on, the
- * left side to go back; swipe down, or tap the cross, to close. `story` null keeps it shut.
+ * left side to go back; swipe down, or tap the cross, to close. `story` null keeps it shut. `onEnd` runs on its last page.
  */
-export default function WeekStory({ story, onClose }) {
+export default function WeekStory({ story, onClose, onEnd }) {
   // Its last page stays while it fades away, and it always opens on the first one: `n` counts the times it did.
   const [shown, setShown] = useState({ story: null, open: false, n: 0 });
   if (!!story !== shown.open) setShown({ story: story ?? shown.story, open: !!story, n: shown.n + (story ? 1 : 0) });
@@ -35,12 +35,12 @@ export default function WeekStory({ story, onClose }) {
   }, [story]);
   return (
     <Modal visible={!!story} transparent animationType="fade" statusBarTranslucent onRequestClose={onClose}>
-      {shown.story && still !== null ? <Pages key={shown.n} story={shown.story} still={still} onClose={onClose} /> : <View style={styles.wait} />}
+      {shown.story && still !== null ? <Pages key={shown.n} story={shown.story} still={still} onClose={onClose} onEnd={onEnd} /> : <View style={styles.wait} />}
     </Modal>
   );
 }
 
-function Pages({ story, still, onClose }) {
+function Pages({ story, still, onClose, onEnd }) {
   const insets = useSafeAreaInsets();
   const { width, height } = useWindowDimensions();
   const [{ at, was }, setPage] = useState({ at: 0, was: null });
@@ -52,6 +52,7 @@ function Pages({ story, still, onClose }) {
     if (next === at) return;
     Haptics.selectionAsync().catch(() => {});
     setPage({ at: next, was: at });
+    if (next === count - 1) onEnd?.();
   };
 
   // Read by the gesture handlers, which are made once.

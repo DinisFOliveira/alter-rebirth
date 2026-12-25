@@ -15,7 +15,7 @@ import WeekStory from './WeekStory';
  * The way into a week's story: a strip of its sky with its seven lights. `end` is the week's last day; without it
  * only a story that is still closing is drawn. `onSeen` runs as the story closes.
  */
-export function WeekDoor({ end, title, onSeen }) {
+export function WeekDoor({ end, title, onSeen, onEnd }) {
   const { state } = useStore();
   const [size, setSize] = useState({ w: 0, h: 0 });
   const [story, setStory] = useState(null);
@@ -60,7 +60,7 @@ export function WeekDoor({ end, title, onSeen }) {
           </View>
         </Pressable>
       ) : null}
-      <WeekStory story={story} onClose={close} />
+      <WeekStory story={story} onClose={close} onEnd={onEnd} />
     </>
   );
 }

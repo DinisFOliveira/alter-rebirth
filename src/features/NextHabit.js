@@ -11,7 +11,7 @@ import { useHabitTick } from './useHabitTick';
 
 /**
  * Under the alter: the one thing to do now, and why this one. Tick it right here, or, when it ticks itself, tap to go
- * where it gets done.
+ * where it gets done. "Weigh in" asks for its number on the spot.
  */
 export default function NextHabit({ state, now }) {
   const { onToggle, sheet } = useHabitTick();
@@ -21,7 +21,7 @@ export default function NextHabit({ state, now }) {
   return (
     <View style={styles.row}>
       <Pressable
-        onPress={() => goTo(door ?? 'habits')}
+        onPress={() => (door === 'weigh' ? onToggle(habit) : goTo(door ?? 'habits'))}
         accessibilityRole="button"
         accessibilityLabel={[small && small[0] + small.slice(1).toLowerCase(), title, why].filter(Boolean).join('. ')}
         accessibilityHint={door ? undefined : 'Opens your habits'}

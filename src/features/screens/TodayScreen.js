@@ -19,6 +19,7 @@ import { AlterNote, AwayCard, DayLinks, NeverMissTwice, SocialCard, VacationBann
 import DayRing from '../DayRing';
 import HabitIcon from '../HabitIcon';
 import { NewCardBanner } from '../MonthCards';
+import { beenHere, goodThing } from '../hardDays';
 import { moodNow } from '../insights';
 import { stages, STATS, STAT_KEYS, stageIndexFor, wornStage } from '../alter';
 import { onTap } from '../links';
@@ -176,6 +177,7 @@ export default function TodayScreen() {
   const safe = !prog.missCost || prog.todayNear;
   const missingCore = state.habits.filter((h) => dayIds.has(h.id) && !doneToday.includes(h.id));
   const lowMood = lowMoodDays(state, today);
+  const good = lowMood >= LOW_MOOD_DAYS ? goodThing(state, today) : null;
 
   // Tapping Rough day (or being on a minimum day) brings up the way to talk to someone.
   const [rough, setRough] = useState(false);
@@ -293,9 +295,9 @@ export default function TodayScreen() {
         <Card style={{ borderColor: '#5CA8FF' }}>
           <Text style={styles.cardTitle}>💙 {lowMood} heavy days in a row</Text>
           <Text style={styles.lowText}>
-            Your reviews say it has been rough lately. That happens, and it passes faster when you talk to someone: a friend,
-            family, or a support line.
+            {beenHere(state, today) ?? 'Your reviews say it has been rough lately. That happens.'} It passes faster when you talk to someone: a friend, family, or a support line.
           </Text>
+          {good ? <Text style={styles.lowText}>{good}</Text> : null}
           <Button label="Talk to someone" outline color="#5CA8FF" onPress={() => setSupport(true)} style={{ marginTop: 12 }} />
         </Card>
       ) : null}

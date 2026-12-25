@@ -19,7 +19,7 @@ import { REMINDERS, timeOf } from './reminderTimes';
 import { roughReminder } from './quitRules';
 import { isReviewed } from './review';
 import { sleepMinutes } from './sleep';
-import { hasWork, sessionsPerWeek, weekStart, weekVolume } from './training';
+import { activeProgram, exerciseInfo, hasWork, lastTime, nextDay, sessionsPerWeek, weekStart, weekVolume } from './training';
 import { haircutStatus } from './life';
 import { badDayAvailable, isRestDay, isVacation, minimumDone, minimumIds } from './wellbeing';
 
@@ -65,7 +65,7 @@ export function usualTrainingDays(state, today = dayKey()) {
 export const EXTRA_REMINDERS = [
   { key: 'inbody', label: 'InBody day (9:00)' },
   { key: 'quit', label: 'Quits: milestones, and your plan in the first two weeks' },
-  { key: 'haircut', label: 'Haircut due (10:00)' },
+  { key: 'haircut', label: 'Haircut (10:00, 3 days before)' },
   { key: 'timer', label: 'Timers (focus, habits, rest between sets)' },
   { key: 'away', label: `If you're away for days (${AWAY_TIME})` },
   { key: 'bills', label: 'Subscription charges (19:00, the day before)' },
@@ -104,6 +104,19 @@ export function shouldRemind(key, state, day, today = dayKey()) {
     default:
       return true;
   }
+}
+
+/** The workout that comes next, and what you did on its first exercise: "Upper A today". Null when another may come before `day`. */
+function workoutLine(state, day, today) {
+  for (let d = today; d < day; d = shiftDay(d, 1)) if (shouldRemind('train', state, d, today)) return null;
+  const { training } = state;
+  const program = activeProgram(training);
+  const next = program?.days?.find((x) => x.id === nextDay(training, program, day));
+  if (!next) return null;
+  const first = next.exercises[0]?.name;
+  const top = first && lastTime(training, first, day, { withKg: true })?.sets.reduce((a, b) => ((b.kg || 0) > (a.kg || 0) || ((b.kg || 0) === (a.kg || 0) && b.reps > a.reps) ? b : a));
+  const did = !top ? '' : ` Last time ${top.kg ? `${Math.round(top.kg * 100) / 100} kg × ` : ''}${top.reps}${exerciseInfo(first).secs ? ' s' : top.kg ? '' : ' reps'}.`;
+  return { title: `🏋️ ${next.name} today`, body: first ? `First: ${first}.${did}` : null, name: next.name };
 }
 
 /** The text for a reminder; today's core check names what's still missing. */
@@ -166,7 +179,8 @@ export function daysReminders(state, day, today = dayKey()) {
   const list = REMINDERS.filter((r) => !settings.off?.[r.key] && !(isSupport(state) && PUSHY.includes(r.key)) && shouldRemind(r.key, state, day, today) && !ignored(r.key, state, day, today)).map((r) => {
     const at = timeOf(settings, r.key);
     const usual = { key: r.key, open: r.open, at, title: reminderTitle(r, settings), body: reminderBody(r, state, day, today) };
-    if (!coach) return usual;
+    const workout = r.key === 'train' ? workoutLine(state, day, today) : null;
+    if (!coach) return workout ? { ...usual, title: workout.title, body: workout.body ?? usual.body } : usual;
     if (r.key === 'bed') return { ...usual, title: name, body: bedLine(state, level, day, at) };
     if (r.key === 'core') {
       // On a heavy day it says the way out instead of what is missing.
@@ -175,6 +189,7 @@ export function daysReminders(state, day, today = dayKey()) {
     }
     const slept = r.key === 'train' && isToday && !heavy ? sleepMinutes(state.sleep?.[today]) : null;
     if (slept != null && slept < SHORT_NIGHT) return { ...usual, title: name, body: coachLine('tired', tone, day, { slept: fmtDuration(slept) }) };
+    if (workout) return { ...usual, title: name, body: `${workout.name} today. ${coachLine(r.key, tone, day)}` };
     return { ...usual, title: name, body: coachLine(r.key, tone, day) };
   });
 
