@@ -73,9 +73,10 @@ export function showsWater(state, day, lastAt) {
 /**
  * The state with `ml` more water on a day (less, when negative: an undo). Going past the goal ticks the water habit
  * and going back under it unticks it, today only like every other habit. `elsewhere` is what Health already counted
- * that day; without it (the watch doesn't know) the next look at Health ticks the habit.
+ * that day; without it (the watch doesn't know) the next look at Health ticks the habit. `heard`: it was drunk on that
+ * day and only gets here now, so the habit is ticked on a past day too.
  */
-export function addWater(state, day, ml, elsewhere = 0) {
+export function addWater(state, day, ml, elsewhere = 0, heard = false) {
   const had = state.water?.[day] || 0;
   const has = Math.min(MOST, Math.max(0, Math.round(had + ml)));
   if (!Number.isFinite(has) || has === had) return state;
@@ -83,7 +84,7 @@ export function addWater(state, day, ml, elsewhere = 0) {
   if (has) water[day] = has;
   else delete water[day];
   const next = { ...state, water };
-  if (day !== dayKey()) return next;
+  if (day !== dayKey() && !heard) return next;
 
   const list = state.completions[day] || [];
   const crossed = (up) => state.habits.filter(isWaterHabit).filter((h) => {
