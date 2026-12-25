@@ -22,6 +22,7 @@ import PlanCard, { TONE } from './PlanCard';
 import { planCheck } from './planCheck';
 import { MEAL_COLOR } from './plateArt';
 import { NumberField, fmt, fmtKg, parseNumber } from './planUi';
+import { isJump, weighLine } from './weighLine';
 import { useNow } from './now';
 import { dayKey, useStore } from './store';
 import { accentStyles, colors, MIN_TAP, num, numBold } from './theme';
@@ -131,7 +132,10 @@ export default function CaloriesView() {
   const saveWeight = (kg) => {
     const before = latestWeight(state, yesterday);
     const off = kg != null && before != null ? kg - before : 0;
-    if (Math.abs(off) < ODD_KG) return logWeight(day, kg);
+    if (Math.abs(off) < ODD_KG) {
+      if (back === 0 && isJump(state.body.weights, day, kg)) showToast(weighLine(state.body.weights, day, kg));
+      return logWeight(day, kg);
+    }
     return Alert.alert(`${fmtKg(kg)} kg?`, `That's ${fmtKg(Math.abs(off))} kg ${off > 0 ? 'more' : 'less'} than your last weigh-in, ${fmtKg(before)} kg.`, [
       { text: "No, it's a typo", style: 'cancel' },
       { text: "Yes, it's right", onPress: () => logWeight(day, kg) },

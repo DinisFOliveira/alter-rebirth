@@ -5,7 +5,7 @@
  */
 import { Platform } from 'react-native';
 import * as Notifications from 'expo-notifications';
-import { addDays, dayKey } from './dates';
+import { addDays, dayKey, shiftDay } from './dates';
 import { nextInbody } from './plan';
 import { runningTimer } from './habitTimers';
 import { breakMinutes, haircutStatus, nextQuitMilestone } from './life';
@@ -19,6 +19,8 @@ export { REMINDERS, timeOf } from './remindersConfig';
 export { shiftTime } from './clock';
 
 const INBODY_HOUR = 9;
+/** Days before a haircut is due to say it. */
+const HAIRCUT_SOON = 3;
 
 export const supported = Platform.OS === 'ios' || Platform.OS === 'android';
 
@@ -165,13 +167,15 @@ async function schedule(state) {
       });
     }
   }
-  // A haircut every 4 weeks, on the morning it's due.
+  // A haircut every 4 weeks: said a few days before, while there is still time to book it. Late, every morning you open the app.
   const hair = haircutStatus(state, today);
   if (hair && !settings.off?.haircut) {
-    const date = at(hair.due ? dayKey(addDays(now, 1)) : hair.dueOn, '10:00');
+    const book = at(shiftDay(hair.dueOn, -HAIRCUT_SOON), '10:00');
+    const date = !hair.due && later(book) ? book : at(hair.due ? dayKey(addDays(now, 1)) : hair.dueOn, '10:00');
+    const soon = date === book;
     if (later(date)) {
       await Notifications.scheduleNotificationAsync({
-        content: { title: '💇 Haircut time', body: '4 weeks since the last one. After it, note it in Settings, under Life.', data: { open: 'today' } },
+        content: { title: soon ? `💇 Haircut due in ${HAIRCUT_SOON} days` : '💇 Haircut time', body: soon ? 'A good moment to book it.' : '4 weeks since the last one. After it, note it in Settings, under Life.', data: { open: 'today' } },
         trigger: { type: Notifications.SchedulableTriggerInputTypes.DATE, date },
       });
     }

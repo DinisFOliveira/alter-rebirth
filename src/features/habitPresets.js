@@ -29,6 +29,11 @@ export const PLAN_HABITS = {
 };
 /** Ticked by a logged night (or a review) of 7 h or more. */
 export const SLEEP_HABIT = 'Sleep 7+ h';
+/** Tick themselves too, but you can also do them without the app (see selfTicks.js). */
+export const BREAKFAST_HABIT = 'Breakfast';
+export const PLAN_TOMORROW_HABIT = 'Plan tomorrow';
+export const WEEK_REVIEW_HABIT = 'Weekly review';
+export const FOCUS_HABITS = ['Study', 'Deep work'];
 
 /** Ticked when the day's food reaches its targets. */
 export const MACROS_HABIT = 'Macros';
@@ -107,7 +112,7 @@ export const HABIT_GROUPS = [
       ['Make the bed', '🛌', 'discipline', { when: 'morning' }],
       ['#1 priority', '⭐', 'discipline', { was: 'Do my #1 priority' }],
       ['Tidy up', '🧹', 'discipline', { min: 10, when: 'evening', note: '10 min', was: 'Tidy up 10 min' }],
-      ['Plan tomorrow', '📋', 'mind', { when: 'evening' }],
+      [PLAN_TOMORROW_HABIT, '📋', 'mind', { when: 'evening' }],
       ['Sleep schedule', '🛏️', 'discipline', { when: 'evening', note: 'in bed on time', was: 'Keep my sleep schedule' }],
       ['Laundry', '👕', 'discipline', { per: 'week' }],
       ['Change the sheets', '🧼', 'discipline', { per: 'week' }],
@@ -151,7 +156,7 @@ export const HABIT_GROUPS = [
     title: 'Food',
     emoji: '🥦',
     habits: [
-      ['Breakfast', '🍳', 'body', { when: 'morning', was: 'Eat breakfast' }],
+      [BREAKFAST_HABIT, '🍳', 'body', { when: 'morning', was: 'Eat breakfast' }],
       ['Fruit & veg', '🥦', 'body', { note: '5 portions', was: '5 portions of fruit & veg' }],
       ['Protein every meal', '🍗', 'body', { was: 'Protein in every meal' }],
       ['Bedtime protein', '🥛', 'body', { when: 'evening', was: 'Protein snack before bed' }],
@@ -191,7 +196,7 @@ export const HABIT_GROUPS = [
       ['Instrument', '🎸', 'mind', { was: 'Practise an instrument' }],
       ['Write', '✏️', 'mind', { note: '300 words', was: 'Write 300 words' }],
       ['Quick tasks', '⏱️', 'discipline', { note: 'clear the 2-minute ones', was: '2-minute tasks cleared' }],
-      ['Weekly review', '🗂️', 'mind', { per: 'week' }],
+      [WEEK_REVIEW_HABIT, '🗂️', 'mind', { per: 'week' }],
       ['Plan the week', '🗓️', 'mind', { per: 'week' }],
     ],
   },

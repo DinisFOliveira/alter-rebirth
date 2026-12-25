@@ -123,7 +123,7 @@ export function NeverMissTwice({ prog, today, quiet, why }) {
 
 /** From Sunday evening, and all Monday: your week is ready as a story, until you have looked at it. */
 export function WeekSummaryCard({ today, now }) {
-  const { state, setPref } = useStore();
+  const { state, setPref, reviewWeek } = useStore();
   const look = weekToReview(state, today, now);
   const [monday, setMonday] = useState(null); // the week whose door was here last: closing its story marks it seen
   if (look && look.monday !== monday) setMonday(look.monday);
@@ -133,7 +133,7 @@ export function WeekSummaryCard({ today, now }) {
     const { id } = story?.pages.find((p) => p.key === 'end')?.focus ?? {};
     setPref('weekHabit', id ? { id, from: shiftDay(monday, 7) } : null);
   };
-  return <WeekDoor end={look ? shiftDay(look.monday, 6) : null} title="Your week is ready" onSeen={onSeen} />;
+  return <WeekDoor end={look ? shiftDay(look.monday, 6) : null} title="Your week is ready" onSeen={onSeen} onEnd={() => monday && reviewWeek(shiftDay(monday, 6))} />;
 }
 
 /** You are off: what for, until when, and a way out. */
