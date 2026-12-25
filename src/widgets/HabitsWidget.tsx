@@ -26,9 +26,11 @@ import { createWidget, type WidgetEnvironment } from 'expo-widgets';
  */
 export type HabitDot = { key: string; icon: string; emoji: string; short: string; done: boolean; core: boolean; progress: number };
 
+type Group = { title: string; habits: HabitDot[] };
+
 /** One day, worked out by the app (features/widgetData.js). Never null: iOS can't store it. */
 export type HabitsProps = {
-  groups: { title: string; habits: HabitDot[] }[];
+  groups: Group[];
   /** Said in the middle when there is no habit. */
   empty: string;
 };
@@ -37,8 +39,10 @@ export type HabitsProps = {
 export type HabitsOptions = { habits: 'all' | 'core'; names: boolean };
 
 /**
- * Today's habits as circles that fill up, in the app's four parts of the day. Edit Widget
- * (hold the widget) can leave only the core habits, or name the groups.
+ * Today's habits as circles that fill up, in the app's four parts of the day, each in a box of its own. What a full box
+ * has no room for goes to the one next to it, so every habit always shows, still in the app's order. Only adding, moving
+ * or removing a habit changes the places, never a tick. Edit Widget (hold the widget) can leave only the core habits, or
+ * name the parts.
  */
 function Habits(props: HabitsProps, env: WidgetEnvironment<HabitsOptions>) {
   'widget';
@@ -57,12 +61,18 @@ function Habits(props: HabitsProps, env: WidgetEnvironment<HabitsOptions>) {
   const most = Math.max(0, ...groups.map((g) => g.habits.length));
   const named = !!options && options.names === true;
   // Two columns of three for each part of the day, three columns when one is longer. One row of
-  // groups has room for bigger circles.
+  // parts has room for bigger circles. More habits than that have room for: more columns of smaller ones.
   const oneRow = groups.length <= 2;
-  const columns = !oneRow && most > 6 ? 3 : 2;
-  const rows = oneRow ? 5 : 3;
-  const size = oneRow ? (most > 6 ? 50 : 62) : named || columns === 3 ? 40 : 45;
-  const gap = named ? 6 : 7;
+  let columns = !oneRow && most > 6 ? 3 : 2;
+  let rows = oneRow ? 5 : 3;
+  let size = oneRow ? (most > 6 ? 50 : 62) : named || columns === 3 ? 40 : 45;
+  while (all.length > groups.length * columns * rows) {
+    columns += 1;
+    // As wide and as high as three columns of three, or as five of the big ones when there is one row of parts.
+    size = Math.min(size, Math.floor(139 / columns) - 5);
+    rows = Math.max(rows, Math.floor((oneRow ? 278 : 139) / (size + 5)));
+  }
+  const gap = named ? 6 : size < 40 ? 5 : 7;
   const line = size * 0.08;
   const around = Math.PI * (size - line);
 
@@ -91,23 +101,29 @@ function Habits(props: HabitsProps, env: WidgetEnvironment<HabitsOptions>) {
     </ZStack>
   );
 
-  const group = (g: { title: string; habits: HabitDot[] }) => {
+  // What a full box has no room for moves on to the next one and, from the last, back to the one before. The habits
+  // stay in the order they have in the app: only the place where a box ends moves.
+  const box = columns * rows;
+  const sizes = groups.map((g) => g.habits.length);
+  for (let i = 0; i < sizes.length - 1; i += 1) {
+    const over = Math.max(0, sizes[i] - box);
+    sizes[i] -= over;
+    sizes[i + 1] += over;
+  }
+  for (let i = sizes.length - 1; i > 0; i -= 1) {
+    const over = Math.max(0, sizes[i] - box);
+    sizes[i] -= over;
+    sizes[i - 1] += over;
+  }
+  let from = 0;
+  const boxes = groups.map((g, i) => {
+    from += sizes[i];
+    return { ...g, habits: all.slice(from - sizes[i], from) };
+  });
+
+  const group = (g: Group) => {
     const done = g.habits.filter((h) => h.done).length;
-    const room = columns * rows;
-    let shown = g.habits;
-    if (shown.length > room) {
-      // What is left to do comes first; the rest is only counted.
-      const keep = [...shown.filter((h) => !h.done), ...shown.filter((h) => h.done)].slice(0, room - 1).map((h) => h.key);
-      shown = shown.filter((h) => keep.includes(h.key));
-    }
-    const cells = shown.map(circle);
-    if (shown.length < g.habits.length) {
-      cells.push(
-        <Text key="more" modifiers={[font({ size: Math.round(size * 0.34), weight: 'semibold', design: 'rounded' }), foregroundStyle('#EBEBF599'), frame({ width: size, height: size })]}>
-          {`+${g.habits.length - shown.length}`}
-        </Text>
-      );
-    }
+    const cells = g.habits.map(circle);
     const lines = [];
     for (let i = 0; i < cells.length; i += columns) {
       lines.push(
@@ -146,7 +162,7 @@ function Habits(props: HabitsProps, env: WidgetEnvironment<HabitsOptions>) {
     );
   }
 
-  const pairs = [groups.slice(0, 2), groups.slice(2)].filter((p) => p.length);
+  const pairs = [boxes.slice(0, 2), boxes.slice(2)].filter((p) => p.length);
   return (
     <VStack spacing={named ? 14 : 20} modifiers={root}>
       {pairs.map((pair) => (

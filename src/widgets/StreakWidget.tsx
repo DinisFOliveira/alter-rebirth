@@ -13,7 +13,7 @@ function Streak(props: StreakProps, env: WidgetEnvironment) {
   const days = props.streak === 1 ? '1 day' : `${props.streak} days`;
   const root = [widgetURL('alterrebirth://widget/habits'), containerBackground('#00000000', 'widget')];
   if (env.widgetFamily === 'accessoryInline') {
-    return <Text modifiers={root}>{`🔥 ${days} · ${props.done}/${props.total}`}</Text>;
+    return <Text modifiers={root}>{props.total ? `🔥 ${days} · ${props.done}/${props.total}` : `🔥 ${days}`}</Text>; // time off has nothing to count
   }
   if (env.widgetFamily === 'accessoryRectangular') {
     return (
