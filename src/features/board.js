@@ -20,7 +20,7 @@
 import { EXERCISES } from './exercises';
 import { daysBetween, shiftDay } from './dates';
 import { perObject } from './memo';
-import { bestIn, labelOf, MOST_REPS, muscleOf, PLACES, toBeat } from './strongest';
+import { labelOf, MOST_REPS, PLACES, placesOf, pointsIn, toBeat } from './strongest';
 import { countSets, e1rm, hasWork, isWork, prsOn, sessionKg, setScore, weekStart } from './training';
 
 const MOST_LIFTS = 40;
@@ -196,14 +196,19 @@ export function latestRecords({ members, id }, today) {
 
 // ---------- The body ----------
 
-/** One muscle, by what your best set for it is worth (see strongest.js). `best`: that set. */
+/** Everyone's best sets as numbers, for the points: { lift: estimated max, or repetitions }. */
+const valuesOf = (lifts) => Object.fromEntries(Object.entries(lifts || {}).map(([lift, set]) => [lift, worth(set)]));
+
+/** One muscle, by points (see strongest.js). `from`: the exercises they come from. */
 export function muscleTable({ members, id }, muscle) {
   return ranked(
     members.flatMap((m) => {
-      const best = bestIn(m.scores?.lifts, muscle);
-      if (!best) return [];
-      const score = Math.floor(best.value + 1e-6);
-      return [{ id: m.id, name: m.name, score, value: `${best.exact ? '' : '≈ '}${score} kg`, sub: `${setText(best.kg, best.reps)} · ${best.lift}`, best }];
+      const lifts = m.scores?.lifts;
+      const got = pointsIn(valuesOf(lifts), muscle);
+      if (!got) return [];
+      const [{ lift }] = got.from;
+      const more = got.from.length - 1;
+      return [{ id: m.id, name: m.name, score: Math.floor(got.points + 1e-6), value: `${Math.floor(got.points + 1e-6)}`, sub: `${setText(...lifts[lift])} · ${lift}`, more, from: got.from, sets: lifts }];
     }),
     id
   );
@@ -240,14 +245,15 @@ export function planFor(rows, muscle) {
     const second = rows.find((r) => !r.me);
     return !second ? 'Nobody else trained it in 12 weeks.' : second.rank === 1 ? 'You share it. One more rep makes it yours.' : null;
   }
-  const set = toBeat(me?.best, muscle, rows[0].score);
-  return set ? `${set.lift} ${setText(set.kg, set.reps)} takes it.` : null;
+  if (!me) return `Train it to get in. ${rows[0].name} has ${rows[0].score} points.`;
+  const set = toBeat(me.sets, valuesOf(me.sets), muscle, rows[0].score);
+  return set ? `${set.lift} ${setText(set.kg, set.reps)} takes it.` : 'Too far for one set. It takes a few weeks.';
 }
 
 /** The lifts for a muscle that at least two of you do, the most shared first. Not on machines, which differ from gym to gym. */
 export function sharedLifts({ members }, muscle) {
   const count = {};
-  for (const m of members) for (const name of Object.keys(m.scores?.lifts || {})) if (muscleOf(name) === muscle && !DIFFER.includes(EXERCISES[name].equip)) count[name] = (count[name] || 0) + 1;
+  for (const m of members) for (const name of Object.keys(m.scores?.lifts || {})) if (placesOf(name).includes(muscle) && !DIFFER.includes(EXERCISES[name].equip)) count[name] = (count[name] || 0) + 1;
   const order = Object.keys(EXERCISES);
   return Object.keys(count)
     .filter((name) => count[name] > 1)
@@ -278,7 +284,7 @@ export function standing(rows, view) {
   if (!other) return { place, text: 'Nobody else is here yet' };
   const gap = Math.abs(me.score - other.score);
   if (!gap) return { place, text: `Level with ${other.name}` };
-  const much = view === 'month' ? plural(gap, 'record') : view === 'week' ? plural(gap, 'set') : me.value.endsWith('kg') ? `${gap} kg` : plural(gap, 'rep');
+  const much = view === 'body' ? plural(gap, 'point') : view === 'month' ? plural(gap, 'record') : view === 'week' ? plural(gap, 'set') : me.value.endsWith('kg') ? `${gap} kg` : plural(gap, 'rep');
   return { place, text: me.rank === 1 ? `${much} ahead of ${other.name}` : `${much} behind ${other.name}` };
 }
 

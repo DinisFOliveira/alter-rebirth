@@ -48,7 +48,14 @@ function Side({ side, loads, picked, onPick, tag, complex, outline }) {
             const box = { id, gradientUnits: 'userSpaceOnUse', x1: 0, x2: 0, y1: top, y2: bottom };
             // Never so little that it looks empty.
             const level = 1 - Math.max(0.12, load.part);
-            return load.state === 'some' ? (
+            return load.color ? (
+              // Light from above, dark underneath: every muscle has a shape.
+              <LinearGradient key={id} {...box}>
+                <Stop offset={0} stopColor={mix(color, '#FFFFFF', 0.45)} />
+                <Stop offset={0.45} stopColor={color} />
+                <Stop offset={1} stopColor={mix(color, '#0B0B12', 0.42)} />
+              </LinearGradient>
+            ) : load.state === 'some' ? (
               <LinearGradient key={id} {...box}>
                 <Stop offset={level} stopColor={mix(EMPTY, color, 0.3)} />
                 <Stop offset={level} stopColor={color} />
@@ -70,8 +77,8 @@ function Side({ side, loads, picked, onPick, tag, complex, outline }) {
             d={d}
             fill={load.state === 'none' ? EMPTY : `url(#${id})`}
             opacity={!outline && picked && picked !== muscle ? 0.35 : 1}
-            stroke={picked === muscle ? outline || colors.text : 'none'}
-            strokeWidth={outline ? 2.6 : 1.6}
+            stroke={picked === muscle ? outline || colors.text : load.ring || 'none'}
+            strokeWidth={outline && picked === muscle ? 2.6 : 1.6}
           />
         ))}
         {side === 'front' ? EYES.map(([x, y]) => <Ellipse key={x} cx={x} cy={y} rx={3.4} ry={2.5} fill="#FFFFFF" />) : null}
@@ -80,7 +87,7 @@ function Side({ side, loads, picked, onPick, tag, complex, outline }) {
   );
 }
 
-/** The body from the front and the back. `loads`: { muscle: { state, part, color } } (see muscleLoad), color only for one of its own. `onPick(muscle or null)` is told what you tap. With an `outline` colour the ones you didn't pick don't fade. */
+/** The body from the front and the back. `loads`: { muscle: { state, part, color, ring } } (see muscleLoad), color and ring only for ones of its own. `onPick(muscle or null)` is told what you tap. With an `outline` colour the ones you didn't pick don't fade. */
 export function BodyMap({ loads, picked = null, onPick, tag, width, complex = false, outline }) {
   return (
     <View style={[styles.bodies, width && { width }]}>
