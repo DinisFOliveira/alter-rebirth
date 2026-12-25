@@ -17,11 +17,11 @@ import { SOCIAL_LADDER } from './life';
 import { entryTotals, foodTargets } from './nutrition';
 import { NEW_RULES, levelInfo, progression } from './progression';
 import { SLEEP_GOAL_MIN, sleepMinutes } from './sleep';
-import { bestIn, muscleOf, toBeat } from './strongest';
+import { placesOf, pointsFor, pointsIn } from './strongest';
 import { exerciseInfo, fromLibrary, makeSession } from './training';
 import { STEPS, walletTotal } from './wallet';
 
-export const DEMO_VERSION = 18;
+export const DEMO_VERSION = 20;
 
 const DAYS = 135;
 const GOOD = 0.75; // of the days; on the others some things still get done, which makes it about 75% in all
@@ -38,18 +38,20 @@ function demoBoard(training, today, name) {
     const all = steps.reduce((a, b) => a + b, 0) || 1;
     return [0, ...steps].map((_, i, list) => from + ((to - from) * list.slice(0, i + 1).reduce((a, b) => a + b, 0)) / all);
   };
+  const best = Object.fromEntries(Object.entries(mine.lifts).map(([lift, set]) => [lift, worth(set)]));
   // `on`: the sets of each day of the week, from Monday. `does`: their exercises, and how strong next to you.
   const friend = (id, who, { seed, on, does, gain, weeks, records }) => {
     const by = mine.week.by.map((_, i) => on.slice(0, i + 1).reduce((a, b) => a + b, 0));
     const days = on.slice(0, by.length).filter(Boolean).length;
     const lifts = Object.fromEntries(
       Object.entries(does).map(([lift, part], i) => {
-        const muscle = muscleOf(lift);
-        const { step } = EXERCISES[lift];
-        if (EXERCISES[lift].equip === 'bodyweight') return [lift, [0, Math.round(10 * part)]];
+        const { step, equip } = EXERCISES[lift];
+        if (equip === 'bodyweight') return [lift, [0, Math.round(10 * part)]];
         const reps = 8 + ((i * 3) % 4);
-        const one = toBeat({ lift, reps }, muscle, (bestIn(mine.lifts, muscle)?.value || 50) * part);
-        return [lift, [Math.max(step, one.kg), reps]];
+        // As many kilos as give that part of your points.
+        const points = (pointsIn(best, placesOf(lift)[0])?.points || 70) * part;
+        const max = points / pointsFor(lift, 1);
+        return [lift, [Math.max(step, Math.round(max / (1 + reps / 30) / step) * step), reps]];
       })
     );
     const past = Object.fromEntries(Object.entries(lifts).map(([lift, set], i) => [lift, climb(seed + i, worth(set) * (1 - gain), worth(set), 12).map((v) => Math.round(v * 10) / 10)]));
@@ -66,15 +68,15 @@ function demoBoard(training, today, name) {
     { id: 'demo-me', name, at, scores: mine },
     friend('demo-b1', 'Rui', {
       seed: 11, on: [16, 0, 18, 0, 17, 0, 0], gain: 0.05, records: 17, weeks: [48, 50, 0, 51, 49, 52, 50, 51],
-      does: { 'Bench press': 1.07, 'Overhead press': 1.03, 'T-bar row': 0.95, 'EZ-bar curl': 0.88, Squat: 0.93, 'Leg press': 0.9, 'Leg curl': 0.9 },
+      does: { 'Bench press': 1.05, 'Incline bench press': 0.92, 'Overhead press': 0.94, 'T-bar row': 0.9, 'Lat pulldown': 0.9, 'Barbell shrug': 1.08, 'EZ-bar curl': 0.94, 'Skull crusher': 0.9, 'Machine lateral raise': 0.86, Squat: 0.88, 'Leg press': 0.9, 'Leg curl': 0.86, 'Rope hammer curl': 1.06, 'Machine crunch': 0.9 },
     }),
     friend('demo-b2', 'Marta', {
       seed: 23, on: [18, 17, 0, 16, 0, 18, 0], gain: 0.24, records: 44, weeks: [30, 44, 47, 52, 55, 34, 68, 69],
-      does: { 'Hip thrust': 1.09, 'Bulgarian split squat': 0.9, 'Dumbbell shoulder press': 0.7, 'Lat pulldown': 0.72, 'Machine chest press': 0.6, 'Seated calf raise': 1.05 },
+      does: { 'Hip thrust': 1.08, 'Bulgarian split squat': 0.94, 'Romanian deadlift': 0.98, 'Dumbbell shoulder press': 0.7, 'Lateral raise': 1.04, 'Lat pulldown': 0.74, 'Machine chest press': 0.6, 'Triceps pushdown': 0.72, 'Machine curl': 0.68, 'Seated calf raise': 1.05, 'Cable woodchop': 1.05, 'Cable crunch': 0.9 },
     }),
     friend('demo-b3', 'Tiago', {
       seed: 37, on: [0, 17, 0, 0, 15, 0, 14], gain: 0.14, records: 31, weeks: [58, 45, 60, 30, 46, 31, 47, 32],
-      does: { 'Dumbbell bench press': 0.95, 'Pull-up': 1.3, 'Barbell row': 1.06, 'Arnold press': 0.9, 'Hammer curl': 0.92, 'Front squat': 0.88, 'Hanging leg raise': 1.4 },
+      does: { 'Incline dumbbell press': 0.97, 'Dumbbell bench press': 0.9, 'Pull-up': 1.1, 'Barbell row': 1.05, 'Arnold press': 0.88, 'Hammer curl': 0.9, 'Close-grip bench press': 1.04, 'Front squat': 0.85, Deadlift: 0.88, 'Rear delt fly': 1.05, 'Hanging leg raise': 1 },
     }),
   ];
   return { ...withMembers({ code: 'DEM2AB34', id: 'demo-me', name }, members, '', today, at), sample: true };

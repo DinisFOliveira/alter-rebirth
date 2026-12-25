@@ -21,7 +21,7 @@ const VIEWS = [
 ];
 const NOTES = {
   week: 'By sets, warm-ups left out. Every Monday starts at zero.',
-  body: 'By your best set of the last 12 weeks. Stop training a muscle and someone else takes it.',
+  body: 'By your best sets of the last 12 weeks: stop training a muscle and someone else takes it. A coloured edge means that friend is close to taking it.',
   month: 'A record is beating your own best on an exercise, so the strongest has no head start. It starts again every month.',
 };
 const MEDALS = [colors.gold, '#C9CEDA', '#D08B5B'];
@@ -248,7 +248,7 @@ function Feed({ board, look, today }) {
 }
 
 /** A place in the table. Tap it and that line stands out. */
-function Row({ row: { rank, name, me, value, sub }, look, picked, onPress }) {
+function Row({ row: { rank, name, me, value, sub, more }, look, picked, onPress }) {
   return (
     <Pressable
       onPress={onPress}
@@ -269,6 +269,7 @@ function Row({ row: { rank, name, me, value, sub }, look, picked, onPress }) {
           {me ? <Text style={styles.you}> · you</Text> : null}
         </Text>
         <Text style={styles.sub} numberOfLines={1}>
+          {more ? `+${more} · ` : ''}
           {sub}
         </Text>
       </View>

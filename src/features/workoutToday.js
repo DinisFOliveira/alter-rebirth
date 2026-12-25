@@ -6,6 +6,7 @@
  *
  * training.hurts = { joint: { from, until, also?: [names you said it of], physio?: it still hurt after two weeks } }
  */
+import { byCommon } from './common';
 import { dayKey, shiftDay } from './dates';
 import { EXERCISES, JOINTS, loadsJoint, sameMove } from './exercises';
 import { exerciseInfo, isDone, isWork, makeSession, newExercise } from './training';
@@ -42,7 +43,7 @@ export const hurtBy = (training, ex) =>
 export const hurtToAsk = (training, today = dayKey()) => Object.keys(training?.hurts || {}).find((j) => JOINTS[j] && !training.hurts[j]?.physio && !(training.hurts[j]?.until > today)) ?? null;
 
 // Not something to learn from an app that swaps it in by itself: only for who does them already.
-const TRICKY = ['Good morning', 'Deadlift', 'Kettlebell swing', 'Nordic curl', 'Ab wheel rollout', 'Upright row', 'Pike push-up'];
+const TRICKY = ['Good morning', 'Deadlift', 'Kettlebell swing', 'Nordic curl', 'Ab wheel rollout', 'Upright row', 'Pike push-up', 'Sumo deadlift', 'Stiff-leg deadlift', 'Rack pull', 'Push press', 'Pendlay row', 'Box squat', 'Sissy squat', 'Glute-ham raise', 'Decline push-up'];
 const LEGS = ['quads', 'hams'];
 // Listed as a cable exercise, but at home it's a dumbbell: it says nothing about the machines you have.
 const ANYWHERE = 'Overhead triceps extension';
@@ -69,7 +70,7 @@ function standIn(training, program, ex, taken, known) {
     const needs = EXERCISES[name].equip;
     return rank(name) != null && !taken.has(name) && !crowded(name) && (gym || needs === 'bodyweight' || used.has(needs)) && (known.has(name) || !TRICKY.includes(name)) && !hurtBy(training, { name });
   };
-  return Object.keys(EXERCISES).filter(fits).sort((a, b) => order(a) - order(b))[0] ?? null;
+  return Object.keys(EXERCISES).filter(fits).sort((a, b) => order(a) - order(b) || byCommon(a, b))[0] ?? null;
 }
 
 /** A workout's exercises without what hurts: { exercises, spared (the ones with nothing to do instead) }. Sets already done stay. */
