@@ -218,6 +218,29 @@ export function daysNudges(state, day, today = dayKey()) {
   });
 }
 
+/** How the end of a block names what it kept quiet. The extra pushes of the coach aren't here: they just don't come. */
+const THEN = { weigh: 'weigh in', train: 'go train', eat: 'eat something', food: 'log your food', review: 'review your day', core: 'check your core habits', bed: 'get to bed' };
+
+/** The focus block or the habit's countdown that is running, { from, to } in ms, or null. A break can be interrupted. */
+export function quietNow(state) {
+  // Its end doesn't ring, so nothing could wait for it.
+  if (state.reminders?.off?.timer) return null;
+  const { timer } = state;
+  if (timer?.mode === 'focus') return { from: timer.startedAt, to: timer.endsAt };
+  const run = runningTimer(state);
+  return run ? { from: run.endsAt - state.habitTimers[run.id].total, to: run.endsAt } : null;
+}
+
+export const isQuiet = (quiet, ms) => !!quiet && ms >= quiet.from && ms <= quiet.to;
+
+/** The daily reminders that would ring in the middle of it, said with its end: " Then: log your food and review your day." Or ''. */
+export function thenLine(state, quiet, today = dayKey()) {
+  if (!quiet || !state.reminders?.on) return '';
+  const held = [today, shiftDay(today, 1)].flatMap((day) => daysReminders(state, day, today).filter((r) => isQuiet(quiet, parseDay(day).setHours(0, toMin(r.at)))));
+  const list = held.map((r) => THEN[r.key]).filter(Boolean);
+  return list.length ? ` Then: ${[list.slice(0, -1).join(', '), list[list.length - 1]].filter(Boolean).join(' and ')}.` : '';
+}
+
 const SLEEPING = '22:00';
 
 /** `ms`, or half an hour after you wake up when it falls in the night: good news can wait for the morning. */

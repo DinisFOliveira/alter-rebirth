@@ -340,7 +340,7 @@ export function usualNames(state, today, max = 4) {
 }
 
 /** Looking after yourself: haircut, pharmacy, dentist, creams, the gym itself. */
-const CARE = /haircut|barber|barbearia|cabeleireir|hairdresser|farmacia|pharmacy|dentist|\b(corte de cabelo|wells|sephora|notino|druni|primor|skincare|gym|ginasio|solinca|holmes place|crossfit)\b|fitness/;
+const CARE = /haircut|barber|barbearia|barbeir|hair (?:salon|studio)|cabeleireir|hairdresser|farmacia|pharmacy|dentist|\b(corte de cabelo|wells|sephora|notino|druni|primor|skincare|gym|ginasio|solinca|holmes place|crossfit)\b|fitness/;
 
 // Places a payment names, and what they sell. Checked in order, on the name without accents.
 const PLACES = [
