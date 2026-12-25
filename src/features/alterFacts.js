@@ -334,7 +334,7 @@ export function justDid(state, now, heard) {
     const lines = record ? BEST : AFTER;
     // One for each workout there has been, so two in a row are never the same.
     const line = lines[Object.keys(state.training.sessions).filter((d) => d <= day).length % lines.length];
-    return { key: `did:gym ${day}`, text: line.replace('{exercise}', () => record).replace('{sets}', `${plural(n, 'set')}${minutes ? ` in ${minutes} minutes` : ''}`) };
+    return { key: `did:gym ${day}`, text: line.replace('{exercise}', () => record).replace('{sets}', `${plural(n, 'set')}${minutes ? ` in ${plural(minutes, 'minute')}` : ''}`) };
   }
   const time = nowHHMM(now);
   const [id, at] = Object.entries(state.tickedAt?.[day] || {}).filter(([, t]) => t <= time && toMin(time) - toMin(t) <= JUST).sort((a, b) => (a[1] < b[1] ? 1 : -1))[0] ?? [];
@@ -377,13 +377,13 @@ export function tickNote(state, habit, now) {
 
 const QUOTE = 60;
 
-/** What you wrote last night that you wanted to do better, given back once in the morning. Never on a hard day. */
+/** What you wrote in your last review that you wanted to do better, given back once in the morning. Never on a hard day. */
 function ownWords(state, now) {
   if (nowHHMM(now) >= '17:00') return null;
   const day = shiftDay(dayKey(now), -1);
   const entry = state.journal?.[day];
   const said = entry?.improve?.trim().replace(/\s+/g, ' ').replace(/[.“”"]+$/g, '');
-  return said && said.length <= QUOTE && !(entry.mood < 3) ? { key: `own:${day}`, text: `Last night you wrote: “${said}”. I kept it for you.` } : null;
+  return said && said.length <= QUOTE && !(entry.mood < 3) ? { key: `own:${day}`, text: `In your review you wrote: “${said}”. I kept it for you.` } : null;
 }
 
 // ---------- Bedtime ----------

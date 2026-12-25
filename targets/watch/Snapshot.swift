@@ -78,6 +78,8 @@ struct Snapshot: Codable {
     /// The weight in `load`, and how much one tap changes it. Missing when there is none.
     let kg: Double?
     let step: Double?
+    /// It may have no weight at all: an exercise of your own, the first time.
+    let bare: Bool?
     let reps: Int
     let unit: String
     /// Seconds of rest after it.

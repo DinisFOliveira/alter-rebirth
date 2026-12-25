@@ -27,7 +27,7 @@ export const CATEGORIES = [
   { key: 'food', emoji: '🍔', label: 'Food' },
   { key: 'out', emoji: '🍻', label: 'Going out' },
   { key: 'clothes', emoji: '👕', label: 'Clothes' },
-  { key: 'gym', emoji: '🏋️', label: 'Supplies' },
+  { key: 'gym', emoji: '🏋️', label: 'Supplements' },
   { key: 'transport', emoji: '🚗', label: 'Transport' },
   { key: 'fun', emoji: '🎮', label: 'Fun' },
   { key: 'care', emoji: '💈', label: 'Self-care' },
@@ -269,7 +269,7 @@ export function daySummary(state, day) {
     allowance,
     spent,
     silent,
-    left: allowance == null ? null : allowance - spent,
+    left: allowance == null ? null : Math.round((allowance - spent) * 100) / 100, // to the cent, or "€0 over"
     noSpend: !spent && !!state.money?.noSpend?.[day],
     // The first of the month starts a new budget.
     tomorrow: allowance == null || !after ? null : silent.length ? (allowance * (after + 1) - spent) / after : dayAllowance(state, addDayKey(day, 1)),
@@ -339,6 +339,8 @@ export function usualNames(state, today, max = 4) {
     .map(({ note, cat }) => ({ note, cat }));
 }
 
+/** The gym's own fee, whose old category is Supplements now. Not "Gym gloves". */
+const GYM_FEE = /^gym( (fee|month|membership|pass))?$|\b(ginasio|solinca|holmes place|crossfit)\b|fitness/;
 /** Looking after yourself: haircut, pharmacy, dentist, creams, the gym itself. */
 const CARE = /haircut|barber|barbearia|barbeir|hair (?:salon|studio)|cabeleireir|hairdresser|farmacia|pharmacy|dentist|\b(corte de cabelo|wells|sephora|notino|druni|primor|skincare|gym|ginasio|solinca|holmes place|crossfit)\b|fitness/;
 
@@ -364,13 +366,13 @@ export function guessCat(state, note) {
 }
 
 /**
- * One time, when Self-care arrived: the haircuts and pharmacies that had only Other to go to. Totals don't change,
- * and guessCat, which copies the last one, gets the next one right.
+ * One time, when Self-care arrived: the haircuts and pharmacies that had only Other to go to, and the gym fees that were
+ * under "Gym & supps". Totals don't change, and guessCat, which copies the last one, gets the next one right.
  */
 export const withCare = (money) => ({
   ...money,
   care: true,
-  log: money.log.map((e) => (e.cat === 'other' && !e.est && CARE.test(plain(e.note)) ? { ...e, cat: 'care' } : e)),
+  log: money.log.map((e) => (!e.est && (e.cat === 'other' ? CARE : e.cat === 'gym' ? GYM_FEE : null)?.test(plain(e.note).trim()) ? { ...e, cat: 'care' } : e)),
 });
 
 /** Logged spends newest first, grouped by day: [{ day, total, items }]. */

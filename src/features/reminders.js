@@ -140,7 +140,7 @@ async function schedule(state) {
   };
   // What you asked for yourself comes with the daily reminders off too: the time you gave your coach, and a habit's own reminder.
   const word = promiseReminder(state, now.getTime());
-  if (word) await send(word, new Date(word.at), dayKey(new Date(word.at)));
+  if (word) await send(word, new Date(word.at), state.prefs.promise.day); // one made just before midnight is still about the day before
   for (let i = 0; i < AWAY_AFTER; i += 1) {
     const day = dayKey(addDays(now, i));
     for (const n of daysNudges(state, day, today)) await send(n, at(day, n.at), day);

@@ -208,7 +208,7 @@ function about(state, now, level, habit) {
     world: last ? [] : (worldOf(state, level)?.todo ?? []),
     own: habitLines(state, habit, now),
     plain: PLAIN.any,
-    hour: prog.missedYesterday && fresh ? AGAIN : isAllDay(habit, partOf(now) === 2) ? [] : byHour(now),
+    hour: prog.missedYesterday && fresh ? AGAIN : now.getHours() < 5 || isAllDay(habit, partOf(now) === 2) ? [] : byHour(now), // still up after midnight is not "morning"
   };
 }
 

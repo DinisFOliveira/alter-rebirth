@@ -48,7 +48,8 @@ export default function WatchSync() {
       const ids = more.map(actionId);
       ids.forEach((id) => taken.current.add(id));
       applyWatch((s) => withWatchActions(s, more));
-      setDone((before) => [...before, ...ids].slice(-KEEP));
+      // All of these, however many: one that isn't confirmed is done again when the app next opens.
+      setDone((before) => [...before, ...ids].slice(-Math.max(KEEP, ids.length)));
     };
     take(); // what came in before the app was ready
     const sub = native.addListener('onAction', take);

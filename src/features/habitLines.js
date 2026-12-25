@@ -103,6 +103,7 @@ export function habitLines(state, habit, now) {
   const { only, out = [] } = numbers(state, habit, now);
   if (only) return only;
   if (!lines) return out;
+  if (time < '05:00') return [...out, ...(lines.any ?? [])]; // still up after midnight: neither morning nor evening
   const hour = time < '12:00' ? lines.early : time < '17:00' ? lines.day : lines.late;
   return [...out, ...(hour ?? []), ...(time < '12:00' && !lines.early ? (lines.day ?? []) : []), ...(lines.any ?? [])];
 }
