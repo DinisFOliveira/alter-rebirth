@@ -8,11 +8,13 @@
  */
 
 export const LEVELS = { beginner: 'Beginner', intermediate: 'Intermediate', advanced: 'Advanced' };
-export const PLACES = { gym: 'Gym', dumbbells: 'Dumbbells', none: 'No equipment' };
+export const PLACES = { gym: 'Gym', dumbbells: 'Dumbbells', bar: 'Calisthenics', none: 'No equipment' };
 
 const P = (key, name, perWeek, level, place, blurb, days) => ({ key, name, perWeek, level, place, blurb, days });
 const D = (name, ex) => ({ name, ex });
 
+// Calisthenics ('bar': a pull-up bar and parallel bars, as in a park). You get stronger by moving to a harder version
+// once you reach the top of the repetitions (see LADDERS in exercises.js). Skills go first, while you are fresh.
 export const PROGRAMS = [
   P('fb2', 'Full body · 2 days', 2, 'beginner', 'gym', 'Two full workouts a week. The least time for real progress: good for busy weeks or a first program.', [
     D('Full body A', [['Squat', 3], ['Bench press', 3], ['Lat pulldown', 3], ['Romanian deadlift', 3], ['Lateral raise', 3], ['Biceps curl', 2], ['Triceps pushdown', 2]]),
@@ -89,6 +91,42 @@ export const PROGRAMS = [
     D('Bodyweight A', [['Push-up', 3], ['Inverted row', 3], ['Bodyweight squat', 3], ['Glute bridge', 3], ['Pike push-up', 3], ['Plank', 3]]),
     D('Bodyweight B', [['Diamond push-up', 3], ['Pull-up', 3], ['Lunge', 3], ['Single-leg calf raise', 3], ['Bench dip', 3], ['Dead bug', 3]]),
     D('Bodyweight C', [['Push-up', 3], ['Inverted row', 3], ['Bulgarian split squat', 3, 10, 20], ['Nordic curl', 2], ['Pike push-up', 3], ['Side plank', 2]]),
+  ]),
+  P('calfirst3', 'First pull-up · 3 days', 3, 'beginner', 'bar', 'No pull-up yet? Hangs, slow ways down and rows build it, with push-ups and legs along the way.', [
+    D('Pull-up road A', [['Negative pull-up', 3], ['Incline push-up', 3], ['Inverted row', 3], ['Bodyweight squat', 3], ['Dead hang', 3], ['Hollow hold', 3]]),
+    D('Pull-up road B', [['Band-assisted pull-up', 3], ['Bench dip', 3], ['Scapular pull-up', 2], ['Lunge', 3], ['Glute bridge', 3], ['Plank', 3]]),
+    D('Pull-up road C', [['Negative pull-up', 3], ['Push-up', 3], ['Inverted row', 3], ['Pike push-up', 2], ['Single-leg calf raise', 3], ['Hanging knee raise', 3]]),
+  ]),
+  P('calpark2', 'Park workout · 2 days', 2, 'beginner', 'bar', 'A bar, parallel bars and 40 minutes, twice a week. Pull, push, legs and abs each time.', [
+    D('Park A', [['Pull-up', 4], ['Dips', 4], ['Lunge', 3], ['Inverted row', 3], ['Pike push-up', 3], ['Hanging knee raise', 3]]),
+    D('Park B', [['Chin-up', 4], ['Push-up', 4], ['Assisted pistol squat', 3], ['Single-leg hip thrust', 3], ['Diamond push-up', 2], ['Hanging leg raise', 3]]),
+  ]),
+  P('calbase3', 'Calisthenics basics · 3 days', 3, 'beginner', 'bar', 'Full body with your own weight: pull-ups, dips, push-ups and single-leg work. The base for every skill.', [
+    D('Basics A', [['Pull-up', 4], ['Dips', 3], ['Assisted pistol squat', 3], ['Inverted row', 3], ['Pike push-up', 3], ['Hollow hold', 3]]),
+    D('Basics B', [['Chin-up', 4], ['Push-up', 4], ['Lunge', 3], ['Nordic curl', 3], ['Bodyweight triceps extension', 2], ['Hanging leg raise', 3]]),
+    D('Basics C', [['Neutral-grip pull-up', 3], ['Decline push-up', 3], ['Jump squat', 3], ['Single-leg hip thrust', 3], ['Pike push-up', 3], ['Tuck L-sit', 3]]),
+  ]),
+  P('calul4', 'Calisthenics upper / lower · 4 days', 4, 'intermediate', 'bar', 'More work for each muscle: two upper days and two for legs and abs. For who does 6 or more pull-ups.', [
+    D('Upper A', [['Pull-up', 4], ['Dips', 4], ['Inverted row', 3], ['Elevated pike push-up', 3], ['Ring curl', 3], ['Bodyweight triceps extension', 3]]),
+    D('Legs & abs A', [['Pistol squat', 4], ['Nordic curl', 3], ['Jump squat', 3], ['Single-leg calf raise', 4], ['Hanging leg raise', 3], ['Side plank', 2]]),
+    D('Upper B', [['Chin-up', 4], ['Archer push-up', 4], ['Tuck front lever row', 3], ['Pike push-up', 3], ['Neutral-grip pull-up', 2], ['Diamond push-up', 2]]),
+    D('Legs & abs B', [['Assisted pistol squat', 4], ['Single-leg hip thrust', 3], ['Glute-ham raise', 3], ['Lunge', 3], ['Single-leg calf raise', 4], ['Toes-to-bar', 3]]),
+  ]),
+  P('calmu3', 'Muscle-up road · 3 days', 3, 'intermediate', 'bar', 'High pulls, straight-bar dips and strong abs. Start it with about 10 clean pull-ups and 10 dips.', [
+    D('High pull', [['Chest-to-bar pull-up', 4], ['Straight-bar dip', 4], ['Inverted row', 3], ['Pistol squat', 3], ['Toes-to-bar', 3]]),
+    D('Strength', [['Pull-up', 4, 4, 8], ['Dips', 5, 6, 10], ['Archer pull-up', 3], ['Elevated pike push-up', 3], ['Nordic curl', 2], ['L-sit', 3]]),
+    D('Muscle-up day', [['Muscle-up', 4], ['Chest-to-bar pull-up', 2], ['Straight-bar dip', 3], ['Lunge', 3], ['Hanging leg raise', 3]]),
+  ]),
+  P('calskill4', 'Handstand & levers · 4 days', 4, 'intermediate', 'bar', 'Skills first, short holds and never to failure, then strength. For who has the basics and wants to learn tricks.', [
+    D('Handstand & push', [['Wall handstand', 4, 20, 45], ['Tuck planche', 3], ['Pseudo planche push-up', 4], ['Dips', 3], ['Elevated pike push-up', 3]]),
+    D('Front lever & pull', [['Tuck front lever', 4], ['Tuck front lever row', 3], ['Pull-up', 3], ['Inverted row', 3], ['Dragon flag', 3]]),
+    D('Legs & L-sit', [['L-sit', 4], ['Pistol squat', 4], ['Lunge', 3], ['Nordic curl', 3], ['Single-leg calf raise', 4], ['Hollow hold', 2]]),
+    D('Skills mix', [['Handstand', 4, 10, 30], ['Tuck front lever', 3], ['Handstand push-up', 3], ['Chin-up', 3], ['Toes-to-bar', 3]]),
+  ]),
+  P('calheavy3', 'Weighted calisthenics · 3 days', 3, 'advanced', 'bar', 'Pull-ups and dips with a belt or a backpack: type the kilos you add. Few reps, long rests, real strength.', [
+    D('Heavy pull', [['Pull-up', 5, 3, 6], ['Dips', 3, 6, 10], ['Tuck front lever row', 3], ['Pistol squat', 4], ['Toes-to-bar', 3]]),
+    D('Heavy push', [['Dips', 5, 3, 6], ['Chin-up', 3, 6, 10], ['Handstand push-up', 4], ['Nordic curl', 3], ['L-sit', 3]]),
+    D('Volume', [['Pull-up', 4, 6, 10], ['Ring dip', 4], ['Archer push-up', 3], ['Pistol squat', 3], ['Single-leg calf raise', 4], ['Dragon flag', 3]]),
   ]),
 ];
 

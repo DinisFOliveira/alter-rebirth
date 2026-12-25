@@ -1,6 +1,7 @@
 import React, { useState } from 'react';
 import { Pressable, StyleSheet, Text, TextInput, View } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
+import { byCommon } from './common';
 import { EQUIPMENT, JOINTS, MUSCLES, exKey, guessMuscle, libraryName, muscleLabel, sameMove } from './exercises';
 import { SheetScroll } from './sheets';
 import { allExercises } from './training';
@@ -13,7 +14,7 @@ const MUSCLE_KEYS = Object.keys(MUSCLES);
  * Search the exercise library (and the exercises you made), filter by muscle, or create a new one.
  * onPick(name, muscle) — muscle only for exercises that aren't in the library.
  * `swapFor` { name, muscle }: the exercise being replaced. The ones that do the same job come first,
- * then the rest of its muscle, then everything else.
+ * then the rest of its muscle, then everything else. In each part the most common ones are on top.
  */
 export default function ExercisePicker({ training, title = 'Add exercise', onPick, onCancel, exclude = [], swapFor = null }) {
   const [query, setQuery] = useState('');
@@ -33,7 +34,7 @@ export default function ExercisePicker({ training, title = 'Add exercise', onPic
         rank(a) - rank(b) ||
         MUSCLE_KEYS.indexOf(a.muscle) - MUSCLE_KEYS.indexOf(b.muscle) ||
         taken(a) - taken(b) ||
-        a.name.localeCompare(b.name)
+        byCommon(a.name, b.name)
     );
   const sectionOf = (e) => {
     const label = MUSCLES[e.muscle]?.label ?? 'Other';

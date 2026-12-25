@@ -23,7 +23,7 @@
  * Sessions saved before this (template, sets without `done`) still read the same.
  */
 import { addDays, dayKey, daysBetween, parseDay } from './dates';
-import { BARBELL, EXERCISES, MUSCLES, exKey } from './exercises';
+import { BARBELL, EXERCISES, MUSCLES, exKey, harderThan } from './exercises';
 import { perObject } from './memo';
 import { libraryProgram, programForSplit } from './programs';
 import { watchEnd } from './watchWorkout';
@@ -364,7 +364,8 @@ export function suggestion(name, last, info = exerciseInfo(name), { off = 0, cut
     return { text: `You hit ${high}${unit} on every set: go up to ${fmtKgNum(kg)} kg.`, kg, reps: low, up: true };
   }
   if (allTop) {
-    return { text: `You hit ${high}${unit} on every set: make it harder (slower, or a harder version) or keep adding.`, kg: topKg, reps: best, up: true };
+    const next = harderThan(name);
+    return { text: next ? `You hit ${high}${unit} on every set. Ready for the next step: ${next}.` : `You hit ${high}${unit} on every set: make it harder (slower, or a harder version) or keep adding.`, kg: topKg, reps: best, up: true };
   }
   // The best set is there already: now it's the others' turn.
   if (best >= high) {
