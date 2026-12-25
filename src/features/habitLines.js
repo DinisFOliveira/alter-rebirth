@@ -8,7 +8,7 @@ import { dayKey } from './dates';
 import { habitKey, isAvoiding } from './habitGoals';
 import { nameKey } from './habitPresets';
 import { isGym, timesOf, weekOf } from './habitWeek';
-import { foodTargets } from './nutrition';
+import { proteinNow } from './proteinLine';
 import { sleepMinutes } from './sleep';
 import { activeProgram, nextDay } from './training';
 
@@ -72,14 +72,12 @@ const SHORT_NIGHT = 6 * 60;
 function numbers(state, habit, now) {
   const day = dayKey(now);
   const out = [];
-  const key = nameKey(habit.name);
-  if (key === nameKey('Protein') && state.nutrition?.goal) {
-    const eaten = state.body?.food?.[day]?.protein ?? 0;
-    const left = Math.round(foodTargets(state, day).protein - eaten);
-    if (eaten > 0 && left > 0 && left < 1000) {
-      out.push(`${left} g of protein to go. ${left <= 25 ? 'One shake does it.' : left <= 50 ? 'One proper dinner does it.' : 'A dinner and a shake.'}`);
-      if (nowHHMM(now) >= '17:00') out.push(`Protein: ${Math.round(eaten)} g so far, ${left} to go.`);
-    }
+  const key = habitKey(habit);
+  if (key === nameKey('Protein') || key === nameKey('Macros')) {
+    const x = proteinNow(state, now);
+    const macros = key === nameKey('Macros') ? 'Macros. ' : '';
+    if (x) out.push(...x.lines.map((l) => `${macros}${l}`));
+    if (x && !macros && nowHHMM(now) >= '17:00') out.push(`Protein: ${x.eaten} g so far, ${x.left} to go.`);
   }
   if (isGym(habit)) {
     const slept = sleepMinutes(state.sleep?.[day]);
