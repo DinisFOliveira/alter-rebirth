@@ -9,6 +9,7 @@ import HoldTick from './HoldTick';
 import { ProgressBar } from './components';
 import { STATS } from './alter';
 import { whenOf } from './habitPresets';
+import { goalOf, goalText, goalToday, kindOf } from './habitGoals';
 import { countdown, minutesOf, runningTimer, timerOf } from './habitTimers';
 import { useHealth } from './health';
 import { countedToday } from './healthData';
@@ -42,7 +43,7 @@ const ease = () => LayoutAnimation.configureNext(LayoutAnimation.Presets.easeInE
  * name for its page, hold it for the menu; ▶ counts down a habit that has a time.
  * isDone(habit), onToggle(habit), onPart(habit, part, isLast), coreAction(habit) => { label, onPress } | null
  */
-export default function HabitList({ today, now, coreIds, dayIds, focusId, minimumDay, isDone, onToggle, onPart, onTimer, onTimerEnd, onTimerReset, onMinutes, onShort, coreAction, onEdit, onDelete, onAdd, adding, children }) {
+export default function HabitList({ today, now, coreIds, dayIds, focusId, minimumDay, isDone, onToggle, onPart, onTimer, onTimerEnd, onTimerReset, onGoal, onShort, coreAction, onEdit, onDelete, onAdd, adding, children }) {
   const { state, setPref, updateHabit } = useStore();
   const counts = withWater(useHealth().counts, state, today);
   const [folds, setFolds] = useState({}); // { 'day:group': folded } once you tap a title
@@ -84,8 +85,9 @@ export default function HabitList({ today, now, coreIds, dayIds, focusId, minimu
 
   const menuItems = (h) => {
     const core = coreAction(h);
-    // Weekly habits and habits done in parts have their place already.
-    const moves = isWeekly(h) || habitParts(h) ? [] : MOVES.filter((m) => m.key !== whenOf(h));
+    const goal = goalOf(state, h);
+    // Weekly habits, habits done in parts and the night's sleep have their place already.
+    const moves = isWeekly(h) || habitParts(h) || goal?.kind === 'sleep' ? [] : MOVES.filter((m) => m.key !== whenOf(h));
     return [
       { label: 'See how it grows', icon: 'leaf-outline', sf: 'leaf', onPress: () => setPage(h) },
       core ? { ...core, icon: coreIds.has(h.id) ? 'star-outline' : 'star', sf: coreIds.has(h.id) ? 'star.slash' : 'star' } : null,
@@ -99,9 +101,12 @@ export default function HabitList({ today, now, coreIds, dayIds, focusId, minimu
       minutesOf(h) && timerOf(state, h.id, today, 0)
         ? { label: 'Start the timer over', icon: 'refresh-outline', sf: 'arrow.counterclockwise', onPress: () => onTimerReset(h) }
         : null,
-      habitParts(h)
+      // Only what the habit is about: a goal for Steps or Sleep, a time for Read, nothing for Floss.
+      !goal
         ? null
-        : { label: minutesOf(h) ? `Timer: ${minutesOf(h)} min` : 'Add a timer', icon: 'timer-outline', sf: 'timer', onPress: () => onMinutes(h) },
+        : goal.kind === 'time'
+          ? { label: goal.value ? `Time: ${goalText(goal)}` : 'Add a timer', icon: 'timer-outline', sf: 'timer', onPress: () => onGoal(h) }
+          : { label: `Goal: ${goalText(goal)}`, icon: 'flag-outline', sf: 'flag', onPress: () => onGoal(h) },
       { label: 'Edit habit', icon: 'create-outline', sf: 'pencil', onPress: () => onEdit(h) },
       { label: 'Delete habit', icon: 'trash-outline', sf: 'trash', destructive: true, onPress: () => onDelete(h) },
     ].filter(Boolean);
@@ -193,8 +198,9 @@ export default function HabitList({ today, now, coreIds, dayIds, focusId, minimu
                       // Both halves in one card (a minimum day): say which is which.
                       showPart={!!r.part && g.rows.some((x) => x !== r && x.habit.id === h.id)}
                       streak={isWeekly(h) ? habitWeekStreak(state, h.id, now) : habitStreak(state, h.id, now)}
-                      // Steps or water counted by Apple Health, on a habit like "10,000 steps".
-                      counted={countedToday(h, counts, today)}
+                      goal={goalToday(state, h, counts, today)}
+                      // Minutes Apple Health counted, of a habit like Gym or Cardio.
+                      counted={kindOf(h) ? null : countedToday(h, counts, today)}
                       minutes={minutes}
                       timerAt={(ms) => (minutes && !r.done ? timerOf(state, h.id, today, ms) : null)}
                       hold={hold}
@@ -230,7 +236,7 @@ export default function HabitList({ today, now, coreIds, dayIds, focusId, minimu
 }
 
 /** One habit: its icon in its attribute's colour, the name, the streak, its timer and the circle that ticks it. */
-function HabitRow({ row, first, core, focus, showPart, streak, counted, minutes, timerAt, hold, items, onTick, onShort, onTimer, onTimerEnd, onMenu, onOpen }) {
+function HabitRow({ row, first, core, focus, showPart, streak, goal, counted, minutes, timerAt, hold, items, onTick, onShort, onTimer, onTimerEnd, onMenu, onOpen }) {
   const { habit: h, done } = row;
   const [ms, setMs] = useState(() => Date.now());
   const timer = timerAt(ms);
@@ -259,6 +265,7 @@ function HabitRow({ row, first, core, focus, showPart, streak, counted, minutes,
             focus={focus}
             showPart={showPart}
             streak={streak}
+            goal={goal}
             counted={counted}
             timerText={timerText}
             counting={counting}
@@ -281,13 +288,13 @@ function HabitRow({ row, first, core, focus, showPart, streak, counted, minutes,
           </View>
         </Pressable>
       ) : null}
-      <HoldTick done={row.ticked ?? done} part={timer ? 1 - timer.left / timer.total : 0} hold={hold} onTick={onTick} onShort={onShort} />
+      <HoldTick done={row.ticked ?? done} part={timer ? 1 - timer.left / timer.total : (goal?.part ?? 0)} hold={hold} onTick={onTick} onShort={onShort} />
     </View>
   );
 }
 
 /** The part of a row that opens the habit's page, or the menu when held. Screen readers tick the habit from here, without holding. */
-function RowMain({ row, core, focus, showPart, streak, counted, timerText, counting, items, onPress, onTick, onLongPress, ...rest }) {
+function RowMain({ row, core, focus, showPart, streak, goal, counted, timerText, counting, items, onPress, onTick, onLongPress, ...rest }) {
   const { habit: h, part, done, week } = row;
   const stat = STATS[h.stat || 'discipline'];
   const unit = isWeekly(h) ? 'week' : 'day';
@@ -295,7 +302,7 @@ function RowMain({ row, core, focus, showPart, streak, counted, timerText, count
     h.name,
     part?.label,
     timerText ? `timer ${timerText}` : null,
-    counted ? `${counted} today` : null,
+    counted ? `${counted} today` : timerText ? null : goal?.text,
     week && isCounted(h) ? `${week.count} of ${week.times} this week` : null,
     week?.due ? 'today counts' : null,
     core ? 'core habit' : null,
@@ -329,7 +336,7 @@ function RowMain({ row, core, focus, showPart, streak, counted, timerText, count
           {core ? <Ionicons name="star" size={12} color={colors.accentText} /> : null}
         </View>
         {timerText ? <Text style={[styles.timer, !counting && { color: colors.muted }]}>{timerText}</Text> : null}
-        {counted ? <Text style={styles.counted}>{counted} today</Text> : null}
+        {counted ? <Text style={styles.counted}>{counted} today</Text> : goal && !timerText ? <Text style={styles.counted}>{goal.text}</Text> : null}
         {week && (isCounted(h) || week.due) ? <Week week={week} counted={isCounted(h)} color={stat.color} /> : null}
         {focus && !timerText ? <Text style={styles.focus}>{"Today's focus"}</Text> : null}
       </View>

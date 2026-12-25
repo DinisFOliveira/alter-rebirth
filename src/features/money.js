@@ -6,7 +6,7 @@
  *                                                est: its share of a total for days you forgot
  *   noSpend: { day: true },                      days you said you spent nothing
  *   budget: number | null, income: number | null  per month, in €
- *   subs: [{ id, name, amount, dayOfMonth, since, until }]  charged every month from `since`; until: cancelled
+ *   subs: [{ id, name, amount, since, until, …when }]  fixed costs, charged from `since` on; until: cancelled; when: see costDays.js
  *   goals: [{ id, name, target, saved, by }]       `by` is an optional day
  *   wishes: [{ id, name, price, added, done, doneDay }]  done: null | 'bought' | 'skipped'
  *   movedKept: number                             money kept that already went to a goal
@@ -16,9 +16,10 @@
  * Subscriptions aren't logged: their charges are worked out and added to every total.
  */
 import { daysBetween, shiftDay } from './dates';
+import { chargeDays, everyOf, nextCharge, yearlyCost } from './costDays';
 import { moneySaved } from './life';
 import { perObject } from './memo';
-import { weekStart } from './training';
+import { hasWork, weekStart } from './training';
 
 export const EMPTY_MONEY = { log: [], noSpend: {}, budget: null, income: null, subs: [], goals: [], wishes: [], movedKept: 0, accounts: [], worth: {}, stepSeen: 0, care: true };
 
@@ -36,7 +37,7 @@ export const CATEGORIES = [
 export const SUBS_CAT = { key: 'subs', emoji: '🔁', label: 'Subscriptions' };
 export const catInfo = (key) => CATEGORIES.find((c) => c.key === key) || (key === 'subs' ? SUBS_CAT : CATEGORIES[CATEGORIES.length - 1]);
 
-const MONTHS = ['January', 'February', 'March', 'April', 'May', 'June', 'July', 'August', 'September', 'October', 'November', 'December'];
+export const MONTHS = ['January', 'February', 'March', 'April', 'May', 'June', 'July', 'August', 'September', 'October', 'November', 'December'];
 export const monthName = (day) => MONTHS[Number(day.slice(5, 7)) - 1];
 
 /** "€12", "€12.50", "€1,250", "-€3". */
@@ -66,30 +67,15 @@ export const WISH_WAIT = 30;
 
 const daysInMonth = (y, m) => new Date(y, m, 0).getDate(); // m is 1-12
 
-/** The day a subscription charges in a month ('YYYY-MM'): its day, or the month's last day. */
-export function chargeDay(sub, month) {
-  const [y, m] = month.split('-').map(Number);
-  const d = Math.min(sub.dayOfMonth, daysInMonth(y, m));
-  return `${month}-${String(d).padStart(2, '0')}`;
-}
-
 /** Subscription charges between two days (inclusive), as spends. */
 export function subCharges(state, from, to) {
-  const out = [];
-  const subs = state.money?.subs || [];
-  if (!subs.length || from > to) return out;
-  let month = from.slice(0, 7);
-  while (month <= to.slice(0, 7)) {
-    for (const s of subs) {
-      const day = chargeDay(s, month);
-      if (day >= from && day <= to && day >= (s.since || '0000') && (!s.until || day < s.until)) {
-        out.push({ id: `sub-${s.id}-${month}`, day, amount: s.amount, cat: 'subs', name: s.name });
-      }
-    }
-    const [y, m] = month.split('-').map(Number);
-    month = m === 12 ? `${y + 1}-01` : `${y}-${String(m + 1).padStart(2, '0')}`;
-  }
-  return out;
+  return (state.money?.subs || [])
+    .flatMap((s) =>
+      chargeDays(s, s.since > from ? s.since : from, to)
+        .filter((day) => !s.until || day < s.until)
+        .map((day) => ({ id: `sub-${s.id}-${day}`, day, amount: s.amount, cat: 'subs', name: s.name, weeks: s.weeks })),
+    )
+    .sort((a, b) => (a.day < b.day ? -1 : a.day > b.day ? 1 : 0));
 }
 
 /** Everything spent between two days (inclusive): logged spends plus subscription charges. */
@@ -117,6 +103,9 @@ const lastDayOf = (month) => {
 /** What a month's subscriptions charge, all of it: those are known even before you started logging. */
 const monthSubs = (state, month) => sum(subCharges(state, `${month}-01`, lastDayOf(month)));
 
+/** What the ones you have now charge in a whole month, those added halfway through it too. */
+const fullMonthSubs = (state, month) => activeSubs(state).reduce((n, s) => n + s.amount * chargeDays(s, `${month}-01`, lastDayOf(month)).length, 0);
+
 /** The first day with anything logged, or null. */
 const firstDay = perObject((money) => {
   const days = [...(money.log || []).map((e) => e.day), ...Object.keys(money.noSpend || {})];
@@ -140,7 +129,7 @@ export function monthBudget(state, month, day = null) {
   const from = monthStart(state, month, day);
   if (from.endsWith('-01')) return budget;
   const last = lastDayOf(month);
-  const free = Math.max(0, budget - sum(activeSubs(state)));
+  const free = Math.max(0, budget - fullMonthSubs(state, month));
   const share = (daysBetween(from, last) + 1) / Number(last.slice(8));
   return Math.round(free * share + monthSubs(state, month));
 }
@@ -196,7 +185,7 @@ export function monthSummary(state, today) {
     // out of it: rent on the 1st isn't going fast.
     pace: freeBudget > 0 ? freeSpent / freeBudget - (daysBetween(from, today) + 1) / (daysBetween(from, last) + 1) : null,
     income,
-    keep: monthKeep(state, today, { income, budget: state.money?.budget, freeSpent, subs: Math.max(subsSoFar + comingSubs, sum(activeSubs(state))) }),
+    keep: monthKeep(state, today, { income, budget: state.money?.budget, freeSpent, subs: Math.max(subsSoFar + comingSubs, fullMonthSubs(state, month)) }),
     cats: byCategory(spends),
     today: sum(spends.filter((e) => e.day === today)),
   };
@@ -341,6 +330,23 @@ export function usualNames(state, today, max = 4) {
 
 /** The gym's own fee, whose old category is Supplements now. Not "Gym gloves". */
 const GYM_FEE = /^gym( (fee|month|membership|pass))?$|\b(ginasio|solinca|holmes place|crossfit)\b|fitness/;
+/** What the gym costs in a month: { fee, fixed }, from your fixed costs (its name there), or as typed in Settings. */
+export function gymFee(state) {
+  const cost = activeSubs(state).find((s) => GYM_FEE.test(plain(s.name).trim()));
+  if (cost) return { fee: Math.round((yearlyCost(cost) / 12) * 100) / 100, fixed: cost.name };
+  const fee = state.prefs?.gymMonthly;
+  return fee > 0 ? { fee, fixed: null } : null;
+}
+
+/** Gym cost per workout this month: the monthly fee over the workouts so far (null without a fee). */
+export function costPerWorkout(state, today) {
+  const gym = gymFee(state);
+  if (!gym) return null;
+  const month = today.slice(0, 7);
+  const workouts = Object.entries(state.training?.sessions || {}).filter(([d, s]) => d.startsWith(month) && d <= today && hasWork(s)).length;
+  return { fee: gym.fee, workouts, each: workouts ? gym.fee / workouts : null };
+}
+
 /** Looking after yourself: haircut, pharmacy, dentist, creams, the gym itself. */
 const CARE = /haircut|barber|barbearia|barbeir|hair (?:salon|studio)|cabeleireir|hairdresser|farmacia|pharmacy|dentist|\b(corte de cabelo|wells|sephora|notino|druni|primor|skincare|gym|ginasio|solinca|holmes place|crossfit)\b|fitness/;
 
@@ -421,7 +427,7 @@ export function checkupPrompt(state, today) {
     forgotten ? `I logged nothing on ${forgotten} of those days and may have forgotten some spends.` : null,
     lines.some(Boolean) ? 'Before that:' : null,
     ...lines,
-    subs.length ? `Fixed costs each month: ${subs.map((s) => `${s.name} ${eur(s.amount)}`).join(', ')}` : null,
+    subs.length ? `Fixed costs: ${subs.map((s) => `${s.name} ${eur(s.amount)} every ${everyOf(s)}`).join(', ')}` : null,
     goals.length ? `Saving for: ${goals.map((g) => `${g.name} (${eur(g.saved)} of ${eur(g.target)}${g.by ? ` by ${g.by}` : ''})`).join(', ')}` : null,
     '',
     'Do this:',
@@ -481,22 +487,19 @@ export const activeSubs = (state) => (state.money?.subs || []).filter((s) => !s.
 
 /** Those subscriptions with the day each one charges next, soonest first. */
 export function nextCharges(state, today) {
-  const month = today.slice(0, 7);
-  const [y, m] = month.split('-').map(Number);
-  const after = m === 12 ? `${y + 1}-01` : `${y}-${String(m + 1).padStart(2, '0')}`;
   return activeSubs(state)
     .map((s) => {
-      const now = chargeDay(s, month);
-      const next = now >= today && now >= (s.since || '') ? now : chargeDay(s, after);
+      const next = nextCharge(s, s.since > today ? s.since : today);
       return { ...s, next, inDays: daysBetween(today, next) };
     })
     .sort((a, b) => a.inDays - b.inDays);
 }
 
-/** Monthly and yearly cost of all subscriptions. */
+/** Yearly and monthly cost of all subscriptions. The month is an average when one isn't paid by the month. */
 export function subsTotals(state) {
-  const monthly = sum(activeSubs(state));
-  return { monthly, yearly: monthly * 12 };
+  const subs = activeSubs(state);
+  const yearly = subs.reduce((n, s) => n + yearlyCost(s), 0);
+  return { monthly: yearly / 12, yearly, average: subs.some((s) => everyOf(s) !== 'month') };
 }
 
 /** Subscriptions charging tomorrow (for the reminder the evening before). */

@@ -6,6 +6,7 @@ import { ALTER_IMAGES, VERSION } from './alterImages';
 import { addDays, dayKey, parseDay } from './dates';
 import { HABIT_ICONS, VERSION as ICONS_VERSION } from './habitIcons';
 import { useHealth } from './health';
+import { useMoneyShown } from './moneyLock';
 import { useNow } from './now';
 import { useStore } from './store';
 import { withWater } from './water';
@@ -29,7 +30,7 @@ async function sharedPicture(folder, name, picture) {
   }
 }
 
-async function updateWidgets(state, today, counts) {
+async function updateWidgets(state, today, counts, shownUntil) {
   // Loaded here, never at the top: importing them without the native module crashes the app.
   const { widgetsDirectory } = require('expo-widgets');
   const TodayWidget = require('../widgets/TodayWidget').default;
@@ -44,8 +45,10 @@ async function updateWidgets(state, today, counts) {
   const now = new Date();
   TodayWidget.updateTimeline([{ date: now, props: todayProps(state, today) }, ...days.map((date) => ({ date, props: todayProps(state, dayKey(date)) }))]);
 
-  // At midnight "09:12" becomes "yesterday", and a day later its date.
-  MoneyWidget.updateTimeline([now, days[0], days[1]].map((date) => ({ date, props: walletProps(state, dayKey(date)) })));
+  // At midnight "09:12" becomes "yesterday", and a day later its date. Shown with Face ID, it blurs again by itself.
+  const blurs = new Date(shownUntil);
+  const moments = [now, days[0], days[1], ...(blurs > now ? [blurs] : [])].sort((a, b) => a - b);
+  MoneyWidget.updateTimeline(moments.map((date) => ({ date, props: walletProps(state, dayKey(date), date < blurs) })));
   StreakWidget.updateTimeline([now, ...days].map((date) => ({ date, props: streakProps(state, dayKey(date)) })));
 
   const entries = [];
@@ -77,6 +80,7 @@ export default function WidgetSync() {
   const { state } = useStore();
   const { counts: health } = useHealth();
   const today = dayKey(useNow());
+  const moneyShown = useMoneyShown();
   const shown = useRef('');
   useEffect(() => {
     if (!HAS_WIDGETS || !state) return undefined;
@@ -90,15 +94,16 @@ export default function WidgetSync() {
         alterNight(state),
         habitGroups(state, today, counts),
         walletProps(state, today),
+        state.prefs?.hideMoney && moneyShown,
         streakProps(state, today),
       ]);
       if (key === shown.current) return;
       shown.current = key;
-      updateWidgets(state, today, counts).catch(() => {
+      updateWidgets(state, today, counts, moneyShown).catch(() => {
         shown.current = '';
       });
     }, 500);
     return () => clearTimeout(id);
-  }, [state, today, health]);
+  }, [state, today, health, moneyShown]);
   return null;
 }

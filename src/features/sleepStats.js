@@ -1,6 +1,7 @@
 /** What SleepChart.js draws: the last nights on one axis that runs from the evening into the morning. */
 import { fromMin, minutesBetween, shiftTime, toMin } from './clock';
 import { shiftDay } from './dates';
+import { sleepGoal } from './habitGoals';
 import { sleepMinutes } from './sleep';
 
 export const NIGHTS = 14;
@@ -81,6 +82,7 @@ export function sleepLook(state, today, count = NIGHTS) {
   return {
     nights,
     logged: had.length,
+    goal: sleepGoal(state),
     avg: Math.round(average(had.map((n) => n.mins))),
     usual: { bed: shiftTime(start, bed), wake: shiftTime(start, wake) },
     drift,

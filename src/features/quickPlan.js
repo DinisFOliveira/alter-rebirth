@@ -4,10 +4,10 @@
  * and Train › Calories asks for it when you get there.
  */
 
-import { HABIT_GROUPS, PLAN_HABITS, SLEEP_HABIT } from './habitPresets';
+import { HABIT_GROUPS, PLAN_HABITS, SLEEP_HABIT, STEPS_HABIT } from './habitPresets';
 
 export const QUICK_GOALS = [
-  { key: 'lose', label: 'Lose fat', core: [PLAN_HABITS.logFood, '10,000 steps', SLEEP_HABIT], extra: [PLAN_HABITS.weighIn] },
+  { key: 'lose', label: 'Lose fat', core: [PLAN_HABITS.logFood, STEPS_HABIT, SLEEP_HABIT], extra: [PLAN_HABITS.weighIn] },
   { key: 'build', label: 'Build muscle', core: [PLAN_HABITS.protein, PLAN_HABITS.logFood, SLEEP_HABIT], extra: ['Creatine'] },
   { key: 'order', label: 'Get my days in order', core: ['#1 priority', 'Phone-free morning', SLEEP_HABIT], extra: ['Read'] },
 ];

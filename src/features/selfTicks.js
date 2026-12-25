@@ -7,7 +7,7 @@ const HOW = {
   [PLAN_HABITS.logFood]: 'when you log a meal',
   [PLAN_HABITS.protein]: 'when you reach the day’s protein',
   [PLAN_HABITS.gym]: 'when you finish a workout',
-  [SLEEP_HABIT]: 'after a night of 7 hours or more',
+  [SLEEP_HABIT]: 'after a night that long',
   [MACROS_HABIT]: 'when your protein is there and your calories are within 10% of the goal',
   [REVIEW_HABITS.journal]: 'when you write something in the evening review',
   [REVIEW_HABITS.win]: 'when you pick a win in the evening review',

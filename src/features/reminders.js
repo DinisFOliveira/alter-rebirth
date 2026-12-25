@@ -173,17 +173,18 @@ async function schedule(state) {
       }
     }
   }
-  // Subscriptions: a heads-up the evening before each charge.
+  // Subscriptions: a heads-up the evening before each charge. Whether you still use one is only asked of those that don't come every week or two.
   if (!settings.off?.bills) {
     for (let i = 0; i < DAYS_AHEAD; i += 1) {
       const charges = chargesOn(state, dayKey(addDays(now, i + 1)));
       const date = at(dayKey(addDays(now, i)), '19:00');
       if (!charges.length || !later(date)) continue;
       const total = charges.reduce((n, c) => n + c.amount, 0);
+      const asked = charges.filter((c) => !c.weeks).length;
       await Notifications.scheduleNotificationAsync({
         content: {
           title: `🔁 ${eur(total)} charged tomorrow`,
-          body: `${charges.map((c) => `${c.name} ${eur(c.amount)}`).join(', ')}. Still using ${charges.length === 1 ? 'it' : 'them'}?`,
+          body: `${charges.map((c) => `${c.name} ${eur(c.amount)}`).join(', ')}.${asked === charges.length ? ` Still using ${asked === 1 ? 'it' : 'them'}?` : ''}`,
           data: { open: 'money' },
         },
         trigger: { type: Notifications.SchedulableTriggerInputTypes.DATE, date },

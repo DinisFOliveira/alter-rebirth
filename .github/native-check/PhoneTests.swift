@@ -1,5 +1,8 @@
 import XCTest
 
+/// The simulator's pretend face answers to these.
+@_silgen_name("notify_post") private func notify_post(_ name: UnsafePointer<CChar>) -> UInt32
+
 /// Swipes from page to page starting on buttons, as a thumb does, and checks that none of them is pressed. Then a
 /// plain tap on the same ones, which has to work. It also photographs every page.
 final class PhoneTests: XCTestCase {
@@ -26,7 +29,7 @@ final class PhoneTests: XCTestCase {
 
   private func say(_ line: String) {
     report.append(line)
-    let file = name.contains("Swipes") ? "swipes" : name.contains("Widgets") ? "widgets" : "pages"
+    let file = name.contains("Swipes") ? "swipes" : name.contains("Widgets") ? "widgets" : name.contains("Goals") ? "goals" : name.contains("Blur") ? "blur" : "pages"
     try? report.joined(separator: "\n").write(to: folder.appendingPathComponent("\(file).txt"), atomically: true, encoding: .utf8)
   }
 
@@ -158,10 +161,108 @@ final class PhoneTests: XCTestCase {
     say("done")
   }
 
+  private func any(_ start: String) -> XCUIElement {
+    app.descendants(matching: .any).matching(NSPredicate(format: "label BEGINSWITH %@", start)).firstMatch
+  }
+
+  /// A habit's goal: the menu of Sleep has one and no timer, its wheel spins and Save keeps it. Then the same wheel on the
+  /// page of Water, inside a page that scrolls too.
+  func testGoals() {
+    open()
+    go(0)
+    let sleepRow = any("Sleep, ")
+    for _ in 1...6 where !(sleepRow.exists && sleepRow.isHittable && sleepRow.frame.midY < app.frame.height * 0.7) {
+      let low = app.coordinate(withNormalizedOffset: CGVector(dx: 0.02, dy: 0.7))
+      low.press(forDuration: 0, thenDragTo: app.coordinate(withNormalizedOffset: CGVector(dx: 0.02, dy: 0.45)), withVelocity: XCUIGestureVelocity(rawValue: 500), thenHoldForDuration: 0.3)
+      sleep(1)
+    }
+    let before = sleepRow.label
+    sleepRow.coordinate(withNormalizedOffset: CGVector(dx: 0.3, dy: 0.5)).press(forDuration: 1.2)
+    sleep(1)
+    shoot("goal-1-menu")
+    XCTAssertFalse(any("Add a timer").exists, "A timer for sleep")
+    any("Goal: ").tap()
+    sleep(2)
+    shoot("goal-2-wheel")
+    let wheel = any("Goal")
+    spin(wheel, by: -120)
+    shoot("goal-3-spun")
+    app.buttons["Save"].tap()
+    sleep(2)
+    shoot("goal-4-saved")
+    XCTAssertNotEqual(before, sleepRow.label, "The wheel changed nothing")
+    say("\(before) → \(sleepRow.label)")
+
+    let water = any("Water, ")
+    water.coordinate(withNormalizedOffset: CGVector(dx: 0.3, dy: 0.5)).tap()
+    sleep(2)
+    let row = any("Goal, ")
+    for _ in 1...4 where !(row.exists && row.isHittable && row.frame.midY < app.frame.height * 0.6) {
+      let low = app.coordinate(withNormalizedOffset: CGVector(dx: 0.02, dy: 0.8))
+      low.press(forDuration: 0, thenDragTo: app.coordinate(withNormalizedOffset: CGVector(dx: 0.02, dy: 0.5)), withVelocity: XCUIGestureVelocity(rawValue: 500), thenHoldForDuration: 0.3)
+      sleep(1)
+    }
+    let was = row.label
+    row.tap()
+    sleep(1)
+    shoot("goal-5-page")
+    let under = row.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.5)).withOffset(CGVector(dx: 0, dy: 122))
+    under.press(forDuration: 0, thenDragTo: under.withOffset(CGVector(dx: 0, dy: 80)), withVelocity: XCUIGestureVelocity(rawValue: 300), thenHoldForDuration: 0.3)
+    sleep(2)
+    shoot("goal-6-page-spun")
+    XCTAssertNotEqual(was, row.label, "The wheel on the page changed nothing")
+    say("\(was) → \(row.label)")
+  }
+
+  private func spin(_ wheel: XCUIElement, by far: CGFloat) {
+    let middle = wheel.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.5))
+    middle.press(forDuration: 0, thenDragTo: middle.withOffset(CGVector(dx: 0, dy: far)), withVelocity: XCUIGestureVelocity(rawValue: 300), thenHoldForDuration: 0.3)
+    sleep(2)
+  }
+
+  /// Money blurred (seed.cjs with BLUR=1): the widget's tap opens the app, which asks for Face ID and shows it. Refused, it
+  /// stays blurred. The widget is photographed before and after.
+  func testBlur() {
+    open()
+    sleep(8)
+    gallery("blur", only: "WALLET")
+    let springboard = XCUIApplication(bundleIdentifier: "com.apple.springboard")
+    let total = app.descendants(matching: .any).matching(NSPredicate(format: "label ENDSWITH 'in total'")).firstMatch
+    let tap = {
+      XCUIDevice.shared.system.open(URL(string: "alterrebirth://widget/unblur")!)
+      sleep(3)
+      // The first time iOS asks whether the app may use Face ID.
+      for name in ["Allow", "OK"] where springboard.buttons[name].exists { springboard.buttons[name].tap(); sleep(2) }
+    }
+    tap()
+    shoot("blur-1-asks")
+    _ = notify_post("com.apple.BiometricKit_Sim.pearl.nomatch")
+    sleep(3)
+    shoot("blur-2-not-you")
+    for name in ["Cancel"] where springboard.buttons[name].exists { springboard.buttons[name].tap() }
+    sleep(2)
+    shoot("blur-3-still")
+    XCTAssertFalse(total.exists, "Shown to somebody else")
+    XCUIDevice.shared.press(.home)
+    sleep(2)
+    tap()
+    shoot("blur-4-asks-again")
+    _ = notify_post("com.apple.BiometricKit_Sim.pearl.match")
+    sleep(3)
+    shoot("blur-5-shown")
+    XCTAssertTrue(total.waitForExistence(timeout: 5), "Face ID said yes and it is still blurred\n\(app.debugDescription)")
+    gallery("shown", only: "WALLET")
+  }
+
   /// Every widget as the iPhone itself draws it: in the gallery, with what the app has just handed them.
   func testWidgets() {
     open()
     sleep(8) // the pictures are copied for the widgets the first time
+    gallery("widget")
+  }
+
+  /// Photographs the app's widgets in the gallery; `only`: stops after the ones that say this.
+  private func gallery(_ kind: String, only: String? = nil) {
     let home = XCUIApplication(bundleIdentifier: "com.apple.springboard")
     XCUIDevice.shared.press(.home)
     sleep(2)
@@ -172,13 +273,13 @@ final class PhoneTests: XCTestCase {
       let icon = home.icons["Alter Rebirth"].firstMatch
       if icon.waitForExistence(timeout: 5) { icon.press(forDuration: 1.6) }
       sleep(1)
-      shoot("widget-a-menu")
+      shoot("\(kind)-a-menu")
       let way = home.buttons["Edit Home Screen"]
       if way.waitForExistence(timeout: 5) { way.tap() }
     }
     if edit.waitForExistence(timeout: 6) { edit.tap() }
     sleep(1)
-    shoot("widget-a-edit")
+    shoot("\(kind)-a-edit")
     let add = home.buttons["Add Widget"]
     guard add.waitForExistence(timeout: 5) else {
       say("No way to add a widget\n\(home.debugDescription)")
@@ -188,13 +289,13 @@ final class PhoneTests: XCTestCase {
     let search = home.searchFields.firstMatch
     guard search.waitForExistence(timeout: 15) else {
       say("No search\n\(home.debugDescription)")
-      shoot("widget-b-gallery")
+      shoot("\(kind)-b-gallery")
       return XCTFail("No search in the gallery")
     }
     search.tap()
     search.typeText("Alter")
     sleep(3)
-    shoot("widget-b-search")
+    shoot("\(kind)-b-search")
     // The app's own icon, under the gallery, has the same name: the last one that can be touched is the gallery's.
     let named = NSPredicate(format: "label BEGINSWITH 'Alter Rebirth'")
     let rows = (home.collectionViews.cells.matching(named).allElementsBoundByIndex + home.staticTexts.matching(named).allElementsBoundByIndex).filter { $0.isHittable && $0.frame.minY > search.frame.maxY - 1 }
@@ -204,9 +305,17 @@ final class PhoneTests: XCTestCase {
     }
     row.tap()
     sleep(4)
+    var found = 0
     for at in 1...20 {
-      shoot(String(format: "widget-%02d", at))
-      say("\(at): \(home.staticTexts.allElementsBoundByIndex.filter { $0.isHittable }.map { $0.label }.joined(separator: " | "))")
+      let words = home.staticTexts.allElementsBoundByIndex.filter { $0.isHittable }.map { $0.label }.joined(separator: " | ")
+      say("\(kind) \(at): \(words)")
+      let wanted = only == nil || words.contains(only!)
+      if wanted {
+        shoot(String(format: "\(kind)-%02d", at))
+        found += 1
+      } else if found > 0 {
+        break
+      }
       home.coordinate(withNormalizedOffset: CGVector(dx: 0.85, dy: 0.5)).press(forDuration: 0, thenDragTo: home.coordinate(withNormalizedOffset: CGVector(dx: 0.15, dy: 0.5)), withVelocity: XCUIGestureVelocity(rawValue: 1500), thenHoldForDuration: 0)
       sleep(2)
     }
