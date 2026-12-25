@@ -179,6 +179,23 @@ export function phaseInfoFor(phase) {
   return e ? { ...info, adjust: e.kcal, proteinPerKg: e.protein, range: e.rate } : info;
 }
 
+// ---------- Plans you had before ----------
+
+/**
+ * Your plan and goal are kept when another takes their place (nutrition.past, see store.js), so a day is still judged by
+ * what it was asked: [{ until: the day it changed, goal, plan }], oldest first.
+ */
+const pastStates = perObject(() => new Map());
+
+/** The state with the plan and the goal it had on a day. The same one when nothing has changed since. */
+export function stateOn(state, day) {
+  const then = state.nutrition?.past?.find((p) => day < p.until);
+  if (!then) return state;
+  const known = pastStates(state);
+  if (!known.has(then)) known.set(then, { ...state, plan: then.plan, nutrition: { ...state.nutrition, goal: then.goal, past: null } });
+  return known.get(then);
+}
+
 // ---------- Cycle and phase ----------
 
 /** The cycle a day belongs to: start (I), end (E = 1 June, the day after the cut), next start. */
@@ -338,14 +355,30 @@ function measure(state, day) {
   return { value, avgKcal: Math.round(avgKcal), rate, foodDays: kcals.length };
 }
 
-/** Maintenance to use on a day: measured when possible, frozen for the first 14 days of a phase. */
+/** What the weight already said about your maintenance on a day, without the food to measure it: the estimate, moved by the Mondays so far. */
+function learnedMaintenance(state, day) {
+  const start = maintenanceOn(state, phaseFor(state.plan, day).since);
+  const base = start.source === 'learned' ? state.plan.maintenance : start.value;
+  const moved = start.value + mondays(state, day).changes.reduce((n, c) => n + c.step, 0);
+  return Math.min(base + MAX_DRIFT, Math.max(base - MAX_DRIFT, moved));
+}
+const learnedBefore = perObject(() => new Map());
+
+/**
+ * Maintenance to use on a day: measured when possible, frozen for the first 14 days of a phase. Someone who only weighs
+ * in has none to measure: a new phase then goes on from what the ones before taught (`learned`), not from the first guess.
+ */
 export function maintenanceOn(state, day) {
   const phase = phaseFor(state.plan, day);
   const frozenUntil = shift(phase.since, FREEZE_DAYS);
   const frozen = day < frozenUntil;
   const measured = measuredMaintenance(state, frozen ? phase.since : day);
   if (measured) return { ...measured, source: frozen ? 'frozen' : 'measured', frozenUntil };
-  return { value: state.plan.maintenance, source: 'estimate', frozenUntil, frozen };
+  if (phase.pending || phase.since <= state.plan.firstStart) return { value: state.plan.maintenance, source: 'estimate', frozenUntil, frozen };
+  const known = learnedBefore(state);
+  if (!known.has(phase.since)) known.set(phase.since, learnedMaintenance(state, shift(phase.since, -1)));
+  const value = known.get(phase.since);
+  return { value, source: value === state.plan.maintenance ? 'estimate' : 'learned', frozenUntil, frozen };
 }
 
 /** Protein, fat and carbs in grams for a calorie target. */
@@ -361,29 +394,21 @@ export const lowestKg = (heightCm) => Math.ceil(18.5 * (heightCm / 100) ** 2 * 2
 
 const mondayOf = (day) => shift(day, -((parseDay(day).getDay() + 6) % 7));
 
-/** In a cut with nothing left to lose: last week's average was that weight already. With the height the app comes with nobody can tell. */
+/** In a cut with nothing left to lose: last week's average was that weight already. With a height nobody gave (the one the app comes with) it can't tell. */
 function cutIsOver(state, day, info) {
-  const { heightCm } = state.plan;
-  if (!(info.adjust < 0) || !(heightCm > 0) || heightCm === DEFAULT_PLAN.heightCm) return false;
+  const { heightCm, heightGiven } = state.plan;
+  if (!(info.adjust < 0) || !(heightCm > 0) || (heightCm === DEFAULT_PLAN.heightCm && !heightGiven)) return false;
   const kg = weekWeight(state.body, mondayOf(day));
   return kg != null && kg <= lowestKg(heightCm);
 }
 
-/**
- * Today's targets. Calories start at maintenance + the phase adjustment and only change on
- * Mondays, by at most 150 kcal, when the 2-week weight trend is outside the phase's range and you
- * were eating about what the plan asks; never after a week on holiday or ill. `held` is the last Monday, when it
- * stayed: because you weren't (`eaten`), or because it was already as low (`limit` -1) or as high (1) as the plan goes.
- * A cut that is over (`lightest`) holds your weight instead.
- */
-export function dayTargets(state, day = dayKey()) {
+/** The phase's calories with every Monday up to `day`: { kcal, changes, held }, see dayTargets. */
+function mondays(state, day) {
   const phase = phaseFor(state.plan, day);
   const info = phaseInfoFor(phase);
-  const start = maintenanceOn(state, phase.since);
-  let kcal = phaseKcal(state.plan, start.value, info);
+  let kcal = phaseKcal(state.plan, maintenanceOn(state, phase.since).value, info);
   const changes = [];
   let held = null;
-
   // Mondays at least 14 days into the phase, so the 2-week trend is all inside it.
   let m = nearestMonday(shift(phase.since, FREEZE_DAYS));
   if (m < shift(phase.since, FREEZE_DAYS)) m = shift(m, 7);
@@ -395,6 +420,23 @@ export function dayTargets(state, day = dayKey()) {
     }
     held = check.eaten || check.limit ? { day: m, eaten: check.eaten, limit: check.limit } : null;
   }
+  return { kcal, changes, held };
+}
+
+/**
+ * Today's targets. Calories start at maintenance + the phase adjustment and only change on
+ * Mondays, by at most 150 kcal, when the 2-week weight trend is outside the phase's range and you
+ * were eating about what the plan asks; never after a week on holiday or ill. `held` is the last Monday, when it
+ * stayed: because you weren't (`eaten`), or because it was already as low (`limit` -1) or as high (1) as the plan goes.
+ * A cut that is over (`lightest`) holds your weight instead.
+ */
+export function dayTargets(state, day = dayKey()) {
+  const then = stateOn(state, day);
+  if (then !== state) return dayTargets(then, day);
+  const phase = phaseFor(state.plan, day);
+  const info = phaseInfoFor(phase);
+  const { changes, ...moved } = mondays(state, day);
+  let { kcal, held } = moved;
 
   const lightest = cutIsOver(state, day, info);
   if (lightest) {
@@ -536,7 +578,10 @@ export function phasePreview(state, which, day = dayKey()) {
     }[which];
   }
   const info = phaseInfoFor(phase);
-  const kcal = phaseKcal(plan, maintenanceOn(state, day).value, info);
+  // What the weight taught so far goes on into the next phase, see maintenanceOn.
+  const now = maintenanceOn(state, day);
+  const measured = now.source === 'measured' || now.source === 'frozen';
+  const kcal = phaseKcal(plan, measured || phaseFor(plan, day).pending ? now.value : learnedMaintenance(state, day), info);
   return { info, since: phase.since, until: phase.until, sure, kcal, ...macrosFor(kcal, info.proteinPerKg, weightNear(state, day)) };
 }
 
