@@ -1,6 +1,7 @@
 import BackgroundTasks
 import Foundation
 import Security
+import UIKit
 import UserNotifications
 
 /// Asks the leaderboard's server while the app is closed. iOS decides when: from about half an hour to a few hours, more often
@@ -17,19 +18,30 @@ final class RaceWatch: @unchecked Sendable {
 
   // MARK: What the app says
 
-  /// Nil: nothing to look for any more.
+  /// No orders: nothing to look for any more. No key: the app can't read it with the iPhone locked, so the one from before stays.
   func set(_ orders: String?, key: String?) {
     lock.withLock {
-      guard let orders, let key else {
+      if let orders {
+        defaults.set(orders, forKey: "race.orders")
+        if let key { Key.save(key) }
+      } else {
         defaults.removeObject(forKey: "race.orders")
         defaults.removeObject(forKey: "race.notes")
         Key.forget()
-        return
       }
-      defaults.set(orders, forKey: "race.orders")
-      Key.save(key)
     }
     if orders == nil { BGTaskScheduler.shared.cancel(taskRequestWithIdentifier: Self.task) }
+    if waiting() == nil { UNUserNotificationCenter.current().removePendingNotificationRequests(withIdentifiers: [Self.note]) }
+  }
+
+  /// The app plans its reminders again by cancelling everything that waits, this one too: it goes back.
+  func hold() {
+    if let news = waiting() { UNUserNotificationCenter.current().add(request(news)) }
+  }
+
+  private func waiting() -> RaceNews? {
+    guard let (orders, _) = orders() else { return nil }
+    return lock.withLock { Race.waiting(orders, self.notes(), now: Date()) }
   }
 
   private func orders() -> (RaceOrders, String)? {
@@ -51,9 +63,10 @@ final class RaceWatch: @unchecked Sendable {
       }
       task.expirationHandler = { work.cancel() }
     }
+    NotificationCenter.default.addObserver(forName: UIApplication.didEnterBackgroundNotification, object: nil, queue: nil) { _ in self.plan() }
   }
 
-  func plan() {
+  private func plan() {
     guard orders() != nil else { return }
     let request = BGAppRefreshTaskRequest(identifier: Self.task)
     request.earliestBeginDate = Date(timeIntervalSinceNow: Self.pause)
@@ -72,23 +85,31 @@ final class RaceWatch: @unchecked Sendable {
     if status == 401 { set(nil, key: nil) }
     guard status == 200, let answer = try? JSONDecoder().decode(RaceAnswer.self, from: data) else { return false }
     guard let news = told(orders, answer.members) else { return true }
+    try? await UNUserNotificationCenter.current().add(self.request(news))
+    return true
+  }
+
+  private func request(_ news: RaceNews) -> UNNotificationRequest {
     let content = UNMutableNotificationContent()
     content.title = news.title
     content.body = news.body
     content.sound = .default
     content.userInfo = ["open": "friends"]
     let trigger = news.at.map { UNTimeIntervalNotificationTrigger(timeInterval: max(1, $0.timeIntervalSinceNow), repeats: false) }
-    try? await UNUserNotificationCenter.current().add(UNNotificationRequest(identifier: Self.note, content: content, trigger: trigger))
-    return true
+    return UNNotificationRequest(identifier: Self.note, content: content, trigger: trigger)
   }
 
   private func told(_ orders: RaceOrders, _ members: [RaceAnswer.Member]) -> RaceNews? {
     lock.withLock {
-      var notes = defaults.data(forKey: "race.notes").flatMap { try? JSONDecoder().decode(RaceNotes.self, from: $0) } ?? RaceNotes()
+      var notes = self.notes()
       let news = Race.news(orders, members, &notes, now: Date())
       defaults.set(try? JSONEncoder().encode(notes), forKey: "race.notes")
       return news
     }
+  }
+
+  private func notes() -> RaceNotes {
+    defaults.data(forKey: "race.notes").flatMap { try? JSONDecoder().decode(RaceNotes.self, from: $0) } ?? RaceNotes()
   }
 }
 

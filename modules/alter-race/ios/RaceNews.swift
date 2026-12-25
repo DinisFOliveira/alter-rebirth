@@ -28,8 +28,8 @@ struct RaceAnswer: Decodable {
   struct Member: Decodable {
     struct Scores: Decodable { let week: Week? }
     struct Week: Decodable {
-      let from: String
-      let sets: Int
+      let from: String?
+      let sets: Int?
     }
 
     let id: String
@@ -44,7 +44,9 @@ struct RaceAnswer: Decodable {
 struct RaceNotes: Codable {
   struct Morning: Codable {
     let at: Date
-    var ids: [String]
+    let ids: [String]
+    let title: String
+    let body: String
   }
 
   var from = ""
@@ -71,23 +73,31 @@ enum Race {
     var new = front.filter { (notes.told[$0.id] ?? -1) < orders.mine }
     if new.isEmpty { return nil }
     let at = morning(after: now, orders.quiet, calendar)
+    var held: [String] = []
     // By that morning the week is over, and so is the race.
     if let at, monday(of: at, calendar) != orders.from { return nil }
     if let at {
       // Said together with those that already wait for that morning.
-      if let waiting = notes.morning, waiting.at == at { new += front.filter { waiting.ids.contains($0.id) && !new.map(\.id).contains($0.id) } }
-      notes.morning = RaceNotes.Morning(at: at, ids: new.map(\.id))
-    } else {
-      notes.morning = nil
+      if let waiting = notes.morning, waiting.at == at { held = waiting.ids.filter { id in !new.contains { $0.id == id } } }
+      new += front.filter { held.contains($0.id) }
     }
     for friend in new { notes.told[friend.id] = orders.mine }
     new.sort { sets($0, orders) < sets($1, orders) }
-    return RaceNews(title: title(new), body: body(new, orders, at ?? now, calendar), at: at)
+    let news = RaceNews(title: title(new), body: body(new, orders, at ?? now, calendar), at: at)
+    notes.morning = at.map { RaceNotes.Morning(at: $0, ids: new.map(\.id), title: news.title, body: news.body) }
+    return news
+  }
+
+  /// What waits for the morning, unless the app got there first: it knows about them already, or you did more since.
+  static func waiting(_ orders: RaceOrders, _ notes: RaceNotes, now: Date) -> RaceNews? {
+    guard let morning = notes.morning, morning.at > now, notes.from == orders.from else { return nil }
+    guard morning.ids.allSatisfy({ orders.ahead.contains($0) && notes.told[$0] == orders.mine }) else { return nil }
+    return RaceNews(title: morning.title, body: morning.body, at: morning.at)
   }
 
   private static func sets(_ member: RaceAnswer.Member, _ orders: RaceOrders) -> Int {
     guard let week = member.scores?.week, week.from == orders.from else { return 0 }
-    return week.sets
+    return week.sets ?? 0
   }
 
   private static func title(_ friends: [RaceAnswer.Member]) -> String {

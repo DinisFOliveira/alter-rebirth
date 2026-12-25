@@ -67,6 +67,9 @@ export async function ensurePermission() {
   return asked.granted;
 }
 
+// The one part that plans notifications by itself: that a friend passed you, held for the morning (modules/alter-race).
+const race = requireOptionalNativeModule('AlterRace');
+
 const at = (day, hhmm) => {
   const [y, m, d] = day.split('-').map(Number);
   const [h, min] = hhmm.split(':').map(Number);
@@ -96,6 +99,7 @@ let block = null; // { from, to, rings? }
 async function schedule(state) {
   const settings = state.reminders || {};
   await Notifications.cancelAllScheduledNotificationsAsync();
+  race?.hold();
   if (!settings.off?.timer) await scheduleRest();
   const now = new Date();
   const later = (date) => date > now;

@@ -51,6 +51,17 @@ same(Race.news(orders(), group(["me": 20, "r": 24, "m": 23, "t": 25]), &notes, n
 notes = RaceNotes()
 same(Race.news(orders(quiet: ["01:00", "09:30"]), group(["me": 20, "r": 24]), &notes, now: at(24, 0, 30)), "Rui passed you", "24 sets to your 20. Upper A takes it back.", "awake until one")
 
+// The app plans its reminders again: what waits stays, unless the app knows already or you did more.
+notes = RaceNotes()
+let night = at(23, 23, 45)
+_ = Race.news(orders(), group(["me": 20, "r": 24]), &notes, now: night)
+same(Race.waiting(orders(), notes, now: night), "Rui passed you", "24 sets to your 20. Upper A takes it back.", at: at(24, 8), "it still waits")
+nothing(Race.waiting(orders(ahead: ["m", "t"]), notes, now: night), "the app saw it")
+nothing(Race.waiting(orders(mine: 23), notes, now: night), "you did more")
+nothing(Race.waiting(orders(), notes, now: at(24, 9)), "it was said this morning")
+same(Race.news(orders(), group(["me": 20, "r": 24, "t": 21]), &notes, now: noon), "Tiago passed you", "21 sets to your 20. Upper A takes it back.", "by day")
+nothing(Race.waiting(orders(), notes, now: noon), "nothing waits by day")
+
 // The end of the week.
 notes = RaceNotes()
 same(Race.news(orders(), group(["me": 20, "r": 24]), &notes, now: at(27, 15)), "Rui passed you", "24 sets to your 20, and the week ends tonight.", "Sunday")
@@ -63,5 +74,5 @@ nothing(Race.news(orders(mute: ["2026-12-23"]), group(["me": 20, "r": 24]), &not
 // What JavaScript sends, and members without scores.
 let sent = "{\"url\":\"https://s.example/groups/A/scores\",\"body\":\"{}\",\"id\":\"me\",\"from\":\"2026-12-21\",\"mine\":3,\"ahead\":[\"r\"],\"quiet\":[\"23:30\",\"08:00\"],\"mute\":[],\"next\":null}"
 precondition(try! JSONDecoder().decode(RaceOrders.self, from: Data(sent.utf8)).next == nil)
-precondition(try! JSONDecoder().decode(RaceAnswer.self, from: Data("{\"members\":[{\"id\":\"r\",\"name\":\"Rui\",\"at\":1,\"scores\":{\"week\":null}}]}".utf8)).members[0].scores?.week == nil)
+precondition(try! JSONDecoder().decode(RaceAnswer.self, from: Data("{\"members\":[{\"id\":\"r\",\"name\":\"Rui\",\"at\":1,\"scores\":{\"week\":null}},{\"id\":\"m\",\"name\":\"Marta\",\"at\":1,\"scores\":null}]}".utf8)).members[0].scores?.week == nil)
 print("race tests: all good")
