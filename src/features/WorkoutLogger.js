@@ -5,7 +5,7 @@ import { Ionicons } from '@expo/vector-icons';
 import { KEYBOARD_DONE, KeyboardDoneBar, showActions } from './components';
 import { JOINTS, muscleLabel } from './exercises';
 import { shortDate } from './plan';
-import { STALL_TIPS, bestE1rm, exerciseInfo, isStalled, lastTime, setScore, suggestion, warmupSets, weeksOff } from './training';
+import { STALL_TIPS, bestE1rm, exerciseInfo, isOddSet, isStalled, lastTime, setScore, suggestion, warmupSets, weeksOff } from './training';
 import { accentStyles, colors, MIN_TAP, num, numBold, textOn } from './theme';
 import { showToast } from './toast';
 import { restOf } from './workoutToday';
@@ -386,7 +386,7 @@ export function ExerciseCard({ ex, index, current, count, day, training, finishe
     return { set, j, label: String(k), type: set.type || null, prev: p ? { kg: p.kg, reps: p.reps, text: prevText } : null, target: { kg: prior?.kg ?? tip.kg, reps } };
   });
 
-  const done = (j, values) => {
+  const save = (j, values) => {
     const pr = best > 0 && setScore(values) > best && ex.sets[j].type !== 'warmup';
     Haptics.notificationAsync(pr ? Haptics.NotificationFeedbackType.Success : Haptics.NotificationFeedbackType.Warning).catch(() => {});
     actions.updateSet(day, index, j, { ...values, done: true });
@@ -399,6 +399,19 @@ export function ExerciseCard({ ex, index, current, count, day, training, finishe
       setFolded(true);
       onFold();
     }, FOLD_AFTER);
+  };
+
+  const done = (j, values) => {
+    // With the ones of today too, so a big jump that is true is asked about once.
+    const top = Math.max(best, ...works.filter((s) => s.done !== false).map(setScore));
+    if (ex.sets[j].type === 'warmup' || !isOddSet(values, top)) {
+      save(j, values);
+      return;
+    }
+    Alert.alert(`${values.kg ? `${kgText(values.kg)} kg × ` : ''}${values.reps}${unit}?`, `That is about ${Math.round(setScore(values) / top)} times your best on ${ex.name}.`, [
+      { text: 'Change it', style: 'cancel' },
+      { text: "It's right", onPress: () => save(j, values) },
+    ]);
   };
 
   const setMenu = (j) => {

@@ -38,11 +38,23 @@ export function socialThisWeek(state, today) {
 
 export const HAIRCUT_EVERY = 28;
 
+/** Places and names that are a haircut and nothing else. */
+const HAIRCUT = /\b(hair ?cuts?|corte de cabelo|barber|barber ?shops?|barbearias?|barbeir[oa]s?|cabeleireir[oa]s?|hairdressers?|hair (salon|studio))\b/;
+const plain = (s) => String(s || '').toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '');
+
+/** The day of your last haircut: the one you said, or one you paid for after saying it. Null until you say the first. */
+export function lastHaircut(state) {
+  if (!state.haircut) return null;
+  const said = state.haircutSaid ?? state.haircut;
+  return (state.money?.log || []).reduce((last, e) => (e.cat === 'care' && e.day > said && e.day > last && HAIRCUT.test(plain(e.note)) ? e.day : last), state.haircut);
+}
+
 /** Days since the last haircut and whether one is due (null until you log one). */
 export function haircutStatus(state, today) {
-  if (!state.haircut) return null;
-  const since = daysBetween(state.haircut, today);
-  return { since, due: since >= HAIRCUT_EVERY, dueOn: dayKey(addDays(parseDay(state.haircut), HAIRCUT_EVERY)) };
+  const last = lastHaircut(state);
+  if (!last) return null;
+  const since = daysBetween(last, today);
+  return { last, since, due: since >= HAIRCUT_EVERY, dueOn: dayKey(addDays(parseDay(last), HAIRCUT_EVERY)) };
 }
 
 export const FOCUS_MIN = 25;

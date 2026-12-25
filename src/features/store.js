@@ -706,8 +706,9 @@ export function StoreProvider({ children }) {
     undoSocial(day) {
       update((s) => ({ social: { ...s.social, log: (s.social?.log || []).filter((e) => e.day !== day) } }));
     },
+    /** What you say wins over what you paid before it (see lastHaircut). */
     setHaircut(day) {
-      update(() => ({ haircut: day }));
+      update(() => ({ haircut: day, haircutSaid: dayKey() }));
     },
     startTimer(mode, minutes) {
       const now = Date.now();
