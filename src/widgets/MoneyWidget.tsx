@@ -97,13 +97,16 @@ function Wallet(props: WalletProps, env: WidgetEnvironment) {
       >
         {props.total}
       </Text>
-      {props.cents && !small ? (
-        <Text modifiers={[font({ size: large ? 22 : 16, weight: 'semibold', design: 'rounded' }), monospacedDigit(), foregroundStyle(grey), lineLimit(1), privacySensitive()]}>{props.cents}</Text>
+      {/* The middle one has no room for them, and its rows say them. */}
+      {props.cents && large ? (
+        <Text modifiers={[font({ size: 22, weight: 'semibold', design: 'rounded' }), monospacedDigit(), foregroundStyle(grey), lineLimit(1), privacySensitive()]}>{props.cents}</Text>
       ) : null}
     </HStack>
   );
   const change = props.change ? (
-    <Text modifiers={[font({ size: large ? 13 : 12, weight: 'medium' }), foregroundStyle(props.up ? '#2BD9A6' : grey), lineLimit(large ? 1 : 2), minimumScaleFactor(0.8), privacySensitive()]}>{props.change}</Text>
+    <Text modifiers={[font({ size: large ? 13 : 12, weight: 'medium' }), foregroundStyle(props.up ? '#2BD9A6' : grey), lineLimit(large ? 1 : 2), minimumScaleFactor(0.8), privacySensitive()]}>
+      {large ? props.change : props.change.replace(' since ', '\nsince ')}
+    </Text>
   ) : null;
 
   // How the total is shared out, as one bar. Its width is only known by iOS, so it is a gradient whose colours change all
@@ -181,9 +184,9 @@ function Wallet(props: WalletProps, env: WidgetEnvironment) {
   return (
     <VStack alignment="leading" spacing={8} modifiers={root}>
       {head}
-      <HStack spacing={16}>
-        {/* Room for "€12,345.67"; the names get the rest. */}
-        <VStack alignment="leading" spacing={2} modifiers={[frame({ width: 126, alignment: 'leading' })]}>
+      <HStack spacing={14}>
+        {/* Room for "€12,345", a little smaller; the names get the rest. */}
+        <VStack alignment="leading" spacing={2} modifiers={[frame({ width: 112, alignment: 'leading' })]}>
           {total}
           {change}
           {bar ? <VStack modifiers={[padding({ top: 6 })]}>{bar}</VStack> : null}

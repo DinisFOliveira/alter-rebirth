@@ -103,8 +103,12 @@ export function planCheck(state, today) {
   return { ...base, tone, dir, title: (tone === 'close' ? NEARLY : TITLE)[word], ...whatToChange(state, today, dir, own, targets, trend) };
 }
 
-/** The scale says you eat enough, also under your goal: it is on track, or going up more than you want. `check`: planCheck's. */
-export const eatsEnough = (check) => check?.tone === 'good' || check?.dir === -1;
+/**
+ * The scale says you eat enough, also under your goal: it is on track, or going up more than you want. Never under the
+ * least anybody should eat, however well the scale moves. `check`: planCheck's.
+ */
+export const eatsEnough = (state, today, check = planCheck(state, today)) =>
+  (check?.tone === 'good' || check?.dir === -1) && !((foodWeek(state, today).avg ?? Infinity) < goalNumbers(goalOn(state, today)).min);
 
 /** The plan's phases with their dates, for the bar: [{ key, name, color, since, until, days, part (0 to 1 of it gone) }]. */
 export function phaseBar(state, today) {
