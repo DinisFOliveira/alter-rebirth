@@ -143,9 +143,10 @@ function Wallet(props: WalletProps, env: WidgetEnvironment) {
           ]}
         />
       )}
-      <Text modifiers={[font({ size: text, weight: 'medium' }), foregroundStyle('#FFFFFF'), lineLimit(1), minimumScaleFactor(0.85)]}>{name}</Text>
+      <Text modifiers={[font({ size: text, weight: 'medium' }), foregroundStyle('#FFFFFF'), lineLimit(1), minimumScaleFactor(0.85), ...(large ? [] : [frame({ maxWidth: Infinity, alignment: 'leading' })])]}>{name}</Text>
       {r && r.age && large ? <Text modifiers={[font({ size: 11 }), foregroundStyle(r.old ? '#FF9F43' : grey), lineLimit(1)]}>{r.age}</Text> : null}
-      <Spacer minLength={4} />
+      {/* The others have no room for the gaps on both sides of it: there the name itself fills the row. */}
+      {large ? <Spacer minLength={4} /> : null}
       <Text modifiers={[font({ size: text, weight: 'semibold', design: 'rounded' }), monospacedDigit(), foregroundStyle('#FFFFFF'), lineLimit(1), minimumScaleFactor(0.8), layoutPriority(1), privacySensitive()]}>
         {/* No room for the cents next to the name in the small one. */}
         {small ? amount.replace(/\.\d\d(?= |$)/, '') : amount}

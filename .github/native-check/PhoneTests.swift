@@ -74,7 +74,7 @@ final class PhoneTests: XCTestCase {
     let targets: [(Int, [String])] = [
       (0, ["Three questions", "A full plan with an AI"]),
       (1, ["Bench press", "Start", "Change program"]),
-      (2, ["Rename your alter", "Level 2"]),
+      (2, ["Rename your alter", "Next: level 2"]),
       (3, ["＋ Spend", "＋ Set a monthly budget"]),
     ]
     var wrong: [String] = []
@@ -85,6 +85,7 @@ final class PhoneTests: XCTestCase {
         let target = button(name)
         guard target.waitForExistence(timeout: 3), target.isHittable else {
           say("\(pages[at]) · \(name): NOT THERE")
+          wrong.append("\(pages[at]) · \(name) is not there") // renamed? then nothing was tested
           say(app.debugDescription)
           continue
         }
