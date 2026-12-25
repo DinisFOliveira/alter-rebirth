@@ -70,6 +70,7 @@ export function usualTrainingDays(state, today = dayKey()) {
 /** Extra reminders that aren't daily, listed with the others in the reminder settings. */
 export const EXTRA_REMINDERS = [
   { key: 'habits', label: 'Core habits still open after their usual time' },
+  { key: 'race', label: 'A friend passes you in the week’s race' },
   { key: 'inbody', label: 'InBody day (9:00)' },
   { key: 'quit', label: 'Quits: milestones, and your plan in the first two weeks' },
   { key: 'haircut', label: 'Haircut (10:00, 3 days before)' },
