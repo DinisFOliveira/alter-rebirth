@@ -18,6 +18,7 @@ export function dayLine(state, day, status) {
   const left = ids.filter((id) => !done.includes(id));
   // On a day you changed them, the old core habits make it perfect too.
   if (status === 'perfect') return ids.length > 1 && !left.length ? `Perfect, all ${ids.length} done` : 'Perfect';
+  if (!ids.length) return 'No core habits yet';
   if (left.length === ids.length && ids.length > NAMED) return `None of the ${ids.length} done`;
   const names = left.map((id) => state.habits.find((h) => h.id === id)?.name).filter(Boolean);
   // Deleted since then, or too many for one line.

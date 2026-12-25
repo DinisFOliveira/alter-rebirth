@@ -269,7 +269,7 @@ export function daySummary(state, day) {
     allowance,
     spent,
     silent,
-    left: allowance == null ? null : allowance - spent,
+    left: allowance == null ? null : Math.round((allowance - spent) * 100) / 100, // to the cent, or "€0 over"
     noSpend: !spent && !!state.money?.noSpend?.[day],
     // The first of the month starts a new budget.
     tomorrow: allowance == null || !after ? null : silent.length ? (allowance * (after + 1) - spent) / after : dayAllowance(state, addDayKey(day, 1)),

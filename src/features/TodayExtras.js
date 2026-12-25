@@ -236,7 +236,8 @@ export function DayLinks({ today, now, over, onFocus, onMinimum, onSupport }) {
   const safe = daySummary(state, today);
   const t = state.timer;
   const blocks = state.focus?.[dayKey(now)] || 0;
-  const left = t ? Math.max(0, Math.ceil((t.endsAt - now.getTime()) / 60000)) : 0;
+  // `now` is up to a minute old, and a 25 minute block never has 26 left.
+  const left = t ? Math.max(0, Math.ceil(Math.min(t.endsAt - now.getTime(), t.endsAt - t.startedAt) / 60000)) : 0;
   return (
     <>
     <LinkList
@@ -262,7 +263,7 @@ export function DayLinks({ today, now, over, onFocus, onMinimum, onSupport }) {
         },
         // An urge lasts minutes: the way out has to be here, not three taps away.
         urge
-          ? { key: 'hard', icon: 'leaf', color: colors.gold, label: wave ? `Ten minutes: about ${Math.ceil(waveNow(state, wave.id, now.getTime()).left / 60000)} min left` : 'Hard moment?', sub: [state.quits.length > 1 ? urge.name : null, urge.plan?.instead ?? 'A minute of slow breathing'].filter(Boolean).join(' · '), onPress: () => setQuit({ id: urge.id, breathe: true }) }
+          ? { key: 'hard', icon: 'leaf', color: colors.gold, label: wave ? `Ten minutes: about ${Math.min(10, Math.ceil(waveNow(state, wave.id, now.getTime()).left / 60000))} min left` : 'Hard moment?', sub: [state.quits.length > 1 ? urge.name : null, urge.plan?.instead ?? 'A minute of slow breathing'].filter(Boolean).join(' · '), onPress: () => setQuit({ id: urge.id, breathe: true }) }
           : null,
         // Only when you use Money: the quickest way to log, with what today still has.
         money.log.length || money.budget
