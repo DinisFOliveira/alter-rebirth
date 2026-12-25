@@ -97,7 +97,7 @@ function Way({ own, when }) {
     <View
       style={styles.way}
       accessible
-      accessibilityLabel={`From ${fmtKg(own.from)} to ${fmtKg(own.to)} kilograms. You are at ${fmtKg(own.now)}.${when ? ` You get there ${when}.` : ''}`}
+      accessibilityLabel={`From ${fmtKg(own.from)} to ${fmtKg(own.to)} kilograms. Your week's average is ${fmtKg(own.now)}.${when ? ` You get there ${when}.` : ''}`}
     >
       <View style={styles.track}>
         <View style={[styles.gone, { width: `${own.done * 100}%` }]} />
@@ -105,7 +105,7 @@ function Way({ own, when }) {
       </View>
       <View style={styles.ends}>
         <Text style={styles.end}>{fmtKg(own.from)}</Text>
-        <Text style={styles.now}>{fmtKg(own.now)} kg now</Text>
+        <Text style={styles.now}>{fmtKg(own.now)} kg average</Text>
         <Text style={styles.end}>{fmtKg(own.to)}</Text>
       </View>
       {own.reached ? null : (

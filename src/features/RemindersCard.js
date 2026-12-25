@@ -1,7 +1,8 @@
 import React from 'react';
-import { Alert, Linking, Pressable, Switch, Text, View } from 'react-native';
+import { Pressable, Switch, Text, View } from 'react-native';
 import { Card } from './components';
-import { REMINDERS, ensurePermission, shiftTime, supported, timeOf } from './reminders';
+import { askToNotify } from './askToNotify';
+import { REMINDERS, shiftTime, supported, timeOf } from './reminders';
 import { EXTRA_REMINDERS, PUSHY, isSupport } from './remindersConfig';
 import { NIGHT_SCREEN, scheduleGuess, withSchedule } from './sleep';
 import { TimeStepper } from './SleepCard';
@@ -32,14 +33,7 @@ export default function RemindersCard() {
 
   const toggleAll = async (on) => {
     if (on) {
-      const ok = await ensurePermission();
-      if (!ok) {
-        Alert.alert('Notifications are off', "Allow notifications for this app in the iPhone's Settings to get reminders.", [
-          { text: 'Not now', style: 'cancel' },
-          { text: 'Open Settings', onPress: () => Linking.openSettings() },
-        ]);
-        return;
-      }
+      if (!(await askToNotify())) return;
     }
     apply({ ...settings, on });
   };

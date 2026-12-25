@@ -214,7 +214,7 @@ function replay(state, today) {
     const before = xp;
     xp += Math.round(parts.habits * mult) + parts.workout + parts.extra;
     if (parts.workout && d < today) {
-      events.push({ day: d, type: 'workout', xp: parts.workout, text: `Workout${parts.prs ? ` · ${parts.prs} PR${parts.prs === 1 ? '' : 's'}` : ''}` });
+      events.push({ day: d, type: 'workout', xp: parts.workout, text: `Workout${parts.prs ? ` · ${parts.prs} ${parts.prs === 1 ? 'record' : 'records'}` : ''}` });
     }
 
     // Comeback and redemption after a relapse (today counts as soon as it's perfect).

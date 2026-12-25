@@ -38,7 +38,7 @@ function QuitCard({ quit, color, now, width, onOpen, onHard, onStart }) {
             <Text style={styles.quiet}>Stopped before today?</Text>
           </Pressable>
         ) : (
-          <Pressable onPress={onOpen} accessibilityRole="button" style={({ pressed }) => [styles.link, pressed && { opacity: 0.6 }]}>
+          <Pressable onPress={onOpen} accessibilityRole="button" accessibilityLabel={`Open ${quit.name}`} style={({ pressed }) => [styles.link, styles.more, pressed && { opacity: 0.6 }]}>
             {quit.plan ? look.saved ? <Text style={styles.saved}>{eur(look.saved)} kept</Text> : null : <Text style={styles.quiet}>Make a plan</Text>}
             <Ionicons name="chevron-forward" size={16} color={colors.muted} />
           </Pressable>
@@ -113,6 +113,7 @@ const styles = StyleSheet.create({
   care: { color: colors.fire, fontSize: 14, lineHeight: 19, fontWeight: '600', marginBottom: 10 },
   foot: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', paddingLeft: 6, paddingRight: 12, paddingVertical: 4 },
   link: { flexDirection: 'row', alignItems: 'center', gap: 7, minHeight: MIN_TAP, paddingHorizontal: 10 },
+  more: { minWidth: MIN_TAP, justifyContent: 'flex-end' },
   hard: { color: colors.gold, fontSize: 15, fontWeight: '600' },
   quiet: { color: colors.muted, fontSize: 13, fontWeight: '600' },
   saved: { color: colors.gold, fontSize: 14, ...numBold },

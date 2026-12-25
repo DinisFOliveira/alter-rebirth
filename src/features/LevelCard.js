@@ -17,7 +17,7 @@ export default function LevelCard({ prog, stage, best, onPath }) {
   const next = prog.max ? stage : stage + 1;
   // After a relapse the next one is one you have already met.
   const known = next <= Math.max(stage, best);
-  const title = prog.max ? 'Fully evolved' : `Level ${prog.level + 1}`;
+  const title = prog.max ? 'Fully evolved' : `Next: level ${prog.level + 1}`;
   const left = prog.max ? `${prog.xp} XP` : `${prog.need - prog.into} XP to go`;
   return (
     <Card style={styles.card}>

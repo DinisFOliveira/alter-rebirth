@@ -27,7 +27,7 @@ const DemoCard = __DEV__ ? require('./DemoCard').default : null; // never in a b
 
 const DENIZ_SITE = 'https://nutrition.denizlg24.com/';
 
-const PAGES = { alter: 'Your alter', levels: 'Levels and challenges', reminders: 'Reminders', ticks: 'Ticks and sound', food: 'Food', life: 'Life', data: 'Your data' };
+const PAGES = { alter: 'Your alter', levels: 'Levels and challenges', reminders: 'Reminders and night mode', ticks: 'Ticks and sound', food: 'Food', life: 'Life', data: 'Your data' };
 
 /** Everything you set once, as a short list with a page for each part. `start`: the page to open on. */
 export default function SettingsSheet({ visible, onClose, start = null }) {

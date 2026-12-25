@@ -123,7 +123,7 @@ export default function TrainScreen() {
     known.current = records;
     if (!fresh.length) return;
     Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success).catch(() => {});
-    showToast(`🏆 New record: ${fresh.join(', ')}`);
+    showToast(fresh.length === 1 ? `🏆 New record on ${fresh[0]}! I felt that.` : `🏆 New records: ${fresh.join(', ')}. We are getting strong.`);
   }, [records]);
   // The party of a workout waits until it is finished, so a number still being typed when you tapped Finish counts too.
   const finishing = useRef(false);
@@ -425,17 +425,13 @@ export default function TrainScreen() {
                       <Text style={styles.cardTitle}>🏋️ {sessionName(session)}</Text>
                       <Text style={styles.muted}>
                         {minutes != null ? `${minutes} min · ` : ''}
-                        {loggedSets}/{plannedSets} sets · tick ✓ as you go
+                        {loggedSets}/{plannedSets} sets{loggedSets ? '' : ' · tick ✓ as you go'}
+                        {prsToday.length ? ` · 🏆 ${prsToday.length} ${prsToday.length === 1 ? 'record' : 'records'}` : ''}
                       </Text>
                     </View>
                     <IconButton icon="ellipsis-horizontal" label="Workout options" onPress={sessionMenu} />
                   </View>
                   {plannedSets ? <ProgressBar value={loggedSets / plannedSets} color={colors.accent2} height={6} /> : null}
-                  {prsToday.length ? (
-                    <Text style={styles.alterPr} accessibilityLiveRegion="polite">
-                      🏆 {state.alterName}: &quot;{prsToday.length === 1 ? `New record on ${prsToday[0]}! I felt that.` : `${prsToday.length} records today. We are getting strong.`}&quot;
-                    </Text>
-                  ) : null}
                   {endedAt ? (
                     <View style={styles.ended} accessibilityLiveRegion="polite">
                       <Ionicons name="watch-outline" size={18} color={colors.accent2} />
@@ -515,7 +511,7 @@ export default function TrainScreen() {
                         {sum.sets} set{sum.sets === 1 ? '' : 's'}
                         {sum.volume ? ` · ${fmt(sum.volume)} kg moved` : ''}
                         {sum.minutes ? ` · ${sum.minutes} min` : ''}
-                        {sum.prs.length ? ` · 🏆 ${sum.prs.length} PR` : ''}
+                        {sum.prs.length ? ` · 🏆 ${sum.prs.length} ${sum.prs.length === 1 ? 'record' : 'records'}` : ''}
                       </Text>
                     </View>
                     <Text style={styles.chevron}>{open ? '▴' : '▾'}</Text>
@@ -618,7 +614,6 @@ const styles = accentStyles(() => ({
   links: { flexDirection: 'row', justifyContent: 'space-between', marginTop: 6 },
   linkBtn: { flexDirection: 'row', alignItems: 'center', gap: 5, minHeight: MIN_TAP },
   link: { color: colors.accentText, fontSize: 15, fontWeight: '600' },
-  alterPr: { color: '#FFC845', fontSize: 14, fontWeight: '600', marginTop: 10, lineHeight: 20 },
   historyRow: { borderTopWidth: 1, borderTopColor: colors.border, marginTop: 10, paddingTop: 4 },
   historyHead: { flexDirection: 'row', alignItems: 'center', minHeight: MIN_TAP },
   historyName: { color: colors.text, fontSize: 15, fontWeight: '700' },

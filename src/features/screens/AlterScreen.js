@@ -197,7 +197,7 @@ export default function AlterScreen() {
 
         <PromptModal
           visible={renaming}
-          title="Name your alter ego"
+          title="Name your alter"
           placeholder="e.g. Phoenix"
           submitLabel="Save"
           onSubmit={(name) => setAlterName(name.slice(0, 24))}

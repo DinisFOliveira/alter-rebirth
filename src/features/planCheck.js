@@ -47,6 +47,8 @@ function whatToChange(state, today, dir, own, targets, trend) {
   const goal = goalNumbers(goalOn(state, today));
   const kcal = correction(own.weekly - trend.rate);
   if (dir < 0 && goal.kcal - kcal < goal.min) return { advice: 'Your calories are as low as they should go. Walk more instead.' };
+  // Off the goal the other way: the scale says it all the more.
+  if (dir * week.diff > CLEAR) return { advice: dir > 0 ? 'You eat over your goal and still weigh less than planned, so the goal is too low.' : 'You eat under your goal and still weigh more than planned, so the goal is too high.', fix: dir * kcal };
   return { advice: `You eat what you planned, so your body needs ${dir > 0 ? 'more' : 'less'} than the estimate.`, fix: dir * kcal };
 }
 
@@ -65,7 +67,7 @@ function arrival(own, trend, today) {
 
 /**
  * { tone: 'good' | 'close' | 'off' | 'unknown', title, fact (the numbers behind it), advice (one sentence),
- *   weigh (today's weight would help), fix (see whatToChange), own (goalStatus, with your own goal), when (you get there), targets (with the plan) }.
+ *   dir (1 to eat more, -1 to eat less, only off the pace), weigh (today's weight would help), fix (see whatToChange), own (goalStatus, with your own goal), when (you get there), targets (with the plan) }.
  * null before there is a goal.
  */
 export function planCheck(state, today) {
@@ -97,8 +99,12 @@ export function planCheck(state, today) {
     if (own?.reached) return { ...base, tone, title: 'Goal reached', advice: `You got to ${fmtKg(own.to)} kg. Now you eat to stay there.` };
     return { ...base, tone, title: TITLE[word], advice: keepGoing(state, today) };
   }
-  return { ...base, tone, title: (tone === 'close' ? NEARLY : TITLE)[word], ...whatToChange(state, today, trend.status === 'low' ? 1 : -1, own, targets, trend) };
+  const dir = trend.status === 'low' ? 1 : -1;
+  return { ...base, tone, dir, title: (tone === 'close' ? NEARLY : TITLE)[word], ...whatToChange(state, today, dir, own, targets, trend) };
 }
+
+/** The scale says you eat enough, also under your goal: it is on track, or going up more than you want. `check`: planCheck's. */
+export const eatsEnough = (check) => check?.tone === 'good' || check?.dir === -1;
 
 /** The plan's phases with their dates, for the bar: [{ key, name, color, since, until, days, part (0 to 1 of it gone) }]. */
 export function phaseBar(state, today) {
