@@ -4,7 +4,7 @@ import { Ionicons } from '@expo/vector-icons';
 import { requireOptionalNativeModule } from 'expo';
 import { Button } from './components';
 import { useHealth } from './health';
-import { goalOf, goalText, kindOf } from './habitGoals';
+import { goalOf, goalText, isAvoiding, kindOf } from './habitGoals';
 import { minuteGoal } from './healthData';
 import { howItTicks, needsGoal } from './selfTicks';
 import { useStore } from './store';
@@ -40,6 +40,8 @@ export default function HabitAuto({ habit }) {
       </View>
     );
   }
+  // "No fast food" has no place to stick a tag on.
+  if (isAvoiding(habit)) return null;
   return (
     <View>
       <Pressable onPress={() => setOpen(!open)} accessibilityRole="button" aria-expanded={open} style={({ pressed }) => [styles.toggle, pressed && { opacity: 0.6 }]}>

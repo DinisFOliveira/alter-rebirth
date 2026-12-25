@@ -75,7 +75,7 @@ export const HABIT_GROUPS = [
       ['Creatine', '🥤', 'body', { when: 'morning', was: 'Take creatine' }],
       ['Vitamins', '💊', 'body', { when: 'morning', was: 'Take vitamins' }],
       ['Omega-3', '🐟', 'body', { when: 'morning' }],
-      ['Progress photo', '📸', 'discipline', { when: 'morning' }],
+      ['Progress photo', '📸', 'discipline', { per: 'week' }],
     ],
   },
   {

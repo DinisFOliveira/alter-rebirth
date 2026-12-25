@@ -11,6 +11,7 @@ import { GUIDES, guideOf } from './guide';
 import { disconnectHealth } from './health';
 import HealthRow from './HealthSheet';
 import { haircutStatus } from './life';
+import { eur, gymFee } from './money';
 import { hideMoney, showMoney } from './moneyLock';
 import { useNow } from './now';
 import { followsPlan } from './nutrition';
@@ -66,6 +67,7 @@ function SettingsBody({ onClose, start }) {
   const today = dayKey(now);
   const hair = haircutStatus(state, today);
 
+  const fee = gymFee(state);
   const saveGym = () => {
     if (gym == null) return;
     const v = parseNumber(gym, 0, 1000);
@@ -174,23 +176,29 @@ function SettingsBody({ onClose, start }) {
 
             <View style={styles.divider} />
             <Text style={styles.label}>🏋️ Gym fee per month (€)</Text>
-            <TextInput
-              value={gym ?? (state.prefs?.gymMonthly ? String(state.prefs.gymMonthly) : '')}
-              onChangeText={setGym}
-              onBlur={saveGym}
-              onSubmitEditing={saveGym}
-              keyboardType="decimal-pad"
-              inputAccessoryViewID={KEYBOARD_DONE}
-              placeholder="e.g. 30"
-              placeholderTextColor={colors.muted}
-              accessibilityLabel="Gym fee per month in euros"
-              style={styles.input}
-            />
+            {fee?.fixed ? (
+              <Text style={styles.small}>
+                {eur(fee.fee)}, from {fee.fixed} in your fixed costs.
+              </Text>
+            ) : (
+              <TextInput
+                value={gym ?? (state.prefs?.gymMonthly ? String(state.prefs.gymMonthly) : '')}
+                onChangeText={setGym}
+                onBlur={saveGym}
+                onSubmitEditing={saveGym}
+                keyboardType="decimal-pad"
+                inputAccessoryViewID={KEYBOARD_DONE}
+                placeholder="e.g. 30"
+                placeholderTextColor={colors.muted}
+                accessibilityLabel="Gym fee per month in euros"
+                style={styles.input}
+              />
+            )}
 
             <View style={styles.divider} />
             <View style={styles.switchRow}>
               <View style={{ flex: 1 }}>
-                <Text style={styles.label}>👁 Blur my money</Text>
+                <Text style={styles.label}>👁️ Blur my money</Text>
                 <Text style={styles.small}>In the Wallet and on its widget. A tap and Face ID show it.</Text>
               </View>
               <Switch value={!!state.prefs?.hideMoney} onValueChange={blurMoney} trackColor={{ true: colors.accent }} accessibilityLabel="Blur my money" />

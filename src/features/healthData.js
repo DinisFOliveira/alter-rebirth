@@ -5,7 +5,7 @@
 import { fmtDuration, minutesBetween, nowHHMM, toMin } from './clock';
 import { addDays, dayKey, daysBetween, parseDay, shiftDay } from './dates';
 import { PLAN_HABITS, nameKey } from './habitPresets';
-import { goalOf, kindOf, stepGoal } from './habitGoals';
+import { goalOf, isAvoiding, kindOf, stepGoal } from './habitGoals';
 import { minutesOf } from './habitTimers';
 import { dayDiary } from './nutrition';
 import { shortDate } from './plan';
@@ -203,9 +203,13 @@ const TIMED = [
   { count: 'daylight', says: 'daylight', is: (name) => /\b(sunlight|daylight|get outside|outside)\b/i.test(name), min: 10 },
 ];
 
+/** About the gym or a run without being it: "Wash gym clothes", "Pack my running shoes", "Phone outside the bedroom". */
+const AROUND_IT = /^(?:wash|pack|clean|plan|prep|prepare|lay|log|book|buy|watch|check|pay|cancel)\b|\b(?:clothes|kit|bag|gear|shoes|errands?|membership|phone|screens?|plants?|photos?)\b/i;
+
 /** { count, says, min }: the minutes Health must count to tick a habit, or null for habits it can't measure. */
 export function minuteGoal(habit) {
-  const found = TIMED.find((t) => t.is(habit.name || ''));
+  const name = habit.name || '';
+  const found = isAvoiding(habit) || AROUND_IT.test(name) ? null : TIMED.find((t) => t.is(name));
   return found ? { count: found.count, says: found.says, min: minutesOf(habit) || found.min } : null;
 }
 

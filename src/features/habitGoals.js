@@ -50,12 +50,15 @@ function kindSaid(habit) {
 /** What is counted for a habit: 'steps', 'water', 'sleep', or null. */
 export const kindOf = (habit) => (habit.parts ? null : habit.kind || kindSaid(habit));
 
-/** Names with nothing to time: they take a moment, are about not doing something, or something else measures them. */
-const NO_TIMER = /^(?:no|low|less|quit|stop)\b|\b(?:sleep|bed|wake|creatine|vitamins?|omega|supplements?|pills?|medicine|weigh|log|track|protein|macros|calories|photo|picture|floss|skincare|sunscreen|cream|moisturi[sz]er|perfume|laundry|gym|workout|steps|water)\b/i;
+/** "No fast food", "Low screen time": about not doing something. Nothing to time, and only true once the day is over. */
+export const isAvoiding = (habit) => /^(?:no|not|low|less|quit|stop|avoid|don['’]?t|sem)\s/i.test(habit.name || '');
+
+/** Names with nothing to time: they take a moment, or something else measures them. */
+const NO_TIMER = /\b(?:sleep|bed|wake|creatine|vitamins?|omega|supplements?|pills?|medicine|weigh|log|track|protein|macros|calories|photo|picture|floss|skincare|sunscreen|cream|moisturi[sz]er|perfume|laundry|gym|workout|steps|water)\b/i;
 
 /** Would a countdown make sense on it? The ready-made ones say so themselves; yours go by their name. */
 export function canTime(habit) {
-  if (habit.parts || kindOf(habit)) return false;
+  if (habit.parts || kindOf(habit) || isAvoiding(habit)) return false;
   if (minutesOf(habit) > 0) return true;
   const preset = presetFor(habit.name);
   return preset ? !!(preset[3]?.min || preset[3]?.timed) : !NO_TIMER.test(habit.name);

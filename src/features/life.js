@@ -3,7 +3,7 @@
  * what a workout costs.
  */
 import { addDays, dayKey, daysBetween, parseDay } from './dates';
-import { hasWork, weekStart } from './training';
+import { weekStart } from './training';
 
 /** Social challenges from easiest to hardest. One a week; trying counts as much as succeeding. */
 export const SOCIAL_LADDER = [
@@ -78,17 +78,6 @@ export function withBlock(state, { startedAt, endsAt }) {
     focus: { ...state.focus, [day]: (state.focus?.[day] || 0) + 1 },
     focusTime: { ...state.focusTime, [day]: focusTimeOn(state, day) + Math.round((endsAt - startedAt) / 60000) },
   };
-}
-
-/** Gym cost per workout this month: the monthly fee over the workouts so far (null without a fee). */
-export function costPerWorkout(state, today) {
-  const fee = state.prefs?.gymMonthly;
-  if (!(fee > 0)) return null;
-  const month = today.slice(0, 7);
-  const workouts = Object.entries(state.training?.sessions || {}).filter(
-    ([d, s]) => d.startsWith(month) && d <= today && hasWork(s)
-  ).length;
-  return { fee, workouts, each: workouts ? fee / workouts : null };
 }
 
 const DAY = 24 * 60 * 60 * 1000;
