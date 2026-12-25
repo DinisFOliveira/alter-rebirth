@@ -1,5 +1,5 @@
-import React, { useState } from 'react';
-import { Pressable, StyleSheet, Text, useWindowDimensions, View } from 'react-native';
+import React, { useEffect, useState } from 'react';
+import { LayoutAnimation, Pressable, StyleSheet, Text, useWindowDimensions, View } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
 import Svg, { Circle, Defs, Line, LinearGradient, Path, Rect, Stop } from 'react-native-svg';
 import { shiftDay } from './dates';
@@ -148,15 +148,29 @@ function Arrow({ icon, label, off, onPress }) {
 
 const R = 13;
 
-/** All your hours, and a moon for each round number of them: the next one waxes until you get there. */
+/** All your hours, and a moon for each round number of them: the next one waxes until you get there. A tap says how they work. */
 function Moons({ minutes }) {
+  const { state, setPref } = useStore();
+  // Explained the first time; after that only when you tap it.
+  const [open, setOpen] = useState(() => !state.prefs?.moonsRead);
+  const read = !!state.prefs?.moonsRead;
+  useEffect(() => {
+    if (!read) setPref('moonsRead', true);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
   const moons = focusMoons(minutes);
   const next = moons.find((m) => m.next);
   const left = next ? next.hours * 60 - minutes : 0;
   return (
-    <View
+    <Pressable
+      onPress={() => {
+        LayoutAnimation.configureNext(LayoutAnimation.Presets.easeInEaseOut);
+        setOpen(!open);
+      }}
       style={styles.moons}
-      accessible
+      accessibilityRole="button"
+      accessibilityHint="Says how the moons work"
+      aria-expanded={open}
       accessibilityLabel={`${focusText(minutes)} of focus in all. ${next ? `${focusText(left)} to go for ${next.hours} hours` : 'Every moon is full'}`}
     >
       <View style={styles.moonHead}>
@@ -164,7 +178,10 @@ function Moons({ minutes }) {
           {focusText(minutes)}
           <Text style={styles.sub}> in all</Text>
         </Text>
-        <Text style={styles.sub}>{next ? `${focusText(left)} to a full moon` : 'Every moon is full'}</Text>
+        <Text style={styles.sub}>
+          {next ? `${focusText(left)} to the ${next.hours} h moon ` : 'Every moon is full '}
+          <Ionicons name="information-circle-outline" size={14} color={colors.muted} />
+        </Text>
       </View>
       <View style={styles.moonRow}>
         {moons.map((m) => (
@@ -186,7 +203,13 @@ function Moons({ minutes }) {
           </View>
         ))}
       </View>
-    </View>
+      {open ? (
+        <Text style={styles.how}>
+          {next ? `Every minute of focus fills the next moon, the one with the gold ring. This one is full at ${next.hours} hours. ` : ''}
+          A full moon stays for good. Only blocks you finish count, breaks don’t.
+        </Text>
+      ) : null}
+    </Pressable>
   );
 }
 
@@ -197,6 +220,7 @@ const styles = accentStyles(() => ({
   middle: { flex: 1, alignItems: 'center' },
   title: { color: colors.text, fontSize: 16, fontWeight: '700' },
   sub: { color: colors.muted, fontSize: 13, fontWeight: '400', marginTop: 1, ...num },
+  how: { color: colors.muted, fontSize: 14, lineHeight: 20, marginTop: 12 },
   columns: { ...StyleSheet.absoluteFill, flexDirection: 'row' },
   column: { flex: 1 },
   days: { flexDirection: 'row', paddingTop: 5, paddingBottom: 7, backgroundColor: '#0D1130' },

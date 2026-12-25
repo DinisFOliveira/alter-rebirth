@@ -63,7 +63,7 @@ export function pressure(state, today) {
 // ---------- One thing at a time ----------
 
 /** What you chose yourself: last night's focus for today, and what your week's story said to work on. */
-function chosen(state, today) {
+export function chosen(state, today) {
   const week = state.prefs?.weekHabit;
   return [state.journal?.[shiftDay(today, -1)]?.focusHabit, week && shiftDay(week.from, 7) > today ? week.id : null].filter(Boolean);
 }
@@ -82,13 +82,14 @@ export function nextUp(state, now) {
   const late = (h) => {
     if (nameKey(h.name) === WEIGH && time >= '12:00') return 0; // a morning thing: later it still counts, but comes last
     const at = usualTime(state, h.id);
-    if (!at) return time >= '12:00' ? 0 : -1;
+    if (!at) return time >= '12:00' ? 1 : -1;
     return toMin(time) - toMin(at);
   };
   const mine = chosen(state, today);
   const place = (h) => (mine.includes(h.id) ? mine.indexOf(h.id) : mine.length);
   const left = missingHabits(state, now).filter((h) => (core.includes(h.id) || mine[0] === h.id) && !no.includes(h.id));
-  const due = time >= '20:00' ? left.map((h) => ({ h, by: 0 })) : left.map((h) => ({ h, by: late(h) })).filter((x) => x.by >= 0);
+  // In the evening everything left counts, still in the order you usually do it.
+  const due = left.map((h) => ({ h, by: late(h) })).filter((x) => time >= '20:00' || x.by >= 0);
   return due.sort((a, b) => place(a.h) - place(b.h) || b.by - a.by)[0]?.h ?? null;
 }
 

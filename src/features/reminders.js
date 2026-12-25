@@ -12,6 +12,7 @@ import { breakMinutes, haircutStatus, nextQuitMilestone } from './life';
 import { goTo } from './links';
 import { chargesOn, eur } from './money';
 import { AWAY_AFTER, AWAY_TIME, DAYS_AHEAD, awakeAt, awayReminder, daysNudges, daysReminders, promiseReminder } from './remindersConfig';
+import { roughReminder } from './quitRules';
 import { isVacation } from './wellbeing';
 
 export { REMINDERS, timeOf } from './remindersConfig';
@@ -93,6 +94,14 @@ async function schedule(state) {
       trigger: { type: Notifications.SchedulableTriggerInputTypes.DATE, date: new Date(state.timer.endsAt) },
     });
   }
+  // And the ten minutes of a hard moment. It never says what they were about.
+  const waveEnds = state.prefs?.wave?.endsAt;
+  if (waveEnds && later(new Date(waveEnds)) && !settings.off?.timer) {
+    await Notifications.scheduleNotificationAsync({
+      content: { title: '🌊 Ten minutes are over', body: 'That was the hard part.', data: { open: 'today' } },
+      trigger: { type: Notifications.SchedulableTriggerInputTypes.DATE, date: new Date(waveEnds) },
+    });
+  }
   // So does a habit's countdown.
   const run = runningTimer(state);
   const timed = run && state.habits.find((h) => h.id === run.id);
@@ -123,6 +132,8 @@ async function schedule(state) {
       continue;
     }
     for (const r of daysReminders(state, day, today)) await send(r, at(day, r.at), day);
+    const rough = settings.off?.quit ? null : roughReminder(state, day);
+    if (rough) await send(rough, at(day, rough.at), day);
   }
   // The next milestone of every quit timer.
   if (!settings.off?.quit) {
@@ -130,7 +141,8 @@ async function schedule(state) {
       const m = nextQuitMilestone(q, now.getTime());
       if (m && m.at - now.getTime() < DAYS_AHEAD * 24 * 60 * 60 * 1000) {
         await Notifications.scheduleNotificationAsync({
-          content: { title: `🏅 ${m.label} free!`, body: `${m.label} without ${q.name.toLowerCase()}. Be proud of that.`, data: { open: 'today' } },
+          // Anyone can read a lock screen, so it doesn't say free of what.
+          content: { title: `🏅 ${m.label} free!`, body: 'There is something new at your lighthouse.', data: { open: 'today' } },
           trigger: { type: Notifications.SchedulableTriggerInputTypes.DATE, date: new Date(awakeAt(m.at, settings.schedule?.wake)) },
         });
       }

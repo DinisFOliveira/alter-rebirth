@@ -107,7 +107,7 @@ function makeDefaultState() {
     habits,
     archivedHabits: [], // deleted habits, kept so their past XP, stats and history stay right
     completions: {}, // { 'YYYY-MM-DD': [habitId, ...] }
-    quits: [], // [{ id, name, startedAt, bestMs, cleanMs, resets, cheered, perDay, kept }], see quitRules.js
+    quits: [], // [{ id, name, startedAt, bestMs, cleanMs, resets, cheered, perDay, kept, plan }], see quitRules.js
     journal: {}, // daily reviews: { 'YYYY-MM-DD': entry } (see review.js)
     alterName: 'Your Alter',
     seenStage: 0, // highest evolution stage the user has already been shown
@@ -632,8 +632,15 @@ export function StoreProvider({ children }) {
         return { habits: s.habits.filter((h) => h.id !== habitId), archivedHabits, program, habitTimers: without(s.habitTimers, habitId) };
       });
     },
+    /** Returns its id, to open its page. */
     addQuit(name) {
-      update((s) => ({ quits: [...s.quits, { id: uid(), name, startedAt: Date.now(), bestMs: 0, resets: 0 }] }));
+      const id = uid();
+      update((s) => ({ quits: [...s.quits, { id, name, startedAt: Date.now(), bestMs: 0, resets: 0 }] }));
+      return id;
+    },
+    /** Its name, or its plan: { pull, instead }, see quitRules.js. */
+    updateQuit(quitId, patch) {
+      update((s) => ({ quits: s.quits.map((q) => (q.id === quitId ? { ...q, ...patch } : q)) }));
     },
     /** A slip, today or `daysAgo`: a new run starts then. The best run, all the clean time (cleanMs) and the money kept stay. */
     resetQuit(quitId, daysAgo = 0) {
@@ -670,7 +677,9 @@ export function StoreProvider({ children }) {
     },
     /** You had stopped before you added it here (or slipped without saying): the timer counts from then. */
     setQuitStart(quitId, daysAgo) {
-      update((s) => ({ quits: s.quits.map((q) => (q.id === quitId ? { ...q, startedAt: Date.now() - daysAgo * 24 * 60 * 60 * 1000 } : q)) }));
+      // From the start of this minute: the pages' clock ticks by the minute, and "40 days ago" would show 39 until then.
+      const startedAt = Math.floor(Date.now() / 60000) * 60000 - daysAgo * 24 * 60 * 60 * 1000;
+      update((s) => ({ quits: s.quits.map((q) => (q.id === quitId ? { ...q, startedAt } : q)) }));
     },
     /** What a quit habit cost you per day (in €), for the money saved. */
     setQuitCost(quitId, perDay) {
