@@ -26,19 +26,25 @@ import { createWidget, type WidgetEnvironment } from 'expo-widgets';
  */
 export type HabitDot = { key: string; icon: string; emoji: string; short: string; done: boolean; core: boolean; progress: number };
 
+type Group = { title: string; habits: HabitDot[] };
+
 /** One day, worked out by the app (features/widgetData.js). Never null: iOS can't store it. */
 export type HabitsProps = {
-  groups: { title: string; habits: HabitDot[] }[];
+  groups: Group[];
   /** Said in the middle when there is no habit. */
   empty: string;
+  /** The size of the large widget on this phone, in points (largeWidget in features/widgetData.js). */
+  room: { w: number; h: number };
 };
 
 /** What "Edit Widget" offers (app.json). */
 export type HabitsOptions = { habits: 'all' | 'core'; names: boolean };
 
 /**
- * Today's habits as circles that fill up, in the app's four parts of the day. Edit Widget
- * (hold the widget) can leave only the core habits, or name the groups.
+ * Today's habits as circles that fill up, in the app's four parts of the day. Every habit always shows: a long part
+ * takes the columns a short one leaves free, and the circles are as big as the room allows. Only adding, moving or
+ * removing a habit changes the places, never a tick. Edit Widget (hold the widget) can leave only the core habits, or
+ * name the parts.
  */
 function Habits(props: HabitsProps, env: WidgetEnvironment<HabitsOptions>) {
   'widget';
@@ -54,15 +60,35 @@ function Habits(props: HabitsProps, env: WidgetEnvironment<HabitsOptions>) {
   const oneColour = !!env.widgetRenderingMode && env.widgetRenderingMode !== 'fullColor';
 
   const all = groups.flatMap((g) => g.habits);
-  const most = Math.max(0, ...groups.map((g) => g.habits.length));
   const named = !!options && options.names === true;
-  // Two columns of three for each part of the day, three columns when one is longer. One row of
-  // groups has room for bigger circles.
-  const oneRow = groups.length <= 2;
-  const columns = !oneRow && most > 6 ? 3 : 2;
-  const rows = oneRow ? 5 : 3;
-  const size = oneRow ? (most > 6 ? 50 : 62) : named || columns === 3 ? 40 : 45;
-  const gap = named ? 6 : 7;
+  const pairs = [groups.slice(0, 2), groups.slice(2)].filter((p) => p.length);
+
+  // No [a, b] = … in here: Babel may turn it into a helper from outside, which a widget doesn't have.
+  // The parts sit two by two. The line between left and right is the same for both pairs and moves to where it leaves
+  // the biggest circles; one row less is worth circles 3 points smaller, since full rows look better than long columns.
+  const room = props.room || { w: 338, h: 354 }; // what an older version of the app left has none
+  const margin = env.widgetContentMargins || { top: 16, bottom: 16, leading: 16, trailing: 16 };
+  const width = room.w - margin.leading - margin.trailing;
+  const height = room.h - margin.top - margin.bottom;
+  const gap = 7;
+  const apart = 20;
+  const heading = named ? 20 : 0;
+  const narrow = named ? 2 : 1; // the columns a part needs: its name doesn't fit over one
+  let plan = { size: 14, alone: 14, left: 7, right: 7, worth: -Infinity };
+  for (let size = 62; size >= 14; size -= 1) {
+    const alone = Math.floor((width + gap) / (size + gap));
+    const both = Math.floor((width - apart + 2 * gap) / (size + gap));
+    for (let left = narrow; left <= both - narrow; left += 1) {
+      const right = both - left;
+      const rows = pairs
+        .map((p) => (p[1] ? Math.max(Math.ceil(p[0].habits.length / left), Math.ceil(p[1].habits.length / right)) : Math.ceil(p[0].habits.length / alone)))
+        .reduce((sum, n) => sum + n, 0);
+      const tall = rows * (size + gap) + pairs.length * (heading - gap) + (pairs.length - 1) * apart;
+      const worth = size - 3 * rows - Math.abs(left - right) / 100; // all the same, both sides even
+      if (tall <= height && worth > plan.worth) plan = { size, alone, left, right, worth };
+    }
+  }
+  const { size } = plan;
   const line = size * 0.08;
   const around = Math.PI * (size - line);
 
@@ -91,40 +117,27 @@ function Habits(props: HabitsProps, env: WidgetEnvironment<HabitsOptions>) {
     </ZStack>
   );
 
-  const group = (g: { title: string; habits: HabitDot[] }) => {
+  /** A part of the day in so many columns, as wide as the longest of its side. */
+  const part = (g: Group, columns: number, side: Group[]) => {
     const done = g.habits.filter((h) => h.done).length;
-    const room = columns * rows;
-    let shown = g.habits;
-    if (shown.length > room) {
-      // What is left to do comes first; the rest is only counted.
-      const keep = [...shown.filter((h) => !h.done), ...shown.filter((h) => h.done)].slice(0, room - 1).map((h) => h.key);
-      shown = shown.filter((h) => keep.includes(h.key));
-    }
-    const cells = shown.map(circle);
-    if (shown.length < g.habits.length) {
-      cells.push(
-        <Text key="more" modifiers={[font({ size: Math.round(size * 0.34), weight: 'semibold', design: 'rounded' }), foregroundStyle('#EBEBF599'), frame({ width: size, height: size })]}>
-          {`+${g.habits.length - shown.length}`}
-        </Text>
-      );
-    }
+    const wide = Math.max(narrow, Math.min(columns, Math.max(...side.map((s) => s.habits.length))));
     const lines = [];
-    for (let i = 0; i < cells.length; i += columns) {
+    for (let i = 0; i < g.habits.length; i += columns) {
       lines.push(
         <HStack key={`${i}`} spacing={gap}>
-          {cells.slice(i, i + columns)}
+          {g.habits.slice(i, i + columns).map(circle)}
         </HStack>
       );
     }
     return (
-      <VStack key={g.title} alignment="leading" spacing={gap}>
+      <VStack key={g.title} alignment="leading" spacing={gap} modifiers={[frame({ width: wide * (size + gap) - gap, alignment: 'leading' })]}>
         {named ? (
-        <HStack spacing={4}>
-          <Text modifiers={[font({ size: 11, weight: 'semibold' }), foregroundStyle('#EBEBF599'), lineLimit(1), minimumScaleFactor(0.8)]}>{g.title}</Text>
-          <Text modifiers={[font({ size: 11, weight: 'semibold', design: 'rounded' }), monospacedDigit(), foregroundStyle(done === g.habits.length ? '#FFFFFF' : '#EBEBF54D'), lineLimit(1)]}>
-            {`${done}/${g.habits.length}`}
-          </Text>
-        </HStack>
+          <HStack spacing={4} modifiers={[frame({ height: heading - gap })]}>
+            <Text modifiers={[font({ size: 11, weight: 'semibold' }), foregroundStyle('#EBEBF599'), lineLimit(1), minimumScaleFactor(0.7)]}>{g.title}</Text>
+            <Text modifiers={[font({ size: 11, weight: 'semibold', design: 'rounded' }), monospacedDigit(), foregroundStyle(done === g.habits.length ? '#FFFFFF' : '#EBEBF54D'), lineLimit(1)]}>
+              {`${done}/${g.habits.length}`}
+            </Text>
+          </HStack>
         ) : null}
         {lines}
       </VStack>
@@ -146,18 +159,19 @@ function Habits(props: HabitsProps, env: WidgetEnvironment<HabitsOptions>) {
     );
   }
 
-  const pairs = [groups.slice(0, 2), groups.slice(2)].filter((p) => p.length);
+  const twos = pairs.filter((p) => p.length > 1);
   return (
-    <VStack spacing={named ? 14 : 20} modifiers={root}>
-      {pairs.map((pair) => (
-        <HStack key={pair[0].title} alignment="top" spacing={0}>
-          {pair.map((g) => (
-            <VStack key={g.title} modifiers={[frame({ maxWidth: Infinity })]}>
-              {group(g)}
-            </VStack>
-          ))}
-        </HStack>
-      ))}
+    <VStack alignment="leading" spacing={apart} modifiers={root}>
+      {pairs.map((p) =>
+        p[1] ? (
+          <HStack key={p[0].title} alignment="top" spacing={apart}>
+            {part(p[0], plan.left, twos.map((t) => t[0]))}
+            {part(p[1], plan.right, twos.map((t) => t[1]))}
+          </HStack>
+        ) : (
+          part(p[0], plan.alone, p)
+        )
+      )}
     </VStack>
   );
 }
@@ -166,4 +180,5 @@ function Habits(props: HabitsProps, env: WidgetEnvironment<HabitsOptions>) {
 export default createWidget<HabitsProps, HabitsOptions>('HabitsWidget', Habits, {
   groups: [],
   empty: 'Open Alter Rebirth to see your habits here.',
+  room: { w: 338, h: 354 },
 });

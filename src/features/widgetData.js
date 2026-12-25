@@ -13,11 +13,12 @@ import { daySummary, eur, monthSummary } from './money';
 import { remaining } from './nutrition';
 import { shortDate } from './plan';
 import { fmt } from './planUi';
-import { programStatus } from './program';
+import { coreFor, programStatus } from './program';
 import { progression } from './progression';
 import { habitParts, isWeekly } from './store';
 import { colors } from './theme';
 import { amountIn, counts, inEuros, kindInfo, staleDays, walletTotal, worthChange } from './wallet';
+import { minimumIds } from './wellbeing';
 
 /** What the Home Screen widgets show, worked out from the app's state. No null or undefined: iOS can't store them. */
 
@@ -166,18 +167,38 @@ export function moneyProps(state, day) {
   };
 }
 
-/** The perfect streak and how today's core habits are going, for the Lock Screen. */
-export function streakProps(state, day, today) {
-  const { coreCount, todayCoreDone } = programStatus(state, day);
-  const prog = progression(state, today);
-  // Tomorrow, the streak is worth keeping only if today was perfect.
-  const streak = day === today || prog.todayPerfect ? prog.streak : 0;
+/** The perfect streak and what the day still asks, for the Lock Screen: today, or a day to come as it will start. */
+export function streakProps(state, day) {
+  const { streak, todayPerfect, todayRest, todayVacation } = progression(state, day);
+  const rough = !!state.badDays?.[day] && !todayPerfect;
+  // In exams only a few core habits count, on a rough day only the minimum, and on time off nothing does.
+  const asked = todayVacation ? [] : rough ? minimumIds(state, day) : coreFor(state, day);
+  const done = asked.filter((id) => (state.completions[day] || []).includes(id)).length;
+  const left = asked.length - done;
   return {
     streak,
-    done: todayCoreDone,
-    total: coreCount,
-    line: !coreCount ? 'No core habits yet' : todayCoreDone >= coreCount ? 'Perfect day ✓' : `${coreCount - todayCoreDone} to a perfect day`,
+    done,
+    total: asked.length,
+    line: todayVacation ? 'Time off' : !asked.length ? 'No core habits yet' : todayPerfect ? 'Perfect day ✓' : todayRest ? 'Day kept ✓' : rough ? `${left} to keep the day` : `${left} to a perfect day`,
   };
+}
+
+// The large widget by the width of the screen, in points. Apple's sizes; 402 was measured on a real Home Screen (its
+// height is worked out). A phone that isn't here takes the size under it: a little more margin, never less.
+const LARGE = [
+  [428, 364, 382],
+  [414, 360, 379],
+  [402, 359, 375],
+  [390, 338, 354],
+  [360, 329, 345],
+  [0, 292, 311],
+];
+
+/** How big the large widget is on a phone with this screen: a widget can't ask iOS, so the app tells it. */
+export function largeWidget({ width, height }) {
+  if (width === 375 && height < 700) return { w: 321, h: 324 }; // iPhone SE
+  const [, w, h] = LARGE.find(([from]) => width >= from);
+  return { w, h };
 }
 
 /** How long a finished countdown stays on the Lock Screen. */
