@@ -145,9 +145,11 @@ export default function Home() {
     shown.current = index;
     scrollingTo.current = index;
     pager.current?.scrollTo({ x: index * pageW.current, y: 0, animated: Math.abs(from - index) === 1 });
-    // In case the scroll never reports reaching the page.
+    // In case the slide never got to the page (nor a finger took it): there at once.
     const id = setTimeout(() => {
-      if (scrollingTo.current === index) scrollingTo.current = null;
+      if (scrollingTo.current !== index) return;
+      pager.current?.scrollTo({ x: index * pageW.current, y: 0, animated: false });
+      scrollingTo.current = null;
     }, 800);
     return () => clearTimeout(id);
   }, [index]);

@@ -139,7 +139,11 @@ export default function TabBar({ tabs, active, onChange, mini }) {
   return (
     <View pointerEvents="box-none" style={[styles.wrap, { bottom: tabBarTop(insets.bottom) - HEIGHT }]}>
       <Animated.View
-        onLayout={(e) => setWidth(e.nativeEvent.layout.width)}
+        onLayout={(e) => {
+          // Hidden behind a sheet it can measure 0 wide: the first tap after closing it would then open the last tab.
+          const w = e.nativeEvent.layout.width;
+          if (w > 0) setWidth(w);
+        }}
         style={[styles.capsule, { transform: [{ scale: mini ? Animated.multiply(grow(1.03), mini.interpolate({ inputRange: [0, 1], outputRange: [1, SMALL] })) : grow(1.03) }] }]}
         accessibilityRole="tablist"
         {...pan.panHandlers}
