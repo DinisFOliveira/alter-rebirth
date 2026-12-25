@@ -1,4 +1,5 @@
 import { useEffect, useRef } from 'react';
+import { AppState } from 'react-native';
 import { requireOptionalNativeModule } from 'expo';
 import { myScores } from './board';
 import { boardServer, groupKey, sendScores } from './boardApi';
@@ -45,10 +46,11 @@ function Sync({ state, today }) {
   }, [busy, error, code]);
   useEffect(() => () => setBoardLive(null), []);
 
-  // A finished workout goes out at once: that is when you want to know.
+  // A finished workout goes out at once: that is when you want to know. One that comes from the watch with the app closed is sent by
+  // the iPhone's own look (the orders below carry it), or when you open the app.
   const tried = useRef(board.sent);
   useEffect(() => {
-    if (text === board.sent || text === tried.current) return;
+    if (text === board.sent || text === tried.current || AppState.currentState !== 'active') return;
     tried.current = text;
     if (real) latest.current();
     else syncBoard(board.code, withMine(board, mine).members, text);
@@ -68,7 +70,7 @@ function Sync({ state, today }) {
   useEffect(() => {
     if (!native) return undefined;
     let on = true;
-    (said ? groupKey(group) : Promise.resolve(null)).then((key) => on && native.setOrders(key && said, key));
+    (said ? groupKey(group) : Promise.resolve(null)).then((key) => on && native.setOrders(said, key));
     return () => {
       on = false;
     };
