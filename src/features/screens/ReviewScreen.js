@@ -7,8 +7,10 @@ import { accentStyles, colors, MIN_TAP, pixel, textOn } from '../theme';
 import { weekOf } from '../habitWeek';
 import { PLAN_TOMORROW_HABIT, nameKey } from '../habitPresets';
 import { dayKey, isWeekly, useStore } from '../store';
+import { shiftDay } from '../dates';
 import { dayKind, eur, spendsBetween } from '../money';
 import { TabContext } from '../nav';
+import { habitsOn, isPaused } from '../pauses';
 import { programStatus } from '../program';
 import { celebrate } from '../Party';
 import { progression } from '../progression';
@@ -184,7 +186,7 @@ export default function ReviewScreen({ day, header, onSaved }) {
   const doneIds = state.completions[d] || [];
   const habitsDone = state.habits.filter((h) => doneIds.includes(h.id));
   // A weekly habit has all week: it only counts on the day you did it, or when the week needed that day.
-  const habitsAsked = state.habits.filter((h) => !isWeekly(h) || doneIds.includes(h.id) || weekOf(state, h, d).due);
+  const habitsAsked = state.habits.filter((h) => doneIds.includes(h.id) || (!isPaused(state, h.id, d) && (!isWeekly(h) || weekOf(state, h, d).due)));
   const xpToday = progression(state, today).earned[d] ?? 0;
   const run = programStatus(state, d);
   // Food, training and sleep, already summed up from the rest of the app.
@@ -242,7 +244,7 @@ export default function ReviewScreen({ day, header, onSaved }) {
     <Card>
       <Chips
         title={isPast ? 'Today, focus on…' : 'Tomorrow, focus on…'}
-        options={state.habits.map((h) => ({ key: h.id, label: `${h.emoji} ${h.name}` }))}
+        options={habitsOn(state, isPast ? today : shiftDay(today, 1)).map((h) => ({ key: h.id, label: `${h.emoji} ${h.name}` }))}
         value={draft.focusHabit}
         onChange={set('focusHabit')}
       />

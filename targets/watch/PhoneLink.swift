@@ -118,7 +118,7 @@ final class PhoneLink: NSObject, ObservableObject, WCSessionDelegate {
 
   static var today: String { dayFormat.string(from: Date()) }
 
-  /// The snapshot is from another day: its ticks, its water and its money don't count any more.
+  /// The snapshot is from another day: its ticks, its water, its food and its money don't count any more.
   var isOld: Bool { snapshot?.day != Self.today }
 
   /// It is from another week (they start on Monday): what was done once a week isn't done any more either.
@@ -168,6 +168,9 @@ final class PhoneLink: NSObject, ObservableObject, WCSessionDelegate {
     let known = isOld ? 0 : snapshot?.water?.ml ?? 0
     return max(0, pending.sips.filter { $0.day == Self.today }.reduce(known) { $0 + $1.ml })
   }
+
+  /// Today's food. Nil for who doesn't count calories; yesterday's numbers are never shown.
+  var food: Snapshot.Food? { isOld ? snapshot?.food?.unknown : snapshot?.food }
 
   /// Spends of today, in cents, that the iPhone doesn't know yet.
   private var unheard: Int {

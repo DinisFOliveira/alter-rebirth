@@ -27,11 +27,13 @@ import { stages, STATS, STAT_KEYS, stageIndexFor, wornStage } from '../alter';
 import { onTap } from '../links';
 import { TabContext, useBarScroll } from '../nav';
 import { CaloriesMini } from '../CaloriesView';
+import { MANY, automatic, wayOf } from '../habitReminders';
 import { programStatus } from '../program';
 import { useNow } from '../now';
 import { isCustomPlan } from '../plan';
 import CoachCard, { GuideQuestion, TidyCard } from '../CoachCard';
 import { alterCalled, guideOf } from '../guide';
+import QuietSheet from '../QuietSheet';
 import SettingsSheet from '../SettingsSheet';
 import { useHealth } from '../health';
 import { habitLike, readyMade } from '../sameHabit';
@@ -121,6 +123,7 @@ export default function TodayScreen() {
     setIdeas(!ideas);
   };
   const [pickingCore, setPickingCore] = useState(false);
+  const [quieting, setQuieting] = useState(false);
   const [editing, setEditing] = useState(null);
   const [aiming, setAiming] = useState(null); // the habit whose goal you are changing
   const openTab = useContext(TabContext);
@@ -165,10 +168,16 @@ export default function TodayScreen() {
   const confirmDelete = (habit) =>
     ask('Delete habit?', `"${habit.name}" will be removed. XP you already earned is kept.`, 'Delete', () => deleteHabit(habit.id), true);
 
+  // One more can make them many: then it asks which ones may remind you.
+  const addCore = (habit) => {
+    toggleCore(habit.id);
+    const next = { ...state, program: { ...state.program, coreIds: [...(state.program.coreIds || []), habit.id] } };
+    if (automatic(next).length >= MANY && wayOf(next, habit) === 'auto') setTimeout(() => setQuieting(true), 600);
+  };
   const coreAction = (habit) => {
     // A weekly habit can't decide a day.
     if (!coreSet.has(habit.id) && isWeekly(habit)) return null;
-    if (!coreSet.has(habit.id)) return { label: 'Make it a core habit', onPress: () => toggleCore(habit.id) };
+    if (!coreSet.has(habit.id)) return { label: 'Make it a core habit', onPress: () => addCore(habit) };
     // Keep at least one core habit, or no day could ever be perfect.
     if (coreSet.size > 1) return { label: 'Remove from core habits', onPress: () => toggleCore(habit.id) };
     return null;
@@ -205,6 +214,7 @@ export default function TodayScreen() {
       () => setBadDay(today, true)
     );
   };
+  const allOff = run.coreCount > 0 && !dayIds.size && !prog.todayVacation;
   // What the ring says: how many are left, and what closing it is worth.
   const left = missingCore.length;
   const strikes = prog.strikes ? `  ·  ${'❌'.repeat(prog.strikes)} ${prog.strikes}/${RULES.strikesToRelapse} strikes` : '';
@@ -212,6 +222,8 @@ export default function TodayScreen() {
     ? 'Pick your habits'
     : run.coreCount === 0
       ? 'No core habits yet'
+      : allOff
+        ? 'Nothing today'
       : prog.todayPerfect
         ? 'Perfect day'
         : prog.todayVacation
@@ -222,7 +234,9 @@ export default function TodayScreen() {
             ? `${prog.restart.need === 1 ? 'One is' : 'Two are'} enough today`
             : `${COUNT[left] ?? left} to go`;
   const ringNote =
-    (prog.todayVacation
+    (allOff
+      ? 'Your core habits are off'
+      : prog.todayVacation
       ? 'Nothing is lost'
       : badToday
         ? prog.todayRest
@@ -233,6 +247,7 @@ export default function TodayScreen() {
           : prog.todayPerfect
             ? `🔥 Earning ×${prog.multiplier.toFixed(2)} XP`
             : `${prog.restart && prog.todayNear ? 'Safe today. ' : ''}Close the ring for ×${prog.multiplier.toFixed(2)} XP`) + strikes;
+  const asksQuiet = !state.prefs?.quietAsked && automatic(state).length >= MANY;
   const mood = moodNow(state, now, prog);
   // Where an area of your week lives (balance.js).
   const openArea = ({ key, tab, view }) => {
@@ -313,7 +328,9 @@ export default function TodayScreen() {
       {/* The night is a morning matter: it waits on top until noon, and below the habits after that. */}
       {hour < 12 ? sleepCard : null}
       {/* The weekly question about a habit you don't keep waits for a moment when your coach has nothing to say. */}
-      {!guide || away || starting || over ? null : guide === 'coach' ? (
+      {away || starting || over ? null : asksQuiet ? (
+        <TidyCard today={today} onQuiet={() => setQuieting(true)} />
+      ) : !guide ? null : guide === 'coach' ? (
         <CoachCard now={now} level={lv.level} onDo={onToggle} onOpen={openArea}>
           <TidyCard today={today} />
         </CoachCard>
@@ -367,7 +384,12 @@ export default function TodayScreen() {
             })}
           </View>
           {run.coreCount > 0 ? (
-            <Button label={`Done · ${run.coreCount} core habit${run.coreCount === 1 ? '' : 's'}`} onPress={() => setPickingCore(false)} style={{ marginTop: 12 }} />
+            <Button label={`Done · ${run.coreCount} core habit${run.coreCount === 1 ? '' : 's'}`} onPress={() => {
+                setPickingCore(false);
+                if (automatic(state).length >= MANY) setQuieting(true);
+              }}
+              style={{ marginTop: 12 }}
+            />
           ) : null}
         </Card>
       ) : null}
@@ -436,6 +458,7 @@ export default function TodayScreen() {
       <KeyboardDoneBar />
 
       <SettingsSheet visible={settings} onClose={() => setSettings(false)} />
+      <QuietSheet visible={quieting} onClose={() => setQuieting(false)} />
       <PromptModal
         visible={adding}
         title="New habit"

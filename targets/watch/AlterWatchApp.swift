@@ -29,6 +29,7 @@ enum Page: Hashable {
   case amount
   case category(Int)
   case again
+  case food
   case hardMoment
   case weigh(String)
   case alter
@@ -52,6 +53,7 @@ struct MainView: View {
           case .amount: AmountView(path: $path)
           case .category(let cents): CategoryView(cents: cents)
           case .again: AgainView()
+          case .food: FoodView()
           case .hardMoment: HardMomentView(path: $path)
           case .weigh(let key): WeighView(key: key, path: $path)
           case .alter: AlterView()

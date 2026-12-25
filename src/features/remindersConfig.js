@@ -6,13 +6,17 @@
 import { fmtDuration, fromMin, toMin } from './clock';
 import { addDays, dayKey, parseDay, shiftDay } from './dates';
 import { bulkShortfall } from './food';
-import { isWeekly } from './habitPresets';
+import { APART, autoTime, automatic, droppedOn, habitCalls, habitOfReminder, ownReminder, wayOf } from './habitReminders';
+import { MACROS_HABIT, PLAN_HABITS, isWeekly, nameKey } from './habitPresets';
+import { proteinNow } from './proteinLine';
+import { habitStreak } from './habitRuns';
 import { runningTimer } from './habitTimers';
 import { weekOf } from './habitWeek';
 import { GENTLE, coachLine, toneFor } from './coachLines';
 import { guideOf, isCoach, pressure } from './guide';
 import { bedLine, isHeavy } from './alterLines';
-import { habitButton } from './notifyAnswers';
+import { habitButtons } from './notifyAnswers';
+import { isPaused } from './pauses';
 import { nextInbody, wholeDays } from './plan';
 import { coreFor, isFirstDay, isPerfectDay } from './program';
 import { progression, rulesOn } from './progression';
@@ -20,6 +24,7 @@ import { REMINDERS, timeOf } from './reminderTimes';
 import { roughReminder } from './quitRules';
 import { isReviewed } from './review';
 import { sleepMinutes } from './sleep';
+import { lateTime } from './tickTimes';
 import { activeProgram, exerciseInfo, hasWork, lastTime, nextDay, sessionsPerWeek, weekStart, weekVolume } from './training';
 import { haircutStatus } from './life';
 import { badDayAvailable, isRestDay, isVacation, minimumDone, minimumIds } from './wellbeing';
@@ -64,6 +69,7 @@ export function usualTrainingDays(state, today = dayKey()) {
 
 /** Extra reminders that aren't daily, listed with the others in the reminder settings. */
 export const EXTRA_REMINDERS = [
+  { key: 'habits', label: 'Core habits still open after their usual time' },
   { key: 'inbody', label: 'InBody day (9:00)' },
   { key: 'quit', label: 'Quits: milestones, and your plan in the first two weeks' },
   { key: 'haircut', label: 'Haircut (10:00, 3 days before)' },
@@ -88,10 +94,13 @@ export function shouldRemind(key, state, day, today = dayKey()) {
     case 'eat':
       // Only today, and only once your logged food shows you're far behind: no guessing for other days.
       return isToday && bulkShortfall(state, today) != null;
-    case 'core':
-      // No core habits picked: nothing to lose, so no warning.
-      if (!coreFor(state, day).length) return false;
+    case 'core': {
+      // Nothing left to ask for: no core habits picked, or each one is done or was given a "not today".
+      const asked = isToday && state.badDays?.[today] ? minimumIds(state, today) : coreFor(state, day);
+      const settled = [...droppedOn(state, day), ...(isToday ? state.completions[today] || [] : [])];
+      if (!asked.some((id) => !settled.includes(id))) return false;
       return !(isToday && (isPerfectDay(state, today) || isRestDay(state, today)));
+    }
     case 'train': {
       if (isToday && trainedOn(state, today)) return false;
       // This week's sessions are done: no more gym reminders until Monday.
@@ -131,7 +140,7 @@ export function reminderBody(r, state, day, today = dayKey()) {
   if (r.key === 'core' && day === today) {
     const done = state.completions[today] || [];
     const ids = state.badDays?.[today] ? minimumIds(state, today) : coreFor(state, today);
-    const missing = state.habits.filter((h) => ids.includes(h.id) && !done.includes(h.id)).map((h) => h.name);
+    const missing = state.habits.filter((h) => ids.includes(h.id) && !done.includes(h.id) && !droppedOn(state, day).includes(h.id)).map((h) => h.name);
     if (missing.length) return `Still to do: ${missing.join(', ')}. ${isFirstDay(state, today) ? 'No strikes on your first day, but every tick is XP.' : rulesOn(state, today).gentle || progression(state, today).todayNear || (rulesOn(state, today).shared && missing.length === 1 && ids.length > 2) ? 'It makes a perfect day.' : "Miss it and it's a strike."}`;
   }
   return r.body;
@@ -156,13 +165,22 @@ export function ignored(key, state, day, today = dayKey()) {
 }
 
 /** The ones that push. With "Support" on they stay home: it reminds you to measure, not to do. */
-export const PUSHY = ['eat', 'core'];
+export const PUSHY = ['eat', 'core', 'habits'];
 export const isSupport = (state) => guideOf(state) === 'support';
 
 /** Extra ones from your coach, by how much the last days ask for them (see pressure in guide.js). */
 const PUSHES = [[], ['13:00'], ['13:00']]; // a second one made it six a day for someone struggling, and those get ignored
-const APART = 45; // minutes between one of those and any other
 const SHORT_NIGHT = 6 * 60; // under this it says to go light instead of to go
+
+/** When a daily reminder goes out: at the time of the habit that took it over (see habitReminders.js), or at its own. Null when it is off. */
+function timeFor(key, state, day) {
+  const settings = state.reminders || {};
+  const habit = habitOfReminder(state, key);
+  if (!habit) return settings.off?.[key] ? null : timeOf(settings, key);
+  const way = wayOf(state, habit);
+  if (way === 'off' || isPaused(state, habit.id, day) || droppedOn(state, day).includes(habit.id)) return null;
+  return way === 'auto' ? autoTime(state, habit) : way;
+}
 
 /** A day's reminders, in order: [{ key, at: 'HH:MM', title, body, open }]. Your coach says them in its own voice. */
 export function daysReminders(state, day, today = dayKey()) {
@@ -175,11 +193,17 @@ export function daysReminders(state, day, today = dayKey()) {
   const name = state.alterName || 'Your Alter';
   const done = isToday ? state.completions[today] || [] : [];
   const core = coreFor(state, day);
-  const left = state.habits.filter((h) => core.includes(h.id) && !done.includes(h.id));
+  const left = state.habits.filter((h) => core.includes(h.id) && !done.includes(h.id) && !droppedOn(state, day).includes(h.id));
 
-  const list = REMINDERS.filter((r) => !settings.off?.[r.key] && !(isSupport(state) && PUSHY.includes(r.key)) && shouldRemind(r.key, state, day, today) && !ignored(r.key, state, day, today)).map((r) => {
-    const at = timeOf(settings, r.key);
-    const usual = { key: r.key, open: r.open, at, title: reminderTitle(r, settings), body: reminderBody(r, state, day, today), ...(r.key === 'bed' ? { category: 'bed' } : r.key === 'core' && isToday && left.length === 1 ? habitButton(left[0]) : {}) };
+  const going = REMINDERS.filter((r) => !(isSupport(state) && PUSHY.includes(r.key)) && shouldRemind(r.key, state, day, today)).flatMap((r) => {
+    const at = timeFor(r.key, state, day);
+    const own = habitOfReminder(state, r.key);
+    // One you chose for the habit itself comes even if you never heed it.
+    return at && (state.prefs?.nudges?.[own?.id] || !ignored(r.key, state, day, today)) ? [{ r, at, own }] : [];
+  });
+  const list = going.map(({ r, at, own }) => {
+    const buttons = own ? habitButtons([own]) : r.key === 'bed' ? { category: 'bed' } : r.key === 'core' && isToday ? { ...(left.length === 1 ? habitButtons(left, true) : {}), left: left.map((h) => h.name) } : {};
+    const usual = { key: r.key, open: r.open, at, title: reminderTitle(r, settings), body: reminderBody(r, state, day, today), ...buttons };
     const workout = r.key === 'train' ? workoutLine(state, day, today) : null;
     if (!coach) return workout ? { ...usual, title: workout.title, body: workout.body ?? usual.body } : usual;
     if (r.key === 'bed') return { ...usual, title: name, body: bedLine(state, level, day, at) };
@@ -194,8 +218,8 @@ export function daysReminders(state, day, today = dayKey()) {
     return { ...usual, title: name, body: coachLine(r.key, tone, day) };
   });
 
-  // Nothing extra on heavy days: the ones above are enough.
-  if (coach && left.length && !heavy) {
+  // Nothing extra on heavy days: the ones above are enough. Nor when your habits speak up themselves.
+  if (coach && left.length && !heavy && !automatic(state).some((h) => !ownReminder(h))) {
     PUSHES[pressure(state, today)].forEach((at, i) => {
       if (list.some((x) => Math.abs(toMin(x.at) - toMin(at)) < APART)) return;
       const habit = left[i % left.length].name;
@@ -207,14 +231,60 @@ export function daysReminders(state, day, today = dayKey()) {
 
 const namesOf = (habits) => (habits.length > 2 ? `${habits.length} core habits` : habits.map((h) => h.name).join(' and '));
 
-/** Habits you asked to be reminded of, each at its time: they come whatever the other settings are. */
+const joined = (names) => [names.slice(0, -1).join(', '), names[names.length - 1]].filter(Boolean).join(' and ');
+const NAMED = 3;
+const FOOD = [PLAN_HABITS.protein, MACROS_HABIT].map(nameKey);
+
+/** What a reminder of one or more habits says: their names and one short line. For another day than today it can't know how they go. */
+function habitNote(state, habits, day, today, i = 0) {
+  const note = { open: 'habits', ...habitButtons(habits) };
+  const names = habits.map((h) => h.name);
+  if (habits.length > NAMED) return { ...note, title: `${habits.length} habits`, body: `${joined(names)}.` };
+  if (habits.length > 1) return { ...note, title: joined(names), body: 'Still open today.' };
+  const [h] = habits;
+  const title = `${h.emoji} ${h.name}`;
+  if (isCoach(state)) return { ...note, title, body: coachLine('push', toneFor(state, progression(state, today).level, today), day, { habit: h.name }, i * 7 + 3) };
+  if (isWeekly(h)) return { ...note, title, body: weekOf(state, h, day).due ? 'Your week needs it today.' : 'Still open this week.' };
+  // The one figure that is worth its place: how much is missing. Food is only logged here, so it is right with the app closed too.
+  const food = day === today && FOOD.includes(nameKey(h.name)) ? proteinNow(state, new Date()) : null;
+  if (food) return { ...note, title, body: `${food.left} g to go.` };
+  const run = day === today ? habitStreak(state, h.id, parseDay(today)) : 0;
+  return { ...note, title, body: run > 2 ? `${run} days in a row so far.` : 'Still open today.' };
+}
+
+/** The time of the check at the end of the day, or null when it doesn't come. */
+const checkTime = (state) => (state.reminders?.on && !state.reminders.off?.core && !isSupport(state) ? timeOf(state.reminders, 'core') : null);
+
+/** What "Automatic" does for a habit, in one line. */
+export function autoNote(state, habit) {
+  const own = ownReminder(habit);
+  const at = autoTime(state, habit);
+  if (own) return own === 'train' ? `On your usual training days, at ${at}.` : `At ${at}, if you have not done it yet.`;
+  const check = checkTime(state);
+  const core = !!state.program?.coreIds?.includes(habit.id);
+  if (!at || (check && core && toMin(at) >= toMin(check) - APART)) return check && core ? `In the check before you go to bed, at ${check}.` : 'Off for now: it has no usual time yet.';
+  if (isWeekly(habit)) return `At ${at}, on a day your week needs it.`;
+  return `At ${at}, only if it is still open.${lateTime(state, habit.id) ? '' : ' It learns your usual time.'}`;
+}
+
+/** The reminders of the habits themselves (see habitReminders.js). The ones you asked for come whatever the other settings are. */
 export function daysNudges(state, day, today = dayKey()) {
-  if (isVacation(state, day) || state.badDays?.[day]) return [];
-  const level = progression(state, today).level;
-  return Object.entries(state.prefs?.nudges || {}).flatMap(([id, at], i) => {
-    const h = state.habits.find((x) => x.id === id);
-    if (!h || (day === today && (state.completions[today] || []).includes(id)) || (isWeekly(h) && weekOf(state, h, day).met)) return [];
-    return [{ key: `nudge-${id}`, open: 'habits', ...habitButton(h), at, title: `${h.emoji} ${h.name}`, body: isCoach(state) ? coachLine('push', toneFor(state, level, today), day, { habit: h.name }, i * 7 + 3) : 'The reminder you asked for.' }];
+  const check = checkTime(state);
+  const heavy = day === today && isHeavy(state, today);
+  const busy = state.reminders?.on ? daysReminders(state, day, today).filter((r) => r.key !== 'core').map((r) => r.at) : [];
+  return habitCalls(state, day, today, check, busy)
+    .filter((c) => c.picked || !heavy)
+    .map(({ at, habits, picked }, i) => ({ key: `nudge-${habits.map((h) => h.id).join('-')}`, at, picked, ...habitNote(state, habits, day, today, i) }));
+}
+
+/** The ones you put off for an hour with the button on them (see notifyAnswers.js), still to come: `at` is in ms. */
+export function laterNudges(state, nowMs) {
+  const today = dayKey(new Date(nowMs));
+  const done = state.completions[today] || [];
+  return (state.prefs?.later || []).flatMap(({ at, day, ids }) => {
+    if (day !== today || at <= nowMs) return [];
+    const habits = state.habits.filter((h) => ids.includes(h.id) && !done.includes(h.id) && !isPaused(state, h.id, day) && !droppedOn(state, day).includes(h.id));
+    return habits.length ? [{ at, day, ...habitNote(state, habits, day, today) }] : [];
   });
 }
 
@@ -257,10 +327,10 @@ export function awakeAt(ms, wake = '08:00') {
 export function promiseReminder(state, nowMs) {
   const p = state.prefs?.promise;
   const h = p && state.habits.find((x) => x.id === p.id);
-  if (!h || p.at <= nowMs || (state.completions[p.day] || []).includes(h.id)) return null;
+  if (!h || p.at <= nowMs || (state.completions[p.day] || []).includes(h.id) || isPaused(state, h.id, p.day)) return null;
   const at = new Date(p.at);
   const time = fromMin(at.getHours() * 60 + at.getMinutes());
-  return { at: p.at, title: state.alterName || 'Your Alter', body: coachLine('due', toneFor(state, progression(state, dayKey(new Date(nowMs))).level, dayKey(new Date(nowMs))), p.day, { habit: h.name, time }), open: 'habits', ...habitButton(h) };
+  return { at: p.at, title: state.alterName || 'Your Alter', body: coachLine('due', toneFor(state, progression(state, dayKey(new Date(nowMs))).level, dayKey(new Date(nowMs))), p.day, { habit: h.name, time }), open: 'habits', ...habitButtons([h]) };
 }
 
 /** Changes whenever the scheduled reminders should change (settings, today's progress, the day). */
@@ -268,7 +338,8 @@ export function reminderKey(state, today = dayKey()) {
   const s = state.reminders || {};
   // The timers ring even with daily reminders off.
   const habitTimer = runningTimer(state);
-  const asked = [state.prefs?.promise ?? null, daysNudges(state, today, today)];
+  const { promise = null, nudges = null, later = null, dropped = null } = state.prefs || {};
+  const asked = [promise, nudges, later, dropped, state.program?.coreIds, state.pauses, daysNudges(state, today, today)];
   const wave = state.prefs?.wave?.endsAt ?? null;
   if (!s.on) return JSON.stringify(['off', state.timer?.endsAt ?? null, habitTimer, asked, wave]);
   return JSON.stringify([

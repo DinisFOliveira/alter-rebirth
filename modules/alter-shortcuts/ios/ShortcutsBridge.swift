@@ -163,11 +163,13 @@ public final class ShortcutsBridge: @unchecked Sendable {
 
   // MARK: - Buttons on reminders
 
-  /// What was pressed that isn't a habit: "bed" or "haircut".
-  func answered(_ kind: String) {
+  /// What was pressed that isn't a tick: "bed", "haircut" or, for some habits, "later" and "skip".
+  func answered(_ kind: String, habits: [String] = [], day: String? = nil) {
     let id = UUID().uuidString
     let at = (Date().timeIntervalSince1970 * 1000).rounded()
-    let answer: [String: Any] = ["id": id, "at": at, "kind": kind]
+    var answer: [String: Any] = ["id": id, "at": at, "kind": kind]
+    if !habits.isEmpty { answer["habits"] = habits }
+    if let day { answer["day"] = day }
     guard let data = try? JSONSerialization.data(withJSONObject: answer), let json = String(data: data, encoding: .utf8) else { return }
     queue.sync { answers.append([id, json]) }
     DispatchQueue.main.async { self.onNews?() }
