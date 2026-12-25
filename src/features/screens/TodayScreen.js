@@ -31,11 +31,13 @@ import { isCustomPlan } from '../plan';
 import CoachCard, { GuideQuestion, TidyCard } from '../CoachCard';
 import { alterCalled, guideOf } from '../guide';
 import SettingsSheet from '../SettingsSheet';
+import { habitLike } from '../sameHabit';
 import SleepCard from '../SleepCard';
 import StartCard from '../StartCard';
 import BedtimeCard, { asksBedtime } from '../BedtimeCard';
 import SupportSheet from '../SupportSheet';
 import { showToast } from '../toast';
+import TwinCard from '../TwinCard';
 import { BAD_DAY_EVERY, LOW_MOOD_DAYS, awayGap, badDayAvailable, lowMoodDays, minimumIds, minimumNames, timeOffNow } from '../wellbeing';
 
 const HABIT_EMOJIS = [
@@ -365,6 +367,7 @@ export default function TodayScreen() {
         </Card>
       ) : null}
 
+      <TwinCard />
       {state.habits.length ? (
         <View
           onLayout={(e) => {
@@ -436,7 +439,11 @@ export default function TodayScreen() {
         choices={STAT_CHOICES}
         choiceLabel="Which attribute does it train?"
         often={{ times: 7 }}
-        onSubmit={(name, emoji, stat, times) => addHabit(name, emoji, stat, times)}
+        onSubmit={(name, emoji, stat, times) => {
+          const same = habitLike(state.habits, name);
+          if (same) showToast(`You already have “${same.name}”`);
+          else addHabit(name, emoji, stat, times);
+        }}
         onClose={() => setAdding(false)}
       />
 

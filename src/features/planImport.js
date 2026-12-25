@@ -23,6 +23,7 @@ import { EXERCISES, MUSCLES, exKey, guessMuscle, libraryName, muscleOf } from '.
 import { minKcal } from './plan';
 import { dateOf, heightIn, isTwoWay, numIn, readPhase } from './planRead';
 import { PROGRAMS, libraryProgram, programForSplit } from './programs';
+import { sameKey } from './sameHabit';
 
 export const PLAN_APP = 'alter-rebirth-plan';
 const EXAMPLE_NAME = 'PLAN NAME'; // in the prompt's example, so nobody's real plan is taken for it
@@ -851,8 +852,8 @@ export function checkPlan(code, { today = dayKey(), current = {} } = {}) {
     if (!name) continue;
     const auto = AUTO_NAMES.find(([re]) => re.test(name));
     if (auto && !presetFor(name)) name = auto[1];
-    if (seen.has(nameKey(name))) continue;
-    seen.add(nameKey(name));
+    if (seen.has(sameKey(name))) continue;
+    seen.add(sameKey(name));
     const preset = presetFor(name);
     const times = timesAsked(name, h, daysPerWeek);
     const weekly = times < 7 || (preset ? preset[3]?.per === 'week' : !!(h && typeof h === 'object' && (h.weekly === true || /week/i.test(String(h.per ?? h.frequency ?? '')))));

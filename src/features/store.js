@@ -6,10 +6,11 @@ import { NEW_RULES, levelInfo, progression } from './progression';
 import { quickPlan } from './quickPlan';
 import { BREAKFAST_HABIT, DEFAULT_CORE, HABIT_PARTS, MACROS_HABIT, PLAN_HABITS, PRESETS_VERSION, SKINCARE, SLEEP_HABIT, WEEK_REVIEW_HABIT, isWeekly, nameKey, withShortNames } from './habitPresets';
 import { withFinished, withToggled, without } from './habitTimers';
-import { gymFollows, timesForNew, weekOf, withTimes } from './habitWeek';
+import { gymFollows, timesForNew, timesOf, weekOf, withTimes } from './habitWeek';
 import { withTickTimes } from './tickTimes';
 import { DEFAULT_PLAN, EMPTY_BODY, cycleFor, isCustomPlan, shortDate } from './plan';
 import { forgetCopies, keepCopy, loadSaved, readUnread, save } from './saved';
+import { habitLike, merged } from './sameHabit';
 import { withCheered } from './strength';
 import { EMPTY_TRAINING, activeProgram, closed, exerciseInfo, fromLibrary, meantExercises, newExercise, reopened, sessionsPerWeek } from './training';
 import { todaysWorkout, withHurt, withNote, withoutHurt } from './workoutToday';
@@ -581,23 +582,34 @@ export function StoreProvider({ children }) {
       actions.addHabits([{ name, emoji, stat, times }]);
     },
     /**
-     * Add several habits at once ([{ name, emoji, stat, per, times }]), skipping names that already exist.
+     * Add several habits at once ([{ name, emoji, stat, per, times }]), skipping the ones you have, under any name.
      * A habit you had before comes back from the archive with its history.
      */
     addHabits(list) {
       update((s) => {
         const archived = s.archivedHabits || [];
-        const have = new Set(s.habits.map((h) => nameKey(h.name)));
         const fresh = [];
         for (const h of list) {
-          if (have.has(nameKey(h.name))) continue;
-          have.add(nameKey(h.name));
+          if (habitLike([...s.habits, ...fresh], h.name)) continue;
           fresh.push(reviveOrMake(archived, h, sessionsPerWeek(s.training)));
         }
         const back = new Set(fresh.map((h) => h.id));
         const habits = [...s.habits, ...fresh];
         return { habits, archivedHabits: archived.filter((h) => !back.has(h.id)), completions: caughtUp({ ...s, habits }, fresh) };
       });
+    },
+    /** Two that are the same habit become `keepId`, named and drawn like `like`. Returns how to take it back. See sameHabit.js. */
+    mergeHabits(keepId, dropId, like) {
+      let was = null;
+      update((s) => {
+        const [keep, drop] = [keepId, dropId].map((id) => s.habits.find((h) => h.id === id));
+        if (!keep || !drop) return {};
+        const habit = { ...withTimes(keep, Math.max(timesOf(keep), timesOf(drop)), dayKey()), name: like.name, emoji: like.emoji, stat: like.stat, cheered: Math.max(keep.cheered || 0, drop.cheered || 0) };
+        const next = merged(s, { keep: keepId, drop: dropId, habit });
+        was = Object.fromEntries(Object.keys(next).map((k) => [k, s[k]]));
+        return next;
+      });
+      return () => was && update(() => was);
     },
     updateHabit(habitId, changes) {
       update((s) => ({ habits: s.habits.map((h) => (h.id === habitId ? { ...h, ...changes } : h)) }));
@@ -915,11 +927,10 @@ export function StoreProvider({ children }) {
       const p = quickPlan({ goal, days });
       update((s) => {
         let archivedHabits = s.archivedHabits || [];
-        const have = new Set(s.habits.map((h) => nameKey(h.name)));
-        const made = p.habits.filter((h) => !have.has(nameKey(h.name))).map((h) => reviveOrMake(archivedHabits, h, p.days));
+        const made = p.habits.filter((h) => !habitLike(s.habits, h.name)).map((h) => reviveOrMake(archivedHabits, h, p.days));
         archivedHabits = archivedHabits.filter((h) => !made.some((m) => m.id === h.id));
         const habits = [...s.habits, ...made];
-        const coreIds = p.habits.filter((h) => h.core).map((h) => habits.find((x) => nameKey(x.name) === nameKey(h.name)).id);
+        const coreIds = p.habits.filter((h) => h.core).map((h) => habitLike(habits, h.name).id);
         return {
           habits,
           archivedHabits,
@@ -961,7 +972,7 @@ export function StoreProvider({ children }) {
         let archivedHabits = s.archivedHabits || [];
         const coreIds = [];
         for (const h of p.habits) {
-          let habit = habits.find((x) => nameKey(x.name) === nameKey(h.name));
+          let habit = habitLike(habits, h.name);
           if (!habit) {
             habit = reviveOrMake(archivedHabits, h, p.training?.daysPerWeek);
             archivedHabits = archivedHabits.filter((x) => x.id !== habit.id);
