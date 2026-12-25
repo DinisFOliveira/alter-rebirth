@@ -8,7 +8,6 @@ import { CopySheet, DayPickerSheet, EntrySheet, MACRO, WhenSheet } from './diary
 import HoldMenu, { NativeHold } from './HoldMenu';
 import SwipeRow, { swipeA11y, useDeferredDelete } from './SwipeRow';
 import { addDays, parseDay } from './dates';
-import { proteinSuggestions } from './food';
 import FoodPlate, { PlateIcon } from './FoodPlate';
 import { plateOf } from './foodStats';
 import { onTap } from './links';
@@ -62,7 +61,7 @@ const latestWeight = (state, upTo) => {
 
 /** The calorie diary: goal − food + exercise = remaining, meals, exercise and your goal. */
 export default function CaloriesView() {
-  const { state, logWeight, addDiary, deleteDiary, deleteDiaryMany, duplicateDiary, moveDiary, repeatDiary, addBurn, deleteBurn, saveMeal, finishDiary, setDayNote } = useStore();
+  const { state, logWeight, deleteDiary, deleteDiaryMany, duplicateDiary, moveDiary, repeatDiary, addBurn, deleteBurn, saveMeal, finishDiary, setDayNote } = useStore();
   const now = useNow();
   const today = dayKey(now);
   const [picked, setPicked] = useState(null); // a day key; null is today
@@ -147,8 +146,6 @@ export default function CaloriesView() {
   const plate = plateOf(state, day, back === 0 && !finished, r);
   // Before a goal the app doesn't know what your body burns.
   const proj = finished && goal ? projection(state, day, lastKg) : null;
-  const proteinLeft = t.protein - r.food.protein;
-  const ideas = goal && back === 0 && r.food.kcal > 0 && proteinLeft > 0 ? proteinSuggestions(proteinLeft, { own: state.nutrition.recent, kcalLeft: r.left }) : [];
   const leastKcal = goal?.mode === 'custom' ? goalNumbers(goalOn(state, day)).min : 1200;
   const tooLittle = r.food.kcal < leastKcal;
   const log = dayLog(state, day);
@@ -425,26 +422,6 @@ export default function CaloriesView() {
                 {usual.protein} g · {fmt(usual.kcal)} kcal
               </Text>
             </Pressable>
-          </View>
-        </View>
-      ) : null}
-      {ideas.length ? (
-        <View style={{ marginTop: 12 }}>
-          <Text style={styles.noteStrong}>🥩 {Math.round(proteinLeft)} g protein to go. Tap one to add it:</Text>
-          <View style={styles.ideas}>
-            {ideas.map((i) => (
-              <Pressable
-                key={i.key}
-                onPress={() => addDiary(day, mealForTime(nowAt), i.food, i.servings, nowAt)}
-                accessibilityRole="button"
-                style={styles.idea}
-              >
-                <Text style={styles.ideaText}>+ {i.text}</Text>
-                <Text style={styles.ideaMeta}>
-                  {i.protein} g · {i.kcal} kcal
-                </Text>
-              </Pressable>
-            ))}
           </View>
         </View>
       ) : null}

@@ -15,7 +15,7 @@ import { habitParts, isWeekly, weeklyDoneDay } from './store';
 import { exerciseInfo, isDone, lastTime, sessionName, suggestion, warmupSets, weeksOff } from './training';
 import { addWater, showsWater, waterOn, waterTarget } from './water';
 import { isVacation } from './wellbeing';
-import { alterLook, habitGroups, moneyProps, wornAlter } from './widgetData';
+import { alterLook, habitGroups, moneyProps, todayProps, wornAlter } from './widgetData';
 
 /**
  * The day, already worded: the watch only draws it. No null in here, and what isn't there is left out.
@@ -44,10 +44,18 @@ export function watchSnapshot(state, day, { gym = day, rest = null, counts, dran
     alter: { ...voiceOf(state, day, prog.level), color: wornAlter(state, prog.level - 1).color, picture: look.figure, label: look.label },
     money: spending(state, day),
     ...(showsWater(state, day, drankAt) ? { water: { ml: Math.round(waterOn(state, day, counts)), goal: waterTarget(state) } } : {}),
+    ...food(state, day),
     ...(workout ? { workout } : {}),
     ...lastWeight(state, day),
     ...planNow(state),
   };
+}
+
+/** The numbers of the Today widget, for who counts calories. Of the macros what you ate: how far that is, a bar says. */
+function food(state, day) {
+  const { figure, caption, progress, color, macros } = todayProps(state, day);
+  if (!state.nutrition?.goal && !progress && figure === '0') return {};
+  return { food: { figure, caption, part: progress, color, macros: macros.map(({ label, amount, progress: far, color: of }) => ({ label, amount: amount.split(' ')[0], part: far, color: of })) } };
 }
 
 const weighHabit = (state) => state.habits.find((h) => nameKey(h.name) === nameKey(PLAN_HABITS.weighIn));
