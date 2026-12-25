@@ -7,6 +7,7 @@ import { fmtDuration } from './clock';
 import { shiftDay } from './dates';
 import { dayKind, eur, monthSummary } from './money';
 import { foodTargets, kcalGoal } from './nutrition';
+import { eatsEnough } from './planCheck';
 import { coreFor, isPerfectDay } from './program';
 import { SLEEP_GOAL_MIN, sleepMinutes } from './sleep';
 import { hasWork, sessionsPerWeek } from './training';
@@ -16,6 +17,7 @@ export const GOOD = 0.75;
 export const LOW = 0.5;
 const GAP = 0.35; // between the best and the worst area: less than this is an even week
 const NEAR = 20; // minutes of sleep that don't matter
+const LEAST = 0.7; // of the calorie goal: a day under it was most likely not all logged
 const plural = (n, word) => `${n} ${word}${n === 1 ? '' : 's'}`;
 
 const mean = (list) => list.reduce((a, b) => a + b, 0) / list.length;
@@ -46,12 +48,15 @@ function foodArea(state, today, days) {
   const past = days.filter((d) => d < today);
   // Without a goal no day can be on target.
   if (!state.nutrition?.goal || !past.some((d) => food[d]?.kcal != null)) return null;
-  // Half for the calories, half for the protein. A day you didn't log can't be called good.
+  // Half for the calories, half for the protein. A day you didn't log can't be called good. Under the goal is fine while the
+  // scale says you eat enough, as Progress › Health and the Food tab say: this never asks for more than they do.
+  const enough = eatsEnough(state, today);
   const share = (d) => {
     const ate = food[d];
     if (ate?.kcal == null) return 0;
     const goal = kcalGoal(state, d);
-    return (Math.abs(ate.kcal - goal) <= goal * 0.12 ? 0.5 : 0) + ((ate.protein ?? 0) >= foodTargets(state, d).protein * 0.95 ? 0.5 : 0);
+    const fits = Math.abs(ate.kcal - goal) <= goal * 0.12 || (enough && ate.kcal < goal && ate.kcal >= goal * LEAST);
+    return (fits ? 0.5 : 0) + ((ate.protein ?? 0) >= foodTargets(state, d).protein * 0.95 ? 0.5 : 0);
   };
   const good = past.filter((d) => share(d) === 1).length;
   return { key: 'food', icon: 'restaurant', label: 'Food', tab: 'train', view: 'calories', part: mean(past.map(share)), note: `${good} of ${plural(past.length, 'day')} on target` };

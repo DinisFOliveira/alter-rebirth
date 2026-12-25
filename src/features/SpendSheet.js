@@ -194,7 +194,7 @@ const styles = StyleSheet.create({
     flexGrow: 1,
     flexBasis: '22%',
     minHeight: 62,
-    paddingHorizontal: 4,
+    paddingHorizontal: 2, // "Supplements" just fits a 375 point iPhone
     borderRadius: 14,
     borderWidth: 1,
     borderColor: colors.border,
