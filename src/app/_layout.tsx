@@ -5,6 +5,7 @@ import { useEffect } from 'react';
 import { GestureHandlerRootView } from 'react-native-gesture-handler';
 import { SafeAreaProvider } from 'react-native-safe-area-context';
 
+import BoardSync from '../features/BoardSync';
 import CrashScreen from '../features/CrashScreen';
 import HealthSync from '../features/HealthSync';
 import { NowProvider } from '../features/now';
@@ -61,6 +62,7 @@ export default function RootLayout() {
           <WidgetSync />
           <LiveTimer />
           <HealthSync />
+          <BoardSync />
         </NowProvider>
       </StoreProvider>
     </SafeAreaProvider>

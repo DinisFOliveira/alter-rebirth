@@ -3,9 +3,10 @@
  * boardApi.js, and the server itself in /server.
  *
  * state.board, or null while you aren't in a group:
- *   { code, id, name, members, at, sent, news }
+ *   { code, id, name, members, at, sent, news, race }
  *   name: yours, typed for the group. Never the alter's: that one is private
- *   members = [{ id, name, at, scores }], you included; sent: the scores you sent last, as text; news: who passed whom
+ *   members = [{ id, name, at, scores }], you included; sent: the scores you sent last, as text
+ *   news: { text, good, week }: who passed whom; race: on which side of each friend you are this week, see rivals.js
  * scores = {
  *   lifts: { 'Bench press': [kg, reps] },   the best set of the last 12 weeks. With your own weight, kg is what you added to it
  *   past: { 'Bench press': [82, 82, 86.5] },  what it was at the end of each of those weeks, this one last
@@ -20,6 +21,7 @@
 import { EXERCISES } from './exercises';
 import { daysBetween, shiftDay } from './dates';
 import { perObject } from './memo';
+import { passes, raceMarks, whoText } from './rivals';
 import { capped, labelOf, PLACES, placesOf, pointsIn, setText, toBeat, worth } from './strongest';
 import { countSets, hasWork, isWork, prsOn, sessionKg, setScore, weekStart } from './training';
 
@@ -306,23 +308,18 @@ export function newsBetween(before, after, today) {
     // Only when you were still training it: what you let go isn't taken. And joining the group isn't taking either.
     else if (!has.me && had.me && before.members.some((x) => x.id === has.id) && old[m][1]?.rank !== 1 && now[m].some((r) => r.me)) found.push({ text: `${has.name} took ${what} from you`, good: false });
   }
-  const place = (rows, id) => rows.find((r) => r.id === id)?.rank;
-  const [week, weekNow] = [weekTable(before, today), weekTable(after, today)];
-  const [mine, mineNow] = [place(week, after.id), place(weekNow, after.id)];
-  for (const r of weekNow) {
-    const theirs = place(week, r.id);
-    // A draw is mostly Monday, with everyone at zero: starting first isn't passing.
-    if (r.me || !theirs || !mine || theirs === mine) continue;
-    if (theirs < mine && mineNow < r.rank) found.push({ text: `You passed ${r.name} this week`, good: true });
-    else if (mine < theirs && r.rank < mineNow) found.push({ text: `${r.name} passed you this week`, good: false });
-  }
+  const was = raceMarks(before, today);
+  const { passed, passedBy } = passes(was, raceMarks({ ...after, race: was }, today), after.members);
+  if (passed.length) found.push({ text: `You passed ${whoText(passed)} this week`, good: true, week: true });
+  if (passedBy.length) found.push({ text: `${whoText(passedBy)} passed you this week`, good: false, week: true });
   return found.find((n) => n.good) || found[0] || null;
 }
 
 /** The group after the server answered. News stay until you open the leaderboard. */
 export function withMembers(board, members, sent, today, at) {
   const next = { ...board, members, sent, at };
-  return { ...next, news: (board.members?.length ? newsBetween(board, next, today) : null) || board.news || null };
+  const news = board.members?.length ? newsBetween(board, next, today) : null;
+  return { ...next, race: raceMarks({ ...next, race: raceMarks(board, today) }, today), news: news || board.news || null };
 }
 
 const ORDINALS = ['th', 'st', 'nd', 'rd'];

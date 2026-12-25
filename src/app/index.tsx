@@ -249,7 +249,7 @@ export default function Home() {
     const stop = onTap('shell', (action: string, about?: string) => {
       const k = tabFor(action) as TabKey;
       if (k !== 'alter') setCover(false);
-      if (k === 'train') setPref('trainView', action === 'workout' ? 'workout' : 'calories');
+      if (k === 'train') setPref('trainView', action === 'workout' || action === 'friends' ? 'workout' : 'calories');
       if (action === 'wallet' || action === 'unblur') setPref('moneyView', 'wallet');
       setTab(k);
       setVisited((v) => (v.includes(k) ? v : [...v, k]));

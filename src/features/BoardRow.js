@@ -1,37 +1,38 @@
-import React, { useEffect, useRef, useState } from 'react';
+import React, { useEffect, useState } from 'react';
 import { Pressable, Text, View } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
 import { boardLine, myScores, weekTable } from './board';
-import { boardOnline, sendScores } from './boardApi';
+import { boardOnline } from './boardApi';
+import { useBoardLive } from './boardLive';
 import BoardSheet from './BoardSheet';
 import { Card } from './components';
+import { justTapped, onTap } from './links';
 import { looks } from './race';
 import { Badge } from './RaceChart';
 import { PageSheet } from './sheets';
 import { useStore } from './store';
 import { accentStyles, colors, MIN_TAP } from './theme';
-import { useLive } from './useLive';
 
-const FRESH = 15 * 60 * 1000;
-
-/** Train: one line about you and your friends, which opens the leaderboard. It keeps your scores up to date by itself. */
+/** Train: one line about you and your friends, which opens the leaderboard. BoardSync keeps the scores up to date. */
 export default function BoardRow({ training, today }) {
-  const { state, syncBoard, seenBoard } = useStore();
+  const { state, seenBoard } = useStore();
   const { board } = state;
   const [open, setOpen] = useState(false);
   const mine = myScores(training, today);
-  const text = JSON.stringify(mine);
-  // The sample group (see demo.js) has no server behind it.
-  const real = board && !board.sample ? board : null;
-  const live = useLive(real?.at, FRESH, async () => syncBoard(real.code, await sendScores(real, mine), text));
-  // A finished workout goes out at once: that is when you want to know.
-  const { refresh } = live;
-  const tried = useRef(real?.sent);
+  const live = useBoardLive();
+  // A notification that a friend passed you was tapped. A moment for the app to be on screen: iOS won't open a sheet over an app still arriving.
   useEffect(() => {
-    if (!real || text === real.sent || text === tried.current) return;
-    tried.current = text;
-    refresh();
-  });
+    let timer;
+    const stop = onTap('friends', () => {
+      if (!justTapped()) return;
+      clearTimeout(timer);
+      timer = setTimeout(() => setOpen(true), 350);
+    });
+    return () => {
+      stop();
+      clearTimeout(timer);
+    };
+  }, []);
 
   if (!board && !boardOnline && !__DEV__) return null;
   const line = board ? boardLine(board, today) : 'Who trains more, who is stronger';

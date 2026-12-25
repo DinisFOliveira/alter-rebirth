@@ -9,6 +9,8 @@ import { fmt } from '../planUi';
 import { useNow } from '../now';
 import { celebrate } from '../Party';
 import { sessionXp } from '../progression';
+import { raceLine } from '../raceOrders';
+import { myScores } from '../board';
 import BoardRow from '../BoardRow';
 import CaloriesView from '../CaloriesView';
 import { JOINTS } from '../exercises';
@@ -420,7 +422,7 @@ export default function TrainScreen() {
           ) : (
             <>
               {session.finished ? (
-                <WorkoutDone complex={!!state.prefs?.fullMuscles} training={training} weights={weights} day={day} today={today} alterName={state.alterName} onMenu={sessionMenu} onKeep={session.program === program.id && sessionDiffers(program, session) ? () => store.saveSessionToProgram(day) : null} />
+                <WorkoutDone complex={!!state.prefs?.fullMuscles} training={training} weights={weights} day={day} today={today} alterName={state.alterName} onMenu={sessionMenu} race={state.board ? raceLine(state.board, myScores(training, today), session, day, today) : null} onKeep={session.program === program.id && sessionDiffers(program, session) ? () => store.saveSessionToProgram(day) : null} />
               ) : (
                 <Card>
                   <View style={styles.rowBetween}>
