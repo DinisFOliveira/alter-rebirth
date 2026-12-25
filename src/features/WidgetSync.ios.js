@@ -9,7 +9,7 @@ import { useHealth } from './health';
 import { useNow } from './now';
 import { useStore } from './store';
 import { withWater } from './water';
-import { alterLook, habitGroups, moneyProps, streakProps, todayProps } from './widgetData';
+import { alterLook, alterMoments, alterNight, habitGroups, streakProps, todayProps, walletProps } from './widgetData';
 
 // Only the installed iPhone app has widgets: Expo Go doesn't, and the web gets WidgetSync.js instead.
 const HAS_WIDGETS = !!requireOptionalNativeModule('ExpoWidgets');
@@ -44,17 +44,15 @@ async function updateWidgets(state, today, counts) {
   const now = new Date();
   TodayWidget.updateTimeline([{ date: now, props: todayProps(state, today) }, ...days.map((date) => ({ date, props: todayProps(state, dayKey(date)) }))]);
 
-  MoneyWidget.updateTimeline([now, ...days].map((date) => ({ date, props: moneyProps(state, dayKey(date)) })));
-  StreakWidget.updateTimeline([now, days[0]].map((date) => ({ date, props: streakProps(state, dayKey(date), today) })));
+  // At midnight "09:12" becomes "yesterday", and a day later its date.
+  MoneyWidget.updateTimeline([now, days[0], days[1]].map((date) => ({ date, props: walletProps(state, dayKey(date)) })));
+  StreakWidget.updateTimeline([now, ...days].map((date) => ({ date, props: streakProps(state, dayKey(date)) })));
 
-  const looks = [
-    { date: now, look: alterLook(state, today, today) },
-    { date: days[0], look: alterLook(state, dayKey(days[0]), today) },
-  ];
   const entries = [];
-  for (const { date, look } of looks) {
+  for (const { date, day, asleep } of alterMoments(state, now)) {
+    const look = alterLook(state, day, today, asleep);
     const image = await sharedPicture(widgetsDirectory, `alter-v${VERSION}-${look.figure}.webp`, ALTER_IMAGES[look.figure]);
-    entries.push({ date, props: { image, label: look.label, glow: look.glow } });
+    entries.push({ date, props: { image, label: asleep ? `${look.label}, asleep` : look.label, glow: look.glow, asleep } });
   }
   AlterWidget.updateTimeline(entries);
 
@@ -89,9 +87,10 @@ export default function WidgetSync() {
         today,
         todayProps(state, today),
         alterLook(state, today, today),
+        alterNight(state),
         habitGroups(state, today, counts),
-        moneyProps(state, today),
-        streakProps(state, today, today),
+        walletProps(state, today),
+        streakProps(state, today),
       ]);
       if (key === shown.current) return;
       shown.current = key;

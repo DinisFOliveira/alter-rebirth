@@ -62,7 +62,7 @@ export function WeightChart({ state }) {
       <View>
         {header}
         <Text style={[styles.muted, { marginTop: 12 }]}>
-          The chart starts after 2 weigh-ins.
+          Your weight goes in Train, under Food. This starts after two days.
         </Text>
       </View>
     );

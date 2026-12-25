@@ -29,8 +29,8 @@ export default function ToastHost() {
   const insets = useSafeAreaInsets();
   useEffect(() => {
     if (!now) return undefined;
-    // One with a button stays long enough to reach it.
-    const t = setTimeout(() => toast === now && set(null), now.action ? 6000 : 2400);
+    // One with a button stays long enough to reach it, a longer one long enough to read it.
+    const t = setTimeout(() => toast === now && set(null), now.action ? 6000 : Math.max(2400, now.text.length * 70));
     return () => clearTimeout(t);
   }, [now]);
   if (!now) return null;

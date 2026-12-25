@@ -6,7 +6,8 @@ name: Native check
 # build logs and its pictures in the branch `native-check-shots`, in a folder with the run's number.
 #   watch  builds the watch app alone, presses its buttons and photographs every page
 #   app    builds everything that goes to TestFlight (app, widgets, watch): does it compile?
-#   phone  builds the iPhone app, swipes and taps in it, and photographs every page
+#   phone  builds the iPhone app, swipes and taps in it, and photographs every page and every widget
+#          ("phone, no swipes" leaves out the swipes, which take the longest)
 
 on:
   push:
@@ -213,6 +214,8 @@ jobs:
       # First an empty app, for the swipes, then one full of made-up data, for the pictures.
       - name: Tests on an iPhone
         shell: bash
+        env:
+          MESSAGE: ${{ github.event.head_commit.message }}
         run: |
           set -o pipefail
           out=/tmp/native-check/out
@@ -235,11 +238,12 @@ jobs:
               2>&1 | tee -a "$RUNNER_TEMP/phone.log" | xcbeautify --renderer github-actions
           }
           failed=0
-          run testSwipes || failed=1
+          if [[ "$MESSAGE" != *"no swipes"* ]]; then run testSwipes || failed=1; fi
           xcrun simctl terminate "$udid" "$id" || true
           xcrun simctl install "$udid" "$app"
           TZ="$(cat "$out/zone.txt")" node .github/native-check/seed.cjs "$(xcrun simctl get_app_container "$udid" "$id" data)" "$id"
           run testPages || failed=1
+          run testWidgets || failed=1
           exit $failed
 
       - name: Leave the results in the shots branch

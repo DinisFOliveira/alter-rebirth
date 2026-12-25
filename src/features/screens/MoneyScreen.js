@@ -8,6 +8,7 @@ import { useBarScroll } from '../nav';
 import { useNow } from '../now';
 import { useStore } from '../store';
 import { TAB_BAR_SPACE } from '../theme';
+import { useWalletLive } from '../walletLive';
 
 export default function MoneyScreen() {
   // The page tells the tab bar how it scrolls, so the bar shrinks on the way down.
@@ -16,6 +17,8 @@ export default function MoneyScreen() {
   const now = useNow();
   const today = dayKey(now);
   const view = state.prefs?.moneyView === 'wallet' ? 'wallet' : 'spending';
+  // Here and not in the Wallet half: the widget shows these numbers too, also to who never opens that half.
+  const live = useWalletLive();
 
   return (
     <View style={{ flex: 1 }}>
@@ -35,7 +38,7 @@ export default function MoneyScreen() {
           value={view}
           onChange={(k) => setPref('moneyView', k)}
         />
-        {view === 'wallet' ? <MoneyWallet now={now} today={today} /> : <MoneySpending today={today} />}
+        {view === 'wallet' ? <MoneyWallet now={now} today={today} live={live} /> : <MoneySpending today={today} />}
       </ScrollView>
       <KeyboardDoneBar />
     </View>

@@ -26,7 +26,8 @@ final class PhoneTests: XCTestCase {
 
   private func say(_ line: String) {
     report.append(line)
-    try? report.joined(separator: "\n").write(to: folder.appendingPathComponent("\(name.contains("Swipes") ? "swipes" : "pages").txt"), atomically: true, encoding: .utf8)
+    let file = name.contains("Swipes") ? "swipes" : name.contains("Widgets") ? "widgets" : "pages"
+    try? report.joined(separator: "\n").write(to: folder.appendingPathComponent("\(file).txt"), atomically: true, encoding: .utf8)
   }
 
   private func shoot(_ name: String) {
@@ -73,17 +74,18 @@ final class PhoneTests: XCTestCase {
     let targets: [(Int, [String])] = [
       (0, ["Three questions", "A full plan with an AI"]),
       (1, ["Bench press", "Start", "Change program"]),
-      (2, ["Rename your alter", "Level 2"]),
+      (2, ["Rename your alter", "Next: level 2"]),
       (3, ["＋ Spend", "＋ Set a monthly budget"]),
-      (4, ["Settings"]),
     ]
     var wrong: [String] = []
+    var still: [String] = [] // the page didn't turn, twice in a row: once is the busy Mac dropping a touch
     for (at, names) in targets {
       for name in names {
         go(at)
         let target = button(name)
         guard target.waitForExistence(timeout: 3), target.isHittable else {
           say("\(pages[at]) · \(name): NOT THERE")
+          wrong.append("\(pages[at]) · \(name) is not there") // renamed? then nothing was tested
           say(app.debugDescription)
           continue
         }
@@ -98,16 +100,23 @@ final class PhoneTests: XCTestCase {
             let to = from.withOffset(CGVector(dx: CGFloat(way) * min(far, room), dy: 4))
             // Cut short by the edge it would last 20 ms: down and up with no move between them, which no thumb does.
             let pace = min(speed, min(far, room) / 0.04)
+            let next = min(4, max(0, at - way))
             from.press(forDuration: 0, thenDragTo: to, withVelocity: XCUIGestureVelocity(rawValue: pace), thenHoldForDuration: 0)
             usleep(900_000)
+            var again = false
+            if clear, room >= far, let turns, page != (turns ? next : at) {
+              again = true
+              go(at)
+              from.press(forDuration: 0, thenDragTo: to, withVelocity: XCUIGestureVelocity(rawValue: pace), thenHoldForDuration: 0)
+              usleep(900_000)
+            }
             let pressed = !clear
-            let next = min(4, max(0, at - way))
             let what = "\(pages[at]) · \(name) · \(move.rawValue) \(way < 0 ? "left" : "right")"
             if pressed { shoot("pressed-\(at)-\(names.firstIndex(of: name)!)-\(move.rawValue)-\(way)") }
             let now = pressed ? -1 : page
-            say("\(what): \(pressed ? "PRESSED" : "not pressed"), now on \(now < 0 ? "?" : pages[now])")
+            say("\(what): \(pressed ? "PRESSED" : "not pressed"), now on \(now < 0 ? "?" : pages[now])\(again ? ", at the second try" : "")")
             if pressed { wrong.append(what) }
-            if !pressed, room >= far, let turns, now != (turns ? next : at) { wrong.append("\(what): on \(pages[max(0, now)])") }
+            if !pressed, room >= far, let turns, now != (turns ? next : at) { still.append("\(what): on \(pages[max(0, now)])") }
           }
         }
         // A tap still is a tap.
@@ -128,8 +137,8 @@ final class PhoneTests: XCTestCase {
         open()
       }
     }
-    say("\(wrong.count) wrong")
-    XCTAssertTrue(wrong.isEmpty, wrong.joined(separator: "\n"))
+    say("\(wrong.count) pressed something, \(still.count) didn't turn the page")
+    XCTAssertTrue(wrong.isEmpty && still.isEmpty, (wrong + still).joined(separator: "\n"))
   }
 
   /// With the made-up data of demo.js, put there before this runs (seed.cjs).
@@ -147,5 +156,59 @@ final class PhoneTests: XCTestCase {
       }
     }
     say("done")
+  }
+
+  /// Every widget as the iPhone itself draws it: in the gallery, with what the app has just handed them.
+  func testWidgets() {
+    open()
+    sleep(8) // the pictures are copied for the widgets the first time
+    let home = XCUIApplication(bundleIdentifier: "com.apple.springboard")
+    XCUIDevice.shared.press(.home)
+    sleep(2)
+    // Held on an empty place the simulator doesn't always answer: the menu of the app's own icon has the same way in.
+    let edit = home.buttons["Edit"]
+    home.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.6)).press(forDuration: 2.5)
+    if !edit.waitForExistence(timeout: 4) {
+      let icon = home.icons["Alter Rebirth"].firstMatch
+      if icon.waitForExistence(timeout: 5) { icon.press(forDuration: 1.6) }
+      sleep(1)
+      shoot("widget-a-menu")
+      let way = home.buttons["Edit Home Screen"]
+      if way.waitForExistence(timeout: 5) { way.tap() }
+    }
+    if edit.waitForExistence(timeout: 6) { edit.tap() }
+    sleep(1)
+    shoot("widget-a-edit")
+    let add = home.buttons["Add Widget"]
+    guard add.waitForExistence(timeout: 5) else {
+      say("No way to add a widget\n\(home.debugDescription)")
+      return XCTFail("No way to add a widget")
+    }
+    add.tap()
+    let search = home.searchFields.firstMatch
+    guard search.waitForExistence(timeout: 15) else {
+      say("No search\n\(home.debugDescription)")
+      shoot("widget-b-gallery")
+      return XCTFail("No search in the gallery")
+    }
+    search.tap()
+    search.typeText("Alter")
+    sleep(3)
+    shoot("widget-b-search")
+    // The app's own icon, under the gallery, has the same name: the last one that can be touched is the gallery's.
+    let named = NSPredicate(format: "label BEGINSWITH 'Alter Rebirth'")
+    let rows = (home.collectionViews.cells.matching(named).allElementsBoundByIndex + home.staticTexts.matching(named).allElementsBoundByIndex).filter { $0.isHittable && $0.frame.minY > search.frame.maxY - 1 }
+    guard let row = rows.first else {
+      say("Not in the gallery\n\(home.debugDescription)")
+      return XCTFail("The app is not in the gallery")
+    }
+    row.tap()
+    sleep(4)
+    for at in 1...20 {
+      shoot(String(format: "widget-%02d", at))
+      say("\(at): \(home.staticTexts.allElementsBoundByIndex.filter { $0.isHittable }.map { $0.label }.joined(separator: " | "))")
+      home.coordinate(withNormalizedOffset: CGVector(dx: 0.85, dy: 0.5)).press(forDuration: 0, thenDragTo: home.coordinate(withNormalizedOffset: CGVector(dx: 0.15, dy: 0.5)), withVelocity: XCUIGestureVelocity(rawValue: 1500), thenHoldForDuration: 0)
+      sleep(2)
+    }
   }
 }

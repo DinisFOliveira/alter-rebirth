@@ -1,12 +1,17 @@
-import { Capsule, Circle, Ellipse, HStack, Image, VStack, ZStack } from '@expo/ui/swift-ui';
+import { Capsule, Circle, Ellipse, HStack, Image, Text, VStack, ZStack } from '@expo/ui/swift-ui';
 import {
   accessibilityLabel,
   aspectRatio,
+  brightness,
   clipped,
   containerBackground,
+  font,
   foregroundStyle,
   frame,
+  offset,
+  opacity,
   resizable,
+  saturation,
   widgetAccentedRenderingMode,
   widgetURL,
 } from '@expo/ui/swift-ui/modifiers';
@@ -18,6 +23,8 @@ export type AlterProps = {
   label: string;
   /** The background, from behind the figure out to the edges. */
   glow: string[];
+  /** At night: dimmer, with a few Zs over it. */
+  asleep?: boolean;
 };
 
 /** Your alter as it is now, alone in the middle of a dark square. */
@@ -34,9 +41,18 @@ function Alter(props: AlterProps, env: WidgetEnvironment) {
     ),
   ];
   if (props.image) {
+    const u = env.widgetFamily === 'systemLarge' ? 2 : 1;
+    const night = props.asleep ? [saturation(0.6), brightness(-0.14)] : [];
     return (
       <ZStack modifiers={root}>
-        <Image uiImage={props.image} modifiers={[resizable(), widgetAccentedRenderingMode('fullColor'), aspectRatio({ contentMode: 'fit' })]} />
+        <Image uiImage={props.image} modifiers={[resizable(), widgetAccentedRenderingMode('fullColor'), aspectRatio({ contentMode: 'fit' }), ...night]} />
+        {props.asleep
+          ? [{ x: 32, y: -40, size: 12, alpha: 0.6 }, { x: 43, y: -50, size: 16, alpha: 0.75 }, { x: 56, y: -61, size: 21, alpha: 0.9 }].map((s) => (
+              <Text key={s.size} modifiers={[font({ size: s.size * u, weight: 'bold', design: 'rounded' }), foregroundStyle('#DCE3FF'), opacity(s.alpha), offset({ x: s.x * u, y: s.y * u })]}>
+                z
+              </Text>
+            ))
+          : null}
       </ZStack>
     );
   }

@@ -1,5 +1,7 @@
 import { stageIndexFor, stages, wornStage } from './alter';
 import { ALTER_STYLES } from './alterStyle';
+import { nowHHMM, shiftTime, toMin } from './clock';
+import { addDays, dayKey, shiftDay } from './dates';
 import { MACRO } from './diarySheets';
 import { runningTimer } from './habitTimers';
 import { alterMood } from './insights';
@@ -9,11 +11,15 @@ import { habitDone, isCounted, timesOf, weekOf } from './habitWeek';
 import { minuteGoal, stepGoal, waterGoal } from './healthData';
 import { daySummary, eur, monthSummary } from './money';
 import { remaining } from './nutrition';
+import { shortDate } from './plan';
 import { fmt } from './planUi';
-import { programStatus } from './program';
+import { coreFor, programStatus } from './program';
 import { progression } from './progression';
 import { habitParts, isWeekly } from './store';
+import { isAsleep, nightStart } from './sleep';
 import { colors } from './theme';
+import { amountIn, counts, inEuros, kindInfo, staleDays, walletTotal, worthChange } from './wallet';
+import { minimumIds } from './wellbeing';
 
 /** What the Home Screen widgets show, worked out from the app's state. No null or undefined: iOS can't store them. */
 
@@ -96,7 +102,54 @@ const mix = (a, b, part) =>
 
 const round = (n) => `€${fmt(Math.round(n))}`;
 
-/** What is safe to spend today and what the month has left. Without a budget: what you spent. */
+const HIDDEN = '•••••';
+/** An account kept by hand for longer than this may well be wrong by now, like in the app. */
+const OLD_DAYS = 14;
+
+/**
+ * What you have, here and there, for the wallet widget: every account with how much is in it, the biggest first, and when
+ * that was true. The widget can't ask anybody: its numbers are from the last time the app was open.
+ */
+export function walletProps(state, day) {
+  const { money } = state;
+  const hide = !!state.prefs?.hideMoney;
+  // Practice money isn't yours. Other currencies are, but can't be added up.
+  const mine = (money.accounts || []).filter((a) => !a.demo);
+  const list = [...mine.filter(counts).sort((a, b) => (b.value || 0) - (a.value || 0)), ...mine.filter((a) => !inEuros(a))];
+  const total = walletTotal(money);
+  const dayOf = (a) => (a.at ? dayKey(new Date(a.at)) : '');
+  const last = list.reduce((x, a) => ((a.at || 0) > (x?.at || 0) ? a : x), null);
+  const lastDay = last ? dayOf(last) : '';
+  const change = hide || !list.length ? null : worthChange(money, day);
+  const [whole, cents] = eur(total).split('.');
+  return {
+    total: hide ? HIDDEN : whole,
+    cents: hide || !cents ? '' : `.${cents}`,
+    // A day by its date stays true for as long as nobody opens the app.
+    asOf: !lastDay ? '' : lastDay === day ? nowHHMM(new Date(last.at)) : lastDay === shiftDay(day, -1) ? 'yesterday' : shortDate(lastDay),
+    change: change && Math.abs(change.by) >= 0.01 ? `${change.by > 0 ? '↑' : '↓'} ${eur(Math.abs(change.by))} since ${shortDate(change.since)}` : '',
+    up: !!change && change.by > 0,
+    rows: list.map((a) => {
+      const kind = kindInfo(a.kind);
+      const on = dayOf(a);
+      return {
+        key: a.id,
+        symbol: kind.sf,
+        color: kind.color,
+        name: a.name || kind.label,
+        amount: hide ? HIDDEN : amountIn(a, a.value || 0),
+        // Only what isn't from the same day as the newest one says so.
+        age: on && on !== lastDay ? shortDate(on) : '',
+        old: (staleDays(a, day) ?? 0) > OLD_DAYS,
+        part: counts(a) && total > 0 ? Math.max(0, a.value || 0) / total : 0,
+      };
+    }),
+    // What the accounts from each place in the list on add up to, for a widget without room for all of them.
+    rest: list.map((_, i) => (hide ? HIDDEN : eur(list.slice(i).filter(counts).reduce((n, a) => n + (a.value || 0), 0)))),
+  };
+}
+
+/** What is safe to spend today and what the month has left. Without a budget: what you spent. Only the Apple Watch shows it. */
 export function moneyProps(state, day) {
   const d = daySummary(state, day);
   const m = monthSummary(state, day);
@@ -115,17 +168,19 @@ export function moneyProps(state, day) {
   };
 }
 
-/** The perfect streak and how today's core habits are going, for the Lock Screen. */
-export function streakProps(state, day, today) {
-  const { coreCount, todayCoreDone } = programStatus(state, day);
-  const prog = progression(state, today);
-  // Tomorrow, the streak is worth keeping only if today was perfect.
-  const streak = day === today || prog.todayPerfect ? prog.streak : 0;
+/** The perfect streak and what the day still asks, for the Lock Screen: today, or a day to come as it will start. */
+export function streakProps(state, day) {
+  const { streak, todayPerfect, todayRest, todayVacation } = progression(state, day);
+  const rough = !!state.badDays?.[day] && !todayPerfect;
+  // In exams only a few core habits count, on a rough day only the minimum, and on time off nothing does.
+  const asked = todayVacation ? [] : rough ? minimumIds(state, day) : coreFor(state, day);
+  const done = asked.filter((id) => (state.completions[day] || []).includes(id)).length;
+  const left = asked.length - done;
   return {
     streak,
-    done: todayCoreDone,
-    total: coreCount,
-    line: !coreCount ? 'No core habits yet' : todayCoreDone >= coreCount ? 'Perfect day ✓' : `${coreCount - todayCoreDone} to a perfect day`,
+    done,
+    total: asked.length,
+    line: todayVacation ? 'Time off' : !asked.length ? 'No core habits yet' : todayPerfect ? 'Perfect day ✓' : todayRest ? 'Day kept ✓' : rough ? `${left} to keep the day` : `${left} to a perfect day`,
   };
 }
 
@@ -175,14 +230,33 @@ export function wornAlter(state, stage) {
   return { ...stages(style)[worn], style, stage: worn };
 }
 
+/** The hours your alter sleeps (see isAsleep), or null if it never does. */
+export function alterNight(state) {
+  const bed = nightStart(state);
+  let up = bed;
+  for (let i = 0; i < 24 * 60 && isAsleep(state, up); i += 1) up = shiftTime(up, 1);
+  return up === bed ? null : { bed, up };
+}
+
+/** When its widget changes by itself, up to `days` from now: at midnight, when it falls asleep and when it wakes up. */
+export function alterMoments(state, now, days = 3) {
+  const night = alterNight(state);
+  const at = Array.from({ length: days }, (_, n) => {
+    const d = addDays(now, n);
+    return ['00:00', night?.bed, night?.up].filter(Boolean).map((time) => new Date(d.getFullYear(), d.getMonth(), d.getDate(), 0, toMin(time)));
+  }).flat();
+  const later = [...new Set(at.map(Number))].filter((ms) => ms > now.getTime()).sort((a, b) => a - b);
+  return [now, ...later.map((ms) => new Date(ms))].map((date) => ({ date, day: dayKey(date), asleep: isAsleep(state, nowHHMM(date)) }));
+}
+
 /** Which figure (see alterImages.js) and which glow. `day` is today, or tomorrow for what shows after midnight. */
-export function alterLook(state, day, today) {
+export function alterLook(state, day, today, asleep = false) {
   const prog = progression(state, today);
   // A new alter stays a secret until the app has shown it to you.
   const s = wornAlter(state, Math.min(stageIndexFor(prog.level), state.seenStage ?? 0));
   const { stage } = s;
   const mood = day === today ? alterMood(state, today, prog.todayPerfect, prog.missedYesterday).key : 'calm';
-  const eyes = stage === 0 ? 'calm' : mood === 'tired' ? 'tired' : mood === 'proud' || mood === 'fire' || stage === 9 ? 'bright' : 'calm';
+  const eyes = stage === 0 ? 'calm' : asleep || mood === 'tired' ? 'tired' : mood === 'proud' || mood === 'fire' || stage === 9 ? 'bright' : 'calm';
   return {
     figure: `${s.style === 'mythic' ? 'themed' : s.style}-${stage + 1}-${eyes}`,
     label: `Your alter: ${s.name}, level ${prog.level}`,

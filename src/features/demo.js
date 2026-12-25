@@ -22,7 +22,7 @@ import { exerciseInfo, fromLibrary, makeSession } from './training';
 import { STEPS, walletTotal } from './wallet';
 import { waterGoal } from './water';
 
-export const DEMO_VERSION = 21;
+export const DEMO_VERSION = 23;
 
 const DAYS = 135;
 const GOOD = 0.75; // of the days; on the others some things still get done, which makes it about 75% in all
@@ -144,7 +144,7 @@ const SHAKE = ['Whey shake', '1 scoop', 125, 25, 3, 2];
 const SPENDS = [
   ['Supermarket', 'food', 14, 46], ['Supermarket', 'food', 6, 22], ['Bakery', 'food', 1.5, 5], ['Lunch out', 'food', 8, 14],
   ['Coffee', 'out', 1, 3.5], ['Dinner with friends', 'out', 14, 28], ['Drinks', 'out', 6, 18], ['Bus', 'transport', 2, 6],
-  ['Fuel', 'transport', 20, 40], ['Pharmacy', 'other', 5, 18], ['Haircut', 'other', 12, 15], ['Creatine and whey', 'gym', 18, 36],
+  ['Fuel', 'transport', 20, 40], ['Pharmacy', 'care', 5, 18], ['Haircut', 'care', 12, 15], ['Creatine and whey', 'gym', 18, 36],
   ['T-shirt', 'clothes', 12, 30], ['Cinema', 'fun', 7, 11], ['Game on sale', 'fun', 8, 25], ['Book', 'fun', 9, 18],
 ];
 
@@ -461,8 +461,8 @@ function makeUp(seed, now) {
     vacations: [{ ...holiday, why: 'holiday' }],
     badDays: { [days[badWeek + 2].day]: { ids: [PLAN_HABITS.weighIn, PLAN_HABITS.logFood].map((name) => habitOf(name).id) } },
     quits: [
-      { id: 'demo-q1', name: 'Energy drinks', startedAt: now.getTime() - 47.3 * DAY_MS, bestMs: 47.3 * DAY_MS, cleanMs: 31 * DAY_MS, resets: 1, perDay: 2, kept: 62 },
-      { id: 'demo-q2', name: 'Late scrolling', startedAt: now.getTime() - 9.6 * DAY_MS, bestMs: 18 * DAY_MS, cleanMs: 26 * DAY_MS, resets: 2 },
+      { id: 'demo-q1', name: 'Energy drinks', startedAt: now.getTime() - 47.3 * DAY_MS, bestMs: 47.3 * DAY_MS, cleanMs: 31 * DAY_MS, resets: 1, perDay: 2, kept: 62, plan: { pull: 'tired', instead: 'Cold sparkling water' } },
+      { id: 'demo-q2', name: 'Late scrolling', startedAt: now.getTime() - 9.6 * DAY_MS, bestMs: 18 * DAY_MS, cleanMs: 26 * DAY_MS, resets: 2, plan: { pull: 'bed', instead: 'Phone in another room' } },
     ],
     money: {
       log, noSpend, budget: 520, income: 1150, goals, accounts, worth, movedKept: 0, stepSeen: Math.max(...STEPS.filter((s) => s <= total)),

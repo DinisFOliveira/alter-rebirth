@@ -1,19 +1,22 @@
 import React, { useState } from 'react';
-import { Alert, StyleSheet, Text, useWindowDimensions, View } from 'react-native';
+import { Alert, Linking, StyleSheet, Text, useWindowDimensions, View } from 'react-native';
 import * as Haptics from 'expo-haptics';
-import { Button, LinkList, ProgressBar, PromptModal } from './components';
+import { Button, LinkList, ProgressBar, PromptModal, showActions } from './components';
 import HardMoment from './HardMoment';
-import { eur } from './money';
+import { autoSaved, eur } from './money';
 import { parseNumber } from './planUi';
 import QuitHero from './QuitHero';
-import { daysText, inTime, quitLook } from './quitRules';
+import { stripesOf } from './QuitLight';
+import QuitPlan from './QuitPlan';
+import { CARE, boatsText, inTime, isRough, keptBuys, needsCare, quitLook } from './quitRules';
 import { PageSheet, SheetScroll, SheetTitle } from './sheets';
 import { useStore } from './store';
 import { colors, num, numBold } from './theme';
+import { SUPPORT_LINES } from './wellbeing';
 
 const DAY = 24 * 60 * 60 * 1000;
 
-/** The way to the next milestone of this run. */
+/** The way to what comes next in this run. */
 export function NextBar({ look }) {
   return (
     <View accessible accessibilityLabel={`Next: ${look.next.label}, ${inTime(look.next.left)}`}>
@@ -26,10 +29,13 @@ export function NextBar({ look }) {
   );
 }
 
-/** The two things a quit can be asked: ask is { kind: 'start' | 'cost', quit } or null. */
+const NO_QUIT = { id: null, name: '', startedAt: 0 };
+
+/** What a quit can be asked in words: ask is { kind: 'start' | 'cost' | 'name', quit } or null. */
 export function QuitPrompt({ ask, onClose }) {
-  const { setQuitCost, setQuitStart, resetQuit } = useStore();
-  const { kind, quit } = ask || {};
+  const { setQuitCost, setQuitStart, resetQuit, updateQuit } = useStore();
+  // Never without a quit: the compiler reads its id on every render, also with nothing asked.
+  const { kind, quit = NO_QUIT } = ask || {};
   const start = (text) => {
     const days = parseNumber(text, 0, 20000);
     if (days == null) return;
@@ -57,7 +63,7 @@ export function QuitPrompt({ ask, onClose }) {
         placeholder="e.g. 4.50"
         submitLabel="Save"
         keyboardType="decimal-pad"
-        initial={quit?.perDay ? { text: String(quit.perDay) } : undefined}
+        initial={quit.perDay ? { text: String(quit.perDay) } : undefined}
         onSubmit={(text) => {
           const v = parseNumber(text, 0, 1000);
           if (v != null) setQuitCost(quit.id, v);
@@ -71,6 +77,15 @@ export function QuitPrompt({ ask, onClose }) {
         submitLabel="Save"
         keyboardType="number-pad"
         onSubmit={start}
+        onClose={onClose}
+      />
+      <PromptModal
+        visible={kind === 'name'}
+        title="A name only you need to understand"
+        placeholder="e.g. The old habit"
+        submitLabel="Save"
+        initial={{ text: quit.name }}
+        onSubmit={(name) => updateQuit(quit.id, { name: name.slice(0, 40) })}
         onClose={onClose}
       />
     </>
@@ -88,35 +103,40 @@ export default function QuitPage({ open, now, onClose }) {
   );
 }
 
-function Figure({ value, label }) {
+/** Stopping some things all at once can hurt. This comes before everything else. */
+function Care() {
+  const line = SUPPORT_LINES.find((l) => l.name === 'SNS 24');
   return (
-    <View style={styles.figure} accessible accessibilityLabel={`${value} ${label}`}>
-      <Text style={styles.figureValue} numberOfLines={1} adjustsFontSizeToFit maxFontSizeMultiplier={1.3}>
-        {value}
-      </Text>
-      <Text style={styles.muted}>{label}</Text>
+    <View style={styles.care} accessibilityRole="alert">
+      <Text style={styles.careText}>{CARE}</Text>
+      <Button label={`Call SNS 24 · ${line.show}`} outline color={colors.fire} onPress={() => Linking.openURL(`tel:${line.tel}`).catch(() => {})} style={{ marginTop: 12 }} />
     </View>
   );
 }
 
 export function QuitBody({ quit, now, breathe = false, onClose }) {
-  const { resetQuit, deleteQuit } = useStore();
+  const { state, resetQuit, deleteQuit, setPref } = useStore();
   const { width: screen } = useWindowDimensions();
   const [width, setWidth] = useState(screen);
   const [hard, setHard] = useState(breathe);
+  const [slip, setSlip] = useState(false); // a run has just ended: the plan asks what was going on
   const [ask, setAsk] = useState(null);
   // A run started a moment ago is ahead of the minute clock.
-  const look = quitLook(quit, Math.max(now, quit.startedAt));
-  if (hard) return <HardMoment quit={quit} look={look} onBack={() => setHard(false)} onClose={onClose} />;
+  const at = Math.max(now, quit.startedAt);
+  const look = quitLook(quit, at);
+  const color = stripesOf(state.quits)[quit.id];
+  if (hard) return <HardMoment quit={quit} look={look} color={color} now={at} onBack={() => setHard(false)} onClose={onClose} />;
 
   const slipped = () =>
-    Alert.alert('Start a new run?', `It happens. ${look.built ? 'The lighthouse, y' : 'Y'}our best run and all your clean days stay.`, [
+    Alert.alert('Start a new run?', `It happens, and it takes nothing down. ${look.home ? 'Every window in the town stays lit' : 'Your best run stays'}.`, [
       { text: 'Cancel', style: 'cancel' },
       {
         text: 'Start again',
         onPress: () => {
           Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light).catch(() => {});
           resetQuit(quit.id);
+          setPref('wave', null);
+          setSlip(true);
         },
       },
     ]);
@@ -132,31 +152,36 @@ export function QuitBody({ quit, now, breathe = false, onClose }) {
         },
       },
     ]);
+  const edit = () =>
+    showActions(quit.name, [
+      { label: 'Change when I stopped', onPress: () => setAsk({ kind: 'start', quit }) },
+      { label: 'Rename', onPress: () => setAsk({ kind: 'name', quit }) },
+      { label: 'Delete tracker', destructive: true, onPress: remove },
+    ]);
+  // What hasn't gone to a savings goal yet.
+  const buys = look.saved ? keptBuys(state.money?.wishes, Math.min(look.saved, autoSaved(state, at).free)) : null;
 
   return (
     <SheetScroll header={<SheetTitle onClose={onClose}>{quit.name}</SheetTitle>} headerStyle={{ backgroundColor: colors.bg }} onLayout={(e) => setWidth(e.nativeEvent.layout.width || width)}>
-      <QuitHero quit={quit} look={look} width={width} height={250} alive showName={false} />
+      <QuitHero quit={quit} look={look} color={color} rough={isRough(state, quit, new Date(at))} page width={width} height={250} />
       <View style={styles.body}>
+        {needsCare(quit.name) && look.ms < 30 * DAY ? <Care /> : null}
+        <Text style={styles.boats}>{boatsText(look, new Date(at))}</Text>
         <NextBar look={look} />
-        <Button label="Hard moment? Breathe" outline color={colors.gold} onPress={() => setHard(true)} style={{ marginTop: 18 }} />
-        <View style={styles.figures}>
-          <Figure value={daysText(look.total)} label="clean in all" />
-          <Figure value={daysText(look.best)} label={look.best === look.ms ? 'best run, this one' : 'best run'} />
-        </View>
-        {look.piece ? (
-          <Text style={styles.piece}>
-            Next on the rock: <Text style={styles.pieceName}>{look.piece.name.toLowerCase()}</Text>, {inTime(look.piece.left)}.{look.again ? ' All your clean days build it, not only this run.' : ''}
+        <QuitPlan key={slip ? 'slip' : 'plan'} quit={quit} now={new Date(at)} slip={slip} onDone={() => setSlip(false)} />
+        <Button label="Hard moment?" color={colors.gold} onPress={() => setHard(true)} accessibilityHint="A minute of breathing, then ten minutes of your plan" style={{ marginTop: 14 }} />
+        {look.saved ? (
+          <Text style={styles.kept}>
+            <Text style={styles.sum}>{eur(look.saved)} kept.</Text>
+            {buys ? (buys.left ? ` ${eur(buys.left)} more and it pays for ${buys.name}, from your wish list.` : ` It pays for ${buys.name}, from your wish list.`) : null}
           </Text>
-        ) : (
-          <Text style={styles.piece}>The harbour is finished. You built all of it.</Text>
-        )}
+        ) : null}
         <LinkList
           style={{ marginTop: 20 }}
           items={[
-            { key: 'start', icon: 'calendar', label: 'Change when I stopped', onPress: () => setAsk({ kind: 'start', quit }) },
-            { key: 'cost', icon: 'cash', color: colors.accent2, label: 'What it cost a day', value: quit.perDay ? eur(quit.perDay) : null, onPress: () => setAsk({ kind: 'cost', quit }) },
             { key: 'slip', icon: 'refresh', color: colors.muted, label: 'I slipped', sub: 'Nothing you built is lost', onPress: slipped },
-            { key: 'delete', icon: 'trash', color: colors.muted, label: 'Delete tracker', onPress: remove },
+            { key: 'cost', icon: 'cash', color: colors.accent2, label: 'What it cost a day', value: quit.perDay ? eur(quit.perDay) : null, onPress: () => setAsk({ kind: 'cost', quit }) },
+            { key: 'edit', icon: 'ellipsis-horizontal', color: colors.muted, label: 'Start date, name, delete', onPress: edit },
           ]}
         />
       </View>
@@ -169,10 +194,10 @@ const styles = StyleSheet.create({
   row: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'baseline', marginBottom: 8 },
   next: { color: colors.text, fontSize: 15, fontWeight: '700' },
   muted: { color: colors.muted, fontSize: 13, ...num },
-  body: { padding: 20, paddingBottom: 40 },
-  figures: { flexDirection: 'row', gap: 10, marginTop: 18 },
-  figure: { flex: 1, backgroundColor: colors.card, borderRadius: 16, borderWidth: 1, borderColor: colors.border, borderTopColor: colors.borderHi, padding: 14, gap: 2 },
-  figureValue: { color: colors.text, fontSize: 24, ...numBold },
-  piece: { color: colors.muted, fontSize: 14, lineHeight: 20, marginTop: 16 },
-  pieceName: { color: colors.text, fontWeight: '700' },
+  body: { padding: 20, paddingTop: 16, paddingBottom: 40 },
+  boats: { color: colors.muted, fontSize: 14, lineHeight: 20, marginBottom: 16 },
+  kept: { color: colors.muted, fontSize: 14, lineHeight: 20, marginTop: 16 },
+  sum: { color: colors.gold, fontSize: 15, ...numBold },
+  care: { marginBottom: 18, padding: 14, borderRadius: 16, backgroundColor: '#2A2010', borderWidth: 1, borderColor: colors.fire },
+  careText: { color: colors.text, fontSize: 15, lineHeight: 21 },
 });

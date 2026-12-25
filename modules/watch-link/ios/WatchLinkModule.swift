@@ -27,7 +27,7 @@ final class WatchBridge: NSObject, WCSessionDelegate {
       self.waiting.removeAll { done.contains($0[0]) }
       // JavaScript forgets what it did when the app closes, but the watch may not have heard it yet.
       let before = self.store.stringArray(forKey: self.doneKey) ?? []
-      let all = Array((before.filter { !done.contains($0) } + done).suffix(60))
+      let all = Array((before.filter { !done.contains($0) } + done).suffix(200))
       self.store.set(all, forKey: self.doneKey)
       self.context = ["json": json, "done": all]
       self.push()
@@ -95,7 +95,7 @@ final class WatchBridge: NSObject, WCSessionDelegate {
       var seen = self.store.stringArray(forKey: self.seenKey) ?? []
       if seen.contains(id) { return }
       seen.append(id)
-      self.store.set(Array(seen.suffix(100)), forKey: self.seenKey)
+      self.store.set(Array(seen.suffix(300)), forKey: self.seenKey)
       self.waiting.append([id, json])
       DispatchQueue.main.async { self.onAction?() }
     }

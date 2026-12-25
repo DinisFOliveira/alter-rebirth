@@ -12,7 +12,7 @@ import { actionId, watchSnapshot, withWatchActions } from './watchData';
 
 // Only the installed iPhone app has the native part (modules/watch-link): not Expo Go.
 const native = requireOptionalNativeModule('WatchLink');
-const KEEP = 30; // confirmed actions the watch is told about; it forgets them once it has heard
+const KEEP = 100; // confirmed actions the watch is told about; it forgets them once it has heard
 
 /** The alter's picture goes by itself, when it changes. The native side keeps it until the watch has it. */
 function sendPicture(name) {
@@ -48,7 +48,8 @@ export default function WatchSync() {
       const ids = more.map(actionId);
       ids.forEach((id) => taken.current.add(id));
       applyWatch((s) => withWatchActions(s, more));
-      setDone((before) => [...before, ...ids].slice(-KEEP));
+      // All of these, however many: one that isn't confirmed is done again when the app next opens.
+      setDone((before) => [...before, ...ids].slice(-Math.max(KEEP, ids.length)));
     };
     take(); // what came in before the app was ready
     const sub = native.addListener('onAction', take);

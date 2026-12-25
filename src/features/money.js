@@ -11,6 +11,7 @@
  *   wishes: [{ id, name, price, added, done, doneDay }]  done: null | 'bought' | 'skipped'
  *   movedKept: number                             money kept that already went to a goal
  *   accounts, worth, stepSeen                     your wallet: see wallet.js
+ *   care: true                                    old haircuts and pharmacies already left Other, see withCare
  * }
  * Subscriptions aren't logged: their charges are worked out and added to every total.
  */
@@ -19,15 +20,17 @@ import { moneySaved } from './life';
 import { perObject } from './memo';
 import { weekStart } from './training';
 
-export const EMPTY_MONEY = { log: [], noSpend: {}, budget: null, income: null, subs: [], goals: [], wishes: [], movedKept: 0, accounts: [], worth: {}, stepSeen: 0 };
+export const EMPTY_MONEY = { log: [], noSpend: {}, budget: null, income: null, subs: [], goals: [], wishes: [], movedKept: 0, accounts: [], worth: {}, stepSeen: 0, care: true };
 
+/** Eight: two full rows of four in SpendSheet. */
 export const CATEGORIES = [
   { key: 'food', emoji: '🍔', label: 'Food' },
   { key: 'out', emoji: '🍻', label: 'Going out' },
   { key: 'clothes', emoji: '👕', label: 'Clothes' },
-  { key: 'gym', emoji: '🏋️', label: 'Gym & supps' },
-  { key: 'transport', emoji: '🚌', label: 'Transport' },
+  { key: 'gym', emoji: '🏋️', label: 'Supplements' },
+  { key: 'transport', emoji: '🚗', label: 'Transport' },
   { key: 'fun', emoji: '🎮', label: 'Fun' },
+  { key: 'care', emoji: '💈', label: 'Self-care' },
   { key: 'other', emoji: '📦', label: 'Other' },
 ];
 export const SUBS_CAT = { key: 'subs', emoji: '🔁', label: 'Subscriptions' };
@@ -266,7 +269,7 @@ export function daySummary(state, day) {
     allowance,
     spent,
     silent,
-    left: allowance == null ? null : allowance - spent,
+    left: allowance == null ? null : Math.round((allowance - spent) * 100) / 100, // to the cent, or "€0 over"
     noSpend: !spent && !!state.money?.noSpend?.[day],
     // The first of the month starts a new budget.
     tomorrow: allowance == null || !after ? null : silent.length ? (allowance * (after + 1) - spent) / after : dayAllowance(state, addDayKey(day, 1)),
@@ -317,26 +320,35 @@ export function monthDays(state, today) {
   });
 }
 
-/** Spends you repeat (the same amount in the same place at least twice in 45 days), to log again in one tap. */
-export function usualSpends(state, today, max = 4) {
+/** What you logged on a day, the last one first. Subscriptions charge themselves, so they aren't here. */
+export const loggedOn = (state, day) => monthLog(state, day).filter((e) => e.day === day).reverse();
+
+/** The names you gave your spends in the last 45 days, the usual ones first: { note, cat }. No price: a coffee isn't always the same. */
+export function usualNames(state, today, max = 4) {
   const from = addDayKey(today, -45);
   const seen = new Map();
   for (const e of state.money?.log || []) {
-    if (e.day < from || e.wish || e.est) continue;
-    const key = `${e.amount}|${e.cat}|${(e.note || '').toLowerCase()}`;
-    const was = seen.get(key);
-    seen.set(key, { amount: e.amount, cat: e.cat, note: e.note || null, n: (was?.n || 0) + 1, last: !was || e.day > was.last ? e.day : was.last });
+    if (e.day < from || !e.note || e.wish || e.est) continue;
+    const key = plain(e.note).trim();
+    // The last one says how it is written and what it is.
+    seen.set(key, { note: e.note, cat: e.cat, n: (seen.get(key)?.n || 0) + 1, last: e.day });
   }
   return [...seen.values()]
-    .filter((e) => e.n >= 2)
     .sort((a, b) => b.n - a.n || (a.last < b.last ? 1 : -1))
-    .slice(0, max);
+    .slice(0, max)
+    .map(({ note, cat }) => ({ note, cat }));
 }
+
+/** The gym's own fee, whose old category is Supplements now. Not "Gym gloves". */
+const GYM_FEE = /^gym( (fee|month|membership|pass))?$|\b(ginasio|solinca|holmes place|crossfit)\b|fitness/;
+/** Looking after yourself: haircut, pharmacy, dentist, creams, the gym itself. */
+const CARE = /haircut|barber|barbearia|barbeir|hair (?:salon|studio)|cabeleireir|hairdresser|farmacia|pharmacy|dentist|\b(corte de cabelo|wells|sephora|notino|druni|primor|skincare|gym|ginasio|solinca|holmes place|crossfit)\b|fitness/;
 
 // Places a payment names, and what they sell. Checked in order, on the name without accents.
 const PLACES = [
   ['transport', /\b(uber(?! ?eats)|bolt(?! ?food)|cp|comboios|metro|carris|stcp|andante|navegante|galp|bp|repsol|prio|cepsa|via verde|flixbus|rede expressos|ryanair|tap|parking|parque)\b/],
-  ['gym', /\b(prozis|myprotein|gym|ginasio|fitness|solinca|holmes place|crossfit|bulk)\b|fitness/],
+  ['gym', /\b(prozis|myprotein|bulk|creatine|creatina|whey|protein|proteina)\b|suplement|supplement/],
+  ['care', CARE],
   ['out', /\b(bar|pub|disco|discoteca|club|clube|lounge|cocktail|cervejaria)\b/],
   ['food', /continente|pingo doce|lidl|aldi|mercadona|auchan|intermarche|minipreco|supermercado|mercado|padaria|pastelaria|cafe|restaurante|pizz|burger|mcdonald|kfc|kebab|sushi|taberna|tasca|starbucks|uber ?eats|bolt ?food|glovo|telepizza|h3|vitaminas/],
   ['clothes', /\b(zara|pull ?& ?bear|pull and bear|bershka|primark|h ?& ?m|stradivarius|nike|adidas|jd|decathlon|foot ?locker|vinted|shein|springfield|sport zone)\b/],
@@ -352,6 +364,16 @@ export function guessCat(state, note) {
   for (let i = log.length - 1; i >= 0; i -= 1) if (log[i].note && plain(log[i].note).trim() === name) return log[i].cat;
   return PLACES.find(([, re]) => re.test(name))?.[0] || 'other';
 }
+
+/**
+ * One time, when Self-care arrived: the haircuts and pharmacies that had only Other to go to, and the gym fees that were
+ * under "Gym & supps". Totals don't change, and guessCat, which copies the last one, gets the next one right.
+ */
+export const withCare = (money) => ({
+  ...money,
+  care: true,
+  log: money.log.map((e) => (!e.est && (e.cat === 'other' ? CARE : e.cat === 'gym' ? GYM_FEE : null)?.test(plain(e.note).trim()) ? { ...e, cat: 'care' } : e)),
+});
 
 /** Logged spends newest first, grouped by day: [{ day, total, items }]. */
 export function spendDays(state, today, { month = null, cat = null } = {}) {

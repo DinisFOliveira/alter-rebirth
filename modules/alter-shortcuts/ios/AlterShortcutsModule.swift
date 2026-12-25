@@ -41,6 +41,15 @@ public class AlterShortcutsModule: Module {
       ShortcutsBridge.shared.forgetTicks(ids)
     }
 
+    // The buttons on reminders that aren't a habit's (features/notifyAnswers.js).
+    Function("waitingAnswers") { () -> [String] in
+      ShortcutsBridge.shared.waitingAnswers()
+    }
+
+    Function("forgetAnswers") { (ids: [String]) in
+      ShortcutsBridge.shared.forgetAnswers(ids)
+    }
+
     // When a workout began on the watch, in milliseconds since 1970, or 0. It is only told once.
     Function("takeWorkoutStart") { () -> Double in
       ShortcutsBridge.shared.takeWorkoutStart()

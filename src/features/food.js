@@ -1,7 +1,7 @@
 /**
  * Quick food logging: protein top-ups and the "eat more" check for the bulk (pure logic).
  */
-import { followsPlan, foodTargets, kcalGoal } from './nutrition';
+import { entryTime, followsPlan, foodTargets, goalOn, kcalGoal } from './nutrition';
 
 /** Simple protein foods, per portion. `label(n)` names n portions; `same`: the names you may have it under. */
 const PROTEIN_FOODS = [
@@ -55,17 +55,20 @@ export function proteinSuggestions(left, { own = [], kcalLeft = Infinity, count 
 
 /** Calories still to eat before it counts as far behind in the bulk. */
 export const FAR_BEHIND_KCAL = 800;
+/** Before something is logged from this time on, dinner is still to come: nobody is behind yet. */
+const DINNER_FROM = '18:00';
 
 /**
- * In the build phase, how many kcal you're short of today's target once that is FAR_BEHIND_KCAL or
- * more; null otherwise (other phases, nothing logged yet, or close enough).
+ * In the build phase, or with a goal of your own to gain weight, how many kcal you're short of today's target once that is FAR_BEHIND_KCAL or
+ * more; null otherwise (not gaining, no dinner logged yet, or close enough).
  */
 export function bulkShortfall(state, day) {
-  if (!followsPlan(state)) return null;
   const kcal = state.body.food[day]?.kcal;
-  if (kcal == null) return null;
+  if (kcal == null || !state.nutrition?.diary?.[day]?.some((e) => entryTime(e) >= DINNER_FROM)) return null;
   const t = foodTargets(state, day);
-  if (t.mode !== 'plan' || t.plan.phase.key !== 'build') return null;
+  const own = goalOn(state, day);
+  const gaining = t.mode === 'custom' ? own.aim === 'gain' && !own.reached : followsPlan(state) && t.plan.phase.key === 'build';
+  if (!gaining) return null;
   const short = kcalGoal(state, day) - kcal;
   return short >= FAR_BEHIND_KCAL ? short : null;
 }

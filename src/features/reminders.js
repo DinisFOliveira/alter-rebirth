@@ -4,20 +4,25 @@
  * as you've done it; what comes less often, up to DAYS_AHEAD (see remindersConfig.js). Every sync cancels everything and schedules again.
  */
 import { Platform } from 'react-native';
+import { requireOptionalNativeModule } from 'expo';
 import * as Notifications from 'expo-notifications';
-import { addDays, dayKey } from './dates';
+import { addDays, dayKey, shiftDay } from './dates';
+import { BUTTONS, DONE } from './notifyAnswers';
 import { nextInbody } from './plan';
 import { runningTimer } from './habitTimers';
 import { breakMinutes, haircutStatus, nextQuitMilestone } from './life';
 import { goTo } from './links';
 import { chargesOn, eur } from './money';
-import { AWAY_AFTER, AWAY_TIME, DAYS_AHEAD, awakeAt, awayReminder, daysNudges, daysReminders, promiseReminder } from './remindersConfig';
+import { AWAY_AFTER, AWAY_TIME, DAYS_AHEAD, awakeAt, awayReminder, daysNudges, daysReminders, isQuiet, promiseReminder, quietNow, thenLine } from './remindersConfig';
+import { roughReminder } from './quitRules';
 import { isVacation } from './wellbeing';
 
 export { REMINDERS, timeOf } from './remindersConfig';
 export { shiftTime } from './clock';
 
 const INBODY_HOUR = 9;
+/** Days before a haircut is due to say it. */
+const HAIRCUT_SOON = 3;
 
 export const supported = Platform.OS === 'ios' || Platform.OS === 'android';
 
@@ -30,9 +35,17 @@ if (supported) {
       return { shouldPlaySound: show, shouldSetBadge: false, shouldShowBanner: show, shouldShowList: show };
     },
   });
+  // Buttons only where something writes the answer down with the app closed: the installed iPhone app, not Expo Go.
+  if (requireOptionalNativeModule('AlterShortcuts')) {
+    for (const [category, buttonTitle] of Object.entries(BUTTONS)) {
+      Notifications.setNotificationCategoryAsync(category, [{ identifier: DONE, buttonTitle, options: { opensAppToForeground: false } }]).catch(() => {});
+    }
+  }
   // Tapping one goes to what it is about, also when that tap is what opened the app.
   let last = null;
   const tapped = (response) => {
+    // A button on it isn't opening it: see notifyAnswers.js.
+    if (response?.actionIdentifier === DONE) return;
     const { request, date } = response?.notification ?? {};
     const id = request && `${request.identifier} ${date}`;
     if (!id || id === last) return;
@@ -75,22 +88,41 @@ async function scheduleRest() {
   });
 }
 
+// The last block that kept the daily reminders quiet (see quietNow), kept here for the same reason. Left before its end,
+// it said nothing about them: `rings` is when they come after all.
+const SOON = 60 * 1000;
+let block = null; // { from, to, rings? }
+
 async function schedule(state) {
   const settings = state.reminders || {};
   await Notifications.cancelAllScheduledNotificationsAsync();
   if (!settings.off?.timer) await scheduleRest();
   const now = new Date();
   const later = (date) => date > now;
+  const today = dayKey(now);
+  // Phone face down, one task only: what would ring in the middle of a block is said with its end.
+  const quiet = quietNow(state);
+  if (quiet) block = quiet;
+  else if (block && !block.rings && now.getTime() < block.to) block = { from: block.from, to: now.getTime(), rings: now.getTime() + SOON };
+  const then = thenLine(state, quiet, today);
   // The focus timer always rings when it ends (you started it), even with daily reminders off.
   if (state.timer && later(new Date(state.timer.endsAt)) && !settings.off?.timer) {
     const focus = state.timer.mode === 'focus';
     await Notifications.scheduleNotificationAsync({
       content: {
         title: focus ? '⏱️ Focus block done' : '☕ Break over',
-        body: focus ? `Nice work. Take ${breakMinutes((state.timer.endsAt - state.timer.startedAt) / 60000)} minutes away from the screen.` : 'Ready for another block? The timer is a tap away.',
+        body: focus ? `Nice work. Take ${breakMinutes((state.timer.endsAt - state.timer.startedAt) / 60000)} minutes away from the screen.${then}` : 'Ready for another block? The timer is a tap away.',
         data: { open: 'focus' },
       },
       trigger: { type: Notifications.SchedulableTriggerInputTypes.DATE, date: new Date(state.timer.endsAt) },
+    });
+  }
+  // And the ten minutes of a hard moment. It never says what they were about.
+  const waveEnds = state.prefs?.wave?.endsAt;
+  if (waveEnds && later(new Date(waveEnds)) && !settings.off?.timer) {
+    await Notifications.scheduleNotificationAsync({
+      content: { title: '🌊 Ten minutes are over', body: 'That was the hard part.', data: { open: 'today' } },
+      trigger: { type: Notifications.SchedulableTriggerInputTypes.DATE, date: new Date(waveEnds) },
     });
   }
   // So does a habit's countdown.
@@ -98,18 +130,17 @@ async function schedule(state) {
   const timed = run && state.habits.find((h) => h.id === run.id);
   if (timed && later(new Date(run.endsAt)) && !settings.off?.timer) {
     await Notifications.scheduleNotificationAsync({
-      content: { title: `${timed.emoji} ${timed.name} done`, body: "Time's up. It's ticked for you.", data: { open: 'habits' } },
+      content: { title: `${timed.emoji} ${timed.name} done`, body: `Time's up. It's ticked for you.${state.timer?.mode === 'focus' ? '' : then}`, data: { open: 'habits' } },
       trigger: { type: Notifications.SchedulableTriggerInputTypes.DATE, date: new Date(run.endsAt) },
     });
   }
-  const today = dayKey(now);
-  const send = async ({ title, body, open }, date, day) => {
+  const send = async ({ title, body, open, category, habit }, date, day) => {
     if (!later(date)) return;
-    await Notifications.scheduleNotificationAsync({ content: { title, body, data: { open, day } }, trigger: { type: Notifications.SchedulableTriggerInputTypes.DATE, date } });
+    await Notifications.scheduleNotificationAsync({ content: { title, body, data: { open, day, ...(habit ? { habit } : {}) }, ...(category ? { categoryIdentifier: category } : {}) }, trigger: { type: Notifications.SchedulableTriggerInputTypes.DATE, date } });
   };
   // What you asked for yourself comes with the daily reminders off too: the time you gave your coach, and a habit's own reminder.
   const word = promiseReminder(state, now.getTime());
-  if (word) await send(word, new Date(word.at), dayKey(new Date(word.at)));
+  if (word) await send(word, new Date(word.at), state.prefs.promise.day); // one made just before midnight is still about the day before
   for (let i = 0; i < AWAY_AFTER; i += 1) {
     const day = dayKey(addDays(now, i));
     for (const n of daysNudges(state, day, today)) await send(n, at(day, n.at), day);
@@ -122,7 +153,12 @@ async function schedule(state) {
       if (hello) await Notifications.scheduleNotificationAsync({ content: { ...hello, data: { open: 'habits' } }, trigger: { type: Notifications.SchedulableTriggerInputTypes.DATE, date: at(day, AWAY_TIME) } });
       continue;
     }
-    for (const r of daysReminders(state, day, today)) await send(r, at(day, r.at), day);
+    for (const r of daysReminders(state, day, today)) {
+      const date = at(day, r.at);
+      if (!isQuiet(quiet, date.getTime())) await send(r, block?.rings && isQuiet(block, date.getTime()) ? new Date(block.rings) : date, day);
+    }
+    const rough = settings.off?.quit ? null : roughReminder(state, day);
+    if (rough) await send(rough, at(day, rough.at), day);
   }
   // The next milestone of every quit timer.
   if (!settings.off?.quit) {
@@ -130,7 +166,8 @@ async function schedule(state) {
       const m = nextQuitMilestone(q, now.getTime());
       if (m && m.at - now.getTime() < DAYS_AHEAD * 24 * 60 * 60 * 1000) {
         await Notifications.scheduleNotificationAsync({
-          content: { title: `🏅 ${m.label} free!`, body: `${m.label} without ${q.name.toLowerCase()}. Be proud of that.`, data: { open: 'today' } },
+          // Anyone can read a lock screen, so it doesn't say free of what.
+          content: { title: `🏅 ${m.label} free!`, body: 'There is something new at your lighthouse.', data: { open: 'today' } },
           trigger: { type: Notifications.SchedulableTriggerInputTypes.DATE, date: new Date(awakeAt(m.at, settings.schedule?.wake)) },
         });
       }
@@ -153,13 +190,15 @@ async function schedule(state) {
       });
     }
   }
-  // A haircut every 4 weeks, on the morning it's due.
+  // A haircut every 4 weeks: said a few days before, while there is still time to book it. Late, every morning you open the app.
   const hair = haircutStatus(state, today);
   if (hair && !settings.off?.haircut) {
-    const date = at(hair.due ? dayKey(addDays(now, 1)) : hair.dueOn, '10:00');
+    const book = at(shiftDay(hair.dueOn, -HAIRCUT_SOON), '10:00');
+    const date = !hair.due && later(book) ? book : at(hair.due ? dayKey(addDays(now, 1)) : hair.dueOn, '10:00');
+    const soon = date === book;
     if (later(date)) {
       await Notifications.scheduleNotificationAsync({
-        content: { title: '💇 Haircut time', body: '4 weeks since the last one. After it, note it in Settings, under Life.', data: { open: 'today' } },
+        content: { title: soon ? `💇 Haircut due in ${HAIRCUT_SOON} days` : '💇 Haircut time', body: soon ? 'A good moment to book it.' : '4 weeks since the last one. After it, hold this and tap Done, or log “Haircut” in Money.', data: { open: 'today' }, categoryIdentifier: 'haircut' },
         trigger: { type: Notifications.SchedulableTriggerInputTypes.DATE, date },
       });
     }

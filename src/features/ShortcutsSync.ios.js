@@ -5,6 +5,7 @@ import { dayKey } from './dates';
 import { onAppFront } from './health';
 import { goTo } from './links';
 import { catInfo, eur, guessCat } from './money';
+import { readAnswers, withAnswers } from './notifyAnswers';
 import { useNow } from './now';
 import { progression } from './progression';
 import { screenOrders, withScreen } from './screenTime';
@@ -39,12 +40,14 @@ export default function ShortcutsSync() {
       const { ready: spends, odd, ids } = readSpends(native.waitingSpends(), taken.current);
       const waiting = native.waitingTicks();
       const { ticks, ids: tickIds } = readTicks(waiting, latest.current, taken.current);
-      applyShortcuts((s) => ({ ...withScreen(s, report), ...withSpends(s, spends), ...withTicks(s, ticks) }));
-      if (ids.length || tickIds.length) {
-        [...ids, ...tickIds].forEach((id) => taken.current.add(id));
+      const { answers, ids: answerIds } = readAnswers(native.waitingAnswers(), taken.current);
+      applyShortcuts((s) => ({ ...withScreen(s, report), ...withSpends(s, spends), ...withTicks(s, ticks), ...withAnswers(s, answers) }));
+      if (ids.length || tickIds.length || answerIds.length) {
+        [...ids, ...tickIds, ...answerIds].forEach((id) => taken.current.add(id));
         setTimeout(() => {
           native.forgetSpends(ids);
           native.forgetTicks(tickIds);
+          native.forgetAnswers(answerIds);
         }, SAVED_MS);
       }
       if (spends.length) showToast(said(latest.current, spends));

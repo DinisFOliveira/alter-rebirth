@@ -6,6 +6,7 @@ import { Card } from './components';
 import { parseDay } from './dates';
 import { MACRO } from './diarySheets';
 import { foodWeek, weekTip } from './foodStats';
+import { eatsEnough } from './planCheck';
 import { MEAL_COLOR } from './plateArt';
 import { fmt } from './planUi';
 import { useStore } from './store';
@@ -48,7 +49,8 @@ export default function FoodWeekCard({ today, onOpen }) {
   }
 
   const picked = week.days.find((d) => d.day === sel && d.kcal);
-  const tip = weekTip(state, today, week);
+  // The plan card has the scale: the two never ask for opposite things.
+  const tip = weekTip(state, today, week, eatsEnough(state, today));
   const off = week.diff == null ? null : Math.round(week.diff / 10) * 10;
   const pick = (e) => {
     // The phone gives locationX; the browser's click only has offsetX.

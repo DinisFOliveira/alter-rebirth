@@ -89,12 +89,13 @@
             },
             {
               "name": "MoneyWidget",
-              "displayName": "Money",
-              "description": "What is safe to spend today, and a button to log a spend.",
+              "displayName": "Wallet",
+              "description": "What you have, here and there.",
               "ios": {
                 "supportedFamilies": [
                   "systemSmall",
-                  "systemMedium"
+                  "systemMedium",
+                  "systemLarge"
                 ]
               }
             },

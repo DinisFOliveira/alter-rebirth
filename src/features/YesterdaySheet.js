@@ -1,5 +1,6 @@
 import React from 'react';
 import { Modal, Pressable, StyleSheet, Text, View } from 'react-native';
+import { useFullScreen } from './sheets';
 import { accentStyles, colors, MIN_TAP } from './theme';
 
 /**
@@ -7,6 +8,7 @@ import { accentStyles, colors, MIN_TAP } from './theme';
  * asking: { name } | null. onPick('yesterday' | 'today'); a tap outside changes nothing.
  */
 export default function YesterdaySheet({ asking, onPick, onClose }) {
+  useFullScreen(!!asking); // a new alter waits until it is gone
   return (
     <Modal visible={!!asking} transparent animationType="fade" onRequestClose={onClose}>
       <Pressable style={styles.backdrop} onPress={onClose} accessible={false}>

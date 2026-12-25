@@ -1,7 +1,7 @@
 /** Habits ticked by the "Habit done" action while the app was closed (modules/alter-shortcuts), read and put in their day. */
-import { dayKey } from './dates';
+import { dayKey, shiftDay } from './dates';
 import { HABIT_PARTS, nameKey } from './habitPresets';
-import { howItTicks } from './selfTicks';
+import { onlyTheApp } from './selfTicks';
 
 /** From this hour on, a habit done in parts means its evening one. */
 const EVENING = 15;
@@ -15,17 +15,26 @@ const parse = (json) => {
 };
 
 /** What the action lets you pick: the habits only you can tick. */
-export const tickable = (state) => state.habits.filter((h) => !howItTicks(h.name)).map((h) => h.name);
+export const tickable = (state) => state.habits.filter((h) => !onlyTheApp(h.name)).map((h) => h.name);
+
+/** `day`: the one a notification was about; a "Did it" pressed the next morning is still for the day before. Older than that it doesn't count. */
+function dayFor(day, when) {
+  const now = dayKey(when);
+  if (!day || day >= now) return now;
+  return day === shiftDay(now, -1) ? day : null;
+}
 
 /** { ticks: [{ habit, day, time, late }], ids }: what came in, oldest first. One for a habit that is gone is left out. `taken`: ids to skip. */
 export function readTicks(list, state, taken = new Set()) {
   const all = list.map(parse).filter((x) => x.id && !taken.has(x.id));
-  const ticks = all.flatMap(({ at, habit: name }) => {
+  const ticks = all.flatMap(({ at, habit: name, day: about }) => {
     const habit = state.habits.find((h) => nameKey(h.name) === nameKey(String(name ?? '')));
     const when = new Date(at);
-    if (!habit || !(at > 0)) return [];
+    const day = at > 0 ? dayFor(about, when) : null;
+    if (!habit || !day) return [];
     const two = (n) => String(n).padStart(2, '0');
-    return [{ habit, day: dayKey(when), time: `${two(when.getHours())}:${two(when.getMinutes())}`, late: when.getHours() >= EVENING }];
+    const time = day === dayKey(when) ? `${two(when.getHours())}:${two(when.getMinutes())}` : '23:59';
+    return [{ habit, day, time, late: time >= `${EVENING}:00` }];
   });
   return { ticks, ids: all.map((x) => x.id) };
 }
