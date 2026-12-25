@@ -12,16 +12,17 @@
 import { addDays, dayKey, daysBetween, parseDay } from './dates';
 import { eur } from './money';
 
+/** `icon` is an Ionicon, for the app; `sf` an SF Symbol, for the widget. A colour each: the widget's bar tells them apart by it. */
 export const ACCOUNT_KINDS = [
-  { key: 't212', icon: 'trending-up', color: '#5CA8FF', label: 'Trading 212', sub: 'Updates by itself', auto: true },
-  { key: 'kraken', icon: 'cube', color: '#9B7BFF', label: 'Kraken', sub: 'Your crypto there, updated by itself', auto: true },
-  { key: 'tangem', icon: 'logo-bitcoin', color: '#F7931A', label: 'Tangem', sub: 'Your crypto wallet, updated by itself', auto: true },
-  { key: 'bank', icon: 'business', color: '#2BD9A6', label: 'Bank account' },
-  { key: 'card', icon: 'card', color: '#B57BFF', label: 'Digital card', sub: 'Revolut, Moey, Wise…' },
-  { key: 'broker', icon: 'stats-chart', color: '#FF9F43', label: 'Other investments', sub: 'DEGIRO, XTB, funds…' },
-  { key: 'savings', icon: 'lock-closed', color: '#FFC845', label: 'Savings' },
-  { key: 'crypto', icon: 'logo-bitcoin', color: '#FF9F43', label: 'Other crypto', sub: 'In another exchange, kept by hand' },
-  { key: 'cash', icon: 'cash', color: '#2BD9A6', label: 'Cash' },
+  { key: 't212', icon: 'trending-up', sf: 'chart.line.uptrend.xyaxis', color: '#5CA8FF', label: 'Trading 212', sub: 'Updates by itself', auto: true },
+  { key: 'kraken', icon: 'cube', sf: 'cube.fill', color: '#9B7BFF', label: 'Kraken', sub: 'Your crypto there, updated by itself', auto: true },
+  { key: 'tangem', icon: 'logo-bitcoin', sf: 'bitcoinsign', color: '#F7931A', label: 'Tangem', sub: 'Your crypto wallet, updated by itself', auto: true },
+  { key: 'bank', icon: 'business', sf: 'building.columns.fill', color: '#2BD9A6', label: 'Bank account' },
+  { key: 'card', icon: 'card', sf: 'creditcard.fill', color: '#EA8CFF', label: 'Digital card', sub: 'Revolut, Moey, Wise…' },
+  { key: 'broker', icon: 'stats-chart', sf: 'chart.bar.fill', color: '#3FD0E8', label: 'Other investments', sub: 'DEGIRO, XTB, funds…' },
+  { key: 'savings', icon: 'lock-closed', sf: 'lock.fill', color: '#FFC845', label: 'Savings' },
+  { key: 'crypto', icon: 'logo-bitcoin', sf: 'bitcoinsign', color: '#FF7A59', label: 'Other crypto', sub: 'In another exchange, kept by hand' },
+  { key: 'cash', icon: 'cash', sf: 'banknote.fill', color: '#A5E36B', label: 'Cash' },
 ];
 export const kindInfo = (key) => ACCOUNT_KINDS.find((k) => k.key === key) || ACCOUNT_KINDS[1];
 

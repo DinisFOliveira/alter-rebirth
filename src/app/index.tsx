@@ -247,6 +247,7 @@ export default function Home() {
       const k = tabFor(action) as TabKey;
       if (k !== 'alter') setCover(false);
       if (k === 'train') setPref('trainView', action === 'workout' ? 'workout' : 'calories');
+      if (action === 'wallet') setPref('moneyView', 'wallet');
       setTab(k);
       setVisited((v) => (v.includes(k) ? v : [...v, k]));
       clearTimeout(timer);
@@ -322,7 +323,7 @@ export default function Home() {
   }, [habitTimerOver]);
   // At night the sleep screen opens the app instead of the cover; the cover would only sit under it.
   const night = NIGHT_SCREEN && !!state && !state.reminders?.nightOff && inNight(state, nowHHMM(now));
-  // Your coach asks for a habit on the cover: under it is the place to do it, not your alter.
+  // With something your coach asks for, the place to do it is under the cover, not your alter.
   const asking = !!state && cover && !!coachSays(state, now, 1)?.habit;
   if (asking && tab !== 'today') {
     setTab('today');

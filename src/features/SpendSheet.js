@@ -1,10 +1,10 @@
 import React, { useState } from 'react';
-import { Platform, Pressable, StyleSheet, Text, TextInput, View } from 'react-native';
+import { Platform, Pressable, ScrollView, StyleSheet, Text, TextInput, View } from 'react-native';
 import * as Haptics from 'expo-haptics';
 import { Ionicons } from '@expo/vector-icons';
 import { Button, PageSheet } from './components';
 import { addDays, dayKey, parseDay } from './dates';
-import { CATEGORIES, catInfo, controlRun, eur } from './money';
+import { CATEGORIES, catInfo, controlRun, eur, usualNames } from './money';
 import { askDelete, Chip, dayName, leftToday, moneyStyles } from './moneyUi';
 import { useNow } from './now';
 import { celebrate } from './Party';
@@ -26,7 +26,7 @@ export function cheerControl(before, after, today) {
 }
 
 /**
- * Log a spend: the amount on the keypad, then its category, and it's done. `open` is what it opens with:
+ * Log a spend: the amount on the keypad, then its category (or a name you used before), and it's done. `open` is what it opens with:
  * { amount?, note?, day? } for a new one or { entry } to change one; null keeps it closed.
  */
 export default function SpendSheet({ open, onClose }) {
@@ -48,6 +48,8 @@ function SpendBody({ entry, amount, note: givenNote, day: givenDay, onClose }) {
   const ok = value > 0;
   const yesterday = dayKey(addDays(parseDay(today), -1));
   const days = [...new Set([today, yesterday, entry?.day, givenDay])].filter(Boolean);
+  // The usual names, for a new one that has none yet.
+  const names = entry || note.trim() ? [] : usualNames(state, today);
 
   const press = (k) => {
     Haptics.selectionAsync().catch(() => {});
@@ -60,14 +62,14 @@ function SpendBody({ entry, amount, note: givenNote, day: givenDay, onClose }) {
     });
   };
 
-  const log = (key) => {
+  const log = (key, name = note.trim()) => {
     if (!ok) return;
     if (entry) {
       setCat(key);
       return;
     }
     Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Medium).catch(() => {});
-    const extra = note.trim() ? { note: note.trim() } : {};
+    const extra = name ? { note: name } : {};
     const id = addSpend(day, value, key, extra);
     const after = { ...state, money: { ...state.money, log: [...state.money.log, { id, day, amount: value, cat: key }] } };
     showToast(`${catInfo(key).emoji} ${eur(value)}${day === today ? leftToday(after, today) : ` on ${dayName(day, today).toLowerCase()}`}`, {
@@ -106,16 +108,29 @@ function SpendBody({ entry, amount, note: givenNote, day: givenDay, onClose }) {
         <TextInput
           value={note}
           onChangeText={setNote}
-          placeholder="Where? (optional)"
+          placeholder="Name (optional)"
           placeholderTextColor={colors.muted}
           maxLength={40}
           returnKeyType="done"
-          accessibilityLabel="Where, optional"
+          accessibilityLabel="Name, optional"
           style={styles.note}
         />
       </View>
 
       <Text style={styles.hint}>{entry ? 'Category' : ok ? 'Tap what it was for' : 'Type the amount first'}</Text>
+      {names.length ? (
+        <ScrollView horizontal showsHorizontalScrollIndicator={false} keyboardShouldPersistTaps="handled" style={styles.names} contentContainerStyle={styles.namesIn}>
+          {names.map((n) => (
+            <Chip
+              key={n.note}
+              label={`${catInfo(n.cat).emoji} ${n.note}`}
+              a11y={`Log ${ok ? eur(value) : ''} as ${n.note}`}
+              disabled={!ok}
+              onPress={() => log(n.cat, n.note)}
+            />
+          ))}
+        </ScrollView>
+      ) : null}
       <View style={styles.grid}>
         {CATEGORIES.map((c) => (
           <Pressable
@@ -164,8 +179,11 @@ const styles = StyleSheet.create({
   body: { padding: 20, paddingTop: 8, paddingBottom: 32 },
   amount: { color: colors.text, fontSize: 56, textAlign: 'center', marginVertical: 4, ...numBold },
   options: { flexDirection: 'row', flexWrap: 'wrap', gap: 8, marginTop: 4 },
-  note: { flexGrow: 1, flexBasis: 130, minHeight: MIN_TAP, backgroundColor: colors.cardAlt, color: colors.text, borderRadius: 22, paddingHorizontal: 14, fontSize: 15 },
+  note: { flexGrow: 1, flexBasis: 130, minWidth: 0, minHeight: MIN_TAP, backgroundColor: colors.cardAlt, color: colors.text, borderRadius: 22, paddingHorizontal: 14, fontSize: 15 },
   hint: { color: colors.muted, fontSize: 13, marginTop: 14, marginBottom: 8, textAlign: 'center' },
+  // Out to the edges, so a long name is cut by the screen and not by nothing.
+  names: { marginHorizontal: -20, marginBottom: 8, flexGrow: 0 },
+  namesIn: { gap: 8, paddingHorizontal: 20 },
   grid: { flexDirection: 'row', flexWrap: 'wrap', gap: 8 },
   cat: {
     flexGrow: 1,

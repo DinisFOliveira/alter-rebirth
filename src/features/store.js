@@ -16,7 +16,7 @@ import { todaysWorkout, withHurt, withNote, withoutHurt } from './workoutToday';
 import { EXERCISES } from './exercises';
 import { shiftTime } from './clock';
 import { followNights, SLEEP_GOAL_MIN, sleepMinutes, stepBedtime } from './sleep';
-import { EMPTY_MONEY, autoSaved, guessCat, subCharges } from './money';
+import { EMPTY_MONEY, autoSaved, guessCat, subCharges, withCare } from './money';
 import { moneySaved, withBlock } from './life';
 import { blockHours, withLeft } from './focusRules';
 import { withMembers } from './board';
@@ -171,7 +171,7 @@ function migrate(saved) {
     training: over(EMPTY_TRAINING, saved.training),
     reminders: over({ on: false, times: {}, off: {} }, saved.reminders),
     prefs: over({ coreOnly: false }, saved.prefs),
-    money: over(EMPTY_MONEY, saved.money),
+    money: saved.money && !saved.money.care ? withCare(over(EMPTY_MONEY, saved.money)) : over(EMPTY_MONEY, saved.money),
     // Saved before the diary existed: you were already on the year plan.
     nutrition: { ...over(EMPTY_NUTRITION, saved.nutrition), goal: saved.nutrition?.goal === undefined ? { mode: 'plan' } : saved.nutrition.goal },
   };

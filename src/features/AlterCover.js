@@ -4,8 +4,6 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import * as Haptics from 'expo-haptics';
 import { Ionicons } from '@expo/vector-icons';
 import AlterAvatar from './AlterAvatar';
-import { SpeechBubble } from './AlterTalk';
-import { coachSays } from './CoachCard';
 import Scenery from './Scenery';
 import { stages, stageIndexFor, wornStage } from './alter';
 import { moodNow } from './insights';
@@ -24,7 +22,7 @@ const JS = { useNativeDriver: false };
 /**
  * The app's opening: your alter, big, over everything. The cover is solid from the first frame;
  * the alter fades in on it, breathes, and the cover slides up out of the way when you tap anywhere
- * or swipe up, leaving the Alter tab underneath.
+ * or swipe up, leaving the Alter tab underneath. It says nothing: what your coach asks waits on Today.
  *
  * It stays mounted for the app's whole life and only hides (`shown` false): on iOS, taking its
  * alter off the screen could leave a frozen copy of it behind. It is sized to the whole screen
@@ -42,7 +40,6 @@ export default function AlterCover({ shown, onOpen }) {
   const stageIndex = wornStage(state, stageIndexFor(prog.level));
   const stage = stages()[stageIndex];
   const mood = moodNow(state, now, prog);
-  const says = coachSays(state, now, prog.level); // a coach doesn't wait to be asked
 
   const [enter] = useState(() => new Animated.Value(0)); // the opening fade
   const [lift] = useState(() => new Animated.Value(0)); // finger drag, then the exit
@@ -118,7 +115,7 @@ export default function AlterCover({ shown, onOpen }) {
         onPress={open}
         style={[styles.fill, { paddingTop: insets.top + 28, paddingBottom: Math.max(insets.bottom, 16) + 8 }]}
         accessibilityRole="button"
-        accessibilityLabel={`${state.alterName}, ${stage.name}, level ${prog.level}${says ? `. ${says.text}` : ''}`}
+        accessibilityLabel={`${state.alterName}, ${stage.name}, level ${prog.level}`}
         accessibilityHint="Opens the app"
       >
         <Animated.View style={[styles.top, { opacity: enter, transform: [{ translateY: rise }] }]}>
@@ -131,10 +128,7 @@ export default function AlterCover({ shown, onOpen }) {
         </Animated.View>
 
         <Animated.View style={[styles.middle, { opacity: enter, transform: [{ scale: Animated.multiply(grow, shrink) }] }]}>
-          <View>
-            <SpeechBubble said={says && { text: says.text, turn: says.text }} bottom={size * 0.97} />
-            <AlterAvatar stage={stageIndex} size={size} mood={mood.key} animated={shown} tag="cover" />
-          </View>
+          <AlterAvatar stage={stageIndex} size={size} mood={mood.key} animated={shown} tag="cover" />
         </Animated.View>
 
         <Animated.View style={[styles.hint, { opacity: Animated.multiply(enter, hintFade), transform: [{ translateY: hintY }] }]}>
