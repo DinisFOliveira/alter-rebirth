@@ -10,5 +10,7 @@ module.exports = {
   deploymentTarget: '10.0',
   icon: '../../assets/images/icon.png',
   colors: { $accent: '#3D7BFF' },
-  frameworks: ['SwiftUI', 'WatchConnectivity'],
+  frameworks: ['SwiftUI', 'WatchConnectivity', 'WidgetKit'],
+  // Only to leave the watch face (targets/watch-face) what it shows.
+  entitlements: { 'com.apple.security.application-groups': ['group.com.kkiy.alterrebirth'] },
 };

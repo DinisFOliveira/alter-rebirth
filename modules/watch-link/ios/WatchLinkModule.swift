@@ -64,6 +64,10 @@ final class WatchBridge: NSObject, WCSessionDelegate {
     // The same context twice is never delivered, and a watch app just installed again has none.
     context["at"] = Date().timeIntervalSince1970
     try? session.updateApplicationContext(context)
+    // With something of ours on the watch face it can't wait until the watch app is opened. iOS allows 50 of these a day.
+    if session.isComplicationEnabled, session.remainingComplicationUserInfoTransfers > 0 {
+      session.transferCurrentComplicationUserInfo(context)
+    }
   }
 
   /// Once for each picture. The mark is in the watch's own folder, which iOS empties when the watch app is removed.

@@ -27,8 +27,10 @@ tests.build_configurations.each do |config|
     "TEST_TARGET_NAME" => app.name,
   )
 end
-file = project.main_group.new_file(File.expand_path("#{name}.swift", __dir__))
-tests.add_file_references([file])
+files = ["#{name}.swift"]
+# The watch face can't be opened by a test: its drawings are photographed on their own.
+files += ["FaceTests.swift", "../../targets/watch-face/FaceViews.swift"] if kind == "watch"
+tests.add_file_references(files.map { |f| project.main_group.new_file(File.expand_path(f, __dir__)) })
 tests.add_dependency(app)
 attributes = project.root_object.attributes["TargetAttributes"] ||= {}
 attributes[tests.uuid] = { "TestTargetID" => app.uuid }

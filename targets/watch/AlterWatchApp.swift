@@ -78,6 +78,13 @@ struct MainView: View {
       away = nil
       if Date().timeIntervalSince(since) > Self.forgotten { path = phone.workout == nil ? [] : [.workout] }
     }
+    // From the money on the watch face: straight to a new amount, over whatever was open.
+    .onOpenURL { url in
+      guard url.host() == "spend" else { return }
+      away = nil
+      path = []
+      DispatchQueue.main.async { path = [.amount] }
+    }
   }
 }
 

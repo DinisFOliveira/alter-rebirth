@@ -16,9 +16,11 @@ name: TestFlight
 #   IOS_WIDGET_PROVISIONING_PROFILE
 #                                  the same for the widgets' own App ID
 #   IOS_WATCH_PROVISIONING_PROFILE the same for the watch app's own App ID
-# The app's and the widgets' App IDs need the App Groups capability with the
-# group in app.json, and their profiles have to be made after it is turned on.
-# The app's App ID also needs HealthKit; the watch app's needs nothing extra.
+#   IOS_WATCH_FACE_PROVISIONING_PROFILE
+#                                  the same for what it shows on the watch face
+# All four App IDs need the App Groups capability with the group in app.json,
+# and their profiles have to be made after it is turned on.
+# The app's App ID also needs HealthKit.
 
 on:
   push:
@@ -76,12 +78,13 @@ jobs:
           IOS_PROVISIONING_PROFILE: ${{ secrets.IOS_PROVISIONING_PROFILE }}
           IOS_WIDGET_PROVISIONING_PROFILE: ${{ secrets.IOS_WIDGET_PROVISIONING_PROFILE }}
           IOS_WATCH_PROVISIONING_PROFILE: ${{ secrets.IOS_WATCH_PROVISIONING_PROFILE }}
+          IOS_WATCH_FACE_PROVISIONING_PROFILE: ${{ secrets.IOS_WATCH_FACE_PROVISIONING_PROFILE }}
         run: |
           missing=()
           for name in APPLE_TEAM_ID APPLE_ASC_KEY_ID APPLE_ASC_ISSUER_ID \
             APPLE_ASC_PRIVATE_KEY IOS_DIST_CERT_P12 IOS_DIST_CERT_PASSWORD \
             IOS_PROVISIONING_PROFILE IOS_WIDGET_PROVISIONING_PROFILE \
-            IOS_WATCH_PROVISIONING_PROFILE; do
+            IOS_WATCH_PROVISIONING_PROFILE IOS_WATCH_FACE_PROVISIONING_PROFILE; do
             if [[ -z "${!name}" ]]; then
               missing+=("$name")
             fi
@@ -150,9 +153,9 @@ jobs:
           security list-keychains -d user -s "$KEYCHAIN_PATH" "${existing_keychains[@]}"
           rm -f "$p12"
 
-      # One profile for the app, one for its widgets and one for the watch app
-      # (separate targets with their own App IDs). The app and the widgets share
-      # data through the App Group.
+      # One profile for the app, one for its widgets, one for the watch app and one
+      # for its watch face (separate targets with their own App IDs). They share data
+      # through the App Group.
       - name: Install the provisioning profiles
         if: steps.signing.outputs.ready == 'true'
         shell: bash
@@ -160,6 +163,7 @@ jobs:
           APP_PROFILE_BASE64: ${{ secrets.IOS_PROVISIONING_PROFILE }}
           WIDGET_PROFILE_BASE64: ${{ secrets.IOS_WIDGET_PROVISIONING_PROFILE }}
           WATCH_PROFILE_BASE64: ${{ secrets.IOS_WATCH_PROVISIONING_PROFILE }}
+          FACE_PROFILE_BASE64: ${{ secrets.IOS_WATCH_FACE_PROVISIONING_PROFILE }}
         run: |
           widgets="require('./app.json').expo.plugins.find((p) => p[0] === 'expo-widgets')[1]"
           app_id="$(node -p "require('./app.json').expo.ios.bundleIdentifier")"
@@ -179,7 +183,7 @@ jobs:
               echo "::error::$2 is for $found, but it has to be for $APPLE_TEAM_ID.$4."
               exit 1
             fi
-            if [[ "$1" != WATCH ]] && ! /usr/libexec/PlistBuddy -c 'Print :Entitlements:com.apple.security.application-groups' "$plist" 2>/dev/null | grep -qwF "$group"; then
+            if ! /usr/libexec/PlistBuddy -c 'Print :Entitlements:com.apple.security.application-groups' "$plist" 2>/dev/null | grep -qwF "$group"; then
               echo "::error::$2 has no App Group $group. Add the group to the App ID $4, then make the profile again."
               exit 1
             fi
@@ -200,6 +204,7 @@ jobs:
           fi
           install WIDGET IOS_WIDGET_PROVISIONING_PROFILE "$WIDGET_PROFILE_BASE64" "$widget_id"
           install WATCH IOS_WATCH_PROVISIONING_PROFILE "$WATCH_PROFILE_BASE64" "$app_id.watchkitapp"
+          install FACE IOS_WATCH_FACE_PROVISIONING_PROFILE "$FACE_PROFILE_BASE64" "$app_id.watchkitapp.face"
 
       - name: Generate the native project
         if: steps.signing.outputs.ready == 'true'
@@ -245,6 +250,7 @@ jobs:
               ENV.fetch("IOS_PROJECT") => ENV.fetch("APP_PROFILE_NAME"),
               "ExpoWidgetsTarget" => ENV.fetch("WIDGET_PROFILE_NAME"),
               "AlterWatch" => ENV.fetch("WATCH_PROFILE_NAME"),
+              "AlterFace" => ENV.fetch("FACE_PROFILE_NAME"),
             }
             profiles.each do |name, profile|
               target = project.targets.find { |t| t.name == name } or abort "No target #{name}"
@@ -282,7 +288,7 @@ jobs:
         shell: bash
         run: |
           app="$RUNNER_TEMP/App.xcarchive/Products/Applications/$IOS_PROJECT.app"
-          for bundle in "$app" "$app/PlugIns/ExpoWidgetsTarget.appex" "$app/Watch/AlterWatch.app"; do
+          for bundle in "$app" "$app/PlugIns/ExpoWidgetsTarget.appex" "$app/Watch/AlterWatch.app" "$app/Watch/AlterWatch.app/PlugIns/AlterFace.appex"; do
             version="$(/usr/libexec/PlistBuddy -c 'Print :CFBundleShortVersionString' "$bundle/Info.plist")"
             build="$(/usr/libexec/PlistBuddy -c 'Print :CFBundleVersion' "$bundle/Info.plist")"
             if [[ "$version" != "$APP_VERSION" || "$build" != "$APP_BUILD" ]]; then
@@ -322,6 +328,7 @@ jobs:
               <key>${APP_BUNDLE_ID}</key><string>${APP_PROFILE_NAME}</string>
               <key>${WIDGET_BUNDLE_ID}</key><string>${WIDGET_PROFILE_NAME}</string>
               <key>${WATCH_BUNDLE_ID}</key><string>${WATCH_PROFILE_NAME}</string>
+              <key>${FACE_BUNDLE_ID}</key><string>${FACE_PROFILE_NAME}</string>
             </dict>
           </dict>
           </plist>

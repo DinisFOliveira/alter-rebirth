@@ -3,6 +3,7 @@ import Foundation
 import UIKit
 import WatchConnectivity
 import WatchKit
+import WidgetKit
 
 /// The link to the iPhone. The iPhone owns the data: it sends a snapshot whenever something changes, and
 /// what you do here goes back as an action. Nothing here waits for it: what you did shows at once, on top of
@@ -18,7 +19,10 @@ final class PhoneLink: NSObject, ObservableObject, WCSessionDelegate {
   /// The rest being counted down.
   @Published private(set) var rest: Rest?
   @Published private var pending = Pending() {
-    didSet { save(pending, pendingKey) }
+    didSet {
+      save(pending, pendingKey)
+      tellFace()
+    }
   }
 
   struct Note: Identifiable {
@@ -75,6 +79,7 @@ final class PhoneLink: NSObject, ObservableObject, WCSessionDelegate {
   /// The iPhone's rest you didn't wait for: it keeps coming in until it ends there.
   private var skipped: Double?
   private let awake = Awake()
+  private var told: NSDictionary?
   private let store = UserDefaults.standard
   private let snapshotKey = "snapshot"
   private let pendingKey = "done"
@@ -89,6 +94,7 @@ final class PhoneLink: NSObject, ObservableObject, WCSessionDelegate {
     picture = store.data(forKey: pictureKey).flatMap(UIImage.init(data:))
     WCSession.default.delegate = self
     WCSession.default.activate()
+    tellFace()
   }
 
   private func load<T: Decodable>(_ key: String) -> T? {
@@ -125,7 +131,24 @@ final class PhoneLink: NSObject, ObservableObject, WCSessionDelegate {
   func refresh() {
     if let rest, rest.ends <= Date() { self.rest = nil }
     objectWillChange.send()
+    tellFace()
     flush()
+  }
+
+  /// The watch face can't ask for anything: it is told each time something it shows changes (read in targets/watch-face).
+  private func tellFace() {
+    guard let snapshot else { return }
+    let habits = snapshot.habits.filter(\.core)
+    let name = { (habit: Snapshot.Habit) in "\(habit.emoji) \(habit.name)" }
+    var face: [String: Any] = ["day": Self.today, "done": core.done, "total": core.total]
+    if let first = habits.first { face["first"] = name(first) }
+    if let next = habits.first(where: { !isDone($0) }) { face["next"] = name(next) }
+    if let left { face["left"] = left }
+    if let spentToday { face["spent"] = spentToday }
+    guard told != face as NSDictionary else { return }
+    told = face as NSDictionary
+    UserDefaults(suiteName: "group.com.kkiy.alterrebirth")?.set(face, forKey: "face")
+    WidgetCenter.shared.reloadAllTimelines()
   }
 
   func isDone(_ habit: Snapshot.Habit) -> Bool {
@@ -381,6 +404,7 @@ final class PhoneLink: NSObject, ObservableObject, WCSessionDelegate {
     DispatchQueue.main.async {
       self.snapshot = next
       self.store.set(data, forKey: self.snapshotKey)
+      // `pending` changes below, and that tells the watch face too.
       var left = self.pending
       left.ticks = left.ticks.filter { !confirmed.contains($0.value.id) && $0.value.day == Self.today }
       left.sips = left.sips.filter { !confirmed.contains($0.id) && $0.day == Self.today }
@@ -401,6 +425,11 @@ final class PhoneLink: NSObject, ObservableObject, WCSessionDelegate {
 
   func session(_ session: WCSession, didReceiveApplicationContext context: [String: Any]) {
     receive(context)
+  }
+
+  /// The same as the context, sent this way when it is for the watch face.
+  func session(_ session: WCSession, didReceiveUserInfo userInfo: [String: Any]) {
+    receive(userInfo)
   }
 
   /// The alter's picture. The file is gone as soon as this returns.
