@@ -5,7 +5,9 @@ import { Ionicons } from '@expo/vector-icons';
 import AlterAvatar from '../AlterAvatar';
 import { SpeechBubble, useAlterTalk } from '../AlterTalk';
 import Scenery, { sceneFor } from '../Scenery';
+import AttributeRow from '../AttributeRow';
 import LevelCard from '../LevelCard';
+import MonthCards from '../MonthCards';
 import NextHabit from '../NextHabit';
 import { stageIndexFor, stages, wornStage } from '../alter';
 import { ALTER_STYLES, alterStyle } from '../alterStyle';
@@ -104,6 +106,8 @@ export default function AlterScreen() {
 
         <NextHabit state={state} now={now} />
         <LevelCard prog={prog} stage={levelStage} best={state.bestStage ?? 0} onPath={() => setPathOpen(true)} />
+        <AttributeRow />
+        <MonthCards today={today} />
 
         <Modal visible={pathOpen} transparent animationType="fade" onRequestClose={closePath}>
           <View style={styles.backdrop}>

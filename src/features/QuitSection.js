@@ -8,7 +8,7 @@ import QuitLight from './QuitLight';
 import QuitPage, { NextBar, QuitPrompt } from './QuitPage';
 import { bigTime, inTime, quitLook } from './quitRules';
 import { useStore } from './store';
-import { colors, MIN_TAP, pixelBold } from './theme';
+import { colors, MIN_TAP } from './theme';
 
 const DAY = 24 * 60 * 60 * 1000;
 
@@ -54,10 +54,7 @@ export default function QuitSection() {
   const [adding, setAdding] = useState(false);
 
   return (
-    <View style={{ marginTop: 10 }}>
-      <Text style={styles.section} accessibilityRole="header">
-        Quit
-      </Text>
+    <View>
       <View onLayout={(e) => setWidth((e.nativeEvent.layout.width || width + 2) - 2)}>
         {state.quits.length ? (
           state.quits.map((q) => (
@@ -97,7 +94,6 @@ export default function QuitSection() {
 }
 
 const styles = StyleSheet.create({
-  section: { color: colors.text, fontSize: 22, fontWeight: '800', marginBottom: 12, ...pixelBold },
   card: { borderRadius: 16, borderWidth: 1, borderColor: colors.border, borderTopColor: colors.borderHi, backgroundColor: colors.card, overflow: 'hidden', marginBottom: 14 },
   bar: { paddingHorizontal: 16, paddingTop: 14 },
   foot: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', paddingLeft: 6, paddingRight: 12, paddingVertical: 4 },
