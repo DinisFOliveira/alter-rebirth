@@ -4,6 +4,7 @@
  */
 import { VOICES, isHeavy, linesFor } from './alterLines';
 import { dayKey, parseDay, shiftDay } from './dates';
+import { EXERCISES } from './exercises';
 import { PLAN_HABITS, nameKey } from './habitPresets';
 import { isCounted, weekOf } from './habitWeek';
 import { CATEGORIES, catInfo, daySummary } from './money';
@@ -156,7 +157,7 @@ function openWorkout(state, day, rest) {
     rest: rest?.endsAt || 0,
     at: rest ? Math.max(0, session.exercises.findIndex((e) => e.name === rest.next.name)) : last,
     done: rows.filter((r) => r.done).length,
-    sets: rows.filter((r) => !r.done).map(({ done: _, kg, step, ...set }) => ({ ...set, load: kg > 0 ? `${twoDecimals(kg)} kg` : '', ...(kg > 0 || asksKg(session, kg) ? { kg: twoDecimals(kg || 0), step } : {}) })),
+    sets: rows.filter((r) => !r.done).map(({ done: _, kg, step, ...set }) => ({ ...set, load: kg > 0 ? `${twoDecimals(kg)} kg` : '', ...(kg > 0 || asksKg(session, kg) ? { kg: twoDecimals(kg || 0), step } : {}), ...(asksKg(session, kg) && maybeBare(state, set.name) ? { bare: true } : {}) })),
   };
 }
 
@@ -164,6 +165,9 @@ const twoDecimals = (n) => Math.round(n * 100) / 100;
 
 /** A set with a weight that nothing says yet: a first time. The watch asks for it, from 0. Without one to give (a pull-up) it is 0 here. */
 const asksKg = (session, kg) => kg == null && session.logKg !== false;
+
+/** Only you know if an exercise of your own has a weight at all, so its first time can also be done without one. */
+const maybeBare = (state, name) => !!state.training.custom?.[name] && !EXERCISES[name];
 
 /** An exercise's sets with the numbers the workout page shows for them in grey (see ExerciseCard in WorkoutLogger.js). */
 function setRows(state, day, ex) {
@@ -233,7 +237,7 @@ const SEEN = 40;
 function withWater(state, a) {
   const seen = state.watchSeen || [];
   if (!a.id || seen.includes(a.id) || !(Math.abs(a.ml) <= 2000)) return state;
-  return { ...addWater(state, a.day, a.ml), watchSeen: [...seen, a.id].slice(-SEEN) };
+  return { ...addWater(state, a.day, a.ml, 0, true), watchSeen: [...seen, a.id].slice(-SEEN) };
 }
 
 const sameKg = (a, b) => a != null && Math.abs(a - b) < 0.05;
@@ -288,10 +292,14 @@ function withSet(state, a) {
   const row = setRows(state, a.day, session.exercises[at])[a.set];
   const reps = a.reps >= 1 && a.reps <= 999 ? Math.round(a.reps) : row.reps;
   // Only where there is a weight to change, and the watch could change it.
-  const kg = (row.kg > 0 || asksKg(session, row.kg)) && a.kg > 0 && a.kg <= 1000 ? twoDecimals(a.kg) : row.kg;
+  const asked = asksKg(session, row.kg);
+  const bare = asked && a.kg === 0 && maybeBare(state, a.name);
+  const kg = bare ? 0 : (row.kg > 0 || asked) && a.kg > 0 && a.kg <= 1000 ? twoDecimals(a.kg) : row.kg;
   const patch = a.done ? { kg, reps, done: true } : { done: false };
   const exercises = session.exercises.map((e, i) => (i === at ? { ...e, sets: e.sets.map((x, j) => (j === a.set ? { ...x, ...patch } : x)) } : e));
-  const next = { ...session, exercises, ...(a.done ? { lastAt: Date.now() } : {}) };
+  // The iPhone can hear about it hours later: it was done when the watch says.
+  const doneAt = a.at > (session.startedAt || 0) && a.at <= Date.now() ? Math.max(a.at, session.lastAt || 0) : Date.now();
+  const next = { ...session, exercises, ...(a.done ? { lastAt: doneAt } : {}) };
   return { ...state, training: { ...state.training, sessions: { ...state.training.sessions, [a.day]: next } } };
 }
 

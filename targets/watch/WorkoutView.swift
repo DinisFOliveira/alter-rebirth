@@ -92,11 +92,11 @@ private struct SetView: View {
           step(1, "plus")
         }
         Button { finish(reps, kg) } label: {
-          Text(kg == 0 ? "What weight?" : "Set done").font(.system(.headline, design: .rounded)).frame(maxWidth: .infinity, minHeight: isSmall ? 26 : 34)
+          Text(kg != 0 ? "Set done" : set.bare == true ? "No weight" : "What weight?").font(.system(.headline, design: .rounded)).frame(maxWidth: .infinity, minHeight: isSmall ? 26 : 34)
         }
         .buttonStyle(.borderedProminent)
         .tint(Theme.accent)
-        .disabled(kg == 0)
+        .disabled(kg == 0 && set.bare != true)
         .modifier(DoubleTap())
         if let others {
           Button(action: change) {
@@ -158,7 +158,7 @@ private struct SetView: View {
   private func adjust(by: Int) {
     if weighing, let now = kg {
       let one = set.step ?? 2.5
-      kg = max(one, min(999, now + Double(by) * one))
+      kg = max(set.bare == true ? 0 : one, min(999, now + Double(by) * one))
     } else {
       reps = max(1, min(999, reps + by))
     }

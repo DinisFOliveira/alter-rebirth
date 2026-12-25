@@ -116,7 +116,7 @@ final class WatchTests: XCTestCase {
     sleep(1)
     shoot("07-what-for")
     // All of them without scrolling, on every size.
-    for name in ["Going out", "Clothes", "Supplies", "Transport", "Fun", "Self-care", "Other"] { XCTAssertTrue(app.buttons[name].firstMatch.isHittable, "\(name) is out of reach") }
+    for name in ["Going out", "Clothes", "Supplements", "Transport", "Fun", "Self-care", "Other"] { XCTAssertTrue(app.buttons[name].firstMatch.isHittable, "\(name) is out of reach") }
     app.buttons["Food"].firstMatch.tap()
     XCTAssertTrue(app.buttons["Undo"].waitForExistence(timeout: 3))
     XCTAssertTrue(app.staticTexts["€12.50"].exists)

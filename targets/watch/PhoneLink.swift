@@ -182,8 +182,8 @@ final class PhoneLink: NSObject, ObservableObject, WCSessionDelegate {
   /// "Weigh in" with what the scale said, in tenths of a kilo.
   func weigh(_ habit: Snapshot.Habit, _ tenths: Int) {
     let kg = Double(tenths) / 10
-    let id = tick(habit, true, ["type": "weigh", "kg": kg])
-    show("\(kilos(tenths)) kg") { [weak self] in self?.tick(habit, false, ["type": "unweigh", "kg": kg, "of": id]) }
+    let id = tick(habit, true, ["type": "weigh", "key": habit.key, "kg": kg])
+    show("\(kilos(tenths)) kg") { [weak self] in self?.tick(habit, false, ["type": "unweigh", "key": habit.key, "kg": kg, "of": id]) }
   }
 
   @discardableResult
@@ -267,7 +267,7 @@ final class PhoneLink: NSObject, ObservableObject, WCSessionDelegate {
   private func mark(_ set: Snapshot.WorkoutSet, _ day: String, done: Bool, reps: Int, kg: Double?) {
     let tick = Tick(id: UUID().uuidString, day: day, done: done)
     pending.sets[set.key] = tick
-    var action: [String: Any] = ["id": tick.id, "type": "set", "day": day, "ex": set.ex, "set": set.set, "name": set.name, "reps": reps, "done": done]
+    var action: [String: Any] = ["id": tick.id, "type": "set", "day": day, "ex": set.ex, "set": set.set, "name": set.name, "reps": reps, "done": done, "at": (Date().timeIntervalSince1970 * 1000).rounded()]
     if let kg { action["kg"] = kg }
     send(action)
   }
@@ -330,7 +330,8 @@ final class PhoneLink: NSObject, ObservableObject, WCSessionDelegate {
     return true
   }
 
-  /// At once when the iPhone is near (it wakes the app up), or in iOS's own queue, which waits for it.
+  /// At once when the iPhone is near (it wakes the app up), or in iOS's own queue, which waits for it. While something is
+  /// still in that queue the rest goes behind it: a correction must not get there before what it corrects.
   private func flush() {
     let session = WCSession.default
     guard session.activationState == .activated else { return }
@@ -340,7 +341,7 @@ final class PhoneLink: NSObject, ObservableObject, WCSessionDelegate {
         continue
       }
       if onItsWay.contains(id) { continue }
-      guard session.isReachable else {
+      guard session.isReachable, session.outstandingUserInfoTransfers.isEmpty else {
         session.transferUserInfo(action)
         handed(data)
         continue

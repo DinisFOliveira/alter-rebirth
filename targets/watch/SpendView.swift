@@ -227,7 +227,7 @@ struct CategoryView: View {
           Text(category.label)
             .font(.system(size: isSmall ? 11 : 13, weight: .medium, design: .rounded))
             .lineLimit(1)
-            .minimumScaleFactor(0.75)
+            .minimumScaleFactor(0.65)
             .padding(.horizontal, 2)
         }
       }
