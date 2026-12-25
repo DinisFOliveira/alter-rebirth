@@ -94,9 +94,11 @@ export function useHabitTick() {
     return state.prefs?.notYesterday !== today && [2, 3, 4, 5, 6, 7, 8].some((n) => doneOn(dayKey(addDays(now, -n))));
   };
   const onToggle = (habit) => {
+    // Yesterday has only just ended: which day comes before how much.
+    const which = now.getHours() < NIGHT_ENDS && missedYesterday(habit);
     if (isDone(habit)) tick(habit);
     // The plan goes by the number, not by the tick, so it is asked for right here.
-    else if (nameKey(habit.name) === nameKey(PLAN_HABITS.weighIn) && state.body.weights[today] == null) setWeighing(habit);
+    else if (nameKey(habit.name) === nameKey(PLAN_HABITS.weighIn) && state.body.weights[today] == null && !which) setWeighing(habit);
     else if (missedYesterday(habit)) setAsking({ habit });
     else tick(habit);
   };

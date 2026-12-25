@@ -71,13 +71,14 @@ export function chosen(state, today) {
 /**
  * The habit to ask for now, or null: first what you chose, then the core ones whose usual time has gone by, the latest
  * first, then the ones with no usual time. One whose hour is still to come isn't late, so it is left alone until the evening.
+ * `dropped`: the ones to leave out, instead of those you said "not today" to.
  */
-export function nextUp(state, now) {
+export function nextUp(state, now, dropped = null) {
   const today = dayKey(now);
   // On the way back after a relapse, one or two are enough: with those done it stops asking.
   const { restart, todayNear } = progression(state, today);
   const core = restart && todayNear ? [] : coreFor(state, today);
-  const no = state.prefs?.dropped?.day === today ? state.prefs.dropped.ids : [];
+  const no = dropped ?? (state.prefs?.dropped?.day === today ? state.prefs.dropped.ids : []);
   const time = nowHHMM(now);
   const late = (h) => {
     if (nameKey(h.name) === WEIGH && time >= '12:00') return 0; // a morning thing: later it still counts, but comes last
