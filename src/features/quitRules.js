@@ -183,7 +183,10 @@ export function roughReminder(state, day) {
   for (const q of state.quits || []) {
     const [first] = hoursOf(state, pullOf(q));
     if (!first || !q.plan.instead) continue;
-    const at = shiftTime(first[0], -AHEAD);
+    const early = shiftTime(first[0], -AHEAD);
+    // The morning starts when you wake up.
+    const wake = state.reminders?.schedule?.wake;
+    const at = q.plan.pull === 'morning' && wake > early ? wake : early;
     const age = parseDay(day).getTime() + toMin(at) * 60000 - q.startedAt;
     if (age < 0 || age > EARLY_DAYS * DAY) continue;
     return { key: 'rough', at, title: '🌊 Rough water ahead', body: `Your plan: ${q.plan.instead[0].toLowerCase()}${q.plan.instead.slice(1)}.`, open: 'today' };
