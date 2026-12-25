@@ -12,19 +12,25 @@
  *     sleep: { wake, bed }, habits: [{ name, core, weekly }], quits: [name, or { name, since, perDay }],
  *     money: { gymMonthly, income, budget, fixed: [{ name, amount, day }], goals: [{ name, target, saved, by }] }, alterName, guide: 'support' | 'coach', why }
  * Anything missing gets a sensible value, anything unsafe is brought back into range, and every
- * change is listed in `warnings` so you see it before applying the plan.
+ * change is listed in `warnings` so you see it before applying the plan. A phase it can't read refuses the plan:
+ * without it the ones after would start on other days. `tell` is what to ask the AI then.
  */
-import { dayKey, daysBetween, shiftDay } from './dates';
+import { dayKey, daysBetween, parseDay, shiftDay } from './dates';
 import { isGym } from './habitWeek';
 import { PLAN_HABITS, nameKey, presetFor } from './habitPresets';
 import { fromMin } from './clock';
 import { EXERCISES, MUSCLES, exKey, guessMuscle, libraryName, muscleOf } from './exercises';
 import { minKcal } from './plan';
+import { dateOf, heightIn, isTwoWay, numIn, readPhase } from './planRead';
 import { PROGRAMS, libraryProgram, programForSplit } from './programs';
 
 export const PLAN_APP = 'alter-rebirth-plan';
+const EXAMPLE_NAME = 'PLAN NAME'; // in the prompt's example, so nobody's real plan is taken for it
 const EXAMPLE_NOTE = 'Example of the code (fill it in with my plan):';
 export const MAX_PLAN_DAYS = 1100;
+/** A year of two weeks of cut and two of maintenance is a real way to diet. */
+const MAX_PHASES = 26;
+const PHASE_DAYS = [7, 400];
 
 /** The phone's language, like "pt-PT", or null. */
 function deviceLocale() {
@@ -36,7 +42,7 @@ function deviceLocale() {
 }
 
 /** The library programs, one per line, for the prompt. */
-const programList = () => PROGRAMS.map((p) => `- "${p.key}": ${p.name} (${p.level}, ${p.place === 'none' ? 'no equipment' : p.place === 'dumbbells' ? 'dumbbells at home' : 'gym'}). ${p.blurb}`).join('\n');
+const programList = () => PROGRAMS.map((p) => `- "${p.key}": ${p.name} (${p.level}, ${p.place === 'none' ? 'no equipment' : p.place === 'dumbbells' ? 'dumbbells at home' : p.place === 'bar' ? 'calisthenics, with a pull-up bar and parallel bars' : 'gym'}). ${p.blurb}`).join('\n');
 
 /** The prompt to send an AI: it interviews you, then makes the PDF with the plan code. */
 export const planPrompt = (today = dayKey(), locale = deviceLocale()) => `I want a personal plan for the app Alter Rebirth: habits, training, food, sleep and money. Interview me first, then make my plan as a PDF the app can read. Today is ${today}.
@@ -79,7 +85,7 @@ Round 7 · Money (I can skip it)
 16. What comes in each month, and how much I want to spend in total (fixed costs included). If I don't know, help me find a number I can keep: list what I usually spend and suggest a budget.
 17. My fixed costs with the day each is charged: gym, phone, Spotify, transport pass, insurance.
 18. What I'm saving for (for example a driving licence, a trip, an emergency fund): how much, by when, and what I already have for it.
-Round totals are enough. Never ask for my bank, account numbers, passwords or API keys, and don't recommend specific investments: the app connects to Trading 212 by itself.
+Round totals are enough. Never ask for my bank, account numbers, passwords or API keys, and don't recommend specific investments: the app connects to Trading 212 and Kraken by itself.
 
 Round 8 · My alter
 19. In the app, my "alter" is the stronger version of me that grows as I keep my habits. What do I want to call it? (Suggest 3 names if I'm not sure.)
@@ -88,7 +94,7 @@ Round 8 · My alter
 Then show me a short summary of everything and ask if I want changes. Make the PDF only when I say it's good.
 
 PLAN RULES
-- The plan is phases in order. Each phase is "build" (eat above maintenance to gain muscle), "cut" (below maintenance to lose fat) or "maintain". Each lasts at least 14 days. Types can repeat (cut, maintain, cut...).
+- The plan is phases in order. Each phase is "build" (eat above maintenance to gain muscle), "cut" (below maintenance to lose fat) or "maintain". They can come in any order and repeat (maintain, cut, maintain, build, cut...). Each lasts 14 to ${PHASE_DAYS[1]} days, with at most 12 phases and ${MAX_PLAN_DAYS} days in all. A deload, diet break, recomp or reverse diet is a "maintain".
 - Daily calories compared with maintenance: build +200 to +500, cut -300 to -700, maintain 0.
 - Never below 1500 kcal a day for men or 1200 for women, and never losing more than 1% of body weight a week.
 - Protein 1.6 to 2.4 g per kg of body weight a day, at the top of the range in a cut.
@@ -97,7 +103,7 @@ PLAN RULES
 - If I mention a medical condition, an injury that hurts, an eating disorder, pregnancy, or I'm under 18: tell me to see a doctor first and keep the plan at maintenance.
 
 TRAINING
-Don't ask me to pick a program: choose the one from the app's library below that fits my days, experience and equipment, and tell me why. I can switch to another one in the app's Workout tab at any time.
+Don't ask me to pick a program: choose the one from the app's library below that fits my days, experience and equipment, and tell me why. I can switch to another one in the app's Train tab at any time.
 ${programList()}
 Only if none of them fits me (an injury, a sport, exercises I can't do), write my own program instead (format below), with 10 to 20 hard sets per muscle a week and exercise names in English as a gym would say them.
 In the app I log every set as weight × reps and how many reps I had left (RIR). It fills in my targets from last time, so put the working weights I told you in "lifts" and it starts from those. Never invent lifts I didn't give you.
@@ -117,8 +123,8 @@ ${EXAMPLE_NOTE}
 {
   "app": "${PLAN_APP}",
   "version": 2,
-  "name": "Lean by summer",
-  "start": "2027-01-04",
+  "name": "${EXAMPLE_NAME}",
+  "start": "YYYY-MM-DD",
   "phases": [
     {"type": "cut", "days": 84, "kcal": -450, "protein": 2.2, "rate": [-0.6, -0.3]},
     {"type": "maintain", "days": 28, "kcal": 0, "protein": 2.0, "rate": [-0.1, 0.1]}
@@ -156,9 +162,11 @@ ${EXAMPLE_NOTE}
 }
 
 About the code:
-- "start" is the first day, as YYYY-MM-DD. The "days" of all phases added up is the plan's length.
-- "kcal" is calories a day compared with maintenance (negative in a cut), not the total.
-- "rate" is the weekly weight change in kg, low then high.
+- "name" is a short name for my plan. "start" is the first day, as YYYY-MM-DD. The "days" of all phases added up is the plan's length.
+- "type" is exactly "build", "cut" or "maintain", in English, with nothing added.
+- "days" is a whole number. Never weeks, months or dates.
+- "kcal" is a plain number: calories a day compared with maintenance. Negative in a cut, positive in a build, 0 in maintain. No units, no text, and not the total.
+- "rate" is two plain numbers: the weekly weight change in kg, low then high. It must match "kcal" (kcal × 7 / 7700).
 - "maintenance" is my maintenance calories a day (your estimate if I don't know).
 - "program" is the key of the library program you chose. For my own program, use an object instead of the key:
   "program": {"name": "My plan", "days": [{"name": "Upper", "exercises": [{"name": "Bench press", "sets": 3, "reps": "8-12"}]}]}
@@ -178,9 +186,11 @@ Start with round 1.`;
 /** Typographic quotes, dashes and invisible spaces (from PDFs and chat apps) back to plain JSON. */
 const cleanText = (t) =>
   t
-    .replace(/[“”„‟″‶＂]/g, '"')
+    .replace(/[“”„‟″‶＂«»]/g, '"')
     .replace(/[‘’‚‛′]/g, "'")
     .replace(/[−‒–—﹣－]/g, '-')
+    // 2,2 for 2.2: after a comma JSON has a name, never a digit.
+    .replace(/(:[ \t]*[+-]?\d+),(\d+)(?=\s*[,}])/g, '$1.$2')
     .replace(/[  -   　]/g, ' ')
     .replace(/[​-‍⁠﻿]/g, '')
     .replace(/\r\n?/g, '\n');
@@ -188,7 +198,7 @@ const cleanText = (t) =>
 const BAD_KEYS = new Set(['__proto__', 'constructor', 'prototype']);
 
 /**
- * Lenient JSON: also takes trailing commas, // comments, unquoted keys, a + before numbers and
+ * Lenient JSON: also takes trailing commas, comments, single quotes, unquoted keys, a + before numbers and
  * line breaks inside strings (a wrapped line in a PDF). Returns { value } or { error: position }.
  */
 function looseJson(src) {
@@ -200,16 +210,22 @@ function looseJson(src) {
   const ws = () => {
     for (;;) {
       while (i < n && /\s/.test(src[i])) i += 1;
-      if (src[i] === '/' && src[i + 1] === '/') {
+      if ((src[i] === '/' && src[i + 1] === '/') || src[i] === '#') {
         while (i < n && src[i] !== '\n') i += 1;
+      } else if (src[i] === '/' && src[i + 1] === '*') {
+        const end = src.indexOf('*/', i + 2);
+        if (end < 0) fail();
+        i = end + 2;
       } else return;
     }
   };
   const str = () => {
+    const q = src[i];
+    const over = q === '"' ? /^"\s*([,:}\]]|\/[/*]|#|$)/ : /^'\s*([,:}\]]|\/[/*]|#|$)/;
     i += 1;
     let s = '';
     // A quote with more words after it is part of the text: "I'm "done" being tired".
-    while (i < n && (src[i] !== '"' || !/^"\s*([,:}\]]|\/\/|$)/.test(src.slice(i, i + 60)))) {
+    while (i < n && (src[i] !== q || !over.test(src.slice(i, i + 60)))) {
       const ch = src[i];
       if (ch === '\\') {
         const e = src[i + 1];
@@ -249,7 +265,7 @@ function looseJson(src) {
           return o;
         }
         let key;
-        if (src[i] === '"') key = str();
+        if (src[i] === '"' || src[i] === "'") key = str();
         else {
           const m = /^[A-Za-z_][\w-]*/.exec(src.slice(i, i + 40));
           if (!m) fail();
@@ -281,7 +297,7 @@ function looseJson(src) {
         else if (src[i] !== ']') fail();
       }
     }
-    if (ch === '"') return str();
+    if (ch === '"' || ch === "'") return str();
     if (ch === '-' || ch === '+' || ch === '.' || (ch >= '0' && ch <= '9')) return number();
     for (const [w, v] of [
       ['true', true],
@@ -321,23 +337,51 @@ function parseAt(text, start) {
   return null;
 }
 
-const isPlanObject = (o) => !!o && typeof o === 'object' && !Array.isArray(o) && (Array.isArray(o.phases) || o.app === PLAN_APP);
+const MARKER = /alter[\s-]*rebirth[\s-]*plan/gi;
 
-/** The plan code (as an object) somewhere in a text, or null. */
-export function findPlanCode(raw) {
-  const text = cleanText(String(raw || ''));
-  const marker = text.search(/alter[\s-]*rebirth[\s-]*plan/i);
-  const starts = [];
-  if (marker >= 0) {
-    for (let i = marker; i >= 0 && starts.length < 40; i -= 1) if (text[i] === '{') starts.push(i);
-  }
-  for (let i = 0; i < text.length && starts.length < 80; i += 1) if (text[i] === '{' && !starts.includes(i)) starts.push(i);
-  for (const s of starts) {
-    const o = parseAt(text, s);
-    if (isPlanObject(o)) return o;
-  }
-  return null;
+/** The phases of a plan code, also under a name of the AI's own, or null. */
+function phasesOf(o) {
+  const key = Object.keys(o).find((k) => /^(phases|fases)$/i.test(k));
+  const list = key ? o[key] : null;
+  return Array.isArray(list) ? list : list && typeof list === 'object' ? Object.values(list) : null;
 }
+const isPlanObject = (o) => !!o && typeof o === 'object' && !Array.isArray(o) && (!!phasesOf(o) || o.app === PLAN_APP);
+
+/** The example of the prompt, still as it was (today's, and the one older versions of the app had). */
+const isExample = (o) => (o.name === EXAMPLE_NAME && !dateOf(o.start)) || (o.name === 'Lean by summer' && o.start === '2027-01-04' && o.body?.heightCm === 178 && o.body?.weightKg === 82);
+
+/** Every plan code in a text, as objects, in the order they come. */
+function planCodes(raw) {
+  const text = cleanText(String(raw || ''));
+  // Only the braces shortly before the name of the app or of the phases can open one.
+  const starts = new Set();
+  for (const mark of [...text.matchAll(MARKER), ...text.matchAll(/(?:phases|fases)["']?\s*:/gi)].slice(-60)) {
+    let braces = 0;
+    for (let i = mark.index; i >= 0 && braces < 12; i -= 1) {
+      if (text[i] !== '{') continue;
+      braces += 1;
+      starts.add(i);
+    }
+  }
+  return [...starts]
+    .sort((a, b) => a - b)
+    .map((s) => parseAt(text, s))
+    .filter(isPlanObject);
+}
+
+/** The plan code in a text: the last one, as an AI corrects itself further down. Null without one. */
+export function findPlanCode(raw) {
+  const all = planCodes(raw);
+  const real = all.filter((o) => !isExample(o));
+  const named = real.filter((o) => o.app === PLAN_APP);
+  return named.at(-1) ?? real.at(-1) ?? all.at(-1) ?? null;
+}
+
+/** Is this meant to be a plan, readable or not? Then `readPlan` says what is wrong with it. */
+export const looksLikePlan = (raw) => {
+  const text = String(raw || '');
+  return !text.includes(EXAMPLE_NOTE) && (/["“”'«]alter-rebirth-plan/i.test(text) || !!findPlanCode(text));
+};
 
 // ---------- Checking the plan ----------
 
@@ -352,14 +396,6 @@ const r2 = (v) => Math.round(v * 100) / 100;
 const shift = shiftDay;
 const short = (s, max) => String(s).replace(/\s+/g, ' ').trim().slice(0, max);
 
-function phaseType(t) {
-  const k = String(t || '').toLowerCase();
-  if (/bulk|build|gain|surplus|muscle/.test(k)) return 'build';
-  if (/cut|loss|lose|deficit|shred|diet(?! break)/.test(k)) return 'cut';
-  if (/maint|recomp|break|hold|reverse/.test(k)) return 'maintain';
-  return null;
-}
-
 function sexOf(s) {
   const k = String(s || '').toLowerCase().trim();
   if (/^(m|male|man|masculino|homem|boy)$/.test(k)) return 'male';
@@ -373,22 +409,6 @@ function splitOf(s) {
   if (/full/.test(k)) return 'full-body';
   if (/upper|lower|u\/l/.test(k)) return 'upper-lower';
   return null;
-}
-
-/** A start date as YYYY-MM-DD from the formats an AI might use, or null. */
-function dateOf(s) {
-  const t = String(s || '').trim();
-  let y;
-  let m;
-  let d;
-  let x = /^(\d{4})[-/.](\d{1,2})[-/.](\d{1,2})/.exec(t);
-  if (x) [, y, m, d] = x.map(Number);
-  else if ((x = /^(\d{1,2})[-/.](\d{1,2})[-/.](\d{4})$/.exec(t))) [, d, m, y] = x.map(Number);
-  else return null;
-  if (m > 12 && d <= 12) [m, d] = [d, m];
-  const date = new Date(y, m - 1, d);
-  if (date.getFullYear() !== y || date.getMonth() !== m - 1 || date.getDate() !== d) return null;
-  return dayKey(date);
 }
 
 // Habits the app ticks itself, under the names people (and AIs) tend to give them.
@@ -446,6 +466,9 @@ const DEFAULT_KCAL = { build: 300, cut: -500, maintain: 0 };
 const KCAL_RANGE = { build: [0, 800], cut: [-1000, 0], maintain: [-250, 250] };
 const DEFAULT_PROTEIN = { build: 2.0, cut: 2.2, maintain: 1.8 };
 const LABEL = { build: 'Build', cut: 'Cut', maintain: 'Maintain' };
+/** How far (kg a week) the weekly change can be from what the calories lead to. Water and glycogen explain that much. */
+const RATE_OFF = 0.35;
+const signed = (n) => `${n > 0 ? '+' : ''}${n}`;
 
 /** The weekly weight change a calorie change leads to, as a range in kg/week. */
 function rateFor(type, kcal) {
@@ -605,14 +628,23 @@ function readWhy(raw) {
 /** Activity factor from training days, for the maintenance estimate. */
 export const activityForDays = (days) => (days == null ? 1.55 : days <= 0 ? 1.2 : days <= 2 ? 1.375 : days <= 5 ? 1.55 : 1.725);
 
+/** "1 April 2027". */
+const inFull = (day) => parseDay(day).toLocaleDateString('en-GB', { day: 'numeric', month: 'long', year: 'numeric' });
+
+/** "2", or "1, 3 and 5". */
+const inWords = (list) => (list.length === 1 ? `${list[0]}` : `${list.slice(0, -1).join(', ')} and ${list.at(-1)}`);
+
+const AGAIN = 'Then send me the whole code again in a code block.';
+const SEND_IT = 'Send me the plan code from my prompt, filled in with my plan, whole and as plain JSON in a code block.';
+
 /**
- * Checks a plan code and returns { plan, warnings } or { error }. `current` is the plan in use: its
- * numbers fill what the code leaves out.
+ * Checks a plan code and returns { plan, warnings }, or { error, tell } with what to ask the AI. `current` is the plan
+ * in use: its numbers fill what the code leaves out.
  */
 export function checkPlan(code, { today = dayKey(), current = {} } = {}) {
-  if (!isPlanObject(code)) return { error: "This isn't an Alter Rebirth plan code." };
-  if (code.name === 'Lean by summer' && code.start === '2027-01-04') {
-    return { error: 'This is the example from the prompt, not your plan. Ask the AI to fill the code in with your plan.' };
+  if (!isPlanObject(code)) return { error: "This isn't an Alter Rebirth plan code.", tell: SEND_IT };
+  if (isExample(code)) {
+    return { error: 'This is the example from the prompt, not your plan. Ask the AI to fill the code in with your plan.', tell: `That code is still the example from my prompt. Fill it in with my own plan. ${AGAIN}` };
   }
   const warnings = [];
   const warn = (t) => warnings.push(t);
@@ -620,15 +652,12 @@ export function checkPlan(code, { today = dayKey(), current = {} } = {}) {
   // Body
   const b = code.body && typeof code.body === 'object' ? code.body : {};
   const sex = sexOf(b.sex) ?? sexOf(current.sex);
-  let age = num(b.age);
+  let age = numIn(b.age);
   if (age != null) age = Math.round(clamp(age, 13, 99));
-  let heightCm = num(b.heightCm ?? b.height);
-  if (heightCm != null) {
-    if (heightCm < 3) heightCm *= 100;
-    else if (heightCm < 100) heightCm *= 2.54;
-    heightCm = Math.round(clamp(heightCm, 120, 230));
-  }
-  let weightKg = num(b.weightKg ?? b.weight);
+  let heightCm = heightIn(b.heightCm ?? b.height);
+  if (heightCm != null) heightCm = Math.round(clamp(heightCm, 120, 230));
+  const pounds = numIn(b.weightLb ?? b.weightLbs);
+  let weightKg = numIn(b.weightKg ?? b.weight) ?? (pounds == null ? null : pounds / 2.2046);
   // Pounds: over 250, or a weight that would mean a BMI over 50 at this height.
   const hM = (heightCm ?? current.heightCm ?? 170) / 100;
   if (weightKg != null && weightKg <= 660 && (weightKg > 250 || (weightKg > 140 && weightKg / (hM * hM) > 50))) {
@@ -636,9 +665,9 @@ export function checkPlan(code, { today = dayKey(), current = {} } = {}) {
     warn(`The weight looked like pounds: read it as ${weightKg.toFixed(1)} kg.`);
   }
   if (weightKg != null) weightKg = round(clamp(weightKg, 30, 250), 0.1);
-  let fatPct = num(b.fatPct ?? b.bodyFat);
+  let fatPct = numIn(b.fatPct ?? b.bodyFat);
   if (fatPct != null) fatPct = round(clamp(fatPct <= 1 ? fatPct * 100 : fatPct, 3, 60), 0.1);
-  let goalFatPct = num(b.goalFatPct ?? b.targetFatPct);
+  let goalFatPct = numIn(b.goalFatPct ?? b.targetFatPct);
   if (goalFatPct != null) goalFatPct = round(clamp(goalFatPct <= 1 ? goalFatPct * 100 : goalFatPct, 3, 40), 0.1);
   for (const [v, label, kept, unit] of [
     [weightKg, 'Weight', current.startWeight, 'kg'],
@@ -664,7 +693,8 @@ export function checkPlan(code, { today = dayKey(), current = {} } = {}) {
   const lifts = readLifts(t.lifts ?? t.startingWeights ?? t.currentLifts, warn);
   const trainTime = timeOf(t.time ?? t.trainTime);
 
-  let maintenance = num(b.maintenance ?? b.maintenanceKcal ?? b.tdee);
+  const saidKcal = b.maintenance ?? b.maintenanceKcal ?? b.tdee;
+  let maintenance = numIn(typeof saidKcal === 'string' ? saidKcal.replace(/(\d)[.,\s](?=\d{3}(?!\d))/g, '$1') : saidKcal);
   let maintenanceEstimated = false;
   if (maintenance == null || maintenance < 1200 || maintenance > 5000) {
     const basal = 10 * W + 6.25 * H - 5 * A + (sex === 'female' ? -161 : 5);
@@ -675,82 +705,124 @@ export function checkPlan(code, { today = dayKey(), current = {} } = {}) {
   maintenance = round(maintenance, 10);
 
   // Phases
-  const phases = [];
-  const raw = Array.isArray(code.phases) ? code.phases : [];
-  raw.slice(0, 12).forEach((p, k) => {
-    const n = `Phase ${k + 1}`;
-    if (!p || typeof p !== 'object') return;
-    const type = phaseType(p.type ?? p.name ?? p.phase);
-    if (!type) {
-      warn(`${n} has an unknown type ("${short(p.type ?? '', 20)}"): left out.`);
-      return;
+  const raw = (phasesOf(code) || []).filter((p) => p != null && p !== '');
+  const wrong = [];
+  const written = raw.map((p, k) => (typeof p === 'object' ? readPhase(p, raw[k + 1], maintenance) : {}));
+  written.forEach((r, k) => {
+    // "Peak" or "Phase 2" says nothing, but its calories do.
+    if (!r.type && r.kcal) {
+      const change = r.kcal.total ? r.kcal.value - maintenance : r.kcal.value;
+      r.type = change > 100 ? 'build' : change < -100 ? 'cut' : 'maintain';
+      warn(`Phase ${k + 1} doesn't say what it is: its calories make it a ${LABEL[r.type]}.`);
     }
-    let days = num(p.days);
-    if (days == null && num(p.weeks) != null) days = num(p.weeks) * 7;
-    if (days == null && num(p.months) != null) days = num(p.months) * 30.4;
-    if (days == null) {
-      warn(`${n} (${LABEL[type]}) has no length: left out.`);
-      return;
-    }
-    if (days < 7 || days > 400) warn(`${n}: ${Math.round(days)} days is out of range, set to ${Math.round(clamp(days, 7, 400))}.`);
-    days = Math.round(clamp(days, 7, 400));
+    const said = short(raw[k].type ?? raw[k].name ?? '', 24);
+    if (!r.type) wrong.push({ k, what: said ? `it's called "${said}", and the app only knows Build, Cut and Maintain` : "it doesn't say if it's a Build, a Cut or a Maintain" });
+    else if (!(r.days > 0)) wrong.push({ k, what: `it's a ${LABEL[r.type]}, but it doesn't say for how many days` });
+    else if (r.days > PHASE_DAYS[1] + 1) wrong.push({ k, what: `${Math.round(r.days)} days is too long for one phase` });
+  });
+  if (!raw.length) return { error: 'This plan has no phases. Ask the AI for the whole code again.', tell: `The code has no phases. Fill "phases" in like in my prompt. ${AGAIN}` };
+  if (wrong.length) {
+    const list = wrong.map(({ k }) => k + 1);
+    const which = `${list.length === 1 ? 'phase' : 'phases'} ${inWords(list)}`;
+    return {
+      error: `The app can't read ${which}${raw.length > 1 ? ` of ${raw.length}` : ''}: ${wrong[0].what}. Without ${list.length === 1 ? 'it' : 'them'} the dates would be wrong, so nothing was imported.`,
+      tell: `The app can't read ${which} of the code. In every phase, "type" must be exactly "build", "cut" or "maintain", "days" a whole number from 14 to ${PHASE_DAYS[1]}, and "kcal" a plain number compared with maintenance. ${AGAIN}`,
+    };
+  }
+  // The same note about several phases is said once.
+  const notes = new Map();
+  const phases = written.map((r, k) => {
+    const { type } = r;
+    const note = (text) => notes.set(`${type} ${text}`, { type, text, list: [...(notes.get(`${type} ${text}`)?.list || []), k + 1] });
+    let days = Math.round(r.days);
+    if (days < PHASE_DAYS[0]) note(`${days} ${days === 1 ? 'day is' : 'days are'} too few, set to ${PHASE_DAYS[0]}.`);
+    days = clamp(days, ...PHASE_DAYS);
 
-    let kcal = num(p.kcal ?? p.calories ?? p.kcalChange);
-    if (kcal != null && kcal >= 1000) {
-      // A total, not a change: compare it with maintenance.
-      kcal -= maintenance;
+    // Its calories. `own` stays true while they are the ones the AI meant: only then does its weekly change still fit.
+    const way = { build: 1, cut: -1, maintain: 0 }[type];
+    const byRate = r.rate && way && way * (r.rate[0] + r.rate[1]) > 0 ? round((((r.rate[0] + r.rate[1]) / 2) * 7700) / 7, 10) : null;
+    let own = true;
+    let kcal = r.kcal ? r.kcal.value - (r.kcal.total ? maintenance : 0) : null;
+    if (kcal != null && way && Math.round(kcal) === 0) kcal = null; // a cut with nothing cut
+    if (kcal == null) {
+      kcal = byRate ?? DEFAULT_KCAL[type];
+      own = byRate != null;
+      if (way) note(`no calories the app can read, so it uses ${signed(kcal)} a day${own ? ', from its weekly change' : ''}.`);
+    } else if (way && way * kcal < 0) {
+      if (r.kcal.total) {
+        note(`${Math.round(r.kcal.value)} kcal a day is ${way > 0 ? 'under' : 'over'} your maintenance, so it uses ${signed(DEFAULT_KCAL[type])} a day.`);
+        kcal = DEFAULT_KCAL[type];
+        own = false;
+      } else {
+        kcal = -kcal;
+        note(`read as ${signed(Math.round(kcal))} kcal a day.`);
+      }
     }
     const [kLo, kHi] = KCAL_RANGE[type];
-    if (kcal == null) kcal = DEFAULT_KCAL[type];
-    else if (kcal < kLo || kcal > kHi) {
+    if (kcal < kLo || kcal > kHi) {
       const fixed = clamp(kcal, kLo, kHi);
-      warn(`${n} (${LABEL[type]}): ${kcal > 0 ? '+' : ''}${Math.round(kcal)} kcal is out of range for a ${LABEL[type].toLowerCase()}, set to ${fixed > 0 ? '+' : ''}${fixed}.`);
+      note(`${signed(Math.round(kcal))} kcal is out of range for a ${LABEL[type].toLowerCase()}, set to ${signed(fixed)}.`);
       kcal = fixed;
+      own = false;
     }
     const floor = minKcal({ sex });
     if (maintenance + kcal < floor) {
-      const fixed = Math.min(0, floor - maintenance);
-      warn(`${n}: raised to ${floor} kcal a day, the safe minimum.`);
-      kcal = fixed;
+      note(`raised to ${floor} kcal a day, the safe minimum.`);
+      kcal = Math.min(0, floor - maintenance);
+      own = false;
     }
     kcal = round(kcal, 10);
 
-    let protein = num(p.protein ?? p.proteinPerKg);
+    let { protein } = r;
     if (protein != null && protein > 4) protein /= W; // grams a day, not per kg
+    if (protein != null && (protein < 1 || protein > 4)) {
+      note(`the protein can't be right, set to ${DEFAULT_PROTEIN[type]} g per kg.`);
+      protein = null;
+    }
     protein = protein == null ? DEFAULT_PROTEIN[type] : round(clamp(protein, 1.2, 3), 0.1);
 
-    let rate = p.rate ?? p.weeklyChange ?? p.weekly;
-    if (!Array.isArray(rate)) rate = num(rate) != null ? [num(rate)] : [];
-    rate = rate.map(num).filter((v) => v != null);
-    if (rate.length === 1) rate = [rate[0] - 0.1, rate[0] + 0.1];
-    if (rate.length >= 2) {
-      rate = [clamp(Math.min(rate[0], rate[1]), -1.5, 1), clamp(Math.max(rate[0], rate[1]), -1.5, 1)].map(r2);
+    // The weekly change the weight is held to. One that doesn't go with the calories would call a good week a bad one.
+    const usual = rateFor(type, kcal);
+    let rate = own && r.rate ? [clamp(r.rate[0], -1.5, 1), clamp(r.rate[1], -1.5, 1)].map(r2) : usual;
+    if (rate !== usual) {
       const fits = type === 'build' ? rate[1] > 0 && rate[0] >= -0.05 : type === 'cut' ? rate[0] < 0 && rate[1] <= 0.05 : rate[0] <= 0 && rate[1] >= 0;
-      if (!fits) rate = null;
-    } else rate = null;
-    if (!rate) rate = rateFor(type, kcal);
+      const off = Math.abs(rate[0] + rate[1] - usual[0] - usual[1]) / 2;
+      if (!fits || off > RATE_OFF || (type === 'maintain' && rate[1] - rate[0] > 0.5)) {
+        rate = usual;
+        note(`its weekly change didn't go with its calories, set to ${rate.map(signed).join(' to ')} kg.`);
+      }
+    }
     if (type === 'cut' && rate[0] < -0.01 * W) {
       rate = [r2(-0.01 * W), r2(Math.max(rate[1], -0.01 * W + 0.15))];
-      warn(`${n}: losing faster than 1% of your weight a week isn't safe, the aim was eased.`);
+      note(`losing faster than 1% of your weight a week isn't safe, the aim was eased.`);
     }
-    phases.push({ type, days, kcal, protein, rate });
+    return { type, days, kcal, protein, rate };
   });
-  if (!phases.length) return { error: 'The plan code has no phases the app can use.' };
-  if (raw.length > 12) warn('Only the first 12 phases were kept.');
+  for (const { type, text, list } of notes.values()) warn(`${list.length > 1 ? 'Phases' : 'Phase'} ${inWords(list)} (${LABEL[type]}): ${text}`);
   const totalDays = phases.reduce((s, p) => s + p.days, 0);
-  if (totalDays > MAX_PLAN_DAYS) return { error: `The plan is ${totalDays} days long; the app takes up to ${MAX_PLAN_DAYS} (about 3 years).` };
+  if (phases.length > MAX_PHASES || totalDays > MAX_PLAN_DAYS) {
+    const [has, max] = phases.length > MAX_PHASES ? [`${phases.length} phases`, MAX_PHASES] : [`${totalDays} days`, `${MAX_PLAN_DAYS} (about 3 years)`];
+    return { error: `This plan has ${has} and the app takes up to ${max}. Ask the AI for a shorter one.`, tell: `The app takes plans of up to ${MAX_PLAN_DAYS} days and ${MAX_PHASES} phases. Make mine fit. ${AGAIN}` };
+  }
+  if (age != null && age < 18 && phases.some((p) => p.type === 'cut')) warn('You are under 18: talk to a doctor before you eat less than your body needs.');
+  if (fatPct != null && goalFatPct != null && goalFatPct > fatPct && phases.every((p) => p.type !== 'build')) warn(`The goal, ${goalFatPct}% fat, is above the ${fatPct}% you have now. Check it with the AI.`);
 
   // Start
-  let start = dateOf(code.start ?? code.startDate);
+  const saidStart = code.start ?? code.startDate;
+  let start = dateOf(saidStart) ?? written[0].start;
   const codeStart = start;
+  if (start && isTwoWay(saidStart)) warn(`The start, ${short(saidStart, 12)}, was read as ${inFull(start)}.`);
   if (!start) {
     start = today;
-    warn('No start date in the code: the plan starts today.');
+    warn(saidStart ? `The start date ("${short(saidStart, 20)}") can't be read: the plan starts today.` : 'No start date in the code: the plan starts today.');
+  } else if (shift(start, totalDays) <= today) {
+    warn(`By its dates (from ${inFull(start)}) this plan is over already: it starts today instead.`);
+    start = today;
   } else if (daysBetween(start, today) > 30) {
-    warn(`The start date (${start}) was more than a month ago: the plan starts today instead.`);
+    warn(`The start date (${inFull(start)}) was more than a month ago: the plan starts today instead.`);
     start = today;
   } else if (daysBetween(today, start) > 366) {
-    warn(`The start date (${start}) is more than a year away: the plan starts today instead.`);
+    warn(`The start date (${inFull(start)}) is more than a year away: the plan starts today instead.`);
     start = today;
   }
 
@@ -802,7 +874,7 @@ export function checkPlan(code, { today = dayKey(), current = {} } = {}) {
     quits.push({ name, since: since && since <= today && since > '1950' ? since : null, perDay: perDay > 0 && perDay <= 1000 ? Math.round(perDay * 100) / 100 : null });
   }
 
-  const name = short(typeof code.name === 'string' && code.name.trim() ? code.name : 'My plan', 32);
+  const name = short(typeof code.name === 'string' && code.name.trim() && code.name !== EXAMPLE_NAME ? code.name : 'My plan', 32);
   return {
     plan: {
       name,
@@ -826,15 +898,14 @@ export function checkPlan(code, { today = dayKey(), current = {} } = {}) {
   };
 }
 
-/** Finds the plan code in a text (a PDF's text or what you pasted) and checks it. */
+/** Finds the plan code in a text (a PDF's text, or what you pasted, even the whole chat) and checks it. */
 export function readPlan(text, options) {
+  const said = String(text || '');
+  const code = findPlanCode(said);
+  if (code && !isExample(code)) return checkPlan(code, options);
   // The prompt itself (still copied from step 1) has the example code in it.
-  if (String(text || '').includes(EXAMPLE_NOTE)) {
-    return { error: 'That’s the prompt, not your plan. Copy the plan code from the AI’s answer, then paste it.' };
-  }
-  const code = findPlanCode(text);
-  if (!code) {
-    return { error: "Couldn't find the plan code. Ask the AI for the plan code in a code block, then paste it here." };
-  }
-  return checkPlan(code, options);
+  if (said.includes(EXAMPLE_NOTE)) return { error: 'That’s the prompt, not your plan. Copy the plan code from the AI’s answer, then paste it.' };
+  if (code) return checkPlan(code, options);
+  if (looksLikePlan(said)) return { error: 'The plan code is there, but it’s cut off or has a mistake in it. Ask the AI for the whole code again, in a code block.', tell: SEND_IT };
+  return { error: "Couldn't find the plan code. Ask the AI for the plan code in a code block, then paste it here.", tell: SEND_IT, missing: true };
 }

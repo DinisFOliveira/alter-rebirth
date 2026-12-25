@@ -6,9 +6,10 @@ import { File } from 'expo-file-system';
 import { Button, Card, KeyboardDoneBar, PageSheet } from './components';
 import { parseDay } from './dates';
 import { useNow } from './now';
+import { followsPlan } from './nutrition';
 import { PHASE_INFO, isCustomPlan, planDays, planPhases, shortDate } from './plan';
-import { findPlanCode, planPrompt, readPlan } from './planImport';
-import { fmt, fmtKg, fmtRate } from './planUi';
+import { looksLikePlan, planPrompt, readPlan } from './planImport';
+import { fmt, fmtKg } from './planUi';
 import { pdfToText } from './pdfText';
 import { programStatus } from './program';
 import { everyText } from './habitWeek';
@@ -72,11 +73,19 @@ function SetupBody({ onClose }) {
   const [pasting, setPasting] = useState(false);
   const [draft, setDraft] = useState('');
   const [busy, setBusy] = useState(false);
-  const [error, setError] = useState(null);
+  const [error, setErrorText] = useState(null);
+  const [tell, setTell] = useState(null); // what to ask the AI when its code can't be used
+  const [told, setTold] = useState(false);
+  const setError = (text, ask = null) => {
+    setErrorText(text);
+    setTell(ask);
+    setTold(false);
+  };
   const [found, setFound] = useState(null); // { plan, warnings }
   const [startToday, setStartToday] = useState(false);
   const [applied, setApplied] = useState(false);
   const custom = isCustomPlan(state.plan);
+  const follows = custom || followsPlan(state); // the year plan is only yours once you pick it
   const run = programStatus(state, today);
   const canUndo = state.planUndo?.day === today;
 
@@ -89,17 +98,21 @@ function SetupBody({ onClose }) {
       setError('Couldn’t copy. Select the prompt below and copy it.');
     }
   };
+  const copyTell = async () => {
+    try {
+      await Clipboard.setStringAsync(tell);
+      setTold(true);
+    } catch {
+      Share.share({ message: tell }).catch(() => {});
+    }
+  };
   const share = () => Share.share({ message: prompt }).catch(() => setShowPrompt(true));
 
   const readText = (text, source) => {
     const r = readPlan(text, { today, current: state.plan });
     if (r.error) {
       setFound(null);
-      setError(
-        source === 'pdf'
-          ? 'Couldn’t find the plan code in this PDF. Ask the AI for the plan code in the chat, copy it, then tap Paste the code.'
-          : r.error
-      );
+      setError(source === 'pdf' && r.missing ? 'Couldn’t find the plan code in this PDF. Ask the AI for the plan code in the chat, copy it, then tap Paste the code.' : r.error, r.tell);
       return;
     }
     setError(null);
@@ -149,7 +162,7 @@ function SetupBody({ onClose }) {
     } catch {
       text = '';
     }
-    if (text && findPlanCode(text)) {
+    if (text && looksLikePlan(text)) {
       readText(text, 'paste');
       return;
     }
@@ -165,7 +178,7 @@ function SetupBody({ onClose }) {
     const plan = startToday ? { ...found.plan, start: today } : found.plan;
     ask(
       'Use this plan?',
-      `"${plan.name}" replaces your ${custom ? 'current plan' : 'year plan'}. Calories, training and core habits follow it from today. Your history and XP stay. You can undo it today.`,
+      `${follows ? `"${plan.name}" replaces your ${custom ? 'current plan' : 'year plan'}. ` : ''}Calories, training and core habits follow it from today. Your history and XP stay. You can undo it today.`,
       'Use this plan',
       () => {
         applyPlan(plan);
@@ -203,20 +216,27 @@ function SetupBody({ onClose }) {
                 {dateLabel(state.plan.firstStart)} → {dateLabel(planPhases(state.plan).pop().until)}
               </Text>
             </>
+          ) : !follows ? (
+            <>
+              <Text style={styles.planName}>No plan yet</Text>
+              <Text style={styles.small}>Make one with an AI below. Or pick the year plan the app comes with, in Train › Food.</Text>
+            </>
           ) : (
             <>
               <Text style={styles.planName}>Year plan</Text>
               <Text style={styles.small}>The plan the app comes with: build from September, cut until 31 May, maintain over the summer.</Text>
             </>
           )}
-          <Text style={[styles.status, { color: run.phase.color }]}>
-            {run.pending
-              ? `Starts in ${run.startsIn} ${run.startsIn === 1 ? 'day' : 'days'}`
-              : run.after
-                ? 'Complete · calories stay at maintenance'
-                : `${run.phase.name} · day ${run.day} of ${run.totalDays}`}
-          </Text>
-          {applied ? <Text style={styles.ok}>✓ Your plan is on. Today, Train and the Alter screen follow it now.</Text> : null}
+          {follows ? (
+            <Text style={[styles.status, { color: run.phase.color }]}>
+              {run.pending
+                ? `Starts in ${run.startsIn} ${run.startsIn === 1 ? 'day' : 'days'}`
+                : run.after
+                  ? 'Complete · calories stay at maintenance'
+                  : `${run.phase.name} · day ${run.day} of ${run.totalDays}`}
+            </Text>
+          ) : null}
+          {applied ? <Text style={styles.ok}>✓ Your plan is on. Today and Train follow it now.</Text> : null}
           {canUndo || custom ? (
             <View style={styles.links}>
               {canUndo ? (
@@ -251,8 +271,8 @@ function SetupBody({ onClose }) {
             </View>
           ))}
           <Text style={[styles.small, { marginTop: 12 }]}>
-            Then the app adapts: calories and macros on Today, the phases on the Alter screen, your program and first weights on
-            Train, reminder times, the core habits that make a perfect day, your quit timers, and what is safe to spend on Money.
+            Then the app adapts: calories, macros and phases in Train › Food, your program and first weights on Train, reminder
+            times, the core habits that make a perfect day, your quit timers, and what is safe to spend on Money.
           </Text>
         </Card>
 
@@ -305,10 +325,12 @@ function SetupBody({ onClose }) {
               {error}
             </Text>
           ) : null}
+          {tell ? <Button label={told ? '✓ Copied. Paste it in the chat' : 'Copy what to tell the AI'} outline color={colors.accentText} onPress={copyTell} style={{ marginTop: 10 }} /> : null}
         </Card>
 
         {found ? (
           <PlanPreview
+            key={found.plan.phases.length}
             found={found}
             today={today}
             startToday={startToday}
@@ -336,12 +358,25 @@ function Line({ label, children }) {
   );
 }
 
+const FEW_PHASES = 6; // more than this fold, or what was changed and the button are screens away
+
+/** What a phase asks of you: "2,200 kcal a day · 180 g protein · about -0.4 kg a week". */
+function phaseAsks({ key, entry }, body) {
+  const rate = (entry.rate[0] + entry.rate[1]) / 2;
+  return [
+    `${fmt(body.maintenance + entry.kcal)} kcal a day`,
+    body.weightKg != null ? `${fmt(entry.protein * body.weightKg)} g protein` : `${entry.protein} g protein per kg`,
+    key === 'maintain' ? 'weight stays' : `about ${rate > 0 ? '+' : ''}${rate.toFixed(1)} kg a week`,
+  ].join(' · ');
+}
+
 /** The plan as the app will use it, with what was changed to make it safe, before you apply it. */
 function PlanPreview({ found, today, startToday, setStartToday, onApply, onLayout }) {
   const p = found.plan;
   const start = startToday ? today : p.start;
   const phases = planPhases({ firstStart: start, phases: p.phases });
   const end = phases[phases.length - 1].until;
+  const [allPhases, setAllPhases] = useState(phases.length <= FEW_PHASES);
   const b = p.body;
   const you = [
     b.sex === 'female' ? 'Female' : b.sex === 'male' ? 'Male' : null,
@@ -382,24 +417,42 @@ function PlanPreview({ found, today, startToday, setStartToday, onApply, onLayou
           </View>
         ) : null}
 
+        {found.warnings.length ? (
+          <View style={styles.warnings}>
+            <Text style={styles.warnTitle}>Changed to fit the app</Text>
+            {found.warnings.map((w) => (
+              <Text key={w} style={styles.warnText}>
+                • {w}
+              </Text>
+            ))}
+          </View>
+        ) : null}
+
         <View style={styles.divider} />
-        {phases.map((ph) => {
+        {(allPhases ? phases : phases.slice(0, FEW_PHASES)).map((ph) => {
           const info = PHASE_INFO[ph.key];
-          const e = ph.entry;
           return (
             <View key={ph.index} style={styles.phaseRow}>
               <View style={[styles.dot, { backgroundColor: info.color }]} />
               <View style={{ flex: 1 }}>
-                <Text style={[styles.phaseName, { color: info.color }]}>
-                  {ph.index + 1}. {info.name} · {e.days} days
-                </Text>
-                <Text style={styles.phaseMeta}>
-                  {`${shortDate(ph.since)} → ${shortDate(ph.until)} · ${e.kcal > 0 ? '+' : ''}${e.kcal || '±0'} kcal · ${e.protein} g/kg protein · ${fmtRate(e.rate[0])} to ${fmtRate(e.rate[1])}`}
-                </Text>
+                <View style={styles.phaseTop}>
+                  <Text style={[styles.phaseName, { color: info.color }]}>
+                    {ph.index + 1}. {info.name} · {ph.entry.days} days
+                  </Text>
+                  <Text style={styles.phaseMeta}>
+                    {shortDate(ph.since)} → {shortDate(ph.until)}
+                  </Text>
+                </View>
+                <Text style={styles.phaseMeta}>{phaseAsks(ph, b)}</Text>
               </View>
             </View>
           );
         })}
+        {allPhases ? null : (
+          <Pressable onPress={() => setAllPhases(true)} accessibilityRole="button" style={styles.linkRow}>
+            <Text style={styles.link}>Show all {phases.length} phases</Text>
+          </Pressable>
+        )}
 
         <View style={styles.divider} />
         {you.length ? <Line label="You">{you.join(' · ')}</Line> : null}
@@ -447,23 +500,12 @@ function PlanPreview({ found, today, startToday, setStartToday, onApply, onLayou
             </View>
             <Text style={styles.small}>
               {core.length
-                ? `Core (highlighted): doing all ${core.length} makes a perfect day.`
+                ? `Core (highlighted): doing ${core.length === 1 ? 'it' : `all ${core.length}`} makes a perfect day.`
                 : 'No core habits: your current ones stay.'}
             </Text>
           </View>
         ) : null}
         {p.quits.length ? <Line label="Quitting">{p.quits.map((q) => (q.since ? `${q.name} (since ${shortDate(q.since)})` : q.name)).join(' · ')}</Line> : null}
-
-        {found.warnings.length ? (
-          <View style={styles.warnings}>
-            <Text style={styles.warnTitle}>Changed to fit the app</Text>
-            {found.warnings.map((w) => (
-              <Text key={w} style={styles.warnText}>
-                • {w}
-              </Text>
-            ))}
-          </View>
-        ) : null}
 
         <Text style={[styles.small, { marginTop: 12 }]}>
           Calories, macros and your training program switch to this plan, and reminders move to your times. New habits and quits are
@@ -523,6 +565,7 @@ const styles = accentStyles(() => ({
   chipText: { color: colors.muted, fontSize: 14, fontWeight: '600' },
   phaseRow: { flexDirection: 'row', alignItems: 'flex-start', gap: 10, paddingVertical: 5 },
   dot: { width: 10, height: 10, borderRadius: 5, marginTop: 5 },
+  phaseTop: { flexDirection: 'row', flexWrap: 'wrap', justifyContent: 'space-between', alignItems: 'baseline', columnGap: 8 },
   phaseName: { fontSize: 15, fontWeight: '800' },
   phaseMeta: { color: colors.muted, fontSize: 12, lineHeight: 17, marginTop: 1 },
   line: { paddingVertical: 5 },

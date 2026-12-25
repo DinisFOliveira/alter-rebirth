@@ -126,7 +126,9 @@ export function trendAlerts(state, today) {
   const recent = weeks.slice(1);
   const sessions = recent.map((w) => w.filter((d) => trained(state, d)).length);
   const perWeek = sessionsPerWeek(state.training);
-  if (recent.every(tracked) && !recent.some(away) && sessions.every((n) => n < perWeek - 1)) {
+  // Nothing to say to someone who doesn't train.
+  const trains = Object.values(state.training?.sessions || {}).some(hasWork);
+  if (trains && recent.every(tracked) && !recent.some(away) && sessions.every((n) => n < perWeek - 1)) {
     alerts.push({ key: 'train', text: `🏋️ ${sessions.join(' and ')} workouts the last two weeks. The plan wants ${perWeek}.` });
   }
 

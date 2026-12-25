@@ -6,8 +6,10 @@
  * A new feature that needs data to be seen adds it here, and DEMO_VERSION goes up so everyone gets it.
  */
 import { stageIndexFor } from './alter';
+import { myScores, withMembers } from './board';
 import { fromMin, toMin } from './clock';
 import { dayKey, parseDay, shiftDay } from './dates';
+import { EXERCISES } from './exercises';
 import { DEFAULT_CORE, HABIT_GROUPS, PLAN_HABITS, PRESETS_VERSION, SKINCARE, SLEEP_HABIT } from './habitPresets';
 import { milestoneAt } from './habitStats';
 import { challengeToCheer } from './insights';
@@ -15,15 +17,71 @@ import { SOCIAL_LADDER } from './life';
 import { entryTotals, foodTargets } from './nutrition';
 import { NEW_RULES, levelInfo, progression } from './progression';
 import { SLEEP_GOAL_MIN, sleepMinutes } from './sleep';
+import { placesOf, pointsFor, pointsIn, worth } from './strongest';
 import { exerciseInfo, fromLibrary, makeSession } from './training';
 import { STEPS, walletTotal } from './wallet';
 import { waterGoal } from './water';
 
-export const DEMO_VERSION = 9;
+export const DEMO_VERSION = 21;
 
 const DAYS = 135;
 const GOOD = 0.75; // of the days; on the others some things still get done, which makes it about 75% in all
 const DAY_MS = 24 * 60 * 60 * 1000;
+
+/** A group for the leaderboard: three friends who do most of the same lifts, one stronger and two getting there. */
+function demoBoard(training, today, name) {
+  const mine = myScores(training, today);
+  const at = parseDay(today).getTime();
+  /** How someone got from one number to another, in `n` steps: some weeks nothing, some weeks a jump. */
+  const climb = (seed, from, to, n) => {
+    const { chance, between } = dice(seed);
+    const steps = Array.from({ length: n - 1 }, () => (chance(0.4) ? 0 : between(0.3, 1)));
+    const all = steps.reduce((a, b) => a + b, 0) || 1;
+    return [0, ...steps].map((_, i, list) => from + ((to - from) * list.slice(0, i + 1).reduce((a, b) => a + b, 0)) / all);
+  };
+  const best = Object.fromEntries(Object.entries(mine.lifts).map(([lift, set]) => [lift, worth(lift, set)]));
+  // `on`: the sets of each day of the week, from Monday. `does`: their exercises, and how strong next to you.
+  const friend = (id, who, { seed, on, does, gain, weeks, records }) => {
+    const by = mine.week.by.map((_, i) => on.slice(0, i + 1).reduce((a, b) => a + b, 0));
+    const days = on.slice(0, by.length).filter(Boolean).length;
+    const lifts = Object.fromEntries(
+      Object.entries(does).map(([lift, part], i) => {
+        const { step, equip } = EXERCISES[lift];
+        if (equip === 'bodyweight') return [lift, [0, Math.round(10 * part)]];
+        const reps = 8 + ((i * 3) % 4);
+        // As many kilos as give that part of your points.
+        const points = (pointsIn(best, placesOf(lift)[0])?.points || 70) * part;
+        const max = points / pointsFor(lift, 1);
+        return [lift, [Math.max(step, Math.round(max / (1 + reps / 30) / step) * step), reps]];
+      })
+    );
+    const past = Object.fromEntries(Object.entries(lifts).map(([lift, set], i) => [lift, climb(seed + i, worth(lift, set) * (1 - gain), worth(lift, set), 12).map((v) => Math.round(v * 10) / 10)]));
+    const week = { from: mine.week.from, days, sets: by[by.length - 1], kg: days * Math.round(5200 * Object.values(does)[0]), by };
+    const date = Number(today.slice(8));
+    const monthBy = climb(seed + 50, 0, (records * date) / 25, date).map(Math.round);
+    const last = Object.entries(lifts)
+      .slice(0, Math.min(2, monthBy[monthBy.length - 1]))
+      .map(([lift, [kg, reps]], i) => [lift, shiftDay(today, -1 - i * 3 - (seed % 2)), kg, reps, kg ? kg - EXERCISES[lift].step : 0, kg ? reps : reps - 1])
+      .filter((x) => x[1].slice(0, 7) === today.slice(0, 7));
+    return { id, name: who, at, scores: { lifts, past, week, weeks, records: { month: today.slice(0, 7), by: monthBy, last } } };
+  };
+  const members = [
+    { id: 'demo-me', name, at, scores: mine },
+    friend('demo-b1', 'Rui', {
+      seed: 11, on: [16, 0, 18, 0, 17, 0, 0], gain: 0.05, records: 17, weeks: [48, 50, 0, 51, 49, 52, 50, 51],
+      does: { 'Bench press': 1.05, 'Incline bench press': 0.92, 'Overhead press': 0.94, 'T-bar row': 0.9, 'Lat pulldown': 0.9, 'Barbell shrug': 1.08, 'EZ-bar curl': 0.94, 'Skull crusher': 0.9, 'Machine lateral raise': 0.86, Squat: 0.88, 'Leg press': 0.9, 'Leg curl': 0.86, 'Rope hammer curl': 1.06, 'Machine crunch': 0.9 },
+    }),
+    friend('demo-b2', 'Marta', {
+      seed: 23, on: [18, 17, 0, 16, 0, 18, 0], gain: 0.24, records: 44, weeks: [30, 44, 47, 52, 55, 34, 68, 69],
+      does: { 'Hip thrust': 1.08, 'Bulgarian split squat': 0.94, 'Romanian deadlift': 0.98, 'Dumbbell shoulder press': 0.7, 'Lateral raise': 1.04, 'Lat pulldown': 0.74, 'Machine chest press': 0.6, 'Triceps pushdown': 0.72, 'Machine curl': 0.68, 'Seated calf raise': 1.05, 'Cable woodchop': 1.05, 'Cable crunch': 0.9 },
+    }),
+    friend('demo-b3', 'Tiago', {
+      seed: 37, on: [0, 17, 0, 0, 15, 0, 14], gain: 0.14, records: 31, weeks: [58, 45, 60, 30, 46, 31, 47, 32],
+      does: { 'Incline dumbbell press': 0.97, 'Dumbbell bench press': 0.9, 'Pull-up': 1.1, 'Barbell row': 1.05, 'Arnold press': 0.88, 'Hammer curl': 0.9, 'Close-grip bench press': 1.04, 'Front squat': 0.85, Deadlift: 0.88, 'Rear delt fly': 1.05, 'Hanging leg raise': 1 },
+    }),
+  ];
+  return { ...withMembers({ code: 'DEM2AB34', id: 'demo-me', name }, members, '', today, at), sample: true };
+}
 
 /** Random numbers that come out the same for the same seed (mulberry32). */
 function dice(seed) {
@@ -93,7 +151,7 @@ const SPENDS = [
 // Where each exercise starts (kg) and how much it grows in four and a half months.
 const LIFTS = {
   'Bench press': [55, 0.24], 'Barbell row': [50, 0.24], 'Overhead press': [32.5, 0.2], 'Lat pulldown': [45, 0.24], 'Lateral raise': [7, 0.35],
-  'Biceps curl': [10, 0.3], 'Triceps pushdown': [20, 0.3], 'Hammer curl': [10, 0.3], 'Overhead triceps extension': [15, 0.3], 'Chest fly': [35, 0.3], Squat: [65, 0.36], 'Romanian deadlift': [60, 0.36], 'Leg press': [110, 0.4], 'Leg curl': [32.5, 0.3],
+  'Biceps curl': [10, 0.3], 'Triceps pushdown': [20, 0.3], 'Hammer curl': [10, 0.3], 'Overhead triceps extension': [15, 0.3], 'Chest fly': [12.5, 0.3], Squat: [65, 0.36], 'Romanian deadlift': [60, 0.36], 'Leg press': [110, 0.4], 'Leg curl': [32.5, 0.3],
   'Calf raise': [50, 0.35], 'Cable crunch': [30, 0.35], 'Incline dumbbell press': [18, 0.3], 'Seated cable row': [45, 0.24],
   'Dumbbell shoulder press': [14, 0.3], 'Hip thrust': [70, 0.45], 'Bulgarian split squat': [12, 0.4], 'Leg extension': [37.5, 0.3],
 };
@@ -355,6 +413,19 @@ function makeUp(seed, now) {
     { id: 'demo-card', name: 'Digital card', kind: 'card', value: r2(between(60, 240)), at },
     { id: 'demo-savings', name: 'Savings', kind: 'savings', value: whole(48, 60) * 50, at },
     { id: 'demo-fund', name: 'World index fund', kind: 'broker', value: r2(between(1300, 1800)), at },
+    {
+      id: 'demo-kraken',
+      name: 'Kraken',
+      kind: 'kraken',
+      sample: true, // no key behind it, so it doesn't try to update
+      value: 268.4,
+      at,
+      positions: [
+        { coin: 'btc', symbol: 'BTC', name: 'Bitcoin', amount: 0.0035, value: 158.1 },
+        { coin: 'sol', symbol: 'SOL', name: 'Solana', amount: 1.52, value: 84.9 },
+        { coin: 'EUR', symbol: 'EUR', name: 'Euros', amount: 25.4, value: 25.4 },
+      ],
+    },
   ];
   const total = walletTotal({ accounts });
   const worth = {};
@@ -364,6 +435,8 @@ function makeUp(seed, now) {
     { id: 'demo-trip', name: 'Trip to Japan', target: 1800, saved: whole(60, 95) * 10, by: shiftDay(today, 200) },
     { id: 'demo-fund-goal', name: 'Emergency fund', target: 3000, saved: whole(40, 52) * 50, by: null },
   ];
+
+  const training = { sessions, programs: [program], programId: program.id, rests: { 'Romanian deadlift': 150 } };
 
   return {
     demo: null, // set by demoState
@@ -377,7 +450,8 @@ function makeUp(seed, now) {
     program: { startDay: first, judgeFrom: first, planCore: true, coreIds, coreHistory: [{ from: first, ids: coreIds }], xpRules: [{ from: first, key: NEW_RULES, soft: true }] },
     body: { weights, food, inbody },
     nutrition: { goal, diary, exercise: {}, foods: [], recent: [], done: Object.fromEntries(days.filter((d) => d.day !== today && d.good && diary[d.day]).map((d) => [d.day, true])), notes: {} },
-    training: { sessions, programs: [program], programId: program.id, rests: { 'Romanian deadlift': 150 } },
+    training,
+    board: demoBoard(training, today, 'Alex'),
     sleep,
     water,
     journal,

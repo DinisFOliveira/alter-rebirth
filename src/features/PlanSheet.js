@@ -143,6 +143,8 @@ function PlanBody({ onClose }) {
     maintenanceText = `Measured from the last 28 days: you ate ${fmt(m.avgKcal)} kcal a day on average and your weight moved ${fmtRate(m.rate)}.`;
   } else if (m.source === 'frozen') {
     maintenanceText = `Frozen until ${shortDate(m.frozenUntil)}. The first 14 days of a phase move water and glycogen, not fat.`;
+  } else if (m.source === 'learned') {
+    maintenanceText = `Your starting estimate was ${fmt(state.plan.maintenance)} kcal. The scale moved it in the phases before this one. Log your food for 4 weeks and it is measured.`;
   } else {
     maintenanceText = `Your starting estimate (basal ~${fmt(basalKcal(state.plan))} kcal × ${activityOf(state.plan)}; change it under Starting point). It is replaced by your measured maintenance after 4 weeks of logged food and weigh-ins.`;
   }

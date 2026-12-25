@@ -19,7 +19,6 @@ import {
   parseEuros,
   subsTotals,
   usualSpends,
-  weeklyTotals,
 } from './money';
 import { askDelete, Chip, leftToday, moneyStyles as ui, pct, TextLink } from './moneyUi';
 import { TabContext } from './nav';
@@ -62,7 +61,6 @@ export default function MoneySpending({ today }) {
       {review ? <LastMonth review={review} /> : null}
       <ControlCard today={today} onDay={(day) => setView({ day })} />
       <MonthCard m={m} budget={state.money.budget} onEdit={setEditing} onCat={(cat) => setView({ cat })} />
-      <Weeks today={today} />
       <Subscriptions today={today} />
 
       <LinkList
@@ -409,49 +407,6 @@ function MonthCard({ m, budget, onEdit, onCat }) {
   );
 }
 
-const CHART_H = 110;
-
-/** The last 8 weeks, one bar each. Tap a bar to see its total. */
-function Weeks({ today }) {
-  const { state } = useStore();
-  const weeks = weeklyTotals(state, today, 8);
-  const [sel, setSel] = useState(weeks.length - 1);
-  // One week alone has nothing to compare with.
-  if (weeks.filter((w) => w.total > 0).length < 2) return null;
-  const max = Math.max(...weeks.map((w) => w.total));
-  const picked = weeks[Math.min(sel, weeks.length - 1)];
-  const past = weeks.slice(0, -1).filter((w) => w.total > 0);
-  const avg = past.reduce((n, w) => n + w.total, 0) / (past.length || 1);
-  return (
-    <Card>
-      <Text style={ui.cardTitle}>Spent per week</Text>
-      <Text style={ui.small}>
-        {picked === weeks[weeks.length - 1] ? 'This week' : `Week of ${shortDate(picked.from)}`}: {eur(picked.total)} · average {eur(Math.round(avg))}
-      </Text>
-      <View style={styles.bars}>
-        {weeks.map((w, i) => {
-          const on = w === picked;
-          return (
-            <Pressable
-              key={w.from}
-              onPress={() => setSel(i)}
-              accessibilityRole="button"
-              accessibilityLabel={`Week of ${shortDate(w.from)}: ${eur(w.total)}`}
-              style={styles.barCol}
-            >
-              <View style={[styles.bar, { height: Math.max(3, (w.total / max) * CHART_H), opacity: on ? 1 : 0.45 }]} />
-            </Pressable>
-          );
-        })}
-      </View>
-      <View style={ui.rowBetween}>
-        <Text style={styles.axis}>{shortDate(weeks[0].from)}</Text>
-        <Text style={styles.axis}>This week</Text>
-      </View>
-    </Card>
-  );
-}
-
 const when = (s) => (s.inDays === 0 ? 'today' : s.inDays === 1 ? 'tomorrow' : s.inDays <= 7 ? `in ${s.inDays} days` : shortDate(s.next));
 
 /** Fixed monthly charges: counted in every total on their day, with a heads-up the evening before. */
@@ -565,10 +520,6 @@ const styles = accentStyles(() => ({
   catTrack: { flex: 1, height: 10, borderRadius: 5, backgroundColor: colors.cardAlt, overflow: 'hidden' },
   catFill: { height: 10, borderRadius: 5, backgroundColor: colors.accentText },
   catValue: { color: colors.text, fontSize: 13, fontWeight: '700', textAlign: 'right', ...num },
-  bars: { flexDirection: 'row', alignItems: 'flex-end', height: CHART_H + 10, marginTop: 12, gap: 6, borderBottomWidth: 1, borderBottomColor: colors.border },
-  barCol: { flex: 1, height: CHART_H + 10, justifyContent: 'flex-end' },
-  bar: { borderTopLeftRadius: 4, borderTopRightRadius: 4, backgroundColor: colors.accentText },
-  axis: { color: colors.muted, fontSize: 11, marginTop: 4 },
   sub: { flex: 1, flexDirection: 'row', alignItems: 'center', gap: 10, minHeight: MIN_TAP + 6 },
   subName: { color: colors.text, fontSize: 15, fontWeight: '600' },
   subWhen: { color: colors.muted, fontSize: 12, marginTop: 1 },

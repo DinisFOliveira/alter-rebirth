@@ -5,7 +5,7 @@ import SuggestedHabits from '../SuggestedHabits';
 import { playSound, prepareSound, soundOf } from '../tickSound';
 import YesterdaySheet from '../YesterdaySheet';
 import HabitList from '../HabitList';
-import { Button, Card, KeyboardDoneBar, PromptModal, Title } from '../components';
+import { Button, Card, IconButton, KeyboardDoneBar, PromptModal, Title } from '../components';
 import { accentStyles, colors, MIN_TAP, TAB_BAR_SPACE } from '../theme';
 import { RULES, progression } from '../progression';
 import { habitDone, isCounted, timesOf, weekOf } from '../habitWeek';
@@ -31,6 +31,8 @@ import { isCustomPlan } from '../plan';
 import { celebrate } from '../Party';
 import CoachCard, { GuideQuestion, TidyCard } from '../CoachCard';
 import { alterCalled, guideOf } from '../guide';
+import { NIGHT_ENDS } from '../review';
+import SettingsSheet from '../SettingsSheet';
 import SleepCard from '../SleepCard';
 import StartCard from '../StartCard';
 import BedtimeCard, { asksBedtime } from '../BedtimeCard';
@@ -108,6 +110,12 @@ export default function TodayScreen() {
   useEffect(() => onTap('focus', () => setFocusOpen(true)), []);
   const [support, setSupport] = useState(false);
   const [adding, setAdding] = useState(false);
+  const [ideas, setIdeas] = useState(false); // the suggested habits, opened from the ＋ beside "Habits"
+  const [settings, setSettings] = useState(false);
+  const toggleIdeas = () => {
+    LayoutAnimation.configureNext(LayoutAnimation.Presets.easeInEaseOut);
+    setIdeas(!ideas);
+  };
   const [pickingCore, setPickingCore] = useState(false);
   const [editing, setEditing] = useState(null);
   const [asking, setAsking] = useState(null); // { habit, part?, isLast? }: ticked, but yesterday is missing
@@ -193,7 +201,7 @@ export default function TodayScreen() {
     if ((isWeekly(habit) && !isCounted(habit)) || isVacation(state, yesterday)) return false;
     const doneOn = (day) => (state.completions[day] || []).includes(habit.id);
     if (doneOn(yesterday) || (part && state.parts?.[yesterday]?.[habit.id]?.includes(part))) return false;
-    if (now.getHours() < 5) return true;
+    if (now.getHours() < NIGHT_ENDS) return true;
     if (isWeekly(habit)) return false; // a day without it is no surprise
     return state.prefs?.notYesterday !== today && [2, 3, 4, 5, 6, 7, 8].some((n) => doneOn(dayKey(addDays(now, -n))));
   };
@@ -210,7 +218,7 @@ export default function TodayScreen() {
     const { habit, part, isLast } = asking;
     setAsking(null);
     if (day === 'today') {
-      if (now.getHours() >= 5) setPref('notYesterday', today);
+      if (now.getHours() >= NIGHT_ENDS) setPref('notYesterday', today);
       if (part) tickPart(habit, part, isLast);
       else tick(habit);
       return;
@@ -255,8 +263,8 @@ export default function TodayScreen() {
   const badToday = !!state.badDays?.[today];
   const dayIds = new Set(badToday ? minimumIds(state, today) : run.dayIds);
   // No core habits yet: pick them here (the card stays until you tap Done).
-  const showCorePicker = state.habits.length > 0 && (run.coreCount === 0 || pickingCore);
   const coreChoices = state.habits.filter((h) => !isWeekly(h));
+  const showCorePicker = coreChoices.length > 0 && (run.coreCount === 0 || pickingCore);
   // With these rules today can't hurt any more: what's missing only makes it perfect.
   const safe = !prog.missCost || prog.todayNear;
   const missingCore = state.habits.filter((h) => dayIds.has(h.id) && !doneToday.includes(h.id));
@@ -311,7 +319,8 @@ export default function TodayScreen() {
             : `${prog.restart && prog.todayNear ? 'Safe today. ' : ''}Close the ring for ×${prog.multiplier.toFixed(2)} XP`) + strikes;
   const mood = moodNow(state, now, prog);
   // Where an area of your week lives (balance.js).
-  const openArea = ({ tab, view }) => {
+  const openArea = ({ key, tab, view }) => {
+    if (key === 'sleep') setPref('progressView', 'health');
     if (view) setPref('trainView', view);
     openTab?.(tab);
   };
@@ -334,7 +343,9 @@ export default function TodayScreen() {
       keyboardDismissMode="on-drag"
       automaticallyAdjustKeyboardInsets
     >
-      <Title sub={dateLabel}>{greeting(hour)}</Title>
+      <Title sub={dateLabel} right={<IconButton icon="settings-outline" label="Settings" size={26} color={colors.accentText} onPress={() => setSettings(true)} />}>
+        {greeting(hour)}
+      </Title>
       <AlterNote now={now} />
 
       <VacationBanner />
@@ -406,7 +417,10 @@ export default function TodayScreen() {
       />
 
       {over ? (
-        <DoneForToday today={today} onOpen={() => setUnfolded(today)} />
+        <>
+          <DoneForToday today={today} onOpen={() => setUnfolded(today)} />
+          {state.quits.length ? <DayLinks today={today} now={now} over /> : null}
+        </>
       ) : (
         <>
       {showCorePicker ? (
@@ -467,18 +481,27 @@ export default function TodayScreen() {
           coreAction={coreAction}
           onEdit={setEditing}
           onDelete={confirmDelete}
-        />
+          adding={ideas}
+          onAdd={starting ? undefined : toggleIdeas}
+        >
+          {ideas && !starting ? (
+            <View style={{ marginTop: 14, marginBottom: -14 }}>
+              <SuggestedHabits onCustom={() => setAdding(true)} onClose={toggleIdeas} startOpen />
+            </View>
+          ) : null}
+        </HabitList>
         </View>
       ) : null}
 
-      <View style={{ marginTop: 8 }}>
-        <SuggestedHabits key={starting ? 'start' : 'later'} onCustom={() => setAdding(true)} startOpen={starting} />
-      </View>
+      {/* Later it opens from the ＋ beside "Habits": adding one isn't a daily thing. */}
+      {starting || !state.habits.length ? (
+        <View style={{ marginTop: 8 }}>
+          <SuggestedHabits onCustom={() => setAdding(true)} startOpen={starting} />
+        </View>
+      ) : null}
 
       {hour < 12 ? null : sleepCard}
       <CaloriesMini />
-      <WeekSummaryCard today={today} now={now} />
-      {starting ? null : <SocialCard today={today} />}
       <DayLinks
         today={today}
         now={now}
@@ -486,12 +509,16 @@ export default function TodayScreen() {
         onMinimum={run.coreCount > 0 && !badToday && !prog.todayPerfect && !prog.todayVacation ? askMinimum : undefined}
         onSupport={rough || badToday ? () => setSupport(true) : undefined}
       />
+      {/* What belongs to the week comes after what belongs to the day. */}
+      <WeekSummaryCard today={today} now={now} />
+      {starting ? null : <SocialCard today={today} />}
         </>
       )}
       <FocusSheet visible={focusOpen} onClose={() => setFocusOpen(false)} />
       <SupportSheet visible={support} onClose={() => setSupport(false)} />
       <KeyboardDoneBar />
 
+      <SettingsSheet visible={settings} onClose={() => setSettings(false)} />
       <PromptModal
         visible={adding}
         title="New habit"

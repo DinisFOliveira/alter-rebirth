@@ -24,7 +24,7 @@ export default function ProgramSheet({ visible, onClose, start }) {
 }
 
 const DAY_FILTERS = [null, 2, 3, 4, 5, 6];
-const PLACE_FILTERS = [null, 'gym', 'dumbbells', 'none'];
+const PLACE_FILTERS = [null, 'gym', 'dumbbells', 'bar', 'none'];
 
 const repsLabel = (r) => (r[0] === r[1] ? `${r[0]}` : `${r[0]}–${r[1]}`);
 const exLine = (training, e) => {

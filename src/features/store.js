@@ -4,7 +4,7 @@ import { shareText } from './backup';
 import { addDays, dayKey, parseDay, shiftDay } from './dates';
 import { NEW_RULES, levelInfo, progression } from './progression';
 import { quickPlan } from './quickPlan';
-import { DEFAULT_CORE, HABIT_PARTS, PLAN_HABITS, PRESETS_VERSION, SKINCARE, SLEEP_HABIT, isWeekly, nameKey, withShortNames } from './habitPresets';
+import { DEFAULT_CORE, HABIT_PARTS, MACROS_HABIT, PLAN_HABITS, PRESETS_VERSION, SKINCARE, SLEEP_HABIT, isWeekly, nameKey, withShortNames } from './habitPresets';
 import { withFinished, withToggled, without } from './habitTimers';
 import { gymFollows, timesForNew, weekOf, withTimes } from './habitWeek';
 import { withTickTimes } from './tickTimes';
@@ -19,14 +19,19 @@ import { followNights, SLEEP_GOAL_MIN, sleepMinutes, stepBedtime } from './sleep
 import { EMPTY_MONEY, autoSaved, guessCat, subCharges } from './money';
 import { moneySaved, withBlock } from './life';
 import { blockHours, withLeft } from './focusRules';
+import { withMembers } from './board';
+import { dropGroup } from './boardApi';
 import { cleanBefore } from './quitRules';
 import { EMPTY_SCREEN } from './screenTime';
 import { withChecked, withoutSource, withSource } from './cryptoData';
+import { forgetKraken } from './kraken';
 import { forgetT212 } from './t212';
-import { counts, walletTotal, withWorth } from './wallet';
 import { addWater } from './water';
 import { withWatch } from './watchWorkout';
-import { EMPTY_NUTRITION, QUICK_ADD, entryTime, entryTotals, foodTargets, mealForTime } from './nutrition';
+import { counts, kindInfo, walletTotal, withWorth } from './wallet';
+import { EMPTY_NUTRITION, QUICK_ADD, entryTime, entryTotals, foodTargets, kcalGoal, mealForTime } from './nutrition';
+import { macrosHit, reviewTicks } from './selfTicks';
+import { NIGHT_ENDS } from './review';
 import { coreFor } from './program';
 import { examsOn, isVacation, withBadDay, withTimeOff, withoutTimeOff } from './wellbeing';
 
@@ -138,6 +143,7 @@ function makeDefaultState() {
     nutrition: { ...EMPTY_NUTRITION }, // calorie goal, food diary, exercise: see nutrition.js
     water: {}, // { day: ml } logged in the app, see water.js
     screen: { ...EMPTY_SCREEN }, // minutes in the apps you want less of, and the limit: see screenTime.js
+    board: null, // the group of friends you compare workouts with, see board.js
   };
 }
 
@@ -228,12 +234,15 @@ function migrate(saved) {
   return { ...state, habits, archivedHabits, program, presetsVersion: PRESETS_VERSION, social: over({ log: [] }, saved.social) };
 }
 
+const stillOpen = (day, now = new Date()) => day === dayKey(now) || (now.getHours() < NIGHT_ENDS && day === dayKey(addDays(now, -1)));
+
 /**
  * Mark a habit (found by name) done on a day, if it exists and isn't done yet.
- * Only today: logging a past day fixes your numbers but never rewrites a judged day.
+ * Only today (after midnight also yesterday, which has only just ended): logging a past day fixes your numbers
+ * but never rewrites a judged day.
  */
 function autoComplete(s, habitName, day) {
-  return day === dayKey() ? tickNamed(s, habitName, day) : s.completions;
+  return stillOpen(day) ? tickNamed(s, habitName, day) : s.completions;
 }
 
 function tickNamed(s, habitName, day) {
@@ -244,11 +253,22 @@ function tickNamed(s, habitName, day) {
 }
 
 /**
+ * The goal and the plan about to be replaced, kept for the days that were theirs (see stateOn in plan.js). Changed twice
+ * in a day, the first ones stay: they are what the days before had.
+ */
+function withPast(s) {
+  const past = s.nutrition.past || [];
+  const today = dayKey();
+  if (!s.nutrition.goal || past.at(-1)?.until === today) return past;
+  return [...past, { until: today, goal: s.nutrition.goal, plan: s.plan }].slice(-12);
+}
+
+/**
  * A habit that goes by something you log, after a change to it: ticked once it's there (`is`), and unticked
- * when this change took it away (`was`), like an Undo. Today only, see autoComplete.
+ * when this change took it away (`was`), like an Undo. Only while the day is open, see autoComplete.
  */
 function goesBy(s, habitName, day, was, is) {
-  if (is || !was || day !== dayKey()) return is ? autoComplete(s, habitName, day) : s.completions;
+  if (is || !was || !stillOpen(day)) return is ? autoComplete(s, habitName, day) : s.completions;
   const habit = s.habits.find((h) => nameKey(h.name) === nameKey(habitName));
   const list = s.completions[day] || [];
   return habit && list.includes(habit.id) ? { ...s.completions, [day]: list.filter((id) => id !== habit.id) } : s.completions;
@@ -264,6 +284,8 @@ function caughtUp(s, added) {
     [PLAN_HABITS.protein]: food?.protein != null && food.protein >= foodTargets(s, day).protein,
     [PLAN_HABITS.gym]: !!s.training.sessions[day]?.finished,
     [SLEEP_HABIT]: sleepMinutes(s.sleep?.[day]) >= SLEEP_GOAL_MIN,
+    [MACROS_HABIT]: macrosHit(food, foodTargets(s, day).protein, kcalGoal(s, day)),
+    ...reviewTicks(s.journal?.[day]),
   };
   const names = new Set(added.map((h) => nameKey(h.name)));
   return Object.keys(logged)
@@ -273,7 +295,7 @@ function caughtUp(s, added) {
 
 /**
  * A day's food set to { kcal, protein } (both null clears it). Ticks "Log food", and
- * "Protein" once it's reached (today only, see autoComplete).
+ * "Protein" and "Macros" once they're reached (today only, see autoComplete).
  */
 function withFood(s, day, { kcal, protein }) {
   const food = { ...s.body.food };
@@ -285,6 +307,8 @@ function withFood(s, day, { kcal, protein }) {
   if (protein != null || was.protein != null) {
     const goal = foodTargets(next, day).protein;
     next.completions = goesBy(next, PLAN_HABITS.protein, day, was.protein != null && was.protein >= goal, protein != null && protein >= goal);
+    const hit = (f) => macrosHit(f, goal, kcalGoal(next, day));
+    next.completions = goesBy(next, MACROS_HABIT, day, hit(was), hit(food[day]));
   }
   return { body: next.body, completions: next.completions };
 }
@@ -632,12 +656,15 @@ export function StoreProvider({ children }) {
         return { quits, money: capMoved({ ...s, quits }) };
       });
     },
-    /** Saving a review that says you slept 7 h or more ticks "Sleep 7+ h" (today only). */
+    /** Saving a review ticks what it shows, while the day is open: "Sleep 7+ h" when it says so, and see reviewTicks. */
     saveJournal(day, entry) {
       update((s) => {
         const next = { ...s, journal: { ...s.journal, [day]: entry } };
         const slept = (e) => !!e?.reviewed && SLEEP_OPTIONS_7.includes(e.sleep);
-        return { journal: next.journal, completions: goesBy(next, SLEEP_HABIT, day, slept(s.journal[day]), slept(entry)) };
+        next.completions = goesBy(next, SLEEP_HABIT, day, slept(s.journal[day]), slept(entry));
+        const [was, is] = [reviewTicks(s.journal[day]), reviewTicks(entry)];
+        for (const name of Object.keys(is)) next.completions = goesBy(next, name, day, was[name], is[name]);
+        return { journal: next.journal, completions: next.completions };
       });
     },
     /** The party for a milestone (by when it was reached) only comes once. */
@@ -731,7 +758,11 @@ export function StoreProvider({ children }) {
     // ----- Calories: goal, diary, exercise, foods -----
 
     setNutritionGoal(goal) {
-      update((s) => ({ nutrition: { ...s.nutrition, goal } }));
+      update((s) => {
+        const old = s.nutrition.goal;
+        const other = !!old && (old.mode !== goal?.mode || old.set !== goal?.set);
+        return { nutrition: { ...s.nutrition, goal, ...(other ? { past: withPast(s) } : {}) } };
+      });
     },
     /** Log a food to a meal, eaten at `at` ('HH:MM'): `servings` of it. It also goes to the top of your recent foods. Returns its id. */
     addDiary(day, meal, food, servings = 1, at = null) {
@@ -853,13 +884,8 @@ export function StoreProvider({ children }) {
     },
     /** The plan's starting numbers (weight, fat, height, age, maintenance, target fat). */
     updatePlan(changes) {
-      update((s) => ({ plan: { ...s.plan, ...changes } }));
+      update((s) => ({ plan: { ...s.plan, ...changes, ...(changes.heightCm != null ? { heightGiven: true } : {}) } }));
     },
-    /**
-     * Your own plan, checked by planImport.checkPlan: its phases and numbers become the plan, calories
-     * follow it, the training split changes, its habits are added (its core habits decide a perfect
-     * day from today) and so are its quits. What it replaces can be undone the same day.
-     */
     /** The three questions of a first start, see quickPlan.js. */
     quickStart({ goal, days, guide }) {
       const p = quickPlan({ goal, days });
@@ -880,6 +906,11 @@ export function StoreProvider({ children }) {
         };
       });
     },
+    /**
+     * Your own plan, checked by planImport.checkPlan: its phases and numbers become the plan, calories
+     * follow it, the training split changes, its habits are added (its core habits decide a perfect
+     * day from today) and so are its quits. What it replaces can be undone the same day.
+     */
     applyPlan(p) {
       update((s) => {
         const today = dayKey();
@@ -893,6 +924,7 @@ export function StoreProvider({ children }) {
           startWeight: b.weightKg ?? s.plan.startWeight,
           startFatPct: b.fatPct ?? s.plan.startFatPct,
           heightCm: b.heightCm ?? s.plan.heightCm,
+          heightGiven: b.heightCm != null || !!s.plan.heightGiven,
           age: b.age ?? s.plan.age,
           sex: b.sex ?? s.plan.sex,
           maintenance: b.maintenance ?? s.plan.maintenance,
@@ -920,8 +952,10 @@ export function StoreProvider({ children }) {
         const next = {
           plan,
           yearPlan: isCustomPlan(s.plan) ? s.yearPlan : s.plan,
-          planUndo: {
+          // A second plan on the same day: undoing still goes back to what you had this morning.
+          planUndo: s.planUndo?.day === today ? s.planUndo : {
             day: today,
+            past: s.nutrition.past ?? null,
             plan: s.plan,
             yearPlan: s.yearPlan ?? null,
             goal: s.nutrition.goal,
@@ -944,7 +978,7 @@ export function StoreProvider({ children }) {
           archivedHabits,
           program: coreIds.length ? withCore(s.program, coreIds) : s.program,
           quits: [...s.quits, ...newQuits],
-          nutrition: { ...s.nutrition, goal: { mode: 'plan' } },
+          nutrition: { ...s.nutrition, goal: { mode: 'plan' }, past: withPast(s) },
           training: planTraining(s.training, p.training),
           ...planExtras(s, p),
         };
@@ -964,7 +998,7 @@ export function StoreProvider({ children }) {
           plan: u.plan,
           yearPlan: u.yearPlan,
           planUndo: null,
-          nutrition: { ...s.nutrition, goal: u.goal },
+          nutrition: { ...s.nutrition, goal: u.goal, past: u.past ?? null },
           training: {
             ...s.training,
             split: u.split ?? undefined,
@@ -987,12 +1021,12 @@ export function StoreProvider({ children }) {
       update((s) => {
         if (!isCustomPlan(s.plan)) return {};
         const base = s.yearPlan || DEFAULT_PLAN;
-        const keep = ['startWeight', 'startFatPct', 'heightCm', 'age', 'sex', 'maintenance', 'targetFatPct'];
+        const keep = ['startWeight', 'startFatPct', 'heightCm', 'age', 'sex', 'maintenance', 'targetFatPct', 'heightGiven'];
         const plan = { ...base, ...Object.fromEntries(keep.filter((k) => s.plan[k] != null).map((k) => [k, s.plan[k]])) };
         const training = { ...s.training };
         delete training.split;
         delete training.daysPerWeek;
-        return { plan, yearPlan: null, planUndo: null, training };
+        return { plan, yearPlan: null, planUndo: null, training, nutrition: { ...s.nutrition, past: withPast(s) } };
       });
     },
     setPref(key, value) {
@@ -1147,16 +1181,16 @@ export function StoreProvider({ children }) {
     deleteAccount(id, today = dayKey()) {
       update((s) => ({ money: withWorth({ ...s.money, accounts: s.money.accounts.filter((a) => a.id !== id) }, today, { quiet: true, before: walletTotal(s.money) }) }));
     },
-    /** What Trading 212 says now (see t212.js); the first time, the account is added. */
-    syncT212(data, today = dayKey()) {
+    /** What an account read with a key says now (`kind`: 't212' or 'kraken'); the first time, it is added. */
+    syncKeyed(kind, data, today = dayKey()) {
       update((s) => {
-        const had = s.money.accounts.find((a) => a.kind === 't212');
+        const had = s.money.accounts.find((a) => a.kind === kind);
         const at = Date.now();
         // From a practice account to the real one isn't money you made, just like a new account isn't.
         const same = !!had && counts(had) === counts({ ...had, ...data });
         const accounts = had
-          ? s.money.accounts.map((a) => (a.kind === 't212' ? { ...a, ...data, at } : a))
-          : [{ id: uid(), name: 'Trading 212', kind: 't212', ...data, at }, ...s.money.accounts];
+          ? s.money.accounts.map((a) => (a === had ? { ...a, sample: undefined, ...data, at } : a))
+          : [{ id: uid(), name: kindInfo(kind).label, kind, ...data, at }, ...s.money.accounts];
         return { money: withWorth({ ...s.money, accounts }, today, { quiet: !same, before: walletTotal(s.money) }) };
       });
     },
@@ -1251,7 +1285,8 @@ export function StoreProvider({ children }) {
     updateSet(day, exIndex, setIndex, patch) {
       updateSession(day, (w) => ({
         ...w,
-        ...(patch.done ? { lastAt: Date.now() } : {}),
+        // Correcting an old workout doesn't make it last until now.
+        ...(patch.done && (!w.finishedAt || w.goesOn) ? { lastAt: Date.now() } : {}),
         exercises: w.exercises.map((e, i) => (i === exIndex ? { ...e, sets: e.sets.map((x, j) => (j === setIndex ? { ...x, ...patch } : x)) } : e)),
       }));
     },
@@ -1484,7 +1519,7 @@ export function StoreProvider({ children }) {
      * What Apple Health knew and the app didn't (see health.js): weigh-ins and nights by day, and today's
      * habits done by steps or water. Never replaces what you logged yourself; ticks the same habits as logging it.
      */
-    importHealth({ weights = {}, scans = [], sleep = {}, ticks = [], workouts = [], today }) {
+    importHealth({ weights = {}, scans = [], sleep = {}, ticks = [], workouts = [], days = [], today }) {
       update((s) => {
         const next = {
           ...s,
@@ -1500,7 +1535,7 @@ export function StoreProvider({ children }) {
         const list = next.completions[today] || [];
         const add = today === dayKey() ? ticks.filter((id) => !list.includes(id)) : [];
         const completions = add.length ? { ...next.completions, [today]: [...list, ...add] } : next.completions;
-        const training = withWatch(s.training, workouts, [today, shiftDay(today, -1)]);
+        const training = withWatch(s.training, workouts, days);
         return { body: next.body, sleep: next.sleep, training, completions, reminders: stepBedtime({ ...next, reminders: followNights(next) }) };
       });
     },
@@ -1538,11 +1573,26 @@ export function StoreProvider({ children }) {
     setReminders(reminders) {
       update(() => ({ reminders }));
     },
-    /** Everything goes, also what isn't in the state: the copies on this iPhone and the Trading 212 key. */
+    /** You are in a group of friends now (see boardApi.js). `sent`: the scores it got, as text. */
+    enterBoard({ code, id, name, members }, sent) {
+      update(() => ({ board: { code, id, name, members, sent, at: Date.now(), news: null } }));
+    },
+    syncBoard(code, members, sent, today = dayKey()) {
+      update((s) => (s.board?.code === code ? { board: withMembers(s.board, members, sent, today, Date.now()) } : {}));
+    },
+    seenBoard() {
+      update((s) => (s.board ? { board: { ...s.board, news: null } } : {}));
+    },
+    exitBoard() {
+      update(() => ({ board: null }));
+    },
+    /** Everything goes, also what isn't in the state: the copies on this iPhone, the keys of Trading 212 and Kraken, and you in the leaderboard. */
     resetAll() {
       if (state?.demo) return setState({ ...makeDefaultState(), demo: state.demo }); // made-up data: yours stays, see saved.js
       forgetCopies();
       forgetT212();
+      forgetKraken();
+      if (state?.board) dropGroup(state.board.code).catch(() => {});
       setState(makeDefaultState());
     },
   };

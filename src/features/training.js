@@ -23,7 +23,7 @@
  * Sessions saved before this (template, sets without `done`) still read the same.
  */
 import { addDays, dayKey, daysBetween, parseDay } from './dates';
-import { BARBELL, EXERCISES, MUSCLES, exKey } from './exercises';
+import { BARBELL, EXERCISES, MUSCLES, exKey, harderThan } from './exercises';
 import { perObject } from './memo';
 import { libraryProgram, programForSplit } from './programs';
 import { watchEnd } from './watchWorkout';
@@ -175,7 +175,15 @@ export function workoutDay(training, nowMs = Date.now()) {
   const yesterday = dayKey(addDays(now, -1));
   const s = training?.sessions?.[yesterday];
   if (!s?.startedAt || nowMs - s.startedAt > OPEN_FOR) return today;
-  return !s.finished || (s.finishedAt && dayKey(new Date(s.finishedAt)) === today) ? yesterday : today;
+  // Ended just now, also when the watch says it was before midnight: its report stays a while.
+  const over = Math.max(s.finishedAt || 0, s.lastAt || 0);
+  return !s.finished || nowMs - over < STILL_THERE || dayKey(new Date(over)) === today ? yesterday : today;
+}
+
+/** In the middle of a workout: started, not finished, and touched in the last hours. */
+export function isTraining(training, nowMs = Date.now()) {
+  const s = training?.sessions?.[workoutDay(training, nowMs)];
+  return !!s?.startedAt && !s.finished && nowMs - Math.max(s.startedAt, s.lastAt || 0) < OPEN_FOR;
 }
 
 /** The last week's workout with sets ticked that you never finished, once it can't still be going: its day, or null. */
@@ -362,7 +370,8 @@ export function suggestion(name, last, info = exerciseInfo(name), { off = 0, cut
     return { text: `You hit ${high}${unit} on every set: go up to ${fmtKgNum(kg)} kg.`, kg, reps: low, up: true };
   }
   if (allTop) {
-    return { text: `You hit ${high}${unit} on every set: make it harder (slower, or a harder version) or keep adding.`, kg: topKg, reps: best, up: true };
+    const next = harderThan(name);
+    return { text: next ? `You hit ${high}${unit} on every set. Ready for the next step: ${next}.` : `You hit ${high}${unit} on every set: make it harder (slower, or a harder version) or keep adding.`, kg: topKg, reps: best, up: true };
   }
   // The best set is there already: now it's the others' turn.
   if (best >= high) {

@@ -1,6 +1,7 @@
 import React, { useState } from 'react';
 import { Pressable, Text, View } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
+import { IconButton } from './components';
 import { addDays, dayKey, daysBetween, parseDay, shiftDay } from './dates';
 import { followsPlan } from './nutrition';
 import { useNow } from './now';
@@ -32,7 +33,7 @@ const INFO = [
  * The three lie on top of each other and only one shows, so the card is always as tall as the
  * tallest and changing view never moves what is below it.
  */
-export default function PerfectDays() {
+export default function PerfectDays({ onYear }) {
   const { state, setPref } = useStore();
   const [info, setInfo] = useState(false);
   const view = VIEWS.find((v) => v.key === state.prefs?.perfectView) || VIEWS[0];
@@ -86,7 +87,7 @@ export default function PerfectDays() {
               accessibilityElementsHidden={!on}
               importantForAccessibility={on ? 'auto' : 'no-hide-descendants'}
             >
-              <v.View state={state} />
+              <v.View state={state} onYear={onYear} />
             </View>
           );
         })}
@@ -228,7 +229,7 @@ function CalendarView({ state }) {
 const STRIP = 14;
 
 /** The whole plan at once: one square a day, seven to a column, left to right. */
-function PlanView({ state }) {
+function PlanView({ state, onYear }) {
   const today = dayKey(useNow());
   const cycle = cycleFor(state.plan, today);
   const total = daysBetween(cycle.start, cycle.next);
@@ -261,6 +262,7 @@ function PlanView({ state }) {
             {name} · {toGo}
           </Text>
         </View>
+        <IconButton icon="expand" label="Year in pixels" size={20} color={colors.accentText} onPress={onYear} />
       </View>
       <View style={styles.strips} accessible accessibilityLabel={`${name}: ${perfect} of ${counted} days perfect so far, ${toGo}`}>
         {grid.map((strip, s) => (

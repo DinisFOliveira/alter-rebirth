@@ -155,7 +155,11 @@ function Wizard({ onClose }) {
             {isCustomPlan(state.plan) ? null : (
               <View style={{ marginTop: 16 }}>
                 <Text style={styles.label}>Your numbers</Text>
-                <Text style={[styles.sub, { marginBottom: 12 }]}>The calories start from these, so make them yours.</Text>
+                <Text style={[styles.sub, { marginBottom: 12 }]}>
+                  {['startWeight', 'heightCm', 'age'].some((k) => known(state, k) != null)
+                    ? 'The calories start from these, so make them yours.'
+                    : 'These are only examples. Put your own in: the calories start from them.'}
+                </Text>
                 <PlanFields />
               </View>
             )}

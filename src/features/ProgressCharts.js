@@ -4,6 +4,7 @@ import Svg, { Circle, Line, Polyline, Text as SvgText } from 'react-native-svg';
 import { addDays, dayKey, parseDay } from './dates';
 import { PHASE_INFO, paceWord, phaseFor, shortDate, trendStatus, weekAverage } from './plan';
 import { goalStatus } from './nutrition';
+import { planCheck } from './planCheck';
 import { fmtKg, fmtRate } from './planUi';
 import { colors, numBold } from './theme';
 import { useNow } from './now';
@@ -30,7 +31,8 @@ export function WeightChart({ state }) {
   // With a calorie goal of your own, its pace is the target (none once you're there); the year plan's phase otherwise.
   const goal = goalStatus(state, today);
   const trend = trendStatus(state, today, goal ? [goal.weekly - 0.1, goal.weekly + 0.1] : null);
-  const pace = paceWord(trend);
+  // In the first two weeks of a phase the scale moves water: the plan card doesn't judge it, so this doesn't either.
+  const pace = planCheck(state, today)?.tone === 'unknown' ? '' : paceWord(trend);
   const info = PHASE_INFO[phaseFor(state.plan, today).key];
   const target = goal ? 'Goal' : `${info.name} target`;
   const nowAvg = weekAverage(state.body, today);

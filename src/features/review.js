@@ -10,6 +10,16 @@ import { addDays, dayKey, parseDay } from './dates';
 
 export const REVIEW_XP = 15;
 
+/** Until this hour the night still belongs to the day before. */
+export const NIGHT_ENDS = 5;
+
+/** Up after midnight with yesterday not reviewed: that is the day a review is about. Its day, or null. */
+export function lateReview(state, now) {
+  if (now.getHours() >= NIGHT_ENDS) return null;
+  const yesterday = dayKey(addDays(now, -1));
+  return yesterday >= (state.program?.judgeFrom ?? dayKey(now)) && !isReviewed(state.journal[yesterday]) ? yesterday : null;
+}
+
 export const MOODS = ['😞', '😕', '😐', '🙂', '😄'];
 export const MOOD_LABELS = ['very low', 'low', 'okay', 'good', 'great'];
 export const MOOD_COLORS = ['#8C2F45', '#C0603A', '#C9A83A', '#6DB35A', '#2BD9A6'];

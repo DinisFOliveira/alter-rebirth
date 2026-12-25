@@ -6,9 +6,9 @@ import { Button, Card } from './components';
 import { daysBetween } from './dates';
 import { weeklyLabel } from './nutrition';
 import PlanSheet from './PlanSheet';
-import { PHASE_INFO, cutRecommendation, isCustomPlan, nextInbody, nextPhaseChange, shortDate } from './plan';
+import { PHASE_INFO, cutRecommendation, isCustomPlan, nextInbody, nextPhaseChange, phasePreview, shortDate } from './plan';
 import { comingUp, phaseBar, planCheck } from './planCheck';
-import { fmtKg } from './planUi';
+import { fmt, fmtKg } from './planUi';
 import { useNow } from './now';
 import { dayKey, useStore } from './store';
 import { accentStyles, colors, MIN_TAP, num, pixel } from './theme';
@@ -150,11 +150,14 @@ function planKicker(t, custom, today) {
 }
 
 const CHANGE_ICON = { cut: '✂️', maintain: '🌞', build: '🏗️' };
-const CHANGE_TEXT = {
-  cut: 'Calories drop and protein goes up. Keep lifting heavy.',
-  maintain: 'Calories go to maintenance.',
-  build: 'Calories go up: eat for muscle.',
-};
+const CHANGE_TEXT = { cut: ' Keep lifting heavy.', maintain: '', build: ' Eat for muscle.' };
+
+/** What the next phase does to the calories. From one cut to a softer one they go up. */
+function nextCalories(state, change, now, today) {
+  const { kcal } = phasePreview(state, change.index ?? change.key, today);
+  if (Math.abs(kcal - now) < 50) return 'Calories stay about the same.';
+  return `Calories go ${kcal > now ? 'up' : 'down'} to about ${fmt(kcal)}.`;
+}
 
 /** What the plan asks of you these days: [{ text, color? }]. Most days nothing. */
 function planNotes(state, t, custom, today) {
@@ -165,7 +168,7 @@ function planNotes(state, t, custom, today) {
     const when = `in ${days} ${days === 1 ? 'day' : 'days'}`;
     notes.push({
       color: PHASE_INFO[change.key].color,
-      text: change.end ? `🏁 Your plan ends ${when}. After it, calories stay at maintenance.` : `${CHANGE_ICON[change.key]} ${PHASE_INFO[change.key].name} ${change.sure ? 'starts' : 'is planned'} ${when}. ${CHANGE_TEXT[change.key]}`,
+      text: change.end ? `🏁 Your plan ends ${when}. After it, calories stay at maintenance.` : `${CHANGE_ICON[change.key]} ${PHASE_INFO[change.key].name} ${change.sure ? 'starts' : 'is planned'} ${when}. ${nextCalories(state, change, t.kcal, today)}${CHANGE_TEXT[change.key]}`,
     });
   }
   const rec = !custom && t.phase.key === 'build' ? cutRecommendation(state, today) : null;

@@ -159,7 +159,7 @@ async function schedule(state) {
     const date = at(hair.due ? dayKey(addDays(now, 1)) : hair.dueOn, '10:00');
     if (later(date)) {
       await Notifications.scheduleNotificationAsync({
-        content: { title: '💇 Haircut time', body: '4 weeks since the last one. After it, tap “Done today” on Today.', data: { open: 'today' } },
+        content: { title: '💇 Haircut time', body: '4 weeks since the last one. After it, note it in Settings, under Life.', data: { open: 'today' } },
         trigger: { type: Notifications.SchedulableTriggerInputTypes.DATE, date },
       });
     }

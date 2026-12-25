@@ -4,22 +4,21 @@ import * as Haptics from 'expo-haptics';
 import { Ionicons } from '@expo/vector-icons';
 import { Card } from './components';
 import HabitIcon from './HabitIcon';
-import { HABIT_GROUPS, PLAN_HABITS, SLEEP_HABIT, nameKey } from './habitPresets';
+import { HABIT_GROUPS, nameKey } from './habitPresets';
 import { everyText, timesForNew } from './habitWeek';
+import { howItTicks } from './selfTicks';
 import { useStore } from './store';
 import { accentStyles, colors, MIN_TAP } from './theme';
 import { sessionsPerWeek } from './training';
 
 const toHabit = ([name, emoji, stat, o]) => ({ name, emoji, stat, per: o?.per });
-// Habits the app ticks for you (the plan card, a finished workout, a logged night).
-const AUTO = new Set([...Object.values(PLAN_HABITS), SLEEP_HABIT].map(nameKey));
 const AREA_OF = Object.fromEntries(HABIT_GROUPS.map((g) => [g.key, g]));
 
 /**
  * Suggested habits on Today, by area: pick an area, tap a habit to add it. Closed until you tap
- * it, unless there are no habits yet; a habit you deleted comes back with its history.
+ * it, unless there are no habits yet or it was asked for (`onClose` then takes it away); a habit you deleted comes back with its history.
  */
-export default function SuggestedHabits({ onCustom, startOpen = false }) {
+export default function SuggestedHabits({ onCustom, onClose, startOpen = false }) {
   const { state, addHabits } = useStore();
   const have = new Set(state.habits.map((h) => nameKey(h.name)));
   const missingIn = (g) => g.habits.filter(([n]) => !have.has(nameKey(n)));
@@ -41,6 +40,7 @@ export default function SuggestedHabits({ onCustom, startOpen = false }) {
     <Card style={styles.card}>
       <Pressable
         onPress={() => {
+          if (onClose) return onClose();
           LayoutAnimation.configureNext(LayoutAnimation.Presets.easeInEaseOut);
           setOpen((o) => !o);
         }}
@@ -90,7 +90,7 @@ export default function SuggestedHabits({ onCustom, startOpen = false }) {
               const [name, emoji, stat, o] = h;
               const added = have.has(nameKey(name));
               const often = timesForNew({ name, per: o?.per }, sessionsPerWeek(state.training));
-              const notes = [o?.note, often < 7 ? everyText(often).toLowerCase() : null, AUTO.has(nameKey(name)) ? 'ticks itself' : null].filter(Boolean);
+              const notes = [o?.note, often < 7 ? everyText(often).toLowerCase() : null, howItTicks(name) ? 'ticks itself' : null].filter(Boolean);
               // Only the plan mixes areas, so only there a row says which one it is, in the chips' words.
               const area = AREA_OF[group.areas?.[name]];
               return (

@@ -28,7 +28,7 @@ const warm = () => (colors.accentText === colors.fire || colors.accentText === c
 const colorOf = (state) => (state === 'over' ? warm() : state === 'enough' ? mix(colors.accentText, '#FFFFFF', 0.4) : state === 'some' ? mix(colors.accent, colors.accentText, 0.3) : EMPTY);
 
 /** One side of the body. A plate fills from the bottom up; full it shines, and too much turns it warm. */
-function Side({ side, loads, picked, onPick, tag, complex }) {
+function Side({ side, loads, picked, onPick, tag, complex, outline }) {
   const [size, setSize] = useState(null); // only to know where a tap is
   const drawn = complex ? PART_PLATES : BODY_PLATES;
   const plates = drawn[side].map((p, i) => ({ ...p, id: `${tag}${side}${i}`, load: loads[p.muscle] || { state: 'none', part: 0 } }));
@@ -44,11 +44,18 @@ function Side({ side, loads, picked, onPick, tag, complex }) {
         <Defs>
           {plates.map(({ id, top, bottom, load }) => {
             if (load.state === 'none') return null;
-            const color = colorOf(load.state);
+            const color = load.color || colorOf(load.state);
             const box = { id, gradientUnits: 'userSpaceOnUse', x1: 0, x2: 0, y1: top, y2: bottom };
             // Never so little that it looks empty.
             const level = 1 - Math.max(0.12, load.part);
-            return load.state === 'some' ? (
+            return load.color ? (
+              // Light from above, dark underneath: every muscle has a shape.
+              <LinearGradient key={id} {...box}>
+                <Stop offset={0} stopColor={mix(color, '#FFFFFF', 0.45)} />
+                <Stop offset={0.45} stopColor={color} />
+                <Stop offset={1} stopColor={mix(color, '#0B0B12', 0.42)} />
+              </LinearGradient>
+            ) : load.state === 'some' ? (
               <LinearGradient key={id} {...box}>
                 <Stop offset={level} stopColor={mix(EMPTY, color, 0.3)} />
                 <Stop offset={level} stopColor={color} />
@@ -69,9 +76,9 @@ function Side({ side, loads, picked, onPick, tag, complex }) {
             key={id}
             d={d}
             fill={load.state === 'none' ? EMPTY : `url(#${id})`}
-            opacity={picked && picked !== muscle ? 0.35 : 1}
-            stroke={picked === muscle ? colors.text : 'none'}
-            strokeWidth={1.6}
+            opacity={!outline && picked && picked !== muscle ? 0.35 : 1}
+            stroke={picked === muscle ? outline || colors.text : load.ring || 'none'}
+            strokeWidth={outline && picked === muscle ? 2.6 : 1.6}
           />
         ))}
         {side === 'front' ? EYES.map(([x, y]) => <Ellipse key={x} cx={x} cy={y} rx={3.4} ry={2.5} fill="#FFFFFF" />) : null}
@@ -80,12 +87,12 @@ function Side({ side, loads, picked, onPick, tag, complex }) {
   );
 }
 
-/** The body from the front and the back. `loads`: { muscle: { state, part } } (see muscleLoad). `onPick(muscle or null)` is told what you tap. */
-export function BodyMap({ loads, picked = null, onPick, tag, width, complex = false }) {
+/** The body from the front and the back. `loads`: { muscle: { state, part, color, ring } } (see muscleLoad), color and ring only for ones of its own. `onPick(muscle or null)` is told what you tap. With an `outline` colour the ones you didn't pick don't fade. */
+export function BodyMap({ loads, picked = null, onPick, tag, width, complex = false, outline }) {
   return (
     <View style={[styles.bodies, width && { width }]}>
-      <Side side="front" loads={loads} picked={picked} onPick={onPick} tag={tag} complex={complex} />
-      <Side side="back" loads={loads} picked={picked} onPick={onPick} tag={tag} complex={complex} />
+      <Side side="front" {...{ loads, picked, onPick, tag, complex, outline }} />
+      <Side side="back" {...{ loads, picked, onPick, tag, complex, outline }} />
     </View>
   );
 }

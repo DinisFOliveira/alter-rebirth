@@ -82,3 +82,30 @@ struct LogSpendIntent: AppIntent {
     return .result()
   }
 }
+
+/// The habits you have in the app, to pick one from. Plain text, so one you renamed can still be typed.
+struct HabitNames: DynamicOptionsProvider {
+  func results() async throws -> [String] {
+    ShortcutsBridge.shared.habitNames()
+  }
+}
+
+/// For an automation that runs when you touch a tag, stop an alarm or get somewhere.
+struct HabitDoneIntent: AppIntent {
+  static let title: LocalizedStringResource = "Habit done"
+  static let description = IntentDescription(
+    "Ticks a habit at this moment, without opening the app.",
+    categoryName: "Habits")
+
+  @Parameter(title: "Habit", optionsProvider: HabitNames())
+  var habit: String
+
+  static var parameterSummary: some ParameterSummary {
+    Summary("Tick \(\.$habit)")
+  }
+
+  func perform() async throws -> some IntentResult {
+    ShortcutsBridge.shared.done(habit)
+    return .result()
+  }
+}
