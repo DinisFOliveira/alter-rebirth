@@ -106,8 +106,13 @@ export default function AlterScreen() {
 
         <NextHabit state={state} now={now} />
         <LevelCard prog={prog} stage={levelStage} best={state.bestStage ?? 0} onPath={() => setPathOpen(true)} />
-        <AttributeRow />
-        <MonthCards today={today} />
+        {/* Not before there is a habit: four zeros and an empty box say nothing. */}
+        {state.habits.length ? (
+          <>
+            <AttributeRow />
+            <MonthCards today={today} />
+          </>
+        ) : null}
 
         <Modal visible={pathOpen} transparent animationType="fade" onRequestClose={closePath}>
           <View style={styles.backdrop}>
