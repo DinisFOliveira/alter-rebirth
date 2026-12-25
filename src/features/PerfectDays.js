@@ -109,7 +109,7 @@ export function dayStatus(state, d, today) {
   if (isVacation(state, d)) return 'away';
   if (isRestDay(state, d) || rulesOn(state, d).rough) return 'rest';
   if (d === today) return 'open';
-  if (!hasCore(state, d)) return 'before';
+  if (!hasCore(state, d)) return coreIdsOn(state, d).length ? 'away' : 'before'; // all of them were off
   if (isFirstDay(state, d)) return 'first';
   const core = coreIdsOn(state, d);
   const done = (state.completions[d] || []).filter((id) => core.includes(id)).length;

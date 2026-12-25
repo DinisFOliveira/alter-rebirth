@@ -17,6 +17,7 @@ import { habitLines, isAllDay } from './habitLines';
 import { kindOf } from './habitGoals';
 import { isWeekly, whenOf } from './habitPresets';
 import { weekOf } from './habitWeek';
+import { habitsOn } from './pauses';
 import { coreFor, coreHabitIds, isPerfectDay } from './program';
 import { progression } from './progression';
 import { isAsleep } from './sleep';
@@ -168,7 +169,7 @@ export function missingHabits(state, now) {
   const core = coreHabitIds(state);
   const early = nowHHMM(now) < EVENING;
   const focus = state.journal?.[shiftDay(day, -1)]?.focusHabit;
-  const left = state.habits.filter((h) => !done.includes(h.id) && !isOver(state, h, day) && (!isWeekly(h) || h.id === focus || weekOf(state, h, day).due) && !(early && whenOf(h) === 'evening'));
+  const left = habitsOn(state, day).filter((h) => !done.includes(h.id) && !isOver(state, h, day) && (!isWeekly(h) || h.id === focus || weekOf(state, h, day).due) && !(early && whenOf(h) === 'evening'));
   return [...left.filter((h) => core.includes(h.id)), ...left.filter((h) => !core.includes(h.id))];
 }
 
@@ -241,7 +242,7 @@ export function linesFor(state, now, level, turn = 0, first = null) {
   }
   // Nothing that counts can be done right now: it is for tonight, or it is over.
   if (!missing.some((h) => core.includes(h.id)) && (core.length ? !turn || !missing.length : !missing.length)) {
-    const later = state.habits.find((h) => (core.length ? core.includes(h.id) : !isWeekly(h)) && !done.includes(h.id) && !isOver(state, h, day));
+    const later = habitsOn(state, day).find((h) => (core.length ? core.includes(h.id) : !isWeekly(h)) && !done.includes(h.id) && !isOver(state, h, day));
     if (later) return { lines: PLAIN.tonight, habit: later.name };
     return { lines: core.length ? PLAIN.over : PLAIN.all };
   }

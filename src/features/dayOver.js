@@ -1,6 +1,7 @@
 /** When a day has nothing left to ask of you, and what the next one starts with (pure logic). */
 import { dayKey, shiftDay } from './dates';
 import { isWeekly, whenOf } from './habitPresets';
+import { habitsOn } from './pauses';
 import { coreHabitIds } from './program';
 import { progression } from './progression';
 import { isReviewed } from './review';
@@ -19,8 +20,10 @@ export function dayOver(state, now) {
 
 /** The habit tomorrow starts with: the one you picked in tonight's review, or else the first of your core. */
 export function tomorrowFirst(state, today) {
-  if (isVacation(state, shiftDay(today, 1))) return null;
-  const by = (id) => state.habits.find((h) => h.id === id);
+  const tomorrow = shiftDay(today, 1);
+  if (isVacation(state, tomorrow)) return null;
+  const habits = habitsOn(state, tomorrow);
+  const by = (id) => habits.find((h) => h.id === id);
   const picked = by(state.journal[today]?.focusHabit);
   if (picked) return picked;
   const core = coreHabitIds(state).map(by).filter((h) => h && !isWeekly(h));

@@ -10,6 +10,7 @@ import { isWeekly } from './habitPresets';
 import { timesOf } from './habitWeek';
 import { spendsBetween, eur } from './money';
 import { perObject } from './memo';
+import { habitsOn } from './pauses';
 import { coreFor, isPerfectDay } from './program';
 import { progression } from './progression';
 import { proteinMoment } from './proteinLine';
@@ -266,7 +267,7 @@ export function firstOf(state, today) {
   if (perfect && !before.some((d) => d >= start && isPerfectDay(state, d))) return { key: 'once:perfect', text: 'Your first perfect day. There is only ever one first.' };
   const back = progression(state, today).events.find((e) => e.type === 'comeback' && e.day === today);
   if (back) return { key: `once:back ${today}`, text: BACK[Math.floor(daysBetween('2026-01-01', today) / 7) % BACK.length] };
-  const daily = state.habits.filter((h) => !isWeekly(h));
+  const daily = habitsOn(state, today).filter((h) => !isWeekly(h));
   const all = (d) => daily.every((h) => state.completions[d]?.includes(h.id));
   if (daily.length >= 5 && all(today) && !before.some(all)) return { key: 'once:all', text: 'Everything. Even the extras. That never happened before.' };
   const past = before.reduce((n, d) => n + state.completions[d].length, 0);
