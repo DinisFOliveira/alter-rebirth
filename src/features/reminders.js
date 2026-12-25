@@ -4,14 +4,16 @@
  * as you've done it; what comes less often, up to DAYS_AHEAD (see remindersConfig.js). Every sync cancels everything and schedules again.
  */
 import { Platform } from 'react-native';
+import { requireOptionalNativeModule } from 'expo';
 import * as Notifications from 'expo-notifications';
 import { addDays, dayKey, shiftDay } from './dates';
+import { BUTTONS } from './notifyAnswers';
 import { nextInbody } from './plan';
 import { runningTimer } from './habitTimers';
 import { breakMinutes, haircutStatus, nextQuitMilestone } from './life';
 import { goTo } from './links';
 import { chargesOn, eur } from './money';
-import { AWAY_AFTER, AWAY_TIME, DAYS_AHEAD, awakeAt, awayReminder, daysNudges, daysReminders, isQuiet, promiseReminder, quietNow, thenLine } from './remindersConfig';
+import { AWAY_AFTER, AWAY_TIME, DAYS_AHEAD, awakeAt, awayReminder, daysNudges, daysReminders, isQuiet, laterNudges, promiseReminder, quietNow, thenLine } from './remindersConfig';
 import { roughReminder } from './quitRules';
 import { isVacation } from './wellbeing';
 
@@ -33,9 +35,17 @@ if (supported) {
       return { shouldPlaySound: show, shouldSetBadge: false, shouldShowBanner: show, shouldShowList: show };
     },
   });
+  // Buttons only where something writes the answer down with the app closed: the installed iPhone app, not Expo Go.
+  if (requireOptionalNativeModule('AlterShortcuts')) {
+    for (const [category, buttons] of Object.entries(BUTTONS)) {
+      Notifications.setNotificationCategoryAsync(category, buttons.map(({ id, title }) => ({ identifier: id, buttonTitle: title, options: { opensAppToForeground: false } }))).catch(() => {});
+    }
+  }
   // Tapping one goes to what it is about, also when that tap is what opened the app.
   let last = null;
   const tapped = (response) => {
+    // A button on it isn't opening it: see notifyAnswers.js.
+    if (response && response.actionIdentifier !== Notifications.DEFAULT_ACTION_IDENTIFIER) return;
     const { request, date } = response?.notification ?? {};
     const id = request && `${request.identifier} ${date}`;
     if (!id || id === last) return;
@@ -124,17 +134,23 @@ async function schedule(state) {
       trigger: { type: Notifications.SchedulableTriggerInputTypes.DATE, date: new Date(run.endsAt) },
     });
   }
-  const send = async ({ title, body, open }, date, day) => {
+  // `habits`, `left` and `at` are for the buttons: the iPhone reads them with the app closed (modules/alter-shortcuts).
+  const send = async ({ title, body, open, category, habits, left }, date, day) => {
     if (!later(date)) return;
-    await Notifications.scheduleNotificationAsync({ content: { title, body, data: { open, day } }, trigger: { type: Notifications.SchedulableTriggerInputTypes.DATE, date } });
+    await Notifications.scheduleNotificationAsync({ content: { title, body, data: { open, day, ...(habits ? { habits } : {}), ...(left ? { left, at: date.getTime() } : {}) }, ...(category ? { categoryIdentifier: category } : {}) }, trigger: { type: Notifications.SchedulableTriggerInputTypes.DATE, date } });
   };
   // What you asked for yourself comes with the daily reminders off too: the time you gave your coach, and a habit's own reminder.
   const word = promiseReminder(state, now.getTime());
   if (word) await send(word, new Date(word.at), state.prefs.promise.day); // one made just before midnight is still about the day before
   for (let i = 0; i < AWAY_AFTER; i += 1) {
     const day = dayKey(addDays(now, i));
-    for (const n of daysNudges(state, day, today)) await send(n, at(day, n.at), day);
+    for (const n of daysNudges(state, day, today)) {
+      const date = at(day, n.at);
+      // The time you picked is yours; an automatic one can wait for the end of a block.
+      await send(n, !n.picked && isQuiet(quiet, date.getTime()) ? new Date(quiet.to + SOON) : date, day);
+    }
   }
+  for (const n of laterNudges(state, now.getTime())) await send(n, new Date(n.at), n.day);
   if (!settings.on) return;
   for (let i = 0; i < DAYS_AHEAD; i += 1) {
     const day = dayKey(addDays(now, i));
@@ -189,7 +205,7 @@ async function schedule(state) {
     const soon = date === book;
     if (later(date)) {
       await Notifications.scheduleNotificationAsync({
-        content: { title: soon ? `💇 Haircut due in ${HAIRCUT_SOON} days` : '💇 Haircut time', body: soon ? 'A good moment to book it.' : '4 weeks since the last one. After it, log “Haircut” in Money or note it in Settings, under Life.', data: { open: 'today' } },
+        content: { title: soon ? `💇 Haircut due in ${HAIRCUT_SOON} days` : '💇 Haircut time', body: soon ? 'A good moment to book it.' : '4 weeks since the last one. After it, hold this and tap Done, or log “Haircut” in Money.', data: { open: 'today' }, categoryIdentifier: 'haircut' },
         trigger: { type: Notifications.SchedulableTriggerInputTypes.DATE, date },
       });
     }

@@ -1,26 +1,23 @@
 import React, { useState } from 'react';
-import { Pressable, StyleSheet, Switch, Text, useWindowDimensions, View } from 'react-native';
+import { Pressable, StyleSheet, Text, useWindowDimensions, View } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
 import Svg, { Circle, Defs, Line, LinearGradient, Path, Rect, Stop } from 'react-native-svg';
 import HabitAuto from './HabitAuto';
 import HabitIcon from './HabitIcon';
 import { STATS } from './alter';
-import { askToNotify } from './askToNotify';
 import { ProgressBar } from './components';
 import { dayKey, parseDay } from './dates';
 import { hillAt } from './gardenArt';
 import GoalRow from './GoalRow';
 import { goalOf } from './habitGoals';
 import { Hill, NightSky, Plant } from './HabitGarden';
-import { shiftTime } from './clock';
-import { nudgeTime } from './guide';
+import { PauseRow, ReminderRow } from './HabitReminder';
 import { STAGES, habitStats, heatMap } from './habitStats';
 import { timesOf } from './habitWeek';
 import { useHealth } from './health';
 import HowOften from './HowOften';
 import { dayName } from './moneyUi';
 import { useNow } from './now';
-import { supported } from './reminders';
 import { PageSheet, SheetScroll, SheetTitle } from './sheets';
 import { habitParts, useStore } from './store';
 import { colors, MIN_TAP, num, numBold } from './theme';
@@ -96,7 +93,8 @@ export function HabitBody({ habit: opened, onClose, onEdit }) {
       )}
       <HabitAuto habit={habit} />
       {/* The morning asks for the night by itself. */}
-      {goal?.kind === 'sleep' ? null : <Nudge habit={habit} />}
+      {mine && goal?.kind !== 'sleep' ? <ReminderRow habit={habit} /> : null}
+      {mine ? <PauseRow habit={habit} /> : null}
       {onEdit ? (
         <Pressable onPress={() => onEdit(habit)} accessibilityRole="button" style={({ pressed }) => [styles.nudge, { marginTop: 0 }, pressed && { opacity: 0.6 }]}>
           <Text style={[styles.nudgeText, { flex: 1 }]}>Edit habit</Text>
@@ -104,34 +102,6 @@ export function HabitBody({ habit: opened, onClose, onEdit }) {
         </Pressable>
       ) : null}
     </SheetScroll>
-  );
-}
-
-/** A reminder for this habit alone. "I forgot", said to your coach, turns it on: here is where it goes off again. */
-function Nudge({ habit }) {
-  const { state, setPref } = useStore();
-  const { [habit.id]: at, ...others } = state.prefs?.nudges ?? {};
-  const set = (time) => setPref('nudges', time ? { ...others, [habit.id]: time } : others);
-  const turn = async (on) => {
-    if (on && supported && !(await askToNotify().catch(() => true))) return;
-    set(on ? nudgeTime(state, habit.id) : null);
-  };
-  return (
-    <View style={styles.nudge}>
-      <Text style={[styles.nudgeText, { flex: 1 }]}>Remind me</Text>
-      {at ? (
-        <View style={styles.nudgeTime}>
-          <Pressable onPress={() => set(shiftTime(at, -15))} accessibilityRole="button" accessibilityLabel="15 minutes earlier" style={styles.nudgeStep}>
-            <Ionicons name="remove" size={20} color={colors.accentText} />
-          </Pressable>
-          <Text style={[styles.nudgeText, num]}>{at}</Text>
-          <Pressable onPress={() => set(shiftTime(at, 15))} accessibilityRole="button" accessibilityLabel="15 minutes later" style={styles.nudgeStep}>
-            <Ionicons name="add" size={20} color={colors.accentText} />
-          </Pressable>
-        </View>
-      ) : null}
-      <Switch value={!!at} onValueChange={turn} trackColor={{ true: colors.accent }} accessibilityLabel="Remind me of this habit" />
-    </View>
   );
 }
 
@@ -380,8 +350,6 @@ const styles = StyleSheet.create({
   note: { color: '#C3CAEA', fontSize: 14, lineHeight: 19, marginTop: 2 },
   muted: { color: colors.muted, fontSize: 14, flexShrink: 1, ...num },
   nudge: { flexDirection: 'row', alignItems: 'center', gap: 12, minHeight: MIN_TAP, marginTop: 12, marginBottom: 12 },
-  nudgeTime: { flexDirection: 'row', alignItems: 'center' },
-  nudgeStep: { width: MIN_TAP, height: MIN_TAP, alignItems: 'center', justifyContent: 'center' },
   nudgeText: { color: colors.text, fontSize: 17, fontWeight: '600' },
   small: { color: colors.muted, fontSize: 12, ...num },
   line: { position: 'absolute', right: 4, color: colors.muted, fontSize: 11 },

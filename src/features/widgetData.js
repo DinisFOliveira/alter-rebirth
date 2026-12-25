@@ -14,6 +14,7 @@ import { daySummary, eur, monthSummary } from './money';
 import { remaining } from './nutrition';
 import { shortDate } from './plan';
 import { fmt } from './planUi';
+import { habitsOn } from './pauses';
 import { coreFor, programStatus } from './program';
 import { progression } from './progression';
 import { habitParts, isWeekly } from './store';
@@ -75,7 +76,7 @@ export function habitGroups(state, day, counts) {
     const part = timed ? (counts[timed.count] || 0) / timed.min : (goalToday(state, h, counts, day)?.part ?? 0);
     return Math.min(1, Math.round(part * 20) / 20);
   };
-  const rows = state.habits.flatMap((h) => {
+  const rows = habitsOn(state, day).flatMap((h) => {
     const weekly = isWeekly(h);
     const done = habitDone(state, h, day);
     const dot = { key: h.id, icon: iconIn(state.habits, h), emoji: h.emoji || '⭐', short: initials(h.name), done, core: core.includes(h.id), progress: progress(h) };

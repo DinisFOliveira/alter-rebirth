@@ -2,6 +2,7 @@
 // A day is "perfect" when every core habit was completed that day.
 
 import { dayKey, daysBetween } from './dates';
+import { isPaused } from './pauses';
 import { isCustomPlan, phaseFor, phaseInfoFor } from './plan';
 import { examsOn } from './wellbeing';
 
@@ -26,8 +27,8 @@ export function coreIdsOn(state, day) {
   return ids || state.program?.coreIds || [];
 }
 
-/** All your core habits on a day: today's, or the ones that applied back then. */
-export const wholeCore = (state, day) => (day >= dayKey() ? coreHabitIds(state) : coreIdsOn(state, day));
+/** All your core habits on a day: today's, or the ones that applied back then. One turned off for a while isn't in them. */
+export const wholeCore = (state, day) => (day >= dayKey() ? coreHabitIds(state) : coreIdsOn(state, day)).filter((id) => !isPaused(state, id, day));
 
 /** Of these core habits, the ones that count on a day: only a few in exams, and never one that isn't in your core. */
 function counted(state, day, core) {
@@ -47,7 +48,7 @@ export const hasCore = (state, day) => coreFor(state, day).length > 0;
 function coreBefore(state, day) {
   const history = state.program?.coreHistory || [];
   const i = history.findIndex((e) => e.from === day);
-  return i > 0 ? history[i - 1].ids : [];
+  return i > 0 ? history[i - 1].ids.filter((id) => !isPaused(state, id, day)) : [];
 }
 
 /**

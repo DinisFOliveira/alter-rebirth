@@ -30,8 +30,8 @@ const LATEST = 30; // the last month of ticks: a new routine shows soon
 const NIGHT = 4 * 60; // 00:30 comes after 23:30, so a day of times starts at 04:00
 const SPREAD = 180; // the middle half within three hours, or there is no usual time
 
-/** The hour a habit usually gets done, 'HH:MM' to the nearest 5 minutes; null with few times, or times all over the day. */
-export function usualTime(state, habitId) {
+/** The minutes since 04:00 at which it was ticked lately, earliest first; empty with too few to say anything. */
+function lately(state, habitId) {
   const mins = Object.keys(state.tickedAt || {})
     .sort()
     .map((d) => state.tickedAt[d]?.[habitId])
@@ -39,8 +39,24 @@ export function usualTime(state, habitId) {
     .slice(-LATEST)
     .map((t) => (toMin(t) - NIGHT + 1440) % 1440)
     .sort((a, b) => a - b);
-  if (mins.length < MIN_TIMES) return null;
-  const at = (part) => mins[Math.round((mins.length - 1) * part)];
-  if (at(0.75) - at(0.25) > SPREAD) return null;
-  return fromMin(Math.round((at(0.5) + NIGHT) / 5) * 5);
+  return mins.length < MIN_TIMES ? [] : mins;
+}
+const partOf = (mins, part) => mins[Math.round((mins.length - 1) * part)];
+const toFive = (mins) => Math.round(mins / 5) * 5;
+
+/** The hour a habit usually gets done, 'HH:MM' to the nearest 5 minutes; null with few times, or times all over the day. */
+export function usualTime(state, habitId) {
+  const mins = lately(state, habitId);
+  if (!mins.length || partOf(mins, 0.75) - partOf(mins, 0.25) > SPREAD) return null;
+  return fromMin(toFive(partOf(mins, 0.5) + NIGHT));
+}
+
+const MOSTLY = 0.8;
+const LATER = 15;
+/** The hour by which it is done four days in five, and a little: past it, today is not going as usual. Null with few times. */
+export function lateTime(state, habitId) {
+  const mins = lately(state, habitId);
+  if (!mins.length) return null;
+  // After midnight belongs to the next day already: the latest it can be is five to.
+  return fromMin(Math.min(toFive(partOf(mins, MOSTLY) + NIGHT + LATER), 1440 - 5));
 }

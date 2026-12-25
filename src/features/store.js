@@ -1,13 +1,13 @@
 import React, { createContext, useContext, useEffect, useState } from 'react';
 import { Alert } from 'react-native';
 import { shareText } from './backup';
-import { addDays, dayKey, parseDay, shiftDay } from './dates';
+import { addDays, dayKey, parseDay } from './dates';
 import { NEW_RULES, levelInfo, progression } from './progression';
 import { quickPlan } from './quickPlan';
 import { BREAKFAST_HABIT, DEFAULT_CORE, HABIT_PARTS, MACROS_HABIT, PLAN_HABITS, PRESETS_VERSION, SKINCARE, SLEEP_HABIT, WEEK_REVIEW_HABIT, isWeekly, nameKey, withShortNames } from './habitPresets';
 import { askedOf, edited, goalOf, habitKey, kindOf, reachedOn, sleepGoal, withGoal, withGoals, withValue } from './habitGoals';
 import { withFinished, withToggled, without } from './habitTimers';
-import { gymFollows, timesForNew, timesOf, weekOf, withTimes } from './habitWeek';
+import { gymFollows, timesForNew, timesOf, withTimes } from './habitWeek';
 import { withTickTimes } from './tickTimes';
 import { DEFAULT_PLAN, EMPTY_BODY, cycleFor, isCustomPlan, shortDate } from './plan';
 import { forgetCopies, keepCopy, loadSaved, readUnread, save } from './saved';
@@ -34,8 +34,8 @@ import { counts, kindInfo, walletTotal, withWorth } from './wallet';
 import { EMPTY_NUTRITION, QUICK_ADD, entryTime, entryTotals, foodTargets, kcalGoal, mealForTime } from './nutrition';
 import { focusTicks, hadBreakfast, macrosHit, reviewTicks } from './selfTicks';
 import { NIGHT_ENDS } from './review';
-import { coreFor } from './program';
-import { examsOn, isVacation, withBadDay, withTimeOff, withoutTimeOff } from './wellbeing';
+import { withPause, withoutPause } from './pauses';
+import { withBadDay, withTimeOff, withoutTimeOff } from './wellbeing';
 
 export { addDays, dayKey };
 
@@ -140,6 +140,7 @@ function makeDefaultState() {
     timer: null, // { mode: 'focus' | 'break', startedAt, endsAt } while a focus timer runs
     habitTimers: {}, // { habitId: { day, total, left, endsAt } } countdowns on habits, see habitTimers.js
     vacations: [], // [{ from, to, why, ids }] time off, see wellbeing.js
+    pauses: {}, // { habitId: [{ from, to }] } habits turned off for a while, see pauses.js
     money: { ...EMPTY_MONEY }, // spends, budget, subscriptions, goals, wish list, wallet: see money.js and wallet.js
     nutrition: { ...EMPTY_NUTRITION }, // calorie goal, food diary, exercise: see nutrition.js
     water: {}, // { day: ml } logged in the app, see water.js
@@ -371,32 +372,7 @@ export function computeXp(state) {
 
 export { levelInfo };
 
-/** Away, a rough day or, for a habit they don't ask for, exams: not done, it doesn't end its streak, it only waits. */
-export const isDayOff = (state, day, habitId) =>
-  !!state.badDays?.[day] || isVacation(state, day) || (!!habitId && !!examsOn(state, day) && !coreFor(state, day).includes(habitId));
-/** The same for a week with a day like that in it, by its Sunday or any other day it ends on. */
-export const isWeekOff = (state, end, habitId) => Array.from({ length: 7 }, (_, i) => shiftDay(end, -i)).some((d) => isDayOff(state, d, habitId));
-
-/** Consecutive days the habit was done, ending today (or yesterday if today isn't done yet). */
-export function habitStreak(state, habitId, now = new Date()) {
-  const done = (k) => (state.completions[k] || []).includes(habitId);
-  let d = dayKey(now);
-  if (!done(d)) d = shiftDay(d, -1);
-  let n = 0;
-  for (; done(d) || isDayOff(state, d, habitId); d = shiftDay(d, -1)) if (done(d)) n += 1;
-  return n;
-}
-
-/** Consecutive weeks a habit was done as many times as it asks for, ending this week (or last week if not there yet). */
-export function habitWeekStreak(state, habitId, now = new Date()) {
-  const habit = [...state.habits, ...(state.archivedHabits || [])].find((h) => h.id === habitId) || { id: habitId, per: 'week' };
-  const done = (k) => weekOf(state, habit, k).met;
-  let sunday = dayKey(addDays(now, (7 - now.getDay()) % 7)); // the end of this week
-  if (!done(dayKey(now))) sunday = shiftDay(sunday, -7);
-  let n = 0;
-  for (; done(sunday) || isWeekOff(state, sunday, habitId); sunday = shiftDay(sunday, -7)) if (done(sunday)) n += 1;
-  return n;
-}
+export { habitStreak, habitWeekStreak, isDayOff, isWeekOff } from './habitRuns';
 
 const PROGRAM_KEYS = ['programs', 'programId', 'daysPerWeek', 'split'];
 /** The state after a change, with Gym asking for the workouts of the program you follow now. */
@@ -679,8 +655,19 @@ export function StoreProvider({ children }) {
         const program = coreIds.length !== (s.program.coreIds || []).length ? withCore(s.program, coreIds) : s.program;
         const habit = s.habits.find((h) => h.id === habitId);
         const archivedHabits = [...(s.archivedHabits || []).filter((h) => h.id !== habitId), ...(habit ? [habit] : [])];
-        return { habits: s.habits.filter((h) => h.id !== habitId), archivedHabits, program, habitTimers: without(s.habitTimers, habitId) };
+        return { habits: s.habits.filter((h) => h.id !== habitId), archivedHabits, program, habitTimers: without(s.habitTimers, habitId), pauses: withoutPause(s, habitId, dayKey()) };
       });
+    },
+    /** Turns a habit off for a week, or for a week more. What you had promised about it goes too. */
+    pauseHabit(habitId) {
+      update((s) => ({
+        pauses: withPause(s, habitId, dayKey()),
+        habitTimers: without(s.habitTimers, habitId),
+        ...(s.prefs?.promise?.id === habitId ? { prefs: { ...s.prefs, promise: null } } : {}),
+      }));
+    },
+    resumeHabit(habitId) {
+      update((s) => ({ pauses: withoutPause(s, habitId, dayKey()) }));
     },
     /** Returns its id, to open its page. */
     addQuit(name) {

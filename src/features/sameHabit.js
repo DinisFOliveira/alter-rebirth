@@ -78,12 +78,15 @@ export function merged(s, { keep, drop, habit }) {
     return keep in rest ? rest : { ...rest, [keep]: had };
   };
   const { [drop]: _, ...habitTimers } = s.habitTimers || {};
+  const { [drop]: __, ...pauses } = s.pauses || {};
   const at = Math.min(...[keep, drop].map((id) => s.habits.findIndex((h) => h.id === id)));
   const habits = s.habits.filter((h) => h.id !== keep && h.id !== drop);
   habits.splice(at, 0, habit);
   return {
     habits,
     habitTimers,
+    pauses,
+    prefs: { ...s.prefs, nudges: move(s.prefs?.nudges) },
     completions: eachDay(s.completions, (ids) => swap(ids, keep, drop)),
     tickedAt: eachDay(s.tickedAt, move),
     badDays: eachDay(s.badDays, (v) => (v?.ids ? { ...v, ids: swap(v.ids, keep, drop) } : v)),

@@ -52,13 +52,13 @@ function calendar(state, today) {
     for (let d = first; d <= today; d = shiftDay(d, 1)) days.push(d);
     const off = days.map((d) => isDayOff(state, d));
     const exams = (state.vacations || []).some((v) => v.why === 'exams');
-    known.set(today, { ticks, days, off, exams, weekday: (parseDay(first).getDay() + 6) % 7, stats: new Map() });
+    known.set(today, { ticks, days, off, exams, paused: state.pauses || {}, weekday: (parseDay(first).getDay() + 6) % 7, stats: new Map() });
   }
   return known.get(today);
 }
 
-/** The days that don't count for a habit: in exams, only for the ones they don't ask for. */
-const offFor = (state, { days, off, exams }, habit) => (exams ? days.map((d) => isDayOff(state, d, habit.id)) : off);
+/** The days that don't count for a habit: its own when it was turned off, and in exams only for the ones they don't ask for. */
+const offFor = (state, { days, off, exams, paused }, habit) => (exams || paused[habit.id] ? days.map((d) => isDayOff(state, d, habit.id)) : off);
 
 /** How many times a week a habit asks for: as many as it says, the workouts of your program for a daily Gym, or every day. */
 function timesAWeek(state, habit) {

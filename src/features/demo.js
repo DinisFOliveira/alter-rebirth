@@ -21,7 +21,7 @@ import { placesOf, pointsFor, pointsIn, worth } from './strongest';
 import { exerciseInfo, fromLibrary, makeSession } from './training';
 import { STEPS, walletTotal } from './wallet';
 
-export const DEMO_VERSION = 26;
+export const DEMO_VERSION = 27;
 
 const DAYS = 135;
 const GOOD = 0.75; // of the days; on the others some things still get done, which makes it about 75% in all
@@ -177,6 +177,9 @@ const COUNTED = { Cardio: { times: 2, at: '18:30', days: { 3: 0.86, 6: 0.72, 0: 
 const GOALS = { [WATER_HABIT]: { kind: 'water', goal: 3000 }, [SLEEP_HABIT]: { kind: 'sleep', goal: 420 }, [STEPS_HABIT]: { kind: 'steps', goal: 8000 } };
 const TIMES = { [PLAN_HABITS.gym]: 4, Cardio: COUNTED.Cardio.times };
 const WEEKLY = { 'Meal prep': 0, 'Call family': 6 }; // the day of the week each tends to happen (0: Sunday)
+
+/** The one turned off for a week (see pauses.js). */
+const OFF_HABIT = 'Meditate';
 
 const presets = Object.fromEntries(HABIT_GROUPS.flatMap((g) => g.habits).map((h) => [h[0], h]));
 const habitOf = (name) => {
@@ -365,6 +368,14 @@ function makeUp(seed, now) {
     delete tickedAt[d]?.[read];
   }
 
+  // One of them is off for a week and comes back by itself.
+  const off = habitOf(OFF_HABIT).id;
+  const pause = { from: shiftDay(today, -2), to: shiftDay(today, 4) };
+  for (let d = pause.from; d <= today; d = shiftDay(d, 1)) {
+    completions[d] = (completions[d] || []).filter((x) => x !== off);
+    delete tickedAt[d]?.[off];
+  }
+
   // ----- Reviews: how a day felt goes with how it went -----
   const journal = {};
   for (const { day, good, away, weekday } of days) {
@@ -457,6 +468,7 @@ function makeUp(seed, now) {
     focus,
     focusTime,
     vacations: [{ ...holiday, why: 'holiday' }],
+    pauses: { [off]: [pause] },
     badDays: { [days[badWeek + 2].day]: { ids: [PLAN_HABITS.weighIn, PLAN_HABITS.logFood].map((name) => habitOf(name).id) } },
     quits: [
       { id: 'demo-q1', name: 'Energy drinks', startedAt: now.getTime() - 47.3 * DAY_MS, bestMs: 47.3 * DAY_MS, cleanMs: 31 * DAY_MS, resets: 1, perDay: 2, kept: 62, plan: { pull: 'tired', instead: 'Cold sparkling water' } },
