@@ -8,7 +8,7 @@
  *   diary: { [day]: [{ id, meal, at?, name, serving, servings, kcal, protein, carbs, fat, brand?, code?, grams? }] }
  *          (numbers per serving; grams = what one serving weighs, when known;
  *          at = 'HH:MM' it was eaten, older entries go by when they were logged)
- *   exercise: { [day]: [{ id, name, kcal }] },
+ *   exercise: { [day]: [{ id, name, kcal }] }, and the watch's: see healthExercise.js
  *   foods: [food],    foods you created (with a barcode when you scanned one)
  *   recent: [food]    the last foods you logged; `last`: how many servings, when it wasn't one
  *   done: { [day]: true }                                        days you marked as fully logged
@@ -308,14 +308,18 @@ export function workoutKcal(state, day) {
 }
 
 /**
- * Exercise for a day: what you logged, plus the finished workout when you're on a custom goal
- * (the year plan's maintenance already counts the gym).
+ * Exercise for a day: what you typed, what the watch recorded (see healthExercise.js) and the workout finished here,
+ * which is the watch's own when it recorded one. The year plan's maintenance already counts the gym: there those are
+ * `planned`, shown without adding their calories.
  */
 export function dayExercise(state, day) {
-  const logged = state.nutrition?.exercise?.[day] || [];
-  const auto = state.nutrition?.goal?.mode === 'custom' ? workoutKcal(state, day) : 0;
-  const list = auto ? [{ id: 'workout', name: `Strength workout (${state.training.sessions[day].watch?.kcal ? 'your watch' : 'estimate'})`, kcal: auto, auto: true }, ...logged] : logged;
-  return { list, kcal: list.reduce((n, e) => n + e.kcal, 0) };
+  const saved = state.nutrition?.exercise?.[day] || [];
+  const planned = state.nutrition?.goal?.mode === 'custom' ? {} : { planned: true };
+  const worn = state.training?.sessions?.[day]?.watch;
+  const gym = saved.some((e) => e.strength) || (planned.planned && !worn?.kcal) ? 0 : workoutKcal(state, day);
+  const own = gym ? [{ id: 'workout', name: `Strength workout (${worn?.kcal ? 'your watch' : 'estimate'})`, kcal: gym, auto: true, ...planned }] : [];
+  const list = [...own, ...saved.filter((e) => !e.gone).map((e) => (e.strength ? { ...e, ...planned } : e))];
+  return { list, kcal: list.reduce((n, e) => n + (e.planned ? 0 : e.kcal), 0) };
 }
 
 /** The calories a day asks for, exercise in it: the number the diary counts down from. */
