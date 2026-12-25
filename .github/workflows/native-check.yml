@@ -243,11 +243,30 @@ jobs:
           xcrun simctl terminate "$udid" "$id" || true
           xcrun simctl install "$udid" "$app"
           TZ="$(cat "$out/zone.txt")" node .github/native-check/seed.cjs "$(xcrun simctl get_app_container "$udid" "$id" data)" "$id"
-          if [[ "$MESSAGE" != *"only blur"* ]]; then
+          # "only blur", "only reminders": those alone.
+          wants() { [[ "$MESSAGE" != *"only "* || "$MESSAGE" == *"only $1"* ]]; }
+          if wants pages; then
             run testPages || failed=1
             run testWidgets || failed=1
             run testGoals || failed=1
           fi
+          # Reminders that come with the app closed, and what their buttons leave behind.
+          if wants reminders; then
+            xcrun simctl terminate "$udid" "$id" || true
+            data="$(xcrun simctl get_app_container "$udid" "$id" data)"
+            REMIND=1 TZ="$(cat "$out/zone.txt")" node .github/native-check/seed.cjs "$data" "$id"
+            (while true; do
+              if [ -f "$out/pending" ]; then
+                find "$HOME/Library/Developer/CoreSimulator/Devices/$udid/data/Library/UserNotifications" -name 'Pending*' -exec plutil -p {} \; > "$out/pending-$(cat "$out/pending").txt" 2>&1
+                rm -f "$out/pending"
+              fi
+              sleep 1
+            done) & waiting=$!
+            run testReminders || failed=1
+            kill "$waiting"
+            TZ="$(cat "$out/zone.txt")" node .github/native-check/answers.cjs "$data" "$id" | tee "$out/answers.txt" || failed=1
+          fi
+          if ! wants blur; then exit $failed; fi
           # The same with the money blurred, on an iPhone that knows a face.
           xcrun simctl terminate "$udid" "$id" || true
           BLUR=1 TZ="$(cat "$out/zone.txt")" node .github/native-check/seed.cjs "$(xcrun simctl get_app_container "$udid" "$id" data)" "$id"
