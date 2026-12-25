@@ -1,8 +1,10 @@
-import React from 'react';
+import React, { useState } from 'react';
 import { Pressable, Switch, Text, View } from 'react-native';
 import { Card } from './components';
 import { askToNotify } from './askToNotify';
 import { REMINDERS, shiftTime, supported, timeOf } from './reminders';
+import { habitOfReminder } from './habitReminders';
+import QuietSheet from './QuietSheet';
 import { EXTRA_REMINDERS, PUSHY, isSupport } from './remindersConfig';
 import { useHealth } from './health';
 import { NIGHT_SCREEN, scheduleGuess, usualSleep, withSchedule } from './sleep';
@@ -27,6 +29,7 @@ function Stepper({ label, onPress, a11y }) {
 export default function RemindersCard() {
   const { state, setReminders } = useStore();
   const settings = state.reminders;
+  const [choosing, setChoosing] = useState(false);
   const { on: health } = useHealth();
   const nightOn = !settings.nightOff && !!settings.schedule;
 
@@ -109,7 +112,8 @@ export default function RemindersCard() {
 
       {settings.on ? (
         <View style={{ marginTop: 6 }}>
-          {[...REMINDERS, ...EXTRA_REMINDERS].filter((r) => !(isSupport(state) && PUSHY.includes(r.key))).map((r) => {
+          {/* The ones a habit of yours took over are on its own page. */}
+          {[...REMINDERS, ...EXTRA_REMINDERS].filter((r) => !(isSupport(state) && PUSHY.includes(r.key)) && !habitOfReminder(state, r.key) && (r.key !== 'race' || state.board)).map((r) => {
             const enabled = !settings.off?.[r.key];
             const time = r.time ? timeOf(settings, r.key) : null;
             return (
@@ -121,6 +125,11 @@ export default function RemindersCard() {
                   accessibilityLabel={`${r.label} reminder`}
                 />
                 <Text style={[styles.label, !enabled && { color: colors.muted }]}>{r.label}</Text>
+                {r.key === 'habits' && enabled && state.program?.coreIds?.length ? (
+                  <Pressable onPress={() => setChoosing(true)} accessibilityRole="button" style={({ pressed }) => [styles.choose, pressed && { opacity: 0.6 }]}>
+                    <Text style={styles.chooseText}>Choose</Text>
+                  </Pressable>
+                ) : null}
                 {time && enabled ? (
                   <View style={styles.time}>
                     <Stepper label="−" a11y={`${r.label} 15 minutes earlier`} onPress={() => move(r.key, -15)} />
@@ -135,6 +144,7 @@ export default function RemindersCard() {
           })}
         </View>
       ) : null}
+      <QuietSheet visible={choosing} onClose={() => setChoosing(false)} />
     </Card>
   );
 }
@@ -148,6 +158,8 @@ const styles = accentStyles(() => ({
   name: { color: colors.text, fontSize: 15, fontWeight: '600' },
   label: { color: colors.text, fontSize: 15, fontWeight: '600', flex: 1 },
   time: { flexDirection: 'row', alignItems: 'center' },
+  choose: { minHeight: MIN_TAP, justifyContent: 'center', paddingHorizontal: 8 },
+  chooseText: { color: colors.accentText, fontSize: 15, fontWeight: '700' },
   timeText: { color: colors.text, fontSize: 15, fontWeight: '700', ...num, minWidth: 48, textAlign: 'center' },
   step: { width: MIN_TAP, height: MIN_TAP, alignItems: 'center', justifyContent: 'center' },
   stepText: { color: colors.accentText, fontSize: 22, fontWeight: '700' },

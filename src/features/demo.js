@@ -21,7 +21,7 @@ import { placesOf, pointsFor, pointsIn, worth } from './strongest';
 import { exerciseInfo, fromLibrary, makeSession } from './training';
 import { STEPS, walletTotal } from './wallet';
 
-export const DEMO_VERSION = 26;
+export const DEMO_VERSION = 28;
 
 const DAYS = 135;
 const GOOD = 0.75; // of the days; on the others some things still get done, which makes it about 75% in all
@@ -39,9 +39,12 @@ function demoBoard(training, today, name) {
     return [0, ...steps].map((_, i, list) => from + ((to - from) * list.slice(0, i + 1).reduce((a, b) => a + b, 0)) / all);
   };
   const best = Object.fromEntries(Object.entries(mine.lifts).map(([lift, set]) => [lift, worth(lift, set)]));
-  // `on`: the sets of each day of the week, from Monday. `does`: their exercises, and how strong next to you.
-  const friend = (id, who, { seed, on, does, gain, weeks, records }) => {
+  // `on`: the sets of each day of the week, from Monday. `lead`: always this many ahead of you instead, so that your next workout
+  // passes them. `does`: their exercises, and how strong next to you.
+  const friend = (id, who, { seed, on, lead, does, gain, weeks, records }) => {
     const by = mine.week.by.map((_, i) => on.slice(0, i + 1).reduce((a, b) => a + b, 0));
+    const total = mine.week.sets + (lead || 0);
+    if (lead) by.forEach((n, i) => (by[i] = i === by.length - 1 ? total : Math.min(n, total)));
     const days = on.slice(0, by.length).filter(Boolean).length;
     const lifts = Object.fromEntries(
       Object.entries(does).map(([lift, part], i) => {
@@ -67,7 +70,7 @@ function demoBoard(training, today, name) {
   const members = [
     { id: 'demo-me', name, at, scores: mine },
     friend('demo-b1', 'Rui', {
-      seed: 11, on: [16, 0, 18, 0, 17, 0, 0], gain: 0.05, records: 17, weeks: [48, 50, 0, 51, 49, 52, 50, 51],
+      seed: 11, on: [16, 0, 18, 0, 17, 0, 0], lead: 7, gain: 0.05, records: 17, weeks: [48, 50, 0, 51, 49, 52, 50, 51],
       does: { 'Bench press': 1.05, 'Incline bench press': 0.92, 'Overhead press': 0.94, 'T-bar row': 0.9, 'Lat pulldown': 0.9, 'Barbell shrug': 1.08, 'EZ-bar curl': 0.94, 'Skull crusher': 0.9, 'Machine lateral raise': 0.86, Squat: 0.88, 'Leg press': 0.9, 'Leg curl': 0.86, 'Rope hammer curl': 1.06, 'Machine crunch': 0.9 },
     }),
     friend('demo-b2', 'Marta', {
@@ -177,6 +180,9 @@ const COUNTED = { Cardio: { times: 2, at: '18:30', days: { 3: 0.86, 6: 0.72, 0: 
 const GOALS = { [WATER_HABIT]: { kind: 'water', goal: 3000 }, [SLEEP_HABIT]: { kind: 'sleep', goal: 420 }, [STEPS_HABIT]: { kind: 'steps', goal: 8000 } };
 const TIMES = { [PLAN_HABITS.gym]: 4, Cardio: COUNTED.Cardio.times };
 const WEEKLY = { 'Meal prep': 0, 'Call family': 6 }; // the day of the week each tends to happen (0: Sunday)
+
+/** The one turned off for a week (see pauses.js). */
+const OFF_HABIT = 'Meditate';
 
 const presets = Object.fromEntries(HABIT_GROUPS.flatMap((g) => g.habits).map((h) => [h[0], h]));
 const habitOf = (name) => {
@@ -365,6 +371,14 @@ function makeUp(seed, now) {
     delete tickedAt[d]?.[read];
   }
 
+  // One of them is off for a week and comes back by itself.
+  const off = habitOf(OFF_HABIT).id;
+  const pause = { from: shiftDay(today, -2), to: shiftDay(today, 4) };
+  for (let d = pause.from; d <= today; d = shiftDay(d, 1)) {
+    completions[d] = (completions[d] || []).filter((x) => x !== off);
+    delete tickedAt[d]?.[off];
+  }
+
   // ----- Reviews: how a day felt goes with how it went -----
   const journal = {};
   for (const { day, good, away, weekday } of days) {
@@ -467,6 +481,7 @@ function makeUp(seed, now) {
     focusTime,
     screen,
     vacations: [{ ...holiday, why: 'holiday' }],
+    pauses: { [off]: [pause] },
     badDays: { [days[badWeek + 2].day]: { ids: [PLAN_HABITS.weighIn, PLAN_HABITS.logFood].map((name) => habitOf(name).id) } },
     quits: [
       { id: 'demo-q1', name: 'Energy drinks', startedAt: now.getTime() - 47.3 * DAY_MS, bestMs: 47.3 * DAY_MS, cleanMs: 31 * DAY_MS, resets: 1, perDay: 2, kept: 62, plan: { pull: 'tired', instead: 'Cold sparkling water' } },

@@ -4,12 +4,13 @@
  * back at that time, and when a habit slips it asks why and changes something.
  *
  * What it keeps, all in state.prefs: why (your own words), promise { id, at, day }, whys { day: { id, why } },
- * nudges { habitId: 'HH:MM' }, dropped { day, ids } (what you said no to today), weekHabit { id, from } (the one your
+ * nudges { habitId: when it reminds you, see habitReminders.js }, dropped { day, ids } (what you said no to today), weekHabit { id, from } (the one your
  * last week's story picked) and tidied { habitId: day } (what you said to keep, see tidy below).
  */
 import { fromMin, nowHHMM, shiftTime, toMin } from './clock';
 import { dayKey, parseDay, shiftDay } from './dates';
 import { missingHabits } from './alterLines';
+import { MANY, automatic } from './habitReminders';
 import { PLAN_HABITS, isWeekly, nameKey } from './habitPresets';
 import { isGym } from './habitWeek';
 import { coreFor, coreHabitIds } from './program';
@@ -182,16 +183,20 @@ const AUTOMATIC = 0.95;
 
 /**
  * One question a week, at most, to keep the app no bigger than you need: { kind, habit } or null.
+ * - 'many': your core habits can send you many notifications; { count }. It comes first, and only once.
  * - 'rest': Gym asks every day and your program doesn't, so every day of rest looks like a miss ({ times }: its workouts a week).
  * - 'heavy': a core habit missed on five of the last seven days that counted. It costs you every day and gives nothing.
  * - 'unused': a habit not done in two weeks.
  * - 'automatic': a core habit done practically every day for two months. It is yours now, and its place can go to a harder one.
  */
 export function tidy(state, today) {
+  const count = automatic(state).length;
+  if (count >= MANY && !state.prefs?.quietAsked) return { kind: 'many', count };
   const from = state.program?.judgeFrom ?? today;
   const kept = state.prefs?.tidied || {};
   if (pressure(state, today) === 2 || Object.values(kept).some((d) => d > shiftDay(today, -ONE_A_WEEK))) return null;
-  const open = (h) => h && !(kept[h.id] > shiftDay(today, -ASK_AGAIN));
+  // One you turned off says nothing about how it goes.
+  const open = (h) => h && !(kept[h.id] > shiftDay(today, -ASK_AGAIN)) && !(state.pauses?.[h.id] || []).some((p) => p.to > shiftDay(today, -UNUSED));
   const find = (id) => state.habits.find((h) => h.id === id);
   const counted = (n) => Array.from({ length: n }, (_, i) => shiftDay(today, -1 - i)).filter((d) => d >= from && !isVacation(state, d) && !state.badDays?.[d]);
   const did = (id, days) => days.filter((d) => (state.completions?.[d] || []).includes(id)).length;

@@ -34,8 +34,8 @@ function Stat({ value, label }) {
   );
 }
 
-/** The top of a finished workout: how it went, without anything to fill in. `onKeep`: puts today's changes in the program, null when there are none. `complex`: the muscles in full (see MuscleMap). */
-export default function WorkoutDone({ training, weights, day, today, alterName, onMenu, onKeep = null, complex = false }) {
+/** The top of a finished workout: how it went, without anything to fill in. `race`: how it left you among your friends (raceLine in raceOrders.js), or null. `onKeep`: puts today's changes in the program, null when there are none. `complex`: the muscles in full (see MuscleMap). */
+export default function WorkoutDone({ training, weights, day, today, alterName, onMenu, race = null, onKeep = null, complex = false }) {
   const r = workoutReport(training, weights, day);
   if (!r) return null;
   const best = against(r, today);
@@ -75,6 +75,7 @@ export default function WorkoutDone({ training, weights, day, today, alterName, 
       ) : null}
       {best ? <Text style={[styles.against, best.up && { color: colors.accent2 }]}>{best.up ? `↑ ${best.text}` : best.text}</Text> : null}
 
+      {race ? <Text style={race.passed ? styles.gold : styles.against}>🏁 {race.text}</Text> : null}
       {r.milestones.map((m) => (
         <Text key={m.key} style={styles.gold}>
           ⭐ {milestoneText(m)}

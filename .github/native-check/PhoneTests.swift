@@ -26,7 +26,7 @@ final class PhoneTests: XCTestCase {
 
   private func say(_ line: String) {
     report.append(line)
-    let file = name.contains("Swipes") ? "swipes" : name.contains("Widgets") ? "widgets" : name.contains("Goals") ? "goals" : name.contains("Blur") ? "blur" : "pages"
+    let file = name.contains("Swipes") ? "swipes" : name.contains("Widgets") ? "widgets" : name.contains("Goals") ? "goals" : name.contains("Blur") ? "blur" : name.contains("Reminders") ? "reminders" : "pages"
     try? report.joined(separator: "\n").write(to: folder.appendingPathComponent("\(file).txt"), atomically: true, encoding: .utf8)
   }
 
@@ -232,12 +232,13 @@ final class PhoneTests: XCTestCase {
       for name in ["Allow", "OK"] where springboard.buttons[name].exists { springboard.buttons[name].tap(); sleep(2) }
     }
     tap()
-    XCTAssertTrue(any("Tap to show").waitForExistence(timeout: 15), "The link didn't open the wallet")
+    XCTAssertTrue(any("Amounts hidden").waitForExistence(timeout: 15), "The link didn't open the wallet")
     sleep(5) // the question comes when the app is on screen, and the simulator is slow
     shoot("blur-1-asks")
     face("nomatch")
     shoot("blur-2-not-you")
-    for name in ["Cancel"] where springboard.buttons[name].exists { springboard.buttons[name].tap() }
+    let cancel = springboard.buttons["Cancel"].firstMatch
+    if cancel.exists { cancel.tap() }
     sleep(3)
     shoot("blur-3-still")
     XCTAssertFalse(total.exists, "Shown to somebody else")
@@ -250,6 +251,81 @@ final class PhoneTests: XCTestCase {
     shoot("blur-5-shown")
     XCTAssertTrue(total.waitForExistence(timeout: 5), "Face ID said yes and it is still blurred\n\(app.debugDescription)")
     gallery("shown", only: "What you have")
+  }
+
+  /// Reminders (seed.cjs with REMIND=1) that come with the app closed: each one is held and a button of it pressed. What is still
+  /// waiting is written down after each, and answers.cjs reads what the app made of it.
+  func testReminders() {
+    let springboard = XCUIApplication(bundleIdentifier: "com.apple.springboard")
+    open()
+    go(0)
+    let water = any("Water, ")
+    bring(water)
+    water.coordinate(withNormalizedOffset: CGVector(dx: 0.3, dy: 0.5)).tap()
+    sleep(2)
+    let row = any("Reminder, ")
+    bring(row)
+    row.tap()
+    sleep(1)
+    shoot("remind-1-page")
+    any("At a time").tap()
+    // iOS asks the first time.
+    if springboard.buttons["Allow"].waitForExistence(timeout: 10) { springboard.buttons["Allow"].tap() }
+    sleep(3)
+    shoot("remind-2-time")
+    say(row.label)
+    sleep(5)
+    app.terminate()
+    XCUIDevice.shared.press(.home)
+    pending("0-planned")
+    for (at, (about, press)) in [("Creatine", "Did both"), ("Skincare", "In an hour"), ("Protein", "Not today")].enumerated() {
+      let banner = springboard.descendants(matching: .any).matching(NSPredicate(format: "label CONTAINS %@", about)).firstMatch
+      guard banner.waitForExistence(timeout: 600) else {
+        say("\(about) never came\n\(springboard.debugDescription)")
+        XCTFail("\(about) never came")
+        return
+      }
+      shoot("remind-\(at + 3)-\(about)")
+      say("\(about): \(banner.label)")
+      banner.press(forDuration: 2)
+      let button = springboard.buttons.matching(NSPredicate(format: "label CONTAINS %@", press)).firstMatch
+      if !button.waitForExistence(timeout: 20) {
+        say("No \(press)\n\(springboard.debugDescription)")
+        shoot("remind-\(at + 3)-\(about)-held")
+        XCTFail("No \(press)")
+        return
+      }
+      sleep(1)
+      shoot("remind-\(at + 3)-\(about)-held")
+      say("buttons: \(springboard.buttons.allElementsBoundByIndex.map(\.label).joined(separator: " | "))")
+      button.tap()
+      sleep(4)
+      say("the app is \(app.state == .runningForeground ? "on the screen" : app.state == .notRunning ? "closed" : "in the background")")
+      XCTAssertNotEqual(app.state, .runningForeground, "\(press) opened the app")
+      pending("\(at + 1)-\(about)")
+    }
+    open()
+    go(0)
+    sleep(6)
+    shoot("remind-6-today")
+    for name in ["Creatine, ", "Read, "] { say("\(any(name).label) → \(any(name).value ?? "nothing")") }
+    XCUIDevice.shared.press(.home)
+    sleep(3)
+  }
+
+  /// Scrolls the page until this is in the upper part of the screen.
+  private func bring(_ it: XCUIElement) {
+    for _ in 1...10 where !(it.exists && it.isHittable && it.frame.midY < app.frame.height * 0.65) {
+      let low = app.coordinate(withNormalizedOffset: CGVector(dx: 0.02, dy: 0.75))
+      low.press(forDuration: 0, thenDragTo: app.coordinate(withNormalizedOffset: CGVector(dx: 0.02, dy: 0.45)), withVelocity: XCUIGestureVelocity(rawValue: 500), thenHoldForDuration: 0.3)
+      sleep(1)
+    }
+  }
+
+  /// The reminders iOS still has waiting: the workflow reads the file and copies them.
+  private func pending(_ name: String) {
+    try? name.write(to: folder.appendingPathComponent("pending"), atomically: true, encoding: .utf8)
+    sleep(4)
   }
 
   /// Holds a face in front of the simulator, known ("match") or not: the workflow reads the file and does it.

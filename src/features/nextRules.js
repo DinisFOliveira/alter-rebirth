@@ -4,7 +4,7 @@ import { addDays } from './dates';
 import { chosen, nextUp, promiseNow } from './guide';
 import { habitKey } from './habitGoals';
 import { MACROS_HABIT, PLAN_HABITS, REVIEW_HABITS, SLEEP_HABIT, nameKey, whenOf } from './habitPresets';
-import { coreFor, isPerfectDay } from './program';
+import { coreFor, coreHabitIds, isPerfectDay } from './program';
 import { progression } from './progression';
 import { needsGoal } from './selfTicks';
 import { isAsleep } from './sleep';
@@ -54,6 +54,7 @@ export function nextCore(state, now) {
   if (!state.habits.length) return { emoji: '👋', title: 'Start here', why: 'Pick your first habits', door: 'today' };
   if (isVacation(state, day) || state.badDays?.[day]) return null;
   const ids = coreFor(state, day);
+  if (!ids.length && coreHabitIds(state).length) return { emoji: '✅', title: 'Nothing today', why: 'Your core habits are off', door: 'habits' };
   if (!ids.length) return { emoji: '🎯', title: 'Pick your core habits', why: 'They decide your day', door: 'habits' };
   if (isPerfectDay(state, day)) {
     // One made core after the day was already perfect doesn't take it back.

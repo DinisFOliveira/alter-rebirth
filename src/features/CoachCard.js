@@ -224,19 +224,22 @@ const TIDY = {
   automatic: (name) => [`${name} is part of you now. Free its place for something harder?`, 'Out of my core'],
 };
 
-/** One question a week, so the app stays as small as what you use (see tidy in guide.js). */
-export function TidyCard({ today }) {
+/** One question a week, so the app stays as small as what you use (see tidy in guide.js). `onQuiet` opens the choice of what reminds you. */
+export function TidyCard({ today, onQuiet }) {
   const { state, setPref, toggleCore, deleteHabit, setHabitTimes } = useStore();
   const ask = tidy(state, today);
   if (!ask) return null;
-  const { kind, habit, times } = ask;
-  const [text, label] = TIDY[kind](habit.name, times);
+  const { kind, habit, times, count } = ask;
+  const many = kind === 'many';
+  const [text, label] = many ? [`${count} habits can remind you when they are still open. Want some of them quiet?`, 'Choose'] : TIDY[kind](habit.name, times);
   const answer = (go) => {
+    if (many && go) return onQuiet();
     LayoutAnimation.configureNext(LayoutAnimation.Presets.easeInEaseOut);
+    if (many) return setPref('quietAsked', true);
     if (go && kind === 'unused') deleteHabit(habit.id);
     else if (go && kind === 'rest') setHabitTimes(habit.id, times);
     else if (go) toggleCore(habit.id);
-    setPref('tidied', { ...state.prefs?.tidied, [habit.id]: today });
+    return setPref('tidied', { ...state.prefs?.tidied, [habit.id]: today });
   };
   return (
     <View style={styles.card} accessibilityRole="summary">
@@ -246,7 +249,7 @@ export function TidyCard({ today }) {
           <Text style={styles.buttonText}>{label}</Text>
         </Pressable>
         <Pressable onPress={() => answer(false)} accessibilityRole="button" style={({ pressed }) => [styles.button, styles.quiet, pressed && { opacity: 0.7 }]}>
-          <Text style={[styles.buttonText, { color: colors.muted }]}>Keep it</Text>
+          <Text style={[styles.buttonText, { color: colors.muted }]}>{many ? 'All of them' : 'Keep it'}</Text>
         </Pressable>
       </View>
     </View>

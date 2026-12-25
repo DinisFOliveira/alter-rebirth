@@ -6,6 +6,7 @@ name: Native check
 # build logs and its pictures in the branch `native-check-shots`, in a folder with the run's number.
 #   watch  builds the watch app alone, presses its buttons and photographs every page
 #   app    builds everything that goes to TestFlight (app, widgets, watch): does it compile?
+#   modules  the tests of the Swift that only counts; "app" runs them too
 #   phone  builds the iPhone app, swipes and taps in it, and photographs every page and every widget
 #          ("phone, no swipes" leaves out the swipes, which take the longest; "phone, no swipes, only blur" tries
 #          the blurred wallet alone)
@@ -144,15 +145,6 @@ jobs:
             CODE_SIGNING_ALLOWED=NO COMPILER_INDEX_STORE_ENABLE=NO \
             2>&1 | tee "$RUNNER_TEMP/app.log" | xcbeautify --renderer github-actions
 
-      # The Swift that only counts can be tried without a simulator: each module's tests/main.swift says how.
-      - name: Tests of the modules
-        if: success() || failure()
-        shell: bash
-        run: |
-          set -o pipefail
-          cd modules/alter-shortcuts 2>/dev/null || exit 0
-          { swiftc ios/ScreenLog.swift ios/AppNames.swift tests/main.swift -o "$RUNNER_TEMP/screen-tests" && "$RUNNER_TEMP/screen-tests" && echo "alter-shortcuts tests: passed"; } 2>&1 | tee "$RUNNER_TEMP/tests.log"
-
       - name: Leave the results in the shots branch
         if: always()
         shell: bash
@@ -161,8 +153,39 @@ jobs:
         run: |
           mkdir -p "$RUNNER_TEMP/out"
           # The pods have hundreds of warnings of their own: only ours are worth reading.
-          { cat "$RUNNER_TEMP/tests.log"; grep -E "error: " "$RUNNER_TEMP/app.log" | sort -u | head -100; grep -E "/(targets|modules|ExpoWidgetsTarget)/.*warning: " "$RUNNER_TEMP/app.log" | sort -u | head -60; echo ----; tail -n 150 "$RUNNER_TEMP/app.log"; } > "$RUNNER_TEMP/out/app.log" 2>&1 || true
+          { grep -E "error: " "$RUNNER_TEMP/app.log" | sort -u | head -100; grep -E "/(targets|modules|ExpoWidgetsTarget)/.*warning: " "$RUNNER_TEMP/app.log" | sort -u | head -60; echo ----; tail -n 150 "$RUNNER_TEMP/app.log"; } > "$RUNNER_TEMP/out/app.log" 2>&1 || true
           bash .github/native-check/publish.sh app "$RUNNER_TEMP/out"
+
+  # Each module's tests/main.swift says how to run it by hand.
+  modules:
+    name: Tests of the modules
+    if: contains(github.event.head_commit.message, 'modules') || contains(github.event.head_commit.message, 'app')
+    runs-on: macos-26
+    timeout-minutes: 15
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+
+      - name: Tests
+        shell: bash
+        run: |
+          set -o pipefail
+          mkdir -p "$RUNNER_TEMP/out"
+          failed=0
+          try() { (cd "modules/$1" && shift && swiftc "$@" tests/main.swift -o "$RUNNER_TEMP/module-tests" && "$RUNNER_TEMP/module-tests") || return 1; echo "$1 tests: passed"; }
+          { try alter-shortcuts ios/ScreenLog.swift ios/AppNames.swift; } 2>&1 | tee "$RUNNER_TEMP/out/tests.txt" || failed=1
+          { try alter-race ios/RaceNews.swift; } 2>&1 | tee -a "$RUNNER_TEMP/out/tests.txt" || failed=1
+          exit $failed
+
+      - name: Leave the results in the shots branch
+        if: always()
+        shell: bash
+        env:
+          TOKEN: ${{ github.token }}
+        run: bash .github/native-check/publish.sh modules "$RUNNER_TEMP/out"
 
   phone:
     name: iPhone app in the simulator
@@ -243,11 +266,31 @@ jobs:
           xcrun simctl terminate "$udid" "$id" || true
           xcrun simctl install "$udid" "$app"
           TZ="$(cat "$out/zone.txt")" node .github/native-check/seed.cjs "$(xcrun simctl get_app_container "$udid" "$id" data)" "$id"
-          if [[ "$MESSAGE" != *"only blur"* ]]; then
+          # "only blur", "only reminders": those alone.
+          wants() { [[ "$MESSAGE" != *"only "* || "$MESSAGE" == *"only $1"* ]]; }
+          if wants pages; then
             run testPages || failed=1
             run testWidgets || failed=1
             run testGoals || failed=1
           fi
+          # Reminders that come with the app closed, and what their buttons leave behind.
+          if wants reminders; then
+            xcrun simctl terminate "$udid" "$id" || true
+            data="$(xcrun simctl get_app_container "$udid" "$id" data)"
+            REMIND=1 TZ="$(cat "$out/zone.txt")" node .github/native-check/seed.cjs "$data" "$id"
+            (while true; do
+              if [ -f "$out/pending" ]; then
+                find "$HOME/Library/Developer/CoreSimulator/Devices/$udid/data/Library/UserNotifications" -name 'Pending*' -exec plutil -p {} \; > "$out/pending-$(cat "$out/pending").txt" 2>&1
+                rm -f "$out/pending"
+              fi
+              sleep 1
+            done) & waiting=$!
+            run testReminders || failed=1
+            kill "$waiting"
+            # Asked for again: the test installs the app once more, and its data moves to another folder.
+            TZ="$(cat "$out/zone.txt")" node .github/native-check/answers.cjs "$(xcrun simctl get_app_container "$udid" "$id" data)" "$id" 2>&1 | tee "$out/answers.txt" || failed=1
+          fi
+          if ! wants blur; then exit $failed; fi
           # The same with the money blurred, on an iPhone that knows a face.
           xcrun simctl terminate "$udid" "$id" || true
           BLUR=1 TZ="$(cat "$out/zone.txt")" node .github/native-check/seed.cjs "$(xcrun simctl get_app_container "$udid" "$id" data)" "$id"

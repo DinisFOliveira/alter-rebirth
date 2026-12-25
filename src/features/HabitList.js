@@ -13,6 +13,10 @@ import { goalOf, goalText, goalToday, kindOf } from './habitGoals';
 import { countdown, minutesOf, runningTimer, timerOf } from './habitTimers';
 import { useHealth } from './health';
 import { countedToday } from './healthData';
+import { shiftDay } from './dates';
+import { dayTitle } from './dayLine';
+import { habitsOn, pauseOn } from './pauses';
+import { showToast } from './toast';
 import { habitDone, isCounted, weekOf } from './habitWeek';
 import { habitParts, habitStreak, habitWeekStreak, isWeekly, useStore } from './store';
 import { accentStyles, colors, MIN_TAP, numBold } from './theme';
@@ -44,7 +48,7 @@ const ease = () => LayoutAnimation.configureNext(LayoutAnimation.Presets.easeInE
  * isDone(habit), onToggle(habit), onPart(habit, part, isLast), coreAction(habit) => { label, onPress } | null
  */
 export default function HabitList({ today, now, coreIds, dayIds, focusId, minimumDay, isDone, onToggle, onPart, onTimer, onTimerEnd, onTimerReset, onGoal, onShort, coreAction, onEdit, onDelete, onAdd, adding, children }) {
-  const { state, setPref, updateHabit } = useStore();
+  const { state, setPref, updateHabit, pauseHabit, resumeHabit } = useStore();
   const counts = withWater(useHealth().counts, state, today);
   const [folds, setFolds] = useState({}); // { 'day:group': folded } once you tap a title
   const [menu, setMenu] = useState(null);
@@ -54,10 +58,12 @@ export default function HabitList({ today, now, coreIds, dayIds, focusId, minimu
   const running = runningTimer(state)?.id;
 
   const isMain = (h) => coreIds.has(h.id) || dayIds.has(h.id) || h.id === focusId;
-  const canFilter = state.habits.some(isMain);
+  const mine = habitsOn(state, today);
+  const away = state.habits.filter((h) => !mine.includes(h));
+  const canFilter = mine.some(isMain);
   const coreOnly = canFilter && !!state.prefs?.coreOnly;
-  const shown = coreOnly ? state.habits.filter(isMain) : state.habits;
-  const hidden = state.habits.length - shown.length;
+  const shown = coreOnly ? mine.filter(isMain) : mine;
+  const hidden = mine.length - shown.length;
   // One counted by the week isn't in today's count until it is done, or until its week needs today.
   const asked = shown.filter((h) => !isWeekly(h) || habitDone(state, h, today) || weekOf(state, h, today).due);
   const doneCount = asked.filter(isDone).length;
@@ -107,6 +113,16 @@ export default function HabitList({ today, now, coreIds, dayIds, focusId, minimu
         : goal.kind === 'time'
           ? { label: goal.value ? `Time: ${goalText(goal)}` : 'Add a timer', icon: 'timer-outline', sf: 'timer', onPress: () => onGoal(h) }
           : { label: `Goal: ${goalText(goal)}`, icon: 'flag-outline', sf: 'flag', onPress: () => onGoal(h) },
+      {
+        label: 'Turn off for a week',
+        icon: 'pause-circle-outline',
+        sf: 'pause.circle',
+        onPress: () => {
+          ease();
+          pauseHabit(h.id);
+          showToast(`${h.name} is off for a week`, { label: 'Undo', onPress: () => resumeHabit(h.id) });
+        },
+      },
       { label: 'Edit habit', icon: 'create-outline', sf: 'pencil', onPress: () => onEdit(h) },
       { label: 'Delete habit', icon: 'trash-outline', sf: 'trash', destructive: true, onPress: () => onDelete(h) },
     ].filter(Boolean);
@@ -217,6 +233,51 @@ export default function HabitList({ today, now, coreIds, dayIds, focusId, minimu
           </View>
         );
       })}
+
+      {away.length ? (
+        <View style={styles.card}>
+          <Pressable
+            onPress={() => {
+              ease();
+              setFolds((f) => ({ ...f, off: !f.off }));
+            }}
+            accessibilityRole="button"
+            aria-expanded={!!folds.off}
+            accessibilityLabel={`Off for now, ${away.length}`}
+            style={styles.head}
+          >
+            <Ionicons name="pause-circle" size={18} color={colors.muted} />
+            <Text style={[styles.title, { color: colors.muted }]}>Off for now</Text>
+            <Text style={styles.groupCount}>{away.length}</Text>
+            <Ionicons name={folds.off ? 'chevron-up' : 'chevron-down'} size={16} color={colors.muted} />
+          </Pressable>
+          {folds.off
+            ? away.map((h, i) => (
+                <View key={h.id} style={styles.row}>
+                  {i ? <View style={styles.line} /> : null}
+                  <Pressable onPress={() => setPage(h)} accessibilityRole="button" style={({ pressed }) => [styles.main, { flex: 1 }, pressed && { opacity: 0.6 }]}>
+                    <HabitIcon habit={h} style={styles.faded} />
+                    <View style={{ flex: 1 }}>
+                      <Text style={[styles.name, { color: colors.muted }]}>{h.name}</Text>
+                      <Text style={styles.counted}>Back on {dayTitle(shiftDay(pauseOn(state, h.id, today).to, 1))}</Text>
+                    </View>
+                  </Pressable>
+                  <Pressable
+                    onPress={() => {
+                      ease();
+                      resumeHabit(h.id);
+                    }}
+                    accessibilityRole="button"
+                    accessibilityLabel={`Turn ${h.name} on`}
+                    style={({ pressed }) => [styles.turnOn, pressed && { opacity: 0.6 }]}
+                  >
+                    <Text style={styles.turnOnText}>Turn on</Text>
+                  </Pressable>
+                </View>
+              ))
+            : null}
+        </View>
+      ) : null}
 
       <Text style={styles.foot}>
         {hidden ? `${hidden} more habit${hidden === 1 ? '' : 's'} hidden. ` : ''}{hold ? 'Hold a circle to tick it, a name to edit it.' : 'Tap a circle to tick it, hold a name to edit it.'}
@@ -390,6 +451,8 @@ const styles = accentStyles(() => ({
   row: { flexDirection: 'row', alignItems: 'center' },
   main: { flexDirection: 'row', alignItems: 'center', gap: 12, minHeight: 56, paddingLeft: 14, paddingVertical: 8 },
   faded: { opacity: 0.45 },
+  turnOn: { minHeight: MIN_TAP, justifyContent: 'center', paddingHorizontal: 16 },
+  turnOnText: { color: colors.accentText, fontSize: 15, fontWeight: '700' },
   line: { position: 'absolute', top: 0, left: 64, right: 0, height: StyleSheet.hairlineWidth, backgroundColor: colors.borderHi },
   playArea: { width: MIN_TAP, alignSelf: 'stretch', alignItems: 'center', justifyContent: 'center' },
   play: { width: 32, height: 32, borderRadius: 16, alignItems: 'center', justifyContent: 'center', backgroundColor: colors.cardAlt, borderWidth: 1, borderColor: colors.borderHi },
