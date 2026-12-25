@@ -15,6 +15,7 @@ import { EMPTY_TRAINING, activeProgram, closed, exerciseInfo, fromLibrary, meant
 import { todaysWorkout, withHurt, withNote, withoutHurt } from './workoutToday';
 import { EXERCISES } from './exercises';
 import { shiftTime } from './clock';
+import { everyOf, movesCharges, nextCharge } from './costDays';
 import { SLEEP_GOAL_MIN, sleepMinutes, stepBedtime } from './sleep';
 import { EMPTY_MONEY, autoSaved, guessCat, subCharges, withCare } from './money';
 import { focusTimeOn, moneySaved, withBlock } from './life';
@@ -1098,21 +1099,29 @@ export function StoreProvider({ children }) {
           },
         }));
     },
-    addSub({ name, amount, dayOfMonth }, today = dayKey()) {
-      update((s) => ({ money: { ...s.money, subs: [...s.money.subs, { id: uid(), name, amount, dayOfMonth, since: today }] } }));
+    /** A fixed cost: { name, amount, …when it is charged }, see costDays.js. */
+    addSub(sub, today = dayKey()) {
+      update((s) => ({ money: { ...s.money, subs: [...s.money.subs, { ...sub, id: uid(), since: today }] } }));
     },
     /**
      * A new price counts from tomorrow: what it charged before stays as it was. Charged already this month, it waits
      * for the next, so moving the day too can't charge the month twice. Added today, it is only a mistake put right.
+     * Paid every 2 weeks from now on instead of by the month is the same: a new start, today if it is paid today.
      */
-    updateSub(id, { name, amount, dayOfMonth }, today = dayKey()) {
+    updateSub(id, change, today = dayKey()) {
       update((s) => {
         const old = s.money.subs.find((x) => x.id === id);
         if (!old) return {};
-        const next = { ...old, name, amount, dayOfMonth };
-        const split = amount !== old.amount && old.since !== today && hasCharged(old, today);
-        const since = split && hasCharged({ ...old, since: maxDay(old.since, `${today.slice(0, 7)}-01`) }, today) ? nextMonth(today) : nextDayKey(today);
-        return { money: { ...s.money, subs: s.money.subs.flatMap((x) => (x.id !== id ? [x] : split ? [endSub(old, today), { ...next, id: uid(), since }] : [next])) } };
+        const moved = movesCharges(old, change, today);
+        const split = (change.amount !== old.amount || moved) && old.since !== today && hasCharged(old, today);
+        const swap = (...subs) => ({ money: { ...s.money, subs: s.money.subs.flatMap((x) => (x.id !== id ? [x] : subs)) } });
+        // Nothing charged yet: it only changes, and what it says now can't reach back to before today.
+        if (!split) return swap({ ...change, id, since: !moved ? old.since : old.since > today ? nextDayKey(today) : today });
+        const since = (day) => hasCharged({ ...old, since: maxDay(old.since, day) }, today);
+        const fresh = { ...change, id: uid() };
+        if (!moved && everyOf(old) === 'month' && since(`${today.slice(0, 7)}-01`)) return swap(endSub(old, today), { ...fresh, since: nextMonth(today) });
+        if (nextCharge(change, today) === today && !since(today)) return swap({ ...old, until: today }, { ...fresh, since: today });
+        return swap(endSub(old, today), { ...fresh, since: nextDayKey(today) });
       });
     },
     /** Cancelled: it stops charging, and what it charged stays in your history. */

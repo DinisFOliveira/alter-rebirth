@@ -1,11 +1,12 @@
 import React, { useContext, useState } from 'react';
-import { Pressable, Text, TextInput, useWindowDimensions, View } from 'react-native';
+import { Pressable, Text, useWindowDimensions, View } from 'react-native';
 import * as Clipboard from 'expo-clipboard';
 import * as Haptics from 'expo-haptics';
 import { Ionicons } from '@expo/vector-icons';
 import Svg, { Circle } from 'react-native-svg';
-import { Button, Card, IconButton, KEYBOARD_DONE, LinkList, ProgressBar, PromptModal } from './components';
+import { Button, Card, LinkList, ProgressBar, PromptModal } from './components';
 import { parseDay } from './dates';
+import FixedCosts from './FixedCosts';
 import {
   catInfo,
   checkupPrompt,
@@ -15,11 +16,9 @@ import {
   lastMonthReview,
   monthDays,
   monthSummary,
-  nextCharges,
   parseEuros,
-  subsTotals,
 } from './money';
-import { askDelete, moneyStyles as ui, pct, TextLink } from './moneyUi';
+import { moneyStyles as ui, pct, TextLink } from './moneyUi';
 import { TabContext } from './nav';
 import PaySheet from './PaySheet';
 import { shortDate } from './plan';
@@ -61,7 +60,7 @@ export default function MoneySpending({ today }) {
       {review ? <LastMonth review={review} /> : null}
       <ControlCard today={today} onDay={(day) => setView({ day })} />
       <MonthCard m={m} budget={state.money.budget} onEdit={setEditing} onCat={(cat) => setView({ cat })} />
-      <Subscriptions today={today} />
+      <FixedCosts today={today} />
 
       <LinkList
         items={[
@@ -389,96 +388,6 @@ function MonthCard({ m, budget, onEdit, onCat }) {
   );
 }
 
-const when = (s) => (s.inDays === 0 ? 'today' : s.inDays === 1 ? 'tomorrow' : s.inDays <= 7 ? `in ${s.inDays} days` : shortDate(s.next));
-
-/** Fixed monthly charges: counted in every total on their day, with a heads-up the evening before. */
-function Subscriptions({ today }) {
-  const { state, addSub, updateSub, deleteSub } = useStore();
-  const subs = nextCharges(state, today);
-  const totals = subsTotals(state);
-  const [form, setForm] = useState(null); // { id?, name, amount, day } while adding or changing one
-  const a = form ? parseEuros(form.amount, 0.01, 100000) : null;
-  const d = form ? parseEuros(form.day, 1, 31) : null;
-  const ready = !!form?.name.trim() && a != null && d != null;
-  const set = (key) => (v) => setForm((f) => ({ ...f, [key]: v }));
-
-  const save = () => {
-    if (!ready) return;
-    const sub = { name: form.name.trim().slice(0, 30), amount: a, dayOfMonth: Math.round(d) };
-    if (form.id) updateSub(form.id, sub, today);
-    else addSub(sub, today);
-    setForm(null);
-  };
-
-  return (
-    <Card>
-      <View style={ui.rowBetween}>
-        <Text style={ui.cardTitle}>Subscriptions & fixed costs</Text>
-        {form ? null : <TextLink label="＋ Add" a11y="Add a subscription" onPress={() => setForm({ name: '', amount: '', day: '' })} />}
-      </View>
-      {subs.length ? (
-        <Text style={ui.line}>
-          {eur(totals.monthly)} a month · <Text style={{ color: colors.fire }}>{eur(totals.yearly)} a year</Text>
-        </Text>
-      ) : null}
-      {subs.map((s) => (
-        <View key={s.id} style={ui.listRow}>
-          <Pressable
-            onPress={() => setForm({ id: s.id, name: s.name, amount: String(s.amount), day: String(s.dayOfMonth) })}
-            accessibilityRole="button"
-            accessibilityLabel={`${s.name}, ${eur(s.amount)}, ${when(s)}`}
-            accessibilityHint="Change it"
-            style={({ pressed }) => [styles.sub, pressed && { opacity: 0.6 }]}
-          >
-            <View style={{ flex: 1 }}>
-              <Text style={styles.subName}>{s.name}</Text>
-              <Text style={[styles.subWhen, s.inDays <= 2 && { color: colors.fire }]}>{when(s)}</Text>
-            </View>
-            <Text style={ui.listValue}>{eur(s.amount)}</Text>
-          </Pressable>
-          <IconButton
-            icon="trash-outline"
-            label={`Cancel ${s.name}`}
-            size={18}
-            onPress={() => askDelete('Cancelled it?', `"${s.name}" stops counting from tomorrow. Past charges stay in your history.`, 'Yes, cancelled', () => deleteSub(s.id, today))}
-          />
-        </View>
-      ))}
-      {form ? (
-        <View style={{ marginTop: 6 }}>
-          <TextInput value={form.name} onChangeText={set('name')} placeholder="Name (e.g. Spotify)" placeholderTextColor={colors.muted} maxLength={30} accessibilityLabel="Subscription name" style={ui.input} />
-          <View style={{ flexDirection: 'row', gap: 10 }}>
-            <TextInput
-              value={form.amount}
-              onChangeText={set('amount')}
-              placeholder="€ a month"
-              placeholderTextColor={colors.muted}
-              keyboardType="decimal-pad"
-              inputAccessoryViewID={KEYBOARD_DONE}
-              accessibilityLabel="Cost per month in euros"
-              style={[ui.input, { flex: 1 }]}
-            />
-            <TextInput
-              value={form.day}
-              onChangeText={set('day')}
-              placeholder="Day (1–31)"
-              placeholderTextColor={colors.muted}
-              keyboardType="number-pad"
-              inputAccessoryViewID={KEYBOARD_DONE}
-              accessibilityLabel="Day of the month it is charged"
-              style={[ui.input, { flex: 1 }]}
-            />
-          </View>
-          <View style={ui.formBtns}>
-            <Button label="Cancel" outline color={colors.muted} onPress={() => setForm(null)} style={{ flex: 1 }} />
-            <Button label={form.id ? 'Save' : 'Add'} onPress={save} disabled={!ready} style={{ flex: 1 }} />
-          </View>
-        </View>
-      ) : null}
-    </Card>
-  );
-}
-
 const styles = accentStyles(() => ({
   unit: { color: colors.muted, fontSize: 16, fontWeight: '600' },
   safe: { flexDirection: 'row', alignItems: 'center', gap: 14 },
@@ -502,9 +411,6 @@ const styles = accentStyles(() => ({
   catTrack: { flex: 1, height: 10, borderRadius: 5, backgroundColor: colors.cardAlt, overflow: 'hidden' },
   catFill: { height: 10, borderRadius: 5, backgroundColor: colors.accentText },
   catValue: { color: colors.text, fontSize: 13, fontWeight: '700', textAlign: 'right', ...num },
-  sub: { flex: 1, flexDirection: 'row', alignItems: 'center', gap: 10, minHeight: MIN_TAP + 6 },
-  subName: { color: colors.text, fontSize: 15, fontWeight: '600' },
-  subWhen: { color: colors.muted, fontSize: 12, marginTop: 1 },
   offer: { flexDirection: 'row', alignItems: 'center', gap: 10, backgroundColor: colors.card, borderRadius: 16, paddingLeft: 14, marginBottom: 14, borderWidth: 1, borderColor: colors.gold },
   offerText: { color: colors.text, fontSize: 15, lineHeight: 21, flex: 1, paddingVertical: 12 },
   offerClose: { width: MIN_TAP, height: MIN_TAP, alignItems: 'center', justifyContent: 'center' },

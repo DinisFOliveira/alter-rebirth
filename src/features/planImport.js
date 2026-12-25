@@ -10,7 +10,7 @@
  *     training: { daysPerWeek, program: library key | { name, days: [{ name, exercises: [{ name, sets, reps }] }] },
  *                 time: 'HH:MM', lifts: [{ exercise, kg, reps }] },   (version 1 had split instead of program)
  *     sleep: { wake, bed }, habits: [{ name, core, weekly }], quits: [name, or { name, since, perDay }],
- *     money: { gymMonthly, income, budget, fixed: [{ name, amount, day }], goals: [{ name, target, saved, by }] }, alterName, guide: 'support' | 'coach', why }
+ *     money: { gymMonthly, income, budget, fixed: [{ name, amount, day }] (or every, next), goals: [{ name, target, saved, by }] }, alterName, guide: 'support' | 'coach', why }
  * Anything missing gets a sensible value, anything unsafe is brought back into range, and every
  * change is listed in `warnings` so you see it before applying the plan. A phase it can't read refuses the plan:
  * without it the ones after would start on other days. `tell` is what to ask the AI then.
@@ -83,7 +83,7 @@ Round 6 · Habits and quits
 
 Round 7 · Money (I can skip it)
 16. What comes in each month, and how much I want to spend in total (fixed costs included). If I don't know, help me find a number I can keep: list what I usually spend and suggest a budget.
-17. My fixed costs with the day each is charged: gym, phone, Spotify, transport pass, insurance.
+17. My fixed costs, how often I pay each and the day it is charged: gym, phone, Spotify, transport pass, insurance.
 18. What I'm saving for (for example a driving licence, a trip, an emergency fund): how much, by when, and what I already have for it.
 Round totals are enough. Never ask for my bank, account numbers, passwords or API keys, and don't recommend specific investments: the app connects to Trading 212 and Kraken by itself.
 
@@ -173,7 +173,7 @@ About the code:
   "program": {"name": "My plan", "days": [{"name": "Upper", "exercises": [{"name": "Bench press", "sets": 3, "reps": "8-12"}]}]}
 - "lifts": only the working weights I told you, in kg (0 for bodyweight, like pull-ups). An empty list if I gave none.
 - Times are 24-hour HH:MM.
-- "money" is in euros a month. "budget" is everything I spend, fixed costs included. "fixed" lists each fixed cost once, the gym too, with its "day" of the month (1 to 31). In "goals", "by" is a date or null. Put null or an empty list for anything I skipped.
+- "money" is in euros a month. "budget" is everything I spend, fixed costs included. "fixed" lists each fixed cost once, the gym too, with its "day" of the month (1 to 31). One I don't pay by the month has "every" ("week", "2 weeks" or "year"), its "amount" each time, and "next", the date of its next payment, instead of "day". In "goals", "by" is a date or null. Put null or an empty list for anything I skipped.
 - Habit and quit names in English and short. "core": true marks the 2 to 5 core habits, which must be things for every day. "times" is how many times a week, only for a habit that isn't for every day ("${PLAN_HABITS.gym}" follows my workouts by itself). In "quits", "since" is the day I stopped (null if I haven't yet) and "perDay" what it cost me a day in euros (null if nothing). Add "weekly": true for a habit done once a week.
 
 After the PDF, also put the same code in the chat in a code block, so I can copy it. If you can't make files, give me the whole plan in the chat with the code in a code block.
@@ -584,6 +584,20 @@ function readSleep(raw) {
   return wake || bed ? { wake, bed } : null;
 }
 
+/** When a fixed cost is charged. Without a date, one paid by the week starts today and a yearly one has just been paid. */
+function readWhen(f) {
+  const every = String(f.every ?? '').toLowerCase();
+  const next = dateOf(String(f.next ?? '')) || dateOf(String(f.day ?? ''));
+  const today = dayKey();
+  if (/fort|quinz|bi-?week|(2|two|other|second).*week/.test(every)) return { weeks: 2, from: next || today };
+  if (/week|seman/.test(every)) return { weeks: 1, from: next || today };
+  if (/year|annu|ano|anu/.test(every)) {
+    const day = next || shiftDay(today, -1);
+    return { dayOfMonth: Number(day.slice(8)), month: Number(day.slice(5, 7)) };
+  }
+  return { dayOfMonth: next ? Number(next.slice(8)) : Math.round(clamp(num(f.day ?? f.dayOfMonth) ?? 1, 1, 31)) };
+}
+
 function readMoney(raw) {
   const m = raw && typeof raw === 'object' ? raw : {};
   const amount = (v, max) => {
@@ -596,7 +610,7 @@ function readMoney(raw) {
     const name = short(f.name || '', 30);
     const a = amount(f.amount ?? f.cost ?? f.price, 100000);
     if (!name || !a || fixed.some((x) => nameKey(x.name) === nameKey(name))) continue;
-    fixed.push({ name, amount: a, dayOfMonth: Math.round(clamp(num(f.day ?? f.dayOfMonth) ?? 1, 1, 31)) });
+    fixed.push({ name, amount: a, ...readWhen(f) });
   }
   const goals = [];
   for (const g of list(m.goals ?? m.savings).slice(0, 10)) {

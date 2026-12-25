@@ -21,7 +21,7 @@ import { placesOf, pointsFor, pointsIn, worth } from './strongest';
 import { exerciseInfo, fromLibrary, makeSession } from './training';
 import { STEPS, walletTotal } from './wallet';
 
-export const DEMO_VERSION = 23;
+export const DEMO_VERSION = 24;
 
 const DAYS = 135;
 const GOOD = 0.75; // of the days; on the others some things still get done, which makes it about 75% in all
@@ -446,6 +446,8 @@ function makeUp(seed, now) {
         { id: 'demo-s1', name: 'Gym', amount: 29.9, dayOfMonth: 1, since: first },
         { id: 'demo-s2', name: 'Music', amount: 7.99, dayOfMonth: 12, since: first },
         { id: 'demo-s3', name: 'Phone', amount: 14.99, dayOfMonth: 20, since: first },
+        { id: 'demo-s4', name: 'Guitar lesson', amount: 12, weeks: 2, from: '2026-01-07', since: first },
+        { id: 'demo-s5', name: 'Cloud storage', amount: 19.99, dayOfMonth: 9, month: 3, since: first },
       ],
       wishes: [
         { id: 'demo-w1', name: 'Headphones', price: 129, added: shiftDay(today, -12), done: null, doneDay: null },
