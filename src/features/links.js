@@ -15,6 +15,7 @@ const TABS = new Map([
   ['focus', 'today'],
   ['review', 'today'],
   ['money', 'money'],
+  ['wallet', 'money'],
   ['spend', 'money'],
   ['workout', 'train'],
   ['progress', 'stats'],

@@ -18,14 +18,14 @@ import {
   nextCharges,
   parseEuros,
   subsTotals,
-  usualSpends,
 } from './money';
-import { askDelete, Chip, leftToday, moneyStyles as ui, pct, TextLink } from './moneyUi';
+import { askDelete, moneyStyles as ui, pct, TextLink } from './moneyUi';
 import { TabContext } from './nav';
 import PaySheet from './PaySheet';
 import { shortDate } from './plan';
 import { cheerControl } from './SpendSheet';
 import SpendsSheet from './SpendsSheet';
+import TodaySpends from './TodaySpends';
 import { useStore } from './store';
 import { accentStyles, colors, MIN_TAP, num, numBold } from './theme';
 import { showToast } from './toast';
@@ -46,7 +46,7 @@ export default function MoneySpending({ today }) {
 
   return (
     <>
-      <SafeCard today={today} onBudget={() => setEditing('budget')} />
+      <SafeCard today={today} onBudget={() => setEditing('budget')} onDay={(day) => setView({ day })} />
       {offersPay(state) ? (
         <View style={styles.offer}>
           <Pressable onPress={() => { setPref('payOffered', true); setPay(true); }} accessibilityRole="button" style={{ flex: 1, flexDirection: 'row', alignItems: 'center', gap: 10 }}>
@@ -115,13 +115,12 @@ function Ring({ value, color, children }) {
   );
 }
 
-/** The number that matters today, and the quickest ways to log. */
-function SafeCard({ today, onBudget }) {
-  const { state, addSpend, deleteSpend, setNoSpend, fillDays } = useStore();
+/** The number that matters today, how to log a spend, and the ones of today. */
+function SafeCard({ today, onBudget, onDay }) {
+  const { state, setNoSpend, fillDays } = useStore();
   const [filling, setFilling] = useState(false);
   const openTab = useContext(TabContext);
   const d = daySummary(state, today);
-  const usual = usualSpends(state, today);
   const forgot = d.silent.length;
   const fill = (total) => {
     Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Medium).catch(() => {});
@@ -132,13 +131,6 @@ function SafeCard({ today, onBudget }) {
   const share = d.allowance > 0 ? d.left / d.allowance : 0;
   const color = over ? colors.danger : share < 0.35 ? colors.fire : colors.accent2;
 
-  const again = (e) => {
-    Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Medium).catch(() => {});
-    const id = addSpend(today, e.amount, e.cat, { note: e.note });
-    const after = { ...state, money: { ...state.money, log: [...state.money.log, { id, day: today, amount: e.amount, cat: e.cat }] } };
-    showToast(`${catInfo(e.cat).emoji} ${eur(e.amount)}${leftToday(after, today)}`, { label: 'Undo', onPress: () => deleteSpend(id) });
-    cheerControl(state, after, today);
-  };
   const nothing = () => {
     Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success).catch(() => {});
     setNoSpend(today, true);
@@ -222,18 +214,7 @@ function SafeCard({ today, onBudget }) {
         ) : null}
       </View>
 
-      {usual.length ? (
-        <View style={ui.chips}>
-          {usual.map((e) => (
-            <Chip
-              key={`${e.amount}${e.cat}${e.note}`}
-              label={`${catInfo(e.cat).emoji} ${e.note || catInfo(e.cat).label} ${eur(e.amount)}`}
-              a11y={`Log ${e.note || catInfo(e.cat).label}, ${eur(e.amount)}, again`}
-              onPress={() => again(e)}
-            />
-          ))}
-        </View>
-      ) : null}
+      <TodaySpends today={today} onAll={() => onDay(today)} />
     </Card>
   );
 }
