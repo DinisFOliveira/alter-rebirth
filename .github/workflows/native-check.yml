@@ -244,6 +244,13 @@ jobs:
           TZ="$(cat "$out/zone.txt")" node .github/native-check/seed.cjs "$(xcrun simctl get_app_container "$udid" "$id" data)" "$id"
           run testPages || failed=1
           run testWidgets || failed=1
+          run testGoals || failed=1
+          # The same with the money blurred, on an iPhone that knows a face.
+          xcrun simctl terminate "$udid" "$id" || true
+          BLUR=1 TZ="$(cat "$out/zone.txt")" node .github/native-check/seed.cjs "$(xcrun simctl get_app_container "$udid" "$id" data)" "$id"
+          xcrun simctl spawn "$udid" notifyutil -s com.apple.BiometricKit.enrollmentChanged 1
+          xcrun simctl spawn "$udid" notifyutil -p com.apple.BiometricKit.enrollmentChanged
+          run testBlur || failed=1
           exit $failed
 
       - name: Leave the results in the shots branch
