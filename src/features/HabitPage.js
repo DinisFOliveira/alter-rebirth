@@ -2,6 +2,7 @@ import React, { useState } from 'react';
 import { Pressable, StyleSheet, Switch, Text, useWindowDimensions, View } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
 import Svg, { Circle, Defs, Line, LinearGradient, Path, Rect, Stop } from 'react-native-svg';
+import HabitAuto from './HabitAuto';
 import HabitIcon from './HabitIcon';
 import { STATS } from './alter';
 import { ProgressBar } from './components';
@@ -84,6 +85,7 @@ export function HabitBody({ habit: opened, onClose }) {
       {habitParts(habit) || !state.habits.includes(habit) ? null : (
         <HowOften times={timesOf(habit)} onChange={(n) => setHabitTimes(habit.id, n)} core={!!state.program.coreIds?.includes(habit.id)} style={styles.block} />
       )}
+      <HabitAuto habit={habit} />
       <Nudge habit={habit} />
     </SheetScroll>
   );
