@@ -9,7 +9,7 @@ import { useHealth } from './health';
 import { useNow } from './now';
 import { useStore } from './store';
 import { withWater } from './water';
-import { alterLook, habitGroups, moneyProps, streakProps, todayProps } from './widgetData';
+import { alterLook, habitGroups, streakProps, todayProps, walletProps } from './widgetData';
 
 // Only the installed iPhone app has widgets: Expo Go doesn't, and the web gets WidgetSync.js instead.
 const HAS_WIDGETS = !!requireOptionalNativeModule('ExpoWidgets');
@@ -44,7 +44,8 @@ async function updateWidgets(state, today, counts) {
   const now = new Date();
   TodayWidget.updateTimeline([{ date: now, props: todayProps(state, today) }, ...days.map((date) => ({ date, props: todayProps(state, dayKey(date)) }))]);
 
-  MoneyWidget.updateTimeline([now, ...days].map((date) => ({ date, props: moneyProps(state, dayKey(date)) })));
+  // At midnight "09:12" becomes "yesterday", and a day later its date.
+  MoneyWidget.updateTimeline([now, days[0], days[1]].map((date) => ({ date, props: walletProps(state, dayKey(date)) })));
   StreakWidget.updateTimeline([now, days[0]].map((date) => ({ date, props: streakProps(state, dayKey(date), today) })));
 
   const looks = [
@@ -90,7 +91,7 @@ export default function WidgetSync() {
         todayProps(state, today),
         alterLook(state, today, today),
         habitGroups(state, today, counts),
-        moneyProps(state, today),
+        walletProps(state, today),
         streakProps(state, today, today),
       ]);
       if (key === shown.current) return;
