@@ -28,6 +28,19 @@ public class AlterShortcutsModule: Module {
       ShortcutsBridge.shared.forget(ids)
     }
 
+    // The habits the action "Habit done" lets you pick, and the ones it ticked while JavaScript wasn't there.
+    Function("setHabits") { (names: [String]) in
+      ShortcutsBridge.shared.setHabits(names)
+    }
+
+    Function("waitingTicks") { () -> [String] in
+      ShortcutsBridge.shared.waitingTicks()
+    }
+
+    Function("forgetTicks") { (ids: [String]) in
+      ShortcutsBridge.shared.forgetTicks(ids)
+    }
+
     // When a workout began on the watch, in milliseconds since 1970, or 0. It is only told once.
     Function("takeWorkoutStart") { () -> Double in
       ShortcutsBridge.shared.takeWorkoutStart()

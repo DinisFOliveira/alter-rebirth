@@ -19,7 +19,8 @@ export function withTickTimes(prev, next, now = new Date()) {
   if (!added.length && !removed.length) return next;
   const times = { ...(next.tickedAt?.[today] || {}) };
   for (const id of removed) delete times[id];
-  for (const id of added) times[id] = nowHHMM(now);
+  // One ticked while the app was closed comes with its own time (see shortcutTicks.js).
+  for (const id of added) times[id] ||= nowHHMM(now);
   const first = shiftDay(today, 1 - TIMES_KEPT);
   const kept = Object.fromEntries(Object.entries(next.tickedAt || {}).filter(([d]) => d >= first && d !== today));
   return { ...next, tickedAt: Object.keys(times).length ? { ...kept, [today]: times } : kept };

@@ -1,22 +1,76 @@
-import React from 'react';
-import { StyleSheet, Text, View } from 'react-native';
+import React, { useState } from 'react';
+import { Linking, Platform, Pressable, StyleSheet, Text, View } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
+import { requireOptionalNativeModule } from 'expo';
+import { Button } from './components';
+import { useHealth } from './health';
+import { minuteGoal, stepGoal } from './healthData';
 import { howItTicks } from './selfTicks';
-import { colors } from './theme';
+import { accentStyles, colors, MIN_TAP, pixelBold } from './theme';
+import { isWaterHabit } from './water';
 
-/** On a habit's page: what ticks it for you, when something does. */
+// Expo Go and the browser don't have it, and there Shortcuts has no actions of ours either.
+const installed = !!requireOptionalNativeModule('AlterShortcuts');
+
+const TRIGGERS = 'NFC for a tag you touch, Alarm for when you stop it, Arrive for a place';
+// Since iOS 27 an automation is part of a shortcut.
+const stepsFor = (name) =>
+  parseInt(String(Platform.Version), 10) < 27
+    ? [`In Shortcuts, open Automation and tap ＋. Pick what ticks it: ${TRIGGERS}.`, 'Choose Run Immediately, tap Next and then New Blank Automation.', `Add the action Habit done from Alter Rebirth and pick ${name}.`]
+    : [`In Shortcuts, make a new shortcut with the action Habit done from Alter Rebirth, and pick ${name}.`, `Tap Automation and pick what ticks it: ${TRIGGERS}.`, 'In the shortcut’s settings, open Privacy and turn on Allow Running When Locked.'];
+
+/** On a habit's page: what ticks it for you, or how to have something do it. */
 export default function HabitAuto({ habit }) {
-  const how = howItTicks(habit.name);
-  if (!how) return null;
+  const [open, setOpen] = useState(false);
+  const { on } = useHealth();
+  const counted = stepGoal(habit.name) || minuteGoal(habit) || isWaterHabit(habit);
+  const how = howItTicks(habit.name) || (counted ? 'when Apple Health counts it' : null);
+  if (how) {
+    return (
+      <View style={styles.row} accessible>
+        <Ionicons name="flash" size={18} color={colors.gold} />
+        <Text style={styles.text}>
+          Ticks itself {how}.{counted && !on && !howItTicks(habit.name) ? ' Connect Apple Health in Settings.' : ''}
+        </Text>
+      </View>
+    );
+  }
   return (
-    <View style={styles.row} accessible>
-      <Ionicons name="flash" size={18} color={colors.gold} />
-      <Text style={styles.text}>Ticks itself {how}.</Text>
+    <View>
+      <Pressable onPress={() => setOpen(!open)} accessibilityRole="button" aria-expanded={open} style={({ pressed }) => [styles.toggle, pressed && { opacity: 0.6 }]}>
+        <Ionicons name="flash-outline" size={18} color={colors.accentText} />
+        <Text style={styles.toggleText}>Tick it without opening the app</Text>
+        <Ionicons name={open ? 'chevron-up' : 'chevron-down'} size={18} color={colors.muted} />
+      </Pressable>
+      {open ? (
+        <>
+          <Text style={styles.small}>An NFC tag costs cents. Stick it where you do this, touch it with the iPhone, and it’s ticked.</Text>
+          {stepsFor(habit.name).map((text, i) => (
+            <View key={text} style={styles.step}>
+              <View style={styles.num}>
+                <Text style={styles.numText}>{i + 1}</Text>
+              </View>
+              <Text style={styles.text}>{text}</Text>
+            </View>
+          ))}
+          {installed ? (
+            <Button label="Open Shortcuts" outline color={colors.accentText} onPress={() => Linking.openURL('shortcuts://').catch(() => {})} style={{ marginTop: 14 }} />
+          ) : (
+            <Text style={styles.small}>This part needs the installed iPhone app.</Text>
+          )}
+        </>
+      ) : null}
     </View>
   );
 }
 
-const styles = StyleSheet.create({
+const styles = accentStyles(() => ({
   row: { flexDirection: 'row', alignItems: 'center', gap: 10, marginTop: 18 },
   text: { flex: 1, color: colors.text, fontSize: 15, lineHeight: 21 },
-});
+  toggle: { flexDirection: 'row', alignItems: 'center', gap: 10, minHeight: MIN_TAP, marginTop: 14, borderTopWidth: StyleSheet.hairlineWidth, borderTopColor: colors.border },
+  toggleText: { flex: 1, color: colors.accentText, fontSize: 15, fontWeight: '600' },
+  small: { color: colors.muted, fontSize: 13, lineHeight: 19, marginTop: 6 },
+  step: { flexDirection: 'row', gap: 12, marginTop: 14 },
+  num: { width: 28, height: 28, borderRadius: 14, backgroundColor: colors.accentSoft, alignItems: 'center', justifyContent: 'center' },
+  numText: { color: colors.accentText, fontSize: 15, ...pixelBold },
+}));

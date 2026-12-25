@@ -9,6 +9,7 @@ import { useNow } from './now';
 import { progression } from './progression';
 import { screenOrders, withScreen } from './screenTime';
 import { readSpends, withSpends } from './shortcutSpends';
+import { readTicks, tickable, withTicks } from './shortcutTicks';
 import { openSpendLink } from './spendLink';
 import { useStore } from './store';
 import { showToast } from './toast';
@@ -36,12 +37,18 @@ export default function ShortcutsSync() {
       if (AppState.currentState !== 'active') return;
       const report = JSON.parse(native.screen());
       const { ready: spends, odd, ids } = readSpends(native.waitingSpends(), taken.current);
-      applyShortcuts((s) => ({ ...withScreen(s, report), ...withSpends(s, spends) }));
-      if (ids.length) {
-        ids.forEach((id) => taken.current.add(id));
-        setTimeout(() => native.forgetSpends(ids), SAVED_MS);
+      const waiting = native.waitingTicks();
+      const { ticks, ids: tickIds } = readTicks(waiting, latest.current, taken.current);
+      applyShortcuts((s) => ({ ...withScreen(s, report), ...withSpends(s, spends), ...withTicks(s, ticks) }));
+      if (ids.length || tickIds.length) {
+        [...ids, ...tickIds].forEach((id) => taken.current.add(id));
+        setTimeout(() => {
+          native.forgetSpends(ids);
+          native.forgetTicks(tickIds);
+        }, SAVED_MS);
       }
       if (spends.length) showToast(said(latest.current, spends));
+      else if (ticks.length) showToast(ticks.length === 1 ? `✓ ${ticks[0].habit.name} at ${ticks[0].time}` : `✓ ${ticks.length} habits ticked for you`);
       const at = native.takeWorkoutStart();
       const workout = at ? startedOnWatch(latest.current.training, at) : null;
       if (workout) {
@@ -71,6 +78,10 @@ export default function ShortcutsSync() {
   useEffect(() => {
     if (native && orders) native.setOrders(orders);
   }, [orders]);
+  const names = ready ? JSON.stringify(tickable(state)) : null;
+  useEffect(() => {
+    if (native && names) native.setHabits(JSON.parse(names));
+  }, [names]);
   const next = ready ? JSON.stringify(nextUp(state.training, today)) : null;
   useEffect(() => {
     if (native && next) native.setNextWorkout(next);

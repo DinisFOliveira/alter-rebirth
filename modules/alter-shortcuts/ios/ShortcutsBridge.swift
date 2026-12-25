@@ -14,6 +14,8 @@ public final class ShortcutsBridge: @unchecked Sendable {
   private let watchKey = "alter-shortcuts.limit"
   private let ordersKey = "alter-shortcuts.orders"
   private let spendsKey = "alter-shortcuts.spends"
+  private let habitsKey = "alter-shortcuts.habits"
+  private let ticksKey = "alter-shortcuts.ticks"
   private let startKey = "alter-shortcuts.workout-start"
   private let nextKey = "alter-shortcuts.next-workout"
   private let warningId = "screen-limit"
@@ -126,6 +128,39 @@ public final class ShortcutsBridge: @unchecked Sendable {
   private var spends: [[String]] {
     get { store.array(forKey: spendsKey) as? [[String]] ?? [] }
     set { store.set(newValue, forKey: spendsKey) }
+  }
+
+  // MARK: - Habits
+
+  public func habitNames() -> [String] {
+    queue.sync { store.stringArray(forKey: habitsKey) ?? [] }
+  }
+
+  func setHabits(_ names: [String]) {
+    queue.sync { store.set(names, forKey: habitsKey) }
+  }
+
+  public func done(_ habit: String) {
+    let id = UUID().uuidString
+    let at = (Date().timeIntervalSince1970 * 1000).rounded()
+    let tick: [String: Any] = ["id": id, "at": at, "habit": habit]
+    guard let data = try? JSONSerialization.data(withJSONObject: tick), let json = String(data: data, encoding: .utf8) else { return }
+    queue.sync { ticks.append([id, json]) }
+    DispatchQueue.main.async { self.onNews?() }
+  }
+
+  /// What was ticked, oldest first, as JSON. It stays until `forgetTicks` says it is in the app.
+  func waitingTicks() -> [String] {
+    queue.sync { ticks.map { $0[1] } }
+  }
+
+  func forgetTicks(_ ids: [String]) {
+    queue.sync { ticks.removeAll { ids.contains($0[0]) } }
+  }
+
+  private var ticks: [[String]] {
+    get { store.array(forKey: ticksKey) as? [[String]] ?? [] }
+    set { store.set(newValue, forKey: ticksKey) }
   }
 
   // MARK: - Workouts
