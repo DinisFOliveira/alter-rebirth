@@ -3,6 +3,7 @@ import { Pressable, Text, View } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
 import { IconButton } from './components';
 import { addDays, dayKey, daysBetween, parseDay, shiftDay } from './dates';
+import { dayLine, dayTitle } from './dayLine';
 import { followsPlan } from './nutrition';
 import { useNow } from './now';
 import { cycleFor, isCustomPlan, shortDate } from './plan';
@@ -139,14 +140,18 @@ const monthOf = (key) => {
   return d.getFullYear() * 12 + d.getMonth();
 };
 
-/** One month from its 1st, Monday first: was every core habit done? The arrows change the month. */
+/** One month from its 1st, Monday first: was every core habit done? The arrows change the month, and a day says what was missing. */
 function CalendarView({ state }) {
   const today = dayKey(useNow());
   const [picked, setPicked] = useState(null); // a month (see monthOf); null is this one
+  const [day, setDay] = useState(null); // the day you tapped
   const last = monthOf(today);
   const oldest = Math.min(last - CAL_BACK, monthOf(state.program?.startDay || today));
   const month = picked == null ? last : Math.min(last, Math.max(oldest, picked));
-  const go = (n) => setPicked(month + n >= last ? null : month + n);
+  const go = (n) => {
+    setPicked(month + n >= last ? null : month + n);
+    setDay(null);
+  };
   const first = new Date(Math.floor(month / 12), month % 12, 1);
   const count = new Date(first.getFullYear(), first.getMonth() + 1, 0).getDate();
   // Empty cells before the 1st and after the last day keep every day under its weekday.
@@ -184,10 +189,11 @@ function CalendarView({ state }) {
         {arrow(-1, 'chevron-back', 'Previous month', month <= oldest)}
         <View style={styles.headText}>
           <Text style={styles.title} accessibilityLiveRegion="polite">
-            {first.toLocaleDateString('en-GB', { month: 'long', year: 'numeric' })}
+            {day ? dayTitle(day) : first.toLocaleDateString('en-GB', { month: 'long', year: 'numeric' })}
           </Text>
-          <Text style={styles.muted}>
-            {counts.perfect} perfect · {counts.missed} missed{counts.rest ? ` · ${counts.rest} rough` : ''}
+          {/* A day speaks in the place of the month's count, so nothing moves. */}
+          <Text style={[styles.muted, day && { color: colors.text }]} numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.8}>
+            {day ? dayLine(state, day, dayStatus(state, day, today)) : `${counts.perfect} perfect · ${counts.missed} missed${counts.rest ? ` · ${counts.rest} rough` : ''}`}
           </Text>
         </View>
         {arrow(1, 'chevron-forward', 'Next month', month >= last)}
@@ -207,15 +213,18 @@ function CalendarView({ state }) {
               const s = dayStatus(state, d, today);
               const c = CELL[s];
               return (
-                <View
+                <Pressable
                   key={d}
-                  style={[styles.cell, { backgroundColor: c.bg }, d === today && styles.cellToday]}
-                  accessible
+                  onPress={() => setDay(d === day ? null : d)}
+                  disabled={s === 'future'}
+                  style={[styles.cell, { backgroundColor: c.bg }, d === today && styles.cellToday, d === day && styles.cellPicked]}
+                  accessibilityRole="button"
                   accessibilityLabel={`${shortDate(d)}: ${c.label}`}
+                  accessibilityState={{ selected: d === day }}
                 >
                   <Text style={styles.cellDate}>{parseDay(d).getDate()}</Text>
                   <Text style={styles.cellMark}>{c.mark}</Text>
-                </View>
+                </Pressable>
               );
             })}
           </View>
@@ -377,6 +386,7 @@ const styles = accentStyles(() => ({
   calHead: { flex: 1, textAlign: 'center', color: colors.muted, fontSize: 11, fontWeight: '700', marginTop: 2 },
   cell: { flex: 1, borderRadius: 8, alignItems: 'center', justifyContent: 'center' },
   cellToday: { borderWidth: 1.5, borderColor: colors.accentText },
+  cellPicked: { borderWidth: 2, borderColor: colors.text },
   cellDate: { color: colors.muted, fontSize: 10, position: 'absolute', top: 3, left: 5 },
   cellMark: { color: colors.text, fontSize: 13, fontWeight: '800', marginTop: 6 },
 }));
