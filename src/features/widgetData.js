@@ -183,24 +183,6 @@ export function streakProps(state, day) {
   };
 }
 
-// The large widget by the width of the screen, in points. Apple's sizes; 402 was measured on a real Home Screen (its
-// height is worked out). A phone that isn't here takes the size under it: a little more margin, never less.
-const LARGE = [
-  [428, 364, 382],
-  [414, 360, 379],
-  [402, 359, 375],
-  [390, 338, 354],
-  [360, 329, 345],
-  [0, 292, 311],
-];
-
-/** How big the large widget is on a phone with this screen: a widget can't ask iOS, so the app tells it. */
-export function largeWidget({ width, height }) {
-  if (width === 375 && height < 700) return { w: 321, h: 324 }; // iPhone SE
-  const [, w, h] = LARGE.find(([from]) => width >= from);
-  return { w, h };
-}
-
 /** How long a finished countdown stays on the Lock Screen. */
 export const LIVE_LINGER_MS = 10 * 60 * 1000;
 
