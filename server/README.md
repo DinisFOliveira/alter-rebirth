@@ -14,6 +14,8 @@ You start a group in the app, get a code like `ABCD-EFGH` and send it to your fr
 
 There are no accounts, emails or passwords, and it doesn't keep IP addresses. Only the people in your group get to see it. When you leave, or after 90 days without a sign of your app, you are deleted. Cloudflare can restore a database for 7 days, so a last trace is gone a week after that.
 
+The one the app uses is already online. This is for your own copy.
+
 ## Put it online
 
 It all works in Safari on the iPhone. You need a GitHub account and a free Cloudflare account.
@@ -33,6 +35,19 @@ It all works in Safari on the iPhone. You need a GitHub account and a free Cloud
    ```
 
    Save it on `main`. That makes a new version of the app, and the leaderboard is in it.
+
+Your account's name is part of the address, and Cloudflare may have made it from your email. Change it before step 6 if you don't want it in the code: **Workers & Pages**, **Account details**, the pencil beside **Subdomain**.
+
+### From a computer
+
+When the button doesn't work ("Connection blocked"), do it from a computer with [Node.js](https://nodejs.org). Copy this folder, delete `database_id` from `wrangler.jsonc`, and in the copy run:
+
+```sh
+npx wrangler login
+npx wrangler deploy
+```
+
+It makes the database by itself and prints the address. To change it later, do the second line again from the same copy.
 
 ## Good to know
 

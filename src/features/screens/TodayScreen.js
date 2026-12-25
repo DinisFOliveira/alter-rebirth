@@ -31,6 +31,7 @@ import { isCustomPlan } from '../plan';
 import { celebrate } from '../Party';
 import CoachCard, { GuideQuestion, TidyCard } from '../CoachCard';
 import { alterCalled, guideOf } from '../guide';
+import { NIGHT_ENDS } from '../review';
 import SettingsSheet from '../SettingsSheet';
 import SleepCard from '../SleepCard';
 import StartCard from '../StartCard';
@@ -200,7 +201,7 @@ export default function TodayScreen() {
     if ((isWeekly(habit) && !isCounted(habit)) || isVacation(state, yesterday)) return false;
     const doneOn = (day) => (state.completions[day] || []).includes(habit.id);
     if (doneOn(yesterday) || (part && state.parts?.[yesterday]?.[habit.id]?.includes(part))) return false;
-    if (now.getHours() < 5) return true;
+    if (now.getHours() < NIGHT_ENDS) return true;
     if (isWeekly(habit)) return false; // a day without it is no surprise
     return state.prefs?.notYesterday !== today && [2, 3, 4, 5, 6, 7, 8].some((n) => doneOn(dayKey(addDays(now, -n))));
   };
@@ -217,7 +218,7 @@ export default function TodayScreen() {
     const { habit, part, isLast } = asking;
     setAsking(null);
     if (day === 'today') {
-      if (now.getHours() >= 5) setPref('notYesterday', today);
+      if (now.getHours() >= NIGHT_ENDS) setPref('notYesterday', today);
       if (part) tickPart(habit, part, isLast);
       else tick(habit);
       return;
@@ -318,7 +319,8 @@ export default function TodayScreen() {
             : `${prog.restart && prog.todayNear ? 'Safe today. ' : ''}Close the ring for ×${prog.multiplier.toFixed(2)} XP`) + strikes;
   const mood = moodNow(state, now, prog);
   // Where an area of your week lives (balance.js).
-  const openArea = ({ tab, view }) => {
+  const openArea = ({ key, tab, view }) => {
+    if (key === 'sleep') setPref('progressView', 'health');
     if (view) setPref('trainView', view);
     openTab?.(tab);
   };
@@ -415,7 +417,10 @@ export default function TodayScreen() {
       />
 
       {over ? (
-        <DoneForToday today={today} onOpen={() => setUnfolded(today)} />
+        <>
+          <DoneForToday today={today} onOpen={() => setUnfolded(today)} />
+          {state.quits.length ? <DayLinks today={today} now={now} over /> : null}
+        </>
       ) : (
         <>
       {showCorePicker ? (

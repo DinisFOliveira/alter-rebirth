@@ -210,7 +210,7 @@ export default function ReviewScreen({ day, header, onSaved }) {
   const canSave = draft.mood > 0;
   const onSave = () => {
     if (!canSave) return;
-    const entry = { ...saved, ...draft, sleep: sleepValue ?? null, reviewed: true };
+    const entry = { ...saved, ...draft, sleep: sleepValue ?? null, reviewed: true, unseenWins: !more };
     unsaved = null;
     saveJournal(d, entry);
     if (done) {

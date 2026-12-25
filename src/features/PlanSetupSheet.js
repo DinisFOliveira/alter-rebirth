@@ -208,7 +208,7 @@ function SetupBody({ onClose }) {
           ) : !follows ? (
             <>
               <Text style={styles.planName}>No plan yet</Text>
-              <Text style={styles.small}>Make one with an AI below. Or pick the year plan the app comes with, in Train › Calories.</Text>
+              <Text style={styles.small}>Make one with an AI below. Or pick the year plan the app comes with, in Train › Food.</Text>
             </>
           ) : (
             <>
@@ -260,7 +260,7 @@ function SetupBody({ onClose }) {
             </View>
           ))}
           <Text style={[styles.small, { marginTop: 12 }]}>
-            Then the app adapts: calories, macros and phases in Train › Calories, your program and first weights on Train, reminder
+            Then the app adapts: calories, macros and phases in Train › Food, your program and first weights on Train, reminder
             times, the core habits that make a perfect day, your quit timers, and what is safe to spend on Money.
           </Text>
         </Card>
