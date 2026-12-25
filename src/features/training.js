@@ -305,6 +305,14 @@ export function lastTime(training, name, day = dayKey(), { withKg = false } = {}
   return b && b.reps > 0 ? { day: null, sets: [{ kg: b.kg || 0, reps: b.reps }], baseline: true } : null;
 }
 
+/** This many times your best is asked twice: 600 typed for 60 would be the record to beat for ever. */
+const ODD = 2.5;
+/** Too good to be true. The first kilos on a bodyweight exercise have nothing to be compared with. */
+export function isOddSet(set, best) {
+  const score = setScore(set);
+  return best > 0 && isKgScore(score) === isKgScore(best) && score > best * ODD;
+}
+
 /** Best set score (see setScore) for an exercise before `day`. */
 export function bestE1rm(training, name, day = dayKey()) {
   let best = 0;

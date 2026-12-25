@@ -183,7 +183,7 @@ function SettingsBody({ onClose, start }) {
             <View style={styles.chips}>
               {[0, 1, 2, 3].map((w) => {
                 const day = dayKey(addDays(now, -7 * w));
-                const on = state.haircut === day;
+                const on = hair?.last === day;
                 return (
                   <Pressable
                     key={w}
