@@ -1,7 +1,7 @@
 import { stageIndexFor, stages, wornStage } from './alter';
 import { ALTER_STYLES } from './alterStyle';
-import { nowHHMM } from './clock';
-import { dayKey, shiftDay } from './dates';
+import { nowHHMM, shiftTime, toMin } from './clock';
+import { addDays, dayKey, shiftDay } from './dates';
 import { MACRO } from './diarySheets';
 import { runningTimer } from './habitTimers';
 import { alterMood } from './insights';
@@ -16,6 +16,7 @@ import { fmt } from './planUi';
 import { coreFor, programStatus } from './program';
 import { progression } from './progression';
 import { habitParts, isWeekly } from './store';
+import { isAsleep, nightStart } from './sleep';
 import { colors } from './theme';
 import { amountIn, counts, inEuros, kindInfo, staleDays, walletTotal, worthChange } from './wallet';
 import { minimumIds } from './wellbeing';
@@ -229,14 +230,33 @@ export function wornAlter(state, stage) {
   return { ...stages(style)[worn], style, stage: worn };
 }
 
+/** The hours your alter sleeps (see isAsleep), or null if it never does. */
+export function alterNight(state) {
+  const bed = nightStart(state);
+  let up = bed;
+  for (let i = 0; i < 24 * 60 && isAsleep(state, up); i += 1) up = shiftTime(up, 1);
+  return up === bed ? null : { bed, up };
+}
+
+/** When its widget changes by itself, up to `days` from now: at midnight, when it falls asleep and when it wakes up. */
+export function alterMoments(state, now, days = 3) {
+  const night = alterNight(state);
+  const at = Array.from({ length: days }, (_, n) => {
+    const d = addDays(now, n);
+    return ['00:00', night?.bed, night?.up].filter(Boolean).map((time) => new Date(d.getFullYear(), d.getMonth(), d.getDate(), 0, toMin(time)));
+  }).flat();
+  const later = [...new Set(at.map(Number))].filter((ms) => ms > now.getTime()).sort((a, b) => a - b);
+  return [now, ...later.map((ms) => new Date(ms))].map((date) => ({ date, day: dayKey(date), asleep: isAsleep(state, nowHHMM(date)) }));
+}
+
 /** Which figure (see alterImages.js) and which glow. `day` is today, or tomorrow for what shows after midnight. */
-export function alterLook(state, day, today) {
+export function alterLook(state, day, today, asleep = false) {
   const prog = progression(state, today);
   // A new alter stays a secret until the app has shown it to you.
   const s = wornAlter(state, Math.min(stageIndexFor(prog.level), state.seenStage ?? 0));
   const { stage } = s;
   const mood = day === today ? alterMood(state, today, prog.todayPerfect, prog.missedYesterday).key : 'calm';
-  const eyes = stage === 0 ? 'calm' : mood === 'tired' ? 'tired' : mood === 'proud' || mood === 'fire' || stage === 9 ? 'bright' : 'calm';
+  const eyes = stage === 0 ? 'calm' : asleep || mood === 'tired' ? 'tired' : mood === 'proud' || mood === 'fire' || stage === 9 ? 'bright' : 'calm';
   return {
     figure: `${s.style === 'mythic' ? 'themed' : s.style}-${stage + 1}-${eyes}`,
     label: `Your alter: ${s.name}, level ${prog.level}`,
