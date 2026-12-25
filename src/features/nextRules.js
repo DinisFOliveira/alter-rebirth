@@ -69,7 +69,7 @@ export function nextCore(state, now) {
   const place = (h) => (usual(h) ? toMin(usual(h)) : PART[whenOf(h)]);
   const mine = chosen(state, day);
   const waiting = open.filter((h) => !no.includes(h.id)).sort((a, b) => mine.includes(b.id) - mine.includes(a.id) || place(a) - place(b));
-  const habit = (word?.broken ? word.habit : nextUp({ ...state, prefs: { ...state.prefs, dropped: { day, ids: no } } }, now) ?? waiting[0]) ?? later;
+  const habit = (word?.broken ? word.habit : nextUp(state, now, no) ?? waiting[0]) ?? later;
   if (!habit) return null; // you said "not today" to all that is left
 
   const time = nowHHMM(now);

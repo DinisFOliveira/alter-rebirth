@@ -44,11 +44,12 @@ export function reviewTicks(entry) {
   return { [REVIEW_HABITS.journal]: wrote, [REVIEW_HABITS.win]: wins >= 1, [REVIEW_HABITS.three]: wins >= 3, [PLAN_TOMORROW_HABIT]: !!entry?.reviewed && !!entry.focusHabit };
 }
 
+const NIGHT_OVER = '05:00'; // before it, it is a late snack
 const NOON = '12:00';
 /** More than a coffee with milk. */
 const BREAKFAST_KCAL = 150;
 /** Was there breakfast in a day's diary? */
-export const hadBreakfast = (list) => (list || []).filter((e) => e.at < NOON).reduce((n, e) => n + e.kcal * e.servings, 0) >= BREAKFAST_KCAL;
+export const hadBreakfast = (list) => (list || []).filter((e) => e.at >= NIGHT_OVER && e.at < NOON).reduce((n, e) => n + e.kcal * e.servings, 0) >= BREAKFAST_KCAL;
 
 /** The habits a day's focus minutes are enough for, as { name: done }. The minutes are shared out, shortest first: an hour can't be both. */
 export function focusTicks(habits, minutes) {

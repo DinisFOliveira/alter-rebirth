@@ -1,6 +1,7 @@
 import React, { useState } from 'react';
 import { KeyboardAvoidingView, Modal, Platform, Pressable, StyleSheet, Text, TextInput, View } from 'react-native';
 import { fmtKg, parseNumber } from './planUi';
+import { useFullScreen } from './sheets';
 import { accentStyles, colors, MIN_TAP, num } from './theme';
 
 /** Further than this from your last weigh-in is asked twice: 87 typed for 78 would bend the trend for weeks. */
@@ -11,6 +12,7 @@ const ODD_KG = 4;
  * onSave(kg); onSave(null) ticks it without a number. A tap outside changes nothing.
  */
 export default function WeighSheet({ open, last, onSave, onClose }) {
+  useFullScreen(open); // a new alter waits until it is gone
   return (
     <Modal visible={open} transparent animationType="fade" onRequestClose={onClose}>
       {/* Mounted only while open, so it always starts empty. */}

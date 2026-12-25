@@ -258,7 +258,7 @@ export function reminderKey(state, today = dayKey()) {
     usualTrainingDays(state, today) ? [...usualTrainingDays(state, today)] : null,
     state.training.makeup ?? null,
     nextInbody(state, today).due,
-    (state.quits || []).map((q) => q.startedAt),
+    (state.quits || []).map((q) => [q.startedAt, q.plan]),
     roughReminder(state, today),
     wave,
     haircutStatus(state, today)?.dueOn ?? null,
