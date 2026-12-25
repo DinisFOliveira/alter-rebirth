@@ -213,10 +213,18 @@ export default function HabitList({ today, now, coreIds, dayIds, focusId, minimu
       })}
 
       <Text style={styles.foot}>
-        {hidden ? `${hidden} more habit${hidden === 1 ? '' : 's'} hidden. ` : ''}{hold ? 'Hold a circle to tick it. Tap a name to see it grow.' : 'Tap a name to see it grow, hold it to edit.'}
+        {hidden ? `${hidden} more habit${hidden === 1 ? '' : 's'} hidden. ` : ''}{hold ? 'Hold a circle to tick it, a name to edit it.' : 'Tap a circle to tick it, hold a name to edit it.'}
       </Text>
       <HoldMenu menu={menu} onClose={() => setMenu(null)} />
-      <HabitPage habit={page} onClose={() => setPage(null)} />
+      <HabitPage
+        habit={page}
+        onClose={() => setPage(null)}
+        onEdit={(h) => {
+          // On the iPhone the next window can't open while this one is still going away.
+          setPage(null);
+          setTimeout(() => onEdit(h), 600);
+        }}
+      />
     </View>
   );
 }

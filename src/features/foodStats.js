@@ -67,7 +67,7 @@ export function plateOf(state, day, live = true, r = remaining(state, day)) {
         : kind === 'protein'
           ? 'The calories are there.'
           : r.exercise.kcal
-            ? `${num(r.exercise.kcal)} of them for exercise`
+            ? `${num(r.exercise.kcal)} more for exercise`
             : t.label;
   return { ...base, goal: t.kcal + r.exercise.kcal, left: r.left, protein: { got, want: t.protein, hit }, kind, big, small, note };
 }
@@ -172,13 +172,17 @@ export function gapFood(state, today, gap, of = 'kcal') {
 /** "One more" of what is there most days already. */
 const saying = (f) => `${f.often ? 'one more ' : ''}${f.name}${f.amount ? ` (${f.amount})` : ''} ${WITH[f.meal]}`;
 
-/** The sentence under the week: what would help, from food you already eat, or how it is going. '' when there's nothing to say. */
-export function weekTip(state, today, week = foodWeek(state, today)) {
+/**
+ * The sentence under the week: what would help, from food you already eat, or how it is going. '' when there's nothing to say.
+ * `enough`: the scale says you don't need to eat more (eatsEnough in planCheck.js), so this never asks for it.
+ */
+export function weekTip(state, today, week = foodWeek(state, today), enough = false) {
   if (!week.logged) return '';
   if (!week.hasGoal) return 'With a goal, each day has something to compare with.';
   if (week.whole < 3) return `${week.whole === 1 ? 'One full day' : `${week.whole} full days`} so far. A few more and this says more.`;
   const under = -week.diff;
-  if (under >= 80 && (week.way === 1 || under > EASY)) {
+  const behind = under >= 80 && (week.way === 1 || under > EASY);
+  if (behind && !enough) {
     const food = under <= 600 ? gapFood(state, today, under) : null;
     if (week.way === -1) return `${tens(under)} kcal under your goal a day.${food ? ` There is room for ${saying(food)}.` : ' There is room for a bit more.'}`;
     return `${tens(under)} kcal under your goal a day.${food ? ` ${capital(saying(food))} covers it.` : ''}`;
@@ -188,6 +192,7 @@ export function weekTip(state, today, week = foodWeek(state, today)) {
     const food = gapFood(state, today, short, 'protein');
     return `The calories are there, protein is ${short} g short a day.${food ? ` ${capital(saying(food))} covers it.` : ''}`;
   }
+  if (behind) return `${tens(under)} kcal under your goal a day. Your weight says that is enough.`;
   if (week.diff > EASY) return week.way === 1 ? `${tens(week.diff)} kcal over your goal a day. Fine while you gain.` : `${tens(week.diff)} kcal over your goal a day.`;
   return week.proteinHit >= 6 ? 'Right on your goal, protein too. Keep it like this.' : 'Right on your goal. Keep it like this.';
 }

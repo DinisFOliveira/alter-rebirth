@@ -107,7 +107,7 @@ function AccountRow({ account: a, today, live, hide, onPress }) {
   const kind = kindInfo(a.kind);
   const amount = hide ? HIDDEN : amountIn(a, a.value);
   const stale = staleDays(a, today);
-  const updated = live?.error ? live.error : live?.busy ? 'Updating…' : stale === 0 ? 'Updated today' : stale != null ? `Updated ${stale} day${stale === 1 ? '' : 's'} ago` : dayName(dayKey(new Date(a.at)), today);
+  const updated = live?.error ? live.error : live?.busy ? 'Updating…' : stale > 1 ? `Updated ${stale} days ago` : `Updated ${dayName(dayKey(new Date(a.at)), today).replace(/^[TY]/, (c) => c.toLowerCase())}`;
   return (
     <Pressable
       onPress={onPress}

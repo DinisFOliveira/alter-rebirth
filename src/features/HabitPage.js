@@ -5,6 +5,7 @@ import Svg, { Circle, Defs, Line, LinearGradient, Path, Rect, Stop } from 'react
 import HabitAuto from './HabitAuto';
 import HabitIcon from './HabitIcon';
 import { STATS } from './alter';
+import { askToNotify } from './askToNotify';
 import { ProgressBar } from './components';
 import { dayKey, parseDay } from './dates';
 import { hillAt } from './gardenArt';
@@ -17,7 +18,7 @@ import { timesOf } from './habitWeek';
 import HowOften from './HowOften';
 import { dayName } from './moneyUi';
 import { useNow } from './now';
-import { ensurePermission } from './reminders';
+import { supported } from './reminders';
 import ScreenTimeCard from './ScreenTimeCard';
 import { SCREEN_HABIT } from './screenTime';
 import { PageSheet, SheetScroll, SheetTitle } from './sheets';
@@ -27,16 +28,16 @@ import { colors, MIN_TAP, num, numBold } from './theme';
 const DAYS = ['Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday', 'Sunday'];
 const YEAR = 365;
 
-/** One habit's own page: how strong it is, what comes next, and when it gets done. `habit` null keeps it closed. */
-export default function HabitPage({ habit, onClose }) {
+/** One habit's own page: how strong it is, what comes next, and when it gets done. `habit` null keeps it closed. `onEdit(habit)`: where it can be changed. */
+export default function HabitPage({ habit, onClose, onEdit }) {
   return (
     <PageSheet visible={!!habit} onClose={onClose}>
-      {habit ? <HabitBody habit={habit} onClose={onClose} /> : null}
+      {habit ? <HabitBody habit={habit} onClose={onClose} onEdit={onEdit} /> : null}
     </PageSheet>
   );
 }
 
-export function HabitBody({ habit: opened, onClose }) {
+export function HabitBody({ habit: opened, onClose, onEdit }) {
   const { state, setHabitTimes } = useStore();
   // As it is now: it can change while its page is open.
   const habit = state.habits.find((h) => h.id === opened.id) ?? opened;
@@ -91,6 +92,12 @@ export function HabitBody({ habit: opened, onClose }) {
       <HabitAuto habit={habit} />
       <Nudge habit={habit} />
       {nameKey(habit.name) === nameKey(SCREEN_HABIT) ? <ScreenTimeCard style={{ marginTop: 14 }} /> : null}
+      {onEdit ? (
+        <Pressable onPress={() => onEdit(habit)} accessibilityRole="button" style={({ pressed }) => [styles.nudge, { marginTop: 0 }, pressed && { opacity: 0.6 }]}>
+          <Text style={[styles.nudgeText, { flex: 1 }]}>Edit habit</Text>
+          <Ionicons name="chevron-forward" size={18} color={colors.muted} />
+        </Pressable>
+      ) : null}
     </SheetScroll>
   );
 }
@@ -100,8 +107,8 @@ function Nudge({ habit }) {
   const { state, setPref } = useStore();
   const { [habit.id]: at, ...others } = state.prefs?.nudges ?? {};
   const set = (time) => setPref('nudges', time ? { ...others, [habit.id]: time } : others);
-  const turn = (on) => {
-    if (on) ensurePermission().catch(() => {});
+  const turn = async (on) => {
+    if (on && supported && !(await askToNotify().catch(() => true))) return;
     set(on ? nudgeTime(state, habit.id) : null);
   };
   return (

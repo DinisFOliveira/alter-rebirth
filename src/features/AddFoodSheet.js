@@ -514,7 +514,7 @@ function FoodRow({ food, first, onPress, onAdd, onLongPress }) {
           {tag ? <Text style={styles.tag}>{`  ${tag}`}</Text> : null}
         </Text>
         <Text style={styles.meta} numberOfLines={1}>
-          {[f.brand ? `${pt ? '🇵🇹 ' : ''}${f.brand}` : pt ? '🇵🇹' : null, f.serving, macroLine(f)].filter(Boolean).join(' · ')}
+          {[f.brand ? `${pt ? '🇵🇹 ' : ''}${f.brand}` : pt ? '🇵🇹' : null, f.serving === 'my meal' ? null : f.serving, macroLine(f)].filter(Boolean).join(' · ')}
         </Text>
       </View>
       <Text style={styles.kcal}>{fmt(f.kcal)}</Text>

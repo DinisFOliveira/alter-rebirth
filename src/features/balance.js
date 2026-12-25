@@ -26,7 +26,7 @@ function habitsArea(state, today, days) {
   if (!judged.length) return null;
   const share = (d) => coreFor(state, d).filter((id) => (state.completions?.[d] || []).includes(id)).length / coreFor(state, d).length;
   const perfect = judged.filter((d) => isPerfectDay(state, d)).length;
-  return { key: 'habits', icon: 'checkbox', label: 'Habits', tab: 'today', part: mean(judged.map(share)), note: `${plural(perfect, 'perfect day')} of ${judged.length}` };
+  return { key: 'habits', icon: 'checkbox', label: 'Habits', tab: 'today', part: mean(judged.map(share)), note: `${perfect} of ${plural(judged.length, 'day')} perfect` };
 }
 
 function trainingArea(state, today, days) {
@@ -54,7 +54,7 @@ function foodArea(state, today, days) {
     return (Math.abs(ate.kcal - goal) <= goal * 0.12 ? 0.5 : 0) + ((ate.protein ?? 0) >= foodTargets(state, d).protein * 0.95 ? 0.5 : 0);
   };
   const good = past.filter((d) => share(d) === 1).length;
-  return { key: 'food', icon: 'restaurant', label: 'Food', tab: 'train', view: 'calories', part: mean(past.map(share)), note: `${plural(good, 'day')} of ${past.length} on target` };
+  return { key: 'food', icon: 'restaurant', label: 'Food', tab: 'train', view: 'calories', part: mean(past.map(share)), note: `${good} of ${plural(past.length, 'day')} on target` };
 }
 
 function sleepArea(state, days) {
