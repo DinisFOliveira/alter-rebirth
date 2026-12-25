@@ -9,6 +9,7 @@ import { Button, Card, IconButton, KEYBOARD_DONE, KeyboardDoneBar, LinkList, Pag
 import { addDays, dayKey } from './dates';
 import { GUIDES, guideOf } from './guide';
 import { haircutStatus } from './life';
+import { hideMoney, showMoney } from './moneyLock';
 import { useNow } from './now';
 import { followsPlan } from './nutrition';
 import { parseNumber } from './planUi';
@@ -68,6 +69,11 @@ function SettingsBody({ onClose, start }) {
     if (v !== undefined) setPref('gymMonthly', v || null);
     setGym(null);
   };
+  // Turning it off shows everything, so it asks like the Wallet does.
+  const blurMoney = async (on) => {
+    if (on) hideMoney();
+    if (on || (await showMoney())) setPref('hideMoney', on);
+  };
 
 
   return (
@@ -92,7 +98,7 @@ function SettingsBody({ onClose, start }) {
                 { key: 'reminders', icon: 'notifications', color: colors.danger, label: 'Reminders and night mode', value: state.reminders?.on ? 'On' : 'Off', onPress: () => setPage('reminders') },
                 { key: 'ticks', icon: 'checkmark-circle', color: colors.accent2, label: 'Ticks and sound', value: SOUND_CHOICES.find((s) => s.key === soundOf(state))?.label, onPress: () => setPage('ticks') },
                 { key: 'food', icon: 'restaurant', color: colors.fire, label: 'Food', sub: 'Favourite meals, databases', onPress: () => setPage('food') },
-                { key: 'life', icon: 'calendar', color: '#5CA8FF', label: 'Life', sub: 'Time off, gym fee, haircut', value: timeOffNow(state, today) ? 'Time off' : undefined, onPress: () => setPage('life') },
+                { key: 'life', icon: 'calendar', color: '#5CA8FF', label: 'Life', sub: 'Time off, money, haircut', value: timeOffNow(state, today) ? 'Time off' : undefined, onPress: () => setPage('life') },
               ]}
             />
             <LinkList items={[{ key: 'data', icon: 'cloud-upload', label: 'Your data', sub: 'Backup, restore, erase', value: isStale(state.lastBackupAt) ? 'No recent backup' : undefined, onPress: () => setPage('data') }]} />
@@ -174,6 +180,15 @@ function SettingsBody({ onClose, start }) {
               accessibilityLabel="Gym fee per month in euros"
               style={styles.input}
             />
+
+            <View style={styles.divider} />
+            <View style={styles.switchRow}>
+              <View style={{ flex: 1 }}>
+                <Text style={styles.label}>👁 Blur my money</Text>
+                <Text style={styles.small}>In the Wallet and on its widget. A tap and Face ID show it.</Text>
+              </View>
+              <Switch value={!!state.prefs?.hideMoney} onValueChange={blurMoney} trackColor={{ true: colors.accent }} accessibilityLabel="Blur my money" />
+            </View>
 
             <View style={styles.divider} />
             <Text style={styles.label}>💇 Last haircut</Text>

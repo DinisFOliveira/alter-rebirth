@@ -4,8 +4,9 @@ import * as Haptics from 'expo-haptics';
 import { Ionicons } from '@expo/vector-icons';
 import { Card } from './components';
 import HabitIcon from './HabitIcon';
-import { HABIT_GROUPS, nameKey } from './habitPresets';
+import { HABIT_GROUPS } from './habitPresets';
 import { everyText, timesForNew } from './habitWeek';
+import { sameKey } from './sameHabit';
 import { howItTicks } from './selfTicks';
 import { useStore } from './store';
 import { accentStyles, colors, MIN_TAP } from './theme';
@@ -20,8 +21,8 @@ const AREA_OF = Object.fromEntries(HABIT_GROUPS.map((g) => [g.key, g]));
  */
 export default function SuggestedHabits({ onCustom, onClose, startOpen = false }) {
   const { state, addHabits } = useStore();
-  const have = new Set(state.habits.map((h) => nameKey(h.name)));
-  const missingIn = (g) => g.habits.filter(([n]) => !have.has(nameKey(n)));
+  const have = new Set(state.habits.map((h) => sameKey(h.name)));
+  const missingIn = (g) => g.habits.filter(([n]) => !have.has(sameKey(n)));
   const left = HABIT_GROUPS.reduce((n, g) => n + missingIn(g).length, 0);
 
   const [open, setOpen] = useState(startOpen);
@@ -88,7 +89,7 @@ export default function SuggestedHabits({ onCustom, onClose, startOpen = false }
           <View style={styles.list}>
             {group.habits.map((h, i) => {
               const [name, emoji, stat, o] = h;
-              const added = have.has(nameKey(name));
+              const added = have.has(sameKey(name));
               const often = timesForNew({ name, per: o?.per }, sessionsPerWeek(state.training));
               const notes = [o?.note, often < 7 ? everyText(often).toLowerCase() : null, howItTicks(name) ? 'ticks itself' : null].filter(Boolean);
               // Only the plan mixes areas, so only there a row says which one it is, in the chips' words.

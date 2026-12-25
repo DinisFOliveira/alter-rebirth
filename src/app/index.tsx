@@ -14,6 +14,7 @@ import { runningTimer } from '../features/habitTimers';
 import { justTapped, onTap, tabFor, waitingTab } from '../features/links';
 import { useNow } from '../features/now';
 import { catInfo, eur, guessCat } from '../features/money';
+import { showMoney } from '../features/moneyLock';
 import { leftToday } from '../features/moneyUi';
 import NightMode from '../features/NightMode';
 import { BarScrollContext, PageContext, scrollPageToTop, TabContext } from '../features/nav';
@@ -249,15 +250,19 @@ export default function Home() {
       const k = tabFor(action) as TabKey;
       if (k !== 'alter') setCover(false);
       if (k === 'train') setPref('trainView', action === 'workout' ? 'workout' : 'calories');
-      if (action === 'wallet') setPref('moneyView', 'wallet');
+      if (action === 'wallet' || action === 'unblur') setPref('moneyView', 'wallet');
       setTab(k);
       setVisited((v) => (v.includes(k) ? v : [...v, k]));
       clearTimeout(timer);
-      if (action !== 'spend' && action !== 'review') return;
+      if (action !== 'spend' && action !== 'review' && action !== 'unblur') return;
       // A moment for the app to be on screen: iOS won't open a sheet over an app still arriving.
       timer = setTimeout(() => {
         if (action === 'spend') {
           setSpend({});
+          return;
+        }
+        if (action === 'unblur') {
+          showMoney();
           return;
         }
         // Last night's reminder, tapped after midnight, is about the day that just ended.
