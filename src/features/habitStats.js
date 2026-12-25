@@ -25,8 +25,8 @@ export const STAGES = [
   { name: 'Seed', from: 0 },
   { name: 'Sprout', from: 0 },
   { name: 'Young plant', from: 19 },
-  { name: 'In flower', from: 47 },
-  { name: 'Tree in bloom', from: 78 },
+  { name: 'Half grown', from: 47 },
+  { name: 'Fully grown', from: 78 },
 ];
 /** A plant goes back a size only this far under the line where it grew, and one size at most: it never dies. */
 const SLACK = 15;
@@ -240,6 +240,28 @@ export function habitStats(state, habit, today) {
   };
   cal.stats.set(habit, stats);
   return stats;
+}
+
+// ---------- What is about to grow ----------
+
+const SOON = 5; // times
+
+/**
+ * The plant that is closest to its next size, in words, when a few more times are enough: "Read: 2 more and it
+ * grows". `list`: [{ habit, stats }]. Null when none is close.
+ */
+export function nextBloom(list) {
+  let found = null;
+  for (const { habit, stats } of list) {
+    const to = stats.stage + 1;
+    if (!stats.total || to >= STAGES.length) continue;
+    const value = stats.series[stats.series.length - 1].value;
+    // The same sum as in grow(): every time closes a part of what is missing.
+    const keep = KEEP_DONE ** (7 / stats.times);
+    const left = Math.max(1, Math.ceil(Math.log((100 - STAGES[to].from) / (100 - value)) / Math.log(keep) - 1e-9));
+    if (left <= SOON && (!found || left < found.left)) found = { left, text: `${habit.name}: ${left} more and it ${to === STAGES.length - 1 ? 'is fully grown' : 'grows'}` };
+  }
+  return found && found.text;
 }
 
 // ---------- The party ----------
