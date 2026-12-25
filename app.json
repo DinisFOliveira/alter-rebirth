@@ -169,6 +169,12 @@
         }
       ],
       [
+        "expo-local-authentication",
+        {
+          "faceIDPermission": "Alter Rebirth uses Face ID to show your money when you blur it."
+        }
+      ],
+      [
         "expo-secure-store",
         {
           "faceIDPermission": false
