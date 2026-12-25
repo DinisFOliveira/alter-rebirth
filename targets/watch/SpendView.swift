@@ -290,6 +290,8 @@ struct ReceiptView: View {
   let receipt: PhoneLink.Receipt
   let close: () -> Void
   @State private var shown = false
+  /// Not in the first half second: Undo comes up where a category was, and a tap there can be a double one.
+  @State private var armed = false
 
   var body: some View {
     VStack(spacing: 1) {
@@ -309,16 +311,20 @@ struct ReceiptView: View {
         Text("\(euros(spent)) spent today").font(.footnote).foregroundStyle(.secondary)
       }
       Spacer(minLength: 0)
-      Button("Undo") { phone.undoReceipt() }.buttonStyle(.bordered)
+      Button("Undo") { if armed { phone.undoReceipt() } }.buttonStyle(.bordered)
     }
     .padding(.horizontal, 8)
     .frame(maxWidth: .infinity, maxHeight: .infinity)
     .background(.black)
     .contentShape(Rectangle())
-    .onTapGesture(perform: finish)
+    .onTapGesture { if armed { finish() } }
     .onAppear { withAnimation(.spring(duration: 0.4, bounce: 0.5)) { shown = true } }
     .task {
-      do { try await Task.sleep(for: .seconds(4)) } catch { return }
+      do {
+        try await Task.sleep(for: .seconds(0.5))
+        armed = true
+        try await Task.sleep(for: .seconds(3.5))
+      } catch { return }
       finish()
     }
   }

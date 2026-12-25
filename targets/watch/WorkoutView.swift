@@ -19,7 +19,7 @@ struct WorkoutView: View {
         } else {
           SetView(set: set, kg: weight(set), others: others(left, set)) { reps, kg in
             picked = set.ex
-            if let kg, kg != set.kg, !isWarmup(set) { weights[set.ex] = kg }
+            if let kg, kg != weight(set), !isWarmup(set) { weights[set.ex] = kg }
             withAnimation(.snappy) { phone.finish(set, reps: reps, kg: kg) }
           } change: {
             picked = others(left, set)?.ex
@@ -61,7 +61,7 @@ private struct SetView: View {
   @State private var reps: Int
   @State private var kg: Double?
   /// What − and + change: the reps, or the weight.
-  @State private var weighing = false
+  @State private var weighing: Bool
 
   init(
     set: Snapshot.WorkoutSet, kg: Double?, others: Snapshot.WorkoutSet?, finish: @escaping (Int, Double?) -> Void,
@@ -73,6 +73,8 @@ private struct SetView: View {
     self.change = change
     _reps = State(initialValue: set.reps)
     _kg = State(initialValue: kg)
+    // A first time has no weight yet: that is the question.
+    _weighing = State(initialValue: kg == 0)
   }
 
   var body: some View {
@@ -90,10 +92,11 @@ private struct SetView: View {
           step(1, "plus")
         }
         Button { finish(reps, kg) } label: {
-          Text("Set done").font(.system(.headline, design: .rounded)).frame(maxWidth: .infinity, minHeight: isSmall ? 26 : 34)
+          Text(kg == 0 ? "What weight?" : "Set done").font(.system(.headline, design: .rounded)).frame(maxWidth: .infinity, minHeight: isSmall ? 26 : 34)
         }
         .buttonStyle(.borderedProminent)
         .tint(Theme.accent)
+        .disabled(kg == 0)
         .modifier(DoubleTap())
         if let others {
           Button(action: change) {
@@ -112,7 +115,7 @@ private struct SetView: View {
       Button { withAnimation(.snappy) { weighing.toggle() } } label: {
         VStack(spacing: 1) {
           number(weighing ? short(kg) : "\(reps)", weighing ? "kg" : set.unit)
-          Text(weighing ? "\(reps) \(set.unit)" : "\(short(kg)) kg")
+          Text(weighing ? "\(reps) \(set.unit)" : kg == 0 ? "weight" : "\(short(kg)) kg")
             .font(.system(.footnote, design: .rounded, weight: .semibold))
             .lineLimit(1)
             .minimumScaleFactor(0.7)
@@ -147,6 +150,8 @@ private struct SetView: View {
       Image(systemName: symbol).font(.headline).frame(width: 46, height: 46).background(Theme.card, in: Circle())
     }
     .buttonStyle(.plain)
+    // Held down it keeps going: from 20 to 60 kg is 16 taps.
+    .buttonRepeatBehavior(.enabled)
     .accessibilityLabel(by < 0 ? "Less" : "More")
   }
 

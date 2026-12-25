@@ -150,6 +150,8 @@ final class WatchTests: XCTestCase {
     shoot("10-fixed")
     press(app, "What was it for?")
     press(app, "Transport")
+    // Undo waits half a second, so a double tap on a category doesn't reach it.
+    sleep(1)
     press(app, "Undo")
     // Back where it was, to choose better.
     press(app, "Food")
@@ -211,6 +213,21 @@ final class WatchTests: XCTestCase {
     press(app, "I'm ready")
     XCTAssertTrue(app.buttons["Set done"].waitForExistence(timeout: 3))
     shoot("18-next-set")
+  }
+
+  /// Nothing lifted before: the watch asks for the weight, and − and + give it.
+  func testFirstWeight() throws {
+    let app = try open("first")
+    let ask = app.buttons["What weight?"].firstMatch
+    XCTAssertTrue(ask.waitForExistence(timeout: 10), app.debugDescription)
+    sleep(1)
+    shoot("25-first-weight")
+    XCTAssertFalse(ask.isEnabled)
+    app.buttons["More"].firstMatch.press(forDuration: 2.5)
+    shoot("26-held")
+    press(app, "Set done")
+    press(app, "I'm ready")
+    XCTAssertTrue(app.buttons["Set done"].waitForExistence(timeout: 3))
   }
 
   func testHardMoment() throws {

@@ -12,7 +12,7 @@ import { actionId, watchSnapshot, withWatchActions } from './watchData';
 
 // Only the installed iPhone app has the native part (modules/watch-link): not Expo Go.
 const native = requireOptionalNativeModule('WatchLink');
-const KEEP = 30; // confirmed actions the watch is told about; it forgets them once it has heard
+const KEEP = 100; // confirmed actions the watch is told about; it forgets them once it has heard
 
 /** The alter's picture goes by itself, when it changes. The native side keeps it until the watch has it. */
 function sendPicture(name) {

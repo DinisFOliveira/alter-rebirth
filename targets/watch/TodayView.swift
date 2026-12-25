@@ -48,7 +48,8 @@ struct TodayView: View {
       }
     }
     // Over the list and never in it: when it comes and goes, nothing moves under your finger.
-    .overlay(alignment: .bottom) {
+    // On the left, so the circles stay free: three in a row are ticked without waiting for it to go.
+    .overlay(alignment: .bottomLeading) {
       if let note = phone.note {
         UndoButton(note: note)
           .padding(.horizontal, 4)
@@ -72,7 +73,7 @@ struct TodayView: View {
 
   private func tick(_ habit: Snapshot.Habit) {
     // The plan goes by the number, not by the tick.
-    if phone.snapshot?.weigh?.key == habit.key, !phone.isDone(habit) {
+    if let weigh = phone.snapshot?.weigh, weigh.key == habit.key, !phone.isDone(habit), phone.isOld || weigh.today != true {
       path = [.weigh(habit.key)]
       return
     }
@@ -188,13 +189,12 @@ struct UndoButton: View {
   var body: some View {
     Button(action: phone.undo) {
       HStack(spacing: 6) {
-        Image(systemName: "checkmark").font(.footnote.bold()).foregroundStyle(Theme.done)
-        Text(note.text).font(.system(.footnote, design: .rounded, weight: .medium)).lineLimit(1).minimumScaleFactor(0.6)
-        Spacer(minLength: 2)
-        Text("Undo").font(.system(.footnote, design: .rounded, weight: .bold)).foregroundStyle(Theme.gold)
+        Image(systemName: "arrow.uturn.backward").font(.footnote.bold())
+        Text(note.text).font(.system(.footnote, design: .rounded, weight: .semibold)).lineLimit(1).minimumScaleFactor(0.6)
       }
+      .foregroundStyle(Theme.gold)
       .padding(.horizontal, 12)
-      .frame(maxWidth: .infinity, minHeight: 42)
+      .frame(maxWidth: isSmall ? 120 : 142, minHeight: 42)
       // Solid: it lies over the habits.
       .background(Color(white: 0.24), in: Capsule())
       .contentShape(Capsule())

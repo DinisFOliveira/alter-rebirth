@@ -63,6 +63,8 @@ struct Snapshot: Codable {
   struct Weigh: Codable {
     let key: String
     let kg: Double
+    /// You gave today's already.
+    let today: Bool?
   }
 
   struct WorkoutSet: Codable, Identifiable {

@@ -55,7 +55,8 @@ const weighHabit = (state) => state.habits.find((h) => nameKey(h.name) === nameK
 function lastWeight(state, day) {
   const habit = weighHabit(state);
   const last = Object.keys(state.body.weights).filter((d) => d <= day).sort().at(-1);
-  return habit && last ? { weigh: { key: habit.id, kg: state.body.weights[last] } } : {};
+  // `today`: you gave it already, and ticking the habit again doesn't need it twice.
+  return habit && last ? { weigh: { key: habit.id, kg: state.body.weights[last], ...(last === day ? { today: true } : {}) } } : {};
 }
 
 /** What you said you'd do when a quit pulls: the one it is the hour of, or the only one with a plan. */
@@ -97,7 +98,7 @@ function spending(state, day) {
 const AGAIN = 5;
 const AGAIN_DAYS = 45;
 
-/** Your last spends, each one once, the ones you repeat most first. Not Apple Pay's: those log themselves, and would count twice. */
+/** Your last spends, each one once: the very last one, then the ones you repeat most. Not Apple Pay's: those log themselves, and would count twice. */
 function spendAgain(state, day) {
   const from = shiftDay(day, -AGAIN_DAYS);
   const seen = new Map();
@@ -107,8 +108,10 @@ function spendAgain(state, day) {
     const was = seen.get(key);
     seen.set(key, { cents: toCents(e.amount), cat: catInfo(e.cat).key, note: e.note, n: (was?.n || 0) + 1, last: was && was.last > e.day ? was.last : e.day });
   }
-  return [...seen.values()]
-    .sort((a, b) => b.n - a.n || (a.last < b.last ? 1 : a.last > b.last ? -1 : 0))
+  const all = [...seen.values()];
+  const latest = all.reduce((a, b) => (a && a.last > b.last ? a : b), null);
+  return all
+    .sort((a, b) => (b === latest) - (a === latest) || b.n - a.n || (a.last < b.last ? 1 : a.last > b.last ? -1 : 0))
     .slice(0, AGAIN)
     .map(({ cents, cat, note }) => ({ cents, cat, emoji: catInfo(cat).emoji, label: note || catInfo(cat).label, ...(note ? { note } : {}) }));
 }
@@ -153,11 +156,14 @@ function openWorkout(state, day, rest) {
     rest: rest?.endsAt || 0,
     at: rest ? Math.max(0, session.exercises.findIndex((e) => e.name === rest.next.name)) : last,
     done: rows.filter((r) => r.done).length,
-    sets: rows.filter((r) => !r.done).map(({ done: _, kg, step, ...set }) => ({ ...set, load: kg > 0 ? `${twoDecimals(kg)} kg` : '', ...(kg > 0 ? { kg: twoDecimals(kg), step } : {}) })),
+    sets: rows.filter((r) => !r.done).map(({ done: _, kg, step, ...set }) => ({ ...set, load: kg > 0 ? `${twoDecimals(kg)} kg` : '', ...(kg > 0 || asksKg(session, kg) ? { kg: twoDecimals(kg || 0), step } : {}) })),
   };
 }
 
 const twoDecimals = (n) => Math.round(n * 100) / 100;
+
+/** A set with a weight that nothing says yet: a first time. The watch asks for it, from 0. Without one to give (a pull-up) it is 0 here. */
+const asksKg = (session, kg) => kg == null && session.logKg !== false;
 
 /** An exercise's sets with the numbers the workout page shows for them in grey (see ExerciseCard in WorkoutLogger.js). */
 function setRows(state, day, ex) {
@@ -185,7 +191,7 @@ function setRows(state, day, ex) {
       kg: logKg ? (kg ?? (info.equip === 'bodyweight' || info.secs ? 0 : null)) : null,
       reps,
       unit: info.secs ? 's' : 'reps',
-      rest: warm ? 60 : info.rest,
+      rest: warm ? 60 : (training.rests?.[ex.name] ?? info.rest),
       step: info.step || 2.5,
       done: isDone(set),
     };
@@ -282,7 +288,7 @@ function withSet(state, a) {
   const row = setRows(state, a.day, session.exercises[at])[a.set];
   const reps = a.reps >= 1 && a.reps <= 999 ? Math.round(a.reps) : row.reps;
   // Only where there is a weight to change, and the watch could change it.
-  const kg = row.kg > 0 && a.kg > 0 && a.kg <= 1000 ? twoDecimals(a.kg) : row.kg;
+  const kg = (row.kg > 0 || asksKg(session, row.kg)) && a.kg > 0 && a.kg <= 1000 ? twoDecimals(a.kg) : row.kg;
   const patch = a.done ? { kg, reps, done: true } : { done: false };
   const exercises = session.exercises.map((e, i) => (i === at ? { ...e, sets: e.sets.map((x, j) => (j === a.set ? { ...x, ...patch } : x)) } : e));
   const next = { ...session, exercises, ...(a.done ? { lastAt: Date.now() } : {}) };

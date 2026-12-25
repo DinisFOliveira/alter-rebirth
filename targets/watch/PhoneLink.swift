@@ -101,13 +101,14 @@ final class PhoneLink: NSObject, ObservableObject, WCSessionDelegate {
 
   // MARK: - What to show
 
-  private static var dayFormat: DateFormatter {
+  private static let dayFormat: DateFormatter = {
     let format = DateFormatter()
     format.locale = Locale(identifier: "en_US_POSIX")
     format.calendar = Calendar(identifier: .gregorian)
+    format.timeZone = .autoupdatingCurrent
     format.dateFormat = "yyyy-MM-dd"
     return format
-  }
+  }()
 
   static var today: String { dayFormat.string(from: Date()) }
 
@@ -324,7 +325,7 @@ final class PhoneLink: NSObject, ObservableObject, WCSessionDelegate {
   /// be told to take it back.
   private func neverLeft(_ id: String) -> Bool {
     let waiting = WCSession.default.outstandingUserInfoTransfers.first { $0.userInfo["id"] as? String == id }
-    guard let waiting else { return false }
+    guard let waiting, !waiting.isTransferring else { return false }
     waiting.cancel()
     return true
   }
@@ -356,9 +357,9 @@ final class PhoneLink: NSObject, ObservableObject, WCSessionDelegate {
         errorHandler: { _ in
           DispatchQueue.main.async {
             self.onItsWay.remove(id)
-            // The iPhone can get this one after a newer one about the same habit, which is the one that counts.
-            let key = action["key"] as? String ?? ""
-            if let last = self.pending.ticks[key], last.id != id {} else { session.transferUserInfo(action) }
+            // The iPhone can get this one after a newer one about the same habit or set, which is the one that counts.
+            let key = action["key"] as? String ?? "\(action["ex"] ?? ""):\(action["set"] ?? ""):\(action["name"] ?? "")"
+            if let last = self.pending.ticks[key] ?? self.pending.sets[key], last.id != id {} else { session.transferUserInfo(action) }
             self.handed(data)
           }
         })

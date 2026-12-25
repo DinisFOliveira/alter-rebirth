@@ -26,14 +26,18 @@ const write = (name, state) => {
 const whole = demoState(migrateForTests, 'check', now, 7);
 const sessions = { ...whole.training.sessions };
 delete sessions[today];
-const state = { ...whole, completions: { ...whole.completions, [today]: [] }, parts: { ...whole.parts, [today]: {} }, training: { ...whole.training, sessions }, water: { ...whole.water, [today]: 750 } };
+const { [today]: _, ...weights } = whole.body.weights;
+const state = { ...whole, body: { ...whole.body, weights }, completions: { ...whole.completions, [today]: [] }, parts: { ...whole.parts, [today]: {} }, training: { ...whole.training, sessions }, water: { ...whole.water, [today]: 750 } };
 
-// A day with nothing done but a little water, one with a single core habit missing, and one in the middle of a workout.
+// A day with nothing done but a little water, one with a single core habit missing, one in the middle of a workout, and
+// somebody's first workout.
 const { habits, alter } = write('day', state);
 const tick = ({ key }) => JSON.stringify({ id: key, type: 'habit', day: today, key, done: true });
 write('almost', { ...state, ...withWatchActions(state, habits.filter((h) => h.core).slice(1).map(tick), today) });
 const program = activeProgram(state.training);
-write('gym', { ...state, training: { ...state.training, sessions: { ...sessions, [today]: makeSession(program, program.days[0].id) } } });
+const workout = { [today]: makeSession(program, program.days[0].id) };
+write('gym', { ...state, training: { ...state.training, sessions: { ...sessions, ...workout } } });
+write('first', { ...state, training: { ...state.training, sessions: workout } });
 
 const [style, stage, eyes] = alter.picture.split('-');
 fs.copyFileSync(path.join('assets/alter', style, `${stage}-${eyes}.webp`), path.join(out, 'picture.webp'));

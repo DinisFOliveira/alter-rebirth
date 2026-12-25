@@ -37,7 +37,11 @@ enum Page: Hashable {
 /// Everything starts from today's habits: no pages to swipe, and the crown only scrolls.
 struct MainView: View {
   @EnvironmentObject private var phone: PhoneLink
+  @Environment(\.scenePhase) private var phase
   @State private var path: [Page] = []
+  @State private var away: Date?
+
+  private static let forgotten: TimeInterval = 120
 
   var body: some View {
     NavigationStack(path: $path) {
@@ -66,6 +70,13 @@ struct MainView: View {
     .onChange(of: phone.workout != nil, initial: true) { _, training in
       if training, path.isEmpty { path = [.workout] }
       if !training { path.removeAll { $0 == .workout } }
+    }
+    // Away for longer than a moment, it starts again from today: not from an amount half typed this morning.
+    .onChange(of: phase) { _, now in
+      if now == .background { away = Date() }
+      guard now == .active, let since = away else { return }
+      away = nil
+      if Date().timeIntervalSince(since) > Self.forgotten { path = phone.workout == nil ? [] : [.workout] }
     }
   }
 }

@@ -7,6 +7,8 @@ struct WeighView: View {
   @Binding var path: [Page]
   /// In tenths of a kilo. The crown turns it, and − and + too.
   @State private var tenths = 0.0
+  /// The crown can move it to the start of its range before the page is there, so 0 doesn't say that it is new.
+  @State private var started = false
   @FocusState private var turning: Bool
 
   private static let least = 300.0
@@ -53,7 +55,8 @@ struct WeighView: View {
     .padding(.horizontal, 2)
     .navigationTitle("Weigh in")
     .onAppear {
-      if tenths == 0 { tenths = min(Self.most, max(Self.least, ((phone.snapshot?.weigh?.kg ?? 70) * 10).rounded())) }
+      if !started { tenths = min(Self.most, max(Self.least, ((phone.snapshot?.weigh?.kg ?? 70) * 10).rounded())) }
+      started = true
       turning = true
     }
   }
