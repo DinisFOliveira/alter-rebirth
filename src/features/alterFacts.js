@@ -5,7 +5,8 @@
  */
 import { nowHHMM, toMin } from './clock';
 import { dayKey, daysBetween, parseDay, shiftDay } from './dates';
-import { SLEEP_HABIT, isWeekly, nameKey } from './habitPresets';
+import { kindOf } from './habitGoals';
+import { isWeekly } from './habitPresets';
 import { timesOf } from './habitWeek';
 import { spendsBetween, eur } from './money';
 import { perObject } from './memo';
@@ -76,7 +77,7 @@ const sleptWell = (state) => (d) => {
 
 /** Every other core habit done: a short night misses its own habit by definition, so that one can't be counted here. */
 function restDone(state) {
-  const sleep = state.habits.find((h) => nameKey(h.name) === nameKey(SLEEP_HABIT))?.id;
+  const sleep = state.habits.find((h) => kindOf(h) === 'sleep')?.id;
   return (d) => coreFor(state, d).every((id) => id === sleep || state.completions[d]?.includes(id));
 }
 
@@ -153,7 +154,7 @@ function tonnes(state, today) {
 /** The habit you do at the same time every day. */
 function clockwork(state) {
   const best = state.habits
-    .filter((h) => nameKey(h.name) !== nameKey(SLEEP_HABIT))
+    .filter((h) => kindOf(h) !== 'sleep')
     .map((h) => {
       const mins = Object.values(state.tickedAt || {}).map((t) => t[h.id]).filter(Boolean).map(toMin).filter((m) => m >= 240).sort((a, b) => a - b).slice();
       const at = (p) => mins[Math.round((mins.length - 1) * p)];
@@ -339,7 +340,7 @@ export function justDid(state, now, heard) {
   const time = nowHHMM(now);
   const [id, at] = Object.entries(state.tickedAt?.[day] || {}).filter(([, t]) => t <= time && toMin(time) - toMin(t) <= JUST).sort((a, b) => (a[1] < b[1] ? 1 : -1))[0] ?? [];
   const habit = id && state.habits.find((h) => h.id === id);
-  if (!habit || nameKey(habit.name) === nameKey(SLEEP_HABIT)) return null;
+  if (!habit || kindOf(habit) === 'sleep') return null;
   const key = `did:${id} ${day}`;
   if (!isWeekly(habit)) {
     const gap = gapBefore(state, id, day);
@@ -356,7 +357,7 @@ export function justDid(state, now, heard) {
 
 /** What a tick is worth saying beside its XP, or null, which is most of the time. `state` is from before the tick. */
 export function tickNote(state, habit, now) {
-  if (isWeekly(habit) || nameKey(habit.name) === nameKey(SLEEP_HABIT)) return null;
+  if (isWeekly(habit) || kindOf(habit) === 'sleep') return null;
   const day = dayKey(now);
   const gap = gapBefore(state, habit.id, day);
   if (gap >= LONG_AWAY && !isVacation(state, shiftDay(day, -1))) return `back after ${gap} days`;

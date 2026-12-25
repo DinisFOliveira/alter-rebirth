@@ -6,6 +6,7 @@ import { File } from 'expo-file-system';
 import { Button, Card, KeyboardDoneBar, PageSheet } from './components';
 import { parseDay } from './dates';
 import { everyOf } from './costDays';
+import { goalOf, goalText } from './habitGoals';
 import { useNow } from './now';
 import { followsPlan } from './nutrition';
 import { PHASE_INFO, isCustomPlan, planDays, planPhases, shortDate } from './plan';
@@ -494,6 +495,7 @@ function PlanPreview({ found, today, startToday, setStartToday, onApply, onLayou
                 >
                   <Text style={styles.habitText}>
                     {h.emoji} {h.name}
+                    {h.goal || h.minutes ? ` · ${goalText(goalOf({}, h))}` : ''}
                     {h.per === 'week' ? ` · ${everyText(h.times || 1).toLowerCase()}` : ''}
                   </Text>
                 </View>

@@ -1,6 +1,7 @@
 import React from 'react';
 import { StyleSheet, Text, View } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
+import { goalOf, goalText, kindOf } from './habitGoals';
 import { howItTicks, needsGoal } from './selfTicks';
 import { useStore } from './store';
 import { colors } from './theme';
@@ -8,7 +9,7 @@ import { colors } from './theme';
 /** On a habit's page: what ticks it for you, when something does. */
 export default function HabitAuto({ habit }) {
   const { state } = useStore();
-  const how = howItTicks(habit.name);
+  const how = kindOf(habit) === 'sleep' ? `after a night of ${goalText(goalOf(state, habit))} or more` : howItTicks(habit.name);
   if (!how) return null;
   const noGoal = needsGoal(habit.name) && !state.nutrition?.goal;
   return (

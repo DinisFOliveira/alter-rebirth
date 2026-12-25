@@ -1,4 +1,5 @@
-import { nameKey, presetFor } from './habitPresets';
+import { ALL_HABITS, nameKey, presetFor } from './habitPresets';
+import { minutesOf } from './habitTimers';
 
 /**
  * One habit under two names: "10,000 steps" and "10k steps", "Read" and "Read 20 min". Having both asks for the same
@@ -31,7 +32,15 @@ export function sameKey(name) {
 /** The habit in a list that a name is about, whatever it's called there. */
 export const habitLike = (habits, name) => habits.find((h) => nameKey(h.name) === nameKey(name)) || habits.find((h) => sameKey(h.name) === sameKey(name));
 
-/** How much a name asks for: "10k steps" and "10,000 steps" both say 10000. */
+let ready = null;
+/** The ready-made habit a name is about, however you wrote it: "reading 20 min" is Read. Undefined for something else. */
+export function readyMade(name) {
+  ready ??= new Map(ALL_HABITS.map((h) => [sameKey(h[0]), h]));
+  return presetFor(name) || ready.get(sameKey(name));
+}
+
+/** How much a habit asks for. Before goals had their own place, in its name: "10k steps" and "10,000 steps" both say 10000. */
+const asks = (habit) => String(habit.goal || minutesOf(habit) || amounts(habit.name));
 const amounts = (name) => [...name.matchAll(/(\d+(?:[.,\s]\d{3})+|\d+(?:[.,]\d+)?)\s*(k\b)?/gi)].map(([, n, k]) => (k ? parseFloat(n.replace(',', '.')) * 1000 : Number(n.replace(/[.,\s](?=\d{3})/g, '').replace(',', '.')))).join(' ');
 
 /**
@@ -48,8 +57,8 @@ export function twins(state) {
       const core = state.program?.coreIds || [];
       const worth = (h) => (core.includes(h.id) ? 2 : 0) + (presetFor(h.name) ? 1 : 0);
       const [keep, drop] = worth(habit) > worth(first) ? [habit, first] : [first, habit];
-      const ready = presetFor(keep.name) ? keep : presetFor(drop.name) ? drop : keep;
-      return { keep, drop, like: amounts(first.name) === amounts(habit.name) ? ready : keep };
+      const known = presetFor(keep.name) ? keep : presetFor(drop.name) ? drop : keep;
+      return { keep, drop, like: asks(first) === asks(habit) ? known : keep };
     }
   }
   return null;

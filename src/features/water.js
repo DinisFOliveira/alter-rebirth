@@ -29,7 +29,7 @@ export function waterGoal(name) {
 
 /** "Drink water", "Hydrate": about water, without saying how much. Not "Water the plants". */
 const JUST_WATER = /^\W*(?:(?:drink|beber|stay|more|mais|enough|plenty of)\s+)*(?:water|agua|hydrated?|hydration)\W*$/;
-export const isWaterHabit = (habit) => habit.per !== 'week' && (waterGoal(habit.name) != null || JUST_WATER.test(plain(habit.name)));
+export const isWaterHabit = (habit) => habit.per !== 'week' && (habit.kind === 'water' || waterGoal(habit.name) != null || JUST_WATER.test(plain(habit.name)));
 
 /** A goal for your weight, to the nearest 250 ml, or 2 L until you weigh in. */
 function usualGoal(state) {
@@ -39,7 +39,7 @@ function usualGoal(state) {
 }
 
 /** How much a water habit asks for. */
-export const habitWater = (state, habit) => waterGoal(habit.name) ?? usualGoal(state);
+export const habitWater = (state, habit) => habit.goal ?? waterGoal(habit.name) ?? usualGoal(state);
 
 /** The day's goal in ml: your water habit's, or one for your weight. */
 export function waterTarget(state) {

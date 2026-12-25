@@ -5,6 +5,7 @@ import { addDays, dayKey, parseDay, shiftDay } from './dates';
 import { NEW_RULES, levelInfo, progression } from './progression';
 import { quickPlan } from './quickPlan';
 import { BREAKFAST_HABIT, DEFAULT_CORE, HABIT_PARTS, MACROS_HABIT, PLAN_HABITS, PRESETS_VERSION, SKINCARE, SLEEP_HABIT, WEEK_REVIEW_HABIT, isWeekly, nameKey, withShortNames } from './habitPresets';
+import { askedOf, edited, goalOf, habitKey, kindOf, reachedOn, sleepGoal, withGoal, withGoals, withValue } from './habitGoals';
 import { withFinished, withToggled, without } from './habitTimers';
 import { gymFollows, timesForNew, timesOf, weekOf, withTimes } from './habitWeek';
 import { withTickTimes } from './tickTimes';
@@ -17,7 +18,7 @@ import { todaysWorkout, withHurt, withNote, withoutHurt } from './workoutToday';
 import { EXERCISES } from './exercises';
 import { shiftTime } from './clock';
 import { everyOf, movesCharges, nextCharge } from './costDays';
-import { followNights, SLEEP_GOAL_MIN, sleepMinutes, stepBedtime } from './sleep';
+import { followNights, sleepMinutes, stepBedtime } from './sleep';
 import { EMPTY_MONEY, autoSaved, guessCat, subCharges, withCare } from './money';
 import { focusTimeOn, moneySaved, withBlock } from './life';
 import { blockHours, withLeft } from './focusRules';
@@ -67,7 +68,6 @@ export function weeklyDoneDay(state, habitId, day = dayKey()) {
 /** The parts of a habit done in parts (see HABIT_PARTS), or null. */
 export const habitParts = (habit) => (habit.parts ? HABIT_PARTS[habit.parts] || null : null);
 
-const SLEEP_OPTIONS_7 = ['7-8', '8-9', '9+'];
 
 /** Core habit ids for the default core habits that exist in a list. */
 const defaultCoreIds = (habits) =>
@@ -99,7 +99,7 @@ function withCore(program, coreIds) {
  */
 function reviveOrMake(archived, habit, workouts) {
   const old = archived.find((h) => nameKey(h.name) === nameKey(habit.name));
-  return old || withTimes(makeHabit([habit.name, habit.emoji, habit.stat]), timesForNew(habit, workouts), dayKey());
+  return { ...(old || withTimes(makeHabit([habit.name, habit.emoji, habit.stat]), timesForNew(habit, workouts), dayKey())), ...askedOf(habit) };
 }
 
 /** A fresh install starts with no habits: you pick them from the suggestions on Today. */
@@ -224,6 +224,12 @@ function migrate(saved) {
     program = withCore(program, []);
   }
 
+  // One time (presets v7): the amount in a name becomes its goal ("10k steps" is Steps with 10,000).
+  if (version < 7) {
+    habits = withGoals(habits);
+    archivedHabits = archivedHabits.map(withGoal);
+  }
+
   // One time (presets v6): the ready-made habits got shorter names ("Take creatine" is "Creatine").
   if (version < 6) {
     habits = withShortNames(habits);
@@ -244,8 +250,10 @@ function autoComplete(s, habitName, day) {
   return stillOpen(day) ? tickNamed(s, habitName, day) : s.completions;
 }
 
+const named = (s, habitName) => s.habits.find((h) => habitKey(h) === nameKey(habitName));
+
 function tickNamed(s, habitName, day) {
-  const habit = s.habits.find((h) => nameKey(h.name) === nameKey(habitName));
+  const habit = named(s, habitName);
   const list = s.completions[day] || [];
   if (!habit || list.includes(habit.id)) return s.completions;
   return { ...s.completions, [day]: [...list, habit.id] };
@@ -268,7 +276,7 @@ function withPast(s) {
  */
 function goesBy(s, habitName, day, was, is) {
   if (is || !was || !stillOpen(day)) return is ? autoComplete(s, habitName, day) : s.completions;
-  const habit = s.habits.find((h) => nameKey(h.name) === nameKey(habitName));
+  const habit = named(s, habitName);
   const list = s.completions[day] || [];
   return habit && list.includes(habit.id) ? { ...s.completions, [day]: list.filter((id) => id !== habit.id) } : s.completions;
 }
@@ -282,13 +290,13 @@ function caughtUp(s, added) {
     [PLAN_HABITS.logFood]: food?.kcal != null,
     [PLAN_HABITS.protein]: food?.protein != null && food.protein >= foodTargets(s, day).protein,
     [PLAN_HABITS.gym]: !!s.training.sessions[day]?.finished,
-    [SLEEP_HABIT]: sleepMinutes(s.sleep?.[day]) >= SLEEP_GOAL_MIN,
+    [SLEEP_HABIT]: sleepMinutes(s.sleep?.[day]) >= sleepGoal(s),
     [MACROS_HABIT]: macrosHit(food, foodTargets(s, day).protein, kcalGoal(s, day)),
     ...reviewTicks(s.journal?.[day]),
     [BREAKFAST_HABIT]: hadBreakfast(s.nutrition?.diary?.[day]),
     ...focusTicks(s.habits, focusTimeOn(s, day)),
   };
-  const names = new Set(added.map((h) => nameKey(h.name)));
+  const names = new Set(added.map(habitKey));
   return Object.keys(logged)
     .filter((name) => logged[name] && names.has(nameKey(name)))
     .reduce((completions, name) => tickNamed({ ...s, completions }, name, day), s.completions);
@@ -578,11 +586,13 @@ export function StoreProvider({ children }) {
         };
       });
     },
-    addHabit(name, emoji, stat = 'discipline', times = undefined) {
-      actions.addHabits([{ name, emoji, stat, times }]);
+    /** `value`: its goal, or its minutes (see goalOf), when you chose one. */
+    addHabit(name, emoji, stat = 'discipline', times = undefined, value = undefined) {
+      const habit = withGoal({ name, emoji, stat, times });
+      actions.addHabits([value == null ? habit : withValue(habit, value)]);
     },
     /**
-     * Add several habits at once ([{ name, emoji, stat, per, times }]), skipping the ones you have, under any name.
+     * Add several habits at once ([{ name, emoji, stat, per, times, goal, minutes }]), skipping the ones you have, under any name.
      * A habit you had before comes back from the archive with its history.
      */
     addHabits(list) {
@@ -591,7 +601,7 @@ export function StoreProvider({ children }) {
         const fresh = [];
         for (const h of list) {
           if (habitLike([...s.habits, ...fresh], h.name)) continue;
-          fresh.push(reviveOrMake(archived, h, sessionsPerWeek(s.training)));
+          fresh.push(reviveOrMake(archived, withGoal(h), sessionsPerWeek(s.training)));
         }
         const back = new Set(fresh.map((h) => h.id));
         const habits = [...s.habits, ...fresh];
@@ -604,7 +614,7 @@ export function StoreProvider({ children }) {
       update((s) => {
         const [keep, drop] = [keepId, dropId].map((id) => s.habits.find((h) => h.id === id));
         if (!keep || !drop) return {};
-        const habit = { ...withTimes(keep, Math.max(timesOf(keep), timesOf(drop)), dayKey()), name: like.name, emoji: like.emoji, stat: like.stat, cheered: Math.max(keep.cheered || 0, drop.cheered || 0) };
+        const habit = { ...withTimes(keep, Math.max(timesOf(keep), timesOf(drop)), dayKey()), name: like.name, emoji: like.emoji, stat: like.stat, ...askedOf(like), ...askedOf(keep), cheered: Math.max(keep.cheered || 0, drop.cheered || 0) };
         const next = merged(s, { keep: keepId, drop: dropId, habit });
         was = Object.fromEntries(Object.keys(next).map((k) => [k, s[k]]));
         return next;
@@ -612,7 +622,29 @@ export function StoreProvider({ children }) {
       return () => was && update(() => was);
     },
     updateHabit(habitId, changes) {
-      update((s) => ({ habits: s.habits.map((h) => (h.id === habitId ? { ...h, ...changes } : h)) }));
+      update((s) => ({ habits: s.habits.map((h) => (h.id === habitId ? edited(h, changes) : h)) }));
+    },
+    /**
+     * How much a habit asks for: steps, ml of water, minutes of sleep, or the minutes it takes (see goalOf). Water and sleep
+     * that are there with the new goal tick it, and untick it when they no longer are; steps wait for Health's next look.
+     * `water`: today's, all of it. A countdown on the way starts over.
+     */
+    setHabitGoal(habitId, value, water = 0) {
+      update((s) => {
+        const habit = s.habits.find((h) => h.id === habitId);
+        const goal = habit && goalOf(s, habit);
+        if (!goal || goal.value === value) return {};
+        const next = withValue(habit, value);
+        const day = dayKey();
+        const [was, is] = [habit, next].map((h) => reachedOn(s, h, day, water));
+        const list = s.completions[day] || [];
+        const done = is && !list.includes(habitId) ? [...list, habitId] : was && !is ? list.filter((id) => id !== habitId) : list;
+        return {
+          habits: s.habits.map((h) => (h === habit ? next : h)),
+          ...(kindOf(next) ? {} : { habitTimers: without(s.habitTimers, habitId) }),
+          ...(done === list ? {} : { completions: { ...s.completions, [day]: done } }),
+        };
+      });
     },
     /** How many times a week a habit asks for, 7 for every day. One counted by the week can't decide a day: it leaves the core. */
     setHabitTimes(habitId, times) {
@@ -678,11 +710,11 @@ export function StoreProvider({ children }) {
         return { quits, money: capMoved({ ...s, quits }) };
       });
     },
-    /** Saving a review ticks what it shows, while the day is open: "Sleep 7+ h" when it says so, and see reviewTicks. */
+    /** Saving a review ticks what it shows, while the day is open: Sleep when it says you slept enough, and see reviewTicks. */
     saveJournal(day, entry) {
       update((s) => {
         const next = { ...s, journal: { ...s.journal, [day]: entry } };
-        const slept = (e) => !!e?.reviewed && SLEEP_OPTIONS_7.includes(e.sleep);
+        const slept = (e) => !!e?.reviewed && parseInt(e.sleep, 10) * 60 >= sleepGoal(s); // '7-8' is 7 hours at least
         next.completions = goesBy(next, SLEEP_HABIT, day, slept(s.journal[day]), slept(entry));
         const [was, is] = [reviewTicks(s.journal[day]), reviewTicks(entry)];
         for (const name of Object.keys(is)) next.completions = goesBy(next, name, day, was[name], is[name]);
@@ -977,6 +1009,11 @@ export function StoreProvider({ children }) {
             habit = reviveOrMake(archivedHabits, h, p.training?.daysPerWeek);
             archivedHabits = archivedHabits.filter((x) => x.id !== habit.id);
             habits = [...habits, habit];
+          } else if (h.goal || h.minutes) {
+            // The plan says how much: that is the new goal.
+            const asked = { ...habit, ...askedOf(h) };
+            habits = habits.map((x) => (x === habit ? asked : x));
+            habit = asked;
           }
           if (h.core && !isWeekly(habit)) coreIds.push(habit.id);
         }
@@ -1550,11 +1587,11 @@ export function StoreProvider({ children }) {
     },
     // ----- Sleep -----
 
-    /** Last night's sleep, saved on the day you woke up. 7 h or more ticks "Sleep 7+ h", and the third good night in a row can bring bedtime nearer. */
+    /** Last night's sleep, saved on the day you woke up. One as long as its goal ticks Sleep, and the third good night in a row can bring bedtime nearer. */
     logSleep(day, entry) {
       update((s) => {
         const next = { ...s, sleep: { ...s.sleep, [day]: entry } };
-        const enough = (night) => sleepMinutes(night) >= SLEEP_GOAL_MIN;
+        const enough = (night) => sleepMinutes(night) >= sleepGoal(s);
         return { sleep: next.sleep, reminders: stepBedtime(next), completions: goesBy(next, SLEEP_HABIT, day, enough(s.sleep?.[day]), enough(entry)) };
       });
     },
@@ -1574,7 +1611,7 @@ export function StoreProvider({ children }) {
           sleep: { ...s.sleep, ...Object.fromEntries(Object.entries(sleep).filter(([d]) => !s.sleep?.[d] || s.sleep[d].from === 'health')) },
         };
         if (weights[today] != null) next.completions = autoComplete(next, PLAN_HABITS.weighIn, today);
-        if (sleep[today] && sleepMinutes(next.sleep[today]) >= SLEEP_GOAL_MIN) next.completions = autoComplete(next, SLEEP_HABIT, today);
+        if (sleep[today] && sleepMinutes(next.sleep[today]) >= sleepGoal(s)) next.completions = autoComplete(next, SLEEP_HABIT, today);
         const list = next.completions[today] || [];
         const add = today === dayKey() ? ticks.filter((id) => !list.includes(id)) : [];
         const completions = add.length ? { ...next.completions, [today]: [...list, ...add] } : next.completions;

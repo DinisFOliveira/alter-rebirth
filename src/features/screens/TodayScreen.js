@@ -10,13 +10,15 @@ import { accentStyles, colors, MIN_TAP, TAB_BAR_SPACE } from '../theme';
 import { RULES, progression } from '../progression';
 import { timesOf } from '../habitWeek';
 import { addDays, dayKey, isWeekly, useStore } from '../store';
-import { MAX_MINUTES, minutesOf, timerOf } from '../habitTimers';
+import { edited, goalOf, withGoal } from '../habitGoals';
+import { timerOf } from '../habitTimers';
 import { ensurePermission } from '../reminders';
 import FocusSheet from '../FocusSheet';
 import DoneForToday from '../DoneForToday';
 import { dayOver } from '../dayOver';
 import { AlterNote, AwayCard, DayLinks, NeverMissTwice, SocialCard, VacationBanner, WeekSummaryCard } from '../TodayExtras';
 import DayRing from '../DayRing';
+import GoalSheet from '../GoalSheet';
 import HabitIcon from '../HabitIcon';
 import { NewCardBanner } from '../MonthCards';
 import { beenHere, goodThing } from '../hardDays';
@@ -31,13 +33,15 @@ import { isCustomPlan } from '../plan';
 import CoachCard, { GuideQuestion, TidyCard } from '../CoachCard';
 import { alterCalled, guideOf } from '../guide';
 import SettingsSheet from '../SettingsSheet';
-import { habitLike } from '../sameHabit';
+import { useHealth } from '../health';
+import { habitLike, readyMade } from '../sameHabit';
 import SleepCard from '../SleepCard';
 import StartCard from '../StartCard';
 import BedtimeCard, { asksBedtime } from '../BedtimeCard';
 import SupportSheet from '../SupportSheet';
 import { showToast } from '../toast';
 import TwinCard from '../TwinCard';
+import { waterOn } from '../water';
 import { BAD_DAY_EVERY, LOW_MOOD_DAYS, awayGap, badDayAvailable, lowMoodDays, minimumIds, minimumNames, timeOffNow } from '../wellbeing';
 
 const HABIT_EMOJIS = [
@@ -76,7 +80,7 @@ const COUNT = ['None', 'One', 'Two', 'Three', 'Four', 'Five', 'Six', 'Seven', 'E
 export default function TodayScreen() {
   // The page tells the tab bar how it scrolls, so the bar shrinks on the way down.
   const barScroll = useBarScroll();
-  const { state, addHabit, updateHabit, setHabitTimes, deleteHabit, toggleCore, setBadDay, toggleHabitTimer, resetHabitTimer, finishHabitTimer, setPref } =
+  const { state, addHabit, updateHabit, setHabitGoal, setHabitTimes, deleteHabit, toggleCore, setBadDay, toggleHabitTimer, resetHabitTimer, finishHabitTimer, setPref } =
     useStore();
   const [focusOpen, setFocusOpen] = useState(false);
   // Opened from a reminder or the habits widget: straight to them, past the cards on top. The first time, the page
@@ -118,7 +122,7 @@ export default function TodayScreen() {
   };
   const [pickingCore, setPickingCore] = useState(false);
   const [editing, setEditing] = useState(null);
-  const [timing, setTiming] = useState(null); // the habit whose minutes you are changing
+  const [aiming, setAiming] = useState(null); // the habit whose goal you are changing
   const openTab = useContext(TabContext);
   const editInitial = editing
     ? { text: editing.name, emoji: editing.emoji, choice: editing.stat || 'discipline' }
@@ -127,6 +131,7 @@ export default function TodayScreen() {
   const now = useNow();
   const today = dayKey(now);
   const doneToday = state.completions[today] || [];
+  const waterToday = waterOn(state, today, useHealth().counts);
   // An empty app starts with one card. It stays while the first habits go in, so nothing jumps under your thumb.
   const [wasEmpty] = useState(() => !state.habits.length);
   const guide = guideOf(state);
@@ -388,7 +393,7 @@ export default function TodayScreen() {
           onTimer={onTimer}
           onTimerEnd={onTimerEnd}
           onTimerReset={(h) => resetHabitTimer(h.id)}
-          onMinutes={setTiming}
+          onGoal={setAiming}
           onShort={() => showToast('Hold the circle until it fills')}
           coreAction={coreAction}
           onEdit={setEditing}
@@ -439,10 +444,14 @@ export default function TodayScreen() {
         choices={STAT_CHOICES}
         choiceLabel="Which attribute does it train?"
         often={{ times: 7 }}
-        onSubmit={(name, emoji, stat, times) => {
+        about={(name) => {
+          const ready = readyMade(name);
+          return { goal: goalOf(state, withGoal({ name })), emoji: ready?.[1], choice: ready?.[2] };
+        }}
+        onSubmit={(name, emoji, stat, times, value) => {
           const same = habitLike(state.habits, name);
           if (same) showToast(`You already have “${same.name}”`);
-          else addHabit(name, emoji, stat, times);
+          else addHabit(name, emoji, stat, times, value);
         }}
         onClose={() => setAdding(false)}
       />
@@ -457,29 +466,17 @@ export default function TodayScreen() {
         submitLabel="Save"
         initial={editInitial}
         often={editing && !editing.parts ? { times: timesOf(editing), core: coreSet.has(editing.id) } : undefined}
-        onSubmit={(name, emoji, stat, times) => {
+        about={(name) => ({ goal: editing && goalOf(state, edited(editing, { name })) })}
+        onSubmit={(name, emoji, stat, times, value) => {
           if (!editing) return;
           updateHabit(editing.id, { name, emoji, stat });
           if (!editing.parts && times !== timesOf(editing)) setHabitTimes(editing.id, times);
+          if (value != null) setHabitGoal(editing.id, value, waterToday);
         }}
         onClose={() => setEditing(null)}
       />
 
-      <PromptModal
-        visible={!!timing}
-        title={`Minutes for ${timing?.name} (0 for no timer)`}
-        placeholder="e.g. 10"
-        submitLabel="Save"
-        keyboardType="number-pad"
-        initial={timing ? { text: String(minutesOf(timing) || '') } : undefined}
-        onSubmit={(text) => {
-          const n = Math.round(Number(text.replace(',', '.')));
-          if (!timing || !(n >= 0)) return;
-          updateHabit(timing.id, { minutes: Math.min(MAX_MINUTES, n) });
-          resetHabitTimer(timing.id);
-        }}
-        onClose={() => setTiming(null)}
-      />
+      <GoalSheet habit={aiming} goal={aiming && goalOf(state, aiming)} onSave={(habit, value) => setHabitGoal(habit.id, value, waterToday)} onClose={() => setAiming(null)} />
       {sheet}
     </ScrollView>
     </View>

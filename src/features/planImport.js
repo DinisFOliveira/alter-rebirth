@@ -17,6 +17,7 @@
  */
 import { dayKey, daysBetween, parseDay, shiftDay } from './dates';
 import { isGym } from './habitWeek';
+import { askedOf, withGoal } from './habitGoals';
 import { PLAN_HABITS, nameKey, presetFor } from './habitPresets';
 import { fromMin } from './clock';
 import { EXERCISES, MUSCLES, exKey, guessMuscle, libraryName, muscleOf } from './exercises';
@@ -101,6 +102,7 @@ PLAN RULES
 - Protein 1.6 to 2.4 g per kg of body weight a day, at the top of the range in a cut.
 - Weekly weight change aim, as a range in kg: build about +0.2 to +0.5, cut about -0.3 to -0.8, maintain -0.1 to +0.1.
 - For these habits use exactly these names, because the app ticks them by itself: "${PLAN_HABITS.weighIn}", "${PLAN_HABITS.logFood}", "${PLAN_HABITS.protein}", "${PLAN_HABITS.gym}".
+- When a habit has an amount, put it at the start or end of its name: "8,000 steps", "2.5L of water", "Sleep 8 hours", "Read 20 min". The app keeps it as a goal I can change.
 - If I mention a medical condition, an injury that hurts, an eating disorder, pregnancy, or I'm under 18: tell me to see a doctor first and keep the plan at maintenance.
 - If I drink alcohol every day or take sleeping or anxiety pills and want to quit: tell me that stopping all at once can be dangerous and that a doctor has to plan it with me.
 
@@ -854,6 +856,9 @@ export function checkPlan(code, { today = dayKey(), current = {} } = {}) {
     if (auto && !presetFor(name)) name = auto[1];
     if (seen.has(sameKey(name))) continue;
     seen.add(sameKey(name));
+    // "10k steps": Steps, with 10,000 as its goal.
+    const asked = withGoal({ name });
+    name = asked.name;
     const preset = presetFor(name);
     const times = timesAsked(name, h, daysPerWeek);
     const weekly = times < 7 || (preset ? preset[3]?.per === 'week' : !!(h && typeof h === 'object' && (h.weekly === true || /week/i.test(String(h.per ?? h.frequency ?? '')))));
@@ -866,6 +871,7 @@ export function checkPlan(code, { today = dayKey(), current = {} } = {}) {
       per: weekly ? 'week' : undefined,
       ...(times < 7 ? { times } : {}),
       core: coreAsked && !weekly,
+      ...askedOf(asked),
     });
   }
   if (habits.length > 20) {

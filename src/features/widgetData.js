@@ -8,7 +8,8 @@ import { alterMood } from './insights';
 import { whenOf } from './habitPresets';
 import { iconIn } from './habitIcons';
 import { habitDone, isCounted, timesOf, weekOf } from './habitWeek';
-import { minuteGoal, stepGoal, waterGoal } from './healthData';
+import { goalToday, kindOf } from './habitGoals';
+import { minuteGoal } from './healthData';
 import { daySummary, eur, monthSummary } from './money';
 import { remaining } from './nutrition';
 import { shortDate } from './plan';
@@ -63,18 +64,15 @@ function initials(name) {
 
 /**
  * The day's habits in the same groups as the Today tab (HabitList). `counts` is what Apple Health has
- * counted today: it fills the ring of habits like "10,000 steps". `icon` is a name in habitIcons.js.
+ * counted today: it fills the ring of habits with a goal, like "Steps". `icon` is a name in habitIcons.js.
  */
 export function habitGroups(state, day, counts) {
   const core = programStatus(state, day).coreIds;
   const progress = (h) => {
     // "4 times a week": how far the week is.
     if (isCounted(h)) return Math.min(1, weekOf(state, h, day).count / timesOf(h));
-    if (counts?.day !== day) return 0;
-    const steps = stepGoal(h.name);
-    const water = waterGoal(h.name);
-    const timed = minuteGoal(h);
-    const part = steps ? counts.steps / steps : water ? counts.water / water : timed ? (counts[timed.count] || 0) / timed.min : 0;
+    const timed = !kindOf(h) && counts?.day === day ? minuteGoal(h) : null;
+    const part = timed ? (counts[timed.count] || 0) / timed.min : (goalToday(state, h, counts, day)?.part ?? 0);
     return Math.min(1, Math.round(part * 20) / 20);
   };
   const rows = state.habits.flatMap((h) => {

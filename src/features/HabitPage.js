@@ -9,11 +9,14 @@ import { askToNotify } from './askToNotify';
 import { ProgressBar } from './components';
 import { dayKey, parseDay } from './dates';
 import { hillAt } from './gardenArt';
+import GoalRow from './GoalRow';
+import { goalOf } from './habitGoals';
 import { Hill, NightSky, Plant } from './HabitGarden';
 import { shiftTime } from './clock';
 import { nudgeTime } from './guide';
 import { STAGES, habitStats, heatMap } from './habitStats';
 import { timesOf } from './habitWeek';
+import { useHealth } from './health';
 import HowOften from './HowOften';
 import { dayName } from './moneyUi';
 import { useNow } from './now';
@@ -21,6 +24,7 @@ import { supported } from './reminders';
 import { PageSheet, SheetScroll, SheetTitle } from './sheets';
 import { habitParts, useStore } from './store';
 import { colors, MIN_TAP, num, numBold } from './theme';
+import { waterOn } from './water';
 
 const DAYS = ['Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday', 'Sunday'];
 const YEAR = 365;
@@ -35,7 +39,8 @@ export default function HabitPage({ habit, onClose, onEdit }) {
 }
 
 export function HabitBody({ habit: opened, onClose, onEdit }) {
-  const { state, setHabitTimes } = useStore();
+  const { state, setHabitGoal, setHabitTimes } = useStore();
+  const { counts } = useHealth();
   // As it is now: it can change while its page is open.
   const habit = state.habits.find((h) => h.id === opened.id) ?? opened;
   const { width: screen } = useWindowDimensions();
@@ -45,6 +50,8 @@ export function HabitBody({ habit: opened, onClose, onEdit }) {
   const s = habitStats(state, habit, today);
   const { next } = s.milestone;
   const left = next - s.total;
+  const goal = goalOf(state, habit);
+  const mine = state.habits.includes(habit);
   return (
     <SheetScroll header={<SheetTitle onClose={onClose}>{habit.name}</SheetTitle>} contentStyle={styles.body}>
       <Hero habit={habit} stats={s} width={width} />
@@ -83,11 +90,13 @@ export function HabitBody({ habit: opened, onClose, onEdit }) {
           <Rhythm stats={s} color={color} />
         </>
       ) : null}
-      {habitParts(habit) || !state.habits.includes(habit) ? null : (
-        <HowOften times={timesOf(habit)} onChange={(n) => setHabitTimes(habit.id, n)} core={!!state.program.coreIds?.includes(habit.id)} style={styles.block} />
+      {goal && mine ? <GoalRow goal={goal} onChange={(value) => setHabitGoal(habit.id, value, waterOn(state, today, counts))} style={styles.block} /> : null}
+      {habitParts(habit) || !mine ? null : (
+        <HowOften times={timesOf(habit)} onChange={(n) => setHabitTimes(habit.id, n)} core={!!state.program.coreIds?.includes(habit.id)} style={goal ? null : styles.block} />
       )}
       <HabitAuto habit={habit} />
-      <Nudge habit={habit} />
+      {/* The morning asks for the night by itself. */}
+      {goal?.kind === 'sleep' ? null : <Nudge habit={habit} />}
       {onEdit ? (
         <Pressable onPress={() => onEdit(habit)} accessibilityRole="button" style={({ pressed }) => [styles.nudge, { marginTop: 0 }, pressed && { opacity: 0.6 }]}>
           <Text style={[styles.nudgeText, { flex: 1 }]}>Edit habit</Text>
