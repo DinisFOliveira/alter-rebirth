@@ -5,6 +5,7 @@ import { Button, Card, ProgressBar } from '../components';
 import { SheetScroll } from '../sheets';
 import { accentStyles, colors, MIN_TAP, pixel, textOn } from '../theme';
 import { weekOf } from '../habitWeek';
+import { PLAN_TOMORROW_HABIT, nameKey } from '../habitPresets';
 import { dayKey, isWeekly, useStore } from '../store';
 import { dayKind, eur, spendsBetween } from '../money';
 import { TabContext } from '../nav';
@@ -236,6 +237,18 @@ export default function ReviewScreen({ day, header, onSaved }) {
     .sort(([a], [b]) => (a < b ? 1 : -1))
     .slice(0, 7);
 
+  const plans = state.habits.some((h) => nameKey(h.name) === nameKey(PLAN_TOMORROW_HABIT));
+  const focusCard = state.habits.length ? (
+    <Card>
+      <Chips
+        title={isPast ? 'Today, focus on…' : 'Tomorrow, focus on…'}
+        options={state.habits.map((h) => ({ key: h.id, label: `${h.emoji} ${h.name}` }))}
+        value={draft.focusHabit}
+        onChange={set('focusHabit')}
+      />
+    </Card>
+  ) : null;
+
   return (
     <SheetScroll header={header} headerStyle={{ backgroundColor: colors.bg }} contentStyle={{ padding: 20, paddingBottom: 40 }} keyboardDismissMode="interactive">
       <Card>
@@ -333,18 +346,11 @@ export default function ReviewScreen({ day, header, onSaved }) {
         />
       </Card>
 
-      {state.habits.length ? (
-        <Card>
-          <Chips
-            title={isPast ? 'Today, focus on…' : 'Tomorrow, focus on…'}
-            options={state.habits.map((h) => ({ key: h.id, label: `${h.emoji} ${h.name}` }))}
-            value={draft.focusHabit}
-            onChange={set('focusHabit')}
-          />
-        </Card>
-      ) : null}
+      {plans ? null : focusCard}
       </>
       ) : null}
+      {/* With the habit "Plan tomorrow" this is how it ticks itself, so it isn't put away under "Add more". */}
+      {plans ? focusCard : null}
 
       <Button
         label={justSaved ? 'Saved ✓' : done ? 'Update review' : `Save review · +${REVIEW_XP} XP`}

@@ -6,7 +6,7 @@ import { REVIEW_XP } from './review';
 export const REMINDERS = [
   { key: 'weigh', open: 'weigh', label: 'Weigh in', time: '07:30', title: '⚖️ Weigh in', body: 'Before you eat or drink, after the toilet. Tap to write it down.' },
   { key: 'train', open: 'workout', label: 'Train (your usual days)', time: '17:30', title: '🏋️ Gym time', body: "Last time's numbers are waiting to be beaten." },
-  { key: 'eat', open: 'diary', label: 'Eat more (bulk, only if far behind)', time: '20:00', title: '🍽️ Calories to go', body: 'You are well short of today in the bulk.' },
+  { key: 'eat', open: 'diary', label: 'Eat more (gaining weight, only if far behind)', time: '21:30', title: '🍽️ Calories to go', body: 'You are well short of today.' },
   { key: 'food', open: 'diary', label: 'Log food', time: '21:00', title: '📝 Log your food', body: 'Calories and protein for today. 30 seconds, and the plan stays accurate.' },
   { key: 'review', open: 'review', label: 'Review the day', time: '22:00', title: '🌙 Review your day', body: `Mood and energy: 30 seconds, +${REVIEW_XP} XP.` },
   { key: 'core', open: 'habits', label: 'Core check (only if missing)', time: '23:00', title: '⏳ Before today ends', body: 'Check your core habits before midnight.' },

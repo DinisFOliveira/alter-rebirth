@@ -16,6 +16,7 @@ public final class ShortcutsBridge: @unchecked Sendable {
   private let spendsKey = "alter-shortcuts.spends"
   private let habitsKey = "alter-shortcuts.habits"
   private let ticksKey = "alter-shortcuts.ticks"
+  private let answersKey = "alter-shortcuts.answers"
   private let startKey = "alter-shortcuts.workout-start"
   private let nextKey = "alter-shortcuts.next-workout"
   private let warningId = "screen-limit"
@@ -140,10 +141,12 @@ public final class ShortcutsBridge: @unchecked Sendable {
     queue.sync { store.set(names, forKey: habitsKey) }
   }
 
-  public func done(_ habit: String) {
+  /// `day`: the one a reminder was for, when its button did it.
+  public func done(_ habit: String, day: String? = nil) {
     let id = UUID().uuidString
     let at = (Date().timeIntervalSince1970 * 1000).rounded()
-    let tick: [String: Any] = ["id": id, "at": at, "habit": habit]
+    var tick: [String: Any] = ["id": id, "at": at, "habit": habit]
+    if let day { tick["day"] = day }
     guard let data = try? JSONSerialization.data(withJSONObject: tick), let json = String(data: data, encoding: .utf8) else { return }
     queue.sync { ticks.append([id, json]) }
     DispatchQueue.main.async { self.onNews?() }
@@ -156,6 +159,31 @@ public final class ShortcutsBridge: @unchecked Sendable {
 
   func forgetTicks(_ ids: [String]) {
     queue.sync { ticks.removeAll { ids.contains($0[0]) } }
+  }
+
+  // MARK: - Buttons on reminders
+
+  /// What was pressed that isn't a habit: "bed" or "haircut".
+  func answered(_ kind: String) {
+    let id = UUID().uuidString
+    let at = (Date().timeIntervalSince1970 * 1000).rounded()
+    let answer: [String: Any] = ["id": id, "at": at, "kind": kind]
+    guard let data = try? JSONSerialization.data(withJSONObject: answer), let json = String(data: data, encoding: .utf8) else { return }
+    queue.sync { answers.append([id, json]) }
+    DispatchQueue.main.async { self.onNews?() }
+  }
+
+  func waitingAnswers() -> [String] {
+    queue.sync { answers.map { $0[1] } }
+  }
+
+  func forgetAnswers(_ ids: [String]) {
+    queue.sync { answers.removeAll { ids.contains($0[0]) } }
+  }
+
+  private var answers: [[String]] {
+    get { store.array(forKey: answersKey) as? [[String]] ?? [] }
+    set { store.set(newValue, forKey: answersKey) }
   }
 
   private var ticks: [[String]] {

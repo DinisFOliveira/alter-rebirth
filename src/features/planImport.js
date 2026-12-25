@@ -101,6 +101,7 @@ PLAN RULES
 - Weekly weight change aim, as a range in kg: build about +0.2 to +0.5, cut about -0.3 to -0.8, maintain -0.1 to +0.1.
 - For these habits use exactly these names, because the app ticks them by itself: "${PLAN_HABITS.weighIn}", "${PLAN_HABITS.logFood}", "${PLAN_HABITS.protein}", "${PLAN_HABITS.gym}".
 - If I mention a medical condition, an injury that hurts, an eating disorder, pregnancy, or I'm under 18: tell me to see a doctor first and keep the plan at maintenance.
+- If I drink alcohol every day or take sleeping or anxiety pills and want to quit: tell me that stopping all at once can be dangerous and that a doctor has to plan it with me.
 
 TRAINING
 Don't ask me to pick a program: choose the one from the app's library below that fits my days, experience and equipment, and tell me why. I can switch to another one in the app's Train tab at any time.

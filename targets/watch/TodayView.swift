@@ -71,6 +71,11 @@ struct TodayView: View {
   }
 
   private func tick(_ habit: Snapshot.Habit) {
+    // The plan goes by the number, not by the tick.
+    if phone.snapshot?.weigh?.key == habit.key, !phone.isDone(habit) {
+      path = [.weigh(habit.key)]
+      return
+    }
     settling.insert(habit.key)
     taps += 1
     let mine = taps

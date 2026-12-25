@@ -4,20 +4,25 @@
  * as you've done it; what comes less often, up to DAYS_AHEAD (see remindersConfig.js). Every sync cancels everything and schedules again.
  */
 import { Platform } from 'react-native';
+import { requireOptionalNativeModule } from 'expo';
 import * as Notifications from 'expo-notifications';
-import { addDays, dayKey } from './dates';
+import { addDays, dayKey, shiftDay } from './dates';
+import { BUTTONS, DONE } from './notifyAnswers';
 import { nextInbody } from './plan';
 import { runningTimer } from './habitTimers';
 import { breakMinutes, haircutStatus, nextQuitMilestone } from './life';
 import { goTo } from './links';
 import { chargesOn, eur } from './money';
 import { AWAY_AFTER, AWAY_TIME, DAYS_AHEAD, awakeAt, awayReminder, daysNudges, daysReminders, promiseReminder } from './remindersConfig';
+import { roughReminder } from './quitRules';
 import { isVacation } from './wellbeing';
 
 export { REMINDERS, timeOf } from './remindersConfig';
 export { shiftTime } from './clock';
 
 const INBODY_HOUR = 9;
+/** Days before a haircut is due to say it. */
+const HAIRCUT_SOON = 3;
 
 export const supported = Platform.OS === 'ios' || Platform.OS === 'android';
 
@@ -30,9 +35,17 @@ if (supported) {
       return { shouldPlaySound: show, shouldSetBadge: false, shouldShowBanner: show, shouldShowList: show };
     },
   });
+  // Buttons only where something writes the answer down with the app closed: the installed iPhone app, not Expo Go.
+  if (requireOptionalNativeModule('AlterShortcuts')) {
+    for (const [category, buttonTitle] of Object.entries(BUTTONS)) {
+      Notifications.setNotificationCategoryAsync(category, [{ identifier: DONE, buttonTitle, options: { opensAppToForeground: false } }]).catch(() => {});
+    }
+  }
   // Tapping one goes to what it is about, also when that tap is what opened the app.
   let last = null;
   const tapped = (response) => {
+    // A button on it isn't opening it: see notifyAnswers.js.
+    if (response?.actionIdentifier === DONE) return;
     const { request, date } = response?.notification ?? {};
     const id = request && `${request.identifier} ${date}`;
     if (!id || id === last) return;
@@ -93,6 +106,14 @@ async function schedule(state) {
       trigger: { type: Notifications.SchedulableTriggerInputTypes.DATE, date: new Date(state.timer.endsAt) },
     });
   }
+  // And the ten minutes of a hard moment. It never says what they were about.
+  const waveEnds = state.prefs?.wave?.endsAt;
+  if (waveEnds && later(new Date(waveEnds)) && !settings.off?.timer) {
+    await Notifications.scheduleNotificationAsync({
+      content: { title: '🌊 Ten minutes are over', body: 'That was the hard part.', data: { open: 'today' } },
+      trigger: { type: Notifications.SchedulableTriggerInputTypes.DATE, date: new Date(waveEnds) },
+    });
+  }
   // So does a habit's countdown.
   const run = runningTimer(state);
   const timed = run && state.habits.find((h) => h.id === run.id);
@@ -103,9 +124,9 @@ async function schedule(state) {
     });
   }
   const today = dayKey(now);
-  const send = async ({ title, body, open }, date, day) => {
+  const send = async ({ title, body, open, category, habit }, date, day) => {
     if (!later(date)) return;
-    await Notifications.scheduleNotificationAsync({ content: { title, body, data: { open, day } }, trigger: { type: Notifications.SchedulableTriggerInputTypes.DATE, date } });
+    await Notifications.scheduleNotificationAsync({ content: { title, body, data: { open, day, ...(habit ? { habit } : {}) }, ...(category ? { categoryIdentifier: category } : {}) }, trigger: { type: Notifications.SchedulableTriggerInputTypes.DATE, date } });
   };
   // What you asked for yourself comes with the daily reminders off too: the time you gave your coach, and a habit's own reminder.
   const word = promiseReminder(state, now.getTime());
@@ -123,6 +144,8 @@ async function schedule(state) {
       continue;
     }
     for (const r of daysReminders(state, day, today)) await send(r, at(day, r.at), day);
+    const rough = settings.off?.quit ? null : roughReminder(state, day);
+    if (rough) await send(rough, at(day, rough.at), day);
   }
   // The next milestone of every quit timer.
   if (!settings.off?.quit) {
@@ -130,7 +153,8 @@ async function schedule(state) {
       const m = nextQuitMilestone(q, now.getTime());
       if (m && m.at - now.getTime() < DAYS_AHEAD * 24 * 60 * 60 * 1000) {
         await Notifications.scheduleNotificationAsync({
-          content: { title: `🏅 ${m.label} free!`, body: `${m.label} without ${q.name.toLowerCase()}. Be proud of that.`, data: { open: 'today' } },
+          // Anyone can read a lock screen, so it doesn't say free of what.
+          content: { title: `🏅 ${m.label} free!`, body: 'There is something new at your lighthouse.', data: { open: 'today' } },
           trigger: { type: Notifications.SchedulableTriggerInputTypes.DATE, date: new Date(awakeAt(m.at, settings.schedule?.wake)) },
         });
       }
@@ -153,13 +177,15 @@ async function schedule(state) {
       });
     }
   }
-  // A haircut every 4 weeks, on the morning it's due.
+  // A haircut every 4 weeks: said a few days before, while there is still time to book it. Late, every morning you open the app.
   const hair = haircutStatus(state, today);
   if (hair && !settings.off?.haircut) {
-    const date = at(hair.due ? dayKey(addDays(now, 1)) : hair.dueOn, '10:00');
+    const book = at(shiftDay(hair.dueOn, -HAIRCUT_SOON), '10:00');
+    const date = !hair.due && later(book) ? book : at(hair.due ? dayKey(addDays(now, 1)) : hair.dueOn, '10:00');
+    const soon = date === book;
     if (later(date)) {
       await Notifications.scheduleNotificationAsync({
-        content: { title: '💇 Haircut time', body: '4 weeks since the last one. After it, note it in Settings, under Life.', data: { open: 'today' } },
+        content: { title: soon ? `💇 Haircut due in ${HAIRCUT_SOON} days` : '💇 Haircut time', body: soon ? 'A good moment to book it.' : '4 weeks since the last one. After it, hold this and tap Done, or note it in Settings, under Life.', data: { open: 'today' }, categoryIdentifier: 'haircut' },
         trigger: { type: Notifications.SchedulableTriggerInputTypes.DATE, date },
       });
     }

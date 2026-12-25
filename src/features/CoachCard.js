@@ -2,11 +2,12 @@ import React, { useState } from 'react';
 import { LayoutAnimation, Pressable, Text, TextInput, View } from 'react-native';
 import * as Haptics from 'expo-haptics';
 import { Ionicons } from '@expo/vector-icons';
-import { VOICES, isLast } from './alterLines';
+import { factOfDay } from './alterFacts';
+import { askLine, isHeavy } from './alterLines';
 import { balance } from './balance';
 import { nowHHMM, shiftTime } from './clock';
-import { coachLine, toneOf } from './coachLines';
-import { shiftDay } from './dates';
+import { coachLine, toneFor } from './coachLines';
+import { parseDay, shiftDay } from './dates';
 import { GUIDES, WHYS, isCoach, laterTimes, nextUp, nudgeTime, promiseNow, tidy, timeOn, withWhy } from './guide';
 import { WHY_MAX } from './planImport';
 import { coreHabitIds, isPerfectDay } from './program';
@@ -19,6 +20,10 @@ import { isVacation } from './wellbeing';
 
 const FIVE = 10 * 60 * 1000; // five minutes of it, and a few to get going
 const DAY_OVER = 20;
+// With nothing to ask for it speaks up four afternoons a week, and is quiet on the others: the part of your week that is
+// out of hand on Wednesday and Sunday, something it noticed (alterFacts.js) on Tuesday and Friday.
+const UNEVEN = [0, 3];
+const FACT = [2, 5];
 
 /**
  * What your coach has to say at this moment: { text, habit, word, area }, or null. `habit` is what it asks for, `word`
@@ -27,21 +32,23 @@ const DAY_OVER = 20;
 export function coachSays(state, now, level) {
   const today = dayKey(now);
   if (!isCoach(state) || isAsleep(state, nowHHMM(now)) || state.badDays?.[today] || isVacation(state, today)) return null;
-  const say = (key, fill) => coachLine(key, toneOf(level), today, fill);
+  const say = (key, fill) => coachLine(key, toneFor(state, level, today), today, fill);
   const word = promiseNow(state, now);
-  if (word && !word.broken) return { text: `${word.habit.name} at ${word.time}. I remember.`, habit: word.habit, word };
+  if (word && !word.broken) return { text: say('promised', { habit: word.habit.name, time: word.time }), habit: word.habit, word };
   if (word) return { text: say('broken', { habit: word.habit.name, time: word.time, now: nowHHMM(now) }), habit: word.habit, word };
   const habit = nextUp(state, now);
-  if (habit) return { text: ask(state, level, today, habit), habit };
+  if (habit) return { text: askLine(state, now, level, habit), habit };
   if (now.getHours() >= DAY_OVER && isPerfectDay(state, today) && isReviewed(state.journal[today])) return { text: say('over') };
   // Nothing to ask for: your word, if you kept it, or the part of your week that is out of hand.
   const p = state.prefs?.promise;
   if (p?.day === today && (state.completions[today] || []).includes(p.id)) return { text: say('kept') };
-  const week = now.getHours() >= 12 ? balance(state, today) : null;
+  if (now.getHours() < 12 || isHeavy(state, today)) return null;
+  const weekday = parseDay(today).getDay();
+  if (FACT.includes(weekday)) return factOfDay(state, today);
+  const week = UNEVEN.includes(weekday) ? balance(state, today) : null;
   if (!week?.lopsided) return null;
   const { weakest: area, strongest } = week;
-  const text = say('uneven', { good: strongest.label.toLowerCase(), bad: area.label.toLowerCase(), note: area.note });
-  return { text: text[0].toUpperCase() + text.slice(1), area };
+  return { text: say('uneven', { Good: strongest.label, good: strongest.label.toLowerCase(), Bad: area.label, bad: area.label.toLowerCase(), note: area.note }), area };
 }
 
 /**
@@ -52,7 +59,7 @@ export default function CoachCard({ now, level, onDo, onOpen, children }) {
   const { state, setPref, toggleCore, setTimeOff } = useStore();
   const [step, setStep] = useState(null); // 'when' | 'why' | one of WHYS, with the habit it is about
   const today = dayKey(now);
-  const tone = toneOf(level);
+  const tone = toneFor(state, level, today);
   const say = (key, fill, slot) => coachLine(key, tone, today, fill, slot);
   const says = coachSays(state, now, level);
   if (!says && !step) return children ?? null;
@@ -159,13 +166,6 @@ export default function CoachCard({ now, level, onDo, onOpen, children }) {
 }
 
 const morning = (state) => shiftTime(state.reminders?.schedule?.wake ?? '08:00', 45);
-
-/** What it says when you tap it at your level, about this habit: the same line all day. */
-function ask(state, level, today, habit) {
-  const voice = VOICES[Math.max(0, Math.min(level, VOICES.length) - 1)];
-  const lines = isLast(state, today, habit) ? voice.last : voice.todo;
-  return lines[(Number(today.slice(8)) + habit.name.length) % lines.length].replace('{habit}', () => habit.name);
-}
 
 /** Asked once on Today, and changed in Settings after that: how it treats you, and why you are doing this. */
 export function GuideQuestion({ name }) {

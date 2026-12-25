@@ -73,7 +73,13 @@ struct HardMomentView: View {
     ScrollView {
       VStack(spacing: 6) {
         Text("You stayed with it").font(.system(.title3, design: .rounded, weight: .bold))
-        Text("It gets quieter every time you do.").font(.footnote).foregroundStyle(.secondary)
+        // Your own plan, when you made one: the minute after this one is the one that counts.
+        if let instead = phone.snapshot?.instead {
+          Text("Now, for ten minutes:").font(.footnote).foregroundStyle(.secondary)
+          Text(instead).font(.system(.headline, design: .rounded)).foregroundStyle(Theme.gold)
+        } else {
+          Text("It gets quieter every time you do.").font(.footnote).foregroundStyle(.secondary)
+        }
         Button("Back to my day") { path.removeAll { $0 == .hardMoment } }
           .buttonStyle(.borderedProminent)
           .tint(Theme.accent)

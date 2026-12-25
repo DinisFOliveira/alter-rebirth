@@ -4,7 +4,7 @@ import { shareText } from './backup';
 import { addDays, dayKey, parseDay, shiftDay } from './dates';
 import { NEW_RULES, levelInfo, progression } from './progression';
 import { quickPlan } from './quickPlan';
-import { DEFAULT_CORE, HABIT_PARTS, MACROS_HABIT, PLAN_HABITS, PRESETS_VERSION, SKINCARE, SLEEP_HABIT, isWeekly, nameKey, withShortNames } from './habitPresets';
+import { BREAKFAST_HABIT, DEFAULT_CORE, HABIT_PARTS, MACROS_HABIT, PLAN_HABITS, PRESETS_VERSION, SKINCARE, SLEEP_HABIT, WEEK_REVIEW_HABIT, isWeekly, nameKey, withShortNames } from './habitPresets';
 import { withFinished, withToggled, without } from './habitTimers';
 import { gymFollows, timesForNew, weekOf, withTimes } from './habitWeek';
 import { withTickTimes } from './tickTimes';
@@ -17,7 +17,7 @@ import { EXERCISES } from './exercises';
 import { shiftTime } from './clock';
 import { followNights, SLEEP_GOAL_MIN, sleepMinutes, stepBedtime } from './sleep';
 import { EMPTY_MONEY, autoSaved, guessCat, subCharges, withCare } from './money';
-import { moneySaved, withBlock } from './life';
+import { focusTimeOn, moneySaved, withBlock } from './life';
 import { blockHours, withLeft } from './focusRules';
 import { withMembers } from './board';
 import { dropGroup } from './boardApi';
@@ -30,7 +30,7 @@ import { addWater } from './water';
 import { withWatch } from './watchWorkout';
 import { counts, kindInfo, walletTotal, withWorth } from './wallet';
 import { EMPTY_NUTRITION, QUICK_ADD, entryTime, entryTotals, foodTargets, kcalGoal, mealForTime } from './nutrition';
-import { macrosHit, reviewTicks } from './selfTicks';
+import { focusTicks, hadBreakfast, macrosHit, reviewTicks } from './selfTicks';
 import { NIGHT_ENDS } from './review';
 import { coreFor } from './program';
 import { examsOn, isVacation, withBadDay, withTimeOff, withoutTimeOff } from './wellbeing';
@@ -108,7 +108,7 @@ function makeDefaultState() {
     habits,
     archivedHabits: [], // deleted habits, kept so their past XP, stats and history stay right
     completions: {}, // { 'YYYY-MM-DD': [habitId, ...] }
-    quits: [], // [{ id, name, startedAt, bestMs, cleanMs, resets, cheered, perDay, kept }], see quitRules.js
+    quits: [], // [{ id, name, startedAt, bestMs, cleanMs, resets, cheered, perDay, kept, plan }], see quitRules.js
     journal: {}, // daily reviews: { 'YYYY-MM-DD': entry } (see review.js)
     alterName: 'Your Alter',
     seenStage: 0, // highest evolution stage the user has already been shown
@@ -286,6 +286,8 @@ function caughtUp(s, added) {
     [SLEEP_HABIT]: sleepMinutes(s.sleep?.[day]) >= SLEEP_GOAL_MIN,
     [MACROS_HABIT]: macrosHit(food, foodTargets(s, day).protein, kcalGoal(s, day)),
     ...reviewTicks(s.journal?.[day]),
+    [BREAKFAST_HABIT]: hadBreakfast(s.nutrition?.diary?.[day]),
+    ...focusTicks(s.habits, focusTimeOn(s, day)),
   };
   const names = new Set(added.map((h) => nameKey(h.name)));
   return Object.keys(logged)
@@ -324,7 +326,10 @@ function withDiary(s, day, list) {
   const nutrition = { ...s.nutrition, diary };
   const totals = list.map(entryTotals).reduce((t, x) => ({ kcal: t.kcal + x.kcal, protein: t.protein + x.protein }), { kcal: 0, protein: 0 });
   const food = list.length ? { kcal: totals.kcal, protein: Math.round(totals.protein) } : { kcal: null, protein: null };
-  return { nutrition, ...withFood({ ...s, nutrition }, day, food) };
+  const next = withFood({ ...s, nutrition }, day, food);
+  const [was, is] = [s.nutrition?.diary?.[day], list].map(hadBreakfast);
+  // Only when this change made it breakfast: unticked by hand, it stays so.
+  return { nutrition, ...next, ...(was === is ? {} : { completions: goesBy({ ...s, ...next }, BREAKFAST_HABIT, day, was, is) }) };
 }
 
 /** The day's diary, with an older day's typed-in totals turned into a first entry. */
@@ -635,8 +640,15 @@ export function StoreProvider({ children }) {
         return { habits: s.habits.filter((h) => h.id !== habitId), archivedHabits, program, habitTimers: without(s.habitTimers, habitId) };
       });
     },
+    /** Returns its id, to open its page. */
     addQuit(name) {
-      update((s) => ({ quits: [...s.quits, { id: uid(), name, startedAt: Date.now(), bestMs: 0, resets: 0 }] }));
+      const id = uid();
+      update((s) => ({ quits: [...s.quits, { id, name, startedAt: Date.now(), bestMs: 0, resets: 0 }] }));
+      return id;
+    },
+    /** Its name, or its plan: { pull, instead }, see quitRules.js. */
+    updateQuit(quitId, patch) {
+      update((s) => ({ quits: s.quits.map((q) => (q.id === quitId ? { ...q, ...patch } : q)) }));
     },
     /** A slip, today or `daysAgo`: a new run starts then. The best run, all the clean time (cleanMs) and the money kept stay. */
     resetQuit(quitId, daysAgo = 0) {
@@ -667,13 +679,22 @@ export function StoreProvider({ children }) {
         return { journal: next.journal, completions: next.completions };
       });
     },
+    /** You looked at a week to its last page: that is its weekly review, on its last day, unless that week has one. */
+    reviewWeek(sunday) {
+      update((s) => {
+        const habit = s.habits.find((h) => nameKey(h.name) === nameKey(WEEK_REVIEW_HABIT));
+        return habit && !weeklyDoneDay(s, habit.id, sunday) ? { completions: tickNamed(s, WEEK_REVIEW_HABIT, sunday) } : {};
+      });
+    },
     /** The party for a milestone (by when it was reached) only comes once. */
     markQuitCheered(quitId, at) {
       update((s) => ({ quits: s.quits.map((q) => (q.id === quitId ? { ...q, cheered: at } : q)) }));
     },
     /** You had stopped before you added it here (or slipped without saying): the timer counts from then. */
     setQuitStart(quitId, daysAgo) {
-      update((s) => ({ quits: s.quits.map((q) => (q.id === quitId ? { ...q, startedAt: Date.now() - daysAgo * 24 * 60 * 60 * 1000 } : q)) }));
+      // From the start of this minute: the pages' clock ticks by the minute, and "40 days ago" would show 39 until then.
+      const startedAt = Math.floor(Date.now() / 60000) * 60000 - daysAgo * 24 * 60 * 60 * 1000;
+      update((s) => ({ quits: s.quits.map((q) => (q.id === quitId ? { ...q, startedAt } : q)) }));
     },
     /** What a quit habit cost you per day (in €), for the money saved. */
     setQuitCost(quitId, perDay) {
@@ -705,7 +726,11 @@ export function StoreProvider({ children }) {
         if (!s.timer) return {};
         if (s.timer.mode !== 'focus') return { timer: null };
         const hours = blockHours(s, s.timer);
-        return { timer: null, ...withBlock(s, s.timer), ...(hours ? { prefs: { ...s.prefs, focusParty: hours } } : {}) };
+        const next = { ...s, ...withBlock(s, s.timer) };
+        const day = dayKey(new Date(s.timer.endsAt));
+        const [was, is] = [s, next].map((x) => focusTicks(x.habits, focusTimeOn(x, day)));
+        const completions = Object.keys(is).filter((name) => is[name] && !was[name]).reduce((done, name) => tickNamed({ ...next, completions: done }, name, day), s.completions);
+        return { timer: null, focus: next.focus, focusTime: next.focusTime, completions, ...(hours ? { prefs: { ...s.prefs, focusParty: hours } } : {}) };
       });
     },
     /** Starts, pauses or carries on the countdown of a habit with a time. */

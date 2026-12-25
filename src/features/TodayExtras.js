@@ -9,6 +9,7 @@ import { focusMinutes, shortClean, socialThisWeek } from './life';
 import { daySummary, eur } from './money';
 import { fmt } from './planUi';
 import QuitPage from './QuitPage';
+import { pullOf, roughNow, waveNow } from './quitRules';
 import { celebrate } from './Party';
 import { COMEBACK_XP, SOCIAL_XP, progression, roughYesterday } from './progression';
 import { shortDate } from './plan';
@@ -20,21 +21,54 @@ import { timeOffText } from './TimeOff';
 import { TIME_OFF, timeOffNow } from './wellbeing';
 import { WeekDoor } from './WeekDoor';
 
-/** How long you've been clean of your main vice. */
+/** Under the date: your clean time, and what you scroll too much when the iPhone said so (screenTime.js). */
 export function AlterNote({ now }) {
   const { state } = useStore();
-  const quit = state.quits[0];
   const scrolling = screenLine(state, dayKey(now));
-  if (!quit && !scrolling) return null;
   return (
-    <View style={styles.alterNote}>
-      {quit ? (
-        <Text style={styles.quitText} accessibilityLabel={`${quit.name}: clean for ${shortClean(now.getTime() - quit.startedAt)}`}>
-          🛡️ {quit.name}: <Text style={{ color: colors.fire, fontWeight: '700' }}>{shortClean(now.getTime() - quit.startedAt)}</Text> clean
-        </Text>
+    <>
+      <QuitNote now={now} />
+      {scrolling ? (
+        <View style={styles.alterNote}>
+          <Text style={styles.quitText}>📱 {scrolling}</Text>
+        </View>
       ) : null}
-      {scrolling ? <Text style={styles.quitText}>📱 {scrolling}</Text> : null}
-    </View>
+    </>
+  );
+}
+
+/**
+ * How long you've been clean of your main vice; a tap opens its page. In the hours your plan is about it says the plan
+ * instead, and opens the hard moment.
+ */
+function QuitNote({ now }) {
+  const { state } = useStore();
+  const [open, setOpen] = useState(null); // the quit whose page is open
+  const rough = roughNow(state, now);
+  const quit = rough ?? state.quits[0];
+  if (!quit) return null;
+  const clean = shortClean(Math.max(0, now.getTime() - quit.startedAt));
+  return (
+    <>
+      <Pressable
+        onPress={() => setOpen({ id: quit.id, breathe: !!rough })}
+        accessibilityRole="button"
+        accessibilityLabel={rough ? `Your plan. ${pullOf(quit).label}: ${quit.plan.instead}` : `${quit.name}: clean for ${clean}`}
+        accessibilityHint={rough ? 'Opens help for a hard moment' : 'Opens its page'}
+        style={({ pressed }) => [styles.alterNote, pressed && { opacity: 0.6 }]}
+      >
+        {rough ? (
+          <Text style={styles.quitText} numberOfLines={1}>
+            🌊 {pullOf(quit).label}: <Text style={{ color: colors.gold, fontWeight: '700' }}>{quit.plan.instead}</Text>
+          </Text>
+        ) : (
+          <Text style={styles.quitText} numberOfLines={1}>
+            🛡️ {quit.name}: <Text style={{ color: colors.fire, fontWeight: '700' }}>{clean}</Text> clean
+          </Text>
+        )}
+      </Pressable>
+      <QuitPage open={open} now={now.getTime()} onClose={() => setOpen(null)} />
+    </>
   );
 }
 
@@ -106,7 +140,7 @@ export function NeverMissTwice({ prog, today, quiet, why }) {
 
 /** From Sunday evening, and all Monday: your week is ready as a story, until you have looked at it. */
 export function WeekSummaryCard({ today, now }) {
-  const { state, setPref } = useStore();
+  const { state, setPref, reviewWeek } = useStore();
   const look = weekToReview(state, today, now);
   const [monday, setMonday] = useState(null); // the week whose door was here last: closing its story marks it seen
   if (look && look.monday !== monday) setMonday(look.monday);
@@ -116,7 +150,7 @@ export function WeekSummaryCard({ today, now }) {
     const { id } = story?.pages.find((p) => p.key === 'end')?.focus ?? {};
     setPref('weekHabit', id ? { id, from: shiftDay(monday, 7) } : null);
   };
-  return <WeekDoor end={look ? shiftDay(look.monday, 6) : null} title="Your week is ready" onSeen={onSeen} />;
+  return <WeekDoor end={look ? shiftDay(look.monday, 6) : null} title="Your week is ready" onSeen={onSeen} onEnd={() => monday && reviewWeek(shiftDay(monday, 6))} />;
 }
 
 /** You are off: what for, until when, and a way out. */
@@ -193,8 +227,9 @@ export function DayLinks({ today, now, over, onFocus, onMinimum, onSupport }) {
   const { state } = useStore();
   const openTab = useContext(TabContext);
   const [quit, setQuit] = useState(null); // the quit whose hard moment is open
-  // The youngest one is the one that pulls.
-  const urge = [...state.quits].sort((a, b) => b.startedAt - a.startedAt)[0];
+  // The one whose ten minutes are going on, the one whose hard hours are now, or the youngest: that is the one that pulls.
+  const wave = state.quits.find((q) => waveNow(state, q.id, now.getTime())?.left);
+  const urge = wave ?? roughNow(state, now) ?? [...state.quits].sort((a, b) => b.startedAt - a.startedAt)[0];
   const late = lateReview(state, now);
   const reviewed = !late && isReviewed(state.journal[today]);
   const { money } = state;
@@ -227,7 +262,7 @@ export function DayLinks({ today, now, over, onFocus, onMinimum, onSupport }) {
         },
         // An urge lasts minutes: the way out has to be here, not three taps away.
         urge
-          ? { key: 'hard', icon: 'leaf', color: colors.gold, label: 'Hard moment?', sub: 'One minute of slow breathing', onPress: () => setQuit({ id: urge.id, breathe: true }) }
+          ? { key: 'hard', icon: 'leaf', color: colors.gold, label: wave ? `Ten minutes: about ${Math.ceil(waveNow(state, wave.id, now.getTime()).left / 60000)} min left` : 'Hard moment?', sub: urge.plan?.instead ?? 'A minute of slow breathing', onPress: () => setQuit({ id: urge.id, breathe: true }) }
           : null,
         // Only when you use Money: the quickest way to log, with what today still has.
         money.log.length || money.budget
@@ -252,7 +287,7 @@ export function DayLinks({ today, now, over, onFocus, onMinimum, onSupport }) {
 }
 
 const styles = accentStyles(() => ({
-  alterNote: { marginTop: -10, marginBottom: 14, gap: 4 },
+  alterNote: { marginTop: -23, minHeight: MIN_TAP, justifyContent: 'center', alignSelf: 'flex-start' },
   quitText: { color: colors.muted, fontSize: 13 },
   missCard: { backgroundColor: '#1F1A2E', borderRadius: 14, padding: 14, marginBottom: 14, borderWidth: 1, borderColor: colors.accentText },
   missTitle: { color: colors.text, fontSize: 15, fontWeight: '800' },

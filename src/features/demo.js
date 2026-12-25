@@ -22,7 +22,7 @@ import { exerciseInfo, fromLibrary, makeSession } from './training';
 import { STEPS, walletTotal } from './wallet';
 import { waterGoal } from './water';
 
-export const DEMO_VERSION = 22;
+export const DEMO_VERSION = 23;
 
 const DAYS = 135;
 const GOOD = 0.75; // of the days; on the others some things still get done, which makes it about 75% in all
@@ -461,8 +461,8 @@ function makeUp(seed, now) {
     vacations: [{ ...holiday, why: 'holiday' }],
     badDays: { [days[badWeek + 2].day]: { ids: [PLAN_HABITS.weighIn, PLAN_HABITS.logFood].map((name) => habitOf(name).id) } },
     quits: [
-      { id: 'demo-q1', name: 'Energy drinks', startedAt: now.getTime() - 47.3 * DAY_MS, bestMs: 47.3 * DAY_MS, cleanMs: 31 * DAY_MS, resets: 1, perDay: 2, kept: 62 },
-      { id: 'demo-q2', name: 'Late scrolling', startedAt: now.getTime() - 9.6 * DAY_MS, bestMs: 18 * DAY_MS, cleanMs: 26 * DAY_MS, resets: 2 },
+      { id: 'demo-q1', name: 'Energy drinks', startedAt: now.getTime() - 47.3 * DAY_MS, bestMs: 47.3 * DAY_MS, cleanMs: 31 * DAY_MS, resets: 1, perDay: 2, kept: 62, plan: { pull: 'tired', instead: 'Cold sparkling water' } },
+      { id: 'demo-q2', name: 'Late scrolling', startedAt: now.getTime() - 9.6 * DAY_MS, bestMs: 18 * DAY_MS, cleanMs: 26 * DAY_MS, resets: 2, plan: { pull: 'bed', instead: 'Phone in another room' } },
     ],
     money: {
       log, noSpend, budget: 520, income: 1150, goals, accounts, worth, movedKept: 0, stepSeen: Math.max(...STEPS.filter((s) => s <= total)),

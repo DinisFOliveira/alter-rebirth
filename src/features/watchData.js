@@ -2,15 +2,18 @@
  * What the Apple Watch shows (targets/watch), and what is done there. Nothing here talks to the watch:
  * see WatchSync.ios.js for that. The names must match Snapshot.swift.
  */
-import { VOICES, linesFor } from './alterLines';
+import { VOICES, isHeavy, linesFor } from './alterLines';
 import { dayKey, parseDay, shiftDay } from './dates';
+import { PLAN_HABITS, nameKey } from './habitPresets';
 import { isCounted, weekOf } from './habitWeek';
 import { CATEGORIES, catInfo, daySummary } from './money';
 import { phaseFor } from './plan';
 import { progression } from './progression';
+import { roughNow } from './quitRules';
 import { habitParts, isWeekly, weeklyDoneDay } from './store';
 import { exerciseInfo, isDone, lastTime, sessionName, suggestion, warmupSets, weeksOff } from './training';
 import { addWater, showsWater, waterOn, waterTarget } from './water';
+import { isVacation } from './wellbeing';
 import { alterLook, habitGroups, moneyProps, wornAlter } from './widgetData';
 
 /**
@@ -41,7 +44,25 @@ export function watchSnapshot(state, day, { gym = day, rest = null, counts, dran
     money: spending(state, day),
     ...(showsWater(state, day, drankAt) ? { water: { ml: Math.round(waterOn(state, day, counts)), goal: waterTarget(state) } } : {}),
     ...(workout ? { workout } : {}),
+    ...lastWeight(state, day),
+    ...planNow(state),
   };
+}
+
+const weighHabit = (state) => state.habits.find((h) => nameKey(h.name) === nameKey(PLAN_HABITS.weighIn));
+
+/** "Weigh in" asks for its number there too. It starts from your last one, so a first weight is for the iPhone. */
+function lastWeight(state, day) {
+  const habit = weighHabit(state);
+  const last = Object.keys(state.body.weights).filter((d) => d <= day).sort().at(-1);
+  return habit && last ? { weigh: { key: habit.id, kg: state.body.weights[last] } } : {};
+}
+
+/** What you said you'd do when a quit pulls: the one it is the hour of, or the only one with a plan. */
+function planNow(state) {
+  const planned = (state.quits || []).filter((q) => q.plan?.instead);
+  const quit = roughNow(state, new Date()) ?? (planned.length === 1 ? planned[0] : null);
+  return quit ? { instead: quit.plan.instead } : {};
 }
 
 /** What the alter says while something is missing ({habit} is its name) and when nothing is. By day: the watch has no bedtime lines. */
@@ -49,9 +70,10 @@ function voiceOf(state, day, level) {
   const noon = parseDay(day);
   noon.setHours(12);
   const { todo, done } = VOICES[Math.max(0, Math.min(level, VOICES.length) - 1)];
-  const { lines } = linesFor(state, noon, level);
+  if (!isHeavy(state, day) && !isVacation(state, day)) return { todo, done };
   // On a rough day, or on vacation, it says the same whatever is missing.
-  return lines === todo || lines === done ? { todo, done } : { todo: lines, done: lines };
+  const { lines } = linesFor(state, noon, level);
+  return { todo: lines, done: lines };
 }
 
 const toCents = (euros) => Math.round(euros * 100);
@@ -193,6 +215,8 @@ function after(state, a, today) {
   if (a.type === 'unspend') return withoutSpend(state, a);
   if (a.type === 'set') return withSet(state, a);
   if (a.type === 'water') return withWater(state, a);
+  if (a.type === 'weigh') return withWeight(state, a);
+  if (a.type === 'unweigh') return withoutWeight(state, a);
   if (a.type === 'habit' && typeof a.key === 'string') return withHabit(state, a);
   return state;
 }
@@ -204,6 +228,28 @@ function withWater(state, a) {
   const seen = state.watchSeen || [];
   if (!a.id || seen.includes(a.id) || !(Math.abs(a.ml) <= 2000)) return state;
   return { ...addWater(state, a.day, a.ml), watchSeen: [...seen, a.id].slice(-SEEN) };
+}
+
+const sameKg = (a, b) => a != null && Math.abs(a - b) < 0.05;
+
+/** "Weigh in" with its number. */
+function withWeight(state, a) {
+  const kg = Math.round(a.kg * 10) / 10;
+  if (!(kg >= 30 && kg <= 300) || !a.id || state.watchSeen?.includes(a.id)) return state;
+  const next = { ...state, body: { ...state.body, weights: { ...state.body.weights, [a.day]: kg } } };
+  const habit = weighHabit(state);
+  return habit ? withHabit(next, { ...a, key: habit.id, done: true }) : next;
+}
+
+/** Undo on the watch. Like a spend's, it can get here first. */
+function withoutWeight(state, a) {
+  const { [a.day]: kg, ...weights } = state.body.weights;
+  const seen = state.watchSeen || [];
+  if (kg == null) return !a.of || seen.includes(a.of) ? state : { ...state, watchSeen: [...seen, a.of].slice(-SEEN) };
+  if (!sameKg(kg, a.kg)) return state;
+  const next = { ...state, body: { ...state.body, weights } };
+  const habit = weighHabit(state);
+  return habit ? withHabit(next, { ...a, key: habit.id, done: false }) : next;
 }
 
 function withSpend(state, a) {
@@ -270,6 +316,6 @@ function withHabit(state, a) {
 
 /** What a list of actions from the watch (JSON, oldest first) changes in the state. */
 export function withWatchActions(state, actions, today = dayKey()) {
-  const { completions, parts, money, training, water, watchSeen } = actions.reduce((s, json) => after(s, parse(json), today), state);
-  return { completions, parts, money, training, ...(watchSeen === state.watchSeen ? {} : { water, watchSeen }) };
+  const { completions, parts, money, training, water, body, watchSeen } = actions.reduce((s, json) => after(s, parse(json), today), state);
+  return { completions, parts, money, training, ...(watchSeen === state.watchSeen ? {} : { water, watchSeen }), ...(body === state.body ? {} : { body }) };
 }

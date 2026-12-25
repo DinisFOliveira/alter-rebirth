@@ -77,7 +77,8 @@ private struct SetView: View {
 
   var body: some View {
     ScrollView {
-      VStack(spacing: 6) {
+      // On the small ones too, "Set done" is there without scrolling.
+      VStack(spacing: isSmall ? 2 : 6) {
         VStack(spacing: 0) {
           Text(set.name).font(.system(.headline, design: .rounded)).lineLimit(2).minimumScaleFactor(0.8).multilineTextAlignment(.center)
           // The weight is under the reps, unless an iPhone app from before that only says it here.
@@ -89,7 +90,7 @@ private struct SetView: View {
           step(1, "plus")
         }
         Button { finish(reps, kg) } label: {
-          Text("Set done").font(.system(.headline, design: .rounded)).frame(maxWidth: .infinity, minHeight: 34)
+          Text("Set done").font(.system(.headline, design: .rounded)).frame(maxWidth: .infinity, minHeight: isSmall ? 26 : 34)
         }
         .buttonStyle(.borderedProminent)
         .tint(Theme.accent)
@@ -134,7 +135,7 @@ private struct SetView: View {
 
   private func number(_ text: String, _ unit: String) -> some View {
     HStack(alignment: .firstTextBaseline, spacing: 2) {
-      Text(text).font(.system(size: 32, weight: .bold, design: .rounded)).monospacedDigit()
+      Text(text).font(.system(size: isSmall ? 29 : 32, weight: .bold, design: .rounded)).monospacedDigit()
       Text(unit).font(.caption2).foregroundStyle(.secondary)
     }
     .lineLimit(1)

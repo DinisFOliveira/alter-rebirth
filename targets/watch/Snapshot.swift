@@ -59,6 +59,12 @@ struct Snapshot: Codable {
     let goal: Int
   }
 
+  /// The habit that asks for a number, and your last weight.
+  struct Weigh: Codable {
+    let key: String
+    let kg: Double
+  }
+
   struct WorkoutSet: Codable, Identifiable {
     let key: String
     /// Where it is: the exercise and the set, both from 0.
@@ -98,6 +104,9 @@ struct Snapshot: Codable {
   let money: Money
   let water: Water?
   let workout: Workout?
+  let weigh: Weigh?
+  /// What you said you'd do instead, when a quit pulls.
+  let instead: String?
 }
 
 enum Theme {
@@ -144,6 +153,9 @@ func wholeEuros(_ cents: Int) -> String { "€\((abs(cents) + 50) / 100)" }
 func litres(_ ml: Int) -> String {
   ml < 1000 ? "\(ml) ml" : "\(short((Double(ml) / 10).rounded() / 100)) L"
 }
+
+/// "78.0": a weight always has its tenth. In tenths of a kilo.
+func kilos(_ tenths: Int) -> String { "\(tenths / 10).\(tenths % 10)" }
 
 /// "67.5", "70": no zeros that say nothing.
 func short(_ number: Double) -> String { String(format: "%g", number) }

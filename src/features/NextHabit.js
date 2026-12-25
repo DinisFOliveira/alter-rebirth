@@ -1,76 +1,61 @@
 import React from 'react';
 import { Pressable, StyleSheet, Text, View } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
-import { missingHabits } from './alterLines';
-import { nextUp } from './guide';
 import HabitIcon from './HabitIcon';
+import HoldTick from './HoldTick';
 import { goTo } from './links';
-import { coreFor, isPerfectDay } from './program';
-import { dayKey } from './store';
+import { nextCore } from './nextRules';
 import { colors } from './theme';
-import { isVacation } from './wellbeing';
+import { showToast } from './toast';
+import { useHabitTick } from './useHabitTick';
 
-/** What today still asks: { habit, left }, or { done }, or { pick } without core habits. null on days that ask nothing. */
-export function nextCore(state, now) {
-  const day = dayKey(now);
-  if (isVacation(state, day) || state.badDays?.[day]) return null;
-  const ids = coreFor(state, day);
-  if (!ids.length) return { pick: true };
-  if (isPerfectDay(state, day)) return { done: true };
-  const done = state.completions[day] || [];
-  const left = ids.filter((id) => !done.includes(id));
-  // The one your coach asks for on Today, or the one the alter talks about. During the day the evening ones aren't missing yet: then it is only said that they are for tonight.
-  const up = nextUp(state, now);
-  const ready = left.includes(up?.id) ? up : missingHabits(state, now).find((h) => left.includes(h.id));
-  return { habit: ready || state.habits.find((h) => left.includes(h.id)), later: !ready, left: left.length };
-}
-
-/** One line under the alter: the next thing that makes it stronger. It goes to today's habits. */
+/**
+ * Under the alter: the one thing to do now, and why this one. Tick it right here, or, when it ticks itself, tap to go
+ * where it gets done. "Weigh in" asks for its number on the spot.
+ */
 export default function NextHabit({ state, now }) {
+  const { onToggle, sheet } = useHabitTick();
   const next = nextCore(state, now);
   if (!next) return null;
-  // An empty app: Today shows the quicker ways to begin (StartCard).
-  const empty = !state.habits.length;
-  const label = next.done ? 'Perfect day' : next.pick ? (empty ? 'Start here' : 'Pick your core habits') : next.habit.name;
-  const small = next.habit ? (next.later ? 'TONIGHT' : 'NEXT') : null;
-  const count = next.left > 1 ? `${next.left} left` : next.left ? 'Last one' : null;
+  const { habit, emoji, small, title, why, door } = next;
   return (
-    <Pressable
-      onPress={() => goTo(empty ? 'today' : 'habits')}
-      accessibilityRole="button"
-      accessibilityLabel={[small && (next.later ? 'Tonight' : 'Next'), label, count].filter(Boolean).join(', ')}
-      accessibilityHint={empty ? 'Opens Today' : "Opens today's habits"}
-      style={({ pressed }) => [styles.row, pressed && { opacity: 0.7 }]}
-    >
-      {next.habit ? <HabitIcon habit={next.habit} /> : <Text style={styles.emoji}>{next.done ? '✅' : empty ? '👋' : '🎯'}</Text>}
-      <View style={{ flex: 1 }}>
-        {small ? <Text style={styles.small}>{small}</Text> : null}
-        <Text style={styles.label} numberOfLines={1}>
-          {label}
-        </Text>
-      </View>
-      {count ? <Text style={styles.count}>{count}</Text> : null}
-      <Ionicons name="chevron-forward" size={18} color={colors.muted} />
-    </Pressable>
+    <View style={styles.row}>
+      <Pressable
+        onPress={() => (door === 'weigh' ? onToggle(habit) : goTo(door ?? 'habits'))}
+        accessibilityRole="button"
+        accessibilityLabel={[small && small[0] + small.slice(1).toLowerCase(), title, why].filter(Boolean).join('. ')}
+        accessibilityHint={door ? undefined : 'Opens your habits'}
+        accessibilityActions={habit && !door ? [{ name: 'tick', label: 'Tick it' }] : undefined}
+        onAccessibilityAction={() => onToggle(habit)}
+        style={({ pressed }) => [styles.main, pressed && { opacity: 0.7 }]}
+      >
+        {habit ? <HabitIcon habit={habit} /> : <Text style={styles.emoji}>{emoji}</Text>}
+        <View style={{ flex: 1 }}>
+          {small ? (
+            <Text style={styles.small} numberOfLines={1}>
+              {small}
+            </Text>
+          ) : null}
+          <Text style={styles.title} numberOfLines={1}>
+            {title}
+          </Text>
+          <Text style={styles.why} numberOfLines={1}>
+            {why}
+          </Text>
+        </View>
+        {door ? <Ionicons name="chevron-forward" size={18} color={colors.muted} /> : null}
+      </Pressable>
+      {door ? null : <HoldTick key={habit.id} done={false} hold={state.prefs?.holdTick !== false} onTick={() => onToggle(habit)} onShort={() => showToast('Hold the circle until it fills')} />}
+      {sheet}
+    </View>
   );
 }
 
 const styles = StyleSheet.create({
-  row: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 12,
-    minHeight: 60,
-    paddingHorizontal: 14,
-    marginBottom: 14,
-    borderRadius: 18,
-    borderWidth: 1,
-    borderColor: colors.border,
-    borderTopColor: colors.borderHi,
-    backgroundColor: colors.card,
-  },
+  row: { flexDirection: 'row', alignItems: 'center', marginBottom: 14, borderRadius: 18, borderWidth: 1, borderColor: colors.border, borderTopColor: colors.borderHi, backgroundColor: colors.card },
+  main: { flex: 1, flexDirection: 'row', alignItems: 'center', gap: 12, minHeight: 72, paddingVertical: 10, paddingHorizontal: 14 },
   emoji: { width: 38, fontSize: 22, textAlign: 'center' },
-  small: { color: colors.muted, fontSize: 11, fontWeight: '800', letterSpacing: 1.2, marginBottom: 1 },
-  label: { color: colors.text, fontSize: 16, fontWeight: '700' },
-  count: { color: colors.muted, fontSize: 13, fontWeight: '600' },
+  small: { color: colors.muted, fontSize: 11, fontWeight: '800', letterSpacing: 1, marginBottom: 1 },
+  title: { color: colors.text, fontSize: 17, fontWeight: '700' },
+  why: { color: colors.muted, fontSize: 13, marginTop: 1 },
 });

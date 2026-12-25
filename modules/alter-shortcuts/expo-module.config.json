@@ -1,6 +1,7 @@
 {
   "platforms": ["apple"],
   "apple": {
-    "modules": ["AlterShortcutsModule"]
+    "modules": ["AlterShortcutsModule"],
+    "appDelegateSubscribers": ["NotificationAnswersSubscriber"]
   }
 }

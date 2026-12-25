@@ -44,7 +44,7 @@ final class WatchTests: XCTestCase {
 
   func testHabit() throws {
     let app = try open("day")
-    let habit = app.buttons["Weigh in"].firstMatch
+    let habit = app.buttons["Creatine"].firstMatch
     XCTAssertTrue(habit.waitForExistence(timeout: 10), app.debugDescription)
     sleep(1)
     shoot("01-today")
@@ -59,6 +59,31 @@ final class WatchTests: XCTestCase {
     habit.tap()
     sleep(3)
     for _ in 1...8 where !(habit.exists && habit.isHittable) { app.swipeDown() }
+    XCTAssertEqual(habit.value as? String, "Not done")
+  }
+
+  /// The number on the scale, and the way back.
+  func testWeigh() throws {
+    let app = try open("day")
+    press(app, "Weigh in")
+    let weight = app.otherElements["Weight"].firstMatch
+    let save = app.buttons["Save"].firstMatch
+    XCTAssertTrue(save.waitForExistence(timeout: 10), app.debugDescription)
+    sleep(1)
+    shoot("23-weigh")
+    XCTAssertTrue(save.isHittable && app.buttons["Just tick it"].firstMatch.isHittable)
+    let before = weight.exists ? weight.value as? String : nil
+    press(app, "More")
+    press(app, "More")
+    press(app, "Less")
+    if weight.exists { XCTAssertNotEqual(weight.value as? String, before) }
+    save.tap()
+    let undo = app.buttons.matching(NSPredicate(format: "label BEGINSWITH 'Undo ' AND label ENDSWITH ' kg'")).firstMatch
+    XCTAssertTrue(undo.waitForExistence(timeout: 3), app.debugDescription)
+    shoot("24-weighed")
+    undo.tap()
+    let habit = app.buttons["Weigh in"].firstMatch
+    XCTAssertTrue(habit.waitForExistence(timeout: 5))
     XCTAssertEqual(habit.value as? String, "Not done")
   }
 
@@ -158,15 +183,19 @@ final class WatchTests: XCTestCase {
   func testPerfectDay() throws {
     let app = try open("almost")
     press(app, "Weigh in")
+    press(app, "Save")
     sleep(1)
     shoot("14-perfect-day")
+    XCTAssertFalse(app.debugDescription.contains("{habit}"))
   }
 
   func testWorkout() throws {
     let app = try open("gym")
-    XCTAssertTrue(app.buttons["Set done"].waitForExistence(timeout: 10), app.debugDescription)
+    let done = app.buttons["Set done"].firstMatch
+    XCTAssertTrue(done.waitForExistence(timeout: 10), app.debugDescription)
     sleep(1)
     shoot("15-set")
+    XCTAssertLessThanOrEqual(done.frame.maxY, app.windows.firstMatch.frame.maxY, "Set done is cut off")
     press(app, "More")
     let middle = app.buttons["Change the weight"].firstMatch
     XCTAssertTrue(middle.exists)

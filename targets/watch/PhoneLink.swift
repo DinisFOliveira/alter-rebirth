@@ -174,16 +174,30 @@ final class PhoneLink: NSObject, ObservableObject, WCSessionDelegate {
   // MARK: - What you do
 
   func toggle(_ habit: Snapshot.Habit) {
+    let done = !isDone(habit)
+    tick(habit, done, ["type": "habit", "key": habit.key, "done": done])
+  }
+
+  /// "Weigh in" with what the scale said, in tenths of a kilo.
+  func weigh(_ habit: Snapshot.Habit, _ tenths: Int) {
+    let kg = Double(tenths) / 10
+    let id = tick(habit, true, ["type": "weigh", "kg": kg])
+    show("\(kilos(tenths)) kg") { [weak self] in self?.tick(habit, false, ["type": "unweigh", "kg": kg, "of": id]) }
+  }
+
+  @discardableResult
+  private func tick(_ habit: Snapshot.Habit, _ done: Bool, _ action: [String: Any]) -> String {
     let before = core
-    let tick = Tick(id: UUID().uuidString, day: Self.today, done: !isDone(habit))
+    let tick = Tick(id: UUID().uuidString, day: Self.today, done: done)
     pending.ticks[habit.key] = tick
-    send(["id": tick.id, "type": "habit", "day": tick.day, "key": habit.key, "done": tick.done])
+    send(action.merging(["id": tick.id, "day": tick.day]) { mine, _ in mine })
     let after = core
     if tick.done, after.total > 0, after.done == after.total, before.done < before.total {
       celebrate()
     } else {
       play(tick.done ? .success : .click)
     }
+    return tick.id
   }
 
   func spend(_ cents: Int, on category: Snapshot.Category) {
