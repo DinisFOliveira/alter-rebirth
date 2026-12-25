@@ -111,7 +111,7 @@ export default function StatsScreen() {
 
       <HabitPage habit={habit} onClose={() => setHabit(null)} />
       <YearPixels visible={year} onClose={() => setYear(false)} />
-      <SettingsSheet visible={settings} onClose={() => setSettings(false)} />
+      <SettingsSheet visible={settings} onClose={() => setSettings(false)} start="data" />
     </ScrollView>
   );
 }

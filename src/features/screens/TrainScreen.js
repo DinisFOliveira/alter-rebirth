@@ -286,7 +286,7 @@ export default function TrainScreen() {
       <Segments
         options={[
           ['workout', '🏋️ Workout'],
-          ['calories', '🍽️ Calories'],
+          ['calories', '🍽️ Food'],
         ]}
         value={view}
         onChange={(k) => store.setPref('trainView', k)}
