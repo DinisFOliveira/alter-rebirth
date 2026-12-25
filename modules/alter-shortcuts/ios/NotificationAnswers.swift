@@ -13,12 +13,23 @@ final class AnswerKeeper: NotificationDelegate {
     let content = response.notification.request.content
     if content.categoryIdentifier == "habit" {
       guard let habit = content.userInfo["habit"] as? String else { return false }
-      ShortcutsBridge.shared.done(habit, day: content.userInfo["day"] as? String)
+      let day = content.userInfo["day"] as? String
+      ShortcutsBridge.shared.done(habit, day: day)
+      silence(habit, day)
     } else {
       ShortcutsBridge.shared.answered(content.categoryIdentifier)
     }
     // The notification center's manager calls the completion handler itself.
     return true
+  }
+
+  /// What was still going to ask for it that day. The app plans the rest again when it opens.
+  private func silence(_ habit: String, _ day: String?) {
+    let center = UNUserNotificationCenter.current()
+    center.getPendingNotificationRequests { waiting in
+      let same = waiting.filter { $0.content.userInfo["habit"] as? String == habit && $0.content.userInfo["day"] as? String == day }
+      center.removePendingNotificationRequests(withIdentifiers: same.map(\.identifier))
+    }
   }
 }
 
