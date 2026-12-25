@@ -120,7 +120,7 @@ const CELL = {
   perfect: { bg: '#1D6B55', mark: '✓', label: 'perfect day' },
   rest: { bg: '#1E3350', mark: '~', label: 'rough day' },
   away: { bg: '#34344A', mark: '☾', label: 'time off' },
-  partial: { bg: '#4A3A1A', mark: '–', label: 'some core habits, missed' },
+  partial: { bg: '#4A3A1A', mark: '–', label: 'partly done' },
   missed: { bg: '#4A1B26', mark: '✕', label: 'missed' },
   open: { bg: colors.cardAlt, mark: '•', label: 'today, still open' },
   first: { bg: colors.cardAlt, mark: '⚑', label: 'the day you started' },
@@ -163,13 +163,14 @@ function CalendarView({ state }) {
       return n >= 0 && n < count ? dayKey(addDays(first, n)) : null;
     })
   );
-  const counts = { perfect: 0, missed: 0, rest: 0 };
+  const counts = { perfect: 0, partial: 0, missed: 0, rest: 0 };
   weeks.flat().forEach((d) => {
     if (!d) return;
     const s = dayStatus(state, d, today);
     if (s === 'perfect') counts.perfect += 1;
+    if (s === 'partial') counts.partial += 1;
     if (s === 'rest') counts.rest += 1;
-    if (s === 'missed' || s === 'partial') counts.missed += 1;
+    if (s === 'missed') counts.missed += 1;
   });
   const arrow = (n, icon, label, off) => (
     <Pressable
@@ -193,7 +194,7 @@ function CalendarView({ state }) {
           </Text>
           {/* A day speaks in the place of the month's count, so nothing moves. */}
           <Text style={[styles.muted, day && { color: colors.text }]} numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.8}>
-            {day ? dayLine(state, day, dayStatus(state, day, today)) : `${counts.perfect} perfect · ${counts.missed} missed${counts.rest ? ` · ${counts.rest} rough` : ''}`}
+            {day ? dayLine(state, day, dayStatus(state, day, today)) : `${counts.perfect} perfect${counts.partial ? ` · ${counts.partial} partly` : ''} · ${counts.missed} missed${counts.rest ? ` · ${counts.rest} rough` : ''}`}
           </Text>
         </View>
         {arrow(1, 'chevron-forward', 'Next month', month >= last)}
@@ -222,7 +223,7 @@ function CalendarView({ state }) {
                   accessibilityLabel={`${shortDate(d)}: ${c.label}`}
                   accessibilityState={{ selected: d === day }}
                 >
-                  <Text style={styles.cellDate}>{parseDay(d).getDate()}</Text>
+                  <Text style={[styles.cellDate, COUNTED.includes(s) && { color: colors.text }]}>{parseDay(d).getDate()}</Text>
                   <Text style={styles.cellMark}>{c.mark}</Text>
                 </Pressable>
               );
@@ -315,7 +316,7 @@ function WeeksView({ state }) {
     <View style={styles.fill}>
       <View style={styles.head}>
         <View style={styles.headText}>
-          <Text style={styles.title}>This week: {weeks[WEEKS - 1].n} of 7 perfect</Text>
+          <Text style={styles.title}>This week: {weeks[WEEKS - 1].n} perfect so far</Text>
           <Text style={styles.muted}>
             Best of the last {WEEKS} weeks: {best} of 7
           </Text>
