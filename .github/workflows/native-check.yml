@@ -150,8 +150,11 @@ jobs:
         shell: bash
         run: |
           set -o pipefail
-          cd modules/alter-shortcuts 2>/dev/null || exit 0
-          { swiftc ios/ScreenLog.swift ios/AppNames.swift tests/main.swift -o "$RUNNER_TEMP/screen-tests" && "$RUNNER_TEMP/screen-tests" && echo "alter-shortcuts tests: passed"; } 2>&1 | tee "$RUNNER_TEMP/tests.log"
+          failed=0
+          try() { (cd "modules/$1" && shift && swiftc "$@" tests/main.swift -o "$RUNNER_TEMP/module-tests" && "$RUNNER_TEMP/module-tests") || return 1; echo "$1 tests: passed"; }
+          { try alter-shortcuts ios/ScreenLog.swift ios/AppNames.swift; } 2>&1 | tee "$RUNNER_TEMP/tests.log" || failed=1
+          { try alter-race ios/RaceNews.swift; } 2>&1 | tee -a "$RUNNER_TEMP/tests.log" || failed=1
+          exit $failed
 
       - name: Leave the results in the shots branch
         if: always()
