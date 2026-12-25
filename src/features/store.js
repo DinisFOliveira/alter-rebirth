@@ -30,6 +30,7 @@ import { withWatch } from './watchWorkout';
 import { counts, kindInfo, walletTotal, withWorth } from './wallet';
 import { EMPTY_NUTRITION, QUICK_ADD, entryTime, entryTotals, foodTargets, kcalGoal, mealForTime } from './nutrition';
 import { macrosHit, reviewTicks } from './selfTicks';
+import { NIGHT_ENDS } from './review';
 import { coreFor } from './program';
 import { examsOn, isVacation, withBadDay, withTimeOff, withoutTimeOff } from './wellbeing';
 
@@ -230,12 +231,15 @@ function migrate(saved) {
   return { ...state, habits, archivedHabits, program, presetsVersion: PRESETS_VERSION, social: over({ log: [] }, saved.social) };
 }
 
+const stillOpen = (day, now = new Date()) => day === dayKey(now) || (now.getHours() < NIGHT_ENDS && day === dayKey(addDays(now, -1)));
+
 /**
  * Mark a habit (found by name) done on a day, if it exists and isn't done yet.
- * Only today: logging a past day fixes your numbers but never rewrites a judged day.
+ * Only today (after midnight also yesterday, which has only just ended): logging a past day fixes your numbers
+ * but never rewrites a judged day.
  */
 function autoComplete(s, habitName, day) {
-  return day === dayKey() ? tickNamed(s, habitName, day) : s.completions;
+  return stillOpen(day) ? tickNamed(s, habitName, day) : s.completions;
 }
 
 function tickNamed(s, habitName, day) {
@@ -247,10 +251,10 @@ function tickNamed(s, habitName, day) {
 
 /**
  * A habit that goes by something you log, after a change to it: ticked once it's there (`is`), and unticked
- * when this change took it away (`was`), like an Undo. Today only, see autoComplete.
+ * when this change took it away (`was`), like an Undo. Only while the day is open, see autoComplete.
  */
 function goesBy(s, habitName, day, was, is) {
-  if (is || !was || day !== dayKey()) return is ? autoComplete(s, habitName, day) : s.completions;
+  if (is || !was || !stillOpen(day)) return is ? autoComplete(s, habitName, day) : s.completions;
   const habit = s.habits.find((h) => nameKey(h.name) === nameKey(habitName));
   const list = s.completions[day] || [];
   return habit && list.includes(habit.id) ? { ...s.completions, [day]: list.filter((id) => id !== habit.id) } : s.completions;
@@ -638,7 +642,7 @@ export function StoreProvider({ children }) {
         return { quits, money: capMoved({ ...s, quits }) };
       });
     },
-    /** Saving a review ticks what it shows (today only): "Sleep 7+ h" when it says so, and see reviewTicks. */
+    /** Saving a review ticks what it shows, while the day is open: "Sleep 7+ h" when it says so, and see reviewTicks. */
     saveJournal(day, entry) {
       update((s) => {
         const next = { ...s, journal: { ...s.journal, [day]: entry } };

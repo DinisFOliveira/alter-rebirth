@@ -29,7 +29,7 @@ import { isFirstDay } from '../features/program';
 import { blockXp } from '../features/progression';
 import { syncReminders } from '../features/reminders';
 import { reminderKey } from '../features/remindersConfig';
-import { isReviewed } from '../features/review';
+import { isReviewed, lateReview } from '../features/review';
 import HabitCheer from '../features/HabitCheer';
 import FocusCheer from '../features/FocusCheer';
 import ReviewSheet, { REVIEW_FROM_HOUR } from '../features/ReviewSheet';
@@ -45,7 +45,7 @@ import TodayScreen from '../features/screens/TodayScreen';
 import TrainScreen from '../features/screens/TrainScreen';
 import { computeXp, levelInfo, useStore } from '../features/store';
 import TabBar from '../features/TabBar';
-import { countSets, forgottenWorkout, sessionName } from '../features/training';
+import { countSets, forgottenWorkout, isTraining, sessionName } from '../features/training';
 import { setAlterStyle } from '../features/alterStyle';
 import { colors, setAccent } from '../features/theme';
 import ToastHost, { showToast } from '../features/toast';
@@ -205,7 +205,7 @@ export default function Home() {
       return;
     }
     if (k === 'review') {
-      setReviewDay(null);
+      setReviewDay(state ? lateReview(state, new Date()) : null);
       setReviewOpen(true);
       return;
     }
@@ -221,13 +221,15 @@ export default function Home() {
     setVisited((v) => (v.includes(k) ? v : [...v, k]));
   };
   const [cover, setCover] = useState(() => !waitingTab());
-  // Coming back after a while counts as opening the app again; a quick look at another app doesn't.
+  // Coming back after a while counts as opening the app again; a quick look at another app doesn't. Nor does a
+  // long rest in a workout, or a focus timer: you come back to where you were.
+  const busy = !!state && (!!state.timer || isTraining(state.training));
   useEffect(() => {
     let awaySince = 0;
     const sub = AppState.addEventListener('change', (s) => {
       if (s === 'background') awaySince = Date.now();
       if (s !== 'active') return;
-      if (awaySince && Date.now() - awaySince > COVER_AFTER_AWAY && !justTapped()) {
+      if (awaySince && Date.now() - awaySince > COVER_AFTER_AWAY && !busy && !justTapped()) {
         setCover(true);
         setTab('alter');
         setVisited((v) => (v.includes('alter') ? v : [...v, 'alter']));
@@ -235,7 +237,7 @@ export default function Home() {
       awaySince = 0;
     });
     return () => sub.remove();
-  }, []);
+  }, [busy]);
   // A notification or a widget on the Home Screen was tapped (see links.js). The food diary opens its sheet
   // itself (CaloriesView), and Today scrolls to the habits.
   useEffect(() => {

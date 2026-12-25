@@ -4,7 +4,7 @@ import { Button, Card, LinkList } from './components';
 import { shiftDay } from './dates';
 import { weekToReview } from './insights';
 import { TabContext } from './nav';
-import { REVIEW_XP, isReviewed } from './review';
+import { REVIEW_XP, isReviewed, lateReview } from './review';
 import { focusMinutes, shortClean, socialThisWeek } from './life';
 import { daySummary, eur } from './money';
 import { fmt } from './planUi';
@@ -183,15 +183,17 @@ export function SocialCard({ today }) {
 
 /**
  * The day's tools in one list: a hand in a hard moment, the review (a sheet since it left the tab bar), the focus timer (or the
- * one running), the minimum day when it can be taken, and someone to talk to.
+ * one running), the minimum day when it can be taken, and someone to talk to. `over`: the day is done, so only the
+ * hard moment stays: evenings are when it comes.
  */
-export function DayLinks({ today, now, onFocus, onMinimum, onSupport }) {
+export function DayLinks({ today, now, over, onFocus, onMinimum, onSupport }) {
   const { state } = useStore();
   const openTab = useContext(TabContext);
   const [quit, setQuit] = useState(null); // the quit whose hard moment is open
   // The youngest one is the one that pulls.
   const urge = [...state.quits].sort((a, b) => b.startedAt - a.startedAt)[0];
-  const reviewed = isReviewed(state.journal[today]);
+  const late = lateReview(state, now);
+  const reviewed = !late && isReviewed(state.journal[today]);
   const { money } = state;
   const safe = daySummary(state, today);
   const t = state.timer;
@@ -206,7 +208,7 @@ export function DayLinks({ today, now, onFocus, onMinimum, onSupport }) {
           key: 'review',
           icon: reviewed ? 'checkmark-circle' : 'moon',
           color: reviewed ? colors.accent2 : colors.accentText,
-          label: reviewed ? 'Day reviewed' : 'Review your day',
+          label: reviewed ? 'Day reviewed' : late ? 'Review yesterday' : 'Review your day',
           labelColor: reviewed ? colors.accent2 : undefined,
           value: reviewed ? null : `+${REVIEW_XP} XP`,
           onPress: () => openTab?.('review'),
@@ -239,7 +241,7 @@ export function DayLinks({ today, now, onFocus, onMinimum, onSupport }) {
           ? { key: 'minimum', icon: 'rainy', color: colors.blue, label: 'Rough day?', sub: 'Nothing can be lost', onPress: onMinimum }
           : null,
         onSupport ? { key: 'support', icon: 'heart', color: colors.danger, label: 'Need to talk to someone?', onPress: onSupport } : null,
-      ]}
+      ].filter((i) => !over || i?.key === 'hard')}
     />
     <QuitPage open={quit} now={now.getTime()} onClose={() => setQuit(null)} />
     </>

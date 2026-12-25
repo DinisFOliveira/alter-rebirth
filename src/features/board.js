@@ -350,4 +350,4 @@ export function readCode(text) {
   return /^[A-HJ-NP-Z2-9]{8}$/.test(all) ? all : null;
 }
 export const codeText = (code) => `${code.slice(0, 4)}-${code.slice(4)}`;
-export const invitation = (code) => `Train with me in Alter Rebirth. Open Train, tap Friends and join with the code ${codeText(code)}`;
+export const invitation = (code) => `Train with me in Alter Rebirth. Open Train, tap Compete with friends and join with the code ${codeText(code)}`;

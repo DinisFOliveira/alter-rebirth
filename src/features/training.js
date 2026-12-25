@@ -180,6 +180,12 @@ export function workoutDay(training, nowMs = Date.now()) {
   return !s.finished || nowMs - over < STILL_THERE || dayKey(new Date(over)) === today ? yesterday : today;
 }
 
+/** In the middle of a workout: started, not finished, and touched in the last hours. */
+export function isTraining(training, nowMs = Date.now()) {
+  const s = training?.sessions?.[workoutDay(training, nowMs)];
+  return !!s?.startedAt && !s.finished && nowMs - Math.max(s.startedAt, s.lastAt || 0) < OPEN_FOR;
+}
+
 /** The last week's workout with sets ticked that you never finished, once it can't still be going: its day, or null. */
 export function forgottenWorkout(training, nowMs = Date.now()) {
   const today = dayKey(new Date(nowMs));
