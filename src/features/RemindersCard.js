@@ -113,7 +113,7 @@ export default function RemindersCard() {
       {settings.on ? (
         <View style={{ marginTop: 6 }}>
           {/* The ones a habit of yours took over are on its own page. */}
-          {[...REMINDERS, ...EXTRA_REMINDERS].filter((r) => !(isSupport(state) && PUSHY.includes(r.key)) && !habitOfReminder(state, r.key)).map((r) => {
+          {[...REMINDERS, ...EXTRA_REMINDERS].filter((r) => !(isSupport(state) && PUSHY.includes(r.key)) && !habitOfReminder(state, r.key) && (r.key !== 'race' || state.board)).map((r) => {
             const enabled = !settings.off?.[r.key];
             const time = r.time ? timeOf(settings, r.key) : null;
             return (

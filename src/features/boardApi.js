@@ -7,6 +7,7 @@ import { AccountError, askService, keyStore, readJson } from './accountKey';
 /** Where the server is. Empty when there is none, and then only development shows the leaderboard. */
 const SERVER = process.env.EXPO_PUBLIC_BOARD_URL || 'https://alter-rebirth-leaderboard.krackeyy.workers.dev';
 export const boardOnline = !!SERVER;
+export const boardServer = SERVER;
 
 const NAME = 'The leaderboard';
 const store = keyStore('leaderboard');
@@ -43,6 +44,12 @@ async function enter(path, name, scores) {
 /** A new group: { code, id, members }. Throws an AccountError, like the others here. */
 export const startGroup = (name, scores) => enter('', name, scores);
 export const joinGroup = (code, name, scores) => enter(`/${code}/join`, name, scores);
+
+/** The key of the group you are in, for the iPhone to ask with while the app is closed. Null when there is none. */
+export const groupKey = async (code) => {
+  const saved = await store.read();
+  return saved?.code === code ? saved.key : null;
+};
 
 /** Sends your scores and returns everyone's. */
 export async function sendScores({ code, name }, scores) {

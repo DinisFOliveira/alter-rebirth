@@ -226,10 +226,12 @@ export function entryTime(e) {
   return MEAL_TIMES[e.meal] || '12:00';
 }
 
+/** From this time on it is dinner: something at six is still a snack. */
+export const DINNER_FROM = '18:30';
+
 /** The meal a time of day falls in (entries still keep a meal, for the older parts of the app). */
 export function mealForTime(hhmm) {
-  const h = Number(String(hhmm).slice(0, 2));
-  return h < 11 ? 'breakfast' : h < 16 ? 'lunch' : h < 18 ? 'snacks' : 'dinner';
+  return hhmm < '11:00' ? 'breakfast' : hhmm < '16:00' ? 'lunch' : hhmm < DINNER_FROM ? 'snacks' : 'dinner';
 }
 
 const USUAL_DAYS = 14;
@@ -264,13 +266,17 @@ export function usualMeal(state, today, hhmm) {
   return { meal, picks: usual.map((f) => ({ day: f.day, id: f.entry.id })), names: usual.map((f) => f.entry.name), kcal: totals.kcal, protein: Math.round(totals.protein) };
 }
 
-/** A day's food by the hour: [{ hour: 'HH:00', entries (each with at), totals }], earliest first. */
+/**
+ * A day's food by the hour: [{ hour: 'HH:00', entries (each with at), totals }], earliest first. The hour dinner
+ * starts in is two groups, so a late snack and an early dinner don't end up in one.
+ */
 export function dayLog(state, day) {
   const list = (state.nutrition?.diary?.[day] || []).map((e, i) => ({ ...e, at: entryTime(e), i }));
   list.sort((a, b) => (a.at === b.at ? a.i - b.i : a.at < b.at ? -1 : 1));
   const groups = [];
   for (const e of list) {
-    const hour = `${e.at.slice(0, 2)}:00`;
+    const sharp = `${e.at.slice(0, 2)}:00`;
+    const hour = sharp < DINNER_FROM && e.at >= DINNER_FROM ? DINNER_FROM : sharp;
     let g = groups[groups.length - 1];
     if (!g || g.hour !== hour) {
       g = { hour, entries: [] };

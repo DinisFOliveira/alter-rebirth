@@ -1,7 +1,7 @@
 /**
  * What to eat when protein is missing, and the "eat more" check for the bulk (pure logic).
  */
-import { entryTime, followsPlan, foodTargets, goalOn, kcalGoal } from './nutrition';
+import { DINNER_FROM, entryTime, followsPlan, foodTargets, goalOn, kcalGoal } from './nutrition';
 
 /** Simple protein foods, per portion. `label(n)` names n portions; `same`: the names you may have it under. */
 const PROTEIN_FOODS = [
@@ -34,12 +34,9 @@ export function proteinFoods(left, { recent = [], kcalLeft = Infinity, count = 2
 
 /** Calories still to eat before it counts as far behind in the bulk. */
 export const FAR_BEHIND_KCAL = 800;
-/** Before something is logged from this time on, dinner is still to come: nobody is behind yet. */
-const DINNER_FROM = '18:00';
-
 /**
  * In the build phase, or with a goal of your own to gain weight, how many kcal you're short of today's target once that is FAR_BEHIND_KCAL or
- * more; null otherwise (not gaining, no dinner logged yet, or close enough).
+ * more; null otherwise (not gaining, no dinner logged yet, or close enough). Before dinner nobody is behind yet.
  */
 export function bulkShortfall(state, day) {
   const kcal = state.body.food[day]?.kcal;

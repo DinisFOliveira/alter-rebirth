@@ -232,12 +232,13 @@ final class PhoneTests: XCTestCase {
       for name in ["Allow", "OK"] where springboard.buttons[name].exists { springboard.buttons[name].tap(); sleep(2) }
     }
     tap()
-    XCTAssertTrue(any("Tap to show").waitForExistence(timeout: 15), "The link didn't open the wallet")
+    XCTAssertTrue(any("Amounts hidden").waitForExistence(timeout: 15), "The link didn't open the wallet")
     sleep(5) // the question comes when the app is on screen, and the simulator is slow
     shoot("blur-1-asks")
     face("nomatch")
     shoot("blur-2-not-you")
-    for name in ["Cancel"] where springboard.buttons[name].exists { springboard.buttons[name].tap() }
+    let cancel = springboard.buttons["Cancel"].firstMatch
+    if cancel.exists { cancel.tap() }
     sleep(3)
     shoot("blur-3-still")
     XCTAssertFalse(total.exists, "Shown to somebody else")
@@ -286,9 +287,9 @@ final class PhoneTests: XCTestCase {
       }
       shoot("remind-\(at + 3)-\(about)")
       say("\(about): \(banner.label)")
-      banner.press(forDuration: 1.5)
+      banner.press(forDuration: 2)
       let button = springboard.buttons.matching(NSPredicate(format: "label CONTAINS %@", press)).firstMatch
-      if !button.waitForExistence(timeout: 6) {
+      if !button.waitForExistence(timeout: 20) {
         say("No \(press)\n\(springboard.debugDescription)")
         shoot("remind-\(at + 3)-\(about)-held")
         XCTFail("No \(press)")

@@ -5,7 +5,7 @@
  *
  * Whoever shows it listens: the shell (app/index.tsx) skips the cover, opens the right tab and the sheets
  * for a spend and the review and asks for Face ID to show the wallet, the food diary (CaloriesView) opens its own, and Today scrolls to the habits
- * or opens the focus timer. A tap waits for whoever isn't on screen yet.
+ * or opens the focus timer, and Train opens the leaderboard. A tap waits for whoever isn't on screen yet.
  */
 const FOOD = ['diary', 'log', 'scan', 'quick', 'weigh'];
 const TABS = new Map([
@@ -19,11 +19,12 @@ const TABS = new Map([
   ['unblur', 'money'],
   ['spend', 'money'],
   ['workout', 'train'],
+  ['friends', 'train'],
   ['progress', 'stats'],
   ...FOOD.map((a) => [a, 'train']),
 ]);
-const listeners = { shell: null, diary: null, habits: null, focus: null };
-const waiting = { shell: null, diary: null, habits: null, focus: null };
+const listeners = { shell: null, diary: null, habits: null, focus: null, friends: null };
+const waiting = { shell: null, diary: null, habits: null, focus: null, friends: null };
 let tappedAt = 0;
 
 /** Goes to what was tapped (one of TABS); `day`: the one it is about. False when it leads nowhere. */
@@ -31,7 +32,7 @@ export function goTo(action, day) {
   if (!TABS.has(action)) return false;
   tappedAt = Date.now();
   give('shell', action, day);
-  if (action === 'habits' || action === 'focus') give(action, action);
+  if (action === 'habits' || action === 'focus' || action === 'friends') give(action, action);
   else if (FOOD.includes(action)) give('diary', action);
   return true;
 }

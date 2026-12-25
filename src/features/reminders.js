@@ -37,9 +37,12 @@ if (supported) {
   });
   // Buttons only where something writes the answer down with the app closed: the installed iPhone app, not Expo Go.
   if (requireOptionalNativeModule('AlterShortcuts')) {
-    for (const [category, buttons] of Object.entries(BUTTONS)) {
-      Notifications.setNotificationCategoryAsync(category, buttons.map(({ id, title }) => ({ identifier: id, buttonTitle: title, options: { opensAppToForeground: false } }))).catch(() => {});
-    }
+    // One at a time: asked for all together, Expo only keeps the last group.
+    (async () => {
+      for (const [category, buttons] of Object.entries(BUTTONS)) {
+        await Notifications.setNotificationCategoryAsync(category, buttons.map(({ id, title }) => ({ identifier: id, buttonTitle: title, options: { opensAppToForeground: false } })));
+      }
+    })().catch(() => {});
   }
   // Tapping one goes to what it is about, also when that tap is what opened the app.
   let last = null;
@@ -66,6 +69,9 @@ export async function ensurePermission() {
   const asked = await Notifications.requestPermissionsAsync();
   return asked.granted;
 }
+
+// The one part that plans notifications by itself: that a friend passed you, held for the morning (modules/alter-race).
+const race = requireOptionalNativeModule('AlterRace');
 
 const at = (day, hhmm) => {
   const [y, m, d] = day.split('-').map(Number);
@@ -96,6 +102,7 @@ let block = null; // { from, to, rings? }
 async function schedule(state) {
   const settings = state.reminders || {};
   await Notifications.cancelAllScheduledNotificationsAsync();
+  race?.hold();
   if (!settings.off?.timer) await scheduleRest();
   const now = new Date();
   const later = (date) => date > now;

@@ -44,7 +44,7 @@ It is optional. If you start or join a group, the app sends:
 - this week's workouts: days, sets (also day by day) and total weight, and the sets of each of the 8 weeks before
 - this month's records: how many (also day by day), and the latest six with the set they beat
 
-It is updated while you are in the group, along with the time of the last update. Up to 12 people who have the group's code can see it. Nothing from Apple Health, and no habits, food, body weight, mood or money, is sent.
+It is updated while you are in the group, along with the time of the last update. With reminders on, the iPhone also asks for the scores now and then while the app is closed, to tell you when a friend passes you; turn that off in Settings › Reminders and night mode. Up to 12 people who have the group's code can see it. Nothing from Apple Health, and no habits, food, body weight, mood or money, is sent.
 
 When you leave the group, your name and scores are deleted from the server. If the server hasn't heard from you for 90 days, you are deleted that night. Cloudflare, which runs the server, can restore a database for 7 days, so a last trace is gone a week later.
 
