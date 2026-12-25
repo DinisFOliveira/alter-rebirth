@@ -42,7 +42,7 @@ export default function FoodWeekCard({ today, onOpen }) {
     return (
       <Card>
         {title}
-        <Text style={styles.empty}>Log what you eat in Train, Calories. This starts after one day.</Text>
+        <Text style={styles.empty}>Log what you eat in Train, under Food. This starts after one day.</Text>
       </Card>
     );
   }

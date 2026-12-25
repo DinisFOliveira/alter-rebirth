@@ -5,7 +5,8 @@ import { requireOptionalNativeModule } from 'expo';
 import { Button } from './components';
 import { useHealth } from './health';
 import { minuteGoal, stepGoal } from './healthData';
-import { howItTicks } from './selfTicks';
+import { howItTicks, needsGoal } from './selfTicks';
+import { useStore } from './store';
 import { accentStyles, colors, MIN_TAP, pixelBold } from './theme';
 import { isWaterHabit } from './water';
 
@@ -21,6 +22,7 @@ const stepsFor = (name) =>
 
 /** On a habit's page: what ticks it for you, or how to have something do it. */
 export default function HabitAuto({ habit }) {
+  const { state } = useStore();
   const [open, setOpen] = useState(false);
   const { on } = useHealth();
   const counted = stepGoal(habit.name) || minuteGoal(habit) || isWaterHabit(habit);
@@ -31,6 +33,7 @@ export default function HabitAuto({ habit }) {
         <Ionicons name="flash" size={18} color={colors.gold} />
         <Text style={styles.text}>
           Ticks itself {how}.{counted && !on && !howItTicks(habit.name) ? ' Connect Apple Health in Settings.' : ''}
+          {needsGoal(habit.name) && !state.nutrition?.goal ? ' First it needs your calorie goal: set it in Train, under Food.' : ''}
         </Text>
       </View>
     );

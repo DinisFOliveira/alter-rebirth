@@ -21,7 +21,7 @@ import { codeVariants } from './barcode';
 import { daysBetween, shiftDay } from './dates';
 import { countSets, weekStart } from './training';
 import { PT_DISHES, PT_PRODUCTS } from './foodsPT';
-import { MIN_KCAL, dayTargets, lowestKg, weekAverage, weekWeight } from './plan';
+import { MIN_KCAL, dayTargets, lowestKg, stateOn, weekAverage, weekWeight } from './plan';
 
 export const EMPTY_NUTRITION = { goal: null, diary: {}, exercise: {}, foods: [], recent: [], done: {}, notes: {} };
 
@@ -107,6 +107,8 @@ export const weeklyLabel = (w) => (w === 0 ? 'Maintain' : `${w < 0 ? 'Lose' : 'G
  * you're a kilo away again. Losing also stops at the lightest healthy weight for your height (`lightest`).
  */
 export function goalOn(state, day) {
+  const then = stateOn(state, day);
+  if (then !== state) return goalOn(then, day);
   const goal = state.nutrition?.goal;
   if (goal?.mode !== 'custom' || !goal.set) return goal;
   const way = Math.sign(goal.weekly || 0);

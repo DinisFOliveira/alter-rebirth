@@ -4,8 +4,8 @@
  */
 import { AccountError, askService, keyStore, readJson } from './accountKey';
 
-/** Where the server is. Empty until there is one, and then only development shows the leaderboard. */
-const SERVER = process.env.EXPO_PUBLIC_BOARD_URL || '';
+/** Where the server is. Empty when there is none, and then only development shows the leaderboard. */
+const SERVER = process.env.EXPO_PUBLIC_BOARD_URL || 'https://alter-rebirth-leaderboard.krackeyy.workers.dev';
 export const boardOnline = !!SERVER;
 
 const NAME = 'The leaderboard';
