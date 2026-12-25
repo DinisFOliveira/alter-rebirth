@@ -36,7 +36,7 @@ function doorOf(state, habit) {
 /** Why this one: what you said or chose yourself, or the hour you usually do it. */
 function whyOf(state, now, habit, word, last) {
   if (word?.habit.id === habit.id) return `You said ${word.time}`;
-  if (state.journal?.[dayKey(addDays(now, -1))]?.focusHabit === habit.id) return 'You picked it last night';
+  if (state.journal?.[dayKey(addDays(now, -1))]?.focusHabit === habit.id) return 'You picked it in your review'; // last night, or this morning
   if (chosen(state, dayKey(now)).includes(habit.id)) return 'Your pick for this week';
   if (last) return 'Do it and today is perfect';
   const at = usualTime(state, habit.id);
@@ -54,7 +54,11 @@ export function nextCore(state, now) {
   if (isVacation(state, day) || state.badDays?.[day]) return null;
   const ids = coreFor(state, day);
   if (!ids.length) return { emoji: '🎯', title: 'Pick your core habits', why: 'They decide your day', door: 'habits' };
-  if (isPerfectDay(state, day)) return { emoji: '✅', title: 'Perfect day', why: ids.length > 1 ? `All ${ids.length} done` : 'Nothing left', door: 'habits' };
+  if (isPerfectDay(state, day)) {
+    // One made core after the day was already perfect doesn't take it back.
+    const more = ids.some((id) => !(state.completions[day] || []).includes(id));
+    return { emoji: '✅', title: 'Perfect day', why: more ? 'It stays perfect' : ids.length > 1 ? `All ${ids.length} done` : 'Nothing left', door: 'habits' };
+  }
   // On the way back after a relapse one or two are enough.
   const { restart, todayNear } = progression(state, day);
   if (restart && todayNear) return { emoji: '✅', title: 'Today is safe', why: 'Anything more is extra', door: 'habits' };
@@ -78,7 +82,7 @@ export function nextCore(state, now) {
   const left = waiting.length + (later ? 1 : 0);
   const need = restart ? restart.need - restart.done : 0;
   const count = need ? (need === 1 ? 'ONE IS ENOUGH' : 'TWO ARE ENOUGH') : left > 1 ? `${left} LEFT` : null;
-  const small = night ? 'WHEN YOU WAKE UP' : [habit === later ? 'LATER TODAY' : tonight ? 'FOR TONIGHT' : left === 1 && !need ? 'LAST ONE TODAY' : 'DO THIS NEXT', count].filter(Boolean).join(' · ');
+  const small = night ? 'WHEN YOU WAKE UP' : [habit === later ? 'LATER TODAY' : tonight ? 'FOR TONIGHT' : left === 1 && !need && ids.includes(habit.id) ? 'LAST ONE TODAY' : 'DO THIS NEXT', count].filter(Boolean).join(' · ');
   const door = night ? 'habits' : doorOf(state, habit);
   return { habit, small, title: habit.name, why: whyOf(state, now, habit, word, open.length === 1), door };
 }
