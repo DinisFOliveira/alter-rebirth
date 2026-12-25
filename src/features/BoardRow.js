@@ -34,7 +34,7 @@ export default function BoardRow({ training, today }) {
   });
 
   if (!board && !boardOnline && !__DEV__) return null;
-  const line = board ? boardLine(board, today) : 'Strength, progress and workouts';
+  const line = board ? boardLine(board, today) : 'Who trains more, who is stronger';
   const news = board?.news;
   const look = board?.members.length > 1 ? looks(board) : null;
   return (

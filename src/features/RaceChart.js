@@ -40,9 +40,10 @@ function Runner({ run, look, clock, faded }) {
 
 /**
  * Everyone on one chart, racing to where they are now when it opens. The first is on top. `about`: what it is
- * of; when that changes they run again. `unit` goes after the numbers of the scale; `picked`: the only one to stand out.
+ * of; when that changes they run again. `unit` goes after the numbers of the scale; `ends`: what is
+ * under the left and the right end, or nothing for the days of the week; `picked`: the only one to stand out.
  */
-export default function RaceChart({ lines, look, view, about, unit, picked, label }) {
+export default function RaceChart({ lines, look, about, unit = '', ends, picked, label }) {
   const [width, setWidth] = useState(0);
   const [clock] = useState(() => new Animated.Value(0));
   const still = useStill();
@@ -101,7 +102,7 @@ export default function RaceChart({ lines, look, view, about, unit, picked, labe
           </>
         ) : null}
       </View>
-      {view === 'week' ? (
+      {!ends ? (
         <View style={[styles.axis, { paddingLeft: 8, paddingRight: BOX.side }]}>
           {DAYS.map((d, i) => (
             <Text key={i} style={[styles.when, { flex: 1, textAlign: 'center' }, i === day && { color: colors.text, fontWeight: '700' }]}>
@@ -111,8 +112,8 @@ export default function RaceChart({ lines, look, view, about, unit, picked, labe
         </View>
       ) : (
         <View style={[styles.axis, { justifyContent: 'space-between', paddingLeft: 8, paddingRight: BOX.side - 16 }]}>
-          <Text style={styles.when}>{view === 'up' ? '4 weeks ago' : '12 weeks ago'}</Text>
-          <Text style={styles.when}>Now</Text>
+          <Text style={styles.when}>{ends[0]}</Text>
+          <Text style={styles.when}>{ends[1]}</Text>
         </View>
       )}
     </View>

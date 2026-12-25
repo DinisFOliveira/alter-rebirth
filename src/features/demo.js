@@ -9,6 +9,7 @@ import { stageIndexFor } from './alter';
 import { myScores, withMembers, worth } from './board';
 import { fromMin, toMin } from './clock';
 import { dayKey, parseDay, shiftDay } from './dates';
+import { EXERCISES } from './exercises';
 import { DEFAULT_CORE, HABIT_GROUPS, PLAN_HABITS, PRESETS_VERSION, SKINCARE, SLEEP_HABIT } from './habitPresets';
 import { milestoneAt } from './habitStats';
 import { challengeToCheer } from './insights';
@@ -16,10 +17,11 @@ import { SOCIAL_LADDER } from './life';
 import { entryTotals, foodTargets } from './nutrition';
 import { NEW_RULES, levelInfo, progression } from './progression';
 import { SLEEP_GOAL_MIN, sleepMinutes } from './sleep';
+import { bestIn, muscleOf, toBeat } from './strongest';
 import { exerciseInfo, fromLibrary, makeSession } from './training';
 import { STEPS, walletTotal } from './wallet';
 
-export const DEMO_VERSION = 14;
+export const DEMO_VERSION = 18;
 
 const DAYS = 135;
 const GOOD = 0.75; // of the days; on the others some things still get done, which makes it about 75% in all
@@ -36,24 +38,44 @@ function demoBoard(training, today, name) {
     const all = steps.reduce((a, b) => a + b, 0) || 1;
     return [0, ...steps].map((_, i, list) => from + ((to - from) * list.slice(0, i + 1).reduce((a, b) => a + b, 0)) / all);
   };
-  // `on`: the sets of each day of the week, from Monday.
-  const friend = (id, who, { seed, times, skip, on, up, gain }) => {
+  // `on`: the sets of each day of the week, from Monday. `does`: their exercises, and how strong next to you.
+  const friend = (id, who, { seed, on, does, gain, weeks, records }) => {
     const by = mine.week.by.map((_, i) => on.slice(0, i + 1).reduce((a, b) => a + b, 0));
     const days = on.slice(0, by.length).filter(Boolean).length;
     const lifts = Object.fromEntries(
-      Object.entries(mine.lifts)
-        .filter(([lift], i) => i % skip !== 1 || ['Bench press', 'Squat', 'Overhead press'].includes(lift))
-        .map(([lift, [kg, reps]], i) => [lift, [Math.max(kg ? 2.5 : 0, Math.round((kg * (times + ((i * 7) % 5) * 0.03)) / 2.5) * 2.5), Math.max(1, reps - (i % 3))]])
+      Object.entries(does).map(([lift, part], i) => {
+        const muscle = muscleOf(lift);
+        const { step } = EXERCISES[lift];
+        if (EXERCISES[lift].equip === 'bodyweight') return [lift, [0, Math.round(10 * part)]];
+        const reps = 8 + ((i * 3) % 4);
+        const one = toBeat({ lift, reps }, muscle, (bestIn(mine.lifts, muscle)?.value || 50) * part);
+        return [lift, [Math.max(step, one.kg), reps]];
+      })
     );
     const past = Object.fromEntries(Object.entries(lifts).map(([lift, set], i) => [lift, climb(seed + i, worth(set) * (1 - gain), worth(set), 12).map((v) => Math.round(v * 10) / 10)]));
-    const week = { from: mine.week.from, days, sets: by[by.length - 1], kg: days * Math.round(5200 * times), by };
-    return { id, name: who, at, scores: { lifts, past, week, up: { part: up, lifts: 7, line: climb(seed, 0, up, 8) } } };
+    const week = { from: mine.week.from, days, sets: by[by.length - 1], kg: days * Math.round(5200 * Object.values(does)[0]), by };
+    const date = Number(today.slice(8));
+    const monthBy = climb(seed + 50, 0, (records * date) / 25, date).map(Math.round);
+    const last = Object.entries(lifts)
+      .slice(0, Math.min(2, monthBy[monthBy.length - 1]))
+      .map(([lift, [kg, reps]], i) => [lift, shiftDay(today, -1 - i * 3 - (seed % 2)), kg, reps, kg ? kg - EXERCISES[lift].step : 0, kg ? reps : reps - 1])
+      .filter((x) => x[1].slice(0, 7) === today.slice(0, 7));
+    return { id, name: who, at, scores: { lifts, past, week, weeks, records: { month: today.slice(0, 7), by: monthBy, last } } };
   };
   const members = [
-    { id: 'demo-me', name, at, scores: mine }, 
-    friend('demo-b1', 'Rui', { seed: 11, times: 1.02, skip: 5, on: [16, 0, 18, 0, 17, 0, 0], up: 0.012, gain: 0.05 }),
-    friend('demo-b2', 'Marta', { seed: 23, times: 0.72, skip: 4, on: [18, 17, 0, 16, 0, 18, 0], up: 0.071, gain: 0.24 }),
-    friend('demo-b3', 'Tiago', { seed: 37, times: 0.9, skip: 3, on: [0, 17, 0, 0, 15, 0, 14], up: 0.034, gain: 0.14 }),
+    { id: 'demo-me', name, at, scores: mine },
+    friend('demo-b1', 'Rui', {
+      seed: 11, on: [16, 0, 18, 0, 17, 0, 0], gain: 0.05, records: 17, weeks: [48, 50, 0, 51, 49, 52, 50, 51],
+      does: { 'Bench press': 1.07, 'Overhead press': 1.03, 'T-bar row': 0.95, 'EZ-bar curl': 0.88, Squat: 0.93, 'Leg press': 0.9, 'Leg curl': 0.9 },
+    }),
+    friend('demo-b2', 'Marta', {
+      seed: 23, on: [18, 17, 0, 16, 0, 18, 0], gain: 0.24, records: 44, weeks: [30, 44, 47, 52, 55, 34, 68, 69],
+      does: { 'Hip thrust': 1.09, 'Bulgarian split squat': 0.9, 'Dumbbell shoulder press': 0.7, 'Lat pulldown': 0.72, 'Machine chest press': 0.6, 'Seated calf raise': 1.05 },
+    }),
+    friend('demo-b3', 'Tiago', {
+      seed: 37, on: [0, 17, 0, 0, 15, 0, 14], gain: 0.14, records: 31, weeks: [58, 45, 60, 30, 46, 31, 47, 32],
+      does: { 'Dumbbell bench press': 0.95, 'Pull-up': 1.3, 'Barbell row': 1.06, 'Arnold press': 0.9, 'Hammer curl': 0.92, 'Front squat': 0.88, 'Hanging leg raise': 1.4 },
+    }),
   ];
   return { ...withMembers({ code: 'DEM2AB34', id: 'demo-me', name }, members, '', today, at), sample: true };
 }
