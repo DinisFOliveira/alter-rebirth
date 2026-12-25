@@ -59,6 +59,35 @@ struct Snapshot: Codable {
     let goal: Int
   }
 
+  /// Calories left and macros eaten, as the iPhone's Today widget says them.
+  struct Food: Codable {
+    struct Macro: Codable, Identifiable {
+      let label: String
+      /// The grams you ate.
+      let amount: String
+      /// How much of the day's goal that is; 0 without one.
+      let part: Double
+      let color: String
+      var id: String { label }
+    }
+
+    let figure: String
+    let caption: String
+    /// How much of the day's calories you ate: more than 1 when it is over.
+    let part: Double
+    let color: String
+    let macros: [Macro]
+
+    var spoken: String {
+      "\(figure) \(caption). " + macros.map { "\($0.label) \($0.amount) grams" }.joined(separator: ", ")
+    }
+
+    /// A new day the iPhone hasn't said anything about yet.
+    var unknown: Food {
+      Food(figure: "–", caption: "kcal left", part: 0, color: "#5F9DF7", macros: macros.map { Macro(label: $0.label, amount: "0", part: 0, color: $0.color) })
+    }
+  }
+
   /// The habit that asks for a number, and your last weight.
   struct Weigh: Codable {
     let key: String
@@ -107,6 +136,7 @@ struct Snapshot: Codable {
   let alter: Alter
   let money: Money
   let water: Water?
+  let food: Food?
   let workout: Workout?
   let weigh: Weigh?
   /// What you said you'd do instead, when a quit pulls.

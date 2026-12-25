@@ -119,7 +119,7 @@ private struct HabitRow: View {
   }
 }
 
-/// The three things you do from the wrist, each with its number of today.
+/// What you do from the wrist, and the calories that are left, each with its number of today.
 private struct Actions: View {
   @EnvironmentObject private var phone: PhoneLink
   @Binding var path: [Page]
@@ -133,25 +133,39 @@ private struct Actions: View {
       }
       Tile(symbol: "eurosign", text: money.text, color: money.over ? Color.orange : Theme.done) { path = [.amount] }
         .accessibilityLabel("Log a spend")
-        .accessibilityValue(money.text)
-      Tile(symbol: "wind", text: "Breathe", color: Theme.gold) { path = [.hardMoment] }
+        .accessibilityValue(money.spoken)
+      if let food = phone.food {
+        Tile(symbol: "fork.knife", text: food.figure, color: Color(hex: food.color), part: food.part) { path = [.food] }
+          .accessibilityLabel("Calories")
+          .accessibilityValue("\(food.figure) \(food.caption)")
+      }
+      Tile(symbol: "wind", text: isTight ? nil : "Breathe", color: Theme.gold) { path = [.hardMoment] }
         .accessibilityLabel("Hard moment")
     }
     .buttonStyle(.plain)
   }
 
+  /// Four in a row on a small watch: only numbers fit, no words beside them.
+  private var isTight: Bool { isSmall && phone.food != nil && phone.snapshot?.water != nil }
+
   /// What today can still spend, or what you spent when there's no budget.
-  private var money: (text: String, over: Bool) {
-    if let left = phone.left { return ("\(wholeEuros(left)) \(left < 0 ? "over" : "left")", left < 0) }
-    if let spent = phone.spentToday, spent > 0 { return ("\(wholeEuros(spent)) today", false) }
-    return ("Spend", false)
+  private var money: (text: String, spoken: String, over: Bool) {
+    if let left = phone.left { return worded(left, left < 0 ? "over" : "left", over: left < 0) }
+    if let spent = phone.spentToday, spent > 0 { return worded(spent, "today") }
+    return ("Spend", "", false)
+  }
+
+  private func worded(_ cents: Int, _ word: String, over: Bool = false) -> (text: String, spoken: String, over: Bool) {
+    let all = "\(wholeEuros(cents)) \(word)"
+    return (isTight ? wholeEuros(cents) : all, all, over)
   }
 }
 
 /// A wide button that fills from the bottom when there is something to fill.
 private struct Tile: View {
   let symbol: String
-  let text: String
+  /// Nothing under the symbol where a word doesn't fit.
+  let text: String?
   let color: Color
   var part = 0.0
   let action: () -> Void
@@ -160,12 +174,14 @@ private struct Tile: View {
     Button(action: action) {
       VStack(spacing: 1) {
         Image(systemName: symbol).font(.system(size: isSmall ? 17 : 20, weight: .semibold)).foregroundStyle(color)
-        Text(text)
-          .font(.system(size: isSmall ? 11 : 13, weight: .semibold, design: .rounded))
-          .monospacedDigit()
-          .lineLimit(1)
-          .minimumScaleFactor(0.7)
-          .padding(.horizontal, 2)
+        if let text {
+          Text(text)
+            .font(.system(size: isSmall ? 11 : 13, weight: .semibold, design: .rounded))
+            .monospacedDigit()
+            .lineLimit(1)
+            .minimumScaleFactor(0.7)
+            .padding(.horizontal, 2)
+        }
       }
       .frame(maxWidth: .infinity, minHeight: isSmall ? 46 : 54)
       .background {

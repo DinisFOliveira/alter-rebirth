@@ -62,6 +62,21 @@ final class WatchTests: XCTestCase {
     XCTAssertEqual(habit.value as? String, "Not done")
   }
 
+  /// What is left to eat, as the iPhone's widget shows it.
+  func testFood() throws {
+    let app = try open("day")
+    let tile = app.buttons["Calories"].firstMatch
+    XCTAssertTrue(tile.waitForExistence(timeout: 10), app.debugDescription)
+    let said = tile.value as? String ?? ""
+    XCTAssertTrue(said.contains("kcal"), said)
+    press(app, "Calories")
+    let page = app.descendants(matching: .any).matching(NSPredicate(format: "label == 'Calories' AND value CONTAINS 'Protein'")).firstMatch
+    XCTAssertTrue(page.waitForExistence(timeout: 10), app.debugDescription)
+    sleep(1)
+    shoot("24-food")
+    XCTAssertTrue((page.value as? String ?? "").hasPrefix(said), "\(said), but the page says \(String(describing: page.value))")
+  }
+
   /// The number on the scale, and the way back.
   func testWeigh() throws {
     let app = try open("day")
