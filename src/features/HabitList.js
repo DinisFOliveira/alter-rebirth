@@ -39,7 +39,7 @@ const ease = () => LayoutAnimation.configureNext(LayoutAnimation.Presets.easeInE
  * name for its page, hold it for the menu; ▶ counts down a habit that has a time.
  * isDone(habit), onToggle(habit), onPart(habit, part, isLast), coreAction(habit) => { label, onPress } | null
  */
-export default function HabitList({ today, now, coreIds, dayIds, focusId, minimumDay, isDone, onToggle, onPart, onTimer, onTimerEnd, onTimerReset, onMinutes, onShort, coreAction, onEdit, onDelete }) {
+export default function HabitList({ today, now, coreIds, dayIds, focusId, minimumDay, isDone, onToggle, onPart, onTimer, onTimerEnd, onTimerReset, onMinutes, onShort, coreAction, onEdit, onDelete, onAdd, adding, children }) {
   const { state, setPref, updateHabit } = useStore();
   const [folds, setFolds] = useState({}); // { 'day:group': folded } once you tap a title
   const [menu, setMenu] = useState(null);
@@ -135,10 +135,16 @@ export default function HabitList({ today, now, coreIds, dayIds, focusId, minimu
             <Text style={[styles.chipText, coreOnly && { color: colors.text }]}>Core only</Text>
           </Pressable>
         ) : null}
+        {onAdd ? (
+          <Pressable onPress={onAdd} hitSlop={6} accessibilityRole="button" aria-expanded={adding} accessibilityLabel="Add a habit" style={[styles.chip, styles.add, adding && styles.chipOn]}>
+            <Ionicons name={adding ? 'close' : 'add'} size={20} color={adding ? colors.text : colors.accentText} />
+          </Pressable>
+        ) : null}
       </View>
       <ProgressBar value={asked.length ? doneCount / asked.length : 0} color={colors.accent2} height={6} />
       {!coreOnly && asked.length && doneCount === asked.length ? <Text style={styles.allDone}>Every habit done 🎉</Text> : null}
 
+      {children}
       {groups.map((g) => {
         const done = g.rows.filter((r) => r.done).length;
         const complete = done === g.rows.length;
@@ -341,6 +347,7 @@ const styles = accentStyles(() => ({
     borderWidth: 1,
     borderColor: colors.border,
   },
+  add: { width: MIN_TAP, paddingHorizontal: 0, justifyContent: 'center' },
   chipOn: { backgroundColor: colors.accent, borderColor: colors.accent },
   chipText: { color: colors.muted, fontSize: 13, fontWeight: '700' },
   allDone: { color: colors.accent2, fontSize: 14, fontWeight: '600', marginTop: 10 },

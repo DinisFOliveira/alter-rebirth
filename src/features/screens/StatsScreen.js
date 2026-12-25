@@ -1,15 +1,13 @@
 import React, { useContext, useState } from 'react';
 import { Pressable, ScrollView, Text, View } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
-import { Card, IconButton, Segments, Title } from '../components';
-import AttributeRow from '../AttributeRow';
+import { Card, Segments, Title } from '../components';
 import { balance } from '../balance';
 import BalanceCard from '../BalanceCard';
 import FoodWeekCard from '../FoodWeekCard';
 import HabitGarden from '../HabitGarden';
 import HabitPage from '../HabitPage';
 import GoodCompany from '../GoodCompany';
-import MonthCards from '../MonthCards';
 import PerfectDays from '../PerfectDays';
 import YearPixels from '../YearPixels';
 import MoodChart from '../MoodChart';
@@ -26,6 +24,11 @@ import { trendAlerts } from '../insights';
 import { useNow } from '../now';
 import { dayKey } from '../dates';
 
+const VIEWS = [
+  ['habits', 'Habits'],
+  ['health', 'Health'],
+  ['quit', 'Quit'],
+];
 const ALERT_AREA = { protein: 'food', train: 'training', sleep: 'sleep' };
 
 export default function StatsScreen() {
@@ -45,7 +48,7 @@ export default function StatsScreen() {
   const [settings, setSettings] = useState(false);
   const [year, setYear] = useState(false);
   const [habit, setHabit] = useState(null); // the habit whose page is open
-  const view = state.prefs?.progressView === 'health' ? 'health' : 'habits';
+  const view = VIEWS.find(([key]) => key === state.prefs?.progressView)?.[0] || 'habits';
   const today = dayKey(useNow());
   // What holds you back is already on the balance card: said once is enough.
   const weakest = balance(state, today)?.weakest;
@@ -53,11 +56,7 @@ export default function StatsScreen() {
 
   return (
     <ScrollView {...barScroll} contentContainerStyle={{ padding: 20, paddingBottom: TAB_BAR_SPACE }}>
-      <Title
-        right={<IconButton icon="settings-outline" label="Settings" size={26} color={colors.accentText} onPress={() => setSettings(true)} />}
-      >
-        Progress
-      </Title>
+      <Title>Progress</Title>
 
       {/* Not in the first days: there is little to lose yet. */}
       {isStale(state.lastBackupAt) && Object.keys(state.completions).length > 3 ? (
@@ -68,8 +67,6 @@ export default function StatsScreen() {
       ) : null}
 
       <BalanceCard state={state} today={today} onOpen={openArea} />
-
-      <AttributeRow />
 
       {alerts.length ? (
         <View style={styles.alerts} accessibilityRole="summary">
@@ -82,34 +79,20 @@ export default function StatsScreen() {
         </View>
       ) : null}
 
-      <Segments
-        options={[
-          ['habits', 'Habits'],
-          ['health', 'Health'],
-        ]}
-        value={view}
-        onChange={(k) => setPref('progressView', k)}
-      />
+      <Segments options={VIEWS} value={view} onChange={(k) => setPref('progressView', k)} />
 
       {view === 'habits' ? (
         <>
           <HabitGarden today={today} onOpen={setHabit} />
-          <GoodCompany today={today} onOpen={setHabit} />
-          <LastWeek />
-
           <Card>
-            <PerfectDays />
-            <Pressable onPress={() => setYear(true)} accessibilityRole="button" style={({ pressed }) => [styles.yearBtn, pressed && { opacity: 0.6 }]}>
-              <Ionicons name="grid" size={16} color={colors.accentText} />
-              <Text style={styles.yearText}>Year in pixels</Text>
-              <Ionicons name="chevron-forward" size={18} color={colors.muted} />
-            </Pressable>
+            <PerfectDays onYear={() => setYear(true)} />
           </Card>
 
-          <MonthCards today={today} />
-
-          <QuitSection />
+          <LastWeek />
+          <GoodCompany today={today} onOpen={setHabit} />
         </>
+      ) : view === 'quit' ? (
+        <QuitSection />
       ) : (
         <>
           <FoodWeekCard today={today} onOpen={() => openTrain('calories')} />
@@ -140,6 +123,4 @@ const styles = accentStyles(() => ({
   alertText: { color: colors.text, fontSize: 13, lineHeight: 19 },
   backup: { flexDirection: 'row', alignItems: 'center', gap: 10, minHeight: MIN_TAP, backgroundColor: '#2A2010', borderRadius: 14, paddingHorizontal: 14, paddingVertical: 10, marginBottom: 14, borderWidth: 1, borderColor: colors.fire },
   backupText: { color: colors.text, fontSize: 14, fontWeight: '600', flex: 1 },
-  yearBtn: { flexDirection: 'row', alignItems: 'center', gap: 8, minHeight: MIN_TAP, marginTop: 10, marginBottom: -8 },
-  yearText: { color: colors.accentText, fontSize: 15, fontWeight: '600', flex: 1 },
 }));

@@ -102,6 +102,7 @@ export default function TrainScreen() {
   const asked = hurtToAsk(training, today);
   const sore = Object.entries(training.hurts || {}).filter(([joint]) => JOINTS[joint] && joint !== asked);
   const recent = recentSessions(training).filter((d) => d !== day || session?.finished);
+  const [allRecent, setAllRecent] = useState(false);
   const loggedSets = countSets(session);
   const plannedSets = session ? session.exercises.reduce((n, e) => n + e.sets.filter((s) => s.type !== 'warmup').length, 0) : 0;
   const prsToday = session ? prsOn(training, day) : [];
@@ -281,7 +282,7 @@ export default function TrainScreen() {
       automaticallyAdjustKeyboardInsets
     >
       {awake ? <StayAwake /> : null}
-      <Title sub={view === 'calories' ? undefined : `This week: ${week.sessions}/${sessionsPerWeek(training)} workouts`}>Train</Title>
+      <Title sub={view === 'calories' ? undefined : `This week: ${week.sessions}/${sessionsPerWeek(training)} workouts`}>{view === 'calories' ? 'Food' : 'Train'}</Title>
       <Segments
         options={[
           ['workout', '🏋️ Workout'],
@@ -494,7 +495,7 @@ export default function TrainScreen() {
           <Card>
             <Text style={styles.cardTitle}>History</Text>
             {recent.length === 0 ? <Text style={[styles.muted, { marginTop: 6 }]}>Your finished workouts show up here.</Text> : null}
-            {recent.map((d) => {
+            {recent.slice(0, allRecent ? recent.length : 3).map((d) => {
               const sum = sessionSummary(training, d);
               const open = openDay === d;
               return (
@@ -537,6 +538,11 @@ export default function TrainScreen() {
                 </View>
               );
             })}
+            {recent.length > 3 ? (
+              <Pressable onPress={() => setAllRecent(!allRecent)} accessibilityRole="button" aria-expanded={allRecent} style={[styles.linkBtn, { alignSelf: 'center' }]}>
+                <Text style={styles.link}>{allRecent ? 'Show fewer' : 'Show more'}</Text>
+              </Pressable>
+            ) : null}
           </Card>
 
           <Pressable onPress={() => Alert.alert('How to progress', HOW_TO_PROGRESS)} accessibilityRole="button" style={[styles.linkBtn, { alignSelf: 'center' }]}>
