@@ -3,7 +3,8 @@
  * everything goes on the screen. Every line ends at its result, so the first one is always on top.
  */
 import { daysBetween } from './dates';
-import { liftTable, progressTable, weekTable, worth } from './board';
+import { liftTable, monthTable, muscleTable, weekTable, worth } from './board';
+import { onYard } from './strongest';
 import { weekStart } from './training';
 
 /** More lines than this can't be told apart. The table has everyone. */
@@ -24,28 +25,31 @@ export function looks({ members, id }) {
 /** A list of numbers that knows nothing of the last `late` steps, up to now: nothing changed since. */
 const upTo = (list, late) => (late > 0 ? [...list.slice(late), ...Array(Math.min(late, list.length)).fill(list[list.length - 1])] : list);
 
+/** How many days the month of a day has. */
+export const monthDays = (day) => new Date(Number(day.slice(0, 4)), Number(day.slice(5, 7)), 0).getDate();
+
 /** Someone's line: [[x from 0 to 1, value]], oldest first. */
-function pointsOf({ scores }, view, lift, today) {
-  const { week, past, lifts, up } = scores;
-  if (view === 'up') return (up.line?.length > 1 ? up.line : [0, up.part]).map((v, i, all) => [i / (all.length - 1), (i === all.length - 1 ? up.part : v) * 100]); // in %
+function pointsOf({ scores }, view, { lift, muscle, value }, today) {
+  const { week, past, lifts, records } = scores;
   const from = weekStart(today);
-  if (view === 'week') {
-    const by = week?.from === from ? (week.by?.length ? week.by : [week.sets]) : [0];
-    return [0, ...Array.from({ length: daysBetween(from, today) + 1 }, (_, i) => by[Math.min(i, by.length - 1)])].map((v, i) => [i / 7, v]);
-  }
-  const end = worth(lifts[lift]);
-  const list = upTo(past?.[lift]?.length > 1 ? past[lift] : [end, end], week?.from ? Math.max(0, daysBetween(week.from, from) / 7) : 0);
+  // Counted from zero, a step a day: up to today, and the days to come stay empty.
+  const daily = (by, days, of) => [0, ...Array.from({ length: days }, (_, i) => by[Math.min(i, by.length - 1)] || 0)].map((v, i) => [i / of, v]);
+  if (view === 'week') return daily(week?.from === from ? week.by || [week.sets] : [], daysBetween(from, today) + 1, 7);
+  if (view === 'month') return daily(records?.month === today.slice(0, 7) ? records.by : [], Number(today.slice(8)), monthDays(today));
+  // In kilos of the lift the muscle is measured by, or as they are.
+  const as = muscle ? onYard(muscle, lift) : (v) => v;
+  const end = value ?? worth(lifts[lift]);
+  const list = upTo(past?.[lift]?.length > 1 ? past[lift].map((v) => (v == null ? v : as(v))) : [end, end], week?.from ? Math.max(0, daysBetween(week.from, from) / 7) : 0);
   return list.map((v, i) => [i / (list.length - 1), i === list.length - 1 ? end : v]).filter((p) => p[1] != null);
 }
 
 /** { rows (the whole table), lines: [{ id, me, points }], the first on top }. Without lines there is no race yet. */
-export function raceOf(board, view, lift, today) {
-  const rows = view === 'week' ? weekTable(board, today) : view === 'up' ? progressTable(board, today) : liftTable(board, lift);
-  const placed = rows.filter((r) => r.rank);
-  const mine = placed.findIndex((r) => r.me);
-  const shown = mine < MOST ? placed.slice(0, MOST) : [...placed.slice(0, MOST - 1), placed[mine]];
-  const lines = shown.map(({ id, me }) => ({ id, me, points: pointsOf(board.members.find((m) => m.id === id), view, lift, today) }));
-  return { rows, lines: view === 'week' && !placed[0].score ? [] : lines };
+export function raceOf(board, view, of, today) {
+  const rows = view === 'week' ? weekTable(board, today) : view === 'month' ? monthTable(board, today) : view === 'body' ? muscleTable(board, of) : liftTable(board, of);
+  const mine = rows.findIndex((r) => r.me);
+  const shown = mine < MOST ? rows.slice(0, MOST) : [...rows.slice(0, MOST - 1), rows[mine]];
+  const lines = shown.map(({ id, me, best }) => ({ id, me, points: pointsOf(board.members.find((m) => m.id === id), view, best ? { muscle: of, ...best } : { lift: of }, today) }));
+  return { rows, lines: rows[0]?.score ? lines : [] };
 }
 
 /** Two or three round numbers inside a range, to read the chart by. */
