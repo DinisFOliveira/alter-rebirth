@@ -15,6 +15,7 @@ import {
   TextInput,
   View,
 } from 'react-native';
+import GoalRow from './GoalRow';
 import HowOften from './HowOften';
 import { accentStyles, colors, MIN_TAP, pixelBold, radius, textOn } from './theme';
 
@@ -203,7 +204,8 @@ export { PageSheet } from './sheets';
 
 /**
  * Bottom-sheet style prompt with a text field and optional emoji picker.
- * Pass `initial` ({ text, emoji, choice }) to edit an existing item.
+ * Pass `initial` ({ text, emoji, choice }) to edit an existing item. `about(text)` says what goes with the text typed so far:
+ * the { emoji, choice } to start from, until you choose your own, and the `goal` it asks for (see GoalRow).
  */
 export function PromptModal({
   visible,
@@ -215,6 +217,7 @@ export function PromptModal({
   submitLabel = 'Add',
   initial,
   often,
+  about,
   keyboardType,
   onSubmit,
   onClose,
@@ -232,6 +235,7 @@ export function PromptModal({
           submitLabel={submitLabel}
           initial={initial}
           often={often}
+          about={about}
           keyboardType={keyboardType}
           onSubmit={onSubmit}
           onClose={onClose}
@@ -241,17 +245,22 @@ export function PromptModal({
   );
 }
 
-function PromptSheet({ title, placeholder, emojis, choices, choiceLabel, submitLabel, initial, often, keyboardType, onSubmit, onClose }) {
+function PromptSheet({ title, placeholder, emojis, choices, choiceLabel, submitLabel, initial, often, about, keyboardType, onSubmit, onClose }) {
   const [text, setText] = useState(initial?.text ?? '');
-  const [emoji, setEmoji] = useState(initial?.emoji ?? (emojis ? emojis[0] : null));
-  const [choice, setChoice] = useState(initial?.choice ?? (choices ? choices[0].key : null));
-
+  const [ownEmoji, setEmoji] = useState(initial?.emoji ?? null);
+  const [ownChoice, setChoice] = useState(initial?.choice ?? null);
   const [times, setTimes] = useState(often?.times ?? 7);
+  const [picked, setPicked] = useState(null); // a goal chosen here, for the kind of habit the name said then
+  const known = (text.trim() && about?.(text.trim())) || {};
+  const emoji = ownEmoji ?? known.emoji ?? emojis?.[0] ?? null;
+  const choice = ownChoice ?? known.choice ?? choices?.[0].key ?? null;
+  const asks = known.goal;
+  const goal = asks && picked?.kind === asks.kind ? picked : asks;
 
   const close = () => onClose();
   const submit = () => {
     if (!text.trim()) return;
-    onSubmit(text.trim(), emoji, choice, times);
+    onSubmit(text.trim(), emoji, choice, times, goal && goal === picked ? goal.value : undefined);
     close();
   };
 
@@ -284,7 +293,7 @@ function PromptSheet({ title, placeholder, emojis, choices, choiceLabel, submitL
             />
             {emojis ? (
               <View style={styles.emojiRow} accessibilityRole="radiogroup" accessibilityLabel="Icon">
-                {emojis.map((e) => (
+                {(emojis.includes(emoji) ? emojis : [emoji, ...emojis]).map((e) => (
                   <Pressable
                     key={e}
                     onPress={() => setEmoji(e)}
@@ -321,7 +330,8 @@ function PromptSheet({ title, placeholder, emojis, choices, choiceLabel, submitL
                 </View>
               </>
             ) : null}
-            {/* A habit's own: how many times a week (see HowOften). */}
+            {/* A habit's own: how much, going by its name, and how many times a week. */}
+            {goal ? <GoalRow key={goal.kind} goal={goal} onChange={(value) => setPicked({ kind: goal.kind, value })} live /> : null}
             {often ? <HowOften times={times} onChange={setTimes} core={often.core} style={{ marginBottom: 8 }} /> : null}
           </ScrollView>
           <View style={{ flexDirection: 'row', gap: 12, marginTop: 8 }}>

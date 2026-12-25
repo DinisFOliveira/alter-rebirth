@@ -1,6 +1,8 @@
 /** Habits ticked by the "Habit done" action while the app was closed (modules/alter-shortcuts), read and put in their day. */
 import { dayKey, shiftDay } from './dates';
-import { HABIT_PARTS, nameKey } from './habitPresets';
+import { kindOf } from './habitGoals';
+import { HABIT_PARTS } from './habitPresets';
+import { habitLike } from './sameHabit';
 import { onlyTheApp } from './selfTicks';
 
 /** From this hour on, a habit done in parts means its evening one. */
@@ -15,7 +17,7 @@ const parse = (json) => {
 };
 
 /** What the action lets you pick: the habits only you can tick. */
-export const tickable = (state) => state.habits.filter((h) => !onlyTheApp(h.name)).map((h) => h.name);
+export const tickable = (state) => state.habits.filter((h) => kindOf(h) !== 'sleep' && !onlyTheApp(h.name)).map((h) => h.name);
 
 /** `day`: the one a notification was about; a "Did it" pressed the next morning is still for the day before. Older than that it doesn't count. */
 function dayFor(day, when) {
@@ -28,7 +30,8 @@ function dayFor(day, when) {
 export function readTicks(list, state, taken = new Set()) {
   const all = list.map(parse).filter((x) => x.id && !taken.has(x.id));
   const ticks = all.flatMap(({ at, habit: name, day: about }) => {
-    const habit = state.habits.find((h) => nameKey(h.name) === nameKey(String(name ?? '')));
+    // An automation made before a habit got its short name still says "10k steps".
+    const habit = name ? habitLike(state.habits, String(name)) : null;
     const when = new Date(at);
     const day = at > 0 ? dayFor(about, when) : null;
     if (!habit || !day) return [];

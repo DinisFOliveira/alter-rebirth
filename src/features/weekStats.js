@@ -16,7 +16,8 @@ import { wholeDays } from './plan';
 import { coreFor, hasCore, isPerfectDay } from './program';
 import { progression } from './progression';
 import { WINS } from './review';
-import { SLEEP_GOAL_MIN, sleepMinutes } from './sleep';
+import { sleepGoal } from './habitGoals';
+import { sleepMinutes } from './sleep';
 import { sleepLook } from './sleepStats';
 import { hasWork, prsOn, sessionSummary, sessionsPerWeek, weekStart } from './training';
 import { isRestDay, isVacation } from './wellbeing';
@@ -195,7 +196,9 @@ function sleepPage(state, week) {
   const avg = Math.round(sum(nights.map((n) => n.mins)) / nights.length);
   const usual = state.reminders?.schedule ?? { bed: middleTime(nights.map((n) => n.bed)), wake: middleTime(nights.map((n) => n.wake)) };
   const steady = most(nights, (n) => -apart(n.bed, usual.bed) - apart(n.wake, usual.wake));
-  const long = nights.filter((n) => n.mins >= SLEEP_GOAL_MIN).length;
+  const goal = sleepGoal(state);
+  const enough = `${fmtDuration(goal)} or more`;
+  const long = nights.filter((n) => n.mins >= goal).length;
   return {
     key: 'sleep',
     // The whole week, Monday first, on one axis from the evening to the morning.
@@ -203,7 +206,7 @@ function sleepPage(state, week) {
     steady: steady.day,
     big: fmtDuration(avg),
     title: 'of sleep a night',
-    text: avg >= SLEEP_GOAL_MIN ? (long === nights.length ? 'Every night was 7 h or more.' : `${plural(long, 'night')} of 7 h or more.`) : long ? `${plural(long, 'night')} of 7 h or more. More of those.` : 'A bit short. An easy thing to win back.',
+    text: avg >= goal ? (long === nights.length ? `Every night was ${enough}.` : `${plural(long, 'night')} of ${enough}.`) : long ? `${plural(long, 'night')} of ${enough}. More of those.` : 'A bit short. An easy thing to win back.',
     facts: [{ icon: 'moon', text: `Steadiest: ${dayName(steady.day)}, ${steady.bed} to ${steady.wake}` }],
   };
 }
@@ -376,7 +379,7 @@ export function weekFocus(state, week) {
   const nights = days.map((d) => state.sleep?.[d]).filter((n) => sleepMinutes(n) > 0);
   const avg = nights.length ? Math.round(sum(nights.map(sleepMinutes)) / nights.length) : null;
   const bed = nights.length ? middleTime(nights.map((n) => n.bed)) : null;
-  if (nights.length >= 3 && avg < SLEEP_GOAL_MIN) {
+  if (nights.length >= 3 && avg < sleepGoal(state)) {
     const wanted = state.reminders?.schedule?.bed;
     const late = wanted && minutesBetween(wanted, bed) >= 15 && minutesBetween(wanted, bed) < 6 * 60;
     return { key: 'bed', icon: 'moon', title: `In bed by ${late ? wanted : roundQuarter(shiftTime(bed, -30))}`, why: `You slept ${fmtDuration(avg)} a night. A little earlier adds up.` };

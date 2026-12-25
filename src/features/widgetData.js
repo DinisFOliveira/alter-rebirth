@@ -8,7 +8,8 @@ import { alterMood } from './insights';
 import { whenOf } from './habitPresets';
 import { iconIn } from './habitIcons';
 import { habitDone, isCounted, timesOf, weekOf } from './habitWeek';
-import { minuteGoal, stepGoal, waterGoal } from './healthData';
+import { goalToday, kindOf } from './habitGoals';
+import { minuteGoal } from './healthData';
 import { daySummary, eur, monthSummary } from './money';
 import { remaining } from './nutrition';
 import { shortDate } from './plan';
@@ -63,18 +64,15 @@ function initials(name) {
 
 /**
  * The day's habits in the same groups as the Today tab (HabitList). `counts` is what Apple Health has
- * counted today: it fills the ring of habits like "10,000 steps". `icon` is a name in habitIcons.js.
+ * counted today: it fills the ring of habits with a goal, like "Steps". `icon` is a name in habitIcons.js.
  */
 export function habitGroups(state, day, counts) {
   const core = programStatus(state, day).coreIds;
   const progress = (h) => {
     // "4 times a week": how far the week is.
     if (isCounted(h)) return Math.min(1, weekOf(state, h, day).count / timesOf(h));
-    if (counts?.day !== day) return 0;
-    const steps = stepGoal(h.name);
-    const water = waterGoal(h.name);
-    const timed = minuteGoal(h);
-    const part = steps ? counts.steps / steps : water ? counts.water / water : timed ? (counts[timed.count] || 0) / timed.min : 0;
+    const timed = !kindOf(h) && counts?.day === day ? minuteGoal(h) : null;
+    const part = timed ? (counts[timed.count] || 0) / timed.min : (goalToday(state, h, counts, day)?.part ?? 0);
     return Math.min(1, Math.round(part * 20) / 20);
   };
   const rows = state.habits.flatMap((h) => {
@@ -102,17 +100,17 @@ const mix = (a, b, part) =>
 
 const round = (n) => `€${fmt(Math.round(n))}`;
 
-const HIDDEN = '•••••';
 /** An account kept by hand for longer than this may well be wrong by now, like in the app. */
 const OLD_DAYS = 14;
 
 /**
  * What you have, here and there, for the wallet widget: every account with how much is in it, the biggest first, and when
  * that was true. The widget can't ask anybody: its numbers are from the last time the app was open.
+ * `shown`: Face ID was just asked for (moneyLock.js). Blurred, no amount goes to the widget at all.
  */
-export function walletProps(state, day) {
+export function walletProps(state, day, shown = false) {
   const { money } = state;
-  const hide = !!state.prefs?.hideMoney;
+  const hide = !!state.prefs?.hideMoney && !shown;
   // Practice money isn't yours. Other currencies are, but can't be added up.
   const mine = (money.accounts || []).filter((a) => !a.demo);
   const list = [...mine.filter(counts).sort((a, b) => (b.value || 0) - (a.value || 0)), ...mine.filter((a) => !inEuros(a))];
@@ -123,7 +121,8 @@ export function walletProps(state, day) {
   const change = hide || !list.length ? null : worthChange(money, day);
   const [whole, cents] = eur(total).split('.');
   return {
-    total: hide ? HIDDEN : whole,
+    hidden: hide,
+    total: hide ? '' : whole,
     cents: hide || !cents ? '' : `.${cents}`,
     // A day by its date stays true for as long as nobody opens the app.
     asOf: !lastDay ? '' : lastDay === day ? nowHHMM(new Date(last.at)) : lastDay === shiftDay(day, -1) ? 'yesterday' : shortDate(lastDay),
@@ -137,7 +136,7 @@ export function walletProps(state, day) {
         symbol: kind.sf,
         color: kind.color,
         name: a.name || kind.label,
-        amount: hide ? HIDDEN : amountIn(a, a.value || 0),
+        amount: hide ? '' : amountIn(a, a.value || 0),
         // Only what isn't from the same day as the newest one says so.
         age: on && on !== lastDay ? shortDate(on) : '',
         old: (staleDays(a, day) ?? 0) > OLD_DAYS,
@@ -145,7 +144,7 @@ export function walletProps(state, day) {
       };
     }),
     // What the accounts from each place in the list on add up to, for a widget without room for all of them.
-    rest: list.map((_, i) => (hide ? HIDDEN : eur(list.slice(i).filter(counts).reduce((n, a) => n + (a.value || 0), 0)))),
+    rest: list.map((_, i) => (hide ? '' : eur(list.slice(i).filter(counts).reduce((n, a) => n + (a.value || 0), 0)))),
   };
 }
 

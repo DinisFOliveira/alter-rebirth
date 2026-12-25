@@ -11,6 +11,8 @@ import { GUIDES, guideOf } from './guide';
 import { disconnectHealth } from './health';
 import HealthRow from './HealthSheet';
 import { haircutStatus } from './life';
+import { eur, gymFee } from './money';
+import { hideMoney, showMoney } from './moneyLock';
 import { useNow } from './now';
 import { followsPlan } from './nutrition';
 import { parseNumber } from './planUi';
@@ -65,11 +67,17 @@ function SettingsBody({ onClose, start }) {
   const today = dayKey(now);
   const hair = haircutStatus(state, today);
 
+  const fee = gymFee(state);
   const saveGym = () => {
     if (gym == null) return;
     const v = parseNumber(gym, 0, 1000);
     if (v !== undefined) setPref('gymMonthly', v || null);
     setGym(null);
+  };
+  // Turning it off shows everything, so it asks like the Wallet does.
+  const blurMoney = async (on) => {
+    if (on) hideMoney();
+    if (on || (await showMoney())) setPref('hideMoney', on);
   };
 
 
@@ -96,7 +104,7 @@ function SettingsBody({ onClose, start }) {
                 { key: 'ticks', icon: 'checkmark-circle', color: colors.accent2, label: 'Ticks and sound', value: SOUND_CHOICES.find((s) => s.key === soundOf(state))?.label, onPress: () => setPage('ticks') },
                 { key: 'scroll', icon: 'phone-portrait', color: '#B57CFF', label: 'Scrolling', onPress: () => setPage('scroll') },
                 { key: 'food', icon: 'restaurant', color: colors.fire, label: 'Food', sub: 'Favourite meals, databases', onPress: () => setPage('food') },
-                { key: 'life', icon: 'calendar', color: '#5CA8FF', label: 'Life', sub: 'Time off, gym fee, haircut', value: timeOffNow(state, today) ? 'Time off' : undefined, onPress: () => setPage('life') },
+                { key: 'life', icon: 'calendar', color: '#5CA8FF', label: 'Life', sub: 'Time off, money, haircut', value: timeOffNow(state, today) ? 'Time off' : undefined, onPress: () => setPage('life') },
               ]}
             />
             <HealthRow />
@@ -168,18 +176,33 @@ function SettingsBody({ onClose, start }) {
 
             <View style={styles.divider} />
             <Text style={styles.label}>🏋️ Gym fee per month (€)</Text>
-            <TextInput
-              value={gym ?? (state.prefs?.gymMonthly ? String(state.prefs.gymMonthly) : '')}
-              onChangeText={setGym}
-              onBlur={saveGym}
-              onSubmitEditing={saveGym}
-              keyboardType="decimal-pad"
-              inputAccessoryViewID={KEYBOARD_DONE}
-              placeholder="e.g. 30"
-              placeholderTextColor={colors.muted}
-              accessibilityLabel="Gym fee per month in euros"
-              style={styles.input}
-            />
+            {fee?.fixed ? (
+              <Text style={styles.small}>
+                {eur(fee.fee)}, from {fee.fixed} in your fixed costs.
+              </Text>
+            ) : (
+              <TextInput
+                value={gym ?? (state.prefs?.gymMonthly ? String(state.prefs.gymMonthly) : '')}
+                onChangeText={setGym}
+                onBlur={saveGym}
+                onSubmitEditing={saveGym}
+                keyboardType="decimal-pad"
+                inputAccessoryViewID={KEYBOARD_DONE}
+                placeholder="e.g. 30"
+                placeholderTextColor={colors.muted}
+                accessibilityLabel="Gym fee per month in euros"
+                style={styles.input}
+              />
+            )}
+
+            <View style={styles.divider} />
+            <View style={styles.switchRow}>
+              <View style={{ flex: 1 }}>
+                <Text style={styles.label}>👁️ Blur my money</Text>
+                <Text style={styles.small}>In the Wallet and on its widget. A tap and Face ID show it.</Text>
+              </View>
+              <Switch value={!!state.prefs?.hideMoney} onValueChange={blurMoney} trackColor={{ true: colors.accent }} accessibilityLabel="Blur my money" />
+            </View>
 
             <View style={styles.divider} />
             <Text style={styles.label}>💇 Last haircut</Text>

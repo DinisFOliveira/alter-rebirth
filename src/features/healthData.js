@@ -5,6 +5,7 @@
 import { fmtDuration, minutesBetween, nowHHMM, toMin } from './clock';
 import { addDays, dayKey, daysBetween, parseDay, shiftDay } from './dates';
 import { PLAN_HABITS, nameKey } from './habitPresets';
+import { goalOf, isAvoiding, kindOf, stepGoal } from './habitGoals';
 import { minutesOf } from './habitTimers';
 import { dayDiary } from './nutrition';
 import { shortDate } from './plan';
@@ -13,7 +14,7 @@ import { isWeekly } from './store';
 import { sessionName } from './training';
 import { habitWater, isWaterHabit, litres, NO_COUNTS, waterElsewhere, waterGoal } from './water';
 
-export { waterGoal };
+export { stepGoal, waterGoal };
 
 const MIN = 60 * 1000;
 const HOUR = 60 * MIN;
@@ -191,14 +192,6 @@ export function whenCame(at, now) {
   return day === today ? nowHHMM(new Date(at)) : day === shiftDay(today, -1) ? 'Yesterday' : shortDate(day);
 }
 
-/** The goal in a habit's name: "10,000 steps" → 10000, "8k steps" → 8000. Null for other habits. */
-export function stepGoal(name) {
-  const m = /(\d+(?:[.,\s]\d{3})+|\d+(?:[.,]\d+)?)\s*(k)?\s*(?:\w+\s+)?steps\b/i.exec(name || '');
-  if (!m) return null;
-  const n = m[2] ? parseFloat(m[1].replace(',', '.')) * 1000 : parseInt(m[1].replace(/[.,\s]/g, ''), 10);
-  return n >= 500 && n <= 100000 ? Math.round(n) : null;
-}
-
 const WORKOUT_MIN = 20; // a shorter workout doesn't tick Gym
 
 /** Habits other apps and the watch measure in minutes: which count, and how it reads. */
@@ -210,9 +203,13 @@ const TIMED = [
   { count: 'daylight', says: 'daylight', is: (name) => /\b(sunlight|daylight|get outside|outside)\b/i.test(name), min: 10 },
 ];
 
+/** About the gym or a run without being it: "Wash gym clothes", "Pack my running shoes", "Phone outside the bedroom". */
+const AROUND_IT = /^(?:wash|pack|clean|plan|prep|prepare|lay|log|book|buy|watch|check|pay|cancel)\b|\b(?:clothes|kit|bag|gear|shoes|errands?|membership|phone|screens?|plants?|photos?)\b/i;
+
 /** { count, says, min }: the minutes Health must count to tick a habit, or null for habits it can't measure. */
 export function minuteGoal(habit) {
-  const found = TIMED.find((t) => t.is(habit.name || ''));
+  const name = habit.name || '';
+  const found = isAvoiding(habit) || AROUND_IT.test(name) ? null : TIMED.find((t) => t.is(name));
   return found ? { count: found.count, says: found.says, min: minutesOf(habit) || found.min } : null;
 }
 
@@ -220,7 +217,7 @@ export function minuteGoal(habit) {
 export function countedToday(habit, counts, today) {
   if (counts?.day !== today) return null;
   // Nothing yet, or not measured at all: nothing to show.
-  if (stepGoal(habit.name)) return counts.steps ? `${counts.steps.toLocaleString('en-US')} steps` : null;
+  if (kindOf(habit) === 'steps') return counts.steps ? `${counts.steps.toLocaleString('en-US')} steps` : null;
   if (isWaterHabit(habit)) return counts.water ? `${litres(counts.water)} of water` : null;
   const timed = minuteGoal(habit);
   const minutes = Math.floor((timed && counts[timed.count]) || 0);
@@ -235,7 +232,7 @@ export function reachedIds(state, counts) {
     return !!goal && counts[goal.count] >= goal.min;
   };
   const drunk = (h) => isWaterHabit(h) && reached(habitWater(state, h), counts.water);
-  return state.habits.filter((h) => (!isWeekly(h) || isCounted(h)) && (reached(stepGoal(h.name), counts.steps) || drunk(h) || timed(h))).map((h) => h.id);
+  return state.habits.filter((h) => (!isWeekly(h) || isCounted(h)) && ((kindOf(h) === 'steps' && reached(goalOf(state, h).value, counts.steps)) || drunk(h) || timed(h))).map((h) => h.id);
 }
 
 /** The ones that aren't ticked yet. */
@@ -248,7 +245,7 @@ export function handmade(before, after, day) {
   if (after.sleep?.[day] && !before.sleep?.[day]) return 'Apple Health can log your nights for you';
   const had = before.completions[day] || [];
   const ticked = (after.completions[day] || []).filter((id) => !had.includes(id));
-  const habit = after.habits.find((h) => ticked.includes(h.id) && (!isWeekly(h) || isCounted(h)) && (stepGoal(h.name) != null || HANDS_FREE.includes(minuteGoal(h)?.count)));
+  const habit = after.habits.find((h) => ticked.includes(h.id) && (!isWeekly(h) || isCounted(h)) && (kindOf(h) === 'steps' || HANDS_FREE.includes(minuteGoal(h)?.count)));
   return habit ? `Apple Health can tick "${habit.name}" for you` : null;
 }
 

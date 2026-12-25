@@ -14,7 +14,8 @@ import { moment } from './alterFacts';
 import { fmtDuration, minutesBetween, nowHHMM } from './clock';
 import { dayKey, daysBetween, parseDay, shiftDay } from './dates';
 import { habitLines, isAllDay } from './habitLines';
-import { SLEEP_HABIT, isWeekly, nameKey, whenOf } from './habitPresets';
+import { kindOf } from './habitGoals';
+import { isWeekly, whenOf } from './habitPresets';
 import { weekOf } from './habitWeek';
 import { coreFor, coreHabitIds, isPerfectDay } from './program';
 import { progression } from './progression';
@@ -157,7 +158,7 @@ const EVENING = '17:00';
 const partOf = (now) => (now.getHours() < 12 ? 0 : now.getHours() < 18 ? 1 : 2);
 
 /** Can't be done any more today: a night that was too short is over. */
-export const isOver = (state, habit, day) => nameKey(habit.name) === nameKey(SLEEP_HABIT) && !!state.sleep?.[day];
+export const isOver = (state, habit, day) => kindOf(habit) === 'sleep' && !!state.sleep?.[day];
 
 /** The habits still to do today, core ones first. The evening ones wait for the evening, and one counted by the week comes up
  * only when its week needs today, or when you picked it last night for today. */
@@ -200,7 +201,7 @@ function about(state, now, level, habit) {
   const prog = progression(state, day);
   const fresh = !(state.completions?.[day] || []).length;
   // It ticks itself, so all there is to do is to say how the night was.
-  if (nameKey(habit.name) === nameKey(SLEEP_HABIT)) return { lines: habitLines(state, habit, now) };
+  if (kindOf(habit) === 'sleep') return { lines: habitLines(state, habit, now) };
   if (prog.restart && !prog.todayNear && coreFor(state, day).includes(habit.id)) return { lines: BACK[prog.restart.need] ?? BACK[2], own: habitLines(state, habit, now) };
   const last = isLast(state, day, habit);
   return {

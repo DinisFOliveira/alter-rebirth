@@ -6,7 +6,6 @@ import { Card } from './components';
 import { dayKey, parseDay } from './dates';
 import { useNow } from './now';
 import { MIN_NIGHTS, NIGHTS, sleepLook } from './sleepStats';
-import { SLEEP_GOAL_MIN } from './sleep';
 import { useStore } from './store';
 import { colors, num, numBold } from './theme';
 
@@ -78,8 +77,8 @@ export default function SleepChart() {
         {width > 0 ? <Nights look={look} width={width} sel={picked?.day} today={today} y={y} col={col} bar={bar} /> : null}
       </Pressable>
       <View style={styles.legend}>
-        <Key color={LONG} label={`${SLEEP_GOAL_MIN / 60} h or more`} />
-        {nights.some((n) => n.mins && n.mins < SLEEP_GOAL_MIN) ? <Key color={SHORT} label="Shorter" /> : null}
+        <Key color={LONG} label={`${fmtDuration(look.goal)} or more`} />
+        {nights.some((n) => n.mins && n.mins < look.goal) ? <Key color={SHORT} label="Shorter" /> : null}
         {band ? <Key color="rgba(255, 255, 255, 0.16)" label="Your schedule" /> : null}
       </View>
     </Card>
@@ -87,7 +86,7 @@ export default function SleepChart() {
 }
 
 /** The drawing: hours down the side, from the evening to the morning, and a bar for each night. */
-export function Nights({ look: { nights, axis, band }, width, sel, today, y, col, bar }) {
+export function Nights({ look: { nights, axis, band, goal }, width, sel, today, y, col, bar }) {
   const x = (i) => PAD.l + (i + 0.5) * col;
   return (
     <Svg width={width} height={H} pointerEvents="none">
@@ -108,7 +107,7 @@ export function Nights({ look: { nights, axis, band }, width, sel, today, y, col
       ))}
       {nights.map((n, i) => {
         const on = n.day === sel;
-        const long = n.mins >= SLEEP_GOAL_MIN;
+        const long = n.mins >= goal;
         return (
           <React.Fragment key={n.day}>
             {n.mins ? (

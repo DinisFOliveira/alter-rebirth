@@ -1,7 +1,9 @@
 import { Capsule, Circle, HStack, Image, Spacer, Text, VStack } from '@expo/ui/swift-ui';
 import {
   accessibilityElement,
+  accessibilityLabel,
   background,
+  blur,
   containerBackground,
   font,
   foregroundStyle,
@@ -24,6 +26,8 @@ export type WalletRow = { key: string; symbol: string; color: string; name: stri
 
 /** What you have, already worded by the app (features/widgetData.js, walletProps). Never null: iOS can't store it. */
 export type WalletProps = {
+  /** Blurred until Face ID says it's you: then the amounts here are empty, and made-up digits are drawn out of focus. */
+  hidden: boolean;
   total: string;
   cents: string;
   /** "09:12", "yesterday" or "12 Dec". '' without any account. */
@@ -51,8 +55,10 @@ function Wallet(props: WalletProps, env: WidgetEnvironment) {
   // Right after an update of the app the numbers can still be the old widget's, without any rows.
   const rows = props.rows || [];
   const rest = props.rest || [];
+  const hidden = !!props.hidden;
   const root = [
-    widgetURL('alterrebirth://widget/wallet'),
+    // A widget can't ask for Face ID: the app it opens does.
+    widgetURL(hidden ? 'alterrebirth://widget/unblur' : 'alterrebirth://widget/wallet'),
     frame({ maxWidth: Infinity, maxHeight: Infinity, alignment: 'topLeading' }),
     containerBackground('#1C1C1E', 'widget'),
   ];
@@ -93,9 +99,10 @@ function Wallet(props: WalletProps, env: WidgetEnvironment) {
           minimumScaleFactor(0.5),
           layoutPriority(1),
           privacySensitive(),
+          ...(hidden ? [blur(large ? 9 : 7), accessibilityLabel('Hidden')] : []),
         ]}
       >
-        {props.total}
+        {hidden ? '€8,888' : props.total}
       </Text>
       {/* The middle one has no room for them, and its rows say them. */}
       {props.cents && large ? (
@@ -103,7 +110,12 @@ function Wallet(props: WalletProps, env: WidgetEnvironment) {
       ) : null}
     </HStack>
   );
-  const change = props.change ? (
+  const change = hidden ? (
+    <HStack spacing={4}>
+      <Image systemName="eye" modifiers={[font({ size: large ? 12 : 11, weight: 'semibold' }), foregroundStyle(grey)]} />
+      <Text modifiers={[font({ size: large ? 13 : 12, weight: 'medium' }), foregroundStyle(grey), lineLimit(1), minimumScaleFactor(0.8)]}>Tap to show</Text>
+    </HStack>
+  ) : props.change ? (
     <Text modifiers={[font({ size: large ? 13 : 12, weight: 'medium' }), foregroundStyle(props.up ? '#2BD9A6' : grey), lineLimit(large ? 1 : 2), minimumScaleFactor(0.8), privacySensitive()]}>
       {large ? props.change : props.change.replace(' since ', '\nsince ')}
     </Text>
@@ -147,9 +159,9 @@ function Wallet(props: WalletProps, env: WidgetEnvironment) {
       {r && r.age && large ? <Text modifiers={[font({ size: 11 }), foregroundStyle(r.old ? '#FF9F43' : grey), lineLimit(1)]}>{r.age}</Text> : null}
       {/* The others have no room for the gaps on both sides of it: there the name itself fills the row. */}
       {large ? <Spacer minLength={4} /> : null}
-      <Text modifiers={[font({ size: text, weight: 'semibold', design: 'rounded' }), monospacedDigit(), foregroundStyle('#FFFFFF'), lineLimit(1), minimumScaleFactor(0.8), layoutPriority(1), privacySensitive()]}>
+      <Text modifiers={[font({ size: text, weight: 'semibold', design: 'rounded' }), monospacedDigit(), foregroundStyle('#FFFFFF'), lineLimit(1), minimumScaleFactor(0.8), layoutPriority(1), privacySensitive(), ...(hidden ? [blur(5), accessibilityLabel('Hidden')] : [])]}>
         {/* No room for the cents next to the name in the small one. */}
-        {small ? amount.replace(/\.\d\d(?= |$)/, '') : amount}
+        {hidden ? (small ? '€888' : '€888.88') : small ? amount.replace(/\.\d\d(?= |$)/, '') : amount}
       </Text>
     </HStack>
   );
@@ -199,4 +211,4 @@ function Wallet(props: WalletProps, env: WidgetEnvironment) {
 }
 
 /** Until the app has been opened once there is nothing to show. */
-export default createWidget<WalletProps>('MoneyWidget', Wallet, { total: '€–', cents: '', asOf: '', change: '', up: false, rows: [], rest: [] });
+export default createWidget<WalletProps>('MoneyWidget', Wallet, { hidden: false, total: '€–', cents: '', asOf: '', change: '', up: false, rows: [], rest: [] });
