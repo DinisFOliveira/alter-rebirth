@@ -381,7 +381,8 @@ function MonthCard({ m, budget, onEdit, onCat }) {
         </View>
       ) : null}
       <View style={styles.editRow}>
-        <TextLink label={budget ? `Budget ${eur(budget)} ✎` : '＋ Monthly budget'} onPress={() => onEdit('budget')} />
+        {/* Without a budget, today's card has the button. */}
+        {budget ? <TextLink label={`Budget ${eur(budget)} ✎`} onPress={() => onEdit('budget')} /> : null}
         <TextLink label={m.income ? `Income ${eur(m.income)} ✎` : '＋ Income'} onPress={() => onEdit('income')} />
       </View>
     </Card>

@@ -71,7 +71,7 @@ export default function CaloriesView() {
   const back = Math.round((parseDay(today) - parseDay(day)) / 86400000);
   const yesterday = dayKey(addDays(parseDay(day), -1));
   const dayLabel =
-    back === 0 ? 'Today' : back === 1 ? 'Yesterday' : parseDay(day).toLocaleDateString('en-GB', { weekday: 'long', day: 'numeric', month: 'short' });
+    back === 0 ? 'Today' : back === 1 ? 'Yesterday' : parseDay(day).toLocaleDateString('en-GB', { weekday: 'short', day: 'numeric', month: 'short' }).replace(',', '');
   const monthLabel = parseDay(day).toLocaleDateString('en-GB', { month: 'long', year: 'numeric' }).toUpperCase();
   // The arrows move a week, landing on the same weekday (never past today or before the oldest day).
   const moveWeek = (n) => {
@@ -315,7 +315,7 @@ export default function CaloriesView() {
   const weightField = (
     <View style={[styles.weightRow, scaleFirst && { marginTop: 12, marginBottom: 0 }]}>
       <View style={{ flex: 1 }}>
-        <NumberField key={day} label={`Weight · ${dayLabel.toLowerCase()}`} unit="kg" value={weight} decimals={1} min={30} max={300} onCommit={saveWeight} />
+        <NumberField key={day} label={`Weight · ${back < 2 ? dayLabel.toLowerCase() : dayLabel}`} unit="kg" value={weight} decimals={1} min={30} max={300} onCommit={saveWeight} />
       </View>
     </View>
   );
@@ -345,10 +345,11 @@ export default function CaloriesView() {
           <Pressable onPress={() => pick(today)} accessibilityRole="button" accessibilityLabel="Go to today" style={styles.headPill}>
             <Text style={styles.headPillText}>Today</Text>
           </Pressable>
-        ) : null}
-        <Pressable onPress={() => setCalendar(true)} accessibilityRole="button" accessibilityLabel="Calendar" style={styles.headRound}>
-          <Ionicons name="calendar-clear-outline" size={20} color={colors.text} />
-        </Pressable>
+        ) : (
+          <Pressable onPress={() => setCalendar(true)} accessibilityRole="button" accessibilityLabel="Calendar" style={styles.headRound}>
+            <Ionicons name="calendar-clear-outline" size={20} color={colors.text} />
+          </Pressable>
+        )}
         <Pressable onPress={dayMenu} accessibilityRole="button" accessibilityLabel="More for this day" style={styles.headRound}>
           <Ionicons name="ellipsis-horizontal" size={20} color={colors.text} />
         </Pressable>
@@ -555,7 +556,7 @@ export default function CaloriesView() {
           >
             <View style={{ flex: 1 }}>
               <Text style={styles.entryName}>{e.name}</Text>
-              {e.auto ? <Text style={styles.entryMeta}>From today’s finished workout in Train</Text> : null}
+              {e.auto ? <Text style={styles.entryMeta}>From your workout in Train</Text> : null}
             </View>
             <Text style={styles.entryKcal}>{fmt(e.kcal)}</Text>
           </Pressable>

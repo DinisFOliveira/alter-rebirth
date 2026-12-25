@@ -30,7 +30,7 @@ const DemoCard = __DEV__ ? require('./DemoCard').default : null; // never in a b
 
 const DENIZ_SITE = 'https://nutrition.denizlg24.com/';
 
-const PAGES = { alter: 'Your alter', levels: 'Levels and challenges', reminders: 'Reminders', ticks: 'Ticks and sound', scroll: 'Scrolling', food: 'Food', life: 'Life', data: 'Your data' };
+const PAGES = { alter: 'Your alter', levels: 'Levels and challenges', reminders: 'Reminders and night mode', ticks: 'Ticks and sound', scroll: 'Scrolling', food: 'Food', life: 'Life', data: 'Your data' };
 
 /** Everything you set once, as a short list with a page for each part. `start`: the page to open on. */
 export default function SettingsSheet({ visible, onClose, start = null }) {
@@ -189,7 +189,7 @@ function SettingsBody({ onClose, start }) {
             <View style={styles.chips}>
               {[0, 1, 2, 3].map((w) => {
                 const day = dayKey(addDays(now, -7 * w));
-                const on = state.haircut === day;
+                const on = hair?.last === day;
                 return (
                   <Pressable
                     key={w}

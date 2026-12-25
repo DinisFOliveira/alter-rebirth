@@ -21,11 +21,10 @@ export default function ChallengesCard() {
                 {g.emoji} {g.title}
               </Text>
               <Text style={[styles.goalValue, done && { color: colors.accent2 }]}>
-                {done ? '✓ ' : ''}
-                {Math.min(g.current, g.goal)}/{g.goal}
+                {done ? '✓' : `${g.current}/${g.goal}`}
               </Text>
             </View>
-            <ProgressBar value={Math.min(1, g.current / g.goal)} />
+            <ProgressBar value={done ? 1 : g.current / g.goal} />
             <Text style={styles.goalBest}>
               {done ? `Done. Best run: ${g.best} ${g.unit}` : g.best ? `Best run: ${g.best} ${g.best === 1 ? g.unit.slice(0, -1) : g.unit}` : g.first}
             </Text>

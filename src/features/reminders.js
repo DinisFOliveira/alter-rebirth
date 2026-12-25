@@ -13,7 +13,7 @@ import { runningTimer } from './habitTimers';
 import { breakMinutes, haircutStatus, nextQuitMilestone } from './life';
 import { goTo } from './links';
 import { chargesOn, eur } from './money';
-import { AWAY_AFTER, AWAY_TIME, DAYS_AHEAD, awakeAt, awayReminder, daysNudges, daysReminders, promiseReminder } from './remindersConfig';
+import { AWAY_AFTER, AWAY_TIME, DAYS_AHEAD, awakeAt, awayReminder, daysNudges, daysReminders, isQuiet, promiseReminder, quietNow, thenLine } from './remindersConfig';
 import { roughReminder } from './quitRules';
 import { isVacation } from './wellbeing';
 
@@ -88,19 +88,30 @@ async function scheduleRest() {
   });
 }
 
+// The last block that kept the daily reminders quiet (see quietNow), kept here for the same reason. Left before its end,
+// it said nothing about them: `rings` is when they come after all.
+const SOON = 60 * 1000;
+let block = null; // { from, to, rings? }
+
 async function schedule(state) {
   const settings = state.reminders || {};
   await Notifications.cancelAllScheduledNotificationsAsync();
   if (!settings.off?.timer) await scheduleRest();
   const now = new Date();
   const later = (date) => date > now;
+  const today = dayKey(now);
+  // Phone face down, one task only: what would ring in the middle of a block is said with its end.
+  const quiet = quietNow(state);
+  if (quiet) block = quiet;
+  else if (block && !block.rings && now.getTime() < block.to) block = { from: block.from, to: now.getTime(), rings: now.getTime() + SOON };
+  const then = thenLine(state, quiet, today);
   // The focus timer always rings when it ends (you started it), even with daily reminders off.
   if (state.timer && later(new Date(state.timer.endsAt)) && !settings.off?.timer) {
     const focus = state.timer.mode === 'focus';
     await Notifications.scheduleNotificationAsync({
       content: {
         title: focus ? '⏱️ Focus block done' : '☕ Break over',
-        body: focus ? `Nice work. Take ${breakMinutes((state.timer.endsAt - state.timer.startedAt) / 60000)} minutes away from the screen.` : 'Ready for another block? The timer is a tap away.',
+        body: focus ? `Nice work. Take ${breakMinutes((state.timer.endsAt - state.timer.startedAt) / 60000)} minutes away from the screen.${then}` : 'Ready for another block? The timer is a tap away.',
         data: { open: 'focus' },
       },
       trigger: { type: Notifications.SchedulableTriggerInputTypes.DATE, date: new Date(state.timer.endsAt) },
@@ -119,11 +130,10 @@ async function schedule(state) {
   const timed = run && state.habits.find((h) => h.id === run.id);
   if (timed && later(new Date(run.endsAt)) && !settings.off?.timer) {
     await Notifications.scheduleNotificationAsync({
-      content: { title: `${timed.emoji} ${timed.name} done`, body: "Time's up. It's ticked for you.", data: { open: 'habits' } },
+      content: { title: `${timed.emoji} ${timed.name} done`, body: `Time's up. It's ticked for you.${state.timer?.mode === 'focus' ? '' : then}`, data: { open: 'habits' } },
       trigger: { type: Notifications.SchedulableTriggerInputTypes.DATE, date: new Date(run.endsAt) },
     });
   }
-  const today = dayKey(now);
   const send = async ({ title, body, open, category, habit }, date, day) => {
     if (!later(date)) return;
     await Notifications.scheduleNotificationAsync({ content: { title, body, data: { open, day, ...(habit ? { habit } : {}) }, ...(category ? { categoryIdentifier: category } : {}) }, trigger: { type: Notifications.SchedulableTriggerInputTypes.DATE, date } });
@@ -143,7 +153,10 @@ async function schedule(state) {
       if (hello) await Notifications.scheduleNotificationAsync({ content: { ...hello, data: { open: 'habits' } }, trigger: { type: Notifications.SchedulableTriggerInputTypes.DATE, date: at(day, AWAY_TIME) } });
       continue;
     }
-    for (const r of daysReminders(state, day, today)) await send(r, at(day, r.at), day);
+    for (const r of daysReminders(state, day, today)) {
+      const date = at(day, r.at);
+      if (!isQuiet(quiet, date.getTime())) await send(r, block?.rings && isQuiet(block, date.getTime()) ? new Date(block.rings) : date, day);
+    }
     const rough = settings.off?.quit ? null : roughReminder(state, day);
     if (rough) await send(rough, at(day, rough.at), day);
   }
@@ -185,7 +198,7 @@ async function schedule(state) {
     const soon = date === book;
     if (later(date)) {
       await Notifications.scheduleNotificationAsync({
-        content: { title: soon ? `💇 Haircut due in ${HAIRCUT_SOON} days` : '💇 Haircut time', body: soon ? 'A good moment to book it.' : '4 weeks since the last one. After it, hold this and tap Done, or note it in Settings, under Life.', data: { open: 'today' }, categoryIdentifier: 'haircut' },
+        content: { title: soon ? `💇 Haircut due in ${HAIRCUT_SOON} days` : '💇 Haircut time', body: soon ? 'A good moment to book it.' : '4 weeks since the last one. After it, hold this and tap Done, or log “Haircut” in Money.', data: { open: 'today' }, categoryIdentifier: 'haircut' },
         trigger: { type: Notifications.SchedulableTriggerInputTypes.DATE, date },
       });
     }
