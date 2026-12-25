@@ -2,7 +2,7 @@ import SwiftUI
 import WatchKit
 
 /// A craving, or the urge to scroll: one minute of breathing you can follow with your eyes closed, by the taps on
-/// the wrist. The same light as on the iPhone (HardMoment.js). It needs nothing from the iPhone.
+/// the wrist. The same light as on the iPhone (HardMoment.js). It needs nothing from it, and like there it isn't kept anywhere.
 struct HardMomentView: View {
   @EnvironmentObject private var phone: PhoneLink
   @Environment(\.accessibilityReduceMotion) private var still
@@ -106,7 +106,6 @@ struct HardMomentView: View {
       return
     }
     phone.play(.success)
-    phone.urge(seconds: 60)
     withAnimation { done = true }
     awake.stop()
   }

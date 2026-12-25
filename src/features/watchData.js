@@ -5,9 +5,8 @@
 import { VOICES, linesFor } from './alterLines';
 import { dayKey, parseDay, shiftDay } from './dates';
 import { isCounted, weekOf } from './habitWeek';
-import { CATEGORIES } from './money';
+import { CATEGORIES, catInfo, daySummary } from './money';
 import { phaseFor } from './plan';
-import { fmt } from './planUi';
 import { progression } from './progression';
 import { habitParts, isWeekly, weeklyDoneDay } from './store';
 import { exerciseInfo, isDone, lastTime, sessionName, suggestion, warmupSets, weeksOff } from './training';
@@ -34,13 +33,12 @@ export function watchSnapshot(state, day, { gym = day, rest = null, counts, dran
   );
   const prog = progression(state, day);
   const look = alterLook(state, day, day);
-  const money = moneyProps(state, day);
   const workout = openWorkout(state, gym, rest);
   return {
     day,
     habits,
     alter: { ...voiceOf(state, day, prog.level), color: wornAlter(state, prog.level - 1).color, picture: look.figure, label: look.label },
-    money: { title: money.over ? 'over today' : money.title.toLowerCase(), figure: money.figure, over: money.over, categories: spendChoices(state, day) },
+    money: spending(state, day),
     ...(showsWater(state, day, drankAt) ? { water: { ml: Math.round(waterOn(state, day, counts)), goal: waterTarget(state) } } : {}),
     ...(workout ? { workout } : {}),
   };
@@ -56,12 +54,49 @@ function voiceOf(state, day, level) {
   return lines === todo || lines === done ? { todo, done } : { todo: lines, done: lines };
 }
 
+const toCents = (euros) => Math.round(euros * 100);
+
+/** Money for the watch, in whole cents: today's spends, what today can still spend (only with a budget), and what to log again. */
+function spending(state, day) {
+  const { spent, left } = daySummary(state, day);
+  const { title, figure, over } = moneyProps(state, day);
+  return {
+    // The watch app of builds 9 to 13 can't read the day without these three and the amounts of each category.
+    title: over ? 'over today' : title.toLowerCase(),
+    figure,
+    over,
+    categories: spendChoices(state, day),
+    spent: toCents(spent),
+    ...(left == null ? {} : { left: toCents(left) }),
+    again: spendAgain(state, day),
+  };
+}
+
+const AGAIN = 5;
+const AGAIN_DAYS = 45;
+
+/** Your last spends, each one once, the ones you repeat most first. Not Apple Pay's: those log themselves, and would count twice. */
+function spendAgain(state, day) {
+  const from = shiftDay(day, -AGAIN_DAYS);
+  const seen = new Map();
+  for (const e of state.money.log) {
+    if (e.day < from || e.day > day || !(e.amount > 0) || e.wish || e.est || e.src === 'pay') continue;
+    const key = `${toCents(e.amount)}|${e.cat}|${(e.note || '').toLowerCase()}`;
+    const was = seen.get(key);
+    seen.set(key, { cents: toCents(e.amount), cat: catInfo(e.cat).key, note: e.note, n: (was?.n || 0) + 1, last: was && was.last > e.day ? was.last : e.day });
+  }
+  return [...seen.values()]
+    .sort((a, b) => b.n - a.n || (a.last < b.last ? 1 : a.last > b.last ? -1 : 0))
+    .slice(0, AGAIN)
+    .map(({ cents, cat, note }) => ({ cents, cat, emoji: catInfo(cat).emoji, label: note || catInfo(cat).label, ...(note ? { note } : {}) }));
+}
+
 const ROUND = [5, 10, 2, 20, 1, 50, 100]; // the ones that fit nearly every spend first
 const USUAL = 3;
 const CHOICES = 6;
 const USUAL_DAYS = 120;
 
-/** What you can spend on, the ones you use most first, each with six amounts: yours, then round ones that aren't nearly the same. */
+/** What you can spend on, in the iPhone's order, so each stays in its place. The six amounts are for the watch app of builds 9 to 13. */
 function spendChoices(state, day) {
   const from = shiftDay(day, -USUAL_DAYS);
   const recent = state.money.log.filter((e) => e.day >= from && e.day <= day && e.amount > 0 && !e.wish && !e.est);
@@ -75,10 +110,8 @@ function spendChoices(state, day) {
     for (const amount of ROUND) {
       if (amounts.length < CHOICES && !amounts.some((x) => Math.abs(x - amount) <= amount * 0.12)) amounts.push(amount);
     }
-    return { key, emoji, label, amounts: amounts.sort((a, b) => a - b), uses: spends.length };
-  })
-    .sort((a, b) => b.uses - a.uses)
-    .map(({ uses: _, ...category }) => category);
+    return { key, emoji, label, amounts: amounts.sort((a, b) => a - b) };
+  });
 }
 
 const OPEN_FOR = 6 * 60 * 60 * 1000;
@@ -98,9 +131,11 @@ function openWorkout(state, day, rest) {
     rest: rest?.endsAt || 0,
     at: rest ? Math.max(0, session.exercises.findIndex((e) => e.name === rest.next.name)) : last,
     done: rows.filter((r) => r.done).length,
-    sets: rows.filter((r) => !r.done).map(({ done: _, kg, ...set }) => ({ ...set, load: kg > 0 ? `${fmt(kg)} kg` : '' })),
+    sets: rows.filter((r) => !r.done).map(({ done: _, kg, step, ...set }) => ({ ...set, load: kg > 0 ? `${twoDecimals(kg)} kg` : '', ...(kg > 0 ? { kg: twoDecimals(kg), step } : {}) })),
   };
 }
+
+const twoDecimals = (n) => Math.round(n * 100) / 100;
 
 /** An exercise's sets with the numbers the workout page shows for them in grey (see ExerciseCard in WorkoutLogger.js). */
 function setRows(state, day, ex) {
@@ -129,6 +164,7 @@ function setRows(state, day, ex) {
       reps,
       unit: info.secs ? 's' : 'reps',
       rest: warm ? 60 : info.rest,
+      step: info.step || 2.5,
       done: isDone(set),
     };
   });
@@ -154,7 +190,7 @@ function after(state, a, today) {
   // Days to come and odd values are ignored.
   if (!/^\d{4}-\d{2}-\d{2}$/.test(a.day) || a.day > today) return state;
   if (a.type === 'spend') return withSpend(state, a);
-  if (a.type === 'unspend') return { ...state, money: { ...state.money, log: state.money.log.filter((e) => !(e.id === a.of && e.src === 'watch')) } };
+  if (a.type === 'unspend') return withoutSpend(state, a);
   if (a.type === 'set') return withSet(state, a);
   if (a.type === 'water') return withWater(state, a);
   if (a.type === 'habit' && typeof a.key === 'string') return withHabit(state, a);
@@ -172,14 +208,24 @@ function withWater(state, a) {
 
 function withSpend(state, a) {
   const { day } = a;
-  const amount = Math.round(a.amount * 100) / 100;
-  if (!(amount > 0 && amount <= 10000) || !a.id || state.money.log.some((e) => e.id === a.id)) return state;
+  // Whole cents. The watch app of builds 9 to 13 only sends `amount`, in euros.
+  const cents = Number.isInteger(a.cents) ? a.cents : toCents(a.amount);
+  if (!(cents > 0 && cents <= 1000000) || !a.id || state.money.log.some((e) => e.id === a.id) || state.watchSeen?.includes(a.id)) return state;
+  const note = typeof a.note === 'string' ? a.note.trim().slice(0, 40) : '';
   const cat = CATEGORIES.some((c) => c.key === a.cat) ? a.cat : 'other';
   const { [day]: _, ...noSpend } = state.money.noSpend;
-  return { ...state, money: { ...state.money, log: [...state.money.log, { id: a.id, day, amount, cat, src: 'watch' }], noSpend } };
+  return { ...state, money: { ...state.money, log: [...state.money.log, { id: a.id, day, amount: cents / 100, cat, ...(note ? { note } : {}), src: 'watch' }], noSpend } };
 }
 
-/** Ticks a set of the open workout with the weight it showed and the reps you did, or takes that back. */
+/** Undo on the watch. It can get here before the spend itself, which then has to stay out. */
+function withoutSpend(state, a) {
+  const log = state.money.log.filter((e) => !(e.id === a.of && e.src === 'watch'));
+  if (log.length < state.money.log.length) return { ...state, money: { ...state.money, log } };
+  const seen = state.watchSeen || [];
+  return !a.of || seen.includes(a.of) || state.money.log.some((e) => e.id === a.of) ? state : { ...state, watchSeen: [...seen, a.of].slice(-SEEN) };
+}
+
+/** Ticks a set of the open workout with the weight and the reps you did, or takes that back. */
 function withSet(state, a) {
   const session = state.training.sessions[a.day];
   if (!session || session.finished) return state;
@@ -189,7 +235,9 @@ function withSet(state, a) {
   if (!set || isDone(set) === !!a.done) return state;
   const row = setRows(state, a.day, session.exercises[at])[a.set];
   const reps = a.reps >= 1 && a.reps <= 999 ? Math.round(a.reps) : row.reps;
-  const patch = a.done ? { kg: row.kg, reps, done: true } : { done: false };
+  // Only where there is a weight to change, and the watch could change it.
+  const kg = row.kg > 0 && a.kg > 0 && a.kg <= 1000 ? twoDecimals(a.kg) : row.kg;
+  const patch = a.done ? { kg, reps, done: true } : { done: false };
   const exercises = session.exercises.map((e, i) => (i === at ? { ...e, sets: e.sets.map((x, j) => (j === a.set ? { ...x, ...patch } : x)) } : e));
   const next = { ...session, exercises, ...(a.done ? { lastAt: Date.now() } : {}) };
   return { ...state, training: { ...state.training, sessions: { ...state.training.sessions, [a.day]: next } } };

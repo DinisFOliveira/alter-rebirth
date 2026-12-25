@@ -1,6 +1,8 @@
 import SwiftUI
+import WatchKit
 
 /// What the iPhone sends (features/watchData.js), already worded: almost nothing is worked out here.
+/// What is newer than the first builds is optional: what this watch saved before the update has none of it.
 struct Snapshot: Codable {
   struct Habit: Codable, Identifiable {
     /// The habit's id, or "id:part" for one half of a habit done in parts.
@@ -28,15 +30,27 @@ struct Snapshot: Codable {
     let key: String
     let emoji: String
     let label: String
-    let amounts: [Double]
     var id: String { key }
   }
 
+  /// Something you spent lately, to log again.
+  struct Again: Codable, Identifiable {
+    let cents: Int
+    let cat: String
+    let emoji: String
+    let label: String
+    /// Where it was, when you wrote it.
+    let note: String?
+    var id: String { "\(cents) \(cat) \(label)" }
+  }
+
+  /// In whole cents.
   struct Money: Codable {
-    let title: String
-    let figure: String
-    let over: Bool
+    let spent: Int?
+    /// What today can still spend; under zero when it is over. Missing without a budget.
+    let left: Int?
     let categories: [Category]
+    let again: [Again]?
   }
 
   struct Water: Codable {
@@ -53,6 +67,9 @@ struct Snapshot: Codable {
     let name: String
     let label: String
     let load: String
+    /// The weight in `load`, and how much one tap changes it. Missing when there is none.
+    let kg: Double?
+    let step: Double?
     let reps: Int
     let unit: String
     /// Seconds of rest after it.
@@ -89,8 +106,11 @@ enum Theme {
   static let water = Color(hex: "#4FC3F7")
   static let gold = Color(hex: "#FFE7A3")
   static let night = Color(hex: "#090C20")
-  static let card = Color.white.opacity(0.12)
+  static let card = Color.white.opacity(0.14)
 }
+
+/// The 40 and 41 mm ones, where everything has to be a little smaller.
+let isSmall = WKInterfaceDevice.current().screenBounds.width < 180
 
 extension Color {
   /// "#RRGGBB"; white when it is anything else.
@@ -107,12 +127,23 @@ extension Color {
   }
 }
 
-/// "€5", "€3.50".
-func euros(_ value: Double) -> String {
-  value == value.rounded() ? "€\(Int(value))" : String(format: "€%.2f", value)
+// These don't follow the watch's language: the app writes "€12.50" and "1.25 L" everywhere, with a point.
+
+/// "€5", "€12.50": from whole cents.
+func euros(_ cents: Int) -> String {
+  let whole = abs(cents) / 100
+  let rest = abs(cents) % 100
+  let sign = cents < 0 ? "-" : ""
+  return rest == 0 ? "\(sign)€\(whole)" : "\(sign)€\(whole).\(rest < 10 ? "0" : "")\(rest)"
 }
+
+/// "€8", never under zero: for what is left, where the cents don't matter.
+func wholeEuros(_ cents: Int) -> String { "€\((abs(cents) + 50) / 100)" }
 
 /// "750 ml", "1.25 L".
 func litres(_ ml: Int) -> String {
-  ml < 1000 ? "\(ml) ml" : "\((Double(ml) / 1000).formatted(.number.precision(.fractionLength(0...2)))) L"
+  ml < 1000 ? "\(ml) ml" : "\(short((Double(ml) / 10).rounded() / 100)) L"
 }
+
+/// "67.5", "70": no zeros that say nothing.
+func short(_ number: Double) -> String { String(format: "%g", number) }

@@ -13,6 +13,8 @@ final class PhoneLink: NSObject, ObservableObject, WCSessionDelegate {
   @Published private(set) var party = false
   /// What was just logged, with a way back. It goes away by itself.
   @Published private(set) var note: Note?
+  /// The spend just logged, while the page that says so is open.
+  @Published private(set) var receipt: Receipt?
   /// The rest being counted down.
   @Published private(set) var rest: Rest?
   @Published private var pending = Pending() {
@@ -22,7 +24,16 @@ final class PhoneLink: NSObject, ObservableObject, WCSessionDelegate {
   struct Note: Identifiable {
     let id = UUID()
     let text: String
+    /// Millilitres, when it is about water: the next glass adds up to it.
+    let ml: Int
     let undo: () -> Void
+  }
+
+  struct Receipt: Identifiable {
+    /// The spend's.
+    let id: String
+    let cents: Int
+    let emoji: String
   }
 
   struct Rest: Equatable {
@@ -42,11 +53,20 @@ final class PhoneLink: NSObject, ObservableObject, WCSessionDelegate {
     let ml: Int
   }
 
+  /// Under zero when it takes one back.
+  private struct Spend: Codable {
+    let id: String
+    let day: String
+    let cents: Int
+  }
+
   /// Done here and not in a snapshot yet. Ticks by habit, sets by their key.
   private struct Pending: Codable {
     var ticks: [String: Tick] = [:]
     var sets: [String: Tick] = [:]
     var sips: [Sip] = []
+    /// Optional because what an older version saved has none, and it still has to be read.
+    var spends: [Spend]?
   }
 
   /// Not handed over yet: the link takes a moment to be ready when the app opens, and a message can get lost.
@@ -125,6 +145,23 @@ final class PhoneLink: NSObject, ObservableObject, WCSessionDelegate {
     return max(0, pending.sips.filter { $0.day == Self.today }.reduce(known) { $0 + $1.ml })
   }
 
+  /// Spends of today, in cents, that the iPhone doesn't know yet.
+  private var unheard: Int {
+    (pending.spends ?? []).filter { $0.day == Self.today }.reduce(0) { $0 + $1.cents }
+  }
+
+  /// What today can still spend, in cents; under zero when it is over. Nil without a budget, or when the iPhone said nothing today.
+  var left: Int? {
+    guard !isOld, let left = snapshot?.money.left else { return nil }
+    return left - unheard
+  }
+
+  /// What you spent today, in cents. Nil when the iPhone said nothing today.
+  var spentToday: Int? {
+    guard !isOld, let spent = snapshot?.money.spent else { return nil }
+    return max(0, spent + unheard)
+  }
+
   var workout: Snapshot.Workout? {
     guard let workout = snapshot?.workout, workout.until > Date().timeIntervalSince1970 * 1000 else { return nil }
     return workout
@@ -149,44 +186,75 @@ final class PhoneLink: NSObject, ObservableObject, WCSessionDelegate {
     }
   }
 
-  func spend(_ amount: Double, _ category: Snapshot.Category) {
-    let id = UUID().uuidString
-    send(["id": id, "type": "spend", "day": Self.today, "amount": amount, "cat": category.key])
-    play(.success)
-    show("\(euros(amount)) \(category.label)") { [weak self] in
-      self?.takeBack(id, ["type": "unspend", "of": id])
-    }
+  func spend(_ cents: Int, on category: Snapshot.Category) {
+    spend(cents, cat: category.key, emoji: category.emoji, note: nil)
   }
 
+  func spend(again last: Snapshot.Again) {
+    spend(last.cents, cat: last.cat, emoji: last.emoji, note: last.note)
+  }
+
+  private func spend(_ cents: Int, cat: String, emoji: String, note: String?) {
+    // A second tap while the first one is being shown is the same finger.
+    guard cents > 0, receipt == nil else { return }
+    let id = UUID().uuidString
+    // `amount` is only for an iPhone app from before the cents.
+    var action: [String: Any] = ["id": id, "type": "spend", "day": Self.today, "cents": cents, "amount": Double(cents) / 100, "cat": cat]
+    if let note { action["note"] = note }
+    pending.spends = (pending.spends ?? []) + [Spend(id: id, day: Self.today, cents: cents)]
+    send(action)
+    play(.success)
+    receipt = Receipt(id: id, cents: cents, emoji: emoji)
+  }
+
+  func closeReceipt() { receipt = nil }
+
+  func undoReceipt() {
+    guard let done = receipt else { return }
+    receipt = nil
+    play(.click)
+    if neverLeft(done.id) {
+      pending.spends = (pending.spends ?? []).filter { $0.id != done.id }
+      return
+    }
+    let id = UUID().uuidString
+    pending.spends = (pending.spends ?? []) + [Spend(id: id, day: Self.today, cents: -done.cents)]
+    send(["id": id, "type": "unspend", "day": Self.today, "of": done.id])
+  }
+
+  /// A glass. Two in a row are one bottle: they add up in what you read, and in what Undo takes back.
   func drink(_ ml: Int) {
+    pour(ml)
+    play(.success)
+    let before = note?.ml ?? 0
+    // The iPhone refuses more than two litres at once.
+    let all = before + ml > 2000 ? ml : before + ml
+    show("+\(all) ml · \(litres(water))", ml: all) { [weak self] in self?.pour(-all) }
+  }
+
+  private func pour(_ ml: Int) {
     let sip = Sip(id: UUID().uuidString, day: Self.today, ml: ml)
     pending.sips.append(sip)
     send(["id": sip.id, "type": "water", "day": sip.day, "ml": ml])
-    guard ml > 0 else { return }
-    play(.success)
-    show("+\(ml) ml · \(litres(water))") { [weak self] in self?.drink(-ml) }
   }
 
-  func finish(_ set: Snapshot.WorkoutSet, reps: Int) {
+  func finish(_ set: Snapshot.WorkoutSet, reps: Int, kg: Double?) {
     guard let day = workout?.day else { return }
-    mark(set, day, done: true, reps: reps)
+    mark(set, day, done: true, reps: reps, kg: kg)
     play(.success)
     if !setsLeft.isEmpty { count(Rest(from: Date(), ends: Date().addingTimeInterval(Double(set.rest)))) }
     show("\(set.label) done") { [weak self] in
       self?.skipRest()
-      self?.mark(set, day, done: false, reps: reps)
+      self?.mark(set, day, done: false, reps: reps, kg: nil)
     }
   }
 
-  private func mark(_ set: Snapshot.WorkoutSet, _ day: String, done: Bool, reps: Int) {
+  private func mark(_ set: Snapshot.WorkoutSet, _ day: String, done: Bool, reps: Int, kg: Double?) {
     let tick = Tick(id: UUID().uuidString, day: day, done: done)
     pending.sets[set.key] = tick
-    send(["id": tick.id, "type": "set", "day": day, "ex": set.ex, "set": set.set, "name": set.name, "reps": reps, "done": done])
-  }
-
-  /// A hard moment you breathed through.
-  func urge(seconds: Int) {
-    send(["id": UUID().uuidString, "type": "urge", "day": Self.today, "at": Int(Date().timeIntervalSince1970 * 1000), "secs": seconds])
+    var action: [String: Any] = ["id": tick.id, "type": "set", "day": day, "ex": set.ex, "set": set.set, "name": set.name, "reps": reps, "done": done]
+    if let kg { action["kg"] = kg }
+    send(action)
   }
 
   func skipRest() {
@@ -213,8 +281,8 @@ final class PhoneLink: NSObject, ObservableObject, WCSessionDelegate {
     play(.click)
   }
 
-  private func show(_ text: String, undo: @escaping () -> Void) {
-    let next = Note(text: text, undo: undo)
+  private func show(_ text: String, ml: Int = 0, undo: @escaping () -> Void) {
+    let next = Note(text: text, ml: ml, undo: undo)
     note = next
     DispatchQueue.main.asyncAfter(deadline: .now() + 5) { [weak self] in
       if self?.note?.id == next.id { self?.note = nil }
@@ -238,14 +306,13 @@ final class PhoneLink: NSObject, ObservableObject, WCSessionDelegate {
     flush()
   }
 
-  /// Undoes an action: if it is still waiting for the iPhone to be near, it just never goes.
-  private func takeBack(_ id: String, _ action: [String: Any]) {
+  /// Stops an action that is still waiting for the iPhone to be near. False when it is too late: then the iPhone has to
+  /// be told to take it back.
+  private func neverLeft(_ id: String) -> Bool {
     let waiting = WCSession.default.outstandingUserInfoTransfers.first { $0.userInfo["id"] as? String == id }
-    if let waiting {
-      waiting.cancel()
-      return
-    }
-    send(action.merging(["id": UUID().uuidString, "day": Self.today]) { old, _ in old })
+    guard let waiting else { return false }
+    waiting.cancel()
+    return true
   }
 
   /// At once when the iPhone is near (it wakes the app up), or in iOS's own queue, which waits for it.
@@ -302,6 +369,7 @@ final class PhoneLink: NSObject, ObservableObject, WCSessionDelegate {
       var left = self.pending
       left.ticks = left.ticks.filter { !confirmed.contains($0.value.id) && $0.value.day == Self.today }
       left.sips = left.sips.filter { !confirmed.contains($0.id) && $0.day == Self.today }
+      left.spends = left.spends?.filter { !confirmed.contains($0.id) && $0.day == Self.today }
       left.sets = left.sets.filter { !confirmed.contains($0.value.id) && $0.value.day == next.workout?.day }
       self.pending = left
       // A rest started on the iPhone is counted here too.
