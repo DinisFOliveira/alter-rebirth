@@ -1,8 +1,5 @@
 import XCTest
 
-/// The simulator's pretend face answers to these.
-@_silgen_name("notify_post") private func notify_post(_ name: UnsafePointer<CChar>) -> UInt32
-
 /// Swipes from page to page starting on buttons, as a thumb does, and checks that none of them is pressed. Then a
 /// plain tap on the same ones, which has to work. It also photographs every page.
 final class PhoneTests: XCTestCase {
@@ -225,7 +222,7 @@ final class PhoneTests: XCTestCase {
   func testBlur() {
     open()
     sleep(8)
-    gallery("blur", only: "WALLET")
+    gallery("blur", only: "What you have")
     let springboard = XCUIApplication(bundleIdentifier: "com.apple.springboard")
     let total = app.descendants(matching: .any).matching(NSPredicate(format: "label ENDSWITH 'in total'")).firstMatch
     let tap = {
@@ -235,23 +232,30 @@ final class PhoneTests: XCTestCase {
       for name in ["Allow", "OK"] where springboard.buttons[name].exists { springboard.buttons[name].tap(); sleep(2) }
     }
     tap()
+    XCTAssertTrue(any("Tap to show").waitForExistence(timeout: 15), "The link didn't open the wallet")
+    sleep(5) // the question comes when the app is on screen, and the simulator is slow
     shoot("blur-1-asks")
-    _ = notify_post("com.apple.BiometricKit_Sim.pearl.nomatch")
-    sleep(3)
+    face("nomatch")
     shoot("blur-2-not-you")
     for name in ["Cancel"] where springboard.buttons[name].exists { springboard.buttons[name].tap() }
-    sleep(2)
+    sleep(3)
     shoot("blur-3-still")
     XCTAssertFalse(total.exists, "Shown to somebody else")
     XCUIDevice.shared.press(.home)
     sleep(2)
     tap()
+    sleep(5)
     shoot("blur-4-asks-again")
-    _ = notify_post("com.apple.BiometricKit_Sim.pearl.match")
-    sleep(3)
+    face("match")
     shoot("blur-5-shown")
     XCTAssertTrue(total.waitForExistence(timeout: 5), "Face ID said yes and it is still blurred\n\(app.debugDescription)")
-    gallery("shown", only: "WALLET")
+    gallery("shown", only: "What you have")
+  }
+
+  /// Holds a face in front of the simulator, known ("match") or not: the workflow reads the file and does it.
+  private func face(_ whose: String) {
+    try? whose.write(to: folder.appendingPathComponent("face"), atomically: true, encoding: .utf8)
+    sleep(5)
   }
 
   /// Every widget as the iPhone itself draws it: in the gallery, with what the app has just handed them.
