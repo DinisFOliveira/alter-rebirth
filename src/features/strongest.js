@@ -3,8 +3,8 @@
  *
  * A kilo doesn't cost the same everywhere: who benches 100 kg moves some 236 on the leg press and 17 in each hand on a
  * lateral raise. TYPICAL says how much, so any set becomes points: 100 is as strong as that person, in every exercise
- * and in every muscle. A muscle is the average of your best exercises for it. Free weights count double, because 60 kg
- * on a machine isn't 60 kg on the one in another gym.
+ * and in every muscle. A muscle goes by your best exercise for it, and gets up to 7% more when others back it up. Doing
+ * more never takes points away.
  */
 import { EXERCISES, PARTS, partsOf } from './exercises';
 import { e1rm } from './training';
@@ -57,9 +57,11 @@ const OWN = {
 /** More repetitions than this say little about how strong you are: the rest is stamina. */
 export const MOST_REPS = 12;
 const MOST_OWN = 20;
-/** Only your best few exercises for a muscle make the average, and none far under the best: that was a light one. */
+/** An exercise as good as this part of your best one backs it up, and this many can. */
+const BACKED = 0.9;
 const MOST = 3;
-const LIGHT = 0.75;
+/** Where an exercise only helps, it says less: a leg press tells something about your glutes too. */
+const HELPS = 0.7;
 
 export const PLACES = Object.keys(PARTS);
 export const labelOf = (part) => PARTS[part].label;
@@ -68,27 +70,39 @@ const counts = (lift) => Object.hasOwn(TYPICAL, lift);
 /** The muscles an exercise gives points to. */
 export const placesOf = (lift) => (counts(lift) ? partsOf(lift).main : []);
 
-/** What a best set is worth: `v` is its estimated max, or the repetitions with your own weight (see worth in board.js). */
-export const pointsFor = (lift, v) => ((own(lift) ? e1rm(BODY * (OWN[lift] || 1), Math.min(v, MOST_OWN)) : v) / TYPICAL[lift]) * 100;
-
 /**
- * Someone's points in a muscle: { points, from: [{ lift, points }] }, the exercise that says the most first, or null.
- * `best`: { lift: v }. Without an exercise for the muscle itself, the ones where it helps tell: a leg press says
- * something about your glutes too.
+ * What a set is worth, to compare it with others of that exercise: kilos of an estimated max, or repetitions with your own
+ * weight. Kilos on a belt become the repetitions they are as hard as.
  */
+export function worth(lift, [kg, reps]) {
+  if (!own(lift)) return e1rm(kg, Math.min(reps, MOST_REPS));
+  if (!(kg > 0)) return reps;
+  const body = BODY * (OWN[lift] || 1);
+  return 30 * (e1rm(body + kg, Math.min(reps, MOST_REPS)) / body - 1);
+}
+/** What it is worth in points: many repetitions in a row are stamina, not strength. */
+export const capped = (lift, v, kg = 0) => (own(lift) && !(kg > 0) ? Math.min(v, MOST_OWN) : v);
+
+/** "60 kg × 8", "12 reps", and "+20 kg × 6" with a belt. */
+export const setText = (lift, kg, reps) => (kg > 0 ? `${own(lift) ? '+' : ''}${Math.round(kg * 100) / 100} kg × ${reps}` : `${reps} rep${reps === 1 ? '' : 's'}`);
+
+/** The points of an exercise, by what your best set of it is worth. */
+export const pointsFor = (lift, v) => ((own(lift) ? e1rm(BODY * (OWN[lift] || 1), v) : v) / TYPICAL[lift]) * 100;
+
+/** Someone's points in a muscle: { points, from: [{ lift, points }] }, the exercise that says the most first, or null. `best`: { lift: v }. */
 export function pointsIn(best, part) {
-  const known = Object.keys(best).filter(counts);
-  const main = known.filter((lift) => partsOf(lift).main.includes(part));
-  const these = main.length ? main : known.filter((lift) => partsOf(lift).help.includes(part));
-  if (!these.length) return null;
-  const all = these.map((lift) => ({ lift, points: pointsFor(lift, best[lift]), weight: ['barbell', 'dumbbell'].includes(EXERCISES[lift].equip) ? 2 : 1 }));
-  const top = Math.max(...all.map((x) => x.points));
-  const from = all
-    .filter((x) => x.points >= top * LIGHT)
-    .sort((a, b) => b.weight - a.weight || b.points - a.points || a.lift.localeCompare(b.lift))
-    .slice(0, MOST);
-  const sum = from.reduce((n, x) => n + x.weight, 0);
-  return { points: from.reduce((n, x) => n + x.points * x.weight, 0) / sum, from, helped: !main.length };
+  const from = Object.keys(best)
+    .filter(counts)
+    .flatMap((lift) => {
+      const { main, help } = partsOf(lift);
+      const share = main.includes(part) ? 1 : help.includes(part) ? HELPS : 0;
+      return share ? [{ lift, points: pointsFor(lift, best[lift]) * share }] : [];
+    })
+    .sort((a, b) => b.points - a.points || a.lift.localeCompare(b.lift));
+  if (!from.length) return null;
+  const least = from[0].points * BACKED;
+  const sum = Array.from({ length: MOST }, (_, i) => Math.max(from[i]?.points || 0, least)).reduce((a, b) => a + b, 0);
+  return { points: sum / (1 + (MOST - 1) * BACKED), from: from.slice(0, MOST).filter((x) => x.points >= least) };
 }
 
 const whole = (points) => Math.floor(points + 1e-6);
@@ -103,13 +117,13 @@ export function toBeat(sets, best, part, rival) {
   const tries = lifts.flatMap((lift) => {
     const [kg0, reps0] = sets[lift];
     const wins = (v) => whole(pointsIn({ ...best, [lift]: v }, part).points) > rival;
-    if (own(lift)) {
+    if (own(lift) && !(kg0 > 0)) {
       for (let reps = reps0 + 1; reps <= MOST_OWN; reps += 1) if (wins(reps)) return [{ lift, kg: 0, reps, more: reps / reps0 }];
       return [];
     }
     const reps = Math.min(reps0, MOST_REPS);
     const step = EXERCISES[lift].step || 2.5;
-    for (let kg = Math.floor(kg0 / step) * step + step; kg <= kg0 * 2 + step; kg += step) if (wins(e1rm(kg, reps))) return [{ lift, kg, reps, more: kg / kg0 }];
+    for (let kg = Math.floor(kg0 / step) * step + step; kg <= kg0 * 2 + step; kg += step) if (wins(worth(lift, [kg, reps]))) return [{ lift, kg, reps, more: kg / kg0 }];
     return [];
   });
   return tries.sort((a, b) => a.more - b.more)[0] || null;

@@ -7,6 +7,7 @@ import { joinGroup, leaveGroup, startGroup } from './boardApi';
 import BoardBody from './BoardBody';
 import { monthName } from './cardRules';
 import { Button, Card, Segments } from './components';
+import { metalOf } from './metals';
 import { askDelete, dayName, moneyStyles as ui, TextLink } from './moneyUi';
 import { shortDate } from './plan';
 import { looks, monthDays, raceOf } from './race';
@@ -248,14 +249,15 @@ function Feed({ board, look, today }) {
 }
 
 /** A place in the table. Tap it and that line stands out. */
-function Row({ row: { rank, name, me, value, sub, more }, look, picked, onPress }) {
+function Row({ row: { rank, name, me, value, sub, score, from }, look, picked, onPress }) {
+  const metal = from ? metalOf(score) : null; // only for a muscle
   return (
     <Pressable
       onPress={onPress}
       disabled={!onPress}
       accessibilityRole={onPress ? 'button' : undefined}
       accessibilityState={{ selected: picked }}
-      accessibilityLabel={`${rank ? `${rank}. ` : ''}${me ? `You, ${name}` : name}, ${value}, ${sub}`}
+      accessibilityLabel={`${rank ? `${rank}. ` : ''}${me ? `You, ${name}` : name}, ${value}, ${metal ? `${metal.name}, ` : ''}${sub}`}
       accessibilityHint={onPress ? 'Shows only this line' : undefined}
       style={({ pressed }) => [styles.row, me && styles.mine, picked && { borderColor: look.color }, pressed && { opacity: 0.7 }]}
     >
@@ -269,11 +271,13 @@ function Row({ row: { rank, name, me, value, sub, more }, look, picked, onPress 
           {me ? <Text style={styles.you}> · you</Text> : null}
         </Text>
         <Text style={styles.sub} numberOfLines={1}>
-          {more ? `+${more} · ` : ''}
           {sub}
         </Text>
       </View>
-      <Text style={styles.value}>{value}</Text>
+      <View style={{ alignItems: 'flex-end' }}>
+        <Text style={styles.value}>{value}</Text>
+        {metal ? <Text style={[styles.metal, { color: metal.color }]}>{metal.name}</Text> : null}
+      </View>
     </Pressable>
   );
 }
@@ -300,6 +304,7 @@ const styles = accentStyles(() => ({
   you: { color: colors.muted, fontSize: 14, fontWeight: '500' },
   sub: { color: colors.muted, fontSize: 13, marginTop: 1, ...num },
   value: { color: colors.text, fontSize: 16, ...numBold },
+  metal: { fontSize: 13, fontWeight: '700', marginTop: 1 },
   note: { color: colors.muted, fontSize: 13, lineHeight: 19, textAlign: 'center', marginBottom: 16, paddingHorizontal: 8 },
   code: { color: colors.text, fontSize: 30, marginVertical: 10, ...pixel },
 }));

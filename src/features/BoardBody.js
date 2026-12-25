@@ -1,50 +1,18 @@
-import React, { useEffect, useState } from 'react';
-import { Animated, Easing, Platform, Pressable, StyleSheet, Text, View } from 'react-native';
+import React, { useState } from 'react';
+import { Pressable, Text, View } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
 import { bodyOf, heldTable, nextMuscle, planFor, sharedLifts, standing } from './board';
+import BodyScan from './BodyScan';
 import { Card } from './components';
 import { Chip } from './moneyUi';
 import { BodyMap } from './MuscleMap';
 import { raceOf } from './race';
 import RaceChart, { Badge } from './RaceChart';
-import { useStill } from './slowClock';
 import { labelOf, PLACES } from './strongest';
 import { accentStyles, colors, MIN_TAP, num, numBold } from './theme';
 
-const SCAN_MS = 1100;
 /** This close behind, someone can take a muscle in a workout or two. */
 const CLOSE = 0.05;
-
-/** A dark body that gets its colours from the feet up, once. */
-function Scan({ dark, children }) {
-  const [height, setHeight] = useState(0);
-  const [clock] = useState(() => new Animated.Value(0));
-  const still = useStill();
-  useEffect(() => {
-    if (still == null || !height) return undefined;
-    if (still) {
-      clock.setValue(1);
-      return undefined;
-    }
-    const run = Animated.timing(clock, { toValue: 1, duration: SCAN_MS, delay: 150, easing: Easing.inOut(Easing.cubic), useNativeDriver: Platform.OS !== 'web' });
-    run.start();
-    return () => run.stop();
-  }, [clock, still, height]);
-  const go = (from, to) => clock.interpolate({ inputRange: [0, 1], outputRange: [from, to] });
-  return (
-    <View onLayout={(e) => setHeight(e.nativeEvent.layout.height)}>
-      <View pointerEvents="none">{dark}</View>
-      {height ? (
-        <>
-          <Animated.View style={[StyleSheet.absoluteFill, { overflow: 'hidden', transform: [{ translateY: go(height, 0) }] }]}>
-            <Animated.View style={{ transform: [{ translateY: go(-height, 0) }] }}>{children}</Animated.View>
-          </Animated.View>
-          <Animated.View pointerEvents="none" style={[styles.beam, { opacity: clock.interpolate({ inputRange: [0, 0.05, 0.9, 1], outputRange: [0, 0.9, 0.9, 0] }), transform: [{ translateY: go(height, 0) }] }]} />
-        </>
-      ) : null}
-    </View>
-  );
-}
 
 /** Whose every muscle is, on one body, and how to take the one you tap. `table` draws rows of people. */
 export default function BoardBody({ board, look, today, table }) {
@@ -92,9 +60,9 @@ export default function BoardBody({ board, look, today, table }) {
           ))}
         </View>
         <View accessible accessibilityRole="image" accessibilityLabel={PLACES.map((m) => `${labelOf(m)}: ${whose(m) || 'nobody'}`).join(', ')} style={styles.map}>
-          <Scan dark={<BodyMap loads={{}} tag="dark" width={280} complex />}>
+          <BodyScan dark={<BodyMap loads={{}} tag="dark" width={280} complex />}>
             <BodyMap loads={loads} picked={muscle} onPick={pick} tag="friends" width={280} complex outline={colors.accentText} />
-          </Scan>
+          </BodyScan>
         </View>
         <View style={styles.panel} accessible accessibilityLiveRegion="polite">
           {place ? <Text style={styles.place}>{place}</Text> : null}
@@ -149,7 +117,7 @@ export default function BoardBody({ board, look, today, table }) {
               <RaceChart lines={race.lines} look={look} about={`body ${muscle} ${lift}`} unit={unit} ends={['12 weeks ago', 'Now']} picked={null} label={`${lift || labelOf(muscle)}. ${race.rows.map((r) => `${r.rank}. ${r.name}, ${r.value}`).join('. ')}`} />
             </View>
           ) : null}
-          <Text style={styles.foot}>{lift ? 'By estimated max of the best set in 12 weeks.' : 'Points: 100 is as strong as someone who benches 100 kg. Every exercise counts by how hard its kilos are, and your best three make the average.'}</Text>
+          <Text style={styles.foot}>{lift ? 'By the best set in 12 weeks, as an estimated max.' : 'Points say how hard the kilos are in each exercise. Gold is stronger than about half of lifters.'}</Text>
         </Card>
       ) : null}
     </>
@@ -172,7 +140,6 @@ const styles = accentStyles(() => ({
   muted: { color: colors.muted, fontSize: 14, fontWeight: '500', ...num },
   more: { flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 4, minHeight: MIN_TAP, marginBottom: -10 },
   moreText: { color: colors.accentText, fontSize: 15, fontWeight: '600' },
-  beam: { position: 'absolute', left: 6, right: 6, top: -1, height: 2, borderRadius: 1, backgroundColor: colors.accentText },
   grid: { flexDirection: 'row', flexWrap: 'wrap', marginTop: 10 },
   cell: { width: '50%', flexDirection: 'row', alignItems: 'center', gap: 9, minHeight: MIN_TAP + 4, paddingRight: 6 },
   cellName: { color: colors.text, fontSize: 14, fontWeight: '600' },

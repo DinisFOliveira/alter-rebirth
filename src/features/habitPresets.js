@@ -30,6 +30,11 @@ export const PLAN_HABITS = {
 /** Ticked by a logged night (or a review) of 7 h or more. */
 export const SLEEP_HABIT = 'Sleep 7+ h';
 
+/** Ticked when the day's food reaches its targets. */
+export const MACROS_HABIT = 'Macros';
+/** Ticked by the evening review: by what you write, and by the wins you pick. */
+export const REVIEW_HABITS = { journal: 'Journal', win: 'Daily win', three: '3 good things' };
+
 /** Core habits for a fresh install: a day is "perfect" when all of these are done. */
 export const DEFAULT_CORE = [PLAN_HABITS.weighIn, PLAN_HABITS.logFood, PLAN_HABITS.protein, 'Creatine'];
 
@@ -58,7 +63,7 @@ export const HABIT_GROUPS = [
       ['10,000 steps', '🚶', 'body', { was: 'Walk 10,000 steps' }],
       ['Stretch', '🤸', 'body', { min: 5, note: '5 min', was: 'Stretch 5 min' }],
       ['3L of water', '💧', 'body', { was: 'Drink 3L of water' }],
-      ['Macros', '🍎', 'body', { note: "reach the day's targets", was: 'Hit my macros' }],
+      [MACROS_HABIT, '🍎', 'body', { note: "reach the day's targets", was: 'Hit my macros' }],
       ['Creatine', '🥤', 'body', { when: 'morning', was: 'Take creatine' }],
       ['Vitamins', '💊', 'body', { when: 'morning', was: 'Take vitamins' }],
       ['Omega-3', '🐟', 'body', { when: 'morning' }],
@@ -72,7 +77,7 @@ export const HABIT_GROUPS = [
     emoji: '🧘',
     habits: [
       ['Meditate', '🧘', 'spirit', { min: 10, when: 'morning', note: '10 min', was: 'Meditate 10 min' }],
-      ['Journal', '📓', 'spirit', { when: 'evening', was: 'Write in journal' }],
+      [REVIEW_HABITS.journal, '📓', 'spirit', { when: 'evening', was: 'Write in journal' }],
       ['Read', '📖', 'mind', { min: 20, when: 'evening', note: '20 min', was: 'Read for 20 min' }],
       ['Language', '🗣️', 'mind', { min: 30, note: '30 min', was: 'Learn a language 30 min' }],
       ['Hobby time', '🎨', 'mind', { min: 30, note: '30 min' }],
@@ -130,13 +135,13 @@ export const HABIT_GROUPS = [
     title: 'Mood & mind',
     emoji: '💙',
     habits: [
-      ['3 good things', '🙏', 'spirit', { when: 'evening', note: 'from today', was: 'Three good things today' }],
+      [REVIEW_HABITS.three, '🙏', 'spirit', { when: 'evening', note: 'from today', was: 'Three good things today' }],
       ['Talk to someone', '💬', 'spirit', { was: 'Talked to someone today' }],
       ['Kind gesture', '🤝', 'spirit', { was: 'One kind gesture' }],
       ['Breathe', '🌬️', 'spirit', { min: 2, note: '2 min', was: 'Breathe 2 min' }],
       ['Get outside', '🌳', 'spirit', { min: 10, note: '10 min', was: '10 min outside' }],
       ['Free writing', '✍️', 'mind', { min: 5, note: '5 min', was: 'Free writing 5 min' }],
-      ['Daily win', '🏅', 'spirit', { when: 'evening', note: 'write one down', was: 'Write down a win' }],
+      [REVIEW_HABITS.win, '🏅', 'spirit', { when: 'evening', note: 'write one down', was: 'Write down a win' }],
       ['Cold shower', '🥶', 'discipline', { when: 'morning' }],
     ],
   },
