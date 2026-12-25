@@ -4,11 +4,11 @@ import { Ionicons } from '@expo/vector-icons';
 import { requireOptionalNativeModule } from 'expo';
 import { Button } from './components';
 import { useHealth } from './health';
-import { minuteGoal, stepGoal } from './healthData';
+import { goalOf, goalText, kindOf } from './habitGoals';
+import { minuteGoal } from './healthData';
 import { howItTicks, needsGoal } from './selfTicks';
 import { useStore } from './store';
 import { accentStyles, colors, MIN_TAP, pixelBold } from './theme';
-import { isWaterHabit } from './water';
 
 // Expo Go and the browser don't have it, and there Shortcuts has no actions of ours either.
 const installed = !!requireOptionalNativeModule('AlterShortcuts');
@@ -25,14 +25,16 @@ export default function HabitAuto({ habit }) {
   const { state } = useStore();
   const [open, setOpen] = useState(false);
   const { on } = useHealth();
-  const counted = stepGoal(habit.name) || minuteGoal(habit) || isWaterHabit(habit);
-  const how = howItTicks(habit.name) || (counted ? 'when Apple Health counts it' : null);
+  const kind = kindOf(habit);
+  const mine = kind === 'sleep' ? `after a night of ${goalText(goalOf(state, habit))} or more` : howItTicks(habit.name);
+  const counted = !mine && (kind || minuteGoal(habit));
+  const how = mine || (counted ? 'when Apple Health counts it' : null);
   if (how) {
     return (
       <View style={styles.row} accessible>
         <Ionicons name="flash" size={18} color={colors.gold} />
         <Text style={styles.text}>
-          Ticks itself {how}.{counted && !on && !howItTicks(habit.name) ? ' Connect Apple Health in Settings.' : ''}
+          Ticks itself {how}.{counted && !on ? ' Connect Apple Health in Settings.' : ''}
           {needsGoal(habit.name) && !state.nutrition?.goal ? ' First it needs your calorie goal: set it in Train, under Food.' : ''}
         </Text>
       </View>

@@ -2,10 +2,12 @@ import React, { useEffect, useState } from 'react';
 import { ActivityIndicator, Pressable, StyleSheet, Text, TextInput, View } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
 import AccountSheet from './AccountSheet';
+import Blurred from './Blurred';
 import { Button, Card, IconButton, KEYBOARD_DONE, ProgressBar, PromptModal, showActions } from './components';
 import { addDays, dayKey, parseDay } from './dates';
 import { costPerWorkout } from './life';
 import { WISH_WAIT, autoSaved, eur, goalStatus, parseEuros, wishStatus } from './money';
+import { hideMoney, showMoney, useMoneyShown } from './moneyLock';
 import { askDelete, Chip, dayName, moneyStyles as ui, TextLink } from './moneyUi';
 import { celebrate } from './Party';
 import { shortDate } from './plan';
@@ -21,19 +23,31 @@ export default function MoneyWallet({ now, today, live }) {
   const { state, setPref, markStep } = useStore();
   const { accounts } = state.money;
   const [open, setOpen] = useState(null); // {} to add an account, { id } for one of yours
-  const hide = !!state.prefs?.hideMoney;
-  const onHide = () => {
-    setPref('hideMoney', !hide);
-    if (!hide) showToast('Hidden here and on the widget');
+  const blurs = !!state.prefs?.hideMoney;
+  const shown = useMoneyShown();
+  const hide = blurs && !shown;
+  const onHide = async () => {
+    if (hide) {
+      if (await showMoney()) showToast('Shown for now', { label: 'Always show', onPress: () => setPref('hideMoney', false) });
+      return;
+    }
+    hideMoney();
+    if (blurs) return;
+    setPref('hideMoney', true);
+    showToast('Blurred here and on the widget');
+  };
+  // An account says how much is in it, so it asks too.
+  const openAccount = async (id) => {
+    if (!hide || (await showMoney())) setOpen({ id });
   };
 
   // A round number in the wallet, once.
   const step = stepReached(state.money);
   useEffect(() => {
-    if (!step) return;
+    if (!step || hide) return;
     markStep(step);
     celebrate({ key: `step-${step}`, emoji: '💰', title: `${eur(step)} in your wallet`, sub: 'You built that. Keep going.' });
-  }, [step, markStep]);
+  }, [step, hide, markStep]);
 
   return (
     <>
@@ -45,7 +59,7 @@ export default function MoneyWallet({ now, today, live }) {
             <TextLink label="＋ Account" onPress={() => setOpen({})} />
           </View>
           {accounts.map((a) => (
-            <AccountRow key={a.id} account={a} today={today} live={live[a.kind]} hide={hide} onPress={() => setOpen({ id: a.id })} />
+            <AccountRow key={a.id} account={a} today={today} live={live[a.kind]} hide={hide} onPress={() => openAccount(a.id)} />
           ))}
         </Card>
       ) : null}
@@ -77,11 +91,18 @@ function Total({ money, today, hide, onHide, onAdd }) {
     <Card>
       <View style={[ui.rowBetween, { marginVertical: -8 }]}>
         <Text style={ui.kicker}>YOUR WALLET</Text>
-        <IconButton icon={hide ? 'eye-off-outline' : 'eye-outline'} label={hide ? 'Show the amounts' : 'Hide the amounts, on the widget too'} size={20} onPress={onHide} />
+        <IconButton icon={hide ? 'eye-outline' : 'eye-off-outline'} label={hide ? 'Show the amounts' : 'Blur the amounts, on the widget too'} size={20} onPress={onHide} />
       </View>
-      <Text style={styles.total} numberOfLines={1} adjustsFontSizeToFit accessibilityLabel={hide ? 'Amounts hidden' : `${eur(total)} in total`}>
-        {hide ? HIDDEN : eur(total)}
-      </Text>
+      {hide ? (
+        <Pressable onPress={onHide} accessibilityRole="button" accessibilityLabel="Amounts hidden" accessibilityHint="Shows them" style={({ pressed }) => [styles.hidden, pressed && { opacity: 0.6 }]}>
+          <Blurred text="€8,888" size={36} />
+          <Text style={ui.small}>Tap to show</Text>
+        </Pressable>
+      ) : (
+        <Text style={styles.total} numberOfLines={1} adjustsFontSizeToFit accessibilityLabel={`${eur(total)} in total`}>
+          {eur(total)}
+        </Text>
+      )}
       {!hide && change && change.by !== 0 ? (
         <Text style={[ui.line, { color: change.by > 0 ? colors.accent2 : colors.text, marginTop: 2 }]}>
           {change.by > 0 ? '↑' : '↓'} {eur(Math.abs(change.by))} since {shortDate(change.since)}
@@ -101,11 +122,9 @@ function Total({ money, today, hide, onHide, onAdd }) {
   );
 }
 
-const HIDDEN = '•••••';
-
 function AccountRow({ account: a, today, live, hide, onPress }) {
   const kind = kindInfo(a.kind);
-  const amount = hide ? HIDDEN : amountIn(a, a.value);
+  const amount = amountIn(a, a.value);
   const stale = staleDays(a, today);
   const updated = live?.error ? live.error : live?.busy ? 'Updating…' : stale > 1 ? `Updated ${stale} days ago` : `Updated ${dayName(dayKey(new Date(a.at)), today).replace(/^[TY]/, (c) => c.toLowerCase())}`;
   return (
@@ -128,7 +147,7 @@ function AccountRow({ account: a, today, live, hide, onPress }) {
       </View>
       {live?.busy ? <ActivityIndicator size="small" color={colors.muted} /> : null}
       <View style={{ alignItems: 'flex-end' }}>
-        <Text style={ui.listValue}>{amount}</Text>
+        {hide ? <Blurred right /> : <Text style={ui.listValue}>{amount}</Text>}
         {a.result && !hide ? (
           <Text style={[styles.result, { color: a.result > 0 ? colors.accent2 : colors.danger }]}>
             {a.result > 0 ? '+' : ''}
@@ -415,6 +434,7 @@ function Kept({ nowMs, today }) {
 
 const styles = StyleSheet.create({
   total: { color: colors.text, fontSize: 44, marginTop: 2, ...numBold },
+  hidden: { alignSelf: 'flex-start', minHeight: MIN_TAP, marginTop: 6 },
   icon: { width: 36, height: 36, borderRadius: 11, alignItems: 'center', justifyContent: 'center' },
   name: { color: colors.text, fontSize: 15, fontWeight: '600' },
   sub: { color: colors.muted, fontSize: 12, marginTop: 2 },

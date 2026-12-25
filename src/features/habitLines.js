@@ -5,6 +5,7 @@
  */
 import { fmtDuration, nowHHMM } from './clock';
 import { dayKey } from './dates';
+import { habitKey } from './habitGoals';
 import { nameKey } from './habitPresets';
 import { isGym, timesOf, weekOf } from './habitWeek';
 import { foodTargets } from './nutrition';
@@ -29,13 +30,13 @@ export const HABIT_LINES = {
   Creatine: { any: ['Creatine. One scoop, one glass, ten seconds.', 'Creatine is the easiest tick of the day.', 'Creatine works by the month, not by the day. So, every day.', 'Creatine next to the kettle, and nobody has to remind you.', 'Creatine. It takes longer to read this.'] },
   Gym: { any: ['Gym. Shoes on, the rest follows.', 'Gym. Go badly if you have to, but go.', 'Gym. The first set is the hardest one to start.', 'The bag, the shoes, the door. Gym.', 'Gym. A short one is still one.', 'Nobody at the gym knows what kind of day you had. That helps.'] },
   Cardio: { any: ['Cardio. Slow counts.', 'Cardio. Put something good in your ears and go.', 'Cardio. Ten minutes out, ten minutes back.', 'Cardio does not have to be running.'] },
-  '10,000 steps': { any: ['10,000 steps. Take the next call walking.', 'Steps. Get off one stop early.', 'Steps are the only thing on the list you can do on the phone. With someone.', 'Go round the block. The steps add up.'] },
+  Steps: { any: ['Steps. Take the next call walking.', 'Steps. Get off one stop early.', 'Steps are the only thing on the list you can do on the phone. With someone.', 'Go round the block. The steps add up.'] },
   Stretch: { any: ['Stretch. The floor is free.', 'Stretch, slowly. The only race you win by being slow.', 'Stretch while something plays. Nobody said it had to be pure.'] },
-  '3L of water': { any: ['Water. The next glass, not all three litres.', 'Fill the bottle now. Water is mostly remembering.', 'Water. Half of it is having it in front of you.', 'A glass of water before the next thing.'], late: ['Water: a glass or two, but not right before bed.'] },
+  Water: { any: ['Water. The next glass, not the whole bottle.', 'Fill the bottle now. Water is mostly remembering.', 'Water. Half of it is having it in front of you.', 'A glass of water before the next thing.'], late: ['Water: a glass or two, but not right before bed.'] },
   Read: { any: ['Read. One page counts.', 'The book is where you left it. Read.', 'Read one page. If you stop there, fine.', 'Read. The phone will still be there after.', 'Read. Put the book on the pillow, so it is in the way.', 'Read. No likes, no comments, just a page.'] },
   Meditate: { any: ['Meditate. Sit down and breathe. There is nothing to win.', 'Meditate. A bad one counts as much as a good one.', 'Meditate. Nobody can reach you for a few minutes.', 'Meditate. Your head may be loud. That is allowed.'] },
   Skincare: { early: ['Skincare, the morning half.', 'Skincare. Face first, phone after.'], any: ['Skincare. Two minutes with a mirror.', 'Skincare. The sink is right there.'], late: ['Skincare, then bed. In that order.'] },
-  'Sleep 7+ h': { any: ['How did you sleep? Tell me, and Sleep 7+ h ticks itself.', 'Log last night on Today. Sleep 7+ h does the rest.', 'Sleep 7+ h is waiting for one answer: when did you go to bed?'] },
+  Sleep: { any: ['How did you sleep? Tell me, and Sleep ticks itself.', 'Log last night on Today. Sleep does the rest.', 'Sleep is waiting for one answer: when did you go to bed?'] },
   'Sleep schedule': { any: ['Sleep schedule. The body likes boring hours.'], late: ['Sleep schedule: start by plugging the phone in.'] },
   'No phone in bed': { any: ['No phone in bed. Tonight it sleeps somewhere else.', 'No phone in bed. Leave it where you have to stand up for it.'] },
   'Phone out of the room': { any: ['Phone out of the room. Yes, me too. I will manage.'] },
@@ -60,8 +61,8 @@ export const HABIT_LINES = {
 };
 /** Habits that take the whole day (or are about not doing something): no "get it out of the way early" for these. In the
  * evening there can still be time for the ones you do. */
-const ALL_DAY = new Set(['Protein', 'Macros', '3L of water', '10,000 steps'].map(nameKey));
-export const isAllDay = (habit, evening) => /^(no|low|less) /i.test(habit.name) || (!evening && ALL_DAY.has(nameKey(habit.name)));
+const ALL_DAY = new Set(['Protein', 'Macros', 'Water', 'Steps'].map(nameKey));
+export const isAllDay = (habit, evening) => /^(no|low|less) /i.test(habit.name) || (!evening && ALL_DAY.has(habitKey(habit)));
 
 const BY_KEY = new Map(Object.entries(HABIT_LINES).map(([name, lines]) => [nameKey(name), lines]));
 
@@ -99,7 +100,7 @@ function numbers(state, habit, now) {
 /** The lines that fit this habit now; empty for one the app doesn't know. */
 export function habitLines(state, habit, now) {
   const time = nowHHMM(now);
-  const lines = BY_KEY.get(nameKey(habit.name));
+  const lines = BY_KEY.get(habitKey(habit));
   const { only, out = [] } = numbers(state, habit, now);
   if (only) return only;
   if (!lines) return out;

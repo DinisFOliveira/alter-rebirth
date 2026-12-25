@@ -10,7 +10,7 @@ import { myScores, withMembers } from './board';
 import { fromMin, toMin } from './clock';
 import { dayKey, parseDay, shiftDay } from './dates';
 import { EXERCISES } from './exercises';
-import { DEFAULT_CORE, HABIT_GROUPS, PLAN_HABITS, PRESETS_VERSION, SKINCARE, SLEEP_HABIT } from './habitPresets';
+import { DEFAULT_CORE, HABIT_GROUPS, PLAN_HABITS, PRESETS_VERSION, SKINCARE, SLEEP_HABIT, STEPS_HABIT, WATER_HABIT } from './habitPresets';
 import { milestoneAt } from './habitStats';
 import { challengeToCheer } from './insights';
 import { SOCIAL_LADDER } from './life';
@@ -20,9 +20,8 @@ import { SLEEP_GOAL_MIN, sleepMinutes } from './sleep';
 import { placesOf, pointsFor, pointsIn, worth } from './strongest';
 import { exerciseInfo, fromLibrary, makeSession } from './training';
 import { STEPS, walletTotal } from './wallet';
-import { waterGoal } from './water';
 
-export const DEMO_VERSION = 23;
+export const DEMO_VERSION = 26;
 
 const DAYS = 135;
 const GOOD = 0.75; // of the days; on the others some things still get done, which makes it about 75% in all
@@ -166,20 +165,23 @@ const HABITS = {
   Creatine: { good: 1, bad: 0.5, at: '08:05' },
   [PLAN_HABITS.gym]: { at: '19:40' },
   [SLEEP_HABIT]: { at: '07:40' },
-  '3L of water': { good: 0.86, bad: 0.4, at: '19:10' },
+  [WATER_HABIT]: { good: 0.86, bad: 0.4, at: '19:10' },
+  [STEPS_HABIT]: { good: 0.8, bad: 0.45, at: '20:15' },
   Read: { good: 0.84, bad: 0.35, at: '22:20' },
   Meditate: { good: 0.78, bad: 0.25, at: '07:50' },
   [SKINCARE]: { good: 0.88, bad: 0.45, at: '22:45' },
 };
 /** Counted by the week: how many times, and the days (0: Sunday) with their chances. */
 const COUNTED = { Cardio: { times: 2, at: '18:30', days: { 3: 0.86, 6: 0.72, 0: 0.2 } } };
+/** What they ask for, apart from how often (see habitGoals.js). */
+const GOALS = { [WATER_HABIT]: { kind: 'water', goal: 3000 }, [SLEEP_HABIT]: { kind: 'sleep', goal: 420 }, [STEPS_HABIT]: { kind: 'steps', goal: 8000 } };
 const TIMES = { [PLAN_HABITS.gym]: 4, Cardio: COUNTED.Cardio.times };
 const WEEKLY = { 'Meal prep': 0, 'Call family': 6 }; // the day of the week each tends to happen (0: Sunday)
 
 const presets = Object.fromEntries(HABIT_GROUPS.flatMap((g) => g.habits).map((h) => [h[0], h]));
 const habitOf = (name) => {
   const [, emoji, stat, options] = presets[name] || [name, '✅', 'discipline'];
-  return { id: `demo-${name}`, name, emoji, stat, xp: 10, ...(name === SKINCARE ? { parts: 'skincare' } : {}), ...(options?.per ? { per: options.per } : {}), ...(TIMES[name] ? { per: 'week', times: TIMES[name] } : {}) };
+  return { id: `demo-${name}`, name, emoji, stat, xp: 10, ...GOALS[name], ...(name === SKINCARE ? { parts: 'skincare' } : {}), ...(options?.per ? { per: options.per } : {}), ...(TIMES[name] ? { per: 'week', times: TIMES[name] } : {}) };
 };
 
 /** The plain saved state, as if the app had written it: `now` decides how much of today has happened. */
@@ -319,7 +321,7 @@ function makeUp(seed, now) {
 
   // ----- The other habits -----
   for (const { day, good, away, weekday } of days) {
-    for (const name of ['Creatine', '3L of water', 'Read', 'Meditate', SKINCARE]) {
+    for (const name of ['Creatine', WATER_HABIT, 'Read', 'Meditate', SKINCARE]) {
       const { good: up, bad: down } = HABITS[name];
       const at = timeOf(name);
       if (!chance((good ? up : down) * (away ? 0.6 : 1))) continue;
@@ -339,14 +341,20 @@ function makeUp(seed, now) {
   // Water: the days with the habit ticked got to its goal, the others stopped short. Dice of its own, so the rest stays as it was.
   const water = {};
   const sips = dice(seed + 1);
-  const goalMl = waterGoal('3L of water');
+  const goalMl = GOALS[WATER_HABIT].goal;
   for (const { day, good, away } of days) {
-    const ticked = completions[day]?.includes(habitOf('3L of water').id);
+    const ticked = completions[day]?.includes(habitOf(WATER_HABIT).id);
     const all = goalMl + (ticked ? sips.whole(0, 2) : -sips.whole(1, good ? 4 : 7)) * 250;
     // Today it goes down glass by glass from breakfast on.
     const part = day === today && !ticked ? Math.min(1, Math.max(0, (minute - 450) / 720)) : 1;
     const ml = Math.floor((all * part) / 250) * 250;
     if (ml && (ticked || !away)) water[day] = ml;
+  }
+  // Steps: dice of its own too.
+  const walk = dice(seed + 2);
+  for (const { day, good, away } of days) {
+    const { good: up, bad: down, at } = HABITS[STEPS_HABIT];
+    if (walk.chance((good ? up : down) * (away ? 0.8 : 1))) tick(day, STEPS_HABIT, walk.around(toMin(at), 70));
   }
   // Read is one tick away from its next milestone: ticking it today brings the party.
   const read = habitOf('Read').id;
@@ -470,6 +478,8 @@ function makeUp(seed, now) {
         { id: 'demo-s1', name: 'Gym', amount: 29.9, dayOfMonth: 1, since: first },
         { id: 'demo-s2', name: 'Music', amount: 7.99, dayOfMonth: 12, since: first },
         { id: 'demo-s3', name: 'Phone', amount: 14.99, dayOfMonth: 20, since: first },
+        { id: 'demo-s4', name: 'Guitar lesson', amount: 12, weeks: 2, from: '2026-01-07', since: first },
+        { id: 'demo-s5', name: 'Cloud storage', amount: 19.99, dayOfMonth: 9, month: 3, since: first },
       ],
       wishes: [
         { id: 'demo-w1', name: 'Headphones', price: 129, added: shiftDay(today, -12), done: null, doneDay: null },

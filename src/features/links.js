@@ -4,7 +4,7 @@
  * screens, and on notifications (reminders.js).
  *
  * Whoever shows it listens: the shell (app/index.tsx) skips the cover, opens the right tab and the sheets
- * for a spend and the review, the food diary (CaloriesView) opens its own, and Today scrolls to the habits
+ * for a spend and the review and asks for Face ID to show the wallet, the food diary (CaloriesView) opens its own, and Today scrolls to the habits
  * or opens the focus timer. A tap waits for whoever isn't on screen yet.
  */
 const FOOD = ['diary', 'log', 'scan', 'quick', 'weigh'];
@@ -16,6 +16,7 @@ const TABS = new Map([
   ['review', 'today'],
   ['money', 'money'],
   ['wallet', 'money'],
+  ['unblur', 'money'],
   ['spend', 'money'],
   ['workout', 'train'],
   ['progress', 'stats'],

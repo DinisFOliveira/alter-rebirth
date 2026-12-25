@@ -2,6 +2,7 @@
 import { nowHHMM, toMin } from './clock';
 import { addDays } from './dates';
 import { chosen, nextUp, promiseNow } from './guide';
+import { habitKey } from './habitGoals';
 import { MACROS_HABIT, PLAN_HABITS, REVIEW_HABITS, SLEEP_HABIT, nameKey, whenOf } from './habitPresets';
 import { coreFor, isPerfectDay } from './program';
 import { progression } from './progression';
@@ -30,7 +31,7 @@ const DOORS = new Map(
 /** Where the habit gets done, or null when a tick is all it takes. */
 function doorOf(state, habit) {
   if (habitParts(habit)) return 'habits';
-  return needsGoal(habit.name) && !state.nutrition?.goal ? null : DOORS.get(nameKey(habit.name)) ?? null;
+  return needsGoal(habit.name) && !state.nutrition?.goal ? null : DOORS.get(habitKey(habit)) ?? null;
 }
 
 /** Why this one: what you said or chose yourself, or the hour you usually do it. */
