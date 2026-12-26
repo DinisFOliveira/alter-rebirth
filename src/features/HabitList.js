@@ -75,7 +75,7 @@ export default function HabitList({ today, now, back = false, days, coreIds, day
     const parts = habitParts(h);
     const group = (when) => (minimumDay ? (dayIds.has(h.id) ? 'asks' : 'bonus') : isWeekly(h) ? 'week' : when);
     // Its circle is about today; the row fades when the week has nothing left to ask.
-    const week = isWeekly(h) ? weekOf(state, h, today) : null;
+    const week = isWeekly(h) ? { ...weekOf(state, h, today), ...(back && { due: false }) } : null; // no day that is over can still count
     if (!parts) return [{ key: h.id, habit: h, done: isDone(h), ticked: isCounted(h) ? week.today : isDone(h), week, group: group(whenOf(h)) }];
     const ticked = state.parts?.[today]?.[h.id] || [];
     return parts.map((part) => ({
