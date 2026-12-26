@@ -9,7 +9,8 @@
  *   subs: [{ id, name, amount, since, until, …when }]  fixed costs, charged from `since` on; until: cancelled; when: see costDays.js
  *   goals: [{ id, name, target, saved, by }]       `by` is an optional day
  *   wishes: [{ id, name, price, added, done, doneDay }]  done: null | 'bought' | 'skipped'
- *   movedKept: number                             money kept that already went to a goal
+ *   movedKept: number                             money kept that already went to a goal or paid for something
+ *   treats: [{ id, day, name, amount }]           what the money a quit kept paid for (none of it in the log)
  *   accounts, worth, stepSeen                     your wallet: see wallet.js
  *   care: true                                    old haircuts and pharmacies already left Other, see withCare
  * }
@@ -248,22 +249,32 @@ export function silentDays(state, day) {
 /**
  * Today: what you can still spend, what you had this morning, and what tomorrow gets if you stop now. Days you
  * forgot to log (`silent`) count as if each had spent its share: three weeks of silence aren't €300 saved.
+ * `gone`: the month had nothing left this morning, so what it is `over` by is the month's, whatever today spends.
  */
 export function daySummary(state, day) {
   const silent = silentDays(state, day);
   const allowance = dayAllowance(state, silent[0] || day);
   const spent = spentOn(state, day);
   const after = daysBetween(day, lastDayOf(day.slice(0, 7))); // days left once today is over
+  const cents = (n) => Math.round(n * 100) / 100; // or "€0 over"
+  const gone = allowance != null && cents(allowance) <= 0;
+  const left = allowance == null ? null : cents(allowance - spent);
   return {
     allowance,
     spent,
     silent,
-    left: allowance == null ? null : Math.round((allowance - spent) * 100) / 100, // to the cent, or "€0 over"
+    gone,
+    over: gone ? cents(spent - allowance * (after + 1)) : Math.max(0, -left),
+    after,
+    left,
     noSpend: !spent && !!state.money?.noSpend?.[day],
     // The first of the month starts a new budget.
     tomorrow: allowance == null || !after ? null : silent.length ? (allowance * (after + 1) - spent) / after : dayAllowance(state, addDayKey(day, 1)),
   };
 }
+
+/** What a day still has, in words: "€7.90 left today", "€2 over today", or how far over the month is once it has nothing left. */
+export const leftText = ({ left, gone, over }) => (gone && over ? `${eur(over)} over this month` : left >= 0 ? `${eur(left)} left today` : `${eur(over)} over today`);
 
 /**
  * How a day went: 'zero' (you said you spent nothing), 'under' (within what it had, or with the month
