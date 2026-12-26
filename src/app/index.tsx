@@ -17,7 +17,7 @@ import { catInfo, eur, guessCat } from '../features/money';
 import { showMoney } from '../features/moneyLock';
 import { leftToday } from '../features/moneyUi';
 import NightMode from '../features/NightMode';
-import { BarScrollContext, PageContext, scrollPageToTop, TabContext } from '../features/nav';
+import { BarScrollContext, PageContext, scrollPageToTop, SeenContext, TabContext } from '../features/nav';
 import { challengeToCheer } from '../features/insights';
 import { weightToCheer } from '../features/nutrition';
 import { fmtKg } from '../features/planUi';
@@ -194,6 +194,12 @@ export default function Home() {
     const id = setTimeout(() => setVisited((v) => (near.every((k) => v.includes(k)) ? v : [...v, ...near.filter((k) => !v.includes(k))])), 300);
     return () => clearTimeout(id);
   }, [index]);
+  // The page you left goes on moving until it has slid away.
+  const [left, setLeft] = useState(tab);
+  useEffect(() => {
+    const id = setTimeout(() => setLeft(tab), 500);
+    return () => clearTimeout(id);
+  }, [tab]);
   // The review is a sheet, not a tab: openTab('review') opens it.
   const [reviewOpen, setReviewOpen] = useState(false);
   // The day the reminder is about (today, or yesterday left unreviewed); null when there is none.
@@ -451,7 +457,9 @@ export default function Home() {
               <Animated.View style={[styles.card, { width: pageSize.w - GAP, paddingTop: insets.top, borderRadius: corner }]}>
                 {visited.includes(key) ? (
                   <PageContext.Provider value={key}>
-                    <Screen key={worn} />
+                    <SeenContext.Provider value={!cover && (on || key === left)}>
+                      <Screen key={worn} />
+                    </SeenContext.Provider>
                   </PageContext.Provider>
                 ) : null}
               </Animated.View>

@@ -1,10 +1,11 @@
-import React, { useEffect, useState } from 'react';
-import { AccessibilityInfo, Animated, Easing, StyleSheet, View } from 'react-native';
+import React from 'react';
+import { Animated, StyleSheet, View } from 'react-native';
 import Svg, { Circle, Defs, Ellipse, G, LinearGradient, Path, RadialGradient, Rect, Stop } from 'react-native-svg';
 import { cloudsPath, dotsPath, fallPath, freeSpots, gardenLayout, grassPath, hillPath, mix, rainPath, randomOf, raysPath, skyGaps, starsPath } from './gardenArt';
 import { footFlowers, guestShapes } from './gardenGuests';
 import { kindIn, plantScale, plantShapes, tintOf } from './gardenPlants';
 import { NIGHT, moonPath } from './gardenSky';
+import { useSlowClock } from './slowClock';
 import { useStore } from './store';
 
 /** What the garden is drawn with: its sky, its hills, its plants and who lives there. HabitGarden.js puts today on it, GardenYear.js every day. */
@@ -131,34 +132,12 @@ export function Hill({ y, r, near, width, height, tag, sky = NIGHT }) {
 
 export const STEPS = [0, 1, 2, 3, 4, 5, 6, 7, 8];
 
-/** A slow clock from 0 to 1, over and over; it stands still with Reduce Motion on. */
-export function useClock(on, ms = 9000) {
-  const [clock] = useState(() => new Animated.Value(0));
-  useEffect(() => {
-    if (!on) return undefined;
-    let loop;
-    let gone = false;
-    AccessibilityInfo.isReduceMotionEnabled()
-      .catch(() => false)
-      .then((still) => {
-        if (still || gone) return;
-        loop = Animated.loop(Animated.timing(clock, { toValue: 1, duration: ms, easing: Easing.linear, useNativeDriver: true }));
-        loop.start();
-      });
-    return () => {
-      gone = true;
-      loop?.stop();
-    };
-  }, [on, ms, clock]);
-  return clock;
-}
-
 const FALLS = { snow: ['#FFFFFF', '#FFFFFF'], petals: ['#FFC2D8', '#FFE3EE'], leaves: ['#E8893A', '#D9583A'] };
 const FALL_MS = 26000;
 
 /** Snow, petals or leaves coming down over the whole garden: two sheets that repeat, the near one faster. */
 function Falling({ kind, width, height }) {
-  const clock = useClock(true, FALL_MS);
+  const clock = useSlowClock(FALL_MS);
   // Drawn at half its size: small soft things, and each sheet that moves is a picture in memory.
   const [w, h] = [width / 2, height / 2];
   return (

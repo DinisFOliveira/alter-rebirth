@@ -2,7 +2,7 @@ import React, { useState } from 'react';
 import { Animated, Pressable, StyleSheet, Text, useWindowDimensions, View } from 'react-native';
 import Svg, { G, Path } from 'react-native-svg';
 import { Ionicons } from '@expo/vector-icons';
-import { STEPS, Scene, useClock } from './GardenScene';
+import { STEPS, Scene } from './GardenScene';
 import GardenYear from './GardenYear';
 import HabitIcon from './HabitIcon';
 import { randomOf } from './gardenArt';
@@ -11,6 +11,7 @@ import { NAMES, kindIn, plantHeight } from './gardenPlants';
 import { skyAt } from './gardenSky';
 import { STAGES, habitStats, nextBloom } from './habitStats';
 import { useNow } from './now';
+import { useSlowClock } from './slowClock';
 import { useStore } from './store';
 import { colors, MIN_TAP, num } from './theme';
 import { timeOffNow } from './wellbeing';
@@ -74,7 +75,7 @@ export default function HabitGarden({ today, onOpen }) {
   const [year, setYear] = useState(false);
   const list = state.habits.map((habit) => ({ habit, stats: habitStats(state, habit, today), kind: kindIn(state.habits, habit) }));
   const lit = list.filter((p) => p.stats.doneToday).length;
-  const clock = useClock(lit > 0);
+  const clock = useSlowClock(9000, lit > 0);
   if (!list.length) return null;
   // On a rough day, or ill, nothing is lost: the rain takes care of the garden.
   const away = timeOffNow(state, today);
