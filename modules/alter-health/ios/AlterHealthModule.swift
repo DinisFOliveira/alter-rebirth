@@ -177,7 +177,8 @@ public class AlterHealthModule: Module {
 
     // Workouts from the watch and other apps, oldest first; this app's own don't count. "minutes" leaves out the pauses,
     // "type" is Apple's number for the activity (named in healthExercise.js), and "kcal" and "bpm" are 0 when they
-    // weren't measured or may not be read.
+    // weren't measured or may not be read. The workout's own total is older than statistics, and comes with it even when
+    // Active Energy isn't allowed.
     AsyncFunction("readWorkouts") { (from: Double, to: Double) async throws -> [[String: Double]] in
       let workouts = try await HKSampleQueryDescriptor(
         predicates: [.workout(self.between(from, to))],
@@ -193,7 +194,7 @@ public class AlterHealthModule: Module {
           "strength": strengthTraining.contains(type) ? 1 : 0,
           "cardio": cardioTraining.contains(type) ? 1 : 0,
           "stretch": stretchTraining.contains(type) ? 1 : 0,
-          "kcal": workout.statistics(for: activeEnergy)?.sumQuantity()?.doubleValue(for: .kilocalorie()) ?? 0,
+          "kcal": (workout.statistics(for: activeEnergy)?.sumQuantity() ?? workout.totalEnergyBurned)?.doubleValue(for: .kilocalorie()) ?? 0,
           "bpm": workout.statistics(for: heartRate)?.averageQuantity()?.doubleValue(for: .count().unitDivided(by: .minute())) ?? 0,
         ]
       }
