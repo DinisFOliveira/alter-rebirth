@@ -42,14 +42,32 @@ function Butterfly({ style, turn, wing }) {
   );
 }
 
+/** A robin, for the days with snow: no butterfly flies in those. */
+function Robin({ style, turn }) {
+  return (
+    <View style={[styles.wings, style]}>
+      <Svg width={17} height={14.6} viewBox="-7 -6 14 12">
+        <G transform={`scale(${turn > 0 ? 1 : -1} 1)`}>
+          <Path d="M-3.4 0.2L-7 -0.9L-6.4 1.7L-3 1.9Z" fill="#5E4638" />
+          <Path d="M-4 0.6C-3 -2 1 -3.2 3.2 -2C4.9 -1 4.6 1 3 2.2C0.6 4 -2.6 3 -4 0.6Z" fill="#8A6B55" />
+          <Path d="M4.3 -0.8C4.7 1 3.5 2.5 1.6 3C0.4 1.5 1.2 -0.9 3.2 -1.7Z" fill="#F26B3A" />
+          <Path d="M-1.9 0.6C-3.8 -2 -3.4 -4.8 -2 -5.8C0.5 -4.6 1.4 -2 0.8 0.4C0 1.3 -1.1 1.3 -1.9 0.6Z" fill="#5E4638" />
+          <Path d="M4.4 -1L6.3 -0.3L4.4 0.2Z" fill="#F2C14E" />
+          <Path d="M3 -1.1h0.01" stroke="#1B1420" strokeWidth={1.1} strokeLinecap="round" />
+        </G>
+      </Svg>
+    </View>
+  );
+}
+
 /**
- * Over a habit done today: fireflies at night, butterflies by day. One, or two for the big plants. They all drift on
+ * Over a habit done today: fireflies at night, butterflies by day and robins when there is snow. One, or two for the big plants. They all drift on
  * one clock, each at its own moment.
  */
-function Fliers({ clock, phase, x, y, tall, day }) {
+function Fliers({ clock, phase, x, y, tall, day, snow }) {
   const wave = (turns, size, middle = 0) =>
     clock.interpolate({ inputRange: STEPS.map((s) => s / 8), outputRange: STEPS.map((s) => middle + size * Math.sin(Math.PI * 2 * ((s / 8) * turns + phase))) });
-  const One = day ? Butterfly : Firefly;
+  const One = !day ? Firefly : snow ? Robin : Butterfly;
   const wing = WINGS[Math.floor(phase * 300) % 3];
   const [a, b] = phase > 0.5 ? ['left', 'right'] : ['right', 'left'];
   return (
@@ -64,7 +82,7 @@ function Fliers({ clock, phase, x, y, tall, day }) {
 
 /**
  * Every habit is a plant of its own that grows with its strength, under the sky of this hour and this season. The ones
- * done today have fireflies, or butterflies. Tap a plant to open its habit: onOpen(habit). The clock on top goes back
+ * done today have fireflies, butterflies or robins. Tap a plant to open its habit: onOpen(habit). The clock on top goes back
  * through every day of it (GardenYear.js).
  */
 export default function HabitGarden({ today, onOpen }) {
@@ -112,7 +130,7 @@ export default function HabitGarden({ today, onOpen }) {
             const wide = Math.max(MIN_TAP, Math.min(pitch, 96));
             return (
               <React.Fragment key={habit.id}>
-                {stats.doneToday ? <Fliers clock={clock} phase={randomOf(`fly${habit.id}`)()} x={x} y={y - 4} tall={Math.max(24, tall)} day={sky.day > 0.3 && !rain} /> : null}
+                {stats.doneToday ? <Fliers clock={clock} phase={randomOf(`fly${habit.id}`)()} x={x} y={y - 4} tall={Math.max(24, tall)} day={sky.day > 0.3 && !rain} snow={!!sky.snow} /> : null}
                 <Pressable
                   onPress={() => onOpen(habit)}
                   accessibilityRole="button"
@@ -146,5 +164,5 @@ const styles = StyleSheet.create({
   fly: { position: 'absolute', width: 18, height: 18, borderRadius: 9, alignItems: 'center', justifyContent: 'center', backgroundColor: `${GLOW}1C` },
   flyGlow: { width: 11, height: 11, borderRadius: 6, alignItems: 'center', justifyContent: 'center', backgroundColor: `${GLOW}40` },
   flyCore: { width: 5, height: 5, borderRadius: 3, backgroundColor: GLOW },
-  wings: { position: 'absolute', width: 14, height: 12 },
+  wings: { position: 'absolute' },
 });

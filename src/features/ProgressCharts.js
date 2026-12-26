@@ -60,8 +60,8 @@ export function WeightChart({ state }) {
   if (logged.length < 2) {
     return (
       <View>
-        {header}
-        <Text style={[styles.muted, { marginTop: 12 }]}>
+        {logged.length ? header : null}
+        <Text style={[styles.muted, logged.length ? { marginTop: 12 } : { fontSize: 14, lineHeight: 20 }]}>
           Your weight goes in Train, under Food. This starts after two days.
         </Text>
       </View>

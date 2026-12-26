@@ -510,7 +510,8 @@ export default function Home() {
 }
 
 const styles = StyleSheet.create({
-  root: { flex: 1, backgroundColor: '#000', overflow: 'hidden' },
+  // 'hidden' still lets a browser scroll it by the gap, to bring something into view.
+  root: { flex: 1, backgroundColor: '#000', overflow: Platform.OS === 'web' ? ('clip' as 'hidden') : 'hidden' },
   pager: { flex: 1, marginRight: -GAP },
   card: { flex: 1, backgroundColor: colors.bg, overflow: 'hidden' },
 });
