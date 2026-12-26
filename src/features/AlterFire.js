@@ -40,7 +40,10 @@ export default function AlterFire({ size, power, gold = false, colors: c, animat
     const round = (value, duration) => Animated.loop(Animated.timing(value, { toValue: 1, duration, easing: Easing.linear, useNativeDriver: native }));
     const loops = [round(a.flicker, 2600), round(a.rise, 4200)];
     loops.forEach((l) => l.start());
-    return () => loops.forEach((l) => l.stop());
+    return () => {
+      loops.forEach((l) => l.stop());
+      [a.flicker, a.rise].forEach((v) => v.setValue(0));
+    };
   }, [alive, power > 0, a]); // eslint-disable-line react-hooks/exhaustive-deps
 
   // From as high as it was to as high as it is: past it for a moment when it grew, and quietly when it fell.

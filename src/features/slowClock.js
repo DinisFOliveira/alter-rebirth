@@ -1,5 +1,6 @@
-import { useEffect, useState } from 'react';
+import { useContext, useEffect, useState } from 'react';
 import { AccessibilityInfo, Animated, Easing } from 'react-native';
+import { SeenContext } from './nav';
 
 /** Reduce Motion: null until the phone says, then true or false. */
 export function useStill() {
@@ -18,20 +19,21 @@ export function useStill() {
 
 /**
  * A clock from 0 to 1 every `ms`, over and over, that the phone runs by itself: drawings hang their glow on it with
- * interpolate(). It stops with its screen, and stands at 0 with Reduce Motion on.
+ * interpolate(). It stops with its screen and on a page you don't see, and stands at 0 with Reduce Motion on.
  */
 export function useSlowClock(ms, on = true) {
   const still = useStill();
+  const seen = useContext(SeenContext);
   const [clock] = useState(() => new Animated.Value(0));
   useEffect(() => {
-    if (!on || still !== false) return undefined;
+    if (!on || !seen || still !== false) return undefined;
     const loop = Animated.loop(Animated.timing(clock, { toValue: 1, duration: ms, easing: Easing.linear, useNativeDriver: true }));
     loop.start();
     return () => {
       loop.stop();
       clock.setValue(0);
     };
-  }, [clock, ms, on, still]);
+  }, [clock, ms, on, seen, still]);
   return clock;
 }
 
