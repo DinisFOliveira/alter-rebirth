@@ -5,7 +5,7 @@ import SuggestedHabits from '../SuggestedHabits';
 import { playSound } from '../tickSound';
 import { useHabitTick } from '../useHabitTick';
 import HabitList from '../HabitList';
-import { leftYesterday } from '../dayBack';
+import { askedYesterday, leftYesterday } from '../dayBack';
 import { Button, Card, IconButton, KeyboardDoneBar, PromptModal, Segments, Title } from '../components';
 import { accentStyles, colors, MIN_TAP, TAB_BAR_SPACE } from '../theme';
 import { RULES, progression } from '../progression';
@@ -147,6 +147,7 @@ export default function TodayScreen() {
   const [backOn, setBackOn] = useState(null); // the day you were on when you went back to yesterday
   const back = backOn === today;
   const behind = leftYesterday(state, today);
+  const missed = behind ? askedYesterday(state, behind, today) : 0;
   const yesterday = dayKey(addDays(now, -1));
   const past = useHabitTick({ back: true });
   const prog = progression(state, today);
@@ -420,7 +421,7 @@ export default function TodayScreen() {
             back || behind?.length ? (
               <Segments
                 options={[
-                  ['yesterday', behind?.length ? `Yesterday · ${behind.length} left` : 'Yesterday ✓'],
+                  ['yesterday', missed ? `Yesterday · ${missed} left` : behind?.length ? 'Yesterday' : 'Yesterday ✓'],
                   ['today', 'Today'],
                 ]}
                 value={back ? 'yesterday' : 'today'}
