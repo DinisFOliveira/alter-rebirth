@@ -1,27 +1,27 @@
 import React, { useState } from 'react';
-import { Linking, Platform, Pressable, Text, View } from 'react-native';
+import { Pressable, Text, View } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
 import { requireOptionalNativeModule } from 'expo';
 import { Button, Card } from './components';
 import { ensurePermission } from './reminders';
+import { NEW_SHORTCUTS, OPEN_LABEL, openShortcuts } from './shortcutsApp';
 import { MIN_TAP, accentStyles, colors, pixelBold } from './theme';
 
 // Expo Go and the browser don't have it, and there Shortcuts has no actions of ours either.
 const installed = !!requireOptionalNativeModule('AlterShortcuts');
 
-// Since iOS 27 an automation is part of a shortcut.
 const STEPS =
-  parseInt(String(Platform.Version), 10) < 27
+  !NEW_SHORTCUTS
     ? [
         'In Shortcuts, open Automation and tap ＋. Choose Apple Watch Workout.',
         'Pick Traditional Strength Training, only when it starts, and Run Immediately.',
         'Add the action Workout started from Alter Rebirth.',
       ]
     : [
-        'In Shortcuts, make a new shortcut. Tap Automation, then Apple Watch Workout.',
-        'Pick Traditional Strength Training, only when it starts.',
-        'Add the action Workout started from Alter Rebirth.',
-        'In the shortcut’s settings, open Privacy and turn on Allow Running When Locked.',
+        'Tap New shortcut below. If it asks what it should do, tap Edit at the top.',
+        'Tap Automation, then Apple Watch Workout. Pick Traditional Strength Training, only when it starts.',
+        'In the search at the bottom type workout, and tap Workout started from Alter Rebirth.',
+        'Tap ⓘ, open Privacy and turn on Allow Running When Locked.',
       ];
 
 /** Training with Apple's Workout app on the watch and the weights here: what happens by itself, and how to set up the rest. */
@@ -59,7 +59,7 @@ export default function WatchTrain() {
           ))}
           <Text style={styles.small}>Shortcuts misses one now and then. Then tap Start here: the watch’s numbers come in all the same.</Text>
           {installed ? (
-            <Button label="Open Shortcuts" outline color={colors.accentText} onPress={() => Linking.openURL('shortcuts://').catch(() => {})} style={{ marginTop: 14 }} />
+            <Button label={OPEN_LABEL} outline color={colors.accentText} onPress={openShortcuts} style={{ marginTop: 14 }} />
           ) : (
             <Text style={styles.small}>This part needs the installed iPhone app.</Text>
           )}

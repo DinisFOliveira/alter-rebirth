@@ -1,21 +1,22 @@
 import * as Haptics from 'expo-haptics';
 import React, { useState } from 'react';
-import { Linking, Platform, Pressable, Text, View } from 'react-native';
+import { Pressable, Text, View } from 'react-native';
 import { requireOptionalNativeModule } from 'expo';
 import { Button, Card, ProgressBar } from './components';
 import { dayKey } from './dates';
 import { useNow } from './now';
 import { ensurePermission } from './reminders';
 import { LIMITS, ago, screenStatus } from './screenTime';
+import { NEW_SHORTCUTS, OPEN_LABEL, openShortcuts } from './shortcutsApp';
 import { useStore } from './store';
 import { MIN_TAP, accentStyles, colors, numBold, pixelBold } from './theme';
 
 // Expo Go and the browser don't have it, and there Shortcuts has no actions of ours either.
 const installed = !!requireOptionalNativeModule('AlterShortcuts');
 
-// Since iOS 27 an automation is part of a shortcut and says which app it was; before, each app needs one of its own.
+// An automation says which app it was since iOS 27; before, each app needs one of its own.
 const STEPS =
-  parseInt(String(Platform.Version), 10) < 27
+  !NEW_SHORTCUTS
     ? [
         'In Shortcuts, open Automation and tap ＋. Choose App, pick one app, then Is Opened and Run Immediately.',
         'Add the action App opened from Alter Rebirth and type the name of the app in it. Do this for each app.',
@@ -23,8 +24,9 @@ const STEPS =
         'Open one of them for a moment and come back: it shows up here.',
       ]
     : [
-        'In Shortcuts, make a new shortcut. Tap Automation, then App. Pick your apps and leave only Is Opened on.',
-        'Add the action App opened from Alter Rebirth, and put Shortcut Input in its App field.',
+        'Tap New shortcut below. If it asks what it should do, tap Edit at the top.',
+        'Tap Automation, then App. Pick your apps and leave only Is Opened on.',
+        'In the search at the bottom type app opened, and tap the one from Alter Rebirth. In its App field tap Select Variable, and the blue one under your automation.',
         'Make a second shortcut in the same way with Is Closed and the action App closed.',
         'Open one of them for a moment and come back: it shows up here.',
       ];
@@ -101,7 +103,7 @@ export default function ScreenTimeCard({ style }) {
           ))}
           <Text style={styles.small}>Want a harder stop? After App opened add If, and inside it Open App, Alter Rebirth. Past the limit you land here, now and then and not every time.</Text>
           {installed ? (
-            <Button label="Open Shortcuts" outline color={colors.accentText} onPress={() => Linking.openURL('shortcuts://').catch(() => {})} style={{ marginTop: 14 }} />
+            <Button label={OPEN_LABEL} outline color={colors.accentText} onPress={openShortcuts} style={{ marginTop: 14 }} />
           ) : null}
         </>
       ) : null}
