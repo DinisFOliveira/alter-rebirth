@@ -15,6 +15,7 @@ import GoalSetupSheet from './GoalSetupSheet';
 import { TabContext, scrollPageTo } from './nav';
 import { nowHHMM } from './clock';
 import { foodEmoji } from './foodEmoji';
+import { useHealth } from './health';
 import { showToast } from './toast';
 import { QUICK_ADD, dayLog, entryTotals, goalNumbers, goalOn, mealForTime, projection, remaining, usualMeal } from './nutrition';
 import PlanCard, { TONE } from './PlanCard';
@@ -60,12 +61,13 @@ const latestWeight = (state, upTo) => {
 };
 
 /** What is under an exercise's name: when and how long, and why its calories aren't added. */
-const exerciseMeta = (e) => [e.at, e.minutes && `${e.minutes} min`, e.auto && 'From your workout in Train', e.planned && 'Already in your plan'].filter(Boolean).join(' · ');
+const exerciseMeta = (e) => [e.at, e.minutes && `${e.minutes} min`, e.guess && 'Estimate', e.auto && 'From your workout in Train', e.planned && 'Already in your plan'].filter(Boolean).join(' · ');
 
 /** The calorie diary: goal − food + exercise = remaining, meals, exercise and your goal. */
 export default function CaloriesView() {
   const { state, logWeight, deleteDiary, deleteDiaryMany, duplicateDiary, moveDiary, repeatDiary, addBurn, deleteBurn, saveMeal, finishDiary, setDayNote } = useStore();
   const now = useNow();
+  const health = useHealth();
   const today = dayKey(now);
   const [picked, setPicked] = useState(null); // a day key; null is today
   const oldest = dayKey(addDays(now, -MAX_BACK));
@@ -573,6 +575,11 @@ export default function CaloriesView() {
               />
               <Button label="Add" disabled={!burn.name.trim() || burnKcal == null} onPress={addBurnNow} style={{ flex: 1 }} />
             </View>
+            {health.on && health.lastSync && !health.last.workout ? (
+              <Text style={styles.entryMeta}>
+                Did your watch record it? None came from Apple Health yet. In the Health app, tap your picture › Apps › Alter Rebirth and turn on Workouts and Active Energy.
+              </Text>
+            ) : null}
             <Pressable onPress={() => setBurn(null)} accessibilityRole="button" style={styles.addRow}>
               <Text style={[styles.addText, { color: colors.muted }]}>Cancel</Text>
             </Pressable>

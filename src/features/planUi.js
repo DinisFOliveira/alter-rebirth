@@ -16,6 +16,9 @@ export const heldText = ({ eaten, limit }) =>
 /** Instead of a cut's calories, once there's nothing left to lose safely (`lightest` in plan.js). */
 export const LIGHTEST_TEXT = 'That’s as light as is healthy for your height. Your calories hold you there.';
 
+/** A set as "60 kg × 8 (RIR 2)", "12 reps" or "45 s" (`secs`). */
+export const fmtSet = (s, secs) => `${s.kg > 0 ? `${Math.round(s.kg * 100) / 100} kg × ` : ''}${s.reps}${secs ? ' s' : s.kg > 0 ? '' : ' reps'}${s.rir != null ? ` (RIR ${s.rir >= 4 ? '4+' : s.rir})` : ''}`;
+
 export const fmtRate = (r) => `${r > 0 ? '+' : ''}${r.toFixed(2)} kg/week`;
 
 /** Parses "61,4" or "61.4"; '' means cleared (null); anything invalid is undefined. */

@@ -7,6 +7,7 @@
 import { inRange, nowHHMM, shiftTime, toMin } from './clock';
 import { parseDay } from './dates';
 import { QUIT_MILESTONES, moneySaved } from './life';
+import { autoSaved } from './money';
 import { nightStart } from './sleep';
 
 const DAY = 24 * 60 * 60 * 1000;
@@ -217,6 +218,23 @@ const SOFT_DRINK = /energy|soft|sugar|fizzy|soda|\bcola\b|coffee|caffein/;
 /** Things a body that has them every day must not be cut off from at once. Then the page says so before anything else. */
 export const needsCare = (name) => RISKY.test(plain(name)) && !SOFT_DRINK.test(plain(name));
 export const CARE = 'If you use it every day, don’t stop all at once on your own: that can be dangerous. Talk to a doctor first. Shaking, confusion or a seizure: call 112.';
+
+/**
+ * The money of a quit: { total, used, free }. `free` is what is left to spend or to put in a goal: no more than the whole
+ * app still has (autoSaved in money.js), as it can also be moved from Money.
+ */
+export function keptOf(state, quit, nowMs) {
+  const total = moneySaved(quit, nowMs) ?? quit.kept ?? 0;
+  const free = Math.max(0, Math.min(total - (quit.used || 0), autoSaved(state, nowMs).free));
+  return { total, used: quit.used || 0, free: Math.round(free * 100) / 100 };
+}
+
+const WORTH_ASKING = 10;
+/** Is it time to ask what to do with it? With a little money together, and then after about as much again as when you said to keep it. */
+export const asksKept = (quit, { free }) => free >= WORTH_ASKING && free >= 2 * (quit.keepUp || 0);
+
+/** What has come in since you last looked at a quit, or 0. Of one you never looked at, only the last day's. */
+export const newlyKept = (quit, total) => Math.max(0, Math.round((total - (quit.seenKept ?? total - (quit.perDay || 0))) * 100) / 100);
 
 /** What the money kept could pay for: the dearest thing on your wish list it covers, or the cheapest one when it is not far. */
 export function keptBuys(wishes, kept) {

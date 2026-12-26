@@ -171,7 +171,7 @@ export function lastCame({ weights, fat, nights, steps, water, workouts, mindful
   // The whole day's, up to the newest one.
   put('water', sip?.at, sip && litres(water.filter((w) => w.at >= dayRange(dayKey(new Date(sip.at))).from).reduce((n, w) => n + w.ml, 0)));
   const workout = newest(workouts, 'end');
-  put('workout', workout?.end, workout && `${Math.round(workout.minutes)} min${workout.kcal > 0 ? ` · ${Math.round(workout.kcal)} kcal` : ''}`);
+  put('workout', workout?.end, workout && `${Math.round(workout.minutes)} min${workout.kcal > 0 ? ` · ${Math.round(workout.kcal)} kcal` : ', no kcal'}`);
   const calm = newest(mindful, 'end');
   put('mindful', calm?.end, calm && `${Math.max(1, Math.round((calm.end - calm.start) / MIN))} min`);
   put('daylight', daylight?.at, daylight?.at >= from ? `${Math.round(daylight.total)} min` : '');

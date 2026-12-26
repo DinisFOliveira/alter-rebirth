@@ -3,22 +3,26 @@ import { Pressable, StyleSheet, Text, useWindowDimensions, View } from 'react-na
 import { Ionicons } from '@expo/vector-icons';
 import { Button, PromptModal } from './components';
 import { eur } from './money';
+import MoneyPop from './MoneyPop';
 import { useNow } from './now';
 import QuitHero from './QuitHero';
 import QuitLight, { stripesOf } from './QuitLight';
 import QuitPage, { NextBar, QuitPrompt } from './QuitPage';
-import { bigTime, inTime, isRough, needsCare, quitLook } from './quitRules';
+import { asksKept, bigTime, inTime, isRough, keptOf, needsCare, newlyKept, quitLook } from './quitRules';
 import { useStore } from './store';
 import { colors, MIN_TAP, numBold } from './theme';
 
 const DAY = 24 * 60 * 60 * 1000;
 
 function QuitCard({ quit, color, now, width, onOpen, onHard, onStart }) {
-  const { state } = useStore();
+  const { state, seeKept } = useStore();
   // One just added, or just started again, is ahead of the minute clock.
   const at = Math.max(now, quit.startedAt);
   const look = quitLook(quit, at);
   const care = needsCare(quit.name) && look.ms < 30 * DAY;
+  const kept = look.saved ? keptOf(state, quit, at) : null;
+  // What came in since you were last here comes up out of the total, once.
+  const fresh = kept ? newlyKept(quit, kept.total) : 0;
   return (
     <View style={styles.card}>
       <Pressable onPress={onOpen} accessibilityRole="button" accessibilityLabel={`${quit.name}, free for ${bigTime(look.ms).join(' ')}. Next: ${look.next.label}, ${inTime(look.next.left)}`} style={({ pressed }) => pressed && { opacity: 0.85 }}>
@@ -39,7 +43,16 @@ function QuitCard({ quit, color, now, width, onOpen, onHard, onStart }) {
           </Pressable>
         ) : (
           <Pressable onPress={onOpen} accessibilityRole="button" accessibilityLabel={`Open ${quit.name}`} style={({ pressed }) => [styles.link, styles.more, pressed && { opacity: 0.6 }]}>
-            {quit.plan ? look.saved ? <Text style={styles.saved}>{eur(look.saved)} kept</Text> : null : <Text style={styles.quiet}>Make a plan</Text>}
+            {kept ? (
+              <View>
+                <View style={asksKept(quit, kept) && styles.asks}>
+                  <Text style={styles.saved}>{eur(kept.free || kept.total)} kept</Text>
+                </View>
+                {fresh > 0 ? <MoneyPop key={quit.seenKept ?? 'first'} amount={fresh} step={quit.perDay || fresh} seed={quit.id} onDone={() => seeKept(quit.id, kept.total)} /> : null}
+              </View>
+            ) : quit.plan ? null : (
+              <Text style={styles.quiet}>Make a plan</Text>
+            )}
             <Ionicons name="chevron-forward" size={16} color={colors.muted} />
           </Pressable>
         )}
@@ -117,6 +130,8 @@ const styles = StyleSheet.create({
   hard: { color: colors.gold, fontSize: 15, fontWeight: '600' },
   quiet: { color: colors.muted, fontSize: 13, fontWeight: '600' },
   saved: { color: colors.gold, fontSize: 14, ...numBold },
+  // Enough together to ask what to do with it.
+  asks: { paddingHorizontal: 10, paddingVertical: 5, borderRadius: 12, backgroundColor: 'rgba(255, 200, 69, 0.14)' },
   empty: { height: 150, justifyContent: 'center' },
   emptyText: { color: colors.text, fontSize: 16, fontWeight: '600', lineHeight: 22, paddingLeft: 18, width: '58%' },
 });

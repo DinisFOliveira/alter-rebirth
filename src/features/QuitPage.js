@@ -3,15 +3,17 @@ import { Alert, Linking, StyleSheet, Text, useWindowDimensions, View } from 'rea
 import * as Haptics from 'expo-haptics';
 import { Button, LinkList, ProgressBar, PromptModal, showActions } from './components';
 import HardMoment from './HardMoment';
-import { autoSaved, eur } from './money';
+import { dayKey } from './dates';
+import KeptMoney from './KeptMoney';
+import { eur } from './money';
 import { parseNumber } from './planUi';
 import QuitHero from './QuitHero';
 import { stripesOf } from './QuitLight';
 import QuitPlan from './QuitPlan';
-import { CARE, boatsText, inTime, isRough, keptBuys, needsCare, quitLook } from './quitRules';
+import { CARE, boatsText, inTime, isRough, needsCare, quitLook } from './quitRules';
 import { PageSheet, SheetScroll, SheetTitle } from './sheets';
 import { useStore } from './store';
-import { colors, num, numBold } from './theme';
+import { colors, num } from './theme';
 import { SUPPORT_LINES } from './wellbeing';
 
 const DAY = 24 * 60 * 60 * 1000;
@@ -158,8 +160,6 @@ export function QuitBody({ quit, now, breathe = false, onClose }) {
       { label: 'Rename', onPress: () => setAsk({ kind: 'name', quit }) },
       { label: 'Delete tracker', destructive: true, onPress: remove },
     ]);
-  // What hasn't gone to a savings goal yet.
-  const buys = look.saved ? keptBuys(state.money?.wishes, Math.min(look.saved, autoSaved(state, at).free)) : null;
 
   return (
     <SheetScroll header={<SheetTitle onClose={onClose}>{quit.name}</SheetTitle>} headerStyle={{ backgroundColor: colors.bg }} onLayout={(e) => setWidth(e.nativeEvent.layout.width || width)}>
@@ -170,12 +170,7 @@ export function QuitBody({ quit, now, breathe = false, onClose }) {
         <NextBar look={look} />
         <QuitPlan key={slip ? 'slip' : 'plan'} quit={quit} now={new Date(at)} slip={slip} onDone={() => setSlip(false)} />
         <Button label="Hard moment?" color={colors.gold} onPress={() => setHard(true)} accessibilityHint="A minute of breathing, then ten minutes of your plan" style={{ marginTop: 14 }} />
-        {look.saved ? (
-          <Text style={styles.kept}>
-            <Text style={styles.sum}>{eur(look.saved)} kept.</Text>
-            {buys ? (buys.left ? ` ${eur(buys.left)} more and it pays for ${buys.name}, from your wish list.` : ` It pays for ${buys.name}, from your wish list.`) : null}
-          </Text>
-        ) : null}
+        {look.saved ? <KeptMoney quit={quit} at={at} today={dayKey(new Date(at))} /> : null}
         <LinkList
           style={{ marginTop: 20 }}
           items={[
@@ -196,8 +191,6 @@ const styles = StyleSheet.create({
   muted: { color: colors.muted, fontSize: 13, ...num },
   body: { padding: 20, paddingTop: 16, paddingBottom: 40 },
   boats: { color: colors.muted, fontSize: 14, lineHeight: 20, marginBottom: 16 },
-  kept: { color: colors.muted, fontSize: 14, lineHeight: 20, marginTop: 16 },
-  sum: { color: colors.gold, fontSize: 15, ...numBold },
   care: { marginBottom: 18, padding: 14, borderRadius: 16, backgroundColor: '#2A2010', borderWidth: 1, borderColor: colors.fire },
   careText: { color: colors.text, fontSize: 15, lineHeight: 21 },
 });

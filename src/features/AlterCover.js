@@ -4,13 +4,19 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import * as Haptics from 'expo-haptics';
 import { Ionicons } from '@expo/vector-icons';
 import AlterAvatar from './AlterAvatar';
+import AlterFire from './AlterFire';
 import Scenery from './Scenery';
 import { stages, stageIndexFor, wornStage } from './alter';
+import { useStill } from './alterLife';
+import { fireOf, starOf } from './fire';
 import { moodNow } from './insights';
 import { useNow } from './now';
 import { progression } from './progression';
 import { dayKey, useStore } from './store';
 import { accentStyles, colors, pixel, pixelBold } from './theme';
+
+const WAKES = [4, 13]; // the hours in which the first look of the day finds it still asleep
+const WAKE_MS = 1700;
 
 // Ease-out curves: quick to start, soft to land.
 const SOFT = Easing.bezier(0.22, 1, 0.36, 1);
@@ -22,14 +28,14 @@ const JS = { useNativeDriver: false };
 /**
  * The app's opening: your alter, big, over everything. The cover is solid from the first frame;
  * the alter fades in on it, breathes, and the cover slides up out of the way when you tap anywhere
- * or swipe up, leaving the Alter tab underneath. It says nothing: what your coach asks waits on Today.
+ * or swipe up, leaving the Alter tab underneath. The first time in a morning it still sleeps, and wakes up with you. It says nothing: what your coach asks waits on Today.
  *
  * It stays mounted for the app's whole life and only hides (`shown` false): on iOS, taking its
  * alter off the screen could leave a frozen copy of it behind. It is sized to the whole screen
  * rather than to the app, because Expo Go can lay the app out short while it opens.
  */
 export default function AlterCover({ shown, onOpen }) {
-  const { state } = useStore();
+  const { state, setPref } = useStore();
   const insets = useSafeAreaInsets();
   const win = useWindowDimensions();
   const width = win.width;
@@ -39,17 +45,30 @@ export default function AlterCover({ shown, onOpen }) {
   const prog = progression(state, today);
   const stageIndex = wornStage(state, stageIndexFor(prog.level));
   const stage = stages()[stageIndex];
-  const mood = moodNow(state, now, prog);
+  const still = useStill();
+  const moodKey = moodNow(state, now, prog).key;
+  const night = moodKey === 'asleep';
+  const waking = !still && !night && now.getHours() >= WAKES[0] && now.getHours() < WAKES[1] && state.prefs?.wokeOn !== today;
+  const asleep = night || waking;
 
   const [enter] = useState(() => new Animated.Value(0)); // the opening fade
   const [lift] = useState(() => new Animated.Value(0)); // finger drag, then the exit
   const [bob] = useState(() => new Animated.Value(0)); // the "swipe up" hint
   // Read by the gesture handlers, which are made once.
   const leaving = useRef(false);
-  const live = useRef({ height, onOpen });
+  const live = useRef({ height, onOpen, setPref });
   useEffect(() => {
-    live.current = { height, onOpen };
+    live.current = { height, onOpen, setPref };
   });
+
+  useEffect(() => {
+    if (!shown || !waking) return undefined;
+    const id = setTimeout(() => {
+      Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Soft).catch(() => {});
+      live.current.setPref('wokeOn', today);
+    }, WAKE_MS);
+    return () => clearTimeout(id);
+  }, [shown, waking, today]);
 
   // Each time the cover is shown: back in place, then the alter fades in and the hint bobs.
   useEffect(() => {
@@ -109,7 +128,7 @@ export default function AlterCover({ shown, onOpen }) {
       {...pan.panHandlers}
     >
       <View style={StyleSheet.absoluteFill} pointerEvents="none" accessibilityElementsHidden importantForAccessibility="no-hide-descendants">
-        <Scenery streak={prog.streak} width={width} height={height} tag="cover" asleep={mood.key === 'asleep'} />
+        <Scenery streak={prog.streak} width={width} height={height} tag="cover" asleep={night} />
       </View>
       <Pressable
         onPress={open}
@@ -128,7 +147,10 @@ export default function AlterCover({ shown, onOpen }) {
         </Animated.View>
 
         <Animated.View style={[styles.middle, { opacity: enter, transform: [{ scale: Animated.multiply(grow, shrink) }] }]}>
-          <AlterAvatar stage={stageIndex} size={size} mood={mood.key} animated={shown} tag="cover" />
+          <View style={{ width: size, height: size }}>
+            <AlterFire size={size} {...fireOf(state, today, asleep)} colors={stage} animated={shown} tag="cover" />
+            <AlterAvatar stage={stageIndex} size={size} mood={asleep ? 'asleep' : moodKey} star={starOf(state, today)} animated={shown} tag="cover" />
+          </View>
         </Animated.View>
 
         <Animated.View style={[styles.hint, { opacity: Animated.multiply(enter, hintFade), transform: [{ translateY: hintY }] }]}>

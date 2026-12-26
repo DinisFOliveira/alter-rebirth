@@ -5,7 +5,7 @@ import { useKeepAwake } from 'expo-keep-awake';
 import { Ionicons } from '@expo/vector-icons';
 import { Button, Card, IconButton, KeyboardDoneBar, PageSheet, ProgressBar, PromptModal, Segments, Title, showActions } from '../components';
 import { phaseFor, shortDate } from '../plan';
-import { fmt } from '../planUi';
+import { fmt, fmtSet } from '../planUi';
 import { useNow } from '../now';
 import { celebrate } from '../Party';
 import { sessionXp } from '../progression';
@@ -17,6 +17,7 @@ import { JOINTS } from '../exercises';
 import ExerciseHistory from '../ExerciseHistory';
 import ExercisePicker from '../ExercisePicker';
 import MuscleMap from '../MuscleMap';
+import OldWorkout from '../OldWorkout';
 import ProgramSheet from '../ProgramSheet';
 import { freshMilestones, milestoneFrom, milestoneText } from '../strength';
 import StrengthCard from '../StrengthCard';
@@ -49,11 +50,8 @@ import {
   sessionsPerWeek,
   weekVolume,
   workoutDay,
-  workSets,
 } from '../training';
 
-const kg = (n) => `${Math.round(n * 100) / 100}`;
-const fmtSet = (s, secs) => `${s.kg > 0 ? `${kg(s.kg)} kg × ` : ''}${s.reps}${secs ? ' s' : s.kg > 0 ? '' : ' reps'}${s.rir != null ? ` (RIR ${s.rir >= 4 ? '4+' : s.rir})` : ''}`;
 const AWAKE_FOR = 15 * 60 * 1000;
 const SETTLE = 4000;
 
@@ -95,17 +93,17 @@ export default function TrainScreen() {
   const [picker, setPicker] = useState(null); // { mode: 'add' | 'swap', index }
   const swapping = picker?.mode === 'swap' ? session?.exercises[picker.index] : null;
   const [noteFor, setNoteFor] = useState(null);
-  const [historyFor, setHistoryFor] = useState(null); // { name, day? (the one to correct) }
+  const [historyFor, setHistoryFor] = useState(null); // { name }
   const [time, setTime] = useState(null); // short on time: the minutes there are
   const [programs, setPrograms] = useState(null); // null, or { start }
-  const [openDay, setOpenDay] = useState(null);
+  const [openDay, setOpenDay] = useState(null); // the old workout you look at again
   const shorter = !session && chosen ? shortTimes(training, program, chosen.id) : [];
   const plan = !session && chosen ? todaysWorkout(training, program, chosen.id, shorter.includes(time) ? time : null) : null;
   // While it is being asked about (WorkoutAsk), the answer is up there.
   const asked = hurtToAsk(training, today);
   const sore = Object.entries(training.hurts || {}).filter(([joint]) => JOINTS[joint] && joint !== asked);
-  const recent = recentSessions(training).filter((d) => d !== day || session?.finished);
-  const [allRecent, setAllRecent] = useState(false);
+  const recent = recentSessions(training, Infinity).filter((d) => d !== day || session?.finished);
+  const [shownDays, setShownDays] = useState(3);
   const loggedSets = countSets(session);
   const plannedSets = session ? session.exercises.reduce((n, e) => n + e.sets.filter((s) => s.type !== 'warmup').length, 0) : 0;
   const prsToday = session ? prsOn(training, day) : [];
@@ -496,52 +494,35 @@ export default function TrainScreen() {
           <Card>
             <Text style={styles.cardTitle}>History</Text>
             {recent.length === 0 ? <Text style={[styles.muted, { marginTop: 6 }]}>Your finished workouts show up here.</Text> : null}
-            {recent.slice(0, allRecent ? recent.length : 3).map((d) => {
+            {recent.slice(0, shownDays).map((d) => {
               const sum = sessionSummary(training, d);
-              const open = openDay === d;
               return (
-                <View key={d} style={styles.historyRow}>
-                  <Pressable
-                    onPress={() => setOpenDay(open ? null : d)}
-                    accessibilityRole="button"
-                    aria-expanded={open}
-                    accessibilityLabel={`${sum.name} on ${shortDate(d)}: ${sum.sets} sets${sum.volume ? `, ${sum.volume} kilograms total` : ''}${sum.minutes ? `, ${sum.minutes} minute${sum.minutes === 1 ? '' : 's'}` : ''}${sum.prs.length ? `, ${sum.prs.length} records` : ''}`}
-                    style={styles.historyHead}
-                  >
-                    <View style={{ flex: 1 }}>
-                      <Text style={styles.historyName}>
-                        {sum.name} · {shortDate(d)}
-                      </Text>
-                      <Text style={styles.muted}>
-                        {sum.sets} set{sum.sets === 1 ? '' : 's'}
-                        {sum.volume ? ` · ${fmt(sum.volume)} kg moved` : ''}
-                        {sum.minutes ? ` · ${sum.minutes} min` : ''}
-                        {sum.prs.length ? ` · 🏆 ${sum.prs.length} ${sum.prs.length === 1 ? 'record' : 'records'}` : ''}
-                      </Text>
-                    </View>
-                    <Text style={styles.chevron}>{open ? '▴' : '▾'}</Text>
-                  </Pressable>
-                  {open
-                    ? training.sessions[d].exercises
-                        .filter((e) => workSets(e).length)
-                        .map((e, i) => (
-                          <Pressable key={`${e.name}-${i}`} onPress={() => setHistoryFor({ name: e.name, day: d })} accessibilityRole="button" accessibilityHint="Corrects its sets" style={styles.historyLine}>
-                            <Text style={styles.historySets}>
-                              <Text style={{ color: colors.text }}>{e.name}: </Text>
-                              {workSets(e)
-                                .map((s) => fmtSet(s, exerciseInfo(e.name, training, e).secs))
-                                .join(', ')}
-                            </Text>
-                            <Ionicons name="create-outline" size={16} color={colors.muted} />
-                          </Pressable>
-                        ))
-                    : null}
-                </View>
+                <Pressable
+                  key={d}
+                  onPress={() => setOpenDay(d)}
+                  accessibilityRole="button"
+                  accessibilityLabel={`${sum.name} on ${shortDate(d)}: ${sum.sets} sets${sum.volume ? `, ${sum.volume} kilograms total` : ''}${sum.minutes ? `, ${sum.minutes} minute${sum.minutes === 1 ? '' : 's'}` : ''}${sum.prs.length ? `, ${sum.prs.length} records` : ''}`}
+                  accessibilityHint="Opens the workout"
+                  style={({ pressed }) => [styles.historyRow, pressed && { opacity: 0.6 }]}
+                >
+                  <View style={{ flex: 1 }}>
+                    <Text style={styles.historyName}>
+                      {sum.name} · {shortDate(d)}
+                    </Text>
+                    <Text style={styles.muted}>
+                      {sum.sets} set{sum.sets === 1 ? '' : 's'}
+                      {sum.volume ? ` · ${fmt(sum.volume)} kg moved` : ''}
+                      {sum.minutes ? ` · ${sum.minutes} min` : ''}
+                      {sum.prs.length ? ` · 🏆 ${sum.prs.length}` : ''}
+                    </Text>
+                  </View>
+                  <Ionicons name="chevron-forward" size={18} color={colors.muted} />
+                </Pressable>
               );
             })}
-            {recent.length > 3 ? (
-              <Pressable onPress={() => setAllRecent(!allRecent)} accessibilityRole="button" aria-expanded={allRecent} style={[styles.linkBtn, { alignSelf: 'center' }]}>
-                <Text style={styles.link}>{allRecent ? 'Show fewer' : 'Show more'}</Text>
+            {recent.length > shownDays ? (
+              <Pressable onPress={() => setShownDays(shownDays + 10)} accessibilityRole="button" style={[styles.linkBtn, { alignSelf: 'center' }]}>
+                <Text style={styles.link}>Show more</Text>
               </Pressable>
             ) : null}
           </Card>
@@ -577,7 +558,8 @@ export default function TrainScreen() {
               />
             ) : null}
           </PageSheet>
-          <ExerciseHistory name={historyFor?.name} day={historyFor?.day} training={training} onClose={() => setHistoryFor(null)} />
+          <ExerciseHistory name={historyFor?.name} training={training} onClose={() => setHistoryFor(null)} />
+          <OldWorkout day={openDay} training={training} weights={weights} today={today} complex={!!state.prefs?.fullMuscles} onClose={() => setOpenDay(null)} />
           <ProgramSheet
             visible={!!programs}
             start={programs?.start}
@@ -619,10 +601,6 @@ const styles = accentStyles(() => ({
   links: { flexDirection: 'row', justifyContent: 'space-between', marginTop: 6 },
   linkBtn: { flexDirection: 'row', alignItems: 'center', gap: 5, minHeight: MIN_TAP },
   link: { color: colors.accentText, fontSize: 15, fontWeight: '600' },
-  historyRow: { borderTopWidth: 1, borderTopColor: colors.border, marginTop: 10, paddingTop: 4 },
-  historyHead: { flexDirection: 'row', alignItems: 'center', minHeight: MIN_TAP },
+  historyRow: { flexDirection: 'row', alignItems: 'center', minHeight: MIN_TAP + 8, borderTopWidth: 1, borderTopColor: colors.border, marginTop: 8, paddingTop: 8 },
   historyName: { color: colors.text, fontSize: 15, fontWeight: '700' },
-  chevron: { color: colors.muted, fontSize: 16, paddingLeft: 10 },
-  historyLine: { flexDirection: 'row', alignItems: 'center', gap: 8, minHeight: MIN_TAP },
-  historySets: { flex: 1, color: colors.muted, fontSize: 13, lineHeight: 19 },
 }));

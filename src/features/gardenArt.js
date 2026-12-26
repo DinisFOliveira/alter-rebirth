@@ -172,8 +172,8 @@ export function grassPath(y, r, width) {
 }
 
 /** The small flowers of the season in the grass, always in the same places. */
-export function dotsPath(y, r, width) {
-  const random = randomOf(`dots${r}`);
+export function dotsPath(y, r, width, which = 0) {
+  const random = randomOf(`dots${r}${which || ''}`);
   let d = '';
   for (let x = 14 + random() * 20; x < width - 6; x += 22 + random() * 44) d += dot(x, hillAt(x, y, r, width) + 5 + random() * 18, 0.8 + random() * 0.5);
   return d;
@@ -195,6 +195,25 @@ export function rainPath(width, height) {
   const random = randomOf('rain');
   return Array.from({ length: Math.round((width * height) / 1500) }, () => `M${n1(random() * width)} ${n1(random() * height)}l-1.6 7`).join('');
 }
+
+/** What comes down in one season, over a sheet `height` high that repeats: 'snow', 'petals' or 'leaves'. `which`: near (1) or far (0). */
+export function fallPath(kind, width, height, which) {
+  const random = randomOf(`fall${kind}${which}`);
+  const many = Math.round((width * height) / (kind === 'snow' ? 2600 : 13000));
+  return Array.from({ length: many }, () => {
+    const [x, y] = [random() * width, 8 + random() * (height - 16)];
+    if (kind === 'snow') return dot(x, y, (which ? 1.3 : 0.8) + random() * 0.7);
+    return kind === 'leaves' ? leaf(x, y, random() * TAU, which ? 9 : 6.5, which ? 4.6 : 3.4) : petal(x, y, random() * TAU, which ? 5.4 : 4, which ? 3.4 : 2.6);
+  }).join('');
+}
+
+/** The rays of the summer sun: thin wedges around (x, y). */
+export const raysPath = (x, y, from, to, n = 12) =>
+  Array.from({ length: n }, (_, i) => {
+    const a = (i / n) * TAU;
+    const at = (r, b) => `${n1(x + Math.cos(b) * r)} ${n1(y + Math.sin(b) * r)}`;
+    return `M${at(from, a - 0.09)}L${at(i % 2 ? to : to * 0.86, a)}L${at(from, a + 0.09)}Z`;
+  }).join('');
 
 /** Stars of one brightness over a garden, in one path. */
 export function starsPath(width, height, which) {

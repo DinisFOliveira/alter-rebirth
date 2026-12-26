@@ -1,7 +1,7 @@
 import React from 'react';
 import { Alert, Pressable, StyleSheet, Text } from 'react-native';
 import { addDays, dayKey, parseDay } from './dates';
-import { daySummary, eur } from './money';
+import { daySummary, leftText } from './money';
 import { shortDate } from './plan';
 import { accentStyles, colors, MIN_TAP, num, numBold, pixel } from './theme';
 
@@ -22,9 +22,8 @@ export function dayName(day, today) {
 
 /** What today still has after a spend, for the message that confirms it: " · €7.90 left today". */
 export function leftToday(state, today) {
-  const { left } = daySummary(state, today);
-  if (left == null) return '';
-  return left >= 0 ? ` · ${eur(left)} left today` : ` · ${eur(-left)} over today`;
+  const day = daySummary(state, today);
+  return day.left == null ? '' : ` · ${leftText(day)}`;
 }
 
 /** A rounded chip button. */

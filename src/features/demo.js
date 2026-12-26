@@ -10,7 +10,7 @@ import { myScores, withMembers } from './board';
 import { fromMin, toMin } from './clock';
 import { dayKey, parseDay, shiftDay } from './dates';
 import { EXERCISES } from './exercises';
-import { DEFAULT_CORE, HABIT_GROUPS, PLAN_HABITS, PRESETS_VERSION, SKINCARE, SLEEP_HABIT, STEPS_HABIT, WATER_HABIT } from './habitPresets';
+import { ALL_HABITS, DEFAULT_CORE, PLAN_HABITS, PRESETS_VERSION, SKINCARE, SLEEP_HABIT, STEPS_HABIT, WATER_HABIT } from './habitPresets';
 import { milestoneAt } from './habitStats';
 import { challengeToCheer } from './insights';
 import { SOCIAL_LADDER } from './life';
@@ -184,7 +184,7 @@ const WEEKLY = { 'Meal prep': 0, 'Call family': 6 }; // the day of the week each
 /** The one turned off for a week (see pauses.js). */
 const OFF_HABIT = 'Meditate';
 
-const presets = Object.fromEntries(HABIT_GROUPS.flatMap((g) => g.habits).map((h) => [h[0], h]));
+const presets = Object.fromEntries(ALL_HABITS.map((h) => [h[0], h]));
 const habitOf = (name) => {
   const [, emoji, stat, options] = presets[name] || [name, '✅', 'discipline'];
   return { id: `demo-${name}`, name, emoji, stat, xp: 10, ...GOALS[name], ...(name === SKINCARE ? { parts: 'skincare' } : {}), ...(options?.per ? { per: options.per } : {}), ...(TIMES[name] ? { per: 'week', times: TIMES[name] } : {}) };

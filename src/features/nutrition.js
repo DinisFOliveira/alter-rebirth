@@ -297,14 +297,16 @@ export function dayDiary(state, day) {
   return { meals, totals: addUp(entries), count: entries.length };
 }
 
+/** What you weigh, near enough to work out calories with. */
+export const bodyKg = (state) => state.nutrition?.goal?.weightKg || state.plan?.startWeight || 70;
+
 /** Calories of a finished strength workout: the watch's, or a rough guess (about 5 METs for 3 minutes a working set). */
 export function workoutKcal(state, day) {
   const s = state.training?.sessions?.[day];
   if (!s?.finished) return 0;
   if (s.watch?.kcal) return s.watch.kcal;
   const sets = countSets(s);
-  const kg = state.nutrition?.goal?.weightKg || state.plan?.startWeight || 70;
-  return Math.round(0.25 * kg * sets);
+  return Math.round(0.25 * bodyKg(state) * sets);
 }
 
 /**

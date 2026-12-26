@@ -14,6 +14,7 @@ import { requireOptionalNativeModule } from 'expo';
 import { dayKey } from './dates';
 import { dayRange, foodToSave, lastCame, lastDays, moodToSave, nightsToAdd, reachedIds, scansToAdd, sleepByDay, todayCounts, weightsByDay, workoutToSave } from './healthData';
 import { withHealthExercise } from './healthExercise';
+import { bodyKg } from './nutrition';
 import { read as readKey } from './saved';
 import { showToast } from './toast';
 import { withWatch } from './watchWorkout';
@@ -33,6 +34,7 @@ const EMPTY = {
   error: null,
   counts: null, // what today adds up to, see todayCounts in healthData.js
   last: {}, // { kind: { at, text } }: the newest of each kind that came in, for Settings
+  unread: [], // kinds it couldn't read the last time: something is wrong, unlike one that is empty
   denied: [], // what Health said it won't take from us: 'food', 'mood'... (about reading it never says)
   offers: { n: 0, day: null }, // how often it offered to connect, and when, see offerHealth
   ticked: null, // { day, ids }: habits Health has seen reach their goal, so unticking one sticks
@@ -70,7 +72,7 @@ const subscribe = (l) => {
   return () => listeners.delete(l);
 };
 
-/** The connection: { on, lastSync, error, counts, last, denied }. */
+/** The connection: { on, lastSync, error, counts, last, unread, denied }. */
 export const useHealth = () => useSyncExternalStore(subscribe, () => info, () => info);
 
 let native; // undefined until first asked for
@@ -106,9 +108,12 @@ async function read(h, state, today, apply) {
 
   // One kind that fails doesn't stop the others. All of them failing is Health being locked.
   let failed;
-  const ask = (query) =>
+  const unread = [];
+  const kinds = ['weight', 'fat', 'sleep', 'steps', 'water', 'workout', 'mindful', 'daylight'];
+  const ask = (query, i) =>
     query.catch((e) => {
       failed = e;
+      unread.push(kinds[i]);
       return null;
     });
   const [weights, fat, sleep, steps, water, workouts, mindful, daylight] = await Promise.all(
@@ -154,6 +159,7 @@ async function read(h, state, today, apply) {
   if (!info.on) return; // disconnected meanwhile
   set({
     seen,
+    unread,
     scans: [...info.scans, ...scans.map((m) => m.day)],
     counts,
     last: { ...info.last, ...lastCame({ weights, fat, nights, steps, water, workouts, mindful, daylight }, today) },
@@ -164,7 +170,7 @@ async function read(h, state, today, apply) {
   const timed = (workouts || []).filter((w) => w.strength);
   const recent = lastDays(today, RECENT_DAYS);
   const worn = withWatch(state.training, timed, recent) !== state.training;
-  const moved = withHealthExercise(state.nutrition, workouts, recent, { first: !info.exercise }) !== state.nutrition;
+  const moved = withHealthExercise(state.nutrition, workouts, recent, { first: !info.exercise, kg: bodyKg(state) }) !== state.nutrition;
   if (kilos || slept || scans.length || ticks.length || worn || moved)
     apply({ weights: newWeights, scans, sleep: newSleep, ticks, workouts: timed, exercise: workouts || [], firstExercise: !info.exercise, days: recent, today });
   if (workouts?.length && !info.exercise) set({ exercise: true });
