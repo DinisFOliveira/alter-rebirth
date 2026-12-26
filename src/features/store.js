@@ -20,6 +20,7 @@ import { shiftTime } from './clock';
 import { everyOf, movesCharges, nextCharge } from './costDays';
 import { followNights, sleepMinutes, stepBedtime } from './sleep';
 import { EMPTY_MONEY, autoSaved, guessCat, subCharges, withCare } from './money';
+import { withGentle } from './gentle';
 import { focusTimeOn, moneySaved, withBlock } from './life';
 import { blockHours, withLeft } from './focusRules';
 import { withMembers } from './board';
@@ -32,12 +33,13 @@ import { forgetT212 } from './t212';
 import { addWater } from './water';
 import { withWatch } from './watchWorkout';
 import { counts, kindInfo, walletTotal, withWorth } from './wallet';
-import { EMPTY_NUTRITION, QUICK_ADD, entryTime, entryTotals, foodTargets, kcalGoal, mealForTime } from './nutrition';
+import { EMPTY_NUTRITION, QUICK_ADD, bodyKg, entryTime, entryTotals, foodTargets, kcalGoal, mealForTime } from './nutrition';
 import { focusTicks, hadBreakfast, macrosHit, reviewTicks } from './selfTicks';
 import { withHealthExercise, withoutExercise } from './healthExercise';
 import { NIGHT_ENDS } from './review';
 import { withPause, withoutPause } from './pauses';
 import { withBadDay, withTimeOff, withoutTimeOff } from './wellbeing';
+import { withTaps } from './widgetTicks';
 
 export { addDays, dayKey };
 
@@ -459,6 +461,9 @@ const dropDay = (days, day) => {
   delete next[day];
   return next;
 };
+/** The quits, with `amount` more of what one of them kept put to use. Then it starts asking from the beginning. */
+const withUsed = (quits, id, amount) => (id ? quits.map((q) => (q.id === id ? { ...q, used: Math.max(0, cents((q.used || 0) + amount)), keepUp: 0 } : q)) : quits);
+
 /** After something that kept you money is deleted or taken back: no more can count as moved to a goal than what is still kept. */
 function capMoved(s) {
   const { total } = autoSaved(s, Date.now());
@@ -549,6 +554,10 @@ export function StoreProvider({ children }) {
           habitTimers: day === dayKey() ? without(s.habitTimers, habitId) : s.habitTimers,
         };
       });
+    },
+    /** What was touched on the habits widget with the app closed (see widgetTicks.js). */
+    applyTaps(taps) {
+      update((s) => withTaps(s, taps));
     },
     /** One part of a habit done in parts (e.g. the morning skincare). Every part done = habit done. */
     togglePart(habitId, part, day = dayKey()) {
@@ -1181,15 +1190,41 @@ export function StoreProvider({ children }) {
         money: { ...s.money, goals: s.money.goals.map((g) => (g.id === id ? { ...g, saved: Math.max(0, cents(g.saved + amount)) } : g)) },
       }));
     },
-    /** Money kept by itself (quits, skipped wishes) goes to a goal, once. */
-    moveKept(id, amount) {
+    /** Money kept by itself (quits, skipped wishes) goes to a goal, once. `quitId`: the quit it came from, when it was asked there. */
+    moveKept(id, amount, quitId = null) {
       update((s) => ({
+        quits: withUsed(s.quits, quitId, amount),
         money: {
           ...s.money,
           movedKept: cents((s.money.movedKept || 0) + amount),
           goals: s.money.goals.map((g) => (g.id === id ? { ...g, saved: cents(g.saved + amount), kept: cents((g.kept || 0) + amount) } : g)),
         },
       }));
+    },
+    /**
+     * Something paid with the money a quit kept: it leaves the month's budget alone. `wish`: the id of the one it was on
+     * your list. Returns what undoes it.
+     */
+    spendKept({ name, amount, wish = null, quitId, day = dayKey() }) {
+      const id = uid();
+      const mark = (wishes, done, doneDay) => (wish ? wishes.map((w) => (w.id === wish ? { ...w, done, doneDay } : w)) : wishes);
+      update((s) => ({
+        quits: withUsed(s.quits, quitId, amount),
+        money: { ...s.money, movedKept: cents((s.money.movedKept || 0) + amount), treats: [...(s.money.treats || []), { id, day, name, amount }], wishes: mark(s.money.wishes, 'bought', day) },
+      }));
+      return () =>
+        update((s) => ({
+          quits: withUsed(s.quits, quitId, -amount),
+          money: { ...s.money, movedKept: Math.max(0, cents((s.money.movedKept || 0) - amount)), treats: (s.money.treats || []).filter((t) => t.id !== id), wishes: mark(s.money.wishes, null, null) },
+        }));
+    },
+    /** "No, keep it": it asks again once there is twice as much. */
+    keepKept(quitId, amount) {
+      update((s) => ({ quits: s.quits.map((q) => (q.id === quitId ? { ...q, keepUp: amount } : q)) }));
+    },
+    /** What a quit had kept the last time it was on the screen: only what comes in after that comes up in gold. */
+    seeKept(quitId, total) {
+      update((s) => ({ quits: s.quits.map((q) => (q.id === quitId ? { ...q, seenKept: total } : q)) }));
     },
     updateGoal(id, { name, target, by }) {
       update((s) => ({ money: { ...s.money, goals: s.money.goals.map((g) => (g.id === id ? { ...g, name, target, by: by || null } : g)) } }));
@@ -1607,7 +1642,7 @@ export function StoreProvider({ children }) {
         const add = today === dayKey() ? ticks.filter((id) => !list.includes(id)) : [];
         let completions = add.length ? { ...next.completions, [today]: [...list, ...add] } : next.completions;
         const training = withWatch(s.training, workouts, days);
-        const nutrition = withHealthExercise(s.nutrition, exercise, days, { first: firstExercise });
+        const nutrition = withHealthExercise(s.nutrition, exercise, days, { first: firstExercise, kg: bodyKg(s) });
         // A workout asks for more food: what you ate may be just right now.
         const fed = { ...next, training, nutrition, completions };
         if (nutrition !== s.nutrition && macrosHit(fed.body.food[today], foodTargets(fed, today).protein, kcalGoal(fed, today))) completions = autoComplete(fed, MACROS_HABIT, today);
@@ -1636,6 +1671,10 @@ export function StoreProvider({ children }) {
     /** Turn a minimum day on or off: today, or yesterday said afterwards (see roughYesterday). A second one in a week does nothing. */
     setBadDay(day, on) {
       update((s) => ({ badDays: withBadDay(s, day, on) }));
+    },
+    /** Missed days that take nothing away (`on`), or strikes again, from a day on. Settings says tomorrow, so a bad day can't be dodged at 23:50. */
+    setGentle(on, from = dayKey(addDays(new Date(), 1))) {
+      update((s) => ({ program: { ...s.program, xpRules: withGentle(s.program.xpRules, on, from) }, prefs: { ...s.prefs, gentleAsked: dayKey() } }));
     },
     markBackedUp() {
       update(() => ({ lastBackupAt: Date.now() }));

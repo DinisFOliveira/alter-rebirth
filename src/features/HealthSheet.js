@@ -71,7 +71,7 @@ function HealthPage({ demo, onClose }) {
   const real = useHealth();
   const now = useNow();
   const [fake, setFake] = useState(() => (demo ? sample(now) : null));
-  const { on, lastSync, error, last, denied, sent } = fake || real;
+  const { on, lastSync, error, last, denied, sent, unread = [] } = fake || real;
   const [busy, setBusy] = useState(false);
   const [failed, setFailed] = useState(null);
 
@@ -116,8 +116,9 @@ function HealthPage({ demo, onClose }) {
       <Card>
         {READS.map(([kind, label, does], i) => {
           const came = on ? last[kind] : null;
+          const bad = on && unread.includes(kind);
           return (
-            <Kind key={kind} first={!i} label={label} does={does} value={came?.text} when={came ? whenCame(came.at, now) : on && lastSync ? 'Nothing yet' : null} />
+            <Kind key={kind} first={!i} label={label} does={does} value={came?.text} when={bad ? 'Could not be read' : came ? whenCame(came.at, now) : on && lastSync ? 'Nothing yet' : null} bad={bad} />
           );
         })}
       </Card>
@@ -139,6 +140,7 @@ function HealthPage({ demo, onClose }) {
       </Card>
       <Text style={styles.note}>
         {empty || (on && denied.length) ? 'Something missing? ' : ''}You choose what it may read and save in Health: your picture › Apps › Alter Rebirth.
+        {on && lastSync && !last.workout ? ' For the workouts of your watch, turn on Workouts and Active Energy there.' : ''}
       </Text>
     </SheetScroll>
   );

@@ -401,6 +401,10 @@ function Kept({ nowMs, today }) {
   const gym = costPerWorkout(state, today);
   if (!kept.total && !gym) return null;
   const moved = Math.min(kept.total, state.money.movedKept || 0);
+  // What it paid for, the latest ones by name.
+  const all = state.money.treats || [];
+  const spent = all.reduce((n, t) => n + t.amount, 0);
+  const treats = all.slice(-3).reverse();
   return (
     <Card>
       <View style={ui.rowBetween}>
@@ -421,7 +425,15 @@ function Kept({ nowMs, today }) {
           <Text style={ui.listValue}>{eur(kept.wishes)}</Text>
         </View>
       ) : null}
-      {moved ? <Text style={ui.small}>{eur(moved)} of it already went to your goals.</Text> : null}
+      {treats.map((t) => (
+        <View key={t.id} style={ui.listRow}>
+          <Text style={ui.listText}>
+            🎁 {t.name} · {dayName(t.day, today)}
+          </Text>
+          <Text style={ui.listValue}>−{eur(t.amount)}</Text>
+        </View>
+      ))}
+      {moved > spent ? <Text style={ui.small}>{eur(moved - spent)} of it already went to your goals.</Text> : null}
       {gym ? (
         <Text style={ui.small}>
           🏋️ Gym {eur(gym.fee)} a month{gym.each != null ? ` · ${eur(gym.each)} per workout so far (${gym.workouts})` : ' · no workouts yet this month'}

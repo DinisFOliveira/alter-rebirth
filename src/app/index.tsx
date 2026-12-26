@@ -1,6 +1,6 @@
 import { StatusBar } from 'expo-status-bar';
 import { useEffect, useRef, useState } from 'react';
-import { Animated, AppState, type GestureResponderEvent, Keyboard, type NativeScrollEvent, type NativeSyntheticEvent, type ScrollViewInstance, StyleSheet, useWindowDimensions, View } from 'react-native';
+import { Animated, AppState, type GestureResponderEvent, Keyboard, type NativeScrollEvent, type NativeSyntheticEvent, type ScrollViewInstance, Platform, StyleSheet, useWindowDimensions, View } from 'react-native';
 import { ScrollView as GestureScrollView } from 'react-native-gesture-handler';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
@@ -17,7 +17,7 @@ import { catInfo, eur, guessCat } from '../features/money';
 import { showMoney } from '../features/moneyLock';
 import { leftToday } from '../features/moneyUi';
 import NightMode from '../features/NightMode';
-import { BarScrollContext, PageContext, scrollPageToTop, TabContext } from '../features/nav';
+import { BarScrollContext, PageContext, scrollPageToTop, SeenContext, TabContext } from '../features/nav';
 import { challengeToCheer } from '../features/insights';
 import { weightToCheer } from '../features/nutrition';
 import { fmtKg } from '../features/planUi';
@@ -107,11 +107,11 @@ export default function Home() {
         })
       : 0;
   const onPagerScroll = (e: NativeSyntheticEvent<NativeScrollEvent>) => {
+    const w = pageW.current;
+    // Hidden under a sheet the pager can measure 0 wide: nothing to follow then. A browser also says it went back to 0.
+    if (!(w > 0) || e.nativeEvent.layoutMeasurement?.width === 0) return;
     const x = e.nativeEvent.contentOffset.x;
     scrollX.setValue(x);
-    const w = pageW.current;
-    // Hidden under a sheet the pager can measure 0 wide: nothing to follow then.
-    if (!(w > 0)) return;
     if (scrollingTo.current !== null) {
       if (Math.abs(x - scrollingTo.current * w) < 1) scrollingTo.current = null;
       return;
@@ -194,6 +194,12 @@ export default function Home() {
     const id = setTimeout(() => setVisited((v) => (near.every((k) => v.includes(k)) ? v : [...v, ...near.filter((k) => !v.includes(k))])), 300);
     return () => clearTimeout(id);
   }, [index]);
+  // The page you left goes on moving until it has slid away.
+  const [left, setLeft] = useState(tab);
+  useEffect(() => {
+    const id = setTimeout(() => setLeft(tab), 500);
+    return () => clearTimeout(id);
+  }, [tab]);
   // The review is a sheet, not a tab: openTab('review') opens it.
   const [reviewOpen, setReviewOpen] = useState(false);
   // The day the reminder is about (today, or yesterday left unreviewed); null when there is none.
@@ -433,6 +439,8 @@ export default function Home() {
           const { width: w, height: h } = e.nativeEvent.layout;
           if (!(w > 0 && h > 0)) return;
           if (w !== pageSize.w || h !== pageSize.h) setPageSize({ w, h });
+          // A browser forgets where the pages were while a sheet hides them.
+          else if (Platform.OS === 'web') pager.current?.scrollTo({ x: shown.current * w, y: 0, animated: false });
         }}
         style={styles.pager}
       >
@@ -449,7 +457,9 @@ export default function Home() {
               <Animated.View style={[styles.card, { width: pageSize.w - GAP, paddingTop: insets.top, borderRadius: corner }]}>
                 {visited.includes(key) ? (
                   <PageContext.Provider value={key}>
-                    <Screen key={worn} />
+                    <SeenContext.Provider value={!cover && (on || key === left)}>
+                      <Screen key={worn} />
+                    </SeenContext.Provider>
                   </PageContext.Provider>
                 ) : null}
               </Animated.View>

@@ -26,7 +26,7 @@ final class PhoneTests: XCTestCase {
 
   private func say(_ line: String) {
     report.append(line)
-    let file = name.contains("Swipes") ? "swipes" : name.contains("Widgets") ? "widgets" : name.contains("Goals") ? "goals" : name.contains("Blur") ? "blur" : name.contains("Reminders") ? "reminders" : "pages"
+    let file = name.contains("Swipes") ? "swipes" : name.contains("Widgets") ? "widgets" : name.contains("Goals") ? "goals" : name.contains("Blur") ? "blur" : name.contains("Reminders") ? "reminders" : name.contains("Ticks") ? "ticks" : "pages"
     try? report.joined(separator: "\n").write(to: folder.appendingPathComponent("\(file).txt"), atomically: true, encoding: .utf8)
   }
 
@@ -341,8 +341,59 @@ final class PhoneTests: XCTestCase {
     gallery("widget")
   }
 
-  /// Photographs the app's widgets in the gallery; `only`: stops after the ones that say this.
-  private func gallery(_ kind: String, only: String? = nil) {
+  /// The large habits widget on the Home Screen: with the app closed a circle ticks, unticks and ticks again without
+  /// opening anything, and between the circles a tap opens the app, which knows (ticked.cjs reads what it wrote down).
+  func testTicks() {
+    let home = XCUIApplication(bundleIdentifier: "com.apple.springboard")
+    open()
+    sleep(8)
+    gallery("ticks", only: "Tap one to tick it", stay: true)
+    let add = home.buttons.matching(NSPredicate(format: "label CONTAINS 'Add Widget'")).allElementsBoundByIndex.last { $0.isHittable }
+    guard let add else {
+      say("No Add Widget in the gallery\n\(home.debugDescription)")
+      return XCTFail("No Add Widget in the gallery")
+    }
+    add.tap()
+    sleep(3)
+    if home.buttons["Done"].waitForExistence(timeout: 5) { home.buttons["Done"].tap() }
+    sleep(2)
+    app.terminate()
+    sleep(2)
+    shoot("ticks-1-home")
+    let open = home.descendants(matching: .any).matching(NSPredicate(format: "label ENDSWITH ', not done'"))
+    guard open.firstMatch.waitForExistence(timeout: 20) else {
+      say("No circle to touch\n\(home.debugDescription)")
+      return XCTFail("No circle to touch")
+    }
+    let circles = home.descendants(matching: .any).matching(NSPredicate(format: "label ENDSWITH ', not done' OR label ENDSWITH ', done'")).allElementsBoundByIndex
+    say("circles: \(circles.map(\.label).joined(separator: " | "))")
+    let middle = circles.dropFirst().reduce(circles[0].frame) { $0.union($1.frame) }
+    let name = open.firstMatch.label.replacingOccurrences(of: ", not done", with: "")
+    try? name.write(to: folder.appendingPathComponent("ticks-name.txt"), atomically: true, encoding: .utf8)
+    for (at, want) in ["done", "not done", "done"].enumerated() {
+      let circle = home.descendants(matching: .any).matching(NSPredicate(format: "label BEGINSWITH %@ AND label ENDSWITH 'done'", "\(name), ")).firstMatch
+      let from = Date()
+      circle.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.5)).tap()
+      let turned = home.descendants(matching: .any).matching(NSPredicate(format: "label == %@", "\(name), \(want)")).firstMatch.waitForExistence(timeout: 15)
+      say("\(name), tap \(at + 1): \(turned ? want : "still the same") after \(String(format: "%.1f", Date().timeIntervalSince(from))) s, the app is \(app.state == .runningForeground ? "on the screen" : app.state == .notRunning ? "closed" : "in the background")")
+      shoot("ticks-\(at + 2)-\(want)")
+      XCTAssertTrue(turned, "tap \(at + 1) did nothing")
+      XCTAssertNotEqual(app.state, .runningForeground, "a circle opened the app")
+      sleep(2)
+    }
+    home.coordinate(withNormalizedOffset: .zero).withOffset(CGVector(dx: middle.midX, dy: middle.midY)).tap()
+    let opened = app.wait(for: .runningForeground, timeout: 15)
+    say("the middle of the widget \(opened ? "opens" : "does not open") the app")
+    XCTAssertTrue(opened, "the middle of the widget did not open the app")
+    sleep(5)
+    shoot("ticks-5-app")
+    XCUIDevice.shared.press(.home)
+    sleep(3)
+    shoot("ticks-6-home")
+  }
+
+  /// Photographs the app's widgets in the gallery; `only`: stops after the ones that say this; `stay`: at the first of them.
+  private func gallery(_ kind: String, only: String? = nil, stay: Bool = false) {
     let home = XCUIApplication(bundleIdentifier: "com.apple.springboard")
     XCUIDevice.shared.press(.home)
     sleep(2)
@@ -393,6 +444,7 @@ final class PhoneTests: XCTestCase {
       if wanted {
         shoot(String(format: "\(kind)-%02d", at))
         found += 1
+        if stay { return }
       } else if found > 0 {
         break
       }

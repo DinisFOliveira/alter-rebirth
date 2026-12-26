@@ -25,16 +25,17 @@ export default function SuggestedHabits({ onCustom, onClose, startOpen = false }
   const missingIn = (g) => g.habits.filter(([n]) => !have.has(sameKey(n)));
   const left = HABIT_GROUPS.reduce((n, g) => n + missingIn(g).length, 0);
 
+  // What you already had when it opened goes last. One you add now stays where you tapped it.
+  const [had] = useState(have);
   const [open, setOpen] = useState(startOpen);
   const [picked, setPicked] = useState(null);
   const group =
     HABIT_GROUPS.find((g) => g.key === picked) || HABIT_GROUPS.find((g) => missingIn(g).length) || HABIT_GROUPS[0];
-  const missing = missingIn(group);
 
-  const add = (list) => {
+  const add = (habit) => {
     Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light).catch(() => {});
     LayoutAnimation.configureNext(LayoutAnimation.Presets.easeInEaseOut);
-    addHabits(list.map(toHabit));
+    addHabits([toHabit(habit)]);
   };
 
   return (
@@ -87,7 +88,7 @@ export default function SuggestedHabits({ onCustom, onClose, startOpen = false }
           </ScrollView>
 
           <View style={styles.list}>
-            {group.habits.map((h, i) => {
+            {[...group.habits].sort((a, b) => had.has(sameKey(a[0])) - had.has(sameKey(b[0]))).map((h, i) => {
               const [name, emoji, stat, o] = h;
               const added = have.has(sameKey(name));
               const often = timesForNew({ name, per: o?.per }, sessionsPerWeek(state.training));
@@ -97,7 +98,7 @@ export default function SuggestedHabits({ onCustom, onClose, startOpen = false }
               return (
                 <Pressable
                   key={name}
-                  onPress={() => add([h])}
+                  onPress={() => add(h)}
                   disabled={added}
                   accessibilityRole="button"
                   accessibilityLabel={[name, area?.title, ...notes].filter(Boolean).join(', ')}
@@ -127,20 +128,6 @@ export default function SuggestedHabits({ onCustom, onClose, startOpen = false }
           </View>
 
           <View style={styles.footer}>
-            {missing.length > 1 ? (
-              <Pressable
-                onPress={() => add(missing)}
-                accessibilityRole="button"
-                accessibilityLabel={`Add all ${missing.length} ${group.title} habits`}
-                style={styles.footBtn}
-              >
-                <Text style={styles.link}>
-                  Add all {missing.length} in {group.title}
-                </Text>
-              </Pressable>
-            ) : (
-              <View />
-            )}
             <Pressable onPress={onCustom} accessibilityRole="button" accessibilityHint="Opens a form to name your own habit" style={styles.footBtn}>
               <Text style={styles.link}>✏️ Create your own</Text>
             </Pressable>
@@ -177,7 +164,7 @@ const styles = accentStyles(() => ({
   name: { color: colors.text, fontSize: 15, fontWeight: '600' },
   stat: { color: colors.muted, fontSize: 12, fontWeight: '700', marginTop: 2 },
   added: { color: colors.muted, fontSize: 13, fontWeight: '600' },
-  footer: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', marginTop: 4, gap: 10 },
+  footer: { flexDirection: 'row', justifyContent: 'flex-end', marginTop: 4 },
   footBtn: { minHeight: MIN_TAP, justifyContent: 'center' },
   link: { color: colors.accentText, fontSize: 15, fontWeight: '700' },
 }));

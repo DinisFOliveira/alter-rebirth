@@ -20,6 +20,12 @@ export const BarScrollContext = createContext(/** @type {((e: any) => void) | nu
  */
 export const PageContext = createContext(/** @type {string | null} */ (null));
 
+/**
+ * Whether this is on the page you see. The pages stay loaded behind each other, and what moves on one that nobody looks at
+ * only wears the battery out.
+ */
+export const SeenContext = createContext(true);
+
 /** tab -> its main ScrollView */
 const pages = new Map();
 

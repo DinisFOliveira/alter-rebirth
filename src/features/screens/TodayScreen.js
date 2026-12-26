@@ -5,7 +5,8 @@ import SuggestedHabits from '../SuggestedHabits';
 import { playSound } from '../tickSound';
 import { useHabitTick } from '../useHabitTick';
 import HabitList from '../HabitList';
-import { Button, Card, IconButton, KeyboardDoneBar, PromptModal, Title } from '../components';
+import { leftYesterday } from '../dayBack';
+import { Button, Card, IconButton, KeyboardDoneBar, PromptModal, Segments, Title } from '../components';
 import { accentStyles, colors, MIN_TAP, TAB_BAR_SPACE } from '../theme';
 import { RULES, progression } from '../progression';
 import { timesOf } from '../habitWeek';
@@ -18,6 +19,7 @@ import DoneForToday from '../DoneForToday';
 import { dayOver } from '../dayOver';
 import { AlterNote, AwayCard, DayLinks, NeverMissTwice, SocialCard, VacationBanner, WeekSummaryCard } from '../TodayExtras';
 import DayRing from '../DayRing';
+import { fireOf } from '../fire';
 import GoalSheet from '../GoalSheet';
 import HabitIcon from '../HabitIcon';
 import { NewCardBanner } from '../MonthCards';
@@ -28,7 +30,7 @@ import { onTap } from '../links';
 import { TabContext, useBarScroll } from '../nav';
 import { CaloriesMini } from '../CaloriesView';
 import { MANY, automatic, wayOf } from '../habitReminders';
-import { programStatus } from '../program';
+import { coreFor, programStatus } from '../program';
 import { useNow } from '../now';
 import { isCustomPlan } from '../plan';
 import CoachCard, { GuideQuestion, TidyCard } from '../CoachCard';
@@ -42,6 +44,7 @@ import StartCard from '../StartCard';
 import BedtimeCard, { asksBedtime } from '../BedtimeCard';
 import SupportSheet from '../SupportSheet';
 import { showToast } from '../toast';
+import { YearReady } from '../YearDoor';
 import TwinCard from '../TwinCard';
 import { waterOn } from '../water';
 import { BAD_DAY_EVERY, LOW_MOOD_DAYS, awayGap, badDayAvailable, lowMoodDays, minimumIds, minimumNames, timeOffNow } from '../wellbeing';
@@ -140,6 +143,12 @@ export default function TodayScreen() {
   const guide = guideOf(state);
   const starting = wasEmpty && !guide && !isCustomPlan(state.plan) && !Object.keys(state.completions).some((d) => d < today);
   const { isDone, onToggle, onPart, xpToast, sound, sheet } = useHabitTick();
+  // Yesterday, for as long as something of it isn't ticked, and until you go back to today.
+  const [backOn, setBackOn] = useState(null); // the day you were on when you went back to yesterday
+  const back = backOn === today;
+  const behind = leftYesterday(state, today);
+  const yesterday = dayKey(addDays(now, -1));
+  const past = useHabitTick({ back: true });
   const prog = progression(state, today);
   const lv = prog;
   const stageIndex = wornStage(state, stageIndexFor(lv.level));
@@ -344,8 +353,9 @@ export default function TodayScreen() {
         note={ringNote}
         level={lv}
         stage={stageIndex}
-        stageColor={stage.color}
+        stageColors={stage}
         mood={mood.key}
+        fire={fireOf(state, today, mood.key === 'asleep')}
         onPress={() => openTab?.('alter')}
       />
 
@@ -403,15 +413,31 @@ export default function TodayScreen() {
           }}
         >
         <HabitList
-          today={today}
-          now={now}
+          today={back ? yesterday : today}
+          now={back ? addDays(now, -1) : now}
+          back={back}
+          days={
+            back || behind?.length ? (
+              <Segments
+                options={[
+                  ['yesterday', behind?.length ? `Yesterday · ${behind.length} left` : 'Yesterday ✓'],
+                  ['today', 'Today'],
+                ]}
+                value={back ? 'yesterday' : 'today'}
+                onChange={(k) => {
+                  LayoutAnimation.configureNext(LayoutAnimation.Presets.easeInEaseOut);
+                  setBackOn(k === 'yesterday' ? today : null);
+                }}
+              />
+            ) : null
+          }
           coreIds={coreSet}
-          dayIds={dayIds}
-          focusId={focusId}
-          minimumDay={badToday}
-          isDone={isDone}
-          onToggle={onToggle}
-          onPart={onPart}
+          dayIds={back ? new Set(coreFor(state, yesterday)) : dayIds}
+          focusId={back ? null : focusId}
+          minimumDay={!back && badToday}
+          isDone={back ? past.isDone : isDone}
+          onToggle={back ? past.onToggle : onToggle}
+          onPart={back ? past.onPart : onPart}
           onTimer={onTimer}
           onTimerEnd={onTimerEnd}
           onTimerReset={(h) => resetHabitTimer(h.id)}
@@ -421,7 +447,7 @@ export default function TodayScreen() {
           onEdit={setEditing}
           onDelete={confirmDelete}
           adding={ideas}
-          onAdd={starting ? undefined : toggleIdeas}
+          onAdd={starting || back ? undefined : toggleIdeas}
         >
           {ideas && !starting ? (
             <View style={{ marginTop: 14, marginBottom: -14 }}>
@@ -450,6 +476,7 @@ export default function TodayScreen() {
       />
       {/* What belongs to the week comes after what belongs to the day. */}
       <WeekSummaryCard today={today} now={now} />
+      <YearReady today={today} />
       {starting ? null : <SocialCard today={today} />}
         </>
       )}
@@ -501,6 +528,7 @@ export default function TodayScreen() {
 
       <GoalSheet habit={aiming} goal={aiming && goalOf(state, aiming)} onSave={(habit, value) => setHabitGoal(habit.id, value, waterToday)} onClose={() => setAiming(null)} />
       {sheet}
+      {past.sheet}
     </ScrollView>
     </View>
   );

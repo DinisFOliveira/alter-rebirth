@@ -1,19 +1,44 @@
 import { useEffect, useRef } from 'react';
+import { AppState } from 'react-native';
 import { requireOptionalNativeModule } from 'expo';
 import { Asset } from 'expo-asset';
 import { File } from 'expo-file-system';
 import { ALTER_IMAGES, VERSION } from './alterImages';
 import { addDays, dayKey, parseDay } from './dates';
 import { HABIT_ICONS, VERSION as ICONS_VERSION } from './habitIcons';
-import { useHealth } from './health';
+import { onAppFront, useHealth } from './health';
 import { useMoneyShown } from './moneyLock';
 import { useNow } from './now';
+import { celebrate } from './Party';
+import { progression } from './progression';
 import { useStore } from './store';
+import { showToast } from './toast';
 import { withWater } from './water';
 import { alterLook, alterMoments, alterNight, habitGroups, streakProps, todayProps, walletProps } from './widgetData';
+import { readTaps, withTaps } from './widgetTicks';
 
 // Only the installed iPhone app has widgets: Expo Go doesn't, and the web gets WidgetSync.js instead.
 const HAS_WIDGETS = !!requireOptionalNativeModule('ExpoWidgets');
+
+/** What you touched on the habits widget since the last time it was read, oldest first. */
+let readUntil = 0;
+async function newTaps() {
+  try {
+    const taps = readTaps(await require('../widgets/HabitsWidget').default.getTimeline(), readUntil);
+    if (taps.length) readUntil = taps[taps.length - 1].at;
+    return taps;
+  } catch {
+    return [];
+  }
+}
+
+/** Ticks from the widget get the same cheer as the ones in the app, once you are back. */
+function cheer(was, next, today) {
+  const [a, b] = [progression(was, today), progression(next, today)];
+  const gain = (b.earned[today] ?? 0) - (a.earned[today] ?? 0);
+  if (b.todayPerfect && !a.todayPerfect) celebrate({ key: `perfect-${today}`, emoji: '🔥', title: 'Perfect day', sub: `Habit XP ×${a.multiplier.toFixed(2)} today` });
+  else if (gain > 0) showToast(`+${gain} XP  ·  from the widget`);
+}
 
 /** Puts a picture in the folder the widgets can read (once) and gives its address; '' if it can't. */
 async function sharedPicture(folder, name, picture) {
@@ -68,6 +93,8 @@ async function updateWidgets(state, today, counts, shownUntil) {
     habitDays.map(({ date, groups }) => ({
       date,
       props: {
+        day: dayKey(date),
+        taps: [],
         groups: groups.map((g) => ({ ...g, habits: g.habits.map((h) => ({ ...h, icon: icons[h.icon] || '' })) })),
         empty: 'No habits yet. Tap to add some.',
       },
@@ -77,15 +104,40 @@ async function updateWidgets(state, today, counts, shownUntil) {
 
 /** Keeps the Home Screen widgets showing what the app knows. Draws nothing. */
 export default function WidgetSync() {
-  const { state } = useStore();
+  const { state, applyTaps } = useStore();
   const { counts: health } = useHealth();
   const today = dayKey(useNow());
   const moneyShown = useMoneyShown();
   const shown = useRef('');
+  const latest = useRef(state);
+  useEffect(() => {
+    latest.current = state;
+  });
+  const ready = !!state;
+
+  /** Puts what was touched on the widget in the state. True when that changed it: the widgets are then written again anyway. */
+  const take = async () => {
+    const taps = await newTaps();
+    if (!taps.length) return false;
+    shown.current = '';
+    const patch = withTaps(latest.current, taps);
+    if (!Object.keys(patch).length) return false;
+    applyTaps(taps);
+    if (taps.some((t) => t.done) && AppState.currentState === 'active') cheer(latest.current, { ...latest.current, ...patch }, dayKey());
+    return true;
+  };
+  useEffect(() => {
+    if (!HAS_WIDGETS || !ready) return undefined;
+    return onAppFront(take);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [ready]);
+
   useEffect(() => {
     if (!HAS_WIDGETS || !state) return undefined;
     // A little after the last change, and only when something the widgets show is different.
-    const id = setTimeout(() => {
+    const id = setTimeout(async () => {
+      // Never written over before they are read.
+      if (await take()) return;
       const counts = withWater(health, state, today);
       const key = JSON.stringify([
         today,
@@ -104,6 +156,7 @@ export default function WidgetSync() {
       });
     }, 500);
     return () => clearTimeout(id);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [state, today, health, moneyShown]);
   return null;
 }

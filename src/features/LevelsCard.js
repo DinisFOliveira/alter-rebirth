@@ -3,6 +3,7 @@ import { Pressable, Text, View } from 'react-native';
 import { Card } from './components';
 import { STREAK_BLOCK, STREAK_XP, programStatus } from './program';
 import { CORE_XP, EXTRA_MAX, FOCUS_MAX, FOCUS_STEP, FULL_WORKOUT, RULES, progression, ruleSetOn } from './progression';
+import { gentleNext } from './gentle';
 import { BAD_DAY_EVERY } from './wellbeing';
 import { useNow } from './now';
 import { dayKey, useStore } from './store';
@@ -34,7 +35,7 @@ function rulesText(rules, name) {
 
 /** The streak bonus and how levels work, in Settings. */
 export default function LevelsCard() {
-  const { state } = useStore();
+  const { state, setGentle } = useStore();
   const [showRules, setShowRules] = useState(false);
   const today = dayKey(useNow());
   const run = programStatus(state, today);
@@ -52,6 +53,9 @@ export default function LevelsCard() {
         : justClosed
           ? `${prog.streak} in a row: +${STREAK_XP} XP today! The next ${STREAK_BLOCK} start tomorrow.`
           : `${left} more perfect ${left === 1 ? 'day' : 'days'} in a row for +${STREAK_XP} XP`;
+
+  const gentle = gentleNext(state, today);
+  const changing = gentle !== ruleSetOn(state, today).gentle;
 
   return (
     <Card>
@@ -98,6 +102,12 @@ export default function LevelsCard() {
               • {t}
             </Text>
           ))}
+          <Text style={styles.rule}>
+            {gentle ? '🌱 Nothing to lose' : '❌ Strikes and lost levels'}: {changing ? 'from tomorrow.' : 'on now.'}
+          </Text>
+          <Pressable onPress={() => setGentle(!gentle)} accessibilityRole="button" style={styles.rulesButton}>
+            <Text style={styles.rulesButtonText}>{changing ? 'Undo' : gentle ? 'Bring strikes back, from tomorrow' : 'Play with nothing to lose, from tomorrow'}</Text>
+          </Pressable>
           {prog.lost ? <Text style={[styles.rule, { color: colors.danger }]}>XP lost so far: {prog.lost}</Text> : null}
         </View>
       ) : null}

@@ -1,8 +1,11 @@
-import { Circle, HStack, Image, Text, VStack, ZStack } from '@expo/ui/swift-ui';
+import { Button, Circle, HStack, Image, Text, VStack, ZStack } from '@expo/ui/swift-ui';
 import {
   accessibilityElement,
+  accessibilityHint,
   accessibilityLabel,
+  buttonStyle,
   containerBackground,
+  contentShape,
   font,
   foregroundStyle,
   frame,
@@ -15,6 +18,7 @@ import {
   renderingMode,
   resizable,
   rotationEffect,
+  shapes,
   strokeBorder,
   widgetURL,
 } from '@expo/ui/swift-ui/modifiers';
@@ -22,15 +26,21 @@ import { createWidget, type WidgetEnvironment } from 'expo-widgets';
 
 /**
  * One circle. `icon` is the file:// address of its picture, '' to show the emoji; `progress` is how far
- * steps or water are, 0 for the other habits.
+ * steps or water are, 0 for the other habits. `tap`: touching it ticks it, or takes the tick back; the others open the app.
  */
-export type HabitDot = { key: string; icon: string; emoji: string; short: string; done: boolean; core: boolean; progress: number };
+export type HabitDot = { key: string; name: string; tap: boolean; icon: string; emoji: string; short: string; done: boolean; core: boolean; progress: number };
+
+/** The last touch of a circle: how it left it, and when (ms). */
+type Tap = { key: string; done: boolean; at: number };
 
 type Group = { title: string; habits: HabitDot[] };
 
 /** One day, worked out by the app (features/widgetData.js). Never null: iOS can't store it. */
 export type HabitsProps = {
   groups: Group[];
+  /** The day it is about, "2026-12-26", and what you touched since the app wrote it (features/widgetTicks.js reads it). */
+  day: string;
+  taps: Tap[];
   /** Said in the middle when there is no habit. */
   empty: string;
 };
@@ -43,6 +53,8 @@ export type HabitsOptions = { habits: 'all' | 'core'; names: boolean };
  * has no room for goes to the one next to it, so every habit always shows, still in the app's order. Only adding, moving
  * or removing a habit changes the places, never a tick. Edit Widget (hold the widget) can leave only the core habits, or
  * name the parts.
+ * Touching a circle ticks it right there, with the app closed: iOS runs `onPress`, keeps what it gives back in the props and
+ * draws again. Anywhere else opens the app.
  */
 function Habits(props: HabitsProps, env: WidgetEnvironment<HabitsOptions>) {
   'widget';
@@ -87,8 +99,8 @@ function Habits(props: HabitsProps, env: WidgetEnvironment<HabitsOptions>) {
       ]}
     />
   );
-  const circle = (h: HabitDot) => (
-    <ZStack key={h.key} modifiers={[frame({ width: size, height: size })]}>
+  const face = (h: HabitDot) => (
+    <ZStack key={h.key} modifiers={h.tap ? [frame({ width: size, height: size }), contentShape(shapes.circle())] : [frame({ width: size, height: size })]}>
       {h.done ? <Circle modifiers={[foregroundStyle('#FFFFFF'), opacity(oneColour ? 0.35 : 1)]} /> : ring('#FFFFFF4D')}
       {!h.done && h.progress > 0 ? ring('#FFFFFF', h.progress) : null}
       {h.icon ? (
@@ -100,6 +112,24 @@ function Habits(props: HabitsProps, env: WidgetEnvironment<HabitsOptions>) {
       )}
     </ZStack>
   );
+  // All of the day goes in, also the habits this widget leaves out.
+  const touched = (h: HabitDot) => ({
+    groups: props.groups.map((g) => ({ ...g, habits: g.habits.map((x) => (x.key === h.key ? { ...x, done: !h.done } : x)) })),
+    taps: [...(props.taps || []).filter((t) => t.key !== h.key), { key: h.key, done: !h.done, at: Date.now() }],
+  });
+  const circle = (h: HabitDot) =>
+    h.tap ? (
+      <Button
+        key={h.key}
+        target={h.key}
+        onPress={() => touched(h)}
+        modifiers={[buttonStyle('plain'), accessibilityLabel(`${h.name}, ${h.done ? 'done' : 'not done'}`), accessibilityHint(h.done ? 'Takes the tick back' : 'Ticks it')]}
+      >
+        {face(h)}
+      </Button>
+    ) : (
+      face(h)
+    );
 
   // What a full box has no room for moves on to the next one and, from the last, back to the one before. The habits
   // stay in the order they have in the app: only the place where a box ends moves.
@@ -149,7 +179,8 @@ function Habits(props: HabitsProps, env: WidgetEnvironment<HabitsOptions>) {
 
   const root = [
     widgetURL('alterrebirth://widget/habits'),
-    accessibilityElement('ignore'),
+    // With circles to touch, each one is read on its own.
+    accessibilityElement(all.some((h) => h.tap) ? 'contain' : 'ignore'),
     accessibilityLabel(all.length ? `Habits, ${all.filter((h) => h.done).length} of ${all.length} done` : props.empty),
     frame({ maxWidth: Infinity, maxHeight: Infinity }),
     containerBackground('#1C1C1E', 'widget'),
@@ -181,5 +212,7 @@ function Habits(props: HabitsProps, env: WidgetEnvironment<HabitsOptions>) {
 /** Until the app has been opened once there is nothing to show. */
 export default createWidget<HabitsProps, HabitsOptions>('HabitsWidget', Habits, {
   groups: [],
+  day: '',
+  taps: [],
   empty: 'Open Alter Rebirth to see your habits here.',
 });
