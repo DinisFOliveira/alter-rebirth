@@ -5,7 +5,7 @@ import { Card, PageSheet } from './components';
 import { dayTitle } from './dayLine';
 import ExerciseHistory from './ExerciseHistory';
 import { SheetScroll, SheetTitle } from './sheets';
-import { fmtSet } from './planUi';
+import { fmtSets } from './planUi';
 import { exerciseInfo, workSets } from './training';
 import { colors, MIN_TAP, num } from './theme';
 import WorkoutDone from './WorkoutDone';
@@ -31,11 +31,7 @@ function Body({ day, session, training, weights, today, complex, onClose }) {
           <Pressable key={`${e.name}-${i}`} onPress={() => setOpen(e.name)} accessibilityRole="button" accessibilityHint="Corrects its sets" style={({ pressed }) => [styles.row, i > 0 && styles.line, pressed && { opacity: 0.6 }]}>
             <View style={{ flex: 1 }}>
               <Text style={styles.name}>{e.name}</Text>
-              <Text style={styles.sets}>
-                {workSets(e)
-                  .map((s) => fmtSet(s, exerciseInfo(e.name, training, e).secs))
-                  .join('  ·  ')}
-              </Text>
+              <Text style={styles.sets}>{fmtSets(workSets(e), exerciseInfo(e.name, training, e).secs)}</Text>
             </View>
             <Ionicons name="create-outline" size={17} color={colors.muted} />
           </Pressable>

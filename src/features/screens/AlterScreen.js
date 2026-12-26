@@ -12,7 +12,7 @@ import LevelCard from '../LevelCard';
 import MonthCards from '../MonthCards';
 import NextHabit from '../NextHabit';
 import { stageIndexFor, stages, wornStage } from '../alter';
-import { ALTER_STYLES, alterStyle } from '../alterStyle';
+import { ALTER_STYLES, alterStyle, isThemed } from '../alterStyle';
 import { Button, PromptModal } from '../components';
 import { fireOf, starOf } from '../fire';
 import { TabContext, useBarScroll } from '../nav';
@@ -95,7 +95,7 @@ export default function AlterScreen() {
           <View style={styles.avatarBox}>
             <View style={{ width: AVATAR, height: AVATAR }}>
               {/* What you did today burns around it. */}
-              <AlterFire size={AVATAR} {...fire} colors={stage} long={0.72} tag="alter" />
+              <AlterFire size={AVATAR} {...fire} colors={stage} long={isThemed(alterStyle()) ? 0.5 : 0.6} tag="alter" />
               <AlterAvatar stage={stageIndex} size={AVATAR} mood={mood.key} star={starOf(state, today)} label={`${state.alterName}, a level ${lv.level} alter`} onTouch={talk} />
             </View>
             <SpeechBubble said={said} bottom={AVATAR - 34} />

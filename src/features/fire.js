@@ -40,9 +40,9 @@ export function starOf(state, today) {
   return core.length ? core.filter((id) => state.completions?.[today]?.includes(id)).length / core.length : 0;
 }
 
-// ---------- The flames, on a sheet of 280 x 300 with the alter's 200 x 200 in it ----------
+// ---------- The flames, on a sheet of 280 x 316 with the alter's 200 x 200 in it ----------
 
-export const SHEET = { w: 280, h: 300, x: 40, y: 86 };
+export const SHEET = { w: 280, h: 316, x: 40, y: 102 };
 /** The heart of the fire: behind the chest. */
 export const HEART = { x: SHEET.x + 100, y: SHEET.y + 118 };
 const n1 = (n) => Math.round(n * 10) / 10;
@@ -58,19 +58,26 @@ function tongue(x, y, a, w, l, curl) {
 }
 
 const ODD = [1, 0.72, 1.16, 0.84, 1.08, 0.68, 1.12, 0.9, 0.76, 1.18, 0.82, 1.04, 0.7];
+const TALLEST = 110 * 1.18; // the one over its head, before it is made to fit
 
 /**
  * A ring of tongues around the alter, taller over its head and short at its feet. They all want to go up. They start at
- * `from` (its body, without it) and are `long` times as long.
+ * `from` (its body, without it) and are `long` times as long. The whole fire fits its sheet at full power, so it still
+ * grows with the last habit of the day.
  */
 function ring(n, power, k, turn, from = 44, long = 1) {
+  const fit = Math.min(1, (HEART.y - 28 - from) / (TALLEST * k * long + 14));
+  const grown = 0.36 + 0.64 * power ** 1.2;
   return Array.from({ length: n }, (_, i) => {
     const at = ((i + turn) / n) * 2 - 1; // from its left foot, over the head, to its right foot
     const round = at * 2.35;
     const up = 1 - Math.abs(at) ** 1.6;
     const [x, y] = [HEART.x + Math.sin(round) * (from + (from > 44 ? 6 : 20) * power), HEART.y - Math.cos(round) * (from + (from > 44 ? 6 : 20) * power)];
-    const l = (26 + (26 + 58 * up) * power) * (0.7 + 0.3 * up) * ODD[(i * 5 + n) % ODD.length] * k * long + 14;
-    return tongue(x, y, round * 0.55, (26 + 12 * power) * (0.75 + 0.25 * k), Math.min(l, HEART.y - 8 - from - 20 * power), (i % 2 ? -1 : 1) * (5 + 7 * power) - at * 8);
+    const odd = ODD[(i * 5 + n) % ODD.length];
+    // A small fire has gaps, a big one closes them.
+    const tall = odd + Math.max(0, 1.1 - odd) * 0.6 * power;
+    const l = ((52 + 58 * up) * (0.7 + 0.3 * up) * tall * k * long + 14) * fit * grown;
+    return tongue(x, y, round * 0.55, (26 + 12 * power) * (0.75 + 0.25 * k), l, (i % 2 ? -1 : 1) * (5 + 7 * power) - at * 8);
   });
 }
 

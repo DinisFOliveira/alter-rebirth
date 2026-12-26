@@ -19,6 +19,25 @@ export const LIGHTEST_TEXT = 'That’s as light as is healthy for your height. Y
 /** A set as "60 kg × 8 (RIR 2)", "12 reps" or "45 s" (`secs`). */
 export const fmtSet = (s, secs) => `${s.kg > 0 ? `${Math.round(s.kg * 100) / 100} kg × ` : ''}${s.reps}${secs ? ' s' : s.kg > 0 ? '' : ' reps'}${s.rir != null ? ` (RIR ${s.rir >= 4 ? '4+' : s.rir})` : ''}`;
 
+/** An exercise's sets in one line, the weight said once while it stays the same: "60 kg × 8, 8, 7 (RIR 2)  ·  55 kg × 10". */
+export function fmtSets(sets, secs) {
+  const runs = [];
+  for (const s of sets) {
+    const last = runs[runs.length - 1];
+    if (last && (last[0].kg || 0) === (s.kg || 0)) last.push(s);
+    else runs.push([s]);
+  }
+  return runs
+    .map((run) => {
+      if (run.length === 1) return fmtSet(run[0], secs);
+      const rirs = run.map((s) => (s.rir == null ? null : s.rir >= 4 ? '4+' : `${s.rir}`));
+      const same = rirs.every((x) => x === rirs[0]);
+      const rir = rirs.some((x) => x == null) ? '' : ` (RIR ${same ? rirs[0] : rirs.join(', ')})`;
+      return `${run[0].kg > 0 ? `${Math.round(run[0].kg * 100) / 100} kg × ` : ''}${run.map((s) => s.reps).join(', ')}${secs ? ' s' : run[0].kg > 0 ? '' : ' reps'}${rir}`;
+    })
+    .join('  ·  ');
+}
+
 export const fmtRate = (r) => `${r > 0 ? '+' : ''}${r.toFixed(2)} kg/week`;
 
 /** Parses "61,4" or "61.4"; '' means cleared (null); anything invalid is undefined. */

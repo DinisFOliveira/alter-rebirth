@@ -65,7 +65,9 @@ export default function AlterFire({ size, power, gold = false, colors: c, animat
   const w = SHEET.w * k;
   const h = SHEET.h * k;
   const back = gold ? GOLD.back : [c.color, c.color, c.glow];
-  const core = gold ? GOLD.core : [c.eye ?? c.color, mix(c.eye ?? c.color, '#FFFFFF', 0.55), c.color];
+  // The last habits after a perfect day turn the gold white-hot.
+  const hot = Math.max(0, (power - 0.8) * 5);
+  const core = gold ? [GOLD.core[0], mix(GOLD.core[1], '#FFFFFF', hot), mix(GOLD.core[2], '#FFF6D8', hot)] : [c.eye ?? c.color, mix(c.eye ?? c.color, '#FFFFFF', 0.55), c.color];
   const box = { width: w, height: h };
   const glow = Math.min(94, reach + 62 + 32 * power);
   // Everything turns and grows from its heart.
