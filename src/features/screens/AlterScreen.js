@@ -1,18 +1,21 @@
-import React, { useState } from 'react';
+import React, { useContext, useState } from 'react';
 import { Modal, Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
 import * as Haptics from 'expo-haptics';
 import { Ionicons } from '@expo/vector-icons';
 import AlterAvatar from '../AlterAvatar';
+import AlterFire from '../AlterFire';
 import { SpeechBubble, useAlterTalk } from '../AlterTalk';
 import Scenery, { sceneFor } from '../Scenery';
 import AttributeRow from '../AttributeRow';
+import BalanceCard from '../BalanceCard';
 import LevelCard from '../LevelCard';
 import MonthCards from '../MonthCards';
 import NextHabit from '../NextHabit';
 import { stageIndexFor, stages, wornStage } from '../alter';
 import { ALTER_STYLES, alterStyle } from '../alterStyle';
 import { Button, PromptModal } from '../components';
-import { useBarScroll } from '../nav';
+import { fireOf, starOf } from '../fire';
+import { TabContext, useBarScroll } from '../nav';
 import { colors, pixelBold, TAB_BAR_SPACE } from '../theme';
 import { dayKey, useStore } from '../store';
 import { moodNow } from '../insights';
@@ -27,6 +30,13 @@ export default function AlterScreen() {
   const barScroll = useBarScroll();
   const { state, setAlterName, setPref } = useStore();
   const [renaming, setRenaming] = useState(false);
+  const openTab = useContext(TabContext);
+  /** Where a part of your balance lives. */
+  const openArea = ({ key, tab, view }) => {
+    if (key === 'sleep') setPref('progressView', 'health');
+    else if (view) setPref('trainView', view);
+    openTab?.(tab);
+  };
 
   const now = useNow();
   const today = dayKey(now);
@@ -56,6 +66,7 @@ export default function AlterScreen() {
   const [hero, setHero] = useState({ w: 0, h: 0 });
   const scene = sceneFor(prog.streak);
   const stage = stages()[stageIndex];
+  const fire = fireOf(state, today, mood.key === 'asleep');
   const lastStrike = prog.strikes === RULES.strikesToRelapse - 1;
   const healNote = !prog.healIn ? '' : prog.healIn === 1 ? 'The next perfect day heals a strike.' : `${prog.healIn} perfect days in a row heal a strike.`;
   const strikeNote = lastStrike ? `One more missed day and ${state.alterName} drops a level. ${healNote}`.trim() : healNote;
@@ -82,7 +93,11 @@ export default function AlterScreen() {
             {stage.name.toUpperCase()} · LEVEL {lv.level}
           </Text>
           <View style={styles.avatarBox}>
-            <AlterAvatar stage={stageIndex} size={AVATAR} mood={mood.key} label={`${state.alterName}, a level ${lv.level} alter`} onTouch={talk} />
+            <View style={{ width: AVATAR, height: AVATAR }}>
+              {/* What you did today burns around it. */}
+              <AlterFire size={AVATAR} {...fire} colors={stage} long={0.72} tag="alter" />
+              <AlterAvatar stage={stageIndex} size={AVATAR} mood={mood.key} star={starOf(state, today)} label={`${state.alterName}, a level ${lv.level} alter`} onTouch={talk} />
+            </View>
             <SpeechBubble said={said} bottom={AVATAR - 34} />
           </View>
           <Text style={styles.sceneText}>
@@ -110,6 +125,7 @@ export default function AlterScreen() {
         {state.habits.length ? (
           <>
             <AttributeRow />
+            <BalanceCard state={state} today={today} onOpen={openArea} />
             <MonthCards today={today} />
           </>
         ) : null}
@@ -217,10 +233,11 @@ const styles = StyleSheet.create({
   strikeNote: { color: colors.muted, fontSize: 13, lineHeight: 18, textAlign: 'center', marginTop: 6 },
   // The name makes room for the bubble while the alter talks.
   quiet: { opacity: 0 },
-  nameRow: { flexDirection: 'row', alignItems: 'center', gap: 8 },
+  // Over the flames, which rise up to here on a good day.
+  nameRow: { flexDirection: 'row', alignItems: 'center', gap: 8, zIndex: 1 },
   name: { color: colors.text, fontSize: 30, fontWeight: '800', letterSpacing: 0, ...pixelBold },
   // A dark pill, so the stage's colour reads on any sky.
-  stage: { fontSize: 13, fontWeight: '800', letterSpacing: 1.5, marginTop: 6, paddingHorizontal: 12, paddingVertical: 4, borderRadius: 12, overflow: 'hidden', backgroundColor: 'rgba(8, 8, 16, 0.72)' },
+  stage: { zIndex: 1, fontSize: 13, fontWeight: '800', letterSpacing: 1.5, marginTop: 6, paddingHorizontal: 12, paddingVertical: 4, borderRadius: 12, overflow: 'hidden', backgroundColor: 'rgba(8, 8, 16, 0.72)' },
   sceneText: { color: '#F2F2F7', fontSize: 14, fontWeight: '600', marginTop: 4 },
   rowBetween: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center' },
   backdrop: { flex: 1, backgroundColor: 'rgba(0,0,0,0.6)', justifyContent: 'center', padding: 16 },

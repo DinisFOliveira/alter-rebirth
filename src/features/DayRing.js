@@ -2,6 +2,8 @@ import React, { useEffect, useState } from 'react';
 import { Animated, Easing, Platform, Pressable, StyleSheet, Text, View } from 'react-native';
 import Svg, { Circle, Line } from 'react-native-svg';
 import AlterAvatar from './AlterAvatar';
+import AlterFire from './AlterFire';
+import { alterStyle, isThemed } from './alterStyle';
 import { ProgressBar } from './components';
 import { accentStyles, colors, num, pixelBold } from './theme';
 
@@ -12,12 +14,14 @@ const SIZE = 216;
 const WIDTH = 13;
 const R = (SIZE - WIDTH) / 2;
 const ROUND = 2 * Math.PI * R;
+const FIRE = 184;
 
 /**
  * The top of Today: your alter inside a ring with one piece per core habit, which closes as you do them.
- * `line` is the big text under it, `note` the small one. Under them, how far the level is.
+ * `line` is the big text under it, `note` the small one. Under them, how far the level is. `fire`: what burns around the
+ * alter (see fire.js), from behind the ring to over it once most of the day is done.
  */
-export default function DayRing({ done, total, line, note, level, stage, stageColor, mood, onPress }) {
+export default function DayRing({ done, total, line, note, level, stage, stageColors, mood, fire, onPress }) {
   const part = total ? Math.min(1, done / total) : 0;
   const closed = total > 0 && done >= total;
   const [fill] = useState(() => new Animated.Value(part));
@@ -36,6 +40,9 @@ export default function DayRing({ done, total, line, note, level, stage, stageCo
       style={({ pressed }) => [styles.box, pressed && { opacity: 0.85 }]}
     >
       <View style={styles.ring}>
+        <View style={styles.fire}>
+          <AlterFire size={FIRE} {...fire} colors={stageColors} round={isThemed(alterStyle()) ? SIZE - WIDTH * 2 : 0} tag="ring" />
+        </View>
         <Svg width={SIZE} height={SIZE} style={StyleSheet.absoluteFill}>
           <Circle cx={SIZE / 2} cy={SIZE / 2} r={R} stroke={colors.cardAlt} strokeWidth={WIDTH} fill="none" />
           <AnimatedCircle
@@ -60,7 +67,7 @@ export default function DayRing({ done, total, line, note, level, stage, stageCo
               })
             : null}
         </Svg>
-        <AlterAvatar stage={stage} size={164} round={SIZE - WIDTH * 2 - 6} mood={mood} tag="ring" />
+        <AlterAvatar stage={stage} size={164} round={SIZE - WIDTH * 2 - 6} mood={mood} star={part} tag="ring" />
       </View>
       <Text style={styles.line} numberOfLines={1} adjustsFontSizeToFit>
         {line}
@@ -68,7 +75,7 @@ export default function DayRing({ done, total, line, note, level, stage, stageCo
       <Text style={styles.note}>{note}</Text>
       <View style={styles.level}>
         <View style={styles.levelText}>
-          <Text style={[styles.rank, { color: stageColor }]} numberOfLines={1}>
+          <Text style={[styles.rank, { color: stageColors.color }]} numberOfLines={1}>
             LEVEL {level.level} · {level.rank.toUpperCase()}
           </Text>
           <Text style={styles.xp}>{xp}</Text>
@@ -80,8 +87,9 @@ export default function DayRing({ done, total, line, note, level, stage, stageCo
 }
 
 const styles = accentStyles(() => ({
-  box: { alignItems: 'center', marginTop: 2, marginBottom: 20 },
+  box: { alignItems: 'center', marginTop: 8, marginBottom: 20 },
   ring: { width: SIZE, height: SIZE, alignItems: 'center', justifyContent: 'center' },
+  fire: { position: 'absolute', left: (SIZE - FIRE) / 2, top: (SIZE - FIRE) / 2 + 4, width: FIRE, height: FIRE },
   line: { color: colors.text, fontSize: 24, marginTop: 12, ...pixelBold },
   note: { color: colors.muted, fontSize: 14, lineHeight: 20, marginTop: 4, textAlign: 'center' },
   level: { alignSelf: 'stretch', marginTop: 14 },

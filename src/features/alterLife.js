@@ -23,6 +23,9 @@ const subscribe = (l) => {
   return () => listeners.delete(l);
 };
 
+/** Whether the phone asks for less motion. */
+export const useStill = () => useSyncExternalStore(subscribe, () => still, () => false);
+
 const BLINK_MS = 11000;
 // Two blinks in eleven seconds, the second one double: how shut the eyes are, from 0 to 1.
 export const BLINKS = { inputRange: [0, 0.3, 0.306, 0.316, 0.324, 0.78, 0.786, 0.794, 0.8, 0.812, 0.818, 0.826, 0.832, 1], outputRange: [0, 0, 1, 1, 0, 0, 1, 1, 0, 0, 1, 1, 0, 0] };
@@ -49,7 +52,7 @@ export function lookOf(lv, mood) {
  * touch does (`onTouch` too). `asleep`: it breathes slowly.
  */
 export function useLife(animated, asleep = false, onTouch) {
-  const reduced = useSyncExternalStore(subscribe, () => still, () => false);
+  const reduced = useStill();
   const alive = animated && !reduced;
   const [a] = useState(() => ({
     breathe: new Animated.Value(0),
