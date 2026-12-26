@@ -113,7 +113,7 @@ export const WORLD = [
 /** Lines any of them could say. By the hour, so none of them is said at the wrong time. */
 export const PLAIN = {
   any: ['Still open: {habit}.', '{habit} first, phone after.', 'You do not need a good mood for {habit}.', '{habit}. Start badly. It still counts.', '{habit}. The boring part is the part that works.', 'Now close me. {habit}.', '{habit}. Nobody is watching. Well, me.', 'Between you and me: {habit}.', 'Here is a thought: {habit}.', '{habit} does not care how the day is going.', 'No speech today. {habit}.', 'Of everything on the list, this one: {habit}.'],
-  early: ['Morning. {habit} is on the table.', 'Get {habit} out of the way early.', 'The morning is still on your side. {habit}.', 'There is room in the morning for {habit}.'],
+  early: ['Morning. {habit} is on the table.', 'Get {habit} out of the way early.', 'The morning is still on your side. {habit}.', 'It is still early. {habit} fits.'],
   day: ['There is a lot of day left. {habit} fits in it.', 'The afternoon goes fast. {habit}.', 'Good moment for {habit}. A better one is not coming.', 'Between two things today there is room for {habit}.'],
   late: ['There is still time for {habit}.', 'Before the sofa wins: {habit}.', 'The day is closing. {habit} still gets in.', 'It is not too late for {habit}.'],
   // Only what belongs to the evening is left, and it is not evening yet.

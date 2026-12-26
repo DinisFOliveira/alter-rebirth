@@ -16,7 +16,9 @@ const LEVELS = {
 // What holds you back is said once: a trend about the weakest part would say it again.
 const ALERT_AREA = { protein: 'food', train: 'training', sleep: 'sleep' };
 
-const R = 62; // from the middle to a full corner
+const R = 62; // from the middle to a full corner, less on a narrow phone
+const BESIDE = 82; // what the words beside a corner need
+const BIGGER = 1.15; // round a shape, words can only grow so much
 const LEAST = 0.1; // an empty part still has a corner to see
 const LABEL = { w: 96, h: 40 };
 const AWAY = 9; // from a corner to its words
@@ -43,7 +45,7 @@ export default function BalanceCard({ state, today, onOpen }) {
         <Text style={styles.note}>{compared ? 'Last 7 days, and - - - before' : 'Last 7 days'}</Text>
       </View>
       {n >= SIDE ? (
-        <View onLayout={(e) => setWidth(e.nativeEvent.layout.width)} style={{ height: heightOf(n) }}>
+        <View onLayout={(e) => setWidth(e.nativeEvent.layout.width)} style={{ height: heightOf(n, R) }}>
           {width ? <Shape week={week} was={compared ? was : null} width={width} onOpen={onOpen} /> : null}
         </View>
       ) : (
@@ -61,17 +63,18 @@ export default function BalanceCard({ state, today, onOpen }) {
 
 const angle = (i, n) => (i / n) * 2 * Math.PI - Math.PI / 2;
 // The label over the top corner, then the shape, down to its lowest corner and the label under it.
-const heightOf = (n) => LABEL.h + AWAY + R + Math.max(...Array.from({ length: n }, (_, i) => Math.sin(angle(i, n)))) * R + AWAY + LABEL.h;
+const heightOf = (n, r) => LABEL.h + AWAY + r + Math.max(...Array.from({ length: n }, (_, i) => Math.sin(angle(i, n)))) * r + AWAY + LABEL.h;
 
 function Shape({ week, was, width, onOpen }) {
   const { areas, weakest } = week;
   const n = areas.length;
-  const [cx, cy] = [width / 2, LABEL.h + AWAY + R];
-  const at = (i, part) => [cx + Math.cos(angle(i, n)) * R * part, cy + Math.sin(angle(i, n)) * R * part];
+  const r = Math.min(R, width / 2 - AWAY - BESIDE);
+  const [cx, cy] = [width / 2, LABEL.h + AWAY + r];
+  const at = (i, part) => [cx + Math.cos(angle(i, n)) * r * part, cy + Math.sin(angle(i, n)) * r * part];
   const points = (parts) => parts.map((p, i) => at(i, Math.max(LEAST, p)).map((v) => v.toFixed(1)).join(',')).join(' ');
   return (
     <>
-      <Svg width={width} height={heightOf(n)} style={{ position: 'absolute' }}>
+      <Svg width={width} height={heightOf(n, r)} style={{ position: 'absolute' }}>
         {[1 / 3, 2 / 3, 1].map((ring) => (
           <Polygon key={ring} points={points(areas.map(() => ring))} fill="none" stroke={ring === 1 ? colors.borderHi : colors.border} strokeWidth={1} />
         ))}
@@ -105,9 +108,11 @@ function Shape({ week, was, width, onOpen }) {
           >
             <View style={styles.name}>
               <Ionicons name={a.icon} size={15} color={color} />
-              <Text style={styles.label}>{a.label}</Text>
+              <Text style={styles.label} maxFontSizeMultiplier={BIGGER}>
+                {a.label}
+              </Text>
             </View>
-            <Text style={[styles.small, a.key === weakest.key && a.level !== 'good' && { color }]} numberOfLines={1}>
+            <Text maxFontSizeMultiplier={BIGGER} style={[styles.small, a.key === weakest.key && a.level !== 'good' && { color }]} numberOfLines={1}>
               {a.short}
             </Text>
           </Pressable>

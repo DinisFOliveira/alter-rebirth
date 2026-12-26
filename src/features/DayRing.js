@@ -41,7 +41,7 @@ export default function DayRing({ done, total, line, note, level, stage, stageCo
     >
       <View style={styles.ring}>
         <View style={styles.fire}>
-          <AlterFire size={FIRE} {...fire} colors={stageColors} round={isThemed(alterStyle()) ? SIZE - WIDTH * 2 : 0} tag="ring" />
+          <AlterFire size={FIRE} {...fire} colors={stageColors} {...(isThemed(alterStyle()) ? { round: SIZE - WIDTH, long: 0.28 } : { long: 0.66 })} tag="ring" />
         </View>
         <Svg width={SIZE} height={SIZE} style={StyleSheet.absoluteFill}>
           <Circle cx={SIZE / 2} cy={SIZE / 2} r={R} stroke={colors.cardAlt} strokeWidth={WIDTH} fill="none" />
@@ -87,7 +87,8 @@ export default function DayRing({ done, total, line, note, level, stage, stageCo
 }
 
 const styles = accentStyles(() => ({
-  box: { alignItems: 'center', marginTop: 8, marginBottom: 20 },
+  // The flames end below the lines over the ring.
+  box: { alignItems: 'center', marginTop: 18, marginBottom: 20 },
   ring: { width: SIZE, height: SIZE, alignItems: 'center', justifyContent: 'center' },
   fire: { position: 'absolute', left: (SIZE - FIRE) / 2, top: (SIZE - FIRE) / 2 + 4, width: FIRE, height: FIRE },
   line: { color: colors.text, fontSize: 24, marginTop: 12, ...pixelBold },

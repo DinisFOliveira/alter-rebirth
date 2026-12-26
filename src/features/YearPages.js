@@ -220,7 +220,7 @@ function Grow({ page, width, room, still }) {
       </Arrive>
       <Arrive at={1000} from="pop" ms={800} still={still} style={{ alignItems: 'center' }}>
         <View style={{ width: now, height: now }}>
-          <AlterFire size={now} power={1} long={0.8} gold colors={s} tag="yearfire" animated={!still} />
+          <AlterFire size={now} power={1} long={0.7} gold colors={s} tag="yearfire" animated={!still} />
           <AlterAvatar stage={page.to} size={now} mood="fire" animated={!still} tag="yearnow" />
         </View>
         <Letter style={{ marginTop: 8 }}>{s.name}</Letter>
