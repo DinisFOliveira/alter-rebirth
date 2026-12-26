@@ -233,7 +233,7 @@ function Feed({ board, look, today }) {
         <View key={n.key} style={styles.news} accessible accessibilityLabel={`${n.me ? 'You' : n.name}, ${n.lift}, ${n.set}, was ${n.was}, ${dayName(n.day, today)}`}>
           <Badge look={look[n.id]} size={34} ring="transparent" />
           <View style={{ flex: 1 }}>
-            <Text style={styles.name} numberOfLines={1}>
+            <Text style={styles.name} numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.85}>
               {n.lift}
             </Text>
             <Text style={styles.sub}>{`${n.me ? 'You' : n.name} · ${dayName(n.day, today)}`}</Text>

@@ -19,6 +19,7 @@ import { dayKey, useStore } from './store';
 import { accentStyles, colors, MIN_TAP, pixel } from './theme';
 import { showToast } from './toast';
 import { timeOffText } from './TimeOff';
+import { weekStart } from './training';
 import { TIME_OFF, timeOffNow } from './wellbeing';
 import { WeekDoor } from './WeekDoor';
 
@@ -201,13 +202,14 @@ export function VacationBanner() {
 
 const IGNORED = 21; // days without one done: from then on the card is a line, until you open it
 
-/** One social challenge a week, from easy to hard. Going for it is the win, whatever happens. */
+/** One social challenge a week, from easy to hard, from your first Monday on: the first days have enough to set up. Going for it is the win, whatever happens. */
 export function SocialCard({ today }) {
   const { state, logSocial, undoSocial } = useStore();
   const [open, setOpen] = useState(false);
   const s = socialThisWeek(state, today);
   const since = shiftDay(today, -IGNORED);
   const ignored = (state.program?.judgeFrom ?? today) < since && !(state.social?.log || []).some((e) => e.day > since);
+  if (!s.done && (state.program?.startDay ?? today) >= weekStart(today)) return null;
   if (ignored && !open) {
     return <LinkList items={[{ key: 'social', icon: 'chatbubbles', color: colors.accentText, label: 'This week’s challenge', onPress: () => setOpen(true) }]} />;
   }
