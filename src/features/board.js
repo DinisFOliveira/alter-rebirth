@@ -152,7 +152,7 @@ export function weekTable({ members, id }, today) {
   return ranked(
     members.map((m) => {
       const { days = 0, sets = 0, kg = 0 } = m.scores?.week?.from === from ? m.scores.week : {};
-      return { id: m.id, name: m.name, score: sets, value: plural(sets, 'set'), sub: days ? `${plural(days, 'workout')}${kg ? ` · ${kg.toLocaleString('en-GB')} kg moved` : ''}` : 'Nothing yet' };
+      return { id: m.id, name: m.name, score: sets, value: plural(sets, 'set'), sub: days ? `${plural(days, 'workout')}${kg ? ` · ${kg.toLocaleString('en-GB')} kg` : ''}` : 'Nothing yet' };
     }),
     id
   );
