@@ -1,7 +1,7 @@
 /**
  * Spends that log themselves: an automation in Apple's Shortcuts app opens a link like
  * alterrebirth://spend?amount=€4.50&place=Café after each Apple Pay payment, and app/+native-intent.ts
- * hands it over here. See PaySheet.js for how to set it up.
+ * hands it over here. Since the action "Log a spend" (see PaySheet.js) only older set-ups still do it this way.
  */
 import { parseEuros } from './money';
 
