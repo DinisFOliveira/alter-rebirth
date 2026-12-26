@@ -1,5 +1,5 @@
 import React, { useState } from 'react';
-import { Linking, Platform, Pressable, StyleSheet, Text, View } from 'react-native';
+import { Pressable, StyleSheet, Text, View } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
 import { requireOptionalNativeModule } from 'expo';
 import { Button } from './components';
@@ -7,6 +7,7 @@ import { useHealth } from './health';
 import { goalOf, goalText, isAvoiding, kindOf } from './habitGoals';
 import { minuteGoal } from './healthData';
 import { howItTicks, needsGoal } from './selfTicks';
+import { NEW_SHORTCUTS, OPEN_LABEL, openShortcuts } from './shortcutsApp';
 import { useStore } from './store';
 import { accentStyles, colors, MIN_TAP, pixelBold } from './theme';
 
@@ -14,11 +15,15 @@ import { accentStyles, colors, MIN_TAP, pixelBold } from './theme';
 const installed = !!requireOptionalNativeModule('AlterShortcuts');
 
 const TRIGGERS = 'NFC for a tag you touch, Alarm for when you stop it, Arrive for a place';
-// Since iOS 27 an automation is part of a shortcut.
 const stepsFor = (name) =>
-  parseInt(String(Platform.Version), 10) < 27
-    ? [`In Shortcuts, open Automation and tap ＋. Pick what ticks it: ${TRIGGERS}.`, 'Choose Run Immediately, tap Next and then New Blank Automation.', `Add the action Habit done from Alter Rebirth and pick ${name}.`]
-    : [`In Shortcuts, make a new shortcut with the action Habit done from Alter Rebirth, and pick ${name}.`, `Tap Automation and pick what ticks it: ${TRIGGERS}.`, 'In the shortcut’s settings, open Privacy and turn on Allow Running When Locked.'];
+  NEW_SHORTCUTS
+    ? [
+        'Tap New shortcut below. If it asks what it should do, tap Edit at the top.',
+        `Tap Automation and pick what ticks it: ${TRIGGERS}.`,
+        `In the search at the bottom type habit, tap Habit done, and pick ${name} in it.`,
+        'Tap ⓘ, open Privacy and turn on Allow Running When Locked.',
+      ]
+    : [`In Shortcuts, open Automation and tap ＋. Pick what ticks it: ${TRIGGERS}.`, 'Choose Run Immediately, tap Next and then New Blank Automation.', `Add the action Habit done from Alter Rebirth and pick ${name}.`];
 
 /** On a habit's page: what ticks it for you, or how to have something do it. */
 export default function HabitAuto({ habit }) {
@@ -61,7 +66,7 @@ export default function HabitAuto({ habit }) {
             </View>
           ))}
           {installed ? (
-            <Button label="Open Shortcuts" outline color={colors.accentText} onPress={() => Linking.openURL('shortcuts://').catch(() => {})} style={{ marginTop: 14 }} />
+            <Button label={OPEN_LABEL} outline color={colors.accentText} onPress={openShortcuts} style={{ marginTop: 14 }} />
           ) : (
             <Text style={styles.small}>This part needs the installed iPhone app.</Text>
           )}

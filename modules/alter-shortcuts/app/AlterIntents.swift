@@ -66,9 +66,10 @@ struct LogSpendIntent: AppIntent {
     "Keeps a payment for your money page, without opening the app.",
     categoryName: "Money")
 
-  // Text, as Shortcuts writes it ("€4.50"): the app reads it like the ones that come in by link.
+  // Text, as Shortcuts writes it ("€4.50"): the app reads it like the ones that come in by link. Some banks don't
+  // give it, and an action that needs it would stop there and ask: the app asks later. With nothing at all it is a try.
   @Parameter(title: "Amount")
-  var amount: String
+  var amount: String?
 
   @Parameter(title: "Place")
   var place: String?
@@ -78,7 +79,7 @@ struct LogSpendIntent: AppIntent {
   }
 
   func perform() async throws -> some IntentResult {
-    ShortcutsBridge.shared.spent(amount, at: place ?? "")
+    ShortcutsBridge.shared.spent(amount ?? "", at: place ?? "")
     return .result()
   }
 }
