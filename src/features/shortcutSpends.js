@@ -19,14 +19,16 @@ const linkOf = ({ amount, place }) => `alterrebirth://spend?amount=${encodeURICo
 
 /**
  * What came in, split in what can be logged and what needs you: { ready: [{ id, day, amount, place }], odd: [{ id, link }] },
- * and the `ids` that are dealt with once the ready ones are logged. `taken`: ids to leave out.
+ * and the `ids` that are dealt with once the ready ones are logged. `tried`: the shortcut was run by hand, with no
+ * payment in it. `taken`: ids to leave out.
  */
 export function readSpends(list, taken = new Set()) {
   const all = list.map(parse).filter((x) => x.id && !taken.has(x.id));
   const twice = (x, i) => all.slice(0, i).some((y) => y.amount === x.amount && y.place === x.place && Math.abs(x.at - y.at) < SAME_MS);
+  const blank = (x) => !String(x.amount ?? '').trim() && !String(x.place ?? '').trim();
   const ready = [];
   const odd = [];
-  for (const x of all.filter((s, i) => !twice(s, i))) {
+  for (const x of all.filter((s, i) => !blank(s) && !twice(s, i))) {
     const link = linkOf(x);
     const { place, foreign } = readSpendLink(link);
     const amount = parseAmount(x.amount);
@@ -34,7 +36,7 @@ export function readSpends(list, taken = new Set()) {
     else ready.push({ id: x.id, day: dayKey(new Date(x.at)), amount, place });
   }
   const waiting = odd.map((x) => x.id);
-  return { ready, odd, ids: all.map((x) => x.id).filter((id) => !waiting.includes(id)) };
+  return { ready, odd, tried: all.some(blank), ids: all.map((x) => x.id).filter((id) => !waiting.includes(id)) };
 }
 
 /** The money page with them in it. One that is already there changes nothing. */

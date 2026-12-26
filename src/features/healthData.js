@@ -243,6 +243,8 @@ const HANDS_FREE = ['cardio', 'daylight']; // the watch notes these; the rest ha
 /** What you just did by hand and Health could do from now on, as an offer to connect it, or null. */
 export function handmade(before, after, day) {
   if (after.sleep?.[day] && !before.sleep?.[day]) return 'Apple Health can log your nights for you';
+  const typed = (s) => s.nutrition?.exercise?.[day]?.length || 0;
+  if (typed(after) > typed(before)) return 'Apple Health can bring your watch’s workouts here';
   const had = before.completions[day] || [];
   const ticked = (after.completions[day] || []).filter((id) => !had.includes(id));
   const habit = after.habits.find((h) => ticked.includes(h.id) && (!isWeekly(h) || isCounted(h)) && (kindOf(h) === 'steps' || HANDS_FREE.includes(minuteGoal(h)?.count)));

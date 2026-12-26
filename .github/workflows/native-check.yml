@@ -178,6 +178,7 @@ jobs:
           try() { (cd "modules/$1" && shift && swiftc "$@" tests/main.swift -o "$RUNNER_TEMP/module-tests" && "$RUNNER_TEMP/module-tests") || return 1; echo "$1 tests: passed"; }
           { try alter-shortcuts ios/ScreenLog.swift ios/AppNames.swift; } 2>&1 | tee "$RUNNER_TEMP/out/tests.txt" || failed=1
           { try alter-race ios/RaceNews.swift; } 2>&1 | tee -a "$RUNNER_TEMP/out/tests.txt" || failed=1
+          { try alter-health; } 2>&1 | tee -a "$RUNNER_TEMP/out/tests.txt" || failed=1
           exit $failed
 
       - name: Leave the results in the shots branch

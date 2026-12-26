@@ -1,6 +1,6 @@
 /**
  * Apple Health. Reads weigh-ins, body fat, sleep and what today adds up to (steps, water, training, stretching,
- * mindfulness, daylight); saves food, water, weigh-ins, workouts and the mood of your reviews.
+ * mindfulness, daylight), with the workouts also in the day's exercise; saves food, water, weigh-ins, workouts and the mood of your reviews.
  *
  * The connection belongs to this iPhone, not to the app's data, so it has its own storage and is not
  * in the backups. Nothing read here leaves the phone.
@@ -13,6 +13,7 @@ import AsyncStorage from '@react-native-async-storage/async-storage';
 import { requireOptionalNativeModule } from 'expo';
 import { dayKey } from './dates';
 import { dayRange, foodToSave, lastCame, lastDays, moodToSave, nightsToAdd, reachedIds, scansToAdd, sleepByDay, todayCounts, weightsByDay, workoutToSave } from './healthData';
+import { withHealthExercise } from './healthExercise';
 import { read as readKey } from './saved';
 import { showToast } from './toast';
 import { withWatch } from './watchWorkout';
@@ -35,6 +36,7 @@ const EMPTY = {
   denied: [], // what Health said it won't take from us: 'food', 'mood'... (about reading it never says)
   offers: { n: 0, day: null }, // how often it offered to connect, and when, see offerHealth
   ticked: null, // { day, ids }: habits Health has seen reach their goal, so unticking one sticks
+  exercise: false, // the watch's workouts have been in the day's exercise since an earlier time
   scans: [], // days whose body fat was brought in, so one you delete doesn't come back
   seen: {}, // { day: kg } weigh-ins that came from Health: not saved back, and not brought back once deleted
   sent: { food: {}, water: {}, weight: {}, workout: {}, mood: {} }, // { day: what was last saved }
@@ -160,8 +162,12 @@ async function read(h, state, today, apply) {
   const [kilos, slept] = [Object.keys(newWeights).length, Object.keys(newSleep).length];
   // Also those of the last days: you may have finished here first, and only open the app again now.
   const timed = (workouts || []).filter((w) => w.strength);
-  const worn = withWatch(state.training, timed, lastDays(today, RECENT_DAYS)) !== state.training;
-  if (kilos || slept || scans.length || ticks.length || worn) apply({ weights: newWeights, scans, sleep: newSleep, ticks, workouts: timed, days: lastDays(today, RECENT_DAYS), today });
+  const recent = lastDays(today, RECENT_DAYS);
+  const worn = withWatch(state.training, timed, recent) !== state.training;
+  const moved = withHealthExercise(state.nutrition, workouts, recent, { first: !info.exercise }) !== state.nutrition;
+  if (kilos || slept || scans.length || ticks.length || worn || moved)
+    apply({ weights: newWeights, scans, sleep: newSleep, ticks, workouts: timed, exercise: workouts || [], firstExercise: !info.exercise, days: recent, today });
+  if (workouts?.length && !info.exercise) set({ exercise: true });
   const many = (n, word) => n && `${n} ${word}${n === 1 ? '' : 's'}`;
   if (first && (kilos || slept)) showToast(`❤️ From Health: ${[many(kilos, 'weigh-in'), many(slept, 'night')].filter(Boolean).join(' and ')}`);
   else if (scans.length) showToast(`📏 ${scans[scans.length - 1].fatPct}% body fat, from Health. It's in your plan.`);

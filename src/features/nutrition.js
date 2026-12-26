@@ -8,7 +8,7 @@
  *   diary: { [day]: [{ id, meal, at?, name, serving, servings, kcal, protein, carbs, fat, brand?, code?, grams? }] }
  *          (numbers per serving; grams = what one serving weighs, when known;
  *          at = 'HH:MM' it was eaten, older entries go by when they were logged)
- *   exercise: { [day]: [{ id, name, kcal }] },
+ *   exercise: { [day]: [{ id, name, kcal }] }, and the watch's: see healthExercise.js
  *   foods: [food],    foods you created (with a barcode when you scanned one)
  *   recent: [food]    the last foods you logged; `last`: how many servings, when it wasn't one
  *   done: { [day]: true }                                        days you marked as fully logged
@@ -226,10 +226,12 @@ export function entryTime(e) {
   return MEAL_TIMES[e.meal] || '12:00';
 }
 
+/** From this time on it is dinner: something at six is still a snack. */
+export const DINNER_FROM = '18:30';
+
 /** The meal a time of day falls in (entries still keep a meal, for the older parts of the app). */
 export function mealForTime(hhmm) {
-  const h = Number(String(hhmm).slice(0, 2));
-  return h < 11 ? 'breakfast' : h < 16 ? 'lunch' : h < 18 ? 'snacks' : 'dinner';
+  return hhmm < '11:00' ? 'breakfast' : hhmm < '16:00' ? 'lunch' : hhmm < DINNER_FROM ? 'snacks' : 'dinner';
 }
 
 const USUAL_DAYS = 14;
@@ -264,13 +266,17 @@ export function usualMeal(state, today, hhmm) {
   return { meal, picks: usual.map((f) => ({ day: f.day, id: f.entry.id })), names: usual.map((f) => f.entry.name), kcal: totals.kcal, protein: Math.round(totals.protein) };
 }
 
-/** A day's food by the hour: [{ hour: 'HH:00', entries (each with at), totals }], earliest first. */
+/**
+ * A day's food by the hour: [{ hour: 'HH:00', entries (each with at), totals }], earliest first. The hour dinner
+ * starts in is two groups, so a late snack and an early dinner don't end up in one.
+ */
 export function dayLog(state, day) {
   const list = (state.nutrition?.diary?.[day] || []).map((e, i) => ({ ...e, at: entryTime(e), i }));
   list.sort((a, b) => (a.at === b.at ? a.i - b.i : a.at < b.at ? -1 : 1));
   const groups = [];
   for (const e of list) {
-    const hour = `${e.at.slice(0, 2)}:00`;
+    const sharp = `${e.at.slice(0, 2)}:00`;
+    const hour = sharp < DINNER_FROM && e.at >= DINNER_FROM ? DINNER_FROM : sharp;
     let g = groups[groups.length - 1];
     if (!g || g.hour !== hour) {
       g = { hour, entries: [] };
@@ -302,14 +308,18 @@ export function workoutKcal(state, day) {
 }
 
 /**
- * Exercise for a day: what you logged, plus the finished workout when you're on a custom goal
- * (the year plan's maintenance already counts the gym).
+ * Exercise for a day: what you typed, what the watch recorded (see healthExercise.js) and the workout finished here,
+ * which is the watch's own when it recorded one. The year plan's maintenance already counts the gym: there those are
+ * `planned`, shown without adding their calories.
  */
 export function dayExercise(state, day) {
-  const logged = state.nutrition?.exercise?.[day] || [];
-  const auto = state.nutrition?.goal?.mode === 'custom' ? workoutKcal(state, day) : 0;
-  const list = auto ? [{ id: 'workout', name: `Strength workout (${state.training.sessions[day].watch?.kcal ? 'your watch' : 'estimate'})`, kcal: auto, auto: true }, ...logged] : logged;
-  return { list, kcal: list.reduce((n, e) => n + e.kcal, 0) };
+  const saved = state.nutrition?.exercise?.[day] || [];
+  const planned = state.nutrition?.goal?.mode === 'custom' ? {} : { planned: true };
+  const worn = state.training?.sessions?.[day]?.watch;
+  const gym = saved.some((e) => e.strength) || (planned.planned && !worn?.kcal) ? 0 : workoutKcal(state, day);
+  const own = gym ? [{ id: 'workout', name: `Strength workout (${worn?.kcal ? 'your watch' : 'estimate'})`, kcal: gym, auto: true, ...planned }] : [];
+  const list = [...own, ...saved.filter((e) => !e.gone).map((e) => (e.strength ? { ...e, ...planned } : e))];
+  return { list, kcal: list.reduce((n, e) => n + (e.planned ? 0 : e.kcal), 0) };
 }
 
 /** The calories a day asks for, exercise in it: the number the diary counts down from. */

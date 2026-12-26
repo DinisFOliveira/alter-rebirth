@@ -34,6 +34,7 @@ import { withWatch } from './watchWorkout';
 import { counts, kindInfo, walletTotal, withWorth } from './wallet';
 import { EMPTY_NUTRITION, QUICK_ADD, entryTime, entryTotals, foodTargets, kcalGoal, mealForTime } from './nutrition';
 import { focusTicks, hadBreakfast, macrosHit, reviewTicks } from './selfTicks';
+import { withHealthExercise, withoutExercise } from './healthExercise';
 import { NIGHT_ENDS } from './review';
 import { withPause, withoutPause } from './pauses';
 import { withBadDay, withTimeOff, withoutTimeOff } from './wellbeing';
@@ -917,7 +918,7 @@ export function StoreProvider({ children }) {
     },
     deleteBurn(day, id) {
       update((s) => {
-        const list = (s.nutrition.exercise?.[day] || []).filter((e) => e.id !== id);
+        const list = withoutExercise(s.nutrition.exercise?.[day], id);
         const exercise = { ...s.nutrition.exercise, [day]: list };
         if (!list.length) delete exercise[day];
         return { nutrition: { ...s.nutrition, exercise } };
@@ -1589,7 +1590,7 @@ export function StoreProvider({ children }) {
      * What Apple Health knew and the app didn't (see health.js): weigh-ins and nights by day, and today's
      * habits done by steps or water. Never replaces what you logged yourself; ticks the same habits as logging it.
      */
-    importHealth({ weights = {}, scans = [], sleep = {}, ticks = [], workouts = [], days = [], today }) {
+    importHealth({ weights = {}, scans = [], sleep = {}, ticks = [], workouts = [], exercise = [], firstExercise = false, days = [], today }) {
       update((s) => {
         const next = {
           ...s,
@@ -1604,9 +1605,13 @@ export function StoreProvider({ children }) {
         if (sleep[today] && sleepMinutes(next.sleep[today]) >= sleepGoal(s)) next.completions = autoComplete(next, SLEEP_HABIT, today);
         const list = next.completions[today] || [];
         const add = today === dayKey() ? ticks.filter((id) => !list.includes(id)) : [];
-        const completions = add.length ? { ...next.completions, [today]: [...list, ...add] } : next.completions;
+        let completions = add.length ? { ...next.completions, [today]: [...list, ...add] } : next.completions;
         const training = withWatch(s.training, workouts, days);
-        return { body: next.body, sleep: next.sleep, training, completions, reminders: stepBedtime({ ...next, reminders: followNights(next) }) };
+        const nutrition = withHealthExercise(s.nutrition, exercise, days, { first: firstExercise });
+        // A workout asks for more food: what you ate may be just right now.
+        const fed = { ...next, training, nutrition, completions };
+        if (nutrition !== s.nutrition && macrosHit(fed.body.food[today], foodTargets(fed, today).protein, kcalGoal(fed, today))) completions = autoComplete(fed, MACROS_HABIT, today);
+        return { body: next.body, sleep: next.sleep, training, nutrition, completions, reminders: stepBedtime({ ...next, reminders: followNights(next) }) };
       });
     },
     /** What was ticked or logged on the Apple Watch (see watchData.js): `change(state)` gives what is new. */

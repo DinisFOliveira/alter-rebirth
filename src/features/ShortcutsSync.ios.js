@@ -37,7 +37,7 @@ export default function ShortcutsSync() {
       // The iPhone takes the question as "this app is on the screen now".
       if (AppState.currentState !== 'active') return;
       const report = JSON.parse(native.screen());
-      const { ready: spends, odd, ids } = readSpends(native.waitingSpends(), taken.current);
+      const { ready: spends, odd, tried, ids } = readSpends(native.waitingSpends(), taken.current);
       const waiting = native.waitingTicks();
       const { ticks, ids: tickIds } = readTicks(waiting, latest.current, taken.current);
       const { answers, ids: answerIds } = readAnswers(native.waitingAnswers(), taken.current);
@@ -52,6 +52,7 @@ export default function ShortcutsSync() {
       }
       if (spends.length) showToast(said(latest.current, spends));
       else if (ticks.length) showToast(ticks.length === 1 ? `✓ ${ticks[0].habit.name} at ${ticks[0].time}` : `✓ ${ticks.length} habits ticked for you`);
+      if (tried && !spends.length) showToast('✓ The shortcut works. There was no payment in it this time.');
       const at = native.takeWorkoutStart();
       const workout = at ? startedOnWatch(latest.current.training, at) : null;
       if (workout) {
