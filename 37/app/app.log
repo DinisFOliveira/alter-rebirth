@@ -1,0 +1,272 @@
+screen log ok
+alter-shortcuts tests: passed
+tests/main.swift:28:100: error: missing argument for parameter #5 in call
+20 | }
+21 | 
+22 | func same(_ got: RaceNews?, _ title: String?, _ body: String? = nil, at: Date? = nil, _ what: String) {
+   |      `- note: 'same(_:_:_:at:_:)' declared here
+23 |   precondition(got?.title == title && got?.body == body && got?.at == at, "\(what): \(String(describing: got))")
+24 | }
+   :
+26 | var notes = RaceNotes()
+27 | let noon = at(23, 12)
+28 | same(Race.news(orders(), group(["me": 20, "r": 20]), &notes, now: noon), nil, "level isn't passing")
+   |                                                                                                    `- error: missing argument for parameter #5 in call
+29 | same(Race.news(orders(), group(["me": 20, "r": 24, "m": 10]), &notes, now: noon), "Rui passed you", "24 sets to your 20. Upper A takes it back.", "passed")
+30 | same(Race.news(orders(), group(["me": 20, "r": 30, "m": 10]), &notes, now: noon), nil, "said once, also when they do more")
+
+tests/main.swift:30:123: error: missing argument for parameter #5 in call
+20 | }
+21 | 
+22 | func same(_ got: RaceNews?, _ title: String?, _ body: String? = nil, at: Date? = nil, _ what: String) {
+   |      `- note: 'same(_:_:_:at:_:)' declared here
+23 |   precondition(got?.title == title && got?.body == body && got?.at == at, "\(what): \(String(describing: got))")
+24 | }
+   :
+28 | same(Race.news(orders(), group(["me": 20, "r": 20]), &notes, now: noon), nil, "level isn't passing")
+29 | same(Race.news(orders(), group(["me": 20, "r": 24, "m": 10]), &notes, now: noon), "Rui passed you", "24 sets to your 20. Upper A takes it back.", "passed")
+30 | same(Race.news(orders(), group(["me": 20, "r": 30, "m": 10]), &notes, now: noon), nil, "said once, also when they do more")
+   |                                                                                                                           `- error: missing argument for parameter #5 in call
+31 | same(Race.news(orders(), group(["me": 20, "r": 30, "m": 60]), &notes, now: noon), "Marta passed you", "60 sets to your 20. 41 sets to take it back.", "another one, too far for a workout")
+32 | same(Race.news(orders(mine: 40), group(["me": 40, "r": 41]), &notes, now: noon), "Rui passed you", "41 sets to your 40. Upper A takes it back.", "you did more and they passed you again")
+
+tests/main.swift:34:135: error: missing argument for parameter #5 in call
+20 | }
+21 | 
+22 | func same(_ got: RaceNews?, _ title: String?, _ body: String? = nil, at: Date? = nil, _ what: String) {
+   |      `- note: 'same(_:_:_:at:_:)' declared here
+23 |   precondition(got?.title == title && got?.body == body && got?.at == at, "\(what): \(String(describing: got))")
+24 | }
+   :
+32 | same(Race.news(orders(mine: 40), group(["me": 40, "r": 41]), &notes, now: noon), "Rui passed you", "41 sets to your 40. Upper A takes it back.", "you did more and they passed you again")
+33 | same(Race.news(orders(mine: 40, next: nil), group(["me": 40, "t": 41]), &notes, now: noon), "Tiago passed you", "41 sets to your 40. 2 sets to take it back.", "no program")
+34 | same(Race.news(orders(mine: 40, ahead: []), group(["me": 40, "m": 90]), &notes, now: noon), nil, "somebody you were behind of already")
+   |                                                                                                                                       `- error: missing argument for parameter #5 in call
+35 | 
+36 | notes = RaceNotes()
+
+tests/main.swift:44:108: error: missing argument for parameter #5 in call
+20 | }
+21 | 
+22 | func same(_ got: RaceNews?, _ title: String?, _ body: String? = nil, at: Date? = nil, _ what: String) {
+   |      `- note: 'same(_:_:_:at:_:)' declared here
+23 |   precondition(got?.title == title && got?.body == body && got?.at == at, "\(what): \(String(describing: got))")
+24 | }
+   :
+42 | notes = RaceNotes()
+43 | same(Race.news(orders(), group(["me": 20, "r": 24]), &notes, now: at(23, 23, 45)), "Rui passed you", "24 sets to your 20. Upper A takes it back.", at: at(24, 8), "before midnight")
+44 | same(Race.news(orders(), group(["me": 20, "r": 24]), &notes, now: at(24, 2)), nil, "said once at night too")
+   |                                                                                                            `- error: missing argument for parameter #5 in call
+45 | same(Race.news(orders(), group(["me": 20, "r": 24, "m": 23]), &notes, now: at(24, 6)), "Marta and Rui passed you", "Marta is 3 sets ahead. Upper A takes it back.", at: at(24, 8), "after midnight, with the one that waits")
+46 | same(Race.news(orders(), group(["me": 20, "r": 24, "m": 23, "t": 25]), &notes, now: at(24, 8)), "Tiago passed you", "25 sets to your 20. Upper A takes it back.", "the night is over")
+
+tests/main.swift:54:119: error: missing argument for parameter #5 in call
+20 | }
+21 | 
+22 | func same(_ got: RaceNews?, _ title: String?, _ body: String? = nil, at: Date? = nil, _ what: String) {
+   |      `- note: 'same(_:_:_:at:_:)' declared here
+23 |   precondition(got?.title == title && got?.body == body && got?.at == at, "\(what): \(String(describing: got))")
+24 | }
+   :
+52 | same(Race.news(orders(), group(["me": 20, "r": 24]), &notes, now: at(27, 15)), "Rui passed you", "24 sets to your 20, and the week ends tonight.", "Sunday")
+53 | notes = RaceNotes()
+54 | same(Race.news(orders(), group(["me": 20, "r": 24]), &notes, now: at(27, 23, 50)), nil, "by Monday morning it is over")
+   |                                                                                                                       `- error: missing argument for parameter #5 in call
+55 | same(Race.news(orders(), group(["me": 20, "r": 24]), &notes, now: at(28, 12)), nil, "a new week")
+56 | same(Race.news(orders(), group(["me": 20, "r": 24], from: "2026-12-14"), &notes, now: noon), nil, "a friend's last week")
+
+tests/main.swift:55:97: error: missing argument for parameter #5 in call
+20 | }
+21 | 
+22 | func same(_ got: RaceNews?, _ title: String?, _ body: String? = nil, at: Date? = nil, _ what: String) {
+   |      `- note: 'same(_:_:_:at:_:)' declared here
+23 |   precondition(got?.title == title && got?.body == body && got?.at == at, "\(what): \(String(describing: got))")
+24 | }
+   :
+53 | notes = RaceNotes()
+54 | same(Race.news(orders(), group(["me": 20, "r": 24]), &notes, now: at(27, 23, 50)), nil, "by Monday morning it is over")
+55 | same(Race.news(orders(), group(["me": 20, "r": 24]), &notes, now: at(28, 12)), nil, "a new week")
+   |                                                                                                 `- error: missing argument for parameter #5 in call
+56 | same(Race.news(orders(), group(["me": 20, "r": 24], from: "2026-12-14"), &notes, now: noon), nil, "a friend's last week")
+57 | same(Race.news(orders(mute: ["2026-12-23"]), group(["me": 20, "r": 24]), &notes, now: noon), nil, "a day off")
+
+tests/main.swift:56:121: error: missing argument for parameter #5 in call
+20 | }
+21 | 
+22 | func same(_ got: RaceNews?, _ title: String?, _ body: String? = nil, at: Date? = nil, _ what: String) {
+   |      `- note: 'same(_:_:_:at:_:)' declared here
+23 |   precondition(got?.title == title && got?.body == body && got?.at == at, "\(what): \(String(describing: got))")
+24 | }
+   :
+54 | same(Race.news(orders(), group(["me": 20, "r": 24]), &notes, now: at(27, 23, 50)), nil, "by Monday morning it is over")
+55 | same(Race.news(orders(), group(["me": 20, "r": 24]), &notes, now: at(28, 12)), nil, "a new week")
+56 | same(Race.news(orders(), group(["me": 20, "r": 24], from: "2026-12-14"), &notes, now: noon), nil, "a friend's last week")
+   |                                                                                                                         `- error: missing argument for parameter #5 in call
+57 | same(Race.news(orders(mute: ["2026-12-23"]), group(["me": 20, "r": 24]), &notes, now: noon), nil, "a day off")
+58 | 
+
+tests/main.swift:57:110: error: missing argument for parameter #5 in call
+20 | }
+21 | 
+22 | func same(_ got: RaceNews?, _ title: String?, _ body: String? = nil, at: Date? = nil, _ what: String) {
+   |      `- note: 'same(_:_:_:at:_:)' declared here
+23 |   precondition(got?.title == title && got?.body == body && got?.at == at, "\(what): \(String(describing: got))")
+24 | }
+   :
+55 | same(Race.news(orders(), group(["me": 20, "r": 24]), &notes, now: at(28, 12)), nil, "a new week")
+56 | same(Race.news(orders(), group(["me": 20, "r": 24], from: "2026-12-14"), &notes, now: noon), nil, "a friend's last week")
+57 | same(Race.news(orders(mute: ["2026-12-23"]), group(["me": 20, "r": 24]), &notes, now: noon), nil, "a day off")
+   |                                                                                                              `- error: missing argument for parameter #5 in call
+58 | 
+59 | // What JavaScript sends, and members without scores.
+----
+React.framework/RCTI18nStrings.bundle/sv.lproj/Localizable.strings
+React.framework/RCTI18nStrings.bundle/sv.lproj/fbt_language_pack.bin
+React.framework/RCTI18nStrings.bundle/th.lproj/
+React.framework/RCTI18nStrings.bundle/th.lproj/Localizable.strings
+React.framework/RCTI18nStrings.bundle/th.lproj/fbt_language_pack.bin
+React.framework/RCTI18nStrings.bundle/tr.lproj/
+React.framework/RCTI18nStrings.bundle/tr.lproj/Localizable.strings
+React.framework/RCTI18nStrings.bundle/tr.lproj/fbt_language_pack.bin
+React.framework/RCTI18nStrings.bundle/uk.lproj/
+React.framework/RCTI18nStrings.bundle/uk.lproj/Localizable.strings
+React.framework/RCTI18nStrings.bundle/uk.lproj/fbt_language_pack.bin
+React.framework/RCTI18nStrings.bundle/vi.lproj/
+React.framework/RCTI18nStrings.bundle/vi.lproj/Localizable.strings
+React.framework/RCTI18nStrings.bundle/vi.lproj/fbt_language_pack.bin
+React.framework/RCTI18nStrings.bundle/zh-Hans.lproj/
+React.framework/RCTI18nStrings.bundle/zh-Hans.lproj/Localizable.strings
+React.framework/RCTI18nStrings.bundle/zh-Hans.lproj/fbt_language_pack.bin
+React.framework/RCTI18nStrings.bundle/zh-Hant-HK.lproj/
+React.framework/RCTI18nStrings.bundle/zh-Hant-HK.lproj/Localizable.strings
+React.framework/RCTI18nStrings.bundle/zh-Hant-HK.lproj/fbt_language_pack.bin
+React.framework/RCTI18nStrings.bundle/zh-Hant.lproj/
+React.framework/RCTI18nStrings.bundle/zh-Hant.lproj/Localizable.strings
+React.framework/RCTI18nStrings.bundle/zh-Hant.lproj/fbt_language_pack.bin
+React.framework/RCTI18nStrings.bundle/zu.lproj/
+React.framework/RCTI18nStrings.bundle/zu.lproj/Localizable.strings
+React.framework/RCTI18nStrings.bundle/zu.lproj/fbt_language_pack.bin
+React.framework/_CodeSignature/
+React.framework/_CodeSignature/CodeResources
+
+sent 141769533 bytes  received 1976 bytes  65239293 bytes/sec
+total size is 141738375  speedup is 1.00
+Stripped /Users/runner/work/_temp/derived/Build/Products/Debug-iphonesimulator/AlterRebirth.app/Frameworks/React.framework/React of architectures: x86_64
+rsync --delete -av --filter P .*.?????? --links --filter "- CVS/" --filter "- .svn/" --filter "- .git/" --filter "- .hg/" --filter "- Headers" --filter "- PrivateHeaders" --filter "- Modules" "/Users/runner/work/_temp/derived/Build/Products/Debug-iphonesimulator/XCFrameworkIntermediates/ReactNativeDependencies/ReactNativeDependencies.framework" "/Users/runner/work/_temp/derived/Build/Products/Debug-iphonesimulator/AlterRebirth.app/Frameworks"
+Transfer starting: 41 files
+ReactNativeDependencies.framework/
+ReactNativeDependencies.framework/Info.plist
+ReactNativeDependencies.framework/ReactNativeDependencies
+ReactNativeDependencies.framework/ReactNativeDependencies_SocketRocket.bundle/
+ReactNativeDependencies.framework/ReactNativeDependencies_SocketRocket.bundle/Info.plist
+ReactNativeDependencies.framework/ReactNativeDependencies_SocketRocket.bundle/PrivacyInfo.xcprivacy
+ReactNativeDependencies.framework/ReactNativeDependencies_SocketRocket.bundle/_CodeSignature/
+ReactNativeDependencies.framework/ReactNativeDependencies_SocketRocket.bundle/_CodeSignature/CodeDirectory
+ReactNativeDependencies.framework/ReactNativeDependencies_SocketRocket.bundle/_CodeSignature/CodeRequirements
+ReactNativeDependencies.framework/ReactNativeDependencies_SocketRocket.bundle/_CodeSignature/CodeRequirements-1
+ReactNativeDependencies.framework/ReactNativeDependencies_SocketRocket.bundle/_CodeSignature/CodeResources
+ReactNativeDependencies.framework/ReactNativeDependencies_SocketRocket.bundle/_CodeSignature/CodeSignature
+ReactNativeDependencies.framework/ReactNativeDependencies_boost.bundle/
+ReactNativeDependencies.framework/ReactNativeDependencies_boost.bundle/Info.plist
+ReactNativeDependencies.framework/ReactNativeDependencies_boost.bundle/PrivacyInfo.xcprivacy
+ReactNativeDependencies.framework/ReactNativeDependencies_boost.bundle/_CodeSignature/
+ReactNativeDependencies.framework/ReactNativeDependencies_boost.bundle/_CodeSignature/CodeDirectory
+ReactNativeDependencies.framework/ReactNativeDependencies_boost.bundle/_CodeSignature/CodeRequirements
+ReactNativeDependencies.framework/ReactNativeDependencies_boost.bundle/_CodeSignature/CodeRequirements-1
+ReactNativeDependencies.framework/ReactNativeDependencies_boost.bundle/_CodeSignature/CodeResources
+ReactNativeDependencies.framework/ReactNativeDependencies_boost.bundle/_CodeSignature/CodeSignature
+ReactNativeDependencies.framework/ReactNativeDependencies_folly.bundle/
+ReactNativeDependencies.framework/ReactNativeDependencies_folly.bundle/Info.plist
+ReactNativeDependencies.framework/ReactNativeDependencies_folly.bundle/PrivacyInfo.xcprivacy
+ReactNativeDependencies.framework/ReactNativeDependencies_folly.bundle/_CodeSignature/
+ReactNativeDependencies.framework/ReactNativeDependencies_folly.bundle/_CodeSignature/CodeDirectory
+ReactNativeDependencies.framework/ReactNativeDependencies_folly.bundle/_CodeSignature/CodeRequirements
+ReactNativeDependencies.framework/ReactNativeDependencies_folly.bundle/_CodeSignature/CodeRequirements-1
+ReactNativeDependencies.framework/ReactNativeDependencies_folly.bundle/_CodeSignature/CodeResources
+ReactNativeDependencies.framework/ReactNativeDependencies_folly.bundle/_CodeSignature/CodeSignature
+ReactNativeDependencies.framework/ReactNativeDependencies_glog.bundle/
+ReactNativeDependencies.framework/ReactNativeDependencies_glog.bundle/Info.plist
+ReactNativeDependencies.framework/ReactNativeDependencies_glog.bundle/PrivacyInfo.xcprivacy
+ReactNativeDependencies.framework/ReactNativeDependencies_glog.bundle/_CodeSignature/
+ReactNativeDependencies.framework/ReactNativeDependencies_glog.bundle/_CodeSignature/CodeDirectory
+ReactNativeDependencies.framework/ReactNativeDependencies_glog.bundle/_CodeSignature/CodeRequirements
+ReactNativeDependencies.framework/ReactNativeDependencies_glog.bundle/_CodeSignature/CodeRequirements-1
+ReactNativeDependencies.framework/ReactNativeDependencies_glog.bundle/_CodeSignature/CodeResources
+ReactNativeDependencies.framework/ReactNativeDependencies_glog.bundle/_CodeSignature/CodeSignature
+ReactNativeDependencies.framework/_CodeSignature/
+ReactNativeDependencies.framework/_CodeSignature/CodeResources
+
+sent 6745167 bytes  received 762 bytes  93563509 bytes/sec
+total size is 6738073  speedup is 1.00
+Stripped /Users/runner/work/_temp/derived/Build/Products/Debug-iphonesimulator/AlterRebirth.app/Frameworks/ReactNativeDependencies.framework/ReactNativeDependencies of architectures: x86_64
+rsync --delete -av --filter P .*.?????? --links --filter "- CVS/" --filter "- .svn/" --filter "- .git/" --filter "- .hg/" --filter "- Headers" --filter "- PrivateHeaders" --filter "- Modules" "/Users/runner/work/_temp/derived/Build/Products/Debug-iphonesimulator/XCFrameworkIntermediates/hermes-engine/Pre-built/hermesvm.framework" "/Users/runner/work/_temp/derived/Build/Products/Debug-iphonesimulator/AlterRebirth.app/Frameworks"
+Transfer starting: 3 files
+hermesvm.framework/
+hermesvm.framework/Info.plist
+hermesvm.framework/hermesvm
+
+sent 14888582 bytes  received 70 bytes  69217350 bytes/sec
+total size is 14886362  speedup is 1.00
+Stripped /Users/runner/work/_temp/derived/Build/Products/Debug-iphonesimulator/AlterRebirth.app/Frameworks/hermesvm.framework/hermesvm of architectures: x86_64
+
+ValidateEmbeddedBinary /Users/runner/work/_temp/derived/Build/Products/Debug-iphonesimulator/AlterRebirth.app/Watch/AlterWatch.app (in target 'AlterRebirth' from project 'AlterRebirth')
+    cd /Users/runner/work/alter-rebirth/alter-rebirth/ios
+    /Applications/Xcode_26.6.app/Contents/Developer/usr/bin/embeddedBinaryValidationUtility /Users/runner/work/_temp/derived/Build/Products/Debug-iphonesimulator/AlterRebirth.app/Watch/AlterWatch.app -info-plist-path /Users/runner/work/_temp/derived/Build/Products/Debug-iphonesimulator/AlterRebirth.app/Info.plist
+
+ValidateEmbeddedBinary /Users/runner/work/_temp/derived/Build/Products/Debug-iphonesimulator/AlterRebirth.app/PlugIns/ExpoWidgetsTarget.appex (in target 'AlterRebirth' from project 'AlterRebirth')
+    cd /Users/runner/work/alter-rebirth/alter-rebirth/ios
+    /Applications/Xcode_26.6.app/Contents/Developer/usr/bin/embeddedBinaryValidationUtility /Users/runner/work/_temp/derived/Build/Products/Debug-iphonesimulator/AlterRebirth.app/PlugIns/ExpoWidgetsTarget.appex -info-plist-path /Users/runner/work/_temp/derived/Build/Products/Debug-iphonesimulator/AlterRebirth.app/Info.plist
+
+GenerateDSYMFile /Users/runner/work/_temp/derived/Build/Products/Debug-iphonesimulator/AlterRebirth.app.dSYM /Users/runner/work/_temp/derived/Build/Products/Debug-iphonesimulator/AlterRebirth.app/AlterRebirth.debug.dylib (in target 'AlterRebirth' from project 'AlterRebirth')
+    cd /Users/runner/work/alter-rebirth/alter-rebirth/ios
+    /Applications/Xcode_26.6.app/Contents/Developer/Toolchains/XcodeDefault.xctoolchain/usr/bin/dsymutil /Users/runner/work/_temp/derived/Build/Products/Debug-iphonesimulator/AlterRebirth.app/AlterRebirth.debug.dylib -o /Users/runner/work/_temp/derived/Build/Products/Debug-iphonesimulator/AlterRebirth.app.dSYM
+
+ExtractAppIntentsMetadata (in target 'AlterRebirth' from project 'AlterRebirth')
+    cd /Users/runner/work/alter-rebirth/alter-rebirth/ios
+    /Applications/Xcode_26.6.app/Contents/Developer/Toolchains/XcodeDefault.xctoolchain/usr/bin/appintentsmetadataprocessor --toolchain-dir /var/run/com.apple.security.cryptexd/mnt/com.apple.MobileAsset.MetalToolchain-v17.6.109.0.7ngzA3/Metal.xctoolchain --module-name AlterRebirth --sdk-root /Applications/Xcode_26.6.app/Contents/Developer/Platforms/iPhoneSimulator.platform/Developer/SDKs/iPhoneSimulator26.5.sdk --xcode-version 17F113 --platform-family iOS --deployment-target 17.0 --bundle-identifier com.kkiy.alterrebirth --output /Users/runner/work/_temp/derived/Build/Products/Debug-iphonesimulator/AlterRebirth.app --target-triple arm64-apple-ios17.0-simulator --binary-file /Users/runner/work/_temp/derived/Build/Products/Debug-iphonesimulator/AlterRebirth.app/AlterRebirth --dependency-file /Users/runner/work/_temp/derived/Build/Intermediates.noindex/AlterRebirth.build/Debug-iphonesimulator/AlterRebirth.build/Objects-normal/arm64/AlterRebirth_dependency_info.dat --stringsdata-file /Users/runner/work/_temp/derived/Build/Intermediates.noindex/AlterRebirth.build/Debug-iphonesimulator/AlterRebirth.build/Objects-normal/arm64/ExtractedAppShortcutsMetadata.stringsdata --source-file-list /Users/runner/work/_temp/derived/Build/Intermediates.noindex/AlterRebirth.build/Debug-iphonesimulator/AlterRebirth.build/Objects-normal/arm64/AlterRebirth.SwiftFileList --metadata-file-list /Users/runner/work/_temp/derived/Build/Intermediates.noindex/AlterRebirth.build/Debug-iphonesimulator/AlterRebirth.build/AlterRebirth.DependencyMetadataFileList --static-metadata-file-list /Users/runner/work/_temp/derived/Build/Intermediates.noindex/AlterRebirth.build/Debug-iphonesimulator/AlterRebirth.build/AlterRebirth.DependencyStaticMetadataFileList --swift-const-vals-list /Users/runner/work/_temp/derived/Build/Intermediates.noindex/AlterRebirth.build/Debug-iphonesimulator/AlterRebirth.build/Objects-normal/arm64/AlterRebirth.SwiftConstValuesFileList --compile-time-extraction --deployment-aware-processing --validate-assistant-intents --no-app-shortcuts-localization
+2026-12-25 20:31:57.180 appintentsmetadataprocessor[27951:76131] Starting appintentsmetadataprocessor export
+2026-12-25 20:31:57.291 appintentsmetadataprocessor[27951:76131] Writing Metadata.appintents
+2026-12-25 20:31:57.291 appintentsmetadataprocessor[27951:76131] Metadata root: /Users/runner/work/_temp/derived/Build/Products/Debug-iphonesimulator/AlterRebirth.app/Metadata.appintents
+
+CopySwiftLibs /Users/runner/work/_temp/derived/Build/Products/Debug-iphonesimulator/AlterRebirth.app (in target 'AlterRebirth' from project 'AlterRebirth')
+    cd /Users/runner/work/alter-rebirth/alter-rebirth/ios
+    builtin-swiftStdLibTool --copy --verbose --scan-executable /Users/runner/work/_temp/derived/Build/Products/Debug-iphonesimulator/AlterRebirth.app/AlterRebirth.debug.dylib --scan-folder /Users/runner/work/_temp/derived/Build/Products/Debug-iphonesimulator/AlterRebirth.app/Frameworks --scan-folder /Users/runner/work/_temp/derived/Build/Products/Debug-iphonesimulator/AlterRebirth.app/PlugIns --scan-folder /Users/runner/work/_temp/derived/Build/Products/Debug-iphonesimulator/AlterRebirth.app/SystemExtensions --scan-folder /Users/runner/work/_temp/derived/Build/Products/Debug-iphonesimulator/AlterRebirth.app/Extensions --platform iphonesimulator --toolchain /var/run/com.apple.security.cryptexd/mnt/com.apple.MobileAsset.MetalToolchain-v17.6.109.0.7ngzA3/Metal.xctoolchain --toolchain /Applications/Xcode_26.6.app/Contents/Developer/Toolchains/XcodeDefault.xctoolchain --destination /Users/runner/work/_temp/derived/Build/Products/Debug-iphonesimulator/AlterRebirth.app/Frameworks --strip-bitcode --strip-bitcode-tool /Applications/Xcode_26.6.app/Contents/Developer/Toolchains/XcodeDefault.xctoolchain/usr/bin/bitcode_strip --emit-dependency-info /Users/runner/work/_temp/derived/Build/Intermediates.noindex/AlterRebirth.build/Debug-iphonesimulator/AlterRebirth.build/SwiftStdLibToolInputDependencies.dep --filter-for-swift-os --back-deploy-swift-span
+Ignoring --strip-bitcode because --sign was not passed
+
+AppIntentsSSUTraining (in target 'AlterRebirth' from project 'AlterRebirth')
+    cd /Users/runner/work/alter-rebirth/alter-rebirth/ios
+    /Applications/Xcode_26.6.app/Contents/Developer/Toolchains/XcodeDefault.xctoolchain/usr/bin/appintentsnltrainingprocessor --infoplist-path /Users/runner/work/_temp/derived/Build/Products/Debug-iphonesimulator/AlterRebirth.app/Info.plist --temp-dir-path /Users/runner/work/_temp/derived/Build/Intermediates.noindex/AlterRebirth.build/Debug-iphonesimulator/AlterRebirth.build/ssu --bundle-id com.kkiy.alterrebirth --product-path /Users/runner/work/_temp/derived/Build/Products/Debug-iphonesimulator/AlterRebirth.app --extracted-metadata-path /Users/runner/work/_temp/derived/Build/Products/Debug-iphonesimulator/AlterRebirth.app/Metadata.appintents --metadata-file-list /Users/runner/work/_temp/derived/Build/Intermediates.noindex/AlterRebirth.build/Debug-iphonesimulator/AlterRebirth.build/AlterRebirth.DependencyMetadataFileList --source-file /Users/runner/work/_temp/derived/Build/Products/Debug-iphonesimulator/AlterRebirth.app/Info.plist --archive-ssu-assets
+2026-12-25 20:31:57.345 appintentsnltrainingprocessor[27955:76140] Parsing options for appintentsnltrainingprocessor
+2026-12-25 20:31:57.346 appintentsnltrainingprocessor[27955:76140] Starting AppIntents SSU YAML Generation
+2026-12-25 20:31:57.375 appintentsnltrainingprocessor[27955:76140] No AppShortcuts found - Skipping.
+
+RegisterExecutionPolicyException /Users/runner/work/_temp/derived/Build/Products/Debug-iphonesimulator/AlterRebirth.app (in target 'AlterRebirth' from project 'AlterRebirth')
+    cd /Users/runner/work/alter-rebirth/alter-rebirth/ios
+    builtin-RegisterExecutionPolicyException /Users/runner/work/_temp/derived/Build/Products/Debug-iphonesimulator/AlterRebirth.app
+
+Validate /Users/runner/work/_temp/derived/Build/Products/Debug-iphonesimulator/AlterRebirth.app (in target 'AlterRebirth' from project 'AlterRebirth')
+    cd /Users/runner/work/alter-rebirth/alter-rebirth/ios
+    builtin-validationUtility /Users/runner/work/_temp/derived/Build/Products/Debug-iphonesimulator/AlterRebirth.app -shallow-bundle -infoplist-subpath Info.plist
+
+Touch /Users/runner/work/_temp/derived/Build/Products/Debug-iphonesimulator/AlterRebirth.app (in target 'AlterRebirth' from project 'AlterRebirth')
+    cd /Users/runner/work/alter-rebirth/alter-rebirth/ios
+    /usr/bin/touch -c /Users/runner/work/_temp/derived/Build/Products/Debug-iphonesimulator/AlterRebirth.app
+
+note: Run script build phase '[CP-User] [Hermes] Replace Hermes for the right configuration, if needed' will be run during every build because the option to run the script phase "Based on dependency analysis" is unchecked. (in target 'hermes-engine' from project 'Pods')
+note: Run script build phase '[CP-User] [RNDeps] Replace React Native Dependencies for the right configuration, if needed' will be run during every build because the option to run the script phase "Based on dependency analysis" is unchecked. (in target 'ReactNativeDependencies' from project 'Pods')
+note: Run script build phase '[CP-User] [RN]Check FBReactNativeSpec' will be run during every build because the option to run the script phase "Based on dependency analysis" is unchecked. (in target 'React-RCTFBReactNativeSpec' from project 'Pods')
+note: Run script build phase '[CP-User] [RNCore] Replace React Native Core for the right configuration, if needed' will be run during every build because the option to run the script phase "Based on dependency analysis" is unchecked. (in target 'React-Core-prebuilt' from project 'Pods')
+note: Run script build phase '[CP-User] [Expo] Switch ExpoModulesWorklets XCFramework for build configuration' will be run during every build because the option to run the script phase "Based on dependency analysis" is unchecked. (in target 'ExpoModulesWorklets' from project 'Pods')
+note: Run script build phase '[CP-User] Build ExpoModulesJSI xcframework' will be run during every build because the option to run the script phase "Based on dependency analysis" is unchecked. (in target 'ExpoModulesJSI' from project 'Pods')
+note: Run script build phase '[CP-User] [Expo] Switch ExpoModulesCore XCFramework for build configuration' will be run during every build because the option to run the script phase "Based on dependency analysis" is unchecked. (in target 'ExpoModulesCore' from project 'Pods')
+note: Run script build phase '[CP-User] [Expo] Switch ExpoImage XCFramework for build configuration' will be run during every build because the option to run the script phase "Based on dependency analysis" is unchecked. (in target 'ExpoImage' from project 'Pods')
+note: Run script build phase '[CP-User] [Expo] Switch ExpoFont XCFramework for build configuration' will be run during every build because the option to run the script phase "Based on dependency analysis" is unchecked. (in target 'ExpoFont' from project 'Pods')
+note: Run script build phase '[CP-User] [Expo] Switch ExpoFileSystem XCFramework for build configuration' will be run during every build because the option to run the script phase "Based on dependency analysis" is unchecked. (in target 'ExpoFileSystem' from project 'Pods')
+note: Run script build phase '[CP-User] [Expo] Switch ExpoCameraBarcodeScanning XCFramework for build configuration' will be run during every build because the option to run the script phase "Based on dependency analysis" is unchecked. (in target 'ExpoCameraBarcodeScanning' from project 'Pods')
+note: Run script build phase '[CP-User] [Expo] Switch ExpoCamera XCFramework for build configuration' will be run during every build because the option to run the script phase "Based on dependency analysis" is unchecked. (in target 'ExpoCamera' from project 'Pods')
+note: Run script build phase '[Expo] Configure project' will be run during every build because the option to run the script phase "Based on dependency analysis" is unchecked. (in target 'ExpoWidgetsTarget' from project 'AlterRebirth')
+note: Run script build phase '[Expo] Configure project' will be run during every build because the option to run the script phase "Based on dependency analysis" is unchecked. (in target 'AlterRebirth' from project 'AlterRebirth')
+note: Run script build phase 'Bundle React Native code and images' will be run during every build because the option to run the script phase "Based on dependency analysis" is unchecked. (in target 'AlterRebirth' from project 'AlterRebirth')
+note: Run script build phase '[CP-User] Generate app.config for prebuilt Constants.manifest' will be run during every build because the option to run the script phase "Based on dependency analysis" is unchecked. (in target 'EXConstants' from project 'Pods')
+** BUILD SUCCEEDED **
+

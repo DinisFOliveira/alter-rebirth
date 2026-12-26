@@ -1,0 +1,151 @@
+----
+React.framework/RCTI18nStrings.bundle/th.lproj/
+React.framework/RCTI18nStrings.bundle/th.lproj/Localizable.strings
+React.framework/RCTI18nStrings.bundle/th.lproj/fbt_language_pack.bin
+React.framework/RCTI18nStrings.bundle/tr.lproj/
+React.framework/RCTI18nStrings.bundle/tr.lproj/Localizable.strings
+React.framework/RCTI18nStrings.bundle/tr.lproj/fbt_language_pack.bin
+React.framework/RCTI18nStrings.bundle/uk.lproj/
+React.framework/RCTI18nStrings.bundle/uk.lproj/Localizable.strings
+React.framework/RCTI18nStrings.bundle/uk.lproj/fbt_language_pack.bin
+React.framework/RCTI18nStrings.bundle/vi.lproj/
+React.framework/RCTI18nStrings.bundle/vi.lproj/Localizable.strings
+React.framework/RCTI18nStrings.bundle/vi.lproj/fbt_language_pack.bin
+React.framework/RCTI18nStrings.bundle/zh-Hans.lproj/
+React.framework/RCTI18nStrings.bundle/zh-Hans.lproj/Localizable.strings
+React.framework/RCTI18nStrings.bundle/zh-Hans.lproj/fbt_language_pack.bin
+React.framework/RCTI18nStrings.bundle/zh-Hant-HK.lproj/
+React.framework/RCTI18nStrings.bundle/zh-Hant-HK.lproj/Localizable.strings
+React.framework/RCTI18nStrings.bundle/zh-Hant-HK.lproj/fbt_language_pack.bin
+React.framework/RCTI18nStrings.bundle/zh-Hant.lproj/
+React.framework/RCTI18nStrings.bundle/zh-Hant.lproj/Localizable.strings
+React.framework/RCTI18nStrings.bundle/zh-Hant.lproj/fbt_language_pack.bin
+React.framework/RCTI18nStrings.bundle/zu.lproj/
+React.framework/RCTI18nStrings.bundle/zu.lproj/Localizable.strings
+React.framework/RCTI18nStrings.bundle/zu.lproj/fbt_language_pack.bin
+React.framework/_CodeSignature/
+React.framework/_CodeSignature/CodeResources
+
+sent 141769533 bytes  received 1976 bytes  67378693 bytes/sec
+total size is 141738375  speedup is 1.00
+Stripped /Users/runner/work/_temp/derived/Build/Products/Debug-iphonesimulator/AlterRebirth.app/Frameworks/React.framework/React of architectures: x86_64
+rsync --delete -av --filter P .*.?????? --links --filter "- CVS/" --filter "- .svn/" --filter "- .git/" --filter "- .hg/" --filter "- Headers" --filter "- PrivateHeaders" --filter "- Modules" "/Users/runner/work/_temp/derived/Build/Products/Debug-iphonesimulator/XCFrameworkIntermediates/ReactNativeDependencies/ReactNativeDependencies.framework" "/Users/runner/work/_temp/derived/Build/Products/Debug-iphonesimulator/AlterRebirth.app/Frameworks"
+Transfer starting: 41 files
+ReactNativeDependencies.framework/
+ReactNativeDependencies.framework/Info.plist
+ReactNativeDependencies.framework/ReactNativeDependencies
+ReactNativeDependencies.framework/ReactNativeDependencies_SocketRocket.bundle/
+ReactNativeDependencies.framework/ReactNativeDependencies_SocketRocket.bundle/Info.plist
+ReactNativeDependencies.framework/ReactNativeDependencies_SocketRocket.bundle/PrivacyInfo.xcprivacy
+ReactNativeDependencies.framework/ReactNativeDependencies_SocketRocket.bundle/_CodeSignature/
+ReactNativeDependencies.framework/ReactNativeDependencies_SocketRocket.bundle/_CodeSignature/CodeDirectory
+ReactNativeDependencies.framework/ReactNativeDependencies_SocketRocket.bundle/_CodeSignature/CodeRequirements
+ReactNativeDependencies.framework/ReactNativeDependencies_SocketRocket.bundle/_CodeSignature/CodeRequirements-1
+ReactNativeDependencies.framework/ReactNativeDependencies_SocketRocket.bundle/_CodeSignature/CodeResources
+ReactNativeDependencies.framework/ReactNativeDependencies_SocketRocket.bundle/_CodeSignature/CodeSignature
+ReactNativeDependencies.framework/ReactNativeDependencies_boost.bundle/
+ReactNativeDependencies.framework/ReactNativeDependencies_boost.bundle/Info.plist
+ReactNativeDependencies.framework/ReactNativeDependencies_boost.bundle/PrivacyInfo.xcprivacy
+ReactNativeDependencies.framework/ReactNativeDependencies_boost.bundle/_CodeSignature/
+ReactNativeDependencies.framework/ReactNativeDependencies_boost.bundle/_CodeSignature/CodeDirectory
+ReactNativeDependencies.framework/ReactNativeDependencies_boost.bundle/_CodeSignature/CodeRequirements
+ReactNativeDependencies.framework/ReactNativeDependencies_boost.bundle/_CodeSignature/CodeRequirements-1
+ReactNativeDependencies.framework/ReactNativeDependencies_boost.bundle/_CodeSignature/CodeResources
+ReactNativeDependencies.framework/ReactNativeDependencies_boost.bundle/_CodeSignature/CodeSignature
+ReactNativeDependencies.framework/ReactNativeDependencies_folly.bundle/
+ReactNativeDependencies.framework/ReactNativeDependencies_folly.bundle/Info.plist
+ReactNativeDependencies.framework/ReactNativeDependencies_folly.bundle/PrivacyInfo.xcprivacy
+ReactNativeDependencies.framework/ReactNativeDependencies_folly.bundle/_CodeSignature/
+ReactNativeDependencies.framework/ReactNativeDependencies_folly.bundle/_CodeSignature/CodeDirectory
+ReactNativeDependencies.framework/ReactNativeDependencies_folly.bundle/_CodeSignature/CodeRequirements
+ReactNativeDependencies.framework/ReactNativeDependencies_folly.bundle/_CodeSignature/CodeRequirements-1
+ReactNativeDependencies.framework/ReactNativeDependencies_folly.bundle/_CodeSignature/CodeResources
+ReactNativeDependencies.framework/ReactNativeDependencies_folly.bundle/_CodeSignature/CodeSignature
+ReactNativeDependencies.framework/ReactNativeDependencies_glog.bundle/
+ReactNativeDependencies.framework/ReactNativeDependencies_glog.bundle/Info.plist
+ReactNativeDependencies.framework/ReactNativeDependencies_glog.bundle/PrivacyInfo.xcprivacy
+ReactNativeDependencies.framework/ReactNativeDependencies_glog.bundle/_CodeSignature/
+ReactNativeDependencies.framework/ReactNativeDependencies_glog.bundle/_CodeSignature/CodeDirectory
+ReactNativeDependencies.framework/ReactNativeDependencies_glog.bundle/_CodeSignature/CodeRequirements
+ReactNativeDependencies.framework/ReactNativeDependencies_glog.bundle/_CodeSignature/CodeRequirements-1
+ReactNativeDependencies.framework/ReactNativeDependencies_glog.bundle/_CodeSignature/CodeResources
+ReactNativeDependencies.framework/ReactNativeDependencies_glog.bundle/_CodeSignature/CodeSignature
+ReactNativeDependencies.framework/_CodeSignature/
+ReactNativeDependencies.framework/_CodeSignature/CodeResources
+
+sent 6745167 bytes  received 762 bytes  17888965 bytes/sec
+total size is 6738073  speedup is 1.00
+Stripped /Users/runner/work/_temp/derived/Build/Products/Debug-iphonesimulator/AlterRebirth.app/Frameworks/ReactNativeDependencies.framework/ReactNativeDependencies of architectures: x86_64
+rsync --delete -av --filter P .*.?????? --links --filter "- CVS/" --filter "- .svn/" --filter "- .git/" --filter "- .hg/" --filter "- Headers" --filter "- PrivateHeaders" --filter "- Modules" "/Users/runner/work/_temp/derived/Build/Products/Debug-iphonesimulator/XCFrameworkIntermediates/hermes-engine/Pre-built/hermesvm.framework" "/Users/runner/work/_temp/derived/Build/Products/Debug-iphonesimulator/AlterRebirth.app/Frameworks"
+Transfer starting: 3 files
+hermesvm.framework/
+hermesvm.framework/Info.plist
+hermesvm.framework/hermesvm
+
+sent 14888582 bytes  received 70 bytes  37493457 bytes/sec
+total size is 14886362  speedup is 1.00
+Stripped /Users/runner/work/_temp/derived/Build/Products/Debug-iphonesimulator/AlterRebirth.app/Frameworks/hermesvm.framework/hermesvm of architectures: x86_64
+
+ValidateEmbeddedBinary /Users/runner/work/_temp/derived/Build/Products/Debug-iphonesimulator/AlterRebirth.app/Watch/AlterWatch.app (in target 'AlterRebirth' from project 'AlterRebirth')
+    cd /Users/runner/work/alter-rebirth/alter-rebirth/ios
+    /Applications/Xcode_26.6.app/Contents/Developer/usr/bin/embeddedBinaryValidationUtility /Users/runner/work/_temp/derived/Build/Products/Debug-iphonesimulator/AlterRebirth.app/Watch/AlterWatch.app -info-plist-path /Users/runner/work/_temp/derived/Build/Products/Debug-iphonesimulator/AlterRebirth.app/Info.plist
+
+ValidateEmbeddedBinary /Users/runner/work/_temp/derived/Build/Products/Debug-iphonesimulator/AlterRebirth.app/PlugIns/ExpoWidgetsTarget.appex (in target 'AlterRebirth' from project 'AlterRebirth')
+    cd /Users/runner/work/alter-rebirth/alter-rebirth/ios
+    /Applications/Xcode_26.6.app/Contents/Developer/usr/bin/embeddedBinaryValidationUtility /Users/runner/work/_temp/derived/Build/Products/Debug-iphonesimulator/AlterRebirth.app/PlugIns/ExpoWidgetsTarget.appex -info-plist-path /Users/runner/work/_temp/derived/Build/Products/Debug-iphonesimulator/AlterRebirth.app/Info.plist
+
+GenerateDSYMFile /Users/runner/work/_temp/derived/Build/Products/Debug-iphonesimulator/AlterRebirth.app.dSYM /Users/runner/work/_temp/derived/Build/Products/Debug-iphonesimulator/AlterRebirth.app/AlterRebirth.debug.dylib (in target 'AlterRebirth' from project 'AlterRebirth')
+    cd /Users/runner/work/alter-rebirth/alter-rebirth/ios
+    /Applications/Xcode_26.6.app/Contents/Developer/Toolchains/XcodeDefault.xctoolchain/usr/bin/dsymutil /Users/runner/work/_temp/derived/Build/Products/Debug-iphonesimulator/AlterRebirth.app/AlterRebirth.debug.dylib -o /Users/runner/work/_temp/derived/Build/Products/Debug-iphonesimulator/AlterRebirth.app.dSYM
+
+ExtractAppIntentsMetadata (in target 'AlterRebirth' from project 'AlterRebirth')
+    cd /Users/runner/work/alter-rebirth/alter-rebirth/ios
+    /Applications/Xcode_26.6.app/Contents/Developer/Toolchains/XcodeDefault.xctoolchain/usr/bin/appintentsmetadataprocessor --toolchain-dir /var/run/com.apple.security.cryptexd/mnt/com.apple.MobileAsset.MetalToolchain-v17.6.109.0.SIpcu0/Metal.xctoolchain --module-name AlterRebirth --sdk-root /Applications/Xcode_26.6.app/Contents/Developer/Platforms/iPhoneSimulator.platform/Developer/SDKs/iPhoneSimulator26.5.sdk --xcode-version 17F113 --platform-family iOS --deployment-target 17.0 --bundle-identifier com.kkiy.alterrebirth --output /Users/runner/work/_temp/derived/Build/Products/Debug-iphonesimulator/AlterRebirth.app --target-triple arm64-apple-ios17.0-simulator --binary-file /Users/runner/work/_temp/derived/Build/Products/Debug-iphonesimulator/AlterRebirth.app/AlterRebirth --dependency-file /Users/runner/work/_temp/derived/Build/Intermediates.noindex/AlterRebirth.build/Debug-iphonesimulator/AlterRebirth.build/Objects-normal/arm64/AlterRebirth_dependency_info.dat --stringsdata-file /Users/runner/work/_temp/derived/Build/Intermediates.noindex/AlterRebirth.build/Debug-iphonesimulator/AlterRebirth.build/Objects-normal/arm64/ExtractedAppShortcutsMetadata.stringsdata --source-file-list /Users/runner/work/_temp/derived/Build/Intermediates.noindex/AlterRebirth.build/Debug-iphonesimulator/AlterRebirth.build/Objects-normal/arm64/AlterRebirth.SwiftFileList --metadata-file-list /Users/runner/work/_temp/derived/Build/Intermediates.noindex/AlterRebirth.build/Debug-iphonesimulator/AlterRebirth.build/AlterRebirth.DependencyMetadataFileList --static-metadata-file-list /Users/runner/work/_temp/derived/Build/Intermediates.noindex/AlterRebirth.build/Debug-iphonesimulator/AlterRebirth.build/AlterRebirth.DependencyStaticMetadataFileList --swift-const-vals-list /Users/runner/work/_temp/derived/Build/Intermediates.noindex/AlterRebirth.build/Debug-iphonesimulator/AlterRebirth.build/Objects-normal/arm64/AlterRebirth.SwiftConstValuesFileList --compile-time-extraction --deployment-aware-processing --validate-assistant-intents --no-app-shortcuts-localization
+2026-12-26 06:30:26.176 appintentsmetadataprocessor[27401:74634] Starting appintentsmetadataprocessor export
+2026-12-26 06:30:26.326 appintentsmetadataprocessor[27401:74634] Writing Metadata.appintents
+2026-12-26 06:30:26.327 appintentsmetadataprocessor[27401:74634] Metadata root: /Users/runner/work/_temp/derived/Build/Products/Debug-iphonesimulator/AlterRebirth.app/Metadata.appintents
+
+CopySwiftLibs /Users/runner/work/_temp/derived/Build/Products/Debug-iphonesimulator/AlterRebirth.app (in target 'AlterRebirth' from project 'AlterRebirth')
+    cd /Users/runner/work/alter-rebirth/alter-rebirth/ios
+    builtin-swiftStdLibTool --copy --verbose --scan-executable /Users/runner/work/_temp/derived/Build/Products/Debug-iphonesimulator/AlterRebirth.app/AlterRebirth.debug.dylib --scan-folder /Users/runner/work/_temp/derived/Build/Products/Debug-iphonesimulator/AlterRebirth.app/Frameworks --scan-folder /Users/runner/work/_temp/derived/Build/Products/Debug-iphonesimulator/AlterRebirth.app/PlugIns --scan-folder /Users/runner/work/_temp/derived/Build/Products/Debug-iphonesimulator/AlterRebirth.app/SystemExtensions --scan-folder /Users/runner/work/_temp/derived/Build/Products/Debug-iphonesimulator/AlterRebirth.app/Extensions --platform iphonesimulator --toolchain /var/run/com.apple.security.cryptexd/mnt/com.apple.MobileAsset.MetalToolchain-v17.6.109.0.SIpcu0/Metal.xctoolchain --toolchain /Applications/Xcode_26.6.app/Contents/Developer/Toolchains/XcodeDefault.xctoolchain --destination /Users/runner/work/_temp/derived/Build/Products/Debug-iphonesimulator/AlterRebirth.app/Frameworks --strip-bitcode --strip-bitcode-tool /Applications/Xcode_26.6.app/Contents/Developer/Toolchains/XcodeDefault.xctoolchain/usr/bin/bitcode_strip --emit-dependency-info /Users/runner/work/_temp/derived/Build/Intermediates.noindex/AlterRebirth.build/Debug-iphonesimulator/AlterRebirth.build/SwiftStdLibToolInputDependencies.dep --filter-for-swift-os --back-deploy-swift-span
+Ignoring --strip-bitcode because --sign was not passed
+
+AppIntentsSSUTraining (in target 'AlterRebirth' from project 'AlterRebirth')
+    cd /Users/runner/work/alter-rebirth/alter-rebirth/ios
+    /Applications/Xcode_26.6.app/Contents/Developer/Toolchains/XcodeDefault.xctoolchain/usr/bin/appintentsnltrainingprocessor --infoplist-path /Users/runner/work/_temp/derived/Build/Products/Debug-iphonesimulator/AlterRebirth.app/Info.plist --temp-dir-path /Users/runner/work/_temp/derived/Build/Intermediates.noindex/AlterRebirth.build/Debug-iphonesimulator/AlterRebirth.build/ssu --bundle-id com.kkiy.alterrebirth --product-path /Users/runner/work/_temp/derived/Build/Products/Debug-iphonesimulator/AlterRebirth.app --extracted-metadata-path /Users/runner/work/_temp/derived/Build/Products/Debug-iphonesimulator/AlterRebirth.app/Metadata.appintents --metadata-file-list /Users/runner/work/_temp/derived/Build/Intermediates.noindex/AlterRebirth.build/Debug-iphonesimulator/AlterRebirth.build/AlterRebirth.DependencyMetadataFileList --source-file /Users/runner/work/_temp/derived/Build/Products/Debug-iphonesimulator/AlterRebirth.app/Info.plist --archive-ssu-assets
+2026-12-26 06:30:26.441 appintentsnltrainingprocessor[27402:74637] Parsing options for appintentsnltrainingprocessor
+2026-12-26 06:30:26.443 appintentsnltrainingprocessor[27402:74637] Starting AppIntents SSU YAML Generation
+2026-12-26 06:30:26.479 appintentsnltrainingprocessor[27402:74637] No AppShortcuts found - Skipping.
+
+RegisterExecutionPolicyException /Users/runner/work/_temp/derived/Build/Products/Debug-iphonesimulator/AlterRebirth.app (in target 'AlterRebirth' from project 'AlterRebirth')
+    cd /Users/runner/work/alter-rebirth/alter-rebirth/ios
+    builtin-RegisterExecutionPolicyException /Users/runner/work/_temp/derived/Build/Products/Debug-iphonesimulator/AlterRebirth.app
+
+Validate /Users/runner/work/_temp/derived/Build/Products/Debug-iphonesimulator/AlterRebirth.app (in target 'AlterRebirth' from project 'AlterRebirth')
+    cd /Users/runner/work/alter-rebirth/alter-rebirth/ios
+    builtin-validationUtility /Users/runner/work/_temp/derived/Build/Products/Debug-iphonesimulator/AlterRebirth.app -shallow-bundle -infoplist-subpath Info.plist
+
+Touch /Users/runner/work/_temp/derived/Build/Products/Debug-iphonesimulator/AlterRebirth.app (in target 'AlterRebirth' from project 'AlterRebirth')
+    cd /Users/runner/work/alter-rebirth/alter-rebirth/ios
+    /usr/bin/touch -c /Users/runner/work/_temp/derived/Build/Products/Debug-iphonesimulator/AlterRebirth.app
+
+note: Run script build phase '[CP-User] [Hermes] Replace Hermes for the right configuration, if needed' will be run during every build because the option to run the script phase "Based on dependency analysis" is unchecked. (in target 'hermes-engine' from project 'Pods')
+note: Run script build phase '[CP-User] [RNDeps] Replace React Native Dependencies for the right configuration, if needed' will be run during every build because the option to run the script phase "Based on dependency analysis" is unchecked. (in target 'ReactNativeDependencies' from project 'Pods')
+note: Run script build phase '[CP-User] [RN]Check FBReactNativeSpec' will be run during every build because the option to run the script phase "Based on dependency analysis" is unchecked. (in target 'React-RCTFBReactNativeSpec' from project 'Pods')
+note: Run script build phase '[CP-User] [RNCore] Replace React Native Core for the right configuration, if needed' will be run during every build because the option to run the script phase "Based on dependency analysis" is unchecked. (in target 'React-Core-prebuilt' from project 'Pods')
+note: Run script build phase '[CP-User] [Expo] Switch ExpoModulesWorklets XCFramework for build configuration' will be run during every build because the option to run the script phase "Based on dependency analysis" is unchecked. (in target 'ExpoModulesWorklets' from project 'Pods')
+note: Run script build phase '[CP-User] Build ExpoModulesJSI xcframework' will be run during every build because the option to run the script phase "Based on dependency analysis" is unchecked. (in target 'ExpoModulesJSI' from project 'Pods')
+note: Run script build phase '[CP-User] [Expo] Switch ExpoModulesCore XCFramework for build configuration' will be run during every build because the option to run the script phase "Based on dependency analysis" is unchecked. (in target 'ExpoModulesCore' from project 'Pods')
+note: Run script build phase '[CP-User] [Expo] Switch ExpoImage XCFramework for build configuration' will be run during every build because the option to run the script phase "Based on dependency analysis" is unchecked. (in target 'ExpoImage' from project 'Pods')
+note: Run script build phase '[CP-User] [Expo] Switch ExpoFont XCFramework for build configuration' will be run during every build because the option to run the script phase "Based on dependency analysis" is unchecked. (in target 'ExpoFont' from project 'Pods')
+note: Run script build phase '[CP-User] [Expo] Switch ExpoFileSystem XCFramework for build configuration' will be run during every build because the option to run the script phase "Based on dependency analysis" is unchecked. (in target 'ExpoFileSystem' from project 'Pods')
+note: Run script build phase '[CP-User] [Expo] Switch ExpoCameraBarcodeScanning XCFramework for build configuration' will be run during every build because the option to run the script phase "Based on dependency analysis" is unchecked. (in target 'ExpoCameraBarcodeScanning' from project 'Pods')
+note: Run script build phase '[CP-User] [Expo] Switch ExpoCamera XCFramework for build configuration' will be run during every build because the option to run the script phase "Based on dependency analysis" is unchecked. (in target 'ExpoCamera' from project 'Pods')
+note: Run script build phase '[Expo] Configure project' will be run during every build because the option to run the script phase "Based on dependency analysis" is unchecked. (in target 'ExpoWidgetsTarget' from project 'AlterRebirth')
+note: Run script build phase '[Expo] Configure project' will be run during every build because the option to run the script phase "Based on dependency analysis" is unchecked. (in target 'AlterRebirth' from project 'AlterRebirth')
+note: Run script build phase 'Bundle React Native code and images' will be run during every build because the option to run the script phase "Based on dependency analysis" is unchecked. (in target 'AlterRebirth' from project 'AlterRebirth')
+note: Run script build phase '[CP-User] Prepare ExpoWidgets Resources' will be run during every build because the option to run the script phase "Based on dependency analysis" is unchecked. (in target 'ExpoWidgets' from project 'Pods')
+note: Run script build phase '[CP-User] Build ExpoWidgets Bundle' will be run during every build because the option to run the script phase "Based on dependency analysis" is unchecked. (in target 'ExpoWidgets' from project 'Pods')
+note: Run script build phase '[CP-User] Generate app.config for prebuilt Constants.manifest' will be run during every build because the option to run the script phase "Based on dependency analysis" is unchecked. (in target 'EXConstants' from project 'Pods')
+** BUILD SUCCEEDED **
+

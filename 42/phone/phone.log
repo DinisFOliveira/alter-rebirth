@@ -1,0 +1,152 @@
+Test Case '-[PhoneTests.PhoneTests testReminders]' passed (659.068 seconds).
+----
+    t =   589.02s         Checking existence of `Any (First Match)`
+    t =   589.21s         Capturing element debug description
+    t =   590.05s     Checking `Expect predicate `existsNoRetry == 1` for object Any (First Match)`
+    t =   590.05s         Checking existence of `Any (First Match)`
+    t =   590.18s         Capturing element debug description
+    t =   591.02s     Checking `Expect predicate `existsNoRetry == 1` for object Any (First Match)`
+    t =   591.02s         Checking existence of `Any (First Match)`
+    t =   591.19s         Capturing element debug description
+    t =   592.02s     Checking `Expect predicate `existsNoRetry == 1` for object Any (First Match)`
+    t =   592.02s         Checking existence of `Any (First Match)`
+    t =   592.13s         Capturing element debug description
+    t =   592.97s     Checking `Expect predicate `existsNoRetry == 1` for object Any (First Match)`
+    t =   592.97s         Checking existence of `Any (First Match)`
+    t =   593.15s         Capturing element debug description
+    t =   593.99s     Checking `Expect predicate `existsNoRetry == 1` for object Any (First Match)`
+    t =   593.99s         Checking existence of `Any (First Match)`
+    t =   594.11s         Capturing element debug description
+    t =   595.06s     Checking `Expect predicate `existsNoRetry == 1` for object Any (First Match)`
+    t =   595.06s         Checking existence of `Any (First Match)`
+    t =   595.17s         Capturing element debug description
+    t =   596.00s     Checking `Expect predicate `existsNoRetry == 1` for object Any (First Match)`
+    t =   596.01s         Checking existence of `Any (First Match)`
+    t =   596.26s         Capturing element debug description
+    t =   596.98s     Checking `Expect predicate `existsNoRetry == 1` for object Any (First Match)`
+    t =   596.99s         Checking existence of `Any (First Match)`
+    t =   597.10s         Capturing element debug description
+    t =   598.04s     Checking `Expect predicate `existsNoRetry == 1` for object Any (First Match)`
+    t =   598.04s         Checking existence of `Any (First Match)`
+    t =   598.16s         Capturing element debug description
+    t =   598.98s     Checking `Expect predicate `existsNoRetry == 1` for object Any (First Match)`
+    t =   598.98s         Checking existence of `Any (First Match)`
+    t =   599.13s         Capturing element debug description
+    t =   600.05s     Checking `Expect predicate `existsNoRetry == 1` for object Any (First Match)`
+    t =   600.05s         Checking existence of `Any (First Match)`
+    t =   600.22s         Capturing element debug description
+    t =   601.05s     Checking `Expect predicate `existsNoRetry == 1` for object Any (First Match)`
+    t =   601.05s         Checking existence of `Any (First Match)`
+    t =   601.22s         Capturing element debug description
+    t =   602.06s     Checking `Expect predicate `existsNoRetry == 1` for object Any (First Match)`
+    t =   602.06s         Checking existence of `Any (First Match)`
+    t =   602.18s         Capturing element debug description
+    t =   603.00s     Checking `Expect predicate `existsNoRetry == 1` for object Any (First Match)`
+    t =   603.00s         Checking existence of `Any (First Match)`
+    t =   603.12s         Capturing element debug description
+    t =   604.02s     Checking `Expect predicate `existsNoRetry == 1` for object Any (First Match)`
+    t =   604.02s         Checking existence of `Any (First Match)`
+    t =   604.23s         Capturing element debug description
+    t =   605.05s     Checking `Expect predicate `existsNoRetry == 1` for object Any (First Match)`
+    t =   605.06s         Checking existence of `Any (First Match)`
+    t =   605.16s         Capturing element debug description
+    t =   606.00s     Checking `Expect predicate `existsNoRetry == 1` for object Any (First Match)`
+    t =   606.01s         Checking existence of `Any (First Match)`
+    t =   606.11s         Capturing element debug description
+    t =   606.97s     Checking `Expect predicate `existsNoRetry == 1` for object Any (First Match)`
+    t =   606.97s         Checking existence of `Any (First Match)`
+    t =   607.07s         Capturing element debug description
+    t =   608.02s     Checking `Expect predicate `existsNoRetry == 1` for object Any (First Match)`
+    t =   608.02s         Checking existence of `Any (First Match)`
+    t =   608.15s         Capturing element debug description
+    t =   608.98s     Checking `Expect predicate `existsNoRetry == 1` for object Any (First Match)`
+    t =   608.98s         Checking existence of `Any (First Match)`
+    t =   609.18s         Capturing element debug description
+    t =   610.02s     Checking `Expect predicate `existsNoRetry == 1` for object Any (First Match)`
+    t =   610.02s         Checking existence of `Any (First Match)`
+    t =   610.24s         Capturing element debug description
+    t =   610.99s     Checking `Expect predicate `existsNoRetry == 1` for object Any (First Match)`
+    t =   610.99s         Checking existence of `Any (First Match)`
+    t =   611.23s         Capturing element debug description
+    t =   612.05s     Checking `Expect predicate `existsNoRetry == 1` for object Any (First Match)`
+    t =   612.05s         Checking existence of `Any (First Match)`
+    t =   612.21s         Capturing element debug description
+    t =   613.05s     Checking `Expect predicate `existsNoRetry == 1` for object Any (First Match)`
+    t =   613.05s         Checking existence of `Any (First Match)`
+    t =   613.22s         Capturing element debug description
+    t =   614.05s     Checking `Expect predicate `existsNoRetry == 1` for object Any (First Match)`
+    t =   614.05s         Checking existence of `Any (First Match)`
+    t =   614.27s         Capturing element debug description
+    t =   615.00s     Checking `Expect predicate `existsNoRetry == 1` for object Any (First Match)`
+    t =   615.00s         Checking existence of `Any (First Match)`
+    t =   615.12s         Capturing element debug description
+    t =   615.97s     Checking `Expect predicate `existsNoRetry == 1` for object Any (First Match)`
+    t =   615.97s         Checking existence of `Any (First Match)`
+    t =   616.09s         Capturing element debug description
+    t =   617.02s     Checking `Expect predicate `existsNoRetry == 1` for object Any (First Match)`
+    t =   617.02s         Checking existence of `Any (First Match)`
+    t =   617.33s Find the Any (First Match)
+    t =   617.38s Press "NotificationShortLookView" BannerNotification for 2.0 seconds
+    t =   617.38s     Wait for com.apple.springboard to idle
+    t =   617.66s     Find the "NotificationShortLookView" BannerNotification
+    t =   617.72s     Check for interrupting elements affecting "NotificationShortLookView" BannerNotification
+    t =   617.81s     Synthesize event
+    t =   620.05s     Wait for com.apple.springboard to idle
+    t =   620.06s Waiting 20.0s for Button (First Match) to exist
+    t =   621.10s     Checking `Expect predicate `existsNoRetry == 1` for object Button (First Match)`
+    t =   621.10s         Checking existence of `Button (First Match)`
+    t =   622.42s Get all elements bound by index for: Descendants matching type Button
+    t =   622.46s Find the Button (Element at index 0)
+    t =   622.50s Find the Button (Element at index 1)
+    t =   622.53s Find the Button (Element at index 2)
+    t =   622.57s Find the Button (Element at index 3)
+    t =   622.61s Find the Button (Element at index 4)
+    t =   622.65s Tap Button (First Match)
+    t =   622.65s     Wait for com.apple.springboard to idle
+    t =   622.65s     Find the Button (First Match)
+    t =   622.76s     Check for interrupting elements affecting "Not today" Button
+    t =   622.82s     Synthesize event
+    t =   623.46s     Wait for com.apple.springboard to idle
+    t =   632.50s Terminate com.kkiy.alterrebirth:85014
+    t =   633.59s Open com.kkiy.alterrebirth
+    t =   633.59s     Launch com.kkiy.alterrebirth
+2026-12-25 22:24:18.470 xcodebuild[66755:182424] [MT] IDELaunchParametersSnapshot: The operation couldn’t be completed. (DebuggerLLDB.DebuggerVersionStore.StoreError error 0.)
+2026-12-25 22:24:18.470 xcodebuild[66755:182424] [MT] IDELaunchParametersSnapshot: no debugger version
+    t =   634.81s         Setting up automation session
+    t =   637.61s         Wait for com.kkiy.alterrebirth to idle
+    t =   642.36s Tap Target Application 'com.kkiy.alterrebirth'[0.50, 0.50]
+    t =   642.38s     Wait for com.kkiy.alterrebirth to idle
+    t =   642.51s     Find the Target Application 'com.kkiy.alterrebirth'
+    t =   643.62s     Check for interrupting elements affecting "Alter Rebirth" Application
+    t =   644.09s     Synthesize event
+    t =   644.11s         Find the Target Application 'com.kkiy.alterrebirth'
+    t =   644.34s         Find the Target Application 'com.kkiy.alterrebirth'
+    t =   644.64s         Find the Target Application 'com.kkiy.alterrebirth'
+    t =   645.04s     Wait for com.kkiy.alterrebirth to idle
+    t =   647.06s Get number of matches for: Descendants matching type Alert
+    t =   647.17s Checking existence of `Any (First Match)`
+    t =   647.31s Find the Any (First Match)
+    t =   647.46s Find the Any (First Match)
+    t =   653.79s Find the Any (First Match)
+    t =   654.03s Find the Any (First Match)
+    t =   654.28s Find the Any (First Match)
+    t =   654.53s Find the Any (First Match)
+    t =   654.77s Pressing Home button
+    t =   658.28s Tear Down
+Test Case '-[PhoneTests.PhoneTests testReminders]' passed (659.068 seconds).
+Test Suite 'PhoneTests' passed at 2026-12-25 22:24:43.847.
+	 Executed 1 test, with 0 failures (0 unexpected) in 659.068 (659.070) seconds
+Test Suite 'PhoneTests.xctest' passed at 2026-12-25 22:24:43.848.
+	 Executed 1 test, with 0 failures (0 unexpected) in 659.068 (659.072) seconds
+Test Suite 'Selected tests' passed at 2026-12-25 22:24:43.848.
+	 Executed 1 test, with 0 failures (0 unexpected) in 659.068 (659.073) seconds
+2026-12-25 22:24:44.819 xcodebuild[66755:182424] [MT] IDETestOperationsObserverDebug: 679.561 elapsed -- Testing started completed.
+2026-12-25 22:24:44.819 xcodebuild[66755:182424] [MT] IDETestOperationsObserverDebug: 0.000 sec, +0.000 sec -- start
+2026-12-25 22:24:44.819 xcodebuild[66755:182424] [MT] IDETestOperationsObserverDebug: 679.561 sec, +679.561 sec -- end
+
+Test session results, code coverage, and logs:
+	/Users/runner/work/_temp/derived/Logs/Test/Test-PhoneTests-2026.12.25_22-13-18-+0000.xcresult
+
+** TEST EXECUTE SUCCEEDED **
+
+Testing started

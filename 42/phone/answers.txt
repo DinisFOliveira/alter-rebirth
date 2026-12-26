@@ -1,0 +1,5 @@
+ok   Did both: Creatine is ticked, at 14:20
+ok   Did both: Read is ticked, at 14:20
+ok   In an hour: Skincare comes back in 57 minutes
+ok   Not today: Protein is left alone today
+ok   neither of those two is ticked

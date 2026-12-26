@@ -1,0 +1,15 @@
+ticks 1: Shortcuts | Log food, scan a barcode, quick add or weigh in. |  Add Widget
+ticks 2: Shortcuts | Log food, scan a barcode, quick add or weigh in. |  Add Widget
+ticks 3: Today | Calories left and macros eaten today. |  Add Widget
+ticks 4: Today | Calories left and macros eaten today. |  Add Widget
+ticks 5: Wallet | What you have, here and there. |  Add Widget
+ticks 6: Wallet | What you have, here and there. |  Add Widget
+ticks 7: Wallet | What you have, here and there. |  Add Widget
+ticks 8: Your alter | Your alter, as it is right now. |  Add Widget
+ticks 9: Your alter | Your alter, as it is right now. |  Add Widget
+ticks 10: Habits | Today's habits. Tap one to tick it, or anywhere else to open the app. |  Add Widget
+circles: Creatine, not done | Skincare, morning, done | Water, not done | Steps, not done | Read, not done | Skincare, night, not done | Cardio, not done | Meal prep, not done | Call family, not done
+Creatine, tap 1: done after 3.3 s, the app is closed
+Creatine, tap 2: not done after 2.7 s, the app is closed
+Creatine, tap 3: done after 2.5 s, the app is closed
+the middle of the widget opens the app

@@ -1,0 +1,153 @@
+Test Case '-[PhoneTests.PhoneTests testBlur]' passed (191.007 seconds).
+Test Case '-[PhoneTests.PhoneTests testReminders]' passed (577.847 seconds).
+----
+    t =   159.82s         Find the Application 'com.apple.springboard'
+    t =   159.88s         Find the Application 'com.apple.springboard'
+    t =   160.34s     Wait for com.apple.springboard to idle
+    t =   162.75s Get all elements bound by index for: Descendants matching type StaticText
+    t =   162.82s Find the StaticText (Element at index 0)
+    t =   162.92s Find the StaticText (Element at index 1)
+    t =   163.00s Find the StaticText (Element at index 2)
+    t =   163.07s Find the StaticText (Element at index 3)
+    t =   163.15s Find the StaticText (Element at index 4)
+    t =   163.25s Find the "Shortcuts" StaticText
+    t =   163.32s Find the "Log food, scan a barcode, quick add or weigh in." StaticText
+    t =   163.40s Find the " Add Widget" StaticText
+    t =   163.47s Press Application 'com.apple.springboard'[0.85, 0.50] for 0.0 seconds, then drag to Application 'com.apple.springboard'[0.15, 0.50] with velocity of 1500.00 pixels per second, and then hold for 0.0 seconds 
+    t =   163.47s     Wait for com.apple.springboard to idle
+    t =   163.47s     Find the Application 'com.apple.springboard'
+    t =   163.54s     Check for interrupting elements affecting " " Application
+    t =   163.61s     Synthesize event
+    t =   163.61s         Find the Application 'com.apple.springboard'
+    t =   163.67s         Find the Application 'com.apple.springboard'
+    t =   163.74s         Find the Application 'com.apple.springboard'
+    t =   163.80s         Find the Application 'com.apple.springboard'
+    t =   163.87s         Find the Application 'com.apple.springboard'
+    t =   164.35s     Wait for com.apple.springboard to idle
+    t =   166.86s Get all elements bound by index for: Descendants matching type StaticText
+    t =   166.95s Find the StaticText (Element at index 0)
+    t =   167.04s Find the StaticText (Element at index 1)
+    t =   167.17s Find the StaticText (Element at index 2)
+    t =   167.27s Find the StaticText (Element at index 3)
+    t =   167.36s Find the StaticText (Element at index 4)
+    t =   167.46s Find the "Today" StaticText
+    t =   167.53s Find the "Calories left and macros eaten today." StaticText
+    t =   167.59s Find the " Add Widget" StaticText
+    t =   167.65s Press Application 'com.apple.springboard'[0.85, 0.50] for 0.0 seconds, then drag to Application 'com.apple.springboard'[0.15, 0.50] with velocity of 1500.00 pixels per second, and then hold for 0.0 seconds 
+    t =   167.65s     Wait for com.apple.springboard to idle
+    t =   167.66s     Find the Application 'com.apple.springboard'
+    t =   167.71s     Check for interrupting elements affecting " " Application
+    t =   167.78s     Synthesize event
+    t =   167.79s         Find the Application 'com.apple.springboard'
+    t =   167.84s         Find the Application 'com.apple.springboard'
+    t =   167.91s         Find the Application 'com.apple.springboard'
+    t =   167.97s         Find the Application 'com.apple.springboard'
+    t =   168.06s         Find the Application 'com.apple.springboard'
+    t =   168.67s     Wait for com.apple.springboard to idle
+    t =   170.94s Get all elements bound by index for: Descendants matching type StaticText
+    t =   171.02s Find the StaticText (Element at index 0)
+    t =   171.13s Find the StaticText (Element at index 1)
+    t =   171.22s Find the StaticText (Element at index 2)
+    t =   171.31s Find the StaticText (Element at index 3)
+    t =   171.38s Find the StaticText (Element at index 4)
+    t =   171.49s Find the "Today" StaticText
+    t =   171.57s Find the "Calories left and macros eaten today." StaticText
+    t =   171.67s Find the " Add Widget" StaticText
+    t =   171.76s Press Application 'com.apple.springboard'[0.85, 0.50] for 0.0 seconds, then drag to Application 'com.apple.springboard'[0.15, 0.50] with velocity of 1500.00 pixels per second, and then hold for 0.0 seconds 
+    t =   171.77s     Wait for com.apple.springboard to idle
+    t =   171.77s     Find the Application 'com.apple.springboard'
+    t =   171.83s     Check for interrupting elements affecting " " Application
+    t =   171.90s     Synthesize event
+    t =   171.91s         Find the Application 'com.apple.springboard'
+    t =   171.96s         Find the Application 'com.apple.springboard'
+    t =   172.02s         Find the Application 'com.apple.springboard'
+    t =   172.08s         Find the Application 'com.apple.springboard'
+    t =   172.14s         Find the Application 'com.apple.springboard'
+    t =   172.60s     Wait for com.apple.springboard to idle
+    t =   175.12s Get all elements bound by index for: Descendants matching type StaticText
+    t =   175.20s Find the StaticText (Element at index 0)
+    t =   175.32s Find the StaticText (Element at index 1)
+    t =   175.40s Find the StaticText (Element at index 2)
+    t =   175.46s Find the StaticText (Element at index 3)
+    t =   175.54s Find the StaticText (Element at index 4)
+    t =   175.63s Find the "Wallet" StaticText
+    t =   175.70s Find the "What you have, here and there." StaticText
+    t =   175.77s Find the " Add Widget" StaticText
+    t =   176.15s Press Application 'com.apple.springboard'[0.85, 0.50] for 0.0 seconds, then drag to Application 'com.apple.springboard'[0.15, 0.50] with velocity of 1500.00 pixels per second, and then hold for 0.0 seconds 
+    t =   176.15s     Wait for com.apple.springboard to idle
+    t =   176.16s     Find the Application 'com.apple.springboard'
+    t =   176.23s     Check for interrupting elements affecting " " Application
+    t =   176.30s     Synthesize event
+    t =   176.30s         Find the Application 'com.apple.springboard'
+    t =   176.36s         Find the Application 'com.apple.springboard'
+    t =   176.42s         Find the Application 'com.apple.springboard'
+    t =   176.48s         Find the Application 'com.apple.springboard'
+    t =   176.54s         Find the Application 'com.apple.springboard'
+    t =   177.14s     Wait for com.apple.springboard to idle
+    t =   179.47s Get all elements bound by index for: Descendants matching type StaticText
+    t =   179.52s Find the StaticText (Element at index 0)
+    t =   179.61s Find the StaticText (Element at index 1)
+    t =   179.71s Find the StaticText (Element at index 2)
+    t =   179.79s Find the StaticText (Element at index 3)
+    t =   179.90s Find the StaticText (Element at index 4)
+    t =   180.01s Find the "Wallet" StaticText
+    t =   180.09s Find the "What you have, here and there." StaticText
+    t =   180.15s Find the " Add Widget" StaticText
+    t =   180.52s Press Application 'com.apple.springboard'[0.85, 0.50] for 0.0 seconds, then drag to Application 'com.apple.springboard'[0.15, 0.50] with velocity of 1500.00 pixels per second, and then hold for 0.0 seconds 
+    t =   180.52s     Wait for com.apple.springboard to idle
+    t =   180.53s     Find the Application 'com.apple.springboard'
+    t =   180.59s     Check for interrupting elements affecting " " Application
+    t =   180.66s     Synthesize event
+    t =   180.66s         Find the Application 'com.apple.springboard'
+    t =   180.74s         Find the Application 'com.apple.springboard'
+    t =   180.82s         Find the Application 'com.apple.springboard'
+    t =   180.89s         Find the Application 'com.apple.springboard'
+    t =   180.97s         Find the Application 'com.apple.springboard'
+    t =   181.47s     Wait for com.apple.springboard to idle
+    t =   183.86s Get all elements bound by index for: Descendants matching type StaticText
+    t =   183.97s Find the StaticText (Element at index 0)
+    t =   184.12s Find the StaticText (Element at index 1)
+    t =   184.21s Find the StaticText (Element at index 2)
+    t =   184.33s Find the StaticText (Element at index 3)
+    t =   184.43s Find the StaticText (Element at index 4)
+    t =   184.57s Find the "Wallet" StaticText
+    t =   184.67s Find the "What you have, here and there." StaticText
+    t =   184.76s Find the " Add Widget" StaticText
+    t =   185.19s Press Application 'com.apple.springboard'[0.85, 0.50] for 0.0 seconds, then drag to Application 'com.apple.springboard'[0.15, 0.50] with velocity of 1500.00 pixels per second, and then hold for 0.0 seconds 
+    t =   185.19s     Wait for com.apple.springboard to idle
+    t =   185.19s     Find the Application 'com.apple.springboard'
+    t =   185.28s     Check for interrupting elements affecting " " Application
+    t =   185.36s     Synthesize event
+    t =   185.37s         Find the Application 'com.apple.springboard'
+    t =   185.43s         Find the Application 'com.apple.springboard'
+    t =   185.51s         Find the Application 'com.apple.springboard'
+    t =   185.58s         Find the Application 'com.apple.springboard'
+    t =   185.67s         Find the Application 'com.apple.springboard'
+    t =   186.54s     Wait for com.apple.springboard to idle
+    t =   188.76s Get all elements bound by index for: Descendants matching type StaticText
+    t =   188.91s Find the StaticText (Element at index 0)
+    t =   189.04s Find the StaticText (Element at index 1)
+    t =   189.15s Find the StaticText (Element at index 2)
+    t =   189.22s Find the StaticText (Element at index 3)
+    t =   189.32s Find the StaticText (Element at index 4)
+    t =   189.43s Find the "Your alter" StaticText
+    t =   189.51s Find the "Your alter, as it is right now." StaticText
+    t =   189.60s Find the " Add Widget" StaticText
+    t =   189.78s Tear Down
+Test Case '-[PhoneTests.PhoneTests testBlur]' passed (191.007 seconds).
+Test Suite 'PhoneTests' passed at 2026-12-25 21:29:41.096.
+	 Executed 1 test, with 0 failures (0 unexpected) in 191.007 (191.010) seconds
+Test Suite 'PhoneTests.xctest' passed at 2026-12-25 21:29:41.097.
+	 Executed 1 test, with 0 failures (0 unexpected) in 191.007 (191.011) seconds
+Test Suite 'Selected tests' passed at 2026-12-25 21:29:41.099.
+	 Executed 1 test, with 0 failures (0 unexpected) in 191.007 (191.014) seconds
+2026-12-25 21:29:43.794 xcodebuild[68465:179568] [MT] IDETestOperationsObserverDebug: 207.259 elapsed -- Testing started completed.
+2026-12-25 21:29:43.794 xcodebuild[68465:179568] [MT] IDETestOperationsObserverDebug: 0.000 sec, +0.000 sec -- start
+2026-12-25 21:29:43.794 xcodebuild[68465:179568] [MT] IDETestOperationsObserverDebug: 207.259 sec, +207.259 sec -- end
+
+Test session results, code coverage, and logs:
+	/Users/runner/work/_temp/derived/Logs/Test/Test-PhoneTests-2026.12.25_21-26-10-+0000.xcresult
+
+** TEST EXECUTE SUCCEEDED **
+
+Testing started

@@ -1,0 +1,16 @@
+blur 1: Shortcuts | Log food, scan a barcode, quick add or weigh in. |  Add Widget
+blur 2: Shortcuts | Log food, scan a barcode, quick add or weigh in. |  Add Widget
+blur 3: Today | Calories left and macros eaten today. |  Add Widget
+blur 4: Today | Calories left and macros eaten today. |  Add Widget
+blur 5: Wallet | What you have, here and there. |  Add Widget
+blur 6: Wallet | What you have, here and there. |  Add Widget
+blur 7: Wallet | What you have, here and there. |  Add Widget
+blur 8: Your alter | Your alter, as it is right now. |  Add Widget
+shown 1: Shortcuts | Log food, scan a barcode, quick add or weigh in. |  Add Widget
+shown 2: Shortcuts | Log food, scan a barcode, quick add or weigh in. |  Add Widget
+shown 3: Today | Calories left and macros eaten today. |  Add Widget
+shown 4: Today | Calories left and macros eaten today. |  Add Widget
+shown 5: Wallet | What you have, here and there. |  Add Widget
+shown 6: Wallet | What you have, here and there. |  Add Widget
+shown 7: Wallet | What you have, here and there. |  Add Widget
+shown 8: Your alter | Your alter, as it is right now. |  Add Widget

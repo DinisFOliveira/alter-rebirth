@@ -1,0 +1,152 @@
+Test Case '-[PhoneTests.PhoneTests testTicks]' passed (287.424 seconds).
+----
+    t =   222.19s Find the " Add Widget" StaticText
+    t =   222.26s Press Application 'com.apple.springboard'[0.85, 0.50] for 0.0 seconds, then drag to Application 'com.apple.springboard'[0.15, 0.50] with velocity of 1500.00 pixels per second, and then hold for 0.0 seconds 
+    t =   222.27s     Wait for com.apple.springboard to idle
+    t =   222.27s     Find the Application 'com.apple.springboard'
+    t =   222.34s     Check for interrupting elements affecting " " Application
+    t =   222.40s     Synthesize event
+    t =   222.41s         Find the Application 'com.apple.springboard'
+    t =   222.48s         Find the Application 'com.apple.springboard'
+    t =   222.55s         Find the Application 'com.apple.springboard'
+    t =   222.62s         Find the Application 'com.apple.springboard'
+    t =   222.68s         Find the Application 'com.apple.springboard'
+    t =   223.16s     Wait for com.apple.springboard to idle
+    t =   225.57s Get all elements bound by index for: Descendants matching type StaticText
+    t =   225.70s Find the StaticText (Element at index 0)
+    t =   225.82s Find the StaticText (Element at index 1)
+    t =   225.91s Find the StaticText (Element at index 2)
+    t =   225.99s Find the StaticText (Element at index 3)
+    t =   226.10s Find the StaticText (Element at index 4)
+    t =   226.23s Find the "Your alter" StaticText
+    t =   226.33s Find the "Your alter, as it is right now." StaticText
+    t =   226.42s Find the " Add Widget" StaticText
+    t =   226.50s Press Application 'com.apple.springboard'[0.85, 0.50] for 0.0 seconds, then drag to Application 'com.apple.springboard'[0.15, 0.50] with velocity of 1500.00 pixels per second, and then hold for 0.0 seconds 
+    t =   226.50s     Wait for com.apple.springboard to idle
+    t =   226.50s     Find the Application 'com.apple.springboard'
+    t =   226.56s     Check for interrupting elements affecting " " Application
+    t =   226.63s     Synthesize event
+    t =   226.63s         Find the Application 'com.apple.springboard'
+    t =   226.68s         Find the Application 'com.apple.springboard'
+    t =   226.74s         Find the Application 'com.apple.springboard'
+    t =   226.80s         Find the Application 'com.apple.springboard'
+    t =   226.86s         Find the Application 'com.apple.springboard'
+    t =   227.34s     Wait for com.apple.springboard to idle
+    t =   229.86s Get all elements bound by index for: Descendants matching type StaticText
+    t =   229.96s Find the StaticText (Element at index 0)
+    t =   230.13s Find the StaticText (Element at index 1)
+    t =   230.23s Find the StaticText (Element at index 2)
+    t =   230.46s Find the StaticText (Element at index 3)
+    t =   230.60s Find the StaticText (Element at index 4)
+    t =   230.92s Find the "Habits" StaticText
+    t =   231.08s Find the "Today's habits. Tap one to tick it, or anywhere else to open the app." StaticText
+    t =   231.19s Find the " Add Widget" StaticText
+    t =   231.62s Get all elements bound by index for: Elements matching predicate 'label CONTAINS "Add Widget"'
+    t =   231.73s Find the Button (Element at index 0)
+    t =   231.86s Tap " Add Widget" Button
+    t =   231.86s     Wait for com.apple.springboard to idle
+    t =   231.87s     Find the " Add Widget" Button
+    t =   231.96s     Check for interrupting elements affecting " Add Widget" Button
+    t =   232.05s     Synthesize event
+    t =   233.85s     Wait for com.apple.springboard to idle
+    t =   237.85s Waiting 5.0s for "Done" Button to exist
+    t =   238.93s     Checking `Expect predicate `existsNoRetry == 1` for object "Done" Button`
+    t =   238.94s         Checking existence of `"Done" Button`
+    t =   239.07s Tap "Done" Button
+    t =   239.07s     Wait for com.apple.springboard to idle
+    t =   239.08s     Find the "Done" Button
+    t =   239.21s     Check for interrupting elements affecting "Done" Button
+    t =   239.37s     Synthesize event
+    t =   239.74s     Wait for com.apple.springboard to idle
+    t =   243.32s Terminate com.kkiy.alterrebirth:59346
+    t =   246.68s Waiting 20.0s for Any (First Match) to exist
+    t =   247.72s     Checking `Expect predicate `existsNoRetry == 1` for object Any (First Match)`
+    t =   247.72s         Checking existence of `Any (First Match)`
+    t =   248.09s Get all elements bound by index for: Elements matching predicate 'label ENDSWITH ", not done" OR label ENDSWITH ", done"'
+    t =   248.22s Find the Any (Element at index 0)
+    t =   248.29s Find the Any (Element at index 1)
+    t =   248.36s Find the Any (Element at index 2)
+    t =   248.43s Find the Any (Element at index 3)
+    t =   248.51s Find the Any (Element at index 4)
+    t =   248.59s Find the Any (Element at index 5)
+    t =   248.66s Find the Any (Element at index 6)
+    t =   248.75s Find the Any (Element at index 7)
+    t =   248.82s Find the Any (Element at index 8)
+    t =   248.91s Find the "Creatine, not done" Button
+    t =   248.99s Find the "Skincare, morning, done" Button
+    t =   249.06s Find the "Water, not done" Button
+    t =   249.14s Find the "Steps, not done" Button
+    t =   249.22s Find the "Read, not done" Button
+    t =   249.31s Find the "Skincare, night, not done" Button
+    t =   249.39s Find the "Cardio, not done" Button
+    t =   249.47s Find the "Meal prep, not done" Button
+    t =   249.54s Find the "Call family, not done" Button
+    t =   249.61s Find the Any (First Match)
+    t =   249.70s Tap Any (First Match)[0.50, 0.50]
+    t =   249.70s     Wait for com.apple.springboard to idle
+    t =   249.70s     Find the Any (First Match)
+    t =   249.85s     Check for interrupting elements affecting "Creatine, not done" Button
+    t =   249.98s     Synthesize event
+    t =   249.98s         Find the "Creatine, not done" Button
+    t =   250.07s         Find the "Creatine, not done" Button
+    t =   250.17s         Find the "Creatine, not done" Button
+    t =   250.57s     Wait for com.apple.springboard to idle
+    t =   250.59s Waiting 15.0s for Any (First Match) to exist
+    t =   251.59s     Checking `Expect predicate `existsNoRetry == 1` for object Any (First Match)`
+    t =   251.59s         Checking existence of `Any (First Match)`
+    t =   251.76s         Capturing element debug description
+    t =   252.59s     Checking `Expect predicate `existsNoRetry == 1` for object Any (First Match)`
+    t =   252.59s         Checking existence of `Any (First Match)`
+    t =   255.61s Tap Any (First Match)[0.50, 0.50]
+    t =   255.61s     Wait for com.apple.springboard to idle
+    t =   255.61s     Find the Any (First Match)
+    t =   255.82s     Check for interrupting elements affecting "Creatine, done" Button
+    t =   255.98s     Synthesize event
+    t =   255.98s         Find the "Creatine, done" Button
+    t =   256.12s         Find the "Creatine, done" Button
+    t =   256.26s         Find the "Creatine, done" Button
+    t =   256.71s     Wait for com.apple.springboard to idle
+    t =   256.72s Waiting 15.0s for Any (First Match) to exist
+    t =   257.76s     Checking `Expect predicate `existsNoRetry == 1` for object Any (First Match)`
+    t =   257.76s         Checking existence of `Any (First Match)`
+    t =   260.74s Tap Any (First Match)[0.50, 0.50]
+    t =   260.74s     Wait for com.apple.springboard to idle
+    t =   260.75s     Find the Any (First Match)
+    t =   260.88s     Check for interrupting elements affecting "Creatine, not done" Button
+    t =   261.01s     Synthesize event
+    t =   261.01s         Find the "Creatine, not done" Button
+    t =   261.15s         Find the "Creatine, not done" Button
+    t =   261.31s         Find the "Creatine, not done" Button
+    t =   261.74s     Wait for com.apple.springboard to idle
+    t =   261.74s Waiting 15.0s for Any (First Match) to exist
+    t =   262.80s     Checking `Expect predicate `existsNoRetry == 1` for object Any (First Match)`
+    t =   262.80s         Checking existence of `Any (First Match)`
+    t =   265.56s Tap Application 'com.apple.springboard'[0.00, 0.00] -> (201.2, 272.7)
+    t =   265.56s     Wait for com.apple.springboard to idle
+    t =   265.57s     Find the Application 'com.apple.springboard'
+    t =   265.66s     Check for interrupting elements affecting " " Application
+    t =   265.73s     Synthesize event
+    t =   265.74s         Find the Application 'com.apple.springboard'
+    t =   265.80s         Find the Application 'com.apple.springboard'
+    t =   265.88s         Find the Application 'com.apple.springboard'
+    t =   266.34s     Wait for com.apple.springboard to idle
+    t =   267.16s Wait for com.kkiy.alterrebirth to become Running Foreground
+    t =   281.59s Pressing Home button
+    t =   285.62s Tear Down
+Test Case '-[PhoneTests.PhoneTests testTicks]' passed (287.424 seconds).
+Test Suite 'PhoneTests' passed at 2026-12-26 06:50:57.635.
+	 Executed 1 test, with 0 failures (0 unexpected) in 287.424 (287.433) seconds
+Test Suite 'PhoneTests.xctest' passed at 2026-12-26 06:50:57.635.
+	 Executed 1 test, with 0 failures (0 unexpected) in 287.424 (287.434) seconds
+Test Suite 'Selected tests' passed at 2026-12-26 06:50:57.636.
+	 Executed 1 test, with 0 failures (0 unexpected) in 287.424 (287.435) seconds
+2026-12-26 06:50:58.669 xcodebuild[58345:161053] [MT] IDETestOperationsObserverDebug: 300.330 elapsed -- Testing started completed.
+2026-12-26 06:50:58.670 xcodebuild[58345:161053] [MT] IDETestOperationsObserverDebug: 0.000 sec, +0.000 sec -- start
+2026-12-26 06:50:58.670 xcodebuild[58345:161053] [MT] IDETestOperationsObserverDebug: 300.330 sec, +300.330 sec -- end
+
+Test session results, code coverage, and logs:
+	/Users/runner/work/_temp/derived/Logs/Test/Test-PhoneTests-2026.12.26_06-45-53-+0000.xcresult
+
+** TEST EXECUTE SUCCEEDED **
+
+Testing started

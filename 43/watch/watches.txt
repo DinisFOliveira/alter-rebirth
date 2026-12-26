@@ -1,0 +1,18 @@
+-- watchOS 26.2 --
+    Apple Watch Series 11 (46mm) (A11C40F1-E571-4703-985B-F74EE299266D) (Shutdown) 
+    Apple Watch Series 11 (42mm) (AE1E450C-13DA-47B6-B154-F81A1B879A4F) (Shutdown) 
+    Apple Watch Ultra 3 (49mm) (2AE804E7-75FF-426A-8997-2300DD11BF0C) (Shutdown) 
+    Apple Watch SE 3 (44mm) (20A89377-1FF5-4B62-91A8-E6AB7EAC1FA4) (Shutdown) 
+    Apple Watch SE 3 (40mm) (32BF94B4-E561-42F4-9AE3-71291512D9A4) (Shutdown) 
+-- watchOS 26.4 --
+    Apple Watch Series 11 (46mm) (8BB88600-2DD5-410A-8752-A307D5E11459) (Shutdown) 
+    Apple Watch Series 11 (42mm) (3A569CA6-0E52-482A-9F8B-9BB3C734511B) (Shutdown) 
+    Apple Watch Ultra 3 (49mm) (917DD030-EB81-4368-AA6C-1A9FC91AF1C3) (Shutdown) 
+    Apple Watch SE 3 (44mm) (AB41433B-B17A-4F25-B839-50569AE52486) (Shutdown) 
+    Apple Watch SE 3 (40mm) (C541F81E-83CD-4798-B00F-954AAC8E6F39) (Shutdown) 
+-- watchOS 26.5 --
+    Apple Watch Series 11 (46mm) (B982F1AF-20A0-4635-A99D-684D00237B0F) (Shutdown) 
+    Apple Watch Series 11 (42mm) (FDBF649B-535F-4A70-9900-8DB4472E54EB) (Shutdown) 
+    Apple Watch Ultra 3 (49mm) (2FB3329A-A658-4930-8A43-35FA7C27485A) (Shutdown) 
+    Apple Watch SE 3 (44mm) (FD062120-EAC0-4A39-888F-5D021572AB39) (Shutdown) 
+    Apple Watch SE 3 (40mm) (79708234-3D6E-400F-A679-B1E818A7B138) (Shutdown) 
