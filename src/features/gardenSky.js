@@ -41,12 +41,18 @@ export function moonPath(x, y, r, phase) {
   return `${half}A${(Math.abs(turn) * r + 0.01).toFixed(2)} ${r} 0 0 ${turn > 0 === grows ? 0 : 1} ${x} ${y - r}Z`;
 }
 
+/**
+ * What each season does to the garden: `dots` are the small things in the grass, `falls` what comes down (snow only in
+ * December), `snow` lies on the hills and `high` is the big sun of the summer. `tint` is [colour by night, by day, how
+ * much of it].
+ */
 const SEASONS = [
-  { name: 'winter', dots: '#DCE8FF' },
-  { name: 'spring', dots: '#FFFFFF' },
-  { name: 'summer', dots: '#FFD66B' },
-  { name: 'autumn', dots: '#F0905A' },
+  { name: 'winter', dots: [], snow: true, tint: { far: ['#6478BE', '#E3EEF8', 0.6], near: ['#3F5299', '#B9D0E6', 0.5], grass: ['#A9B8EA', '#FFFFFF', 0.75], back: ['#5F74BE', '#D6E6F3', 0.55] } },
+  { name: 'spring', dots: ['#FFFFFF', '#FFB3D1', '#FFE27A'], falls: 'petals', tint: { near: ['#1C4A4A', '#3E8A4E', 0.35], far: ['#3A5A80', '#7CC06A', 0.4], grass: ['#7BD08A', '#B9F07A', 0.5] } },
+  { name: 'summer', dots: ['#FFD66B', '#FF9E7A'], high: true, tint: { near: ['#25433F', '#5C8A2E', 0.4], far: ['#3F5478', '#B7B34A', 0.45], grass: ['#8FB56A', '#F0E07A', 0.55], lit: ['#A9B0E0', '#FFF3B0', 0.5] } },
+  { name: 'autumn', dots: ['#F0905A', '#E8B84A', '#C9573A'], falls: 'leaves', tint: { near: ['#33264A', '#8A4F22', 0.5], far: ['#54406E', '#D08A3E', 0.5], grass: ['#9A6A5A', '#F0B45A', 0.6], back: ['#4E4380', '#C99A7A', 0.35] } },
 ];
+export const seasonAt = (now) => SEASONS[Math.floor(((now.getMonth() + 1) % 12) / 3)];
 
 const STEP = 10 * 60 * 1000;
 let kept = { key: '', sky: null }; // the last one made
@@ -70,11 +76,19 @@ function makeSky(now, rain) {
   const [[from, a], [to, b]] = [moments[i - 1], moments[i]];
   const clear = a === b ? a : blend(a, b, (hour - from) / (to - from));
   const up = (hour - rise) / (set - rise);
+  const season = seasonAt(now);
+  const colors = rain ? blend(clear, RAIN, 0.72) : clear;
+  const tint = Object.fromEntries(Object.entries(season.tint).map(([k, [night, day, much]]) => [k, mix(colors[k], mix(night, day, colors.day), rain ? much * 0.5 : much)]));
   return {
-    ...(rain ? blend(clear, RAIN, 0.72) : clear),
+    ...colors,
+    ...tint,
     rain,
     sun: !rain && up > -0.03 && up < 1.03 ? up : null, // from one side (0) to the other (1)
     moon: moonAt(now),
-    dots: SEASONS[Math.floor(((now.getMonth() + 1) % 12) / 3)].dots,
+    dots: season.dots,
+    season: season.name,
+    snow: season.snow ? mix('#A9BAEE', '#FFFFFF', clear.day) : null,
+    high: !!season.high,
+    falls: rain ? null : season.snow ? (now.getMonth() === 11 ? 'snow' : null) : (season.falls ?? null),
   };
 }

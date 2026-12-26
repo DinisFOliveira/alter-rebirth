@@ -53,7 +53,7 @@ const HABIT_TINTS = { body: ['#451717', '#110B0E'], mind: ['#122E4F', '#0A0D14']
 
 // Small and few, in the same places every night.
 export const noise = (n) => Math.abs(Math.sin(n * 12.9898) * 43758.5453) % 1;
-const STARS = Array.from({ length: 34 }, (_, i) => ({ x: noise(i + 1), y: noise(i + 90) * 0.66, r: i % 6 === 0 ? 1.8 : 1.1, o: 0.2 + noise(i + 200) * 0.55 }));
+export const STARS = Array.from({ length: 34 }, (_, i) => ({ x: noise(i + 1), y: noise(i + 90) * 0.66, r: i % 6 === 0 ? 1.8 : 1.1, o: 0.2 + noise(i + 200) * 0.55 }));
 
 export function Backdrop({ page, width, height }) {
   if (page.key === 'lights') {
@@ -95,22 +95,22 @@ export function Backdrop({ page, width, height }) {
 /** The big number, what it is, and one sentence about it. */
 function Words({ page, still }) {
   return (
-    <View style={styles.words}>
+    <View style={pageStyles.words}>
       {page.big ? (
         <Arrive at={120} from="pop" still={still}>
-          <Text style={styles.big} numberOfLines={1} adjustsFontSizeToFit maxFontSizeMultiplier={1.1}>
+          <Text style={pageStyles.big} numberOfLines={1} adjustsFontSizeToFit maxFontSizeMultiplier={1.1}>
             {page.big}
-            {page.of ? <Text style={styles.of}> {page.of}</Text> : null}
+            {page.of ? <Text style={pageStyles.of}> {page.of}</Text> : null}
           </Text>
         </Arrive>
       ) : null}
       <Arrive at={260} still={still}>
-        <Text style={[styles.title, !page.big && styles.titleAlone]} numberOfLines={2} maxFontSizeMultiplier={1.3}>
+        <Text style={[pageStyles.title, !page.big && pageStyles.titleAlone]} numberOfLines={2} maxFontSizeMultiplier={1.3}>
           {page.title}
         </Text>
       </Arrive>
       <Arrive at={420} still={still}>
-        <Text style={styles.text} maxFontSizeMultiplier={1.3}>
+        <Text style={pageStyles.text} maxFontSizeMultiplier={1.3}>
           {page.text}
         </Text>
       </Arrive>
@@ -121,11 +121,11 @@ function Words({ page, still }) {
 function Facts({ page, at, still }) {
   if (!page.facts?.length) return null;
   return (
-    <View style={styles.facts}>
+    <View style={pageStyles.facts}>
       {page.facts.map((f, i) => (
-        <Arrive key={f.text} at={at + i * 160} still={still} style={styles.fact}>
+        <Arrive key={f.text} at={at + i * 160} still={still} style={pageStyles.fact}>
           <Ionicons name={f.icon} size={18} color={colors.text} />
-          <Text style={styles.factText} numberOfLines={2} maxFontSizeMultiplier={1.3}>
+          <Text style={pageStyles.factText} numberOfLines={2} maxFontSizeMultiplier={1.3}>
             {f.text}
           </Text>
         </Arrive>
@@ -134,8 +134,8 @@ function Facts({ page, at, still }) {
   );
 }
 
-const Letter = ({ children, on = true, style }) => (
-  <Text style={[styles.letter, !on && { opacity: 0.55 }, style]} maxFontSizeMultiplier={1}>
+export const Letter = ({ children, on = true, style }) => (
+  <Text style={[pageStyles.letter, !on && { opacity: 0.55 }, style]} maxFontSizeMultiplier={1}>
     {children}
   </Text>
 );
@@ -182,9 +182,9 @@ function Lights({ page, story, width, height, still }) {
       {page.lights.map((l, i) => {
         const a = ((188 + (i * 164) / 6) * Math.PI) / 180;
         return (
-          <Arrive key={l.day} at={600 + i * 170} from="pop" ms={480} still={still} style={[styles.light, { left: cx + Math.cos(a) * r - LIGHT / 2, top: cy + Math.sin(a) * r - LIGHT / 2 }]}>
+          <Arrive key={l.day} at={600 + i * 170} from="pop" ms={480} still={still} style={[pageStyles.light, { left: cx + Math.cos(a) * r - LIGHT / 2, top: cy + Math.sin(a) * r - LIGHT / 2 }]}>
             <Light light={l} id={`weeklight${i}`} />
-            <Letter on={l.kind !== 'none'} style={styles.lightLetter}>
+            <Letter on={l.kind !== 'none'} style={pageStyles.lightLetter}>
               {l.letter}
             </Letter>
           </Arrive>
@@ -256,22 +256,22 @@ function Barbell({ page, width, room, still }) {
   // The heaviest ones go on first, next to the hands, like on a real bar.
   const order = [...workouts].sort((a, b) => heavy(b) - heavy(a));
   const side = (from) => (
-    <View style={[styles.plates, { flexDirection: from === 'left' ? 'row-reverse' : 'row' }]}>
-      <View style={styles.collar} />
+    <View style={[pageStyles.plates, { flexDirection: from === 'left' ? 'row-reverse' : 'row' }]}>
+      <View style={pageStyles.collar} />
       {order.map((w, i) => (
         <Arrive key={w.day} at={450 + i * 220} from={from} ms={620} still={still} style={{ alignItems: 'center', width: thick }}>
           <View style={{ width: thick, height: Math.round(tall * (0.38 + 0.62 * (heavy(w) / top))), borderRadius: Math.min(9, thick / 3), backgroundColor: PLATES[i % PLATES.length] }}>
-            <View style={styles.shine} />
+            <View style={pageStyles.shine} />
           </View>
-          <Letter style={styles.plateLetter}>{LETTER[new Date(`${w.day}T12:00:00`).getDay()]}</Letter>
+          <Letter style={pageStyles.plateLetter}>{LETTER[new Date(`${w.day}T12:00:00`).getDay()]}</Letter>
         </Arrive>
       ))}
     </View>
   );
   return (
     <View style={{ width: wide, height: tall + 40, justifyContent: 'center' }}>
-      <View style={styles.bar} />
-      <View style={styles.barRow}>
+      <View style={pageStyles.bar} />
+      <View style={pageStyles.barRow}>
         {side('left')}
         <View style={{ flex: 1 }} />
         {side('right')}
@@ -298,7 +298,7 @@ function Sleep({ page, width, room, still }) {
             {letters[i]}
           </Letter>
           <View style={{ width: wide, height: thick }}>
-            <View style={[styles.nightTrack, { top: thick / 2 - 0.5 }]} />
+            <View style={[pageStyles.nightTrack, { top: thick / 2 - 0.5 }]} />
             {n.mins ? (
               <Arrive at={420 + i * 110} from="left" still={still} style={{ position: 'absolute', left: x(n.from), width: Math.max(thick, x(n.to) - x(n.from)), height: thick }}>
                 <View style={{ flex: 1, borderRadius: thick / 2, backgroundColor: n.day === page.steady ? GLOW : NIGHT }} />
@@ -309,7 +309,7 @@ function Sleep({ page, width, room, still }) {
       ))}
       <View style={{ height: 24, marginLeft: 26 }}>
         {marks.map((t) => (
-          <Text key={t.at} style={[styles.hour, { left: x(t.at) - 24 }]} maxFontSizeMultiplier={1}>
+          <Text key={t.at} style={[pageStyles.hour, { left: x(t.at) - 24 }]} maxFontSizeMultiplier={1}>
             {t.label}
           </Text>
         ))}
@@ -328,26 +328,26 @@ function Food({ page, width, room, still }) {
     <View style={{ width: wide }}>
       <View style={{ height: tall, flexDirection: 'row', alignItems: 'flex-end' }}>
         {page.bars.map((b, i) => (
-          <View key={b.day} style={styles.column}>
+          <View key={b.day} style={pageStyles.column}>
             {b.value ? (
               <Arrive at={420 + i * 90} still={still} style={{ width: 28, height: Math.max(10, (b.value / top) * tall) }}>
                 <View style={{ flex: 1, borderRadius: 9, backgroundColor: page.hits.includes(b.day) || page.target == null ? colors.accent2 : '#2E6B5A' }} />
               </Arrive>
             ) : (
-              <View style={styles.noFood} />
+              <View style={pageStyles.noFood} />
             )}
           </View>
         ))}
-        {page.target ? <View style={[styles.target, { bottom: (page.target / top) * tall }]} /> : null}
+        {page.target ? <View style={[pageStyles.target, { bottom: (page.target / top) * tall }]} /> : null}
       </View>
-      <View style={styles.letters}>
+      <View style={pageStyles.letters}>
         {page.bars.map((b) => (
           <Letter key={b.day} on={!!b.value} style={{ flex: 1 }}>
             {b.letter}
           </Letter>
         ))}
       </View>
-      {page.target ? <Text style={styles.note}>{page.hits.length ? 'Bright: protein reached. The line is your target.' : 'The line is your target.'}</Text> : null}
+      {page.target ? <Text style={pageStyles.note}>{page.hits.length ? 'Bright: protein reached. The line is your target.' : 'The line is your target.'}</Text> : null}
     </View>
   );
 }
@@ -363,19 +363,19 @@ function Money({ page, width, room, still }) {
         {page.coins.map((c, i) => {
           const n = c.value > 0 ? Math.max(1, Math.round(c.value * COINS)) : 0;
           return (
-            <View key={c.day} style={styles.column}>
+            <View key={c.day} style={pageStyles.column}>
               {/* The first one to fall is the one at the bottom. */}
               {Array.from({ length: n }, (_, k) => (
                 <Arrive key={k} at={350 + i * 90 + k * 70} from="above" ms={520} still={still} style={{ marginTop: 3 }}>
-                  <View style={[styles.coin, { height: coin, borderRadius: coin / 2, backgroundColor: (i + k) % 3 ? colors.gold : '#E8AE2E' }]} />
+                  <View style={[pageStyles.coin, { height: coin, borderRadius: coin / 2, backgroundColor: (i + k) % 3 ? colors.gold : '#E8AE2E' }]} />
                 </Arrive>
               )).reverse()}
-              {n ? null : <View style={styles.noCoin} />}
+              {n ? null : <View style={pageStyles.noCoin} />}
             </View>
           );
         })}
       </View>
-      <View style={styles.letters}>
+      <View style={pageStyles.letters}>
         {page.coins.map((c) => (
           <Letter key={c.day} on={c.value > 0} style={{ flex: 1 }}>
             {c.letter}
@@ -393,24 +393,24 @@ function Moment({ page, story, width, height, still }) {
   const w = Math.min(width * 0.72, height * 0.36, 300);
   const photo = w - 28;
   return (
-    <View style={styles.moment}>
+    <View style={pageStyles.moment}>
       <Arrive at={0} still={still}>
-        <Text style={styles.kicker}>THE BEST DAY</Text>
+        <Text style={pageStyles.kicker}>THE BEST DAY</Text>
       </Arrive>
       <Arrive at={150} from="pop" ms={700} still={still}>
-        <View style={[styles.frame, { width: w }]}>
+        <View style={[pageStyles.frame, { width: w }]}>
           <View style={{ width: photo, height: photo, overflow: 'hidden', borderRadius: 3, backgroundColor: '#0B0B12' }}>
             <Scenery streak={page.streak} width={photo} height={photo} tag="photo" />
-            <View style={styles.inPhoto}>
+            <View style={pageStyles.inPhoto}>
               <AlterAvatar stage={end.stage} size={photo * 0.84} mood="proud" animated={false} tag="photo" />
             </View>
             <Develop still={still} />
           </View>
-          <Text style={styles.caption} numberOfLines={1} adjustsFontSizeToFit maxFontSizeMultiplier={1}>
+          <Text style={pageStyles.caption} numberOfLines={1} adjustsFontSizeToFit maxFontSizeMultiplier={1}>
             {page.name}
           </Text>
           {page.mood ? (
-            <Arrive at={1500} from="pop" still={still} style={styles.face}>
+            <Arrive at={1500} from="pop" still={still} style={pageStyles.face}>
               <Text style={{ fontSize: 40 }} maxFontSizeMultiplier={1}>
                 {MOODS[page.mood - 1]}
               </Text>
@@ -418,15 +418,15 @@ function Moment({ page, story, width, height, still }) {
           ) : null}
         </View>
       </Arrive>
-      <View style={styles.momentWords}>
+      <View style={pageStyles.momentWords}>
         <Arrive at={1100} still={still}>
-          <Text style={styles.title} maxFontSizeMultiplier={1.3}>
+          <Text style={pageStyles.title} maxFontSizeMultiplier={1.3}>
             {page.title}
           </Text>
         </Arrive>
         {page.lines.map((l, i) => (
           <Arrive key={l} at={1300 + i * 180} still={still}>
-            <Text style={styles.line} numberOfLines={2} maxFontSizeMultiplier={1.3}>
+            <Text style={pageStyles.line} numberOfLines={2} maxFontSizeMultiplier={1.3}>
               {l}
             </Text>
           </Arrive>
@@ -453,11 +453,11 @@ function Balance({ page, width, still }) {
   return (
     <View style={{ width: width - 56, gap: 18 }}>
       {page.areas.map((a, i) => (
-        <View key={a.key} style={styles.area}>
+        <View key={a.key} style={pageStyles.area}>
           <Ionicons name={a.icon} size={22} color={a.level === 'low' ? AREA.low : 'rgba(255, 255, 255, 0.7)'} />
           <View style={{ flex: 1 }}>
-            <Text style={styles.areaName}>{a.label}</Text>
-            <View style={styles.areaTrack}>
+            <Text style={pageStyles.areaName}>{a.label}</Text>
+            <View style={pageStyles.areaTrack}>
               <Arrive at={420 + i * 110} from="left" still={still} style={{ width: `${Math.max(5, Math.round(a.part * 100))}%` }}>
                 <View style={{ height: 12, borderRadius: 6, backgroundColor: AREA[a.level] }} />
               </Arrive>
@@ -477,21 +477,29 @@ const DRAWINGS = { habit: Habit, train: Barbell, sleep: Sleep, food: Food, money
 export default function WeekPage({ page, story, width, height, top, bottom, still }) {
   if (page.key === 'moment') {
     return (
-      <View style={[styles.page, { paddingTop: top, paddingBottom: bottom }]}>
+      <View style={[pageStyles.page, { paddingTop: top, paddingBottom: bottom }]}>
         <Moment page={page} story={story} width={width} height={height} still={still} />
       </View>
     );
   }
-  const Drawing = DRAWINGS[page.key];
+  return (
+    <PageOf page={page} Drawing={DRAWINGS[page.key]} width={width} height={height} top={top} bottom={bottom} still={still}>
+      {page.key === 'lights' ? <Lights page={page} story={story} width={width} height={height} still={still} /> : null}
+    </PageOf>
+  );
+}
+
+/** The words of a page, its drawing (as tall as there is room for, up to `most`) and its facts. `children` lie behind them. */
+export function PageOf({ page, Drawing, width, height, top, bottom, still, most = 360, children }) {
   const facts = page.facts?.length ?? 0;
   // What is left for the drawing between the words and the facts.
-  const room = Math.max(170, Math.min(360, height - top - bottom - 190 - facts * 52 - 30));
+  const room = Math.max(170, Math.min(most, height - top - bottom - 190 - facts * 52 - 30));
   return (
-    <View style={[styles.page, { paddingTop: top, paddingBottom: bottom }]}>
-      {page.key === 'lights' ? <Lights page={page} story={story} width={width} height={height} still={still} /> : null}
+    <View style={[pageStyles.page, { paddingTop: top, paddingBottom: bottom }]}>
+      {children}
       <Words page={page} still={still} />
       {Drawing ? (
-        <View style={styles.drawing}>
+        <View style={pageStyles.drawing}>
           <Drawing page={page} width={width} room={room} still={still} />
         </View>
       ) : null}
@@ -500,7 +508,7 @@ export default function WeekPage({ page, story, width, height, top, bottom, stil
   );
 }
 
-const styles = accentStyles(() => ({
+export const pageStyles = accentStyles(() => ({
   page: { flex: 1, alignItems: 'center' },
   words: { alignItems: 'center', alignSelf: 'stretch', paddingHorizontal: 24 },
   big: { color: '#FFFFFF', fontSize: 76, lineHeight: 88, textAlign: 'center', ...numBold, fontWeight: '800' },

@@ -116,7 +116,7 @@
             {
               "name": "HabitsWidget",
               "displayName": "Habits",
-              "description": "Today's habits at a glance. Hold it to show the core ones only.",
+              "description": "Today's habits. Tap one to tick it, or anywhere else to open the app.",
               "ios": {
                 "supportedFamilies": [
                   "systemLarge"

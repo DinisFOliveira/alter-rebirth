@@ -1,7 +1,8 @@
 /**
  * When a habit reminds you of itself (pure logic; what goes out is in remindersConfig.js). Each one has a way:
  *
- *   'auto'    once the hour by which it is usually done has gone by, and only if it is still open. So most days: nothing.
+ *   'auto'    once you did it a few times in a row at about the same hour (hourOf in tickTimes.js): a little after that hour,
+ *             and only if it is still open. So most days: nothing.
  *   'HH:MM'   at the time you picked, which nothing moves.
  *   'off'     never.
  *
@@ -17,7 +18,7 @@ import { coreFor } from './program';
 import { progression } from './progression';
 import { timeOf } from './reminderTimes';
 import { howItTicks } from './selfTicks';
-import { lateTime, usualTime } from './tickTimes';
+import { hourOf, usualTime } from './tickTimes';
 import { isVacation } from './wellbeing';
 
 /** Habits a daily reminder was already about: it became the habit's own, so nothing asks twice. */
@@ -46,20 +47,31 @@ const NOON = '12:00';
 const AFTERNOON = '16:00';
 const WAKE = '08:00';
 const BED = '23:30';
+/** Bedtime in minutes: 00:30 is after 23:30. */
+const nightOf = (state) => {
+  const bed = toMin(state.reminders?.schedule?.bed ?? BED);
+  return bed < 12 * 60 ? 24 * 60 : bed;
+};
 
-/** The hour "auto" comes to for a habit, or null when it leaves it to the check at the end of the day. */
+const partOfDay = (habit) => (habit.parts || isAvoiding(habit) ? 'evening' : whenOf(habit));
+
+/** The hour "auto" comes to for a habit, or null while it has none: then only the check at the end of the day names it. */
 export function autoTime(state, habit) {
   const own = ownReminder(habit);
   if (own) return timeOf({ ...state.reminders, times: {} }, own);
-  const { wake = WAKE, bed = BED } = state.reminders?.schedule || {};
-  const night = toMin(bed) < 12 * 60 ? 24 * 60 : toMin(bed); // 00:30 is after 23:30
-  const latest = fromMin(night - 30);
-  const when = habit.parts || isAvoiding(habit) ? 'evening' : whenOf(habit);
-  const late = lateTime(state, habit.id);
+  const at = hourOf(state, habit.id);
+  if (!at) return null;
   // Never a morning habit in the afternoon.
-  if (when === 'morning') return late ? (late <= NOON ? late : null) : fromMin(Math.min(toMin(wake) + 120, toMin(NOON)));
-  const at = late ?? (when === 'evening' ? fromMin(night - 90) : AFTERNOON);
+  if (partOfDay(habit) === 'morning') return at <= NOON ? at : null;
+  const latest = fromMin(nightOf(state) - 30);
   return at > latest ? latest : at;
+}
+
+/** A first hour to offer for a habit that has none yet, by the part of the day it belongs to. */
+function guessTime(state, habit) {
+  const when = partOfDay(habit);
+  if (when === 'morning') return fromMin(Math.min(toMin(state.reminders?.schedule?.wake ?? WAKE) + 120, toMin(NOON)));
+  return when === 'evening' ? fromMin(nightOf(state) - 90) : AFTERNOON;
 }
 
 /** What you said "not today" to, to your coach or on a reminder. */
@@ -138,8 +150,8 @@ const LOOK = 28;
 const ENOUGH = 14;
 const NEARLY_ALWAYS = 0.9;
 
-/** The core habits that remind you by themselves. */
-export const automatic = (state) => state.habits.filter((h) => wayOf(state, h) === 'auto' && state.program?.coreIds?.includes(h.id));
+/** The core habits that remind you by themselves: the automatic ones that have an hour to do it at. */
+export const automatic = (state) => state.habits.filter((h) => wayOf(state, h) === 'auto' && state.program?.coreIds?.includes(h.id) && autoTime(state, h));
 
 /** Why a habit needs no reminder, in a few words, or null. */
 export function whyQuiet(state, habit, today) {
@@ -167,6 +179,6 @@ export function withQuiet(state, loud) {
 export const wayText = (way) => (way === 'auto' ? 'Automatic' : way === 'off' ? 'Off' : way);
 /** The time a habit starts from when you pick "At a time": the one you usually do it at. */
 export const firstTime = (state, habit) => {
-  const at = usualTime(state, habit.id) ?? autoTime(state, habit) ?? NOON;
+  const at = usualTime(state, habit.id) ?? autoTime(state, habit) ?? guessTime(state, habit);
   return shiftTime(at, -(toMin(at) % 5));
 };

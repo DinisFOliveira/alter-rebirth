@@ -9,6 +9,7 @@ import { MOOD_COLORS, MOODS } from './review';
 import { PageSheet, SheetScroll, SheetTitle } from './sheets';
 import { useStore } from './store';
 import { colors, MIN_TAP, num, numBold } from './theme';
+import { YearDoor } from './YearDoor';
 
 const DAYS = {
   perfect: { color: '#2BD9A6', label: 'Perfect' },
@@ -128,6 +129,7 @@ function Body({ onClose }) {
           </Text>
         </Text>
       ) : null}
+      <YearDoor year={Number(today.slice(0, 4))} today={today} title="Your year so far" style={styles.door} />
     </SheetScroll>
   );
 }
@@ -141,6 +143,7 @@ const styles = StyleSheet.create({
   key: { flexDirection: 'row', alignItems: 'center', gap: 6 },
   swatch: { width: 13, height: 13, borderRadius: 3 },
   keyText: { color: colors.muted, fontSize: 13, ...num },
+  door: { marginTop: 12, marginBottom: 0 },
   picked: { color: colors.text, fontSize: 15, fontWeight: '700', marginTop: 16, minHeight: MIN_TAP },
   pickedMore: { color: colors.muted, fontWeight: '400' },
 });

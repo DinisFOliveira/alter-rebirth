@@ -12,6 +12,7 @@ import {
   checkupPrompt,
   controlRun,
   daySummary,
+  leftText,
   eur,
   lastMonthReview,
   monthDays,
@@ -152,20 +153,22 @@ function SafeCard({ today, onBudget, onDay }) {
         <View
           style={styles.safe}
           accessible
-          accessibilityLabel={`${over ? `${eur(-d.left)} over what today had` : `${eur(d.left)} safe to spend today`}. ${eur(d.spent)} spent today.`}
+          accessibilityLabel={`${over || d.gone ? leftText(d) : `${eur(d.left)} safe to spend today`}. ${eur(d.spent)} spent today.`}
         >
           <View style={{ flex: 1 }}>
-            <Text style={ui.kicker}>{over ? 'OVER TODAY' : 'SAFE TO SPEND TODAY'}</Text>
+            <Text style={ui.kicker}>{d.gone && d.over ? 'OVER THIS MONTH' : over ? 'OVER TODAY' : 'SAFE TO SPEND TODAY'}</Text>
             <Text style={styles.hero} numberOfLines={1} adjustsFontSizeToFit>
-              {eur(Math.abs(d.left))}
+              {eur(over || d.gone ? d.over : d.left)}
             </Text>
             <Text style={ui.small}>
-              {d.noSpend
+              {d.gone
+                ? `${d.noSpend ? '★ No-spend day. ' : ''}${d.after ? `A new budget starts in ${d.after + 1} days.` : 'A new budget starts tomorrow.'}`
+                : d.noSpend
                 ? '★ No-spend day. It all goes to the next days.'
                 : over
                   ? d.tomorrow > 0
                     ? `Stop here and tomorrow has ${eur(d.tomorrow)}.`
-                    : 'The month has nothing left. A no-spend day brings it back.'
+                    : 'That was the rest of the month.'
                   : d.tomorrow != null
                     ? `Stop here and tomorrow has ${eur(d.tomorrow)}.`
                     : 'Last day of the month. Finish it well.'}

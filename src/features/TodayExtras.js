@@ -2,11 +2,12 @@ import React, { useContext, useState } from 'react';
 import { Pressable, Text, View } from 'react-native';
 import { Button, Card, LinkList } from './components';
 import { shiftDay } from './dates';
+import { gentleAsk } from './gentle';
 import { weekToReview } from './insights';
 import { TabContext } from './nav';
 import { REVIEW_XP, isReviewed, lateReview } from './review';
 import { focusMinutes, shortClean, socialThisWeek } from './life';
-import { daySummary, eur } from './money';
+import { daySummary, leftText } from './money';
 import { fmt } from './planUi';
 import QuitPage from './QuitPage';
 import { pullOf, roughNow, waveNow } from './quitRules';
@@ -18,6 +19,7 @@ import { dayKey, useStore } from './store';
 import { accentStyles, colors, MIN_TAP, pixel } from './theme';
 import { showToast } from './toast';
 import { timeOffText } from './TimeOff';
+import { weekStart } from './training';
 import { TIME_OFF, timeOffNow } from './wellbeing';
 import { WeekDoor } from './WeekDoor';
 
@@ -102,11 +104,37 @@ export function AwayCard({ gap, today }) {
 
 /** The day after a miss: don't let it become two (`quiet`: your coach says so already, or you want no pushing). Also shows a comeback or redemption in progress. */
 export function NeverMissTwice({ prog, today, quiet, why }) {
-  const { state, setBadDay } = useStore();
+  const { state, setBadDay, setGentle, setPref } = useStore();
   if (prog.todayVacation) return null;
+  const rough = roughYesterday(state, today);
+  const roughLink = (label) => (
+    <Pressable onPress={() => setBadDay(rough.day, true)} accessibilityRole="button" style={styles.roughLink}>
+      <Text style={styles.roughText}>{label}, don’t count it (once a week)</Text>
+    </Pressable>
+  );
+  const falls = gentleAsk(state, prog.relapses, today)?.falls ?? 0;
+  if (falls) {
+    const accept = () => {
+      setGentle(true, today);
+      showToast('🌱 From today, nothing can be lost');
+    };
+    return (
+      <View style={styles.missCard} accessibilityRole="summary">
+        <Text style={styles.missTitle}>🌱 Too hard right now?</Text>
+        <Text style={styles.missText}>
+          You fell {falls} times in 3 weeks. You can play without losing: no strikes, no lost XP, no lost levels. Perfect days still count the same.
+        </Text>
+        <Text style={styles.missText}>You can change it back in Settings, under Levels.</Text>
+        <View style={{ flexDirection: 'row', gap: 10, marginTop: 12 }}>
+          <Button label="Nothing to lose" onPress={accept} style={{ flex: 1 }} />
+          <Button label="Keep strikes" outline color={colors.muted} onPress={() => setPref('gentleAsked', today)} style={{ flex: 1 }} />
+        </View>
+        {rough ? roughLink('Yesterday was a rough day') : null}
+      </View>
+    );
+  }
   const lines = [];
   const slipped = prog.missedYesterday && !prog.todayPerfect && !quiet;
-  const rough = roughYesterday(state, today);
   if (prog.restart) {
     lines.push(prog.todayNear ? 'Today is safe. Anything more is extra.' : `The way back starts small: ${prog.restart.need === 1 ? 'one core habit is' : 'two core habits are'} enough today.`);
   } else if (slipped) {
@@ -129,11 +157,7 @@ export function NeverMissTwice({ prog, today, quiet, why }) {
           {l}
         </Text>
       ))}
-      {rough ? (
-        <Pressable onPress={() => setBadDay(rough.day, true)} accessibilityRole="button" style={styles.roughLink}>
-          <Text style={styles.roughText}>{lines.length ? 'It was a rough day' : 'Yes'}, don’t count it (once a week)</Text>
-        </Pressable>
-      ) : null}
+      {rough ? roughLink(lines.length ? 'It was a rough day' : 'Yes') : null}
     </View>
   );
 }
@@ -178,13 +202,14 @@ export function VacationBanner() {
 
 const IGNORED = 21; // days without one done: from then on the card is a line, until you open it
 
-/** One social challenge a week, from easy to hard. Going for it is the win, whatever happens. */
+/** One social challenge a week, from easy to hard, from your first Monday on: the first days have enough to set up. Going for it is the win, whatever happens. */
 export function SocialCard({ today }) {
   const { state, logSocial, undoSocial } = useStore();
   const [open, setOpen] = useState(false);
   const s = socialThisWeek(state, today);
   const since = shiftDay(today, -IGNORED);
   const ignored = (state.program?.judgeFrom ?? today) < since && !(state.social?.log || []).some((e) => e.day > since);
+  if (!s.done && (state.program?.startDay ?? today) >= weekStart(today)) return null;
   if (ignored && !open) {
     return <LinkList items={[{ key: 'social', icon: 'chatbubbles', color: colors.accentText, label: 'This week’s challenge', onPress: () => setOpen(true) }]} />;
   }
@@ -272,7 +297,7 @@ export function DayLinks({ today, now, over, onFocus, onMinimum, onSupport }) {
               icon: 'wallet',
               color: colors.accent2,
               label: 'Log a spend',
-              value: safe.left == null ? null : safe.left >= 0 ? `${eur(safe.left)} left today` : `${eur(-safe.left)} over today`,
+              value: safe.left == null ? null : leftText(safe),
               onPress: () => openTab?.('spend'),
             }
           : null,

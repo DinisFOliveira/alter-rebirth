@@ -267,12 +267,19 @@ jobs:
           xcrun simctl terminate "$udid" "$id" || true
           xcrun simctl install "$udid" "$app"
           TZ="$(cat "$out/zone.txt")" node .github/native-check/seed.cjs "$(xcrun simctl get_app_container "$udid" "$id" data)" "$id"
-          # "only blur", "only reminders": those alone.
+          # "only blur", "only reminders", "only ticks": those alone.
           wants() { [[ "$MESSAGE" != *"only "* || "$MESSAGE" == *"only $1"* ]]; }
           if wants pages; then
             run testPages || failed=1
             run testWidgets || failed=1
             run testGoals || failed=1
+          fi
+          # Circles touched on the habits widget with the app closed, and what the app makes of it.
+          if wants ticks; then
+            xcrun simctl terminate "$udid" "$id" || true
+            TZ="$(cat "$out/zone.txt")" node .github/native-check/seed.cjs "$(xcrun simctl get_app_container "$udid" "$id" data)" "$id"
+            run testTicks || failed=1
+            TZ="$(cat "$out/zone.txt")" node .github/native-check/ticked.cjs "$(xcrun simctl get_app_container "$udid" "$id" data)" "$id" "$out/ticks-name.txt" 2>&1 | tee "$out/ticked.txt" || failed=1
           fi
           # Reminders that come with the app closed, and what their buttons leave behind.
           if wants reminders; then

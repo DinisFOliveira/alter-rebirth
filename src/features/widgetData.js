@@ -22,6 +22,7 @@ import { isAsleep, nightStart } from './sleep';
 import { colors } from './theme';
 import { amountIn, counts, inEuros, kindInfo, staleDays, walletTotal, worthChange } from './wallet';
 import { minimumIds } from './wellbeing';
+import { canTap } from './widgetTicks';
 
 /** What the Home Screen widgets show, worked out from the app's state. No null or undefined: iOS can't store them. */
 
@@ -79,11 +80,12 @@ export function habitGroups(state, day, counts) {
   const rows = habitsOn(state, day).flatMap((h) => {
     const weekly = isWeekly(h);
     const done = habitDone(state, h, day);
-    const dot = { key: h.id, icon: iconIn(state.habits, h), emoji: h.emoji || '⭐', short: initials(h.name), done, core: core.includes(h.id), progress: progress(h) };
+    const that = (state.completions?.[day] || []).includes(h.id);
+    const dot = { key: h.id, name: h.name, tap: canTap(h, done, that), icon: iconIn(state.habits, h), emoji: h.emoji || '⭐', short: initials(h.name), done, core: core.includes(h.id), progress: progress(h) };
     const parts = habitParts(h);
     if (!parts) return [{ dot, group: weekly ? 'week' : whenOf(h) }];
     const ticked = state.parts?.[day]?.[h.id] || [];
-    return parts.map((p) => ({ dot: { ...dot, key: `${h.id}:${p.key}`, icon: iconIn(state.habits, h, p.key), done: done || ticked.includes(p.key) }, group: weekly ? 'week' : p.when }));
+    return parts.map((p) => ({ dot: { ...dot, key: `${h.id}:${p.key}`, name: `${h.name}, ${p.label}`, icon: iconIn(state.habits, h, p.key), done: done || ticked.includes(p.key) }, group: weekly ? 'week' : p.when }));
   });
   return MOMENTS.map(([key, title]) => ({ title, habits: rows.filter((r) => r.group === key).map((r) => r.dot) })).filter((g) => g.habits.length);
 }
@@ -158,9 +160,9 @@ export function moneyProps(state, day) {
   }
   const over = d.left < 0;
   return {
-    title: over ? 'OVER TODAY' : 'SAFE TO SPEND',
-    figure: round(Math.abs(d.left)),
-    caption: m.left < 0 ? `${round(-m.left)} over in ${m.name}` : `${round(m.left)} left in ${m.name}`,
+    title: d.gone && d.over ? 'OVER THIS MONTH' : over ? 'OVER TODAY' : 'SAFE TO SPEND',
+    figure: round(over || d.gone ? d.over : d.left),
+    caption: d.gone ? (d.after ? `New budget in ${d.after + 1} days` : 'New budget tomorrow') : m.left < 0 ? `${round(-m.left)} over in ${m.name}` : `${round(m.left)} left in ${m.name}`,
     // How much of today's money is gone.
     progress: d.allowance > 0 ? Math.min(1, Math.round((d.spent / d.allowance) * 50) / 50) : 1,
     color: over ? colors.fire : colors.accent2,

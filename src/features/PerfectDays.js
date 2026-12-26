@@ -1,5 +1,5 @@
-import React, { useState } from 'react';
-import { Pressable, Text, View } from 'react-native';
+import React, { useRef, useState } from 'react';
+import { Pressable, ScrollView, Text, View } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
 import { IconButton } from './components';
 import { addDays, dayKey, daysBetween, parseDay, shiftDay } from './dates';
@@ -11,6 +11,8 @@ import { coreIdsOn, hasCore, isFirstDay, isPerfectDay } from './program';
 import { useStore } from './store';
 import { accentStyles, colors, MIN_TAP, numBold, pixelBold } from './theme';
 import { rulesOn } from './progression';
+import WeekStory from './WeekStory';
+import { weekStory } from './weekStats';
 import { isRestDay, isVacation } from './wellbeing';
 
 const VIEWS = [
@@ -300,35 +302,60 @@ function PlanView({ state, onYear }) {
 
 const WEEKS = 8;
 const BAR_H = 110;
+const BAR_GAP = 6;
 
-/** Perfect days in each of the last weeks, Monday to Sunday, as bars out of 7. */
+/** Perfect days in each week, Monday to Sunday, as bars out of 7: the last ones, and all the way back to your first. A tap opens that week's story. */
 function WeeksView({ state }) {
   const today = dayKey(useNow());
+  const list = useRef(null);
+  const [width, setWidth] = useState(0);
+  const [story, setStory] = useState(null);
   const t = parseDay(today);
   const monday = addDays(t, -((t.getDay() + 6) % 7));
-  const weeks = Array.from({ length: WEEKS }, (_, i) => {
-    const from = addDays(monday, 7 * (i - WEEKS + 1));
+  const start = state.program?.startDay || today;
+  const count = Math.max(WEEKS, Math.floor(daysBetween(start, dayKey(addDays(monday, 6))) / 7) + 1);
+  const weeks = Array.from({ length: count }, (_, i) => {
+    const from = addDays(monday, 7 * (i - count + 1));
     const n = Array.from({ length: 7 }, (_, k) => dayKey(addDays(from, k))).filter((d) => dayStatus(state, d, today) === 'perfect').length;
-    return { from: dayKey(from), n };
+    return { from: dayKey(from), n, before: dayKey(addDays(from, 6)) < start }; // before you began there was nothing to win
   });
   const best = Math.max(...weeks.map((w) => w.n));
+  // With older ones, a slice of the next shows at the edge: there is more that way.
+  const shown = count > WEEKS ? WEEKS - 0.6 : WEEKS;
+  const wide = Math.max(0, (width - BAR_GAP * Math.ceil(shown - 1)) / shown);
+  const open = (w) => setStory(weekStory(state, w === weeks[count - 1] ? today : shiftDay(w.from, 6)));
   return (
     <View style={styles.fill}>
       <View style={styles.head}>
         <View style={styles.headText}>
-          <Text style={styles.title}>This week: {weeks[WEEKS - 1].n} perfect so far</Text>
-          <Text style={styles.muted}>
-            Best of the last {WEEKS} weeks: {best} of 7
-          </Text>
+          <Text style={styles.title}>This week: {weeks[count - 1].n} perfect so far</Text>
+          <Text style={styles.muted}>Your best: {best} of 7 · Tap a week to look back</Text>
         </View>
       </View>
-      <View style={styles.bars}>
+      <ScrollView
+        ref={list}
+        horizontal
+        showsHorizontalScrollIndicator={false}
+        onLayout={(e) => setWidth(e.nativeEvent.layout.width)}
+        // It starts on this week, and the older ones are to the left.
+        onContentSizeChange={() => list.current?.scrollToEnd({ animated: false })}
+        style={styles.shelf}
+        contentContainerStyle={styles.bars}
+      >
         {weeks.map((w, i) => {
-          const now = i === WEEKS - 1;
+          const now = i === count - 1;
           return (
-            <View key={w.from} style={styles.barCol} accessible accessibilityLabel={`${now ? 'This week' : `Week of ${shortDate(w.from)}`}: ${w.n} of 7 perfect days`}>
+            <Pressable
+              key={w.from}
+              onPress={() => open(w)}
+              disabled={w.before}
+              accessibilityRole="button"
+              accessibilityLabel={`${now ? 'This week' : `Week of ${shortDate(w.from)}`}: ${w.before ? 'before you started' : `${w.n} of 7 perfect days`}`}
+              accessibilityHint="Opens its story"
+              style={({ pressed }) => [styles.barCol, { width: wide }, w.before ? { opacity: 0.4 } : pressed && { opacity: 0.6 }]}
+            >
               <Text style={[styles.barValue, !w.n && { color: colors.muted }]} maxFontSizeMultiplier={1.3}>
-                {w.n}
+                {w.before ? ' ' : w.n}
               </Text>
               <View style={styles.barTrack}>
                 <View style={[styles.barFill, { height: `${(w.n / 7) * 100}%` }]} />
@@ -336,10 +363,11 @@ function WeeksView({ state }) {
               <Text style={[styles.barLabel, now && { color: colors.text, fontWeight: '700' }]} numberOfLines={1} adjustsFontSizeToFit maxFontSizeMultiplier={1.2}>
                 {now ? 'Now' : shortDate(w.from)}
               </Text>
-            </View>
+            </Pressable>
           );
         })}
-      </View>
+      </ScrollView>
+      <WeekStory story={story} onClose={() => setStory(null)} />
     </View>
   );
 }
@@ -373,8 +401,9 @@ const styles = accentStyles(() => ({
   stripWeek: { flex: 1, maxWidth: 22, gap: 3 },
   square: { width: '100%', aspectRatio: 1, borderRadius: 3 },
   squareToday: { borderWidth: 1.5, borderColor: colors.accentText },
-  bars: { flex: 1, flexDirection: 'row', gap: 6, marginTop: 10 },
-  barCol: { flex: 1, alignItems: 'center', gap: 6 },
+  shelf: { flex: 1, marginTop: 10 },
+  bars: { gap: BAR_GAP },
+  barCol: { alignItems: 'center', gap: 6 },
   barValue: { color: colors.text, fontSize: 14, ...numBold },
   barTrack: { width: '100%', maxWidth: 28, flex: 1, minHeight: BAR_H, borderRadius: 8, backgroundColor: colors.cardAlt, justifyContent: 'flex-end', overflow: 'hidden' },
   barFill: { backgroundColor: colors.accent2, borderRadius: 8 },

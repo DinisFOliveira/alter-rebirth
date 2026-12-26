@@ -36,7 +36,7 @@ const rays = (n, x, y, from, size) =>
   }).join(' ');
 
 const rgb = (hex) => [1, 3, 5].map((i) => parseInt(hex.slice(i, i + 2), 16));
-const mix = (a, b, t) => {
+export const mix = (a, b, t) => {
   const [x, y] = [rgb(a), rgb(b)];
   return `#${x.map((v, i) => Math.round(v + (y[i] - v) * t).toString(16).padStart(2, '0')).join('')}`;
 };
@@ -348,8 +348,11 @@ function draw(stage) {
   if (lv <= 3) add(body, at(SCARF_HANGS), '$scarf', line(c.ink, 1.4));
   if (lv >= 3) add(body, disc(100, core, reach), '$core');
   if (lv >= 6) add(body, star(100, core, 17, 13, 0.5), 'none', line('#FFFFFF', 1.2, 0.9));
-  if (lv >= 3) add(body, star(100, core, 8 + lv * 0.5, 5.5 + lv * 0.4), '#FFFFFF');
-  else add(body, star(100, core, 7, 5), [c.deep, c.mid][stage], line([c.ink, c.base][stage], 1));
+  const high = lv >= 3 ? 8 + lv * 0.5 : 7;
+  if (lv >= 3) add(body, star(100, core, high, 5.5 + lv * 0.4), '#FFFFFF', { chest: true });
+  else add(body, star(100, core, high, 5), [c.deep, c.mid][stage], { ...line([c.ink, c.base][stage], 1), chest: true });
+  // How it fills with the day's core habits, from the bottom: lit under the line, dark over it.
+  const chest = { y1: core + high, y2: core - high, lit: lv >= 3 ? '#FFFFFF' : c.pale, dark: c.ink, edge: c.light };
 
   // ---- Head ----
   if (lv <= 3) {
@@ -393,5 +396,5 @@ function draw(stage) {
   const count = lv < 4 ? 0 : lv < 6 ? 2 : lv < 9 ? 4 : 6;
   const sparks = count ? SPARKS.map((group) => group.slice(0, count)) : [];
 
-  return { c, defs, orbit, wings, body, face, sparks };
+  return { c, defs, orbit, wings, body, face, sparks, chest };
 }

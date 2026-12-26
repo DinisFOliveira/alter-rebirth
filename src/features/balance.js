@@ -18,6 +18,7 @@ export const LOW = 0.5;
 const GAP = 0.35; // between the best and the worst area: less than this is an even week
 const NEAR = 20; // minutes of sleep that don't matter
 const LEAST = 0.7; // of the calorie goal: a day under it was most likely not all logged
+const FAR_OVER = 0.1; // of the month's budget
 const plural = (n, word) => `${n} ${word}${n === 1 ? '' : 's'}`;
 
 const mean = (list) => list.reduce((a, b) => a + b, 0) / list.length;
@@ -28,7 +29,7 @@ function habitsArea(state, today, days) {
   if (!judged.length) return null;
   const share = (d) => coreFor(state, d).filter((id) => (state.completions?.[d] || []).includes(id)).length / coreFor(state, d).length;
   const perfect = judged.filter((d) => isPerfectDay(state, d)).length;
-  return { key: 'habits', icon: 'checkbox', label: 'Habits', tab: 'today', part: mean(judged.map(share)), note: `${perfect} of ${plural(judged.length, 'day')} perfect` };
+  return { key: 'habits', icon: 'checkbox', label: 'Habits', tab: 'today', part: mean(judged.map(share)), short: `${perfect} of ${judged.length} perfect`, note: `${perfect} of ${plural(judged.length, 'day')} perfect` };
 }
 
 function trainingArea(state, today, days) {
@@ -39,7 +40,7 @@ function trainingArea(state, today, days) {
   // Today's workout can still come: until it does, the seven days before today count too.
   const count = (list) => list.filter((d) => hasWork(sessions[d])).length;
   const n = Math.max(count(days), count(days.map((d) => shiftDay(d, -1))));
-  return { key: 'training', icon: 'barbell', label: 'Training', tab: 'train', view: 'workout', part: Math.min(1, n / need), note: `${n} of ${plural(need, 'workout')}` };
+  return { key: 'training', icon: 'barbell', label: 'Training', tab: 'train', view: 'workout', part: Math.min(1, n / need), short: `${n} of ${need}`, note: `${n} of ${plural(need, 'workout')}` };
 }
 
 function foodArea(state, today, days) {
@@ -59,14 +60,14 @@ function foodArea(state, today, days) {
     return (fits ? 0.5 : 0) + ((ate.protein ?? 0) >= foodTargets(state, d).protein * 0.95 ? 0.5 : 0);
   };
   const good = past.filter((d) => share(d) === 1).length;
-  return { key: 'food', icon: 'restaurant', label: 'Food', tab: 'train', view: 'calories', part: mean(past.map(share)), note: `${good} of ${plural(past.length, 'day')} on target` };
+  return { key: 'food', icon: 'restaurant', label: 'Food', tab: 'train', view: 'calories', part: mean(past.map(share)), short: `${good} of ${plural(past.length, 'day')}`, note: `${good} of ${plural(past.length, 'day')} on target` };
 }
 
 function sleepArea(state, days) {
   const nights = days.map((d) => sleepMinutes(state.sleep?.[d])).filter((m) => m > 0);
   if (nights.length < 3) return null;
   const good = nights.filter((m) => m >= SLEEP_GOAL_MIN - NEAR).length;
-  return { key: 'sleep', icon: 'moon', label: 'Sleep', tab: 'stats', part: good / nights.length, note: `${fmtDuration(Math.round(mean(nights)))} a night` };
+  return { key: 'sleep', icon: 'moon', label: 'Sleep', tab: 'stats', part: good / nights.length, short: fmtDuration(Math.round(mean(nights))), note: `${fmtDuration(Math.round(mean(nights)))} a night` };
 }
 
 function moneyArea(state, today, days) {
@@ -76,13 +77,19 @@ function moneyArea(state, today, days) {
   const { left } = monthSummary(state, today);
   const over = kinds.filter((k) => k === 'over').length;
   const part = 1 - over / kinds.length;
-  // A budget already gone is out of hand, however quiet this week was.
-  if (left != null && left < 0) return { key: 'money', icon: 'wallet', label: 'Money', tab: 'money', part: Math.min(part, 0.2), note: `${eur(Math.round(-left))} over this month` };
-  return { key: 'money', icon: 'wallet', label: 'Money', tab: 'money', part, note: over ? `${plural(over, 'day')} over budget` : 'Within budget' };
+  // A budget already gone counts however quiet this week was: slipping by a euro, out of hand from a tenth of it on.
+  if (left != null && left < 0) {
+    const far = Math.min(1, -left / state.money.budget / FAR_OVER);
+    const month = GOOD - 0.05 - far * (GOOD - 0.25);
+    const by = eur(Math.max(1, Math.round(-left)));
+    // It says the one that pulls the corner in, and a month out of hand before a day.
+    if (far === 1 || month <= part) return { key: 'money', icon: 'wallet', label: 'Money', tab: 'money', part: Math.min(month, part), short: `${by} over`, note: `${by} over this month` };
+  }
+  return { key: 'money', icon: 'wallet', label: 'Money', tab: 'money', part, short: over ? `${plural(over, 'day')} over` : 'In budget', note: over ? `${plural(over, 'day')} over budget` : 'Within budget' };
 }
 
 /**
- * The last seven days: { areas: [{ key, icon, label, tab, view, part (0 to 1), level, note }], weakest, strongest, lopsided },
+ * The last seven days: { areas: [{ key, icon, label, tab, view, part (0 to 1), level, short, note }], weakest, strongest, lopsided },
  * or null with fewer than two areas to compare. `lopsided`: one is going well while another is out of hand.
  */
 export function balance(state, today) {

@@ -39,6 +39,17 @@ export function rangeText(from, to) {
   return from.slice(0, 7) === to.slice(0, 7) ? `${at(from)} to ${at(to, 'long')}` : `${at(from, 'short')} to ${at(to, 'short')}`;
 }
 
+/** How a day shines: { kind, part }, see weekLights. */
+export function lightOf(state, day) {
+  const light = (kind, part = 0) => ({ kind, part });
+  if (isPerfectDay(state, day)) return light('perfect', 1);
+  if (isVacation(state, day)) return light('away');
+  const done = state.completions?.[day] || [];
+  const core = coreFor(state, day);
+  const part = core.length ? core.filter((id) => done.includes(id)).length / core.length : done.length ? 0.4 : 0;
+  return light(isRestDay(state, day) ? 'rest' : 'part', part);
+}
+
 /**
  * The seven lights of the week `end` is in: { day, letter, kind, part }. `part` (0 to 1) is how much of the day's
  * core habits was done, so a day that wasn't perfect still shines a little.
@@ -48,14 +59,7 @@ export function weekLights(state, end) {
   const start = weekSummary(state, end)?.from ?? end;
   return LETTERS.map((letter, i) => {
     const day = shiftDay(monday, i);
-    const light = (kind, part = 0) => ({ day, letter, kind, part });
-    if (day > end || day < start) return light('none');
-    if (isPerfectDay(state, day)) return light('perfect', 1);
-    if (isVacation(state, day)) return light('away');
-    const done = state.completions?.[day] || [];
-    const core = coreFor(state, day);
-    const part = core.length ? core.filter((id) => done.includes(id)).length / core.length : done.length ? 0.4 : 0;
-    return light(isRestDay(state, day) ? 'rest' : 'part', part);
+    return { day, letter, ...(day > end || day < start ? { kind: 'none', part: 0 } : lightOf(state, day)) };
   });
 }
 

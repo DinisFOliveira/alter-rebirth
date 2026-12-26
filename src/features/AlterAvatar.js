@@ -31,8 +31,20 @@ function Gradient({ id, g }) {
   );
 }
 
-/** A list of shapes from alterArt, with the gradients they use. Locked: only the outline, in black. */
-function Shapes({ art, list, id, small, locked }) {
+/** Lit from the bottom up to `part`, dark above it. For the star in the chest. */
+export function HalfLit({ id, y1, y2, lit, dark, part }) {
+  return (
+    <LinearGradient id={id} gradientUnits="userSpaceOnUse" x1={0} y1={y1} x2={0} y2={y2}>
+      <Stop offset={0} stopColor={lit} />
+      <Stop offset={part} stopColor={lit} />
+      <Stop offset={part} stopColor={dark} />
+      <Stop offset={1} stopColor={dark} />
+    </LinearGradient>
+  );
+}
+
+/** A list of shapes from alterArt, with the gradients they use. Locked: only the outline, in black. `star`: see AlterAvatar. */
+function Shapes({ art, list, id, small, locked, star }) {
   const shown = list.filter((p) => (locked ? p.sil : !(small && p.fine)));
   const used = locked ? [] : [...new Set(shown.filter((p) => p.f[0] === '$').map((p) => p.f.slice(1)))];
   return (
@@ -44,7 +56,14 @@ function Shapes({ art, list, id, small, locked }) {
           ))}
         </Defs>
       ) : null}
-      {shown.map((p, i) => (
+      {star == null || star >= 1 ? null : (
+        <Defs>
+          <HalfLit id={`${id}star`} {...art.chest} part={star} />
+        </Defs>
+      )}
+      {shown.map((p, i) => p.chest && star != null ? (
+        <Path key={i} d={p.d} fill={star >= 1 ? art.chest.lit : `url(#${id}star)`} stroke={star >= 1 ? undefined : art.chest.edge} strokeWidth={1} strokeLinejoin="round" />
+      ) : (
         <Path
           key={i}
           d={p.d}
@@ -131,18 +150,19 @@ export function AlterFigure(props) {
  * Locked alters (`locked`) are a plain black silhouette: no colour, no glow, no face.
  * With `label` it can be touched: a hop, a flash of light and a light tap back, and `onTouch`.
  * `round` is the size of the circle it can fill, where it is a portrait: only the pictures do that.
+ * `star` is how much of the light in its chest is lit, from 0 to 1 (whole without it): the drawn ones only.
  */
-export default function AlterAvatar({ stage = 0, size = 220, animated = true, mood = 'calm', locked = false, tag = '', label = '', onTouch, look, round = 0 }) {
+export default function AlterAvatar({ stage = 0, size = 220, animated = true, mood = 'calm', locked = false, tag = '', label = '', onTouch, look, round = 0, star }) {
   const style = look ?? alterStyle();
   const i = clampStage(stage);
   const props = { stage: i, size, animated, mood, locked, tag, label, onTouch };
   const pic = pictureOf(style, i);
   if (pic) return <AlterPicture {...props} lids={style !== 'mythic'} pic={pic} colors={stages(style)[i]} round={round} />;
-  return style === 'minimal' ? <AlterMinimal {...props} /> : <AlterDrawn {...props} />;
+  return style === 'minimal' ? <AlterMinimal {...props} star={star} /> : <AlterDrawn {...props} star={star} />;
 }
 
 /** The default ones, drawn in shapes: it also opens its wings a little. */
-function AlterDrawn({ stage: i, size, animated, mood, locked, tag, label, onTouch }) {
+function AlterDrawn({ stage: i, size, animated, mood, locked, tag, label, onTouch, star }) {
   const lv = i + 1;
   const art = alterArt(i);
   const id = `${tag}v${lv}`;
@@ -197,7 +217,7 @@ function AlterDrawn({ stage: i, size, animated, mood, locked, tag, label, onTouc
         <View style={StyleSheet.absoluteFill}>
           {sheet(
             <>
-              <Shapes art={art} list={body} id={`${id}b`} />
+              <Shapes art={art} list={body} id={`${id}b`} star={star} />
               <Mouth art={art} lv={lv} mood={mood} />
               {blinks ? null : <Eyes art={art} lv={lv} mood={mood} id={`${id}b`} />}
             </>

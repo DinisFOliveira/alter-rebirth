@@ -66,7 +66,7 @@ const styles = accentStyles(() => ({
   chips: { flexDirection: 'row', flexWrap: 'wrap', gap: 8 },
   chip: { minHeight: MIN_TAP, minWidth: MIN_TAP + 6, borderRadius: 13, paddingHorizontal: 14, alignItems: 'center', justifyContent: 'center', backgroundColor: colors.cardAlt, borderWidth: StyleSheet.hairlineWidth, borderColor: colors.border },
   wide: { width: '100%', alignItems: 'flex-start' },
-  narrow: { flex: 1, paddingHorizontal: 4 },
+  narrow: { flex: 1, minWidth: MIN_TAP, paddingHorizontal: 4 }, // six fit on one line of every iPhone
   on: { backgroundColor: colors.accent, borderColor: colors.accent },
   chipText: { color: colors.text, fontSize: 16, fontWeight: '600' },
   note: { color: colors.muted, fontSize: 14, textAlign: 'center', marginTop: 12 },

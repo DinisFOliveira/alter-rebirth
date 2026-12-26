@@ -1,12 +1,14 @@
 import React, { useState } from 'react';
-import { Pressable, StyleSheet, Text, View } from 'react-native';
+import { Animated, Pressable, StyleSheet, Text, View } from 'react-native';
 import Svg, { Defs, Ellipse, LinearGradient, Path, Stop } from 'react-native-svg';
 import { Ionicons } from '@expo/vector-icons';
 import { BODY_H, BODY_PATH, BODY_PLATES, BODY_W, EYES, JOINT_PATH, PART_PLATES, muscleAt } from './bodyMap';
 import { Card, ProgressBar } from './components';
+import { daysBetween } from './dates';
 import { MUSCLES, PARTS } from './exercises';
 import { dayName } from './moneyUi';
 import { shortDate } from './plan';
+import { useSlowClock, wave } from './slowClock';
 import { useStore } from './store';
 import { aimsOf, daysFor, daysForPart, halfText as half, lastTrained, muscleLoad, partsWeek } from './strength';
 import { accentStyles, colors, MIN_TAP, numBold } from './theme';
@@ -27,11 +29,32 @@ const mix = (a, b, t) =>
 const warm = () => (colors.accentText === colors.fire || colors.accentText === colors.gold ? colors.danger : colors.fire);
 const colorOf = (state) => (state === 'over' ? warm() : state === 'enough' ? mix(colors.accentText, '#FFFFFF', 0.4) : state === 'some' ? mix(colors.accent, colors.accentText, 0.3) : EMPTY);
 
+const RESTED = 2; // days
+const READY = '#8DF5D0';
+
+/** A light that breathes on the muscles that have rested. */
+function Ready({ plates }) {
+  const clock = useSlowClock(9000);
+  return (
+    <Animated.View style={[StyleSheet.absoluteFill, { opacity: wave(clock, 0.35, 1, 3) }]} pointerEvents="none">
+      <Svg width="100%" height="100%" viewBox={`0 0 ${BODY_W} ${BODY_H}`}>
+        {plates.map(({ d }) => (
+          <React.Fragment key={d}>
+            <Path d={d} fill={READY} fillOpacity={0.1} stroke={READY} strokeOpacity={0.22} strokeWidth={5} strokeLinejoin="round" />
+            <Path d={d} fill="none" stroke={READY} strokeOpacity={0.95} strokeWidth={1.3} strokeLinejoin="round" />
+          </React.Fragment>
+        ))}
+      </Svg>
+    </Animated.View>
+  );
+}
+
 /** One side of the body. A plate fills from the bottom up; full it shines, and too much turns it warm. */
-function Side({ side, loads, picked, onPick, tag, complex, outline }) {
+function Side({ side, loads, ready, picked, onPick, tag, complex, outline }) {
   const [size, setSize] = useState(null); // only to know where a tap is
   const drawn = complex ? PART_PLATES : BODY_PLATES;
   const plates = drawn[side].map((p, i) => ({ ...p, id: `${tag}${side}${i}`, load: loads[p.muscle] || { state: 'none', part: 0 } }));
+  const rested = ready?.length && !picked ? plates.filter((p) => ready.includes(p.muscle)) : [];
   const tap = (e) => {
     // The phone gives locationX; the browser's click only has offsetX.
     const x = e.nativeEvent.locationX ?? e.nativeEvent.offsetX;
@@ -83,16 +106,17 @@ function Side({ side, loads, picked, onPick, tag, complex, outline }) {
         ))}
         {side === 'front' ? EYES.map(([x, y]) => <Ellipse key={x} cx={x} cy={y} rx={3.4} ry={2.5} fill="#FFFFFF" />) : null}
       </Svg>
+      {rested.length ? <Ready plates={rested} /> : null}
     </Pressable>
   );
 }
 
-/** The body from the front and the back. `loads`: { muscle: { state, part, color, ring } } (see muscleLoad), color and ring only for ones of its own. `onPick(muscle or null)` is told what you tap. With an `outline` colour the ones you didn't pick don't fade. */
-export function BodyMap({ loads, picked = null, onPick, tag, width, complex = false, outline }) {
+/** The body from the front and the back. `loads`: { muscle: { state, part, color, ring } } (see muscleLoad), color and ring only for ones of its own. `onPick(muscle or null)` is told what you tap. With an `outline` colour the ones you didn't pick don't fade. The ones in `ready` breathe a soft light. */
+export function BodyMap({ loads, ready, picked = null, onPick, tag, width, complex = false, outline }) {
   return (
     <View style={[styles.bodies, width && { width }]}>
-      <Side side="front" {...{ loads, picked, onPick, tag, complex, outline }} />
-      <Side side="back" {...{ loads, picked, onPick, tag, complex, outline }} />
+      <Side side="front" {...{ loads, ready, picked, onPick, tag, complex, outline }} />
+      <Side side="back" {...{ loads, ready, picked, onPick, tag, complex, outline }} />
     </View>
   );
 }
@@ -126,6 +150,8 @@ export default function MuscleMap({ training, week, today, next }) {
   const done = asked.filter(isDone).length;
   const last = full ? full.last : lastTrained(training, today);
   const none = asked.filter((m) => !sets[m]);
+  // Two days without work and still something to do this week: these can take a workout today.
+  const ready = asked.filter((m) => !isDone(m) && last[m] && daysBetween(last[m], today) >= RESTED);
   const show = (on) => {
     setPicked(null);
     setPref('fullMuscles', on);
@@ -153,11 +179,11 @@ export default function MuscleMap({ training, week, today, next }) {
         accessibilityLabel={`Sets this week. ${KEYS.map((m) => `${all[m].label} ${half(sets[m])}${aims[m] ? ` of ${half(aims[m])}` : ''}`).join(', ')}`}
         style={styles.map}
       >
-        <BodyMap loads={loads} picked={picked} onPick={(m) => setPicked(m === picked ? null : m)} tag={complex ? 'full' : 'week'} complex={complex} />
+        <BodyMap loads={loads} ready={ready} picked={picked} onPick={(m) => setPicked(m === picked ? null : m)} tag={complex ? 'full' : 'week'} complex={complex} />
       </View>
       <View style={styles.panel}>
         {picked ? (
-          <Picked info={all[picked]} aim={aims[picked]} sets={sets[picked]} load={loads[picked]} last={last[picked]} days={complex ? daysForPart(training, picked) : daysFor(training, picked)} next={next} today={today} />
+          <Picked info={all[picked]} aim={aims[picked]} sets={sets[picked]} load={loads[picked]} last={last[picked]} ready={ready.includes(picked)} days={complex ? daysForPart(training, picked) : daysFor(training, picked)} next={next} today={today} />
         ) : (
           <>
             <View style={styles.legend}>
@@ -167,6 +193,12 @@ export default function MuscleMap({ training, week, today, next }) {
                   <Text style={styles.muted}>{label}</Text>
                 </View>
               ))}
+              {ready.length ? (
+                <View style={styles.legendItem}>
+                  <View style={[styles.dot, styles.readyDot]} />
+                  <Text style={styles.muted}>Rested</Text>
+                </View>
+              ) : null}
             </View>
             <Text style={[styles.muted, styles.center]} numberOfLines={2}>
               {none.length === asked.length
@@ -216,7 +248,7 @@ export default function MuscleMap({ training, week, today, next }) {
 const HINT = { none: 'Nothing yet this week', enough: 'Done for this week', over: 'More than enough: let it rest' };
 
 /** The muscle you tapped: its sets, when it last worked, and the workouts that train it (★ is next). */
-function Picked({ info, aim, sets, load, last, days, next, today }) {
+function Picked({ info, aim, sets, load, last, ready, days, next, today }) {
   const { label } = info;
   const when = last ? dayName(last, today) : null;
   return (
@@ -231,6 +263,7 @@ function Picked({ info, aim, sets, load, last, days, next, today }) {
         </Text>
       </View>
       <Text style={styles.muted} numberOfLines={1}>
+        {ready ? 'Rested, ready to go · ' : ''}
         {load.state === 'some' ? (aim ? `${half(aim - sets)} more to go` : 'An extra') : HINT[load.state]}
         {when ? ` · last trained ${when === shortDate(last) ? when : when.toLowerCase()}` : ' · never trained yet'}
       </Text>
@@ -260,6 +293,7 @@ const styles = accentStyles(() => ({
   legend: { flexDirection: 'row', justifyContent: 'center', gap: 16, marginBottom: 4 },
   legendItem: { flexDirection: 'row', alignItems: 'center', gap: 6 },
   dot: { width: 10, height: 10, borderRadius: 3 },
+  readyDot: { borderWidth: 1.5, borderColor: READY, backgroundColor: 'rgba(141, 245, 208, 0.18)' },
   pickedName: { color: colors.text, fontSize: 17, fontWeight: '700', flexShrink: 1 },
   pickedSets: { color: colors.text, fontSize: 20, ...numBold },
   more: { flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 4, minHeight: MIN_TAP, marginBottom: -10, borderTopWidth: StyleSheet.hairlineWidth, borderTopColor: colors.border, marginTop: 8 },

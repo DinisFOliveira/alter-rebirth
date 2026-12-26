@@ -20,8 +20,9 @@ import YesterdaySheet from './YesterdaySheet';
 /**
  * Ticking a habit by hand, the same everywhere (Today and the row under the alter): the buzz, the sound, the XP it earns,
  * the question when yesterday's is missing, and the number for "Weigh in". Put `sheet` in the screen: it is those two.
+ * `back`: the ticks are for yesterday, with nothing to ask.
  */
-export function useHabitTick() {
+export function useHabitTick({ back = false } = {}) {
   const { state, toggleHabit, togglePart, setPref, logWeight } = useStore();
   const [asking, setAsking] = useState(null); // { habit, part?, isLast? }: ticked, but yesterday is missing
   const [weighing, setWeighing] = useState(null); // "Weigh in", waiting for its number
@@ -102,15 +103,47 @@ export function useHabitTick() {
     else if (missedYesterday(habit)) setAsking({ habit });
     else tick(habit);
   };
-  const lastKg = Object.entries(state.body.weights).reduce((a, b) => (b[0] < today && (!a || b[0] > a[0]) ? b : a), null)?.[1] ?? null;
+  // Yesterday's, one by one, from the switch above the habits.
+  const isDoneBack = (h) => habitDone(state, h, yesterday);
+  const xpBack = (habit, next) => {
+    const saved = !isPerfectDay(state, yesterday) && isPerfectDay(next, yesterday);
+    const xp = (progression(next, today).earned[yesterday] ?? 0) - (progression(state, today).earned[yesterday] ?? 0);
+    showToast(saved ? '🔥 Yesterday is a perfect day now' : `${xp > 0 ? `+${xp} XP` : `✓ ${habit.name}`}  ·  for yesterday`);
+  };
+  const withTick = (habit) => ({ ...state, completions: { ...state.completions, [yesterday]: [...(state.completions[yesterday] || []), habit.id] } });
+  const tickBack = (habit) => {
+    const did = (state.completions[yesterday] || []).includes(habit.id);
+    Haptics.impactAsync(did ? Haptics.ImpactFeedbackStyle.Light : Haptics.ImpactFeedbackStyle.Medium).catch(() => {});
+    if (!did) {
+      playSound(sound);
+      xpBack(habit, withTick(habit));
+    }
+    LayoutAnimation.configureNext(LayoutAnimation.Presets.easeInEaseOut);
+    toggleHabit(habit.id, isWeekly(habit) && !isCounted(habit) && !did && isDoneBack(habit) ? weeklyDoneDay(state, habit.id, yesterday) : yesterday);
+  };
+  const onBack = (habit) => {
+    if (!isDoneBack(habit) && nameKey(habit.name) === nameKey(PLAN_HABITS.weighIn) && state.body.weights[yesterday] == null) setWeighing(habit);
+    else tickBack(habit);
+  };
+  const onPartBack = (habit, part, isLast) => {
+    const ticked = isDoneBack(habit) || state.parts?.[yesterday]?.[habit.id]?.includes(part);
+    Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light).catch(() => {});
+    if (!ticked) playSound(sound);
+    if (isLast) xpBack(habit, withTick(habit));
+    LayoutAnimation.configureNext(LayoutAnimation.Presets.easeInEaseOut);
+    togglePart(habit.id, part, yesterday);
+  };
+  const day = back ? yesterday : today;
+  const lastKg = Object.entries(state.body.weights).reduce((a, b) => (b[0] < day && (!a || b[0] > a[0]) ? b : a), null)?.[1] ?? null;
   const onWeighed = (kg) => {
     setWeighing(null);
-    if (kg == null) return tick(weighing);
+    if (kg == null) return back ? tickBack(weighing) : tick(weighing);
     Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Medium).catch(() => {});
     playSound(sound);
-    xpToast(weighing, weighLine(state.body.weights, today, kg));
+    if (back) xpBack(weighing, withTick(weighing));
+    else xpToast(weighing, weighLine(state.body.weights, today, kg));
     LayoutAnimation.configureNext(LayoutAnimation.Presets.easeInEaseOut);
-    return logWeight(today, kg);
+    return logWeight(day, kg);
   };
   const onPart = (habit, part, isLast) => {
     const ticked = isDone(habit) || state.parts?.[today]?.[habit.id]?.includes(part);
@@ -141,5 +174,5 @@ export function useHabitTick() {
       <YesterdaySheet asking={asking?.habit ?? null} onPick={onPickDay} onClose={() => setAsking(null)} />
     </>
   );
-  return { isDone, onToggle, onPart, xpToast, sound, sheet };
+  return back ? { isDone: isDoneBack, onToggle: onBack, onPart: onPartBack, xpToast, sound, sheet } : { isDone, onToggle, onPart, xpToast, sound, sheet };
 }

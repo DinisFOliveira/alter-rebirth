@@ -17,7 +17,7 @@ const SPARKS = [
 ];
 
 /** The first alters: a plain figure that gains one thing per level. For a 200 x 200 drawing. */
-export function MinimalFigure({ stage = 0, mood = 'calm', locked = false, tag = '' }) {
+export function MinimalFigure({ stage = 0, mood = 'calm', locked = false, tag = '', star = 1 }) {
   const i = Math.max(0, Math.min(stage, STAGES.length - 1));
   const lv = i + 1;
   const s = locked ? { ...STAGES[i], color: '#000000', glow: '#000000' } : STAGES[i];
@@ -29,12 +29,18 @@ export function MinimalFigure({ stage = 0, mood = 'calm', locked = false, tag = 
   const eye = bright ? '#FFE08A' : '#FFFFFF';
   // Ids are per level (and `tag`), so two alters on one screen never share a gradient.
   const id = (n) => `${tag}${n}${lv}`;
+  // The light in the chest fills with the day's core habits.
+  const core = 3 + lv * 0.7;
   return (
     <>
       <Defs>
         <LinearGradient id={id('body')} x1="0" y1="0" x2="0" y2="1">
           <Stop offset="0%" stopColor={s.color} stopOpacity={1} />
           <Stop offset="100%" stopColor={s.glow} stopOpacity={1} />
+        </LinearGradient>
+        <LinearGradient id={id('core')} gradientUnits="userSpaceOnUse" x1={0} y1={132 + core} x2={0} y2={132 - core}>
+          <Stop offset={star} stopColor="#FFFFFF" stopOpacity={0.9} />
+          <Stop offset={star} stopColor={s.glow} stopOpacity={0.9} />
         </LinearGradient>
       </Defs>
 
@@ -106,7 +112,9 @@ export function MinimalFigure({ stage = 0, mood = 'calm', locked = false, tag = 
       {/* Chest: an emblem from 6, the core from 3 (glowing from 4) */}
       {!locked && lv >= 6 ? <Path d="M100 116 L112 132 L100 148 L88 132 Z" stroke="#FFFFFF" strokeOpacity={0.7} strokeWidth={1.5} fill="none" /> : null}
       {!locked && lv >= 4 ? <Circle cx="100" cy="132" r={8 + lv * 0.9} fill="#FFFFFF" fillOpacity={0.18} /> : null}
-      {!locked && lv >= 3 ? <Circle cx="100" cy="132" r={3 + lv * 0.7} fill="#FFFFFF" fillOpacity={0.85} /> : null}
+      {!locked && lv >= 3 ? (
+        <Circle cx="100" cy="132" r={core} fill={star >= 1 ? '#FFFFFF' : `url(#${id('core')})`} fillOpacity={star >= 1 ? 0.85 : 1} stroke={star >= 1 ? undefined : '#FFFFFF'} strokeOpacity={0.7} strokeWidth={1} />
+      ) : null}
 
       {/* Halo at 10 */}
       {lv >= 10 ? <Ellipse cx="100" cy="32" rx="24" ry="6" stroke={locked ? '#000000' : '#FFF3C4'} strokeWidth={3} fill="none" /> : null}
@@ -115,7 +123,7 @@ export function MinimalFigure({ stage = 0, mood = 'calm', locked = false, tag = 
 }
 
 /** A minimalistic alter that breathes. See AlterAvatar for what it takes. */
-export default function AlterMinimal({ stage, size, animated, mood, locked, tag, label, onTouch }) {
+export default function AlterMinimal({ stage, size, animated, mood, locked, tag, label, onTouch, star }) {
   const s = STAGES[stage];
   const lv = stage + 1;
   const { a, touch } = useLife(animated && !locked, mood === 'asleep', onTouch);
@@ -139,7 +147,7 @@ export default function AlterMinimal({ stage, size, animated, mood, locked, tag,
       )}
       <Animated.View style={{ transform: [{ scale: go(a.breathe, [1, 1.035]) }] }}>
         <Svg width={size} height={size} viewBox="0 0 200 200">
-          <MinimalFigure stage={stage} mood={mood} locked={locked} tag={tag} />
+          <MinimalFigure stage={stage} mood={mood} locked={locked} tag={tag} star={star} />
         </Svg>
       </Animated.View>
       {mood === 'asleep' && !locked ? <Zzz drift={a.drift} size={size} color={s.color} /> : null}

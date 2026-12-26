@@ -8,13 +8,20 @@ import { shareDrawing } from './shareDrawing';
 import { useFullScreen } from './sheets';
 import WeekCard, { CARD_H, CARD_W } from './WeekCard';
 import WeekPage, { Arrive, Backdrop } from './WeekPages';
+import YearCard from './YearCard';
+import YearPage, { YearBackdrop } from './YearPages';
 import { accentStyles, colors, MIN_TAP, num, pixel } from './theme';
 
 const native = Platform.OS !== 'web';
 const SOFT = Easing.bezier(0.22, 1, 0.36, 1);
 
+// How each kind of story looks.
+const WEEK = { Back: Backdrop, Page: WeekPage, Card: WeekCard, next: 'NEXT WEEK', share: (s, p) => ({ name: `week-${s.to}`, message: `My week, ${s.range}: ${[...p.lines, `${p.big} XP`].join(', ')}. Level ${p.level}, ${p.rank}.` }) };
+const YEAR = { Back: YearBackdrop, Page: YearPage, Card: YearCard, next: 'NEXT YEAR', share: (s, p) => ({ name: `year-${s.year}`, message: `My ${s.year}: ${p.lines.join(', ')}. Level ${p.level}, ${p.rank}.` }) };
+const lookOf = (story) => (story.year ? YEAR : WEEK);
+
 /**
- * Your week, full screen, one page at a time (see weekStats.js for what is in it). Tap the right side to go on, the
+ * Your week (weekStats.js) or your whole year (yearStats.js), full screen, one page at a time. Tap the right side to go on, the
  * left side to go back; swipe down, or tap the cross, to close. `story` null keeps it shut. `onEnd` runs on its last page.
  */
 export default function WeekStory({ story, onClose, onEnd }) {
@@ -104,7 +111,7 @@ function Pages({ story, still, onClose, onEnd }) {
         .map((i) => (
           <StoryPage key={i} story={story} index={i} on={i === at} still={still} width={width} height={height} insets={insets} onGo={go} onClose={onClose} />
         ))}
-      <Bars count={count} at={at} top={insets.top} range={story.range} onClose={onClose} />
+      <Bars count={count} at={at} top={insets.top} kicker={story.kicker} range={story.range} onClose={onClose} />
     </Animated.View>
   );
 }
@@ -112,6 +119,7 @@ function Pages({ story, still, onClose, onEnd }) {
 /** One page with its background, and what a tap on it does. */
 export function StoryPage({ story, index, on = true, still, width, height, insets, onGo, onClose }) {
   const page = story.pages[index];
+  const { Back, Page } = lookOf(story);
   const [fade] = useState(() => new Animated.Value(still ? 1 : 0));
   useEffect(() => {
     if (!on || still) return;
@@ -134,7 +142,7 @@ export function StoryPage({ story, index, on = true, still, width, height, inset
   return (
     <Animated.View style={[StyleSheet.absoluteFill, { opacity: fade }]} pointerEvents={on ? 'auto' : 'none'} accessibilityElementsHidden={!on} importantForAccessibility={on ? 'auto' : 'no-hide-descendants'}>
       <View style={StyleSheet.absoluteFill} pointerEvents="none">
-        <Backdrop page={page} width={width} height={height} />
+        <Back page={page} width={width} height={height} />
       </View>
       <Pressable
         onPress={tap}
@@ -149,7 +157,7 @@ export function StoryPage({ story, index, on = true, still, width, height, inset
         <End page={page} story={story} width={width} height={height} top={top} bottom={bottom} still={still} onClose={onClose} />
       ) : (
         <View style={StyleSheet.absoluteFill} pointerEvents="none" accessibilityElementsHidden importantForAccessibility="no-hide-descendants">
-          <WeekPage page={page} story={story} width={width} height={height} top={top} bottom={bottom} still={still} />
+          <Page page={page} story={story} width={width} height={height} top={top} bottom={bottom} still={still} />
         </View>
       )}
     </Animated.View>
@@ -157,7 +165,7 @@ export function StoryPage({ story, index, on = true, still, width, height, inset
 }
 
 /** Where you are in the story, the days it is about, and the way out. */
-export function Bars({ count, at, top, range, onClose }) {
+export function Bars({ count, at, top, kicker = 'YOUR WEEK', range, onClose }) {
   return (
     <View style={[styles.top, { paddingTop: top + 10 }]} pointerEvents="box-none">
       <View style={styles.bars} pointerEvents="none">
@@ -167,7 +175,7 @@ export function Bars({ count, at, top, range, onClose }) {
       </View>
       <View style={styles.topRow} pointerEvents="box-none">
         <Text style={styles.kicker} pointerEvents="none" numberOfLines={1} maxFontSizeMultiplier={1.2}>
-          YOUR WEEK
+          {kicker}
         </Text>
         <Text style={styles.range} pointerEvents="none" numberOfLines={1} maxFontSizeMultiplier={1.2}>
           {range}
@@ -180,17 +188,12 @@ export function Bars({ count, at, top, range, onClose }) {
   );
 }
 
-/** The last page: the week in a picture to share, and one thing for the next. */
+/** The last page: the week or the year in a picture to share, and one thing for the next. */
 function End({ page, story, width, height, top, bottom, still, onClose }) {
   const svg = useRef(null);
   const wide = Math.min(width - 72, ((height - top - bottom - 276) * CARD_W) / CARD_H, 330);
-  const share = () =>
-    shareDrawing(svg.current, {
-      name: `week-${story.to}`,
-      width: CARD_W * 4,
-      height: CARD_H * 4,
-      message: `My week, ${story.range}: ${[...page.lines, `${page.big} XP`].join(', ')}. Level ${page.level}, ${page.rank}.`,
-    });
+  const { Card, next, share: words } = lookOf(story);
+  const share = () => shareDrawing(svg.current, { ...words(story, page), width: CARD_W * 4, height: CARD_H * 4 });
   const { focus } = page;
   return (
     <View style={[styles.end, { paddingTop: top, paddingBottom: bottom }]} pointerEvents="box-none">
@@ -201,7 +204,7 @@ function End({ page, story, width, height, top, bottom, still, onClose }) {
           </Text>
         </Arrive>
         <Arrive at={150} from="pop" ms={700} still={still}>
-          <WeekCard story={story} width={wide} svgRef={svg} />
+          <Card story={story} width={wide} svgRef={svg} />
         </Arrive>
       </View>
       <View pointerEvents="none" accessibilityElementsHidden importantForAccessibility="no-hide-descendants">
@@ -211,7 +214,7 @@ function End({ page, story, width, height, top, bottom, still, onClose }) {
           </View>
           <View style={{ flex: 1 }}>
             <Text style={styles.focusKicker} maxFontSizeMultiplier={1.2}>
-              NEXT WEEK
+              {next}
             </Text>
             <Text style={styles.focusTitle} numberOfLines={2} maxFontSizeMultiplier={1.2}>
               {focus.title}

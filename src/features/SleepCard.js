@@ -1,5 +1,6 @@
-import React, { useState } from 'react';
-import { Pressable, Text, View } from 'react-native';
+import React, { useEffect, useState } from 'react';
+import { AppState, Pressable, Text, View } from 'react-native';
+import { Ionicons } from '@expo/vector-icons';
 import { Button, Card } from './components';
 import { fmtDuration, minutesBetween, shiftTime } from './clock';
 import { dayKey } from './dates';
@@ -36,10 +37,19 @@ export function TimeStepper({ label, value, onChange }) {
  * Shown from 04:00 to 14:00.
  */
 export default function SleepCard({ onMinimumDay }) {
-  const { state, logSleep } = useStore();
+  const { state, logSleep, setPref } = useStore();
   const now = useNow();
   const today = dayKey(now);
   const saved = state.sleep?.[today];
+  // Read once, it makes room for the habits: from the next time you open the app it is one line. A tap opens it again.
+  const read = state.prefs?.nightRead === today;
+  const [open, setOpen] = useState(false);
+  const toRead = !!saved && !read;
+  useEffect(() => {
+    if (!toRead) return undefined;
+    const sub = AppState.addEventListener('change', (s) => s === 'background' && setPref('nightRead', today));
+    return () => sub.remove();
+  }, [toRead, today, setPref]);
   const [edit, setEdit] = useState(null); // { bed, wake } once you touch the steppers
   const [changing, setChanging] = useState(false);
   const [hidden, setHidden] = useState(false);
@@ -62,6 +72,19 @@ export default function SleepCard({ onMinimumDay }) {
       ) : null}
     </View>
   ) : null;
+
+  if (saved && !changing && read && !open && !late) {
+    const mins = sleepMinutes(saved);
+    return (
+      <Pressable onPress={() => setOpen(true)} accessibilityRole="button" accessibilityLabel={`Last night: ${fmtDuration(mins)}. See more`} style={({ pressed }) => [styles.line, pressed && { opacity: 0.6 }]}>
+        <Text style={styles.title}>😴 {fmtDuration(mins)}</Text>
+        <Text style={[styles.range, { flex: 1 }]}>
+          {saved.bed} → {saved.wake}
+        </Text>
+        <Ionicons name="chevron-down" size={18} color={colors.muted} />
+      </Pressable>
+    );
+  }
 
   if (saved && !changing) {
     const mins = sleepMinutes(saved);
@@ -165,6 +188,7 @@ function Bedtime({ now }) {
 }
 
 const styles = accentStyles(() => ({
+  line: { flexDirection: 'row', alignItems: 'center', gap: 10, minHeight: 52, paddingHorizontal: 18, marginBottom: 14, backgroundColor: colors.card, borderRadius: 18, borderWidth: 1, borderColor: colors.border },
   rowBetween: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center' },
   title: { color: colors.text, fontSize: 17, fontWeight: '700' },
   change: { minHeight: MIN_TAP, minWidth: MIN_TAP, justifyContent: 'center', alignItems: 'flex-end' },

@@ -1,7 +1,8 @@
 // What makes an alter look alive, whatever it is drawn with: breathing, blinking, sparks, and a hop when touched.
-import { useEffect, useState, useSyncExternalStore } from 'react';
+import { useContext, useEffect, useState, useSyncExternalStore } from 'react';
 import { AccessibilityInfo, Animated, Easing, Platform } from 'react-native';
 import * as Haptics from 'expo-haptics';
+import { SeenContext } from './nav';
 
 const native = Platform.OS !== 'web';
 
@@ -22,6 +23,12 @@ const subscribe = (l) => {
   }
   return () => listeners.delete(l);
 };
+
+/** Whether to stand still: the phone asks for less motion, or it is on a page you don't see. */
+export function useStill() {
+  const seen = useContext(SeenContext);
+  return useSyncExternalStore(subscribe, () => still, () => false) || !seen;
+}
 
 const BLINK_MS = 11000;
 // Two blinks in eleven seconds, the second one double: how shut the eyes are, from 0 to 1.
@@ -49,7 +56,7 @@ export function lookOf(lv, mood) {
  * touch does (`onTouch` too). `asleep`: it breathes slowly.
  */
 export function useLife(animated, asleep = false, onTouch) {
-  const reduced = useSyncExternalStore(subscribe, () => still, () => false);
+  const reduced = useStill();
   const alive = animated && !reduced;
   const [a] = useState(() => ({
     breathe: new Animated.Value(0),

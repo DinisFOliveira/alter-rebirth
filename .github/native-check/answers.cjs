@@ -2,17 +2,11 @@
  * node .github/native-check/answers.cjs <the app's data folder> <bundle id>: what the app wrote down after testReminders
  * pressed the buttons of three reminders with the app closed. Fails when an answer got lost.
  */
-const { createHash } = require('node:crypto');
-const fs = require('node:fs');
-const path = require('node:path');
 const load = require('./load.cjs');
+const saved = require('./saved.cjs');
 
 const { dayKey } = load('dates');
-const [, , data, bundle] = process.argv;
-const KEY = 'alter-rebirth-state-v2';
-const folder = path.join(data, 'Library/Application Support', bundle, 'RCTAsyncLocalStorage_V1');
-// AsyncStorage keeps what is long in a file of its own.
-const state = JSON.parse(JSON.parse(fs.readFileSync(path.join(folder, 'manifest.json'), 'utf8'))[KEY] ?? fs.readFileSync(path.join(folder, createHash('md5').update(KEY).digest('hex')), 'utf8'));
+const state = saved(process.argv[2], process.argv[3]);
 const today = dayKey();
 const id = (name) => state.habits.find((h) => h.name === name).id;
 const times = state.tickedAt?.[today] || {};

@@ -34,8 +34,8 @@ function Stat({ value, label }) {
   );
 }
 
-/** The top of a finished workout: how it went, without anything to fill in. `race`: how it left you among your friends (raceLine in raceOrders.js), or null. `onKeep`: puts today's changes in the program, null when there are none. `complex`: the muscles in full (see MuscleMap). */
-export default function WorkoutDone({ training, weights, day, today, alterName, onMenu, race = null, onKeep = null, complex = false }) {
+/** The top of a finished workout: how it went, without anything to fill in. `race`: how it left you among your friends (raceLine in raceOrders.js), or null. `onKeep`: puts today's changes in the program, null when there are none. `complex`: the muscles in full (see MuscleMap). `past`: one from before, looked at again (OldWorkout.js), with only what it was. */
+export default function WorkoutDone({ training, weights, day, today, alterName, onMenu, race = null, onKeep = null, complex = false, past = false }) {
   const r = workoutReport(training, weights, day);
   if (!r) return null;
   const best = against(r, today);
@@ -55,12 +55,12 @@ export default function WorkoutDone({ training, weights, day, today, alterName, 
     <Card style={styles.card}>
       <View style={styles.head}>
         <View style={{ flex: 1 }}>
-          <Text style={styles.kicker}>WORKOUT DONE</Text>
+          {past ? null : <Text style={styles.kicker}>WORKOUT DONE</Text>}
           <Text style={styles.name} numberOfLines={1}>
             {r.name}
           </Text>
         </View>
-        <IconButton icon="ellipsis-horizontal" label="Workout options" onPress={onMenu} />
+        {onMenu ? <IconButton icon="ellipsis-horizontal" label="Workout options" onPress={onMenu} /> : null}
       </View>
       <View style={styles.stats}>
         {r.minutes ? <Stat value={r.minutes} label={r.minutes === 1 ? 'minute' : 'minutes'} /> : null}
@@ -97,7 +97,7 @@ export default function WorkoutDone({ training, weights, day, today, alterName, 
 
       {muscles.length ? (
         <View style={styles.worked} accessible accessibilityLabel={`What you trained: ${muscles.map(([m, n]) => `${all[m].label}, ${halfText(n)} ${n === 1 ? 'set' : 'sets'}`).join('. ')}`}>
-          <BodyMap loads={loads} tag={complex ? 'doneFull' : 'done'} complex={complex} width={176} />
+          <BodyMap loads={loads} tag={`${past ? 'old' : 'done'}${complex ? 'Full' : ''}`} complex={complex} width={176} />
           <View style={{ flex: 1, gap: 5 }}>
             {shown.map(([m, n]) => (
               <View key={m} style={styles.muscle}>
@@ -111,9 +111,11 @@ export default function WorkoutDone({ training, weights, day, today, alterName, 
           </View>
         </View>
       ) : null}
+      {past ? null : (
       <Text style={styles.alter}>
         {alterName}: &quot;{r.records.length > 1 ? 'We are getting strong. Now eat and sleep.' : r.records.length ? 'I felt that. Now eat and sleep.' : 'Good work. Now eat, sleep, grow.'}&quot;
       </Text>
+      )}
       {onKeep ? (
         <Pressable onPress={onKeep} accessibilityRole="button" style={({ pressed }) => [styles.keep, { opacity: pressed ? 0.6 : 1 }]}>
           <Text style={styles.keepText}>Do today&apos;s exercises from now on</Text>

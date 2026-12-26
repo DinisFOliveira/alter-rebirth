@@ -24,7 +24,7 @@ import { REMINDERS, timeOf } from './reminderTimes';
 import { roughReminder } from './quitRules';
 import { isReviewed } from './review';
 import { sleepMinutes } from './sleep';
-import { lateTime } from './tickTimes';
+import { IN_A_ROW } from './tickTimes';
 import { activeProgram, exerciseInfo, hasWork, lastTime, nextDay, sessionsPerWeek, weekStart, weekVolume } from './training';
 import { haircutStatus } from './life';
 import { badDayAvailable, isRestDay, isVacation, minimumDone, minimumIds } from './wellbeing';
@@ -263,9 +263,10 @@ export function autoNote(state, habit) {
   if (own) return own === 'train' ? `On your usual training days, at ${at}.` : `At ${at}, if you have not done it yet.`;
   const check = checkTime(state);
   const core = !!state.program?.coreIds?.includes(habit.id);
-  if (!at || (check && core && toMin(at) >= toMin(check) - APART)) return check && core ? `In the check before you go to bed, at ${check}.` : 'Off for now: it has no usual time yet.';
+  if (check && core && at && toMin(at) >= toMin(check) - APART) return `In the check before you go to bed, at ${check}.`;
+  if (!at) return `${check && core ? `Only in the check at ${check}` : 'Quiet'} until you do it ${IN_A_ROW} times in a row at about the same hour.`;
   if (isWeekly(habit)) return `At ${at}, on a day your week needs it.`;
-  return `At ${at}, only if it is still open.${lateTime(state, habit.id) ? '' : ' It learns your usual time.'}`;
+  return `At ${at}, a little after your usual hour, only if it is still open.`;
 }
 
 /** The reminders of the habits themselves (see habitReminders.js). The ones you asked for come whatever the other settings are. */

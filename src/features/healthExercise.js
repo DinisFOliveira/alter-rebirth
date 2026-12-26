@@ -1,13 +1,15 @@
 /**
  * The workouts of your watch, and of other apps, in the day's exercise (pure logic). They come from Apple Health:
- *   nutrition.exercise[day] = [{ id, name, kcal }] what you typed, and [{ id: 'h…', name, kcal, minutes, at, from: 'health', strength? }].
+ *   nutrition.exercise[day] = [{ id, name, kcal }] what you typed, and [{ id: 'h…', name, kcal, minutes, at, from: 'health', strength?, guess? }].
+ * `guess`: Health gave no calories (it may not be allowed to), so they are worked out from the minutes and your weight.
  * One you took away stays as { id, gone: true }, so it doesn't come back with the next look at Health.
  */
 import { nowHHMM } from './clock';
 import { dayKey } from './dates';
 
-const SHORT = 5; // minutes: started by mistake
+const SHORT = 1; // minutes: started by mistake
 const SAME = 0.1; // typed over from the watch: the same calories, give or take a rounding
+const GUESSED = 0.35; // the same, next to a guess
 
 /** What Apple calls them (HKWorkoutActivityType), said in a word or two. The numbers are checked in modules/alter-health/tests. */
 export const ACTIVITY = {
@@ -23,6 +25,13 @@ export const ACTIVITY = {
   76: 'Fitness gaming', 77: 'Dance', 78: 'Dance', 79: 'Pickleball', 80: 'Cooldown',
 };
 
+/** How hard each one is, in METs over resting: about the middle of what the Compendium of Physical Activities gives. */
+const HARD = {
+  4: 4.5, 6: 6, 8: 6.5, 9: 6, 11: 6, 13: 6, 14: 5, 16: 4, 21: 3.5, 22: 3, 23: 7, 24: 5, 28: 7, 34: 6, 35: 6, 36: 7, 37: 8, 39: 6, 41: 7, 43: 7, 44: 7,
+  46: 6, 47: 3, 48: 6, 51: 3, 52: 2.5, 57: 1.5, 58: 2, 59: 3, 62: 1.3, 63: 7, 64: 9, 65: 7, 66: 2, 68: 7, 69: 5, 72: 2, 73: 6, 77: 5, 78: 4, 79: 4, 80: 1.5,
+};
+const guess = (w, kg) => Math.round((HARD[w.type] ?? (w.strength ? 4 : w.cardio ? 6 : w.stretch ? 1.5 : 3)) * kg * (w.minutes / 60));
+
 const nameOf = (w) => ACTIVITY[w.type] || (w.strength ? 'Strength training' : w.cardio ? 'Cardio' : w.stretch ? 'Stretching' : 'Workout');
 const shared = (a, b) => Math.min(a.end, b.end) - Math.max(a.start, b.start);
 
@@ -33,28 +42,29 @@ const once = (list) =>
     .reduce((kept, w) => (kept.some((k) => shared(k, w) > Math.min(k.end - k.start, w.end - w.start) / 2) ? kept : [...kept, w]), [])
     .sort((a, b) => a.start - b.start);
 
-const entryOf = (w) => ({
+const entryOf = (w, kg) => ({
   id: `h${w.start}`,
   name: nameOf(w),
-  kcal: Math.round(w.kcal),
+  kcal: Math.round(w.kcal) || guess(w, kg),
   minutes: Math.round(w.minutes),
   at: nowHHMM(new Date(w.start)),
   from: 'health',
   ...(w.strength ? { strength: true } : {}),
+  ...(Math.round(w.kcal) ? {} : { guess: true }),
 });
 
 const isTyped = (e) => !e.gone && e.from !== 'health';
 
 /**
  * The nutrition with the workouts Health has for `days` (today first). The very same object when nothing is new.
- * One without calories has nothing to say here, and one you had typed over from the watch already isn't counted twice.
+ * One without calories gets a guess for someone of `kg`, and one you had typed over from the watch already isn't counted twice.
  * `first`: this never ran before, so an earlier day you filled in by hand stays the way you left it.
  */
-export function withHealthExercise(nutrition, workouts, days, { first = false } = {}) {
+export function withHealthExercise(nutrition, workouts, days, { first = false, kg = 70 } = {}) {
   // No workouts at all is more often Health not being allowed to say than two weeks without one.
   if (!workouts?.length) return nutrition;
   const found = {};
-  for (const w of once(workouts.filter((x) => x.minutes >= SHORT && Math.round(x.kcal) > 0))) (found[dayKey(new Date(w.start))] ??= []).push(entryOf(w));
+  for (const w of once(workouts.filter((x) => x.minutes >= SHORT))) (found[dayKey(new Date(w.start))] ??= []).push(entryOf(w, kg));
   const before = nutrition?.exercise || {};
   const gone = new Set(days.flatMap((d) => before[d] || []).filter((e) => e.gone).map((e) => e.id));
   const after = { ...before };
@@ -62,7 +72,7 @@ export function withHealthExercise(nutrition, workouts, days, { first = false } 
   days.forEach((day, back) => {
     const had = before[day] || [];
     const typed = had.filter(isTyped);
-    const fresh = first && back > 0 && typed.length ? [] : (found[day] || []).filter((e) => !gone.has(e.id) && !typed.some((x) => Math.abs(x.kcal - e.kcal) <= e.kcal * SAME));
+    const fresh = first && back > 0 && typed.length ? [] : (found[day] || []).filter((e) => !gone.has(e.id) && !typed.some((x) => Math.abs(x.kcal - e.kcal) <= e.kcal * (e.guess ? GUESSED : SAME)));
     const list = [...fresh, ...had.filter((e) => e.from !== 'health')];
     if (JSON.stringify(list) === JSON.stringify(had)) return;
     changed = true;

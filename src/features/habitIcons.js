@@ -186,6 +186,7 @@ const NAMES = {
   'morning sunlight': 'sun',
   'phone-free morning': 'alarm',
   'reply to friends': 'send',
+  'side project': 'laptop',
   'sleep schedule': 'bed-zzz',
   study: 'study',
   sunscreen: 'sun-cream',
