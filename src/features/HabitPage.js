@@ -10,7 +10,7 @@ import { dayKey, parseDay } from './dates';
 import { hillAt } from './gardenArt';
 import GoalRow from './GoalRow';
 import { goalOf } from './habitGoals';
-import { Hill, NightSky, Plant } from './HabitGarden';
+import { Hill, NightSky, Plant } from './GardenScene';
 import { PauseRow, ReminderRow } from './HabitReminder';
 import { STAGES, habitStats, heatMap } from './habitStats';
 import { timesOf } from './habitWeek';
