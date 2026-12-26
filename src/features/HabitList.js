@@ -15,6 +15,7 @@ import { useHealth } from './health';
 import { countedToday } from './healthData';
 import { shiftDay } from './dates';
 import { dayTitle } from './dayLine';
+import { habitsThen } from './dayBack';
 import { habitsOn, pauseOn } from './pauses';
 import { showToast } from './toast';
 import { habitDone, isCounted, weekOf } from './habitWeek';
@@ -46,8 +47,9 @@ const ease = () => LayoutAnimation.configureNext(LayoutAnimation.Presets.easeInE
  * its title opens or folds it. Hold a habit's circle to tick it (or tap it, with prefs.holdTick off), tap its
  * name for its page, hold it for the menu; ▶ counts down a habit that has a time.
  * isDone(habit), onToggle(habit), onPart(habit, part, isLast), coreAction(habit) => { label, onPress } | null
+ * `back`: the list is yesterday's (`today` is its day), to fill in what was done and never ticked. `days`: the switch between the two.
  */
-export default function HabitList({ today, now, coreIds, dayIds, focusId, minimumDay, isDone, onToggle, onPart, onTimer, onTimerEnd, onTimerReset, onGoal, onShort, coreAction, onEdit, onDelete, onAdd, adding, children }) {
+export default function HabitList({ today, now, back = false, days, coreIds, dayIds, focusId, minimumDay, isDone, onToggle, onPart, onTimer, onTimerEnd, onTimerReset, onGoal, onShort, coreAction, onEdit, onDelete, onAdd, adding, children }) {
   const { state, setPref, updateHabit, pauseHabit, resumeHabit } = useStore();
   const counts = withWater(useHealth().counts, state, today);
   const [folds, setFolds] = useState({}); // { 'day:group': folded } once you tap a title
@@ -58,8 +60,8 @@ export default function HabitList({ today, now, coreIds, dayIds, focusId, minimu
   const running = runningTimer(state)?.id;
 
   const isMain = (h) => coreIds.has(h.id) || dayIds.has(h.id) || h.id === focusId;
-  const mine = habitsOn(state, today);
-  const away = state.habits.filter((h) => !mine.includes(h));
+  const mine = back ? habitsThen(state, today) : habitsOn(state, today);
+  const away = back ? [] : state.habits.filter((h) => !mine.includes(h));
   const canFilter = mine.some(isMain);
   const coreOnly = canFilter && !!state.prefs?.coreOnly;
   const shown = coreOnly ? mine.filter(isMain) : mine;
@@ -140,7 +142,7 @@ export default function HabitList({ today, now, coreIds, dayIds, focusId, minimu
         <Text style={styles.heading} accessibilityRole="header">
           Habits
         </Text>
-        <Text style={styles.count} accessibilityLabel={`${doneCount} of ${asked.length} done today`}>
+        <Text style={styles.count} accessibilityLabel={`${doneCount} of ${asked.length} done ${back ? 'yesterday' : 'today'}`}>
           {doneCount}/{asked.length}
         </Text>
         <View style={{ flex: 1 }} />
@@ -166,6 +168,7 @@ export default function HabitList({ today, now, coreIds, dayIds, focusId, minimu
           </Pressable>
         ) : null}
       </View>
+      {days}
       <ProgressBar value={asked.length ? doneCount / asked.length : 0} color={colors.accent2} height={6} />
       {!coreOnly && asked.length && doneCount === asked.length ? <Text style={styles.allDone}>Every habit done 🎉</Text> : null}
 
@@ -202,7 +205,7 @@ export default function HabitList({ today, now, coreIds, dayIds, focusId, minimu
               ? null
               : g.rows.map((r, i) => {
                   const h = r.habit;
-                  const minutes = minutesOf(h);
+                  const minutes = back ? null : minutesOf(h); // nothing to count down on a day that is over
                   return (
                     <HabitRow
                       // Remounts when its countdown starts or stops, so it always shows the right time.
@@ -280,7 +283,7 @@ export default function HabitList({ today, now, coreIds, dayIds, focusId, minimu
       ) : null}
 
       <Text style={styles.foot}>
-        {hidden ? `${hidden} more habit${hidden === 1 ? '' : 's'} hidden. ` : ''}{hold ? 'Hold a circle to tick it, a name to edit it.' : 'Tap a circle to tick it, hold a name to edit it.'}
+        {back ? `What you tick here counts for ${dayTitle(today)}. ` : ''}{hidden ? `${hidden} more habit${hidden === 1 ? '' : 's'} hidden. ` : ''}{hold ? 'Hold a circle to tick it, a name to edit it.' : 'Tap a circle to tick it, hold a name to edit it.'}
       </Text>
       <HoldMenu menu={menu} onClose={() => setMenu(null)} />
       <HabitPage

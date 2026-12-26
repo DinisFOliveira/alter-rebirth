@@ -19,7 +19,8 @@ export function withTickTimes(prev, next, now = new Date()) {
   if (!added.length && !removed.length) return next;
   const times = { ...(next.tickedAt?.[today] || {}) };
   for (const id of removed) delete times[id];
-  for (const id of added) times[id] = nowHHMM(now);
+  // One ticked while the app was closed comes with its own time (see widgetTicks.js).
+  for (const id of added) times[id] ||= nowHHMM(now);
   const first = shiftDay(today, 1 - TIMES_KEPT);
   const kept = Object.fromEntries(Object.entries(next.tickedAt || {}).filter(([d]) => d >= first && d !== today));
   return { ...next, tickedAt: Object.keys(times).length ? { ...kept, [today]: times } : kept };
@@ -30,33 +31,39 @@ const LATEST = 30; // the last month of ticks: a new routine shows soon
 const NIGHT = 4 * 60; // 00:30 comes after 23:30, so a day of times starts at 04:00
 const SPREAD = 180; // the middle half within three hours, or there is no usual time
 
-/** The minutes since 04:00 at which it was ticked lately, earliest first; empty with too few to say anything. */
-function lately(state, habitId) {
-  const mins = Object.keys(state.tickedAt || {})
+/** The minutes since 04:00 at which it was ticked, the latest day last. */
+const timesOf = (state, habitId) =>
+  Object.keys(state.tickedAt || {})
     .sort()
     .map((d) => state.tickedAt[d]?.[habitId])
     .filter((t) => typeof t === 'string')
     .slice(-LATEST)
-    .map((t) => (toMin(t) - NIGHT + 1440) % 1440)
-    .sort((a, b) => a - b);
-  return mins.length < MIN_TIMES ? [] : mins;
-}
+    .map((t) => (toMin(t) - NIGHT + 1440) % 1440);
 const partOf = (mins, part) => mins[Math.round((mins.length - 1) * part)];
 const toFive = (mins) => Math.round(mins / 5) * 5;
 
 /** The hour a habit usually gets done, 'HH:MM' to the nearest 5 minutes; null with few times, or times all over the day. */
 export function usualTime(state, habitId) {
-  const mins = lately(state, habitId);
-  if (!mins.length || partOf(mins, 0.75) - partOf(mins, 0.25) > SPREAD) return null;
+  const mins = timesOf(state, habitId).sort((a, b) => a - b);
+  if (mins.length < MIN_TIMES || partOf(mins, 0.75) - partOf(mins, 0.25) > SPREAD) return null;
   return fromMin(toFive(partOf(mins, 0.5) + NIGHT));
 }
 
-const MOSTLY = 0.8;
-const LATER = 15;
-/** The hour by which it is done four days in five, and a little: past it, today is not going as usual. Null with few times. */
-export function lateTime(state, habitId) {
-  const mins = lately(state, habitId);
-  if (!mins.length) return null;
+/** How many times in a row at about the same hour make it a habit's hour. */
+export const IN_A_ROW = 4;
+const LOOKED_AT = IN_A_ROW + 1; // once it has its hour, one odd day doesn't take it away
+const WITHIN = 120; // an hour to each side
+const AFTER = 15;
+
+/**
+ * The hour to ask about a habit, 'HH:MM': a little after you have usually done it. Only for one you did at about the same
+ * hour `IN_A_ROW` times in a row; null for the others, since any hour would be a guess.
+ */
+export function hourOf(state, habitId) {
+  const mins = timesOf(state, habitId).slice(-LOOKED_AT).sort((a, b) => a - b);
+  // The most of them that fit in the two hours: all, or all but the earliest or the latest.
+  const fits = [mins, mins.slice(1), mins.slice(0, -1)].find((m) => m.length >= IN_A_ROW && m[m.length - 1] - m[0] <= WITHIN);
+  if (!fits) return null;
   // After midnight belongs to the next day already: the latest it can be is five to.
-  return fromMin(Math.min(toFive(partOf(mins, MOSTLY) + NIGHT + LATER), 1440 - 5));
+  return fromMin(Math.min(toFive(fits[fits.length - 1] + NIGHT + AFTER), 1440 - 5));
 }

@@ -52,14 +52,14 @@ export const RULES = {
  * - fair: firm, and being one core habit short (of 3 or more) is no miss: the bonus slips SLIP days. The core habits
  *   share CORE_XP a day, the others give a little up to EXTRA_MAX, and a workout counts by its sets.
  * - work: fair, and warm-up sets don't count in a workout.
- * - gentle: fair, and nothing is ever taken away: no strikes, no relapses. Under fair, a rough day (state.badDays,
+ * - gentle: work, and nothing is ever taken away: no strikes, no relapses (see gentle.js). Under the others, a rough day (state.badDays,
  *   one a week) goes by these.
  */
 const FIRST = { missCap: Infinity, relapseMax: Infinity, keepHalf: false, byMinute: false, shared: false, gentle: false };
 const FIRM = { ...FIRST, missCap: 3, relapseMax: 500, keepHalf: true, byMinute: true };
 const FAIR = { ...FIRM, shared: true };
 const WORK = { ...FAIR, workOnly: true };
-const GENTLE = { ...FAIR, gentle: true };
+const GENTLE = { ...WORK, gentle: true };
 const ROUGH = { ...GENTLE, rough: true };
 export const RULE_SETS = { first: FIRST, firm: FIRM, fair: FAIR, work: WORK, gentle: GENTLE };
 /** The rules everyone moves to, from the day this version arrives. */
@@ -205,6 +205,7 @@ function replay(state, today) {
   for (let i = 0; i <= days; i += 1) {
     const d = dayKey(addDays(parseDay(first), i));
     const rules = rulesOn(state, d);
+    if (rules.gentle && !rules.rough) strikes = 0;
     const parts = dayParts(state, d, xpById, rules);
     const vacation = isVacation(state, d);
     // Days without core habits (none picked yet) aren't judged either.
@@ -274,7 +275,6 @@ function replay(state, today) {
           continue;
         }
         if (rules.gentle) {
-          strikes = 0;
           missesInRow = 0;
           events.push({ day: d, type: 'miss', xp: 0, text: 'Missed day' });
           continue;
@@ -333,6 +333,7 @@ function replay(state, today) {
     missCost: rules.gentle ? 0 : RULES.missPenalty * Math.min(rules.missCap, missesInRow + 1),
     missRelapses: !rules.gentle && strikes + 1 >= RULES.strikesToRelapse,
     events: events.slice(-8).reverse(),
+    relapses: events.filter((e) => e.type === 'relapse').map((e) => e.day),
     judgeFrom,
     earned,
     todayVacation,
