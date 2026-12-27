@@ -344,7 +344,7 @@ function SetRow({ set, label, type, prev, hasLast, target, info, finished, name,
 /** One exercise of today's workout: its tips and its set rows. */
 /**
  * `logKg` false: a quick workout, sets are only ticked (no KG or RIR).
- * `onSetCount(n)` is told the new number of working sets after one is added or deleted.
+ * `onSetCount(n)` is told the new number of working sets after one is added or deleted, and may give back what undoes it.
  * Once its last set is ticked it folds into one line, so the next exercise is there without scrolling
  * (`onFold`, and `onPlace(y)` for where the card is). Tap the line to open it again.
  * `current`: where the exercise you're on is, to bring this one forward.
@@ -429,8 +429,12 @@ export function ExerciseCard({ ex, index, current, count, day, training, finishe
         destructive: true,
         onPress: () => {
           actions.removeSet(day, index, j);
-          showToast('Set deleted', { label: 'Undo', onPress: () => actions.putBackSet(day, index, j, s) });
-          if (s.type !== 'warmup') onSetCount?.(works.length - 1);
+          const planBack = s.type !== 'warmup' ? onSetCount?.(works.length - 1) : null;
+          const undo = () => {
+            actions.putBackSet(day, index, j, s);
+            planBack?.();
+          };
+          showToast('Set deleted', { label: 'Undo', onPress: undo });
         },
       },
     ]);

@@ -207,21 +207,27 @@ export default function TrainScreen() {
   };
 
   // Sets added or deleted: offer to make it the plan, so it needn't be done every time.
-  // "Just today" is remembered for that exercise until the next workout.
+  // "Just today" is remembered for that exercise until the next workout. Gives back what an Undo does to the plan.
   const [keepToday, setKeepToday] = useState([]);
   const askPlanSets = (name, n) => {
-    if (!session || session.program !== program.id || keepToday.includes(name) || !(n >= 1)) return;
+    if (!session || session.program !== program.id || keepToday.includes(name) || !(n >= 1)) return null;
     const d = program.days.find((x) => x.id === session.day);
     const planned = d?.exercises.find((e) => e.name === name);
-    if (!planned || planned.sets === n) return;
+    if (!planned || planned.sets === n) return null;
+    let changed = false;
+    const change = () => {
+      changed = true;
+      store.setPlannedSets(program.id, d.id, name, n);
+    };
     Alert.alert(
-      `${n} sets from now on?`,
+      `${n} ${n === 1 ? 'set' : 'sets'} from now on?`,
       `${name} in ${d.name} has ${planned.sets} ${planned.sets === 1 ? 'set' : 'sets'} in ${program.name}. Change it to ${n}, so you don't have to every time?`,
       [
         { text: 'Just today', style: 'cancel', onPress: () => setKeepToday((k) => [...k, name]) },
-        { text: 'Change plan', isPreferred: true, onPress: () => store.setPlannedSets(program.id, d.id, name, n) },
+        { text: 'Change plan', isPreferred: true, onPress: change },
       ]
     );
+    return () => changed && store.setPlannedSets(program.id, d.id, name, planned.sets);
   };
 
   const finish = () => {
