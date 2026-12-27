@@ -105,7 +105,7 @@ export default function FocusWeek({ today }) {
             {back === 0 ? 'This week' : back === 1 ? 'Last week' : `Week of ${shortDate(monday)}`}
           </Text>
           <Text style={styles.sub}>
-            {week.minutes ? focusText(week.minutes) : back ? 'A quiet week' : 'Each block draws its own stars'}
+            {week.minutes ? focusText(week.minutes) : back ? 'A quiet week' : 'No focus yet'}
             {week.usual && week.minutes ? `   ╌╌ usual day ${focusText(week.usual)}` : ''}
           </Text>
         </View>

@@ -6,6 +6,7 @@ import { Ionicons } from '@expo/vector-icons';
 import AlterAvatar from './AlterAvatar';
 import AlterFire from './AlterFire';
 import Scenery from './Scenery';
+import { Feet } from './ShadowWall';
 import { stages, stageIndexFor, wornStage } from './alter';
 import { useStill } from './alterLife';
 import { fireOf, starOf } from './fire';
@@ -154,6 +155,7 @@ export default function AlterCover({ shown, onOpen }) {
           <View style={{ width: size, height: size }}>
             <AlterFire size={size} {...fireOf(state, today, asleep)} colors={stage} animated={shown} tag="cover" />
             <AlterAvatar stage={stageIndex} size={size} mood={asleep ? 'asleep' : moodKey} star={starOf(state, today)} animated={shown} tag="cover" />
+            <Feet colors={stage} size={size} width={width} tag="cover" />
           </View>
         </Animated.View>
 

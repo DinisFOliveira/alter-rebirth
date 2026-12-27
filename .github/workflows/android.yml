@@ -1,0 +1,95 @@
+name: Android
+
+# The app for Android, for whoever has no Android Studio. Push any commit to the branch `android-check`: one job makes
+# the APK for phones and leaves it in the branch `android-apk`, the other opens the app in an emulator, walks through it
+# with made-up data and leaves the pictures in `android-check-shots`, in a folder with the run's number.
+# No secret is used. It is signed with the key every React Native project starts with, the same in each run, so a new
+# version installs over the last one. A store would want a key of its own.
+
+on:
+  push:
+    branches: ["android-check"]
+
+permissions:
+  contents: read
+
+env:
+  SHOTS_BRANCH: android-check-shots
+  APK_BRANCH: android-apk
+  KEEP_RUNS: 8
+
+concurrency:
+  group: android
+  cancel-in-progress: false
+
+jobs:
+  apk:
+    name: APK for phones
+    if: "!contains(github.event.head_commit.message, 'only emulator')"
+    runs-on: ubuntu-24.04
+    timeout-minutes: 60
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+      - uses: ./.github/android-check/build
+        with:
+          abi: arm64-v8a
+          out: alter-rebirth.apk
+      - name: Leave it in its branch
+        env:
+          TOKEN: ${{ github.token }}
+        run: |
+          work="$(mktemp -d)"
+          cp alter-rebirth.apk "$work/"
+          cd "$work"
+          printf 'Alter Rebirth for Android, build %s, from %s\n' "$GITHUB_RUN_NUMBER" "$GITHUB_SHA" > README.md
+          git init -q
+          git config user.name android-check
+          git config user.email android-check@localhost
+          git add -A .
+          git commit -q -m "Android build $GITHUB_RUN_NUMBER [skip ci]"
+          git push -q --force "https://x-access-token:$TOKEN@github.com/$GITHUB_REPOSITORY.git" HEAD:refs/heads/$APK_BRANCH
+
+  emulator:
+    name: The app in an emulator
+    runs-on: ubuntu-24.04
+    timeout-minutes: 75
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+      - uses: ./.github/android-check/build
+        with:
+          abi: x86_64
+          out: emulator.apk
+      - name: Let the emulator use the processor
+        run: |
+          echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm4all.rules
+          sudo udevadm control --reload-rules
+          sudo udevadm trigger --name-match=kvm
+      - name: Walk through it
+        uses: reactivecircus/android-emulator-runner@v2
+        env:
+          MESSAGE: ${{ github.event.head_commit.message }}
+        with:
+          api-level: 35
+          target: google_apis
+          arch: x86_64
+          profile: pixel_7
+          ram-size: 4096M
+          cores: 3
+          disable-animations: true
+          emulator-options: -no-window -gpu swiftshader_indirect -no-snapshot -noaudio -no-boot-anim -camera-back none
+          script: node .github/android-check/walk.cjs emulator.apk /tmp/native-check/out
+      - name: Leave the pictures in their branch
+        if: always()
+        env:
+          TOKEN: ${{ github.token }}
+        run: |
+          mkdir -p /tmp/native-check/out
+          bash .github/native-check/publish.sh android /tmp/native-check/out

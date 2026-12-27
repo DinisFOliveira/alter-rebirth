@@ -1,8 +1,9 @@
 import { Ionicons } from '@expo/vector-icons';
 import { useNavigation, useRouter } from 'expo-router';
 import { useContext, useEffect, useLayoutEffect, useRef, useSyncExternalStore } from 'react';
-import { Keyboard, Platform, Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
+import { BackHandler, Keyboard, Platform, Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
 
+import KeyboardRoom from './KeyboardRoom';
 import { TabContext } from './nav';
 import { accentStyles, colors, MIN_TAP } from './theme';
 
@@ -98,12 +99,16 @@ export function useFullScreen(on) {
   }, [on]);
 }
 
-/** Inside a sheet: while `on`, swiping down doesn't close it, so half-finished changes aren't lost by accident. It needs its own way out. */
+/** Inside a sheet: while `on`, swiping down (or Android's back) doesn't close it, so half-finished changes aren't lost by accident. It needs its own way out. */
 export function useSheetLock(on) {
   const navigation = useNavigation();
   useEffect(() => {
     navigation.setOptions({ gestureEnabled: !on });
-    return () => navigation.setOptions({ gestureEnabled: true });
+    const back = on && Platform.OS === 'android' ? BackHandler.addEventListener('hardwareBackPress', () => true) : null;
+    return () => {
+      back?.remove();
+      navigation.setOptions({ gestureEnabled: true });
+    };
   }, [on, navigation]);
 }
 
@@ -148,13 +153,24 @@ export function SheetScreen({ id }) {
  * `headerStyle` needs a background so the list scrolls under it.
  */
 export function SheetScroll({ header, headerStyle, contentStyle, children, ...rest }) {
+  const scroll = useRef(null);
   // The wrapping View matters on the iPhone: a ScrollView that is the sheet's first content draws nothing.
   // It must stay a real view: a plain View is flattened away on native, so `collapsable={false}`.
   return (
     <View style={{ flex: 1 }} collapsable={false}>
-      <ScrollView style={{ flex: 1 }} stickyHeaderIndices={[0]} keyboardShouldPersistTaps="handled" automaticallyAdjustKeyboardInsets {...rest}>
+      <ScrollView
+        ref={scroll}
+        style={{ flex: 1 }}
+        stickyHeaderIndices={[0]}
+        keyboardShouldPersistTaps="handled"
+        automaticallyAdjustKeyboardInsets
+        // Android: dragging the list moves the list, and the sheet only from its top.
+        nestedScrollEnabled
+        {...rest}
+      >
         <View style={headerStyle}>{header}</View>
         <View style={contentStyle}>{children}</View>
+        <KeyboardRoom scroll={scroll} />
       </ScrollView>
     </View>
   );

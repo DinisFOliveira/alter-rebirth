@@ -4,7 +4,7 @@ const { inRoot } = require('./harness.cjs');
 
 /** Files that talk to the phone, the store or the screen: they have tests of their own. */
 const NOT_SUMS =
-  /^(store|saved|health|reminders|backup|toast|links|nav|now|tickSound|useHabitTick|webAlert|slowClock|sheets|components|foodApi|t212|shareDrawing|memo|liveRest|barcode|pdfText|inflate|theme|demo|moneyUi|planUi)\.js$/;
+  /^(store|saved|health|reminders|backup|toast|links|nav|now|tickSound|useHabitTick|alertBox|slowClock|sheets|components|foodApi|t212|shareDrawing|memo|liveRest|barcode|pdfText|inflate|theme|demo|moneyUi|planUi)\.js$/;
 const TAKES_STATE = /^\s*(async )?function \w*\(state\b|^\s*\(?state\b/;
 const SECOND_PARAMETER = /\(\s*state\s*,\s*(\{?\s*\w+)/;
 const IS_A_DAY = /^(today|day|key|now|from|to|)$/;

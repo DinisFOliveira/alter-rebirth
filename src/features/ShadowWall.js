@@ -1,5 +1,6 @@
 import React from 'react';
-import { Defs, LinearGradient, RadialGradient, Rect, Stop } from 'react-native-svg';
+import { View } from 'react-native';
+import Svg, { Defs, LinearGradient, RadialGradient, Rect, Stop } from 'react-native-svg';
 import { mix } from './alterArt';
 
 /**
@@ -52,5 +53,30 @@ export function FloorArt({ width: w, height: h, id, floor = 0.88 }) {
       </Defs>
       <Rect width={w} height={h} fill={`url(#${id}floor)`} />
     </>
+  );
+}
+
+/**
+ * The same dark over the figure's own end, for inside its square (`size`), from one side of the scene to the other (`width`):
+ * the figure, its light and its flames all go out together. Nothing under the alters that have no wall.
+ */
+export function Feet({ colors: c, size, width, tag = '' }) {
+  if (!c.ink || !(width > 0)) return null;
+  const height = size * 0.34;
+  return (
+    <View pointerEvents="none" style={{ position: 'absolute', left: (size - width) / 2, top: size * 0.8, width, height }}>
+      <Svg width={width} height={height}>
+        <Defs>
+          <LinearGradient id={`${tag}feet`} x1="0" y1="0" x2="0" y2="1">
+            <Stop offset={0} stopColor={INK} stopOpacity={0} />
+            <Stop offset={0.28} stopColor={INK} stopOpacity={0.5} />
+            <Stop offset={0.5} stopColor={INK} stopOpacity={1} />
+            <Stop offset={0.62} stopColor={INK} stopOpacity={1} />
+            <Stop offset={1} stopColor={INK} stopOpacity={0} />
+          </LinearGradient>
+        </Defs>
+        <Rect width={width} height={height} fill={`url(#${tag}feet)`} />
+      </Svg>
+    </View>
   );
 }

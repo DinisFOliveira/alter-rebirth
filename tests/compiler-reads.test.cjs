@@ -22,7 +22,7 @@ const FINE = new Set([
   'HoldMenu: menu',
   'SleepCard: saved',
   'Bedtime: offer',
-  'WebAlertHost: alert',
+  'AlertHost: alert',
 ]);
 const HOW = {
   presets: [[packagePath('babel-preset-expo'), { 'react-compiler': {} }]],

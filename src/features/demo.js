@@ -8,7 +8,7 @@
 import { stageIndexFor } from './alter';
 import { myScores, withMembers } from './board';
 import { fromMin, toMin } from './clock';
-import { dayKey, parseDay, shiftDay } from './dates';
+import { dayKey, daysBetween, parseDay, shiftDay } from './dates';
 import { EXERCISES } from './exercises';
 import { ALL_HABITS, DEFAULT_CORE, PLAN_HABITS, PRESETS_VERSION, SKINCARE, SLEEP_HABIT, STEPS_HABIT, WATER_HABIT } from './habitPresets';
 import { milestoneAt } from './habitStats';
@@ -21,7 +21,7 @@ import { placesOf, pointsFor, pointsIn, worth } from './strongest';
 import { exerciseInfo, fromLibrary, makeSession, weekStart } from './training';
 import { STEPS, walletTotal } from './wallet';
 
-export const DEMO_VERSION = 32;
+export const DEMO_VERSION = 35;
 
 const DAYS = 135;
 const GOOD = 0.75; // of the days; on the others some things still get done, which makes it about 75% in all
@@ -462,8 +462,24 @@ function makeUp(seed, now, share) {
   ];
   const total = walletTotal({ accounts });
   const worth = {};
-  for (const { day, i, share } of days) if (i % 6 === 2) worth[day] = r2(total * (0.62 + 0.36 * share) + around(0, 90));
+  // Three years of saving before that, a little every week, with the summers it went out again.
+  const saved = 160;
+  const old = daysBetween(days[0].day, today);
+  for (let w = 1; w <= saved; w += 1) {
+    const grown = 0.62 * (1 - w / (saved + 12));
+    worth[shiftDay(today, -old - w * 7)] = r2(total * Math.max(0.04, grown + 0.035 * Math.sin(w / 4)) + around(0, 30));
+  }
+  // Some of it is invested, so it moves nearly every day.
+  let drift = 0;
+  for (const { day, i, share } of days) {
+    drift = drift * 0.86 + around(0, total * 0.012);
+    if (i % 7 !== 3) worth[day] = r2(total * (0.62 + 0.374 * share) + drift * (1 - 0.8 * share));
+  }
   worth[today] = total;
+  // And a few times today.
+  const ticks = [];
+  for (let ms = at + 7.5 * 60 * 60000; ms < now.getTime() - 20 * 60000; ms += whole(35, 80) * 60000) ticks.push([ms, r2(total * (1 - 0.006 * (1 - ticks.length / 14)) + around(0, total * 0.0022))]);
+  ticks.push([now.getTime() - 9 * 60000, total]);
   const goals = [
     { id: 'demo-trip', name: 'Trip to Japan', target: 1800, saved: whole(60, 95) * 10, by: shiftDay(today, 200) },
     { id: 'demo-fund-goal', name: 'Emergency fund', target: 3000, saved: whole(40, 52) * 50, by: null },
@@ -485,6 +501,10 @@ function makeUp(seed, now, share) {
     nutrition: { goal, diary, exercise, foods: [], recent: [], done: Object.fromEntries(days.filter((d) => d.day !== today && d.good && diary[d.day]).map((d) => [d.day, true])), notes: {} },
     training,
     board: demoBoard(training, today, 'Alex'),
+    tips: {
+      Skincare: [{ id: 'demo-tip-1', name: 'Humidifier', text: 'On in winter while I sleep. My face stopped peeling in January.', part: 'Night' }],
+      Gym: [{ id: 'demo-tip-2', name: 'Bench', text: 'Feet back and shoulder blades together before I unrack it.' }],
+    },
     sleep,
     water,
     journal,
@@ -499,7 +519,7 @@ function makeUp(seed, now, share) {
       { id: 'demo-q2', name: 'Late scrolling', startedAt: now.getTime() - 9.6 * DAY_MS, bestMs: 18 * DAY_MS, cleanMs: 26 * DAY_MS, resets: 2, plan: { pull: 'bed', instead: 'Phone in another room' } },
     ],
     money: {
-      log, noSpend, budget: 520, income: 1150, goals, accounts, worth, movedKept: 0, stepSeen: Math.max(...STEPS.filter((s) => s <= total)),
+      log, noSpend, budget: 520, income: 1150, goals, accounts, worth, ticks, movedKept: 0, stepSeen: Math.max(...STEPS.filter((s) => s <= total)),
       subs: [
         { id: 'demo-s1', name: 'Gym', amount: 29.9, dayOfMonth: 1, since: first },
         { id: 'demo-s2', name: 'Music', amount: 7.99, dayOfMonth: 12, since: first },

@@ -3,6 +3,7 @@
  * its Keychain like the ones in accountKey.js. What is sent is what `myScores` in board.js makes, and nothing more.
  */
 import { AccountError, askService, keyStore, readJson } from './accountKey';
+import { PHONE } from './phone';
 
 /** Where the server is. Empty when there is none, and then only development shows the leaderboard. */
 const SERVER = process.env.EXPO_PUBLIC_BOARD_URL || 'https://alter-rebirth-leaderboard.krackeyy.workers.dev';
@@ -36,7 +37,7 @@ async function enter(path, name, scores) {
     await store.save({ code, key });
   } catch {
     await ask(`/${code}/me`, 'DELETE', null, key).catch(() => {});
-    throw new AccountError('net', 'The iPhone couldn’t keep the key of the group. Try again.');
+    throw new AccountError('net', `The ${PHONE} couldn’t keep the key of the group. Try again.`);
   }
   return { code, id, members };
 }

@@ -3,32 +3,31 @@ import { Alert, Modal, Platform, Pressable, StyleSheet, Text, View } from 'react
 import { accentStyles, colors, MIN_TAP, radius } from './theme';
 
 /**
- * In the browser Alert.alert does nothing, so every question in the app (start a workout, finish,
- * menus) would be a dead button there. On the web it opens this app-drawn dialog instead (the
- * browser's own confirm() can be blocked, as in Claude's preview pane). Mounted once in app/_layout.
- * On the iPhone the real Alert is untouched and this renders nothing.
+ * The app's own box for questions and menus, wherever it isn't an iPhone. In the browser Alert.alert does nothing, so every
+ * question in the app would be a dead button; Android shows three buttons at most and drops the rest, without a word.
+ * Mounted once in app/_layout. On the iPhone the real Alert is untouched and this renders nothing.
  */
-const web = Platform.OS === 'web';
+const drawn = Platform.OS !== 'ios';
 let show = null; // set while the host is mounted
 
-if (web) {
+if (drawn) {
   Alert.alert = (title, message, buttons) => {
     const list = buttons?.length ? buttons : [{ text: 'OK' }];
     if (show) show({ title, message, buttons: list });
-    else if (typeof window !== 'undefined') window.alert(message ? `${title}\n\n${message}` : title);
+    else if (Platform.OS === 'web') window.alert(message ? `${title}\n\n${message}` : title);
   };
 }
 
-export function WebAlertHost() {
+export function AlertHost() {
   const [alert, setAlert] = useState(null);
   useEffect(() => {
-    if (!web) return undefined;
+    if (!drawn) return undefined;
     show = setAlert;
     return () => {
       show = null;
     };
   }, []);
-  if (!web || !alert) return null;
+  if (!drawn || !alert) return null;
 
   const cancel = alert.buttons.find((b) => b.style === 'cancel');
   // Cancel last, like the iPhone's action sheets.

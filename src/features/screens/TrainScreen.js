@@ -4,6 +4,7 @@ import * as Haptics from 'expo-haptics';
 import { useKeepAwake } from 'expo-keep-awake';
 import { Ionicons } from '@expo/vector-icons';
 import { Button, Card, IconButton, KeyboardDoneBar, PageSheet, ProgressBar, PromptModal, Segments, Title, showActions } from '../components';
+import KeyboardRoom from '../KeyboardRoom';
 import { isCutting } from '../nutrition';
 import { shortDate } from '../plan';
 import { fmt, fmtSet } from '../planUi';
@@ -426,7 +427,7 @@ export default function TrainScreen() {
                       <Text style={styles.cardTitle}>🏋️ {sessionName(session)}</Text>
                       <Text style={styles.muted}>
                         {minutes != null ? `${minutes} min · ` : ''}
-                        {loggedSets}/{plannedSets} sets{loggedSets ? '' : ' · tick ✓ as you go'}
+                        {loggedSets}/{plannedSets} sets
                         {prsToday.length ? ` · 🏆 ${prsToday.length} ${prsToday.length === 1 ? 'record' : 'records'}` : ''}
                       </Text>
                     </View>
@@ -571,6 +572,7 @@ export default function TrainScreen() {
           />
         </>
       )}
+      <KeyboardRoom />
     </ScrollView>
   );
 }

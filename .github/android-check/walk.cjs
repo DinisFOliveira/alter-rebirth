@@ -1,0 +1,364 @@
+/**
+ * node .github/android-check/walk.cjs <apk> <folder for the pictures>: installs the app in the running emulator, looks at
+ * it empty and then full of made-up data, and joins a real group of the leaderboard with somebody who isn't there.
+ * What it can't do is written down and doesn't stop the rest; it ends with an error when something failed.
+ */
+const { execFileSync } = require('node:child_process');
+const fs = require('node:fs');
+const path = require('node:path');
+
+const [, , apk, out] = process.argv;
+const APP = JSON.parse(fs.readFileSync('app.json', 'utf8')).expo.android.package;
+const SERVER = 'https://alter-rebirth-leaderboard.krackeyy.workers.dev';
+const only = /only (new|pages|keyboard|board|data)/.exec(process.env.MESSAGE || '')?.[1];
+fs.mkdirSync(out, { recursive: true });
+const report = [];
+const log = (...said) => {
+  console.log(...said);
+  report.push(said.join(' '));
+};
+const PART = 400000; // as in phoneStorage.android.js
+const cut = (text, size) => Array.from({ length: Math.ceil(text.length / size) }, (_, i) => text.slice(i * size, (i + 1) * size));
+const adb = (...args) => execFileSync('adb', args, { encoding: 'utf8', maxBuffer: 64e6, timeout: 90000 });
+const shell = (command) => adb('shell', command);
+const sleep = (ms) => new Promise((done) => setTimeout(done, ms));
+
+const shot = (name) => fs.writeFileSync(path.join(out, `${name}.png`), execFileSync('adb', ['exec-out', 'screencap', '-p'], { maxBuffer: 64e6, timeout: 60000 }));
+
+/** Everything on the screen: [{ text, label, x, y, top, bottom }]. */
+function seen() {
+  for (let tries = 0; tries < 4; tries += 1) {
+    try {
+      shell('uiautomator dump /sdcard/ui.xml');
+      const xml = shell('cat /sdcard/ui.xml');
+      const plain = (s) => s.replace(/&quot;/g, '"').replace(/&apos;/g, "'").replace(/&lt;/g, '<').replace(/&gt;/g, '>').replace(/&#(\d+);/g, (_, n) => String.fromCodePoint(n)).replace(/&amp;/g, '&');
+      return [...xml.matchAll(/<node [^>]*>/g)].map(([node]) => {
+        const get = (name) => plain(new RegExp(` ${name}="([^"]*)"`).exec(node)?.[1] ?? '');
+        const [l, t, r, b] = (get('bounds').match(/\d+/g) || [0, 0, 0, 0]).map(Number);
+        return { text: get('text'), label: get('content-desc'), kind: get('class'), x: (l + r) / 2, y: (t + b) / 2, top: t, bottom: b };
+      });
+    } catch (e) {
+      if (tries === 3) throw new Error(`the screen could not be read: ${String(e.message).slice(0, 160)}`);
+    }
+  }
+  return [];
+}
+const fits = (node, what) => [node.text, node.label].some((s) => (what instanceof RegExp ? what.test(s) : s === what));
+const find = (what) => seen().filter((n) => n.bottom > n.top && fits(n, what)).pop();
+
+async function tap(what, wait = 1200) {
+  const node = find(what);
+  if (!node) throw new Error(`not on the screen: ${what}`);
+  shell(`input tap ${Math.round(node.x)} ${Math.round(node.y)}`);
+  await sleep(wait);
+}
+/** Scrolls down until it is there. */
+async function reach(what, most = 10) {
+  for (let i = 0; i < most; i += 1) {
+    const node = find(what);
+    if (node && node.y < 2000) return node;
+    shell('input swipe 540 1700 540 900 350');
+    await sleep(700);
+  }
+  throw new Error(`not found by scrolling: ${what}`);
+}
+const back = async () => {
+  shell('input keyevent 4');
+  await sleep(1000);
+};
+
+async function step(name, run) {
+  try {
+    await run();
+    log('ok  ', name);
+  } catch (e) {
+    log('FAIL', name, '-', String(e.message).split('\n')[0].slice(0, 200));
+    failed += 1;
+    try {
+      shot(`fail-${name.replace(/\W+/g, '-')}`);
+      fs.writeFileSync(path.join(out, `fail-${name.replace(/\W+/g, '-')}.txt`), seen().filter((n) => n.text || n.label).map((n) => `${n.text} | ${n.label}`).join('\n'));
+    } catch {
+      // the emulator itself is gone: the log says so
+    }
+  }
+}
+let failed = 0;
+
+const start = async (wait = 7000) => {
+  shell(`am start -W -n ${APP}/.MainActivity`);
+  await sleep(wait);
+};
+const stop = async () => {
+  shell(`am force-stop ${APP}`);
+  await sleep(800);
+};
+const running = () => shell(`pidof ${APP} || true`).trim() !== '';
+
+const KEY = 'alter-rebirth-state-v2';
+const DB = `/data/data/${APP}/databases/RKStorage`;
+/** Made-up data where the phone keeps it, long ones in parts as phoneStorage.android.js does. */
+async function seed(change) {
+  await stop();
+  const load = require(path.resolve('.github/native-check/load.cjs'));
+  const { migrateForTests } = load('store');
+  const { demoState } = load('demo');
+  const state = { ...demoState(migrateForTests, 'check', new Date(), 7), demo: null };
+  change?.(state);
+  const text = JSON.stringify(state);
+  const parts = text.length > PART ? cut(text, PART) : [];
+  const rows = parts.length ? [[KEY, `#parts:${parts.length}`], ...parts.map((part, i) => [`${KEY}#${i}`, part])] : [[KEY, text]];
+  const file = path.join(out, '..', 'seed.sql');
+  const row = ([key, value]) => `INSERT INTO catalystLocalStorage VALUES ('${key}', '${value.replace(/'/g, "''")}');\n`;
+  fs.writeFileSync(file, `DELETE FROM catalystLocalStorage;\n${rows.map(row).join('')}`);
+  adb('push', file, '/data/local/tmp/seed.sql');
+  shell(`sqlite3 ${DB} < /data/local/tmp/seed.sql && chown $(stat -c %u:%g ${DB}) ${DB}*`);
+  return text.length;
+}
+const value = (key) => shell(`sqlite3 ${DB} "SELECT value FROM catalystLocalStorage WHERE key='${key}'"`).replace(/\r?\n$/, '');
+function savedText() {
+  const first = value(KEY);
+  const count = Number(/^#parts:(\d+)/.exec(first)?.[1] || 0);
+  return count ? Array.from({ length: count }, (_, i) => value(`${KEY}#${i}`)).join('') : first;
+}
+const saved = () => JSON.parse(savedText());
+
+async function ask(where, method, body, key) {
+  const res = await fetch(`${SERVER}/groups${where}`, { method, headers: { 'Content-Type': 'application/json', ...(key ? { Authorization: `Bearer ${key}` } : {}) }, ...(body ? { body: JSON.stringify(body) } : {}) });
+  if (res.status === 204) return null;
+  const data = await res.json();
+  if (!res.ok) throw new Error(`the server said ${res.status} ${JSON.stringify(data)}`);
+  return data;
+}
+
+(async () => {
+  adb('root');
+  adb('wait-for-device');
+  // Early in the afternoon: at night the app opens on its sleep screen.
+  const hour = new Date().getUTCHours() - 14;
+  process.env.TZ = `Etc/GMT${hour < 0 ? hour : `+${hour}`}`;
+  shell(`cmd alarm set-timezone ${process.env.TZ} || setprop persist.sys.timezone ${process.env.TZ}`);
+  adb('install', '-r', '-g', apk);
+  adb('logcat', '-c');
+  log('time in the phone:', shell('date').trim());
+
+  await step('opens empty', async () => {
+    await start(12000);
+    if (!running()) throw new Error('it closed by itself');
+    shot('new-1');
+  });
+  if (!only || only === 'new') {
+    await step('empty, page by page', async () => {
+      await tap(/^Today, tab/);
+      shot('new-2-today');
+      for (const tab of ['Train', 'Alter', 'Money', 'Progress']) {
+        await tap(new RegExp(`^${tab}, tab`), 1800);
+        shot(`new-3-${tab.toLowerCase()}`);
+      }
+    });
+  }
+
+  if (!only || only === 'pages') {
+    await step('full, page by page', async () => {
+      await seed();
+      await start(9000);
+      shot('cover');
+      await tap(/^Today, tab/, 2000);
+      shot('today-1');
+      shell('input swipe 540 1800 540 600 400');
+      await sleep(900);
+      shot('today-2');
+      shell('input swipe 540 1800 540 600 400');
+      await sleep(900);
+      shot('today-3');
+      for (const tab of ['Train', 'Alter', 'Money', 'Progress']) {
+        await tap(new RegExp(`^${tab}, tab`), 2200);
+        shot(`${tab.toLowerCase()}-1`);
+        shell('input swipe 540 1800 540 600 400');
+        await sleep(900);
+        shot(`${tab.toLowerCase()}-2`);
+      }
+    });
+    await step('hold a habit, and its tips', async () => {
+      await tap(/^Today, tab/, 1500);
+      for (let i = 0; i < 4; i += 1) shell('input swipe 540 700 540 1900 200');
+      await sleep(900);
+      const row = await reach(/^Skincare/);
+      shell(`input swipe ${row.x - 200} ${row.y} ${row.x - 200} ${row.y} 900`);
+      await sleep(1200);
+      shot('hold-menu');
+      await tap('Tips', 1800);
+      shot('tips');
+      await back();
+      shot('tips-closed');
+      if (!running()) throw new Error('back closed the app');
+    });
+    await step('settings', async () => {
+      for (let i = 0; i < 5; i += 1) shell('input swipe 540 700 540 1900 200');
+      await sleep(900);
+      await tap('Settings', 1800);
+      shot('settings');
+      await back();
+    });
+    await step('log a food, with the keyboard', async () => {
+      await tap(/^Train, tab/, 1500);
+      for (let i = 0; i < 4; i += 1) shell('input swipe 540 700 540 1900 200');
+      await sleep(700);
+      await tap(/Food$/, 1500);
+      shot('food');
+      await tap(/^(\+|＋|Add|Log).*(food|Breakfast|Lunch|Snack|Dinner)?/i, 1800);
+      shot('food-add');
+      const field = seen().find((n) => /EditText/.test(n.kind));
+      if (field) {
+        shell(`input tap ${Math.round(field.x)} ${Math.round(field.y)}`);
+        await sleep(900);
+        shell("input text 'rice'");
+        await sleep(3500);
+        shot('food-search');
+      }
+      await back();
+      await back();
+    });
+  }
+
+  if (!only || only === 'keyboard') {
+    await step('the keyboard in a small window', async () => {
+      await seed();
+      await start(9000);
+      await tap(/^Today, tab/, 1500);
+      const more = await reach(/^Add a habit/);
+      shell(`input tap ${Math.round(more.x)} ${Math.round(more.y)}`);
+      await sleep(1200);
+      const own = await reach(/own|yourself|custom/i, 6);
+      shell(`input tap ${Math.round(own.x)} ${Math.round(own.y)}`);
+      await sleep(2000);
+      shot('keyboard-window');
+      shell("input text 'Juggling'");
+      await sleep(900);
+      shot('keyboard-window-typed');
+      await back();
+      await back();
+    });
+    await step('the keyboard in a sheet', async () => {
+      await seed();
+      await start(8000);
+      await tap(/^Today, tab/, 1500);
+      const row = await reach(/^Skincare/);
+      shell(`input swipe ${row.x - 200} ${row.y} ${row.x - 200} ${row.y} 900`);
+      await sleep(1200);
+      await tap('Tips', 1800);
+      const add = await reach(/Add your own/, 20);
+      shell(`input tap ${Math.round(add.x)} ${Math.round(add.y)}`);
+      await sleep(2500);
+      shot('keyboard-sheet');
+      shell("input text 'Mask'");
+      await sleep(900);
+      shot('keyboard-sheet-typed');
+      await back();
+      for (let i = 0; i < 3; i += 1) shell('input swipe 540 700 540 1900 250');
+      await sleep(900);
+      shot('sheet-pulled-down');
+    });
+    await step('a workout, with its numbers', async () => {
+      await seed((state) => {
+        const today = Object.keys(state.training.sessions).sort().pop();
+        delete state.training.sessions[today];
+      });
+      await start(8000);
+      await tap(/^Train, tab/, 1800);
+      shot('workout-0');
+      await tap(/^Start/, 2500);
+      shot('workout-1');
+      fs.writeFileSync(path.join(out, 'workout-1.txt'), seen().filter((n) => n.text || n.label).map((n) => `${n.kind} | ${n.text} | ${n.label}`).join('\n'));
+      const field = seen().filter((n) => /EditText/.test(n.kind)).pop();
+      if (field) {
+        shell(`input tap ${Math.round(field.x)} ${Math.round(field.y)}`);
+        await sleep(2000);
+        shot('workout-keyboard');
+      }
+    });
+  }
+
+  if (!only || only === 'board') {
+    // Somebody starts a group from here, the app joins it, and each sees the other.
+    let friend = null;
+    await step('the leaderboard, with a real group', async () => {
+      const load = require(path.resolve('.github/native-check/load.cjs'));
+      const scores = { ...load('board').myScores(load('demo').demoState(load('store').migrateForTests, 'check', new Date(), 7).training, load('dates').dayKey(new Date())) };
+      friend = await ask('', 'POST', { name: 'Robot', scores });
+      await seed((state) => {
+        state.board = null;
+      });
+      await start(9000);
+      await tap(/^Train, tab/, 1800);
+      const row = await reach(/^(Friends|Train with friends|Leaderboard)/);
+      shell(`input tap ${Math.round(row.x)} ${Math.round(row.y)}`);
+      await sleep(1800);
+      shot('board-1');
+      fs.writeFileSync(path.join(out, 'board-1.txt'), seen().filter((n) => n.text || n.label).map((n) => `${n.kind} | ${n.text} | ${n.label}`).join('\n'));
+      const fields = () => seen().filter((n) => /EditText/.test(n.kind));
+      if (fields().length < 2) await tap(/code/i, 1200);
+      const [name, code] = fields();
+      shell(`input tap ${Math.round(name.x)} ${Math.round(name.y)}`);
+      await sleep(600);
+      shell("input text 'Android'");
+      await sleep(400);
+      shell(`input tap ${Math.round(code.x)} ${Math.round(code.y)}`);
+      await sleep(600);
+      shell(`input text '${friend.code}'`);
+      await sleep(600);
+      shot('board-2');
+      await back(); // the keyboard
+      await tap(/^Join/, 6000);
+      shot('board-3');
+      const { members } = await ask(`/${friend.code}/scores`, 'POST', { name: 'Robot', scores }, friend.key);
+      log('     in the group, on the server:', members.map((m) => m.name).join(', '));
+      if (!members.some((m) => m.name === 'Android')) throw new Error('the app never got to the server');
+      if (!saved().board?.members?.some((m) => m.name === 'Robot')) throw new Error('the app does not have the friend');
+    });
+    if (friend) await ask(`/${friend.code}/me`, 'DELETE', null, friend.key).catch(() => {});
+  }
+
+  if (!only || only === 'data') {
+    await step('what you log is still there after closing', async () => {
+      await seed();
+      await start(8000);
+      await tap(/^Today, tab/, 1500);
+      const done = () => Object.values(saved().completions).reduce((sum, day) => sum + day.length, 0);
+      const before = done();
+      const circles = seen().filter((n) => /CheckBox/.test(n.kind) && n.y > 300 && n.y < 1900);
+      log('     circles on the screen:', circles.map((n) => n.label || n.text).join(' / '));
+      if (!circles.length) throw new Error('no circle to tick');
+      shell(`input tap ${Math.round(circles[0].x)} ${Math.round(circles[0].y)}`);
+      await sleep(2500);
+      const after = done();
+      await stop();
+      await start(8000);
+      if (after === before || done() !== after) throw new Error(`ticks: ${before}, then ${after}, opened again ${done()}`);
+    });
+    await step('years of data', async () => {
+      // More than the 2 MB Android can read in one value.
+      const letters = await seed((state) => {
+        state.journal = { ...state.journal };
+        for (let i = 400; i < 1900; i += 1) state.journal[new Date(Date.now() - i * 86400000).toISOString().slice(0, 10)] = { text: 'A long day, written down. 🙂 '.repeat(90) };
+      });
+      const before = Object.keys(saved().journal).length;
+      await start(12000);
+      await tap(/^Today, tab/, 1500);
+      shot('years');
+      const circle = seen().find((n) => /CheckBox/.test(n.kind) && n.y > 300 && n.y < 1900);
+      if (circle) shell(`input tap ${Math.round(circle.x)} ${Math.round(circle.y)}`);
+      await sleep(2500);
+      const now = savedText();
+      log('     letters before and after:', letters, now.length);
+      if (Object.keys(JSON.parse(now).journal).length < before) throw new Error('days were lost');
+    });
+  }
+
+  fs.writeFileSync(path.join(out, 'log.txt'), adb('logcat', '-d', '-v', 'time', '*:S', 'ReactNativeJS:V', 'ReactNative:W', 'AndroidRuntime:E', 'unknown:reactnative:W').slice(-60000));
+  fs.writeFileSync(path.join(out, 'report.txt'), `${report.join('\n')}\n`);
+  process.exit(failed ? 1 : 0);
+})().catch((e) => {
+  fs.writeFileSync(path.join(out, 'report.txt'), `${report.join('\n')}\nended: ${e.stack}\n`);
+  console.error(e);
+  process.exit(1);
+});

@@ -1,7 +1,8 @@
 import React, { useState } from 'react';
-import { Pressable, StyleSheet, Text, View } from 'react-native';
+import { StyleSheet, Text, View } from 'react-native';
 import Svg, { Circle, Line, Polyline, Text as SvgText } from 'react-native-svg';
 import { addDays, dayKey, parseDay } from './dates';
+import DayPick from './DayPick';
 import { PHASE_INFO, paceWord, phaseFor, shortDate, trendStatus, weekAverage } from './plan';
 import { goalStatus } from './nutrition';
 import { planCheck } from './planCheck';
@@ -14,9 +15,63 @@ const sign = (n) => `${n > 0 ? "+" : ""}${n.toFixed(2)}`;
 const H = 150;
 const PAD = { l: 34, r: 8, t: 10, b: 20 };
 
+/** The drawing: a dot for each weigh-in, and the average as a line in the colour of the phase. */
+function Weights({ days, weights, avg, width, picked, color }) {
+  const vals = [...weights, ...avg].filter((v) => v != null);
+  const lo = Math.floor(Math.min(...vals) - 0.3);
+  const hi = Math.ceil(Math.max(...vals) + 0.3);
+  const plotW = Math.max(0, width - PAD.l - PAD.r);
+  const plotH = H - PAD.t - PAD.b;
+  const x = (i) => PAD.l + (i / (DAYS - 1)) * plotW;
+  const y = (kg) => PAD.t + (1 - (kg - lo) / (hi - lo || 1)) * plotH;
+  const ticks = [lo, (lo + hi) / 2, hi];
+
+  // The average line breaks where there is no average, so gaps aren't drawn as data.
+  const segments = [];
+  let seg = [];
+  avg.forEach((v, i) => {
+    if (v == null) {
+      if (seg.length > 1) segments.push(seg);
+      seg = [];
+    } else seg.push(`${x(i)},${y(v)}`);
+  });
+  if (seg.length > 1) segments.push(seg);
+  return (
+    <Svg width={width} height={H}>
+      {ticks.map((t) => (
+        <React.Fragment key={t}>
+          <Line x1={PAD.l} x2={width - PAD.r} y1={y(t)} y2={y(t)} stroke={colors.border} strokeWidth={1} />
+          <SvgText x={PAD.l - 6} y={y(t) + 4} fontSize={10} fill={colors.muted} textAnchor="end">
+            {t.toFixed(t % 1 ? 1 : 0)}
+          </SvgText>
+        </React.Fragment>
+      ))}
+      {[0, Math.floor((DAYS - 1) / 2), DAYS - 1].map((i) => (
+        <SvgText key={i} x={x(i)} y={H - 4} fontSize={10} fill={colors.muted} textAnchor={i === 0 ? 'start' : i === DAYS - 1 ? 'end' : 'middle'}>
+          {i === DAYS - 1 ? 'Today' : shortDate(days[i])}
+        </SvgText>
+      ))}
+      {picked != null ? (
+        <Line x1={x(picked)} x2={x(picked)} y1={PAD.t} y2={H - PAD.b} stroke={colors.muted} strokeWidth={1} strokeDasharray="3,3" />
+      ) : null}
+      {weights.map((w, i) =>
+        w == null ? null : <Circle key={days[i]} cx={x(i)} cy={y(w)} r={3.5} fill={colors.muted} stroke={colors.card} strokeWidth={2} />
+      )}
+      {segments.map((pts) => (
+        <Polyline key={pts[0]} points={pts.join(' ')} fill="none" stroke={color} strokeWidth={2} strokeLinejoin="round" strokeLinecap="round" />
+      ))}
+      {picked != null && weights[picked] != null ? (
+        <Circle cx={x(picked)} cy={y(weights[picked])} r={6} fill={colors.text} stroke={colors.card} strokeWidth={2} />
+      ) : null}
+      {picked != null && avg[picked] != null ? (
+        <Circle cx={x(picked)} cy={y(avg[picked])} r={5} fill={color} stroke={colors.card} strokeWidth={2} />
+      ) : null}
+    </Svg>
+  );
+}
+
 /** Weigh-ins (dots) and the 7-day average (line) over the last six weeks. */
 export function WeightChart({ state }) {
-  const [width, setWidth] = useState(0);
   const [sel, setSel] = useState(null); // the tapped day's index
   const now = useNow();
   const today = dayKey(now);
@@ -68,88 +123,29 @@ export function WeightChart({ state }) {
     );
   }
 
-  const vals = [...logged, ...avg.filter((v) => v != null)];
-  const lo = Math.floor(Math.min(...vals) - 0.3);
-  const hi = Math.ceil(Math.max(...vals) + 0.3);
-  const plotW = Math.max(0, width - PAD.l - PAD.r);
-  const plotH = H - PAD.t - PAD.b;
-  const x = (i) => PAD.l + (i / (DAYS - 1)) * plotW;
-  const y = (kg) => PAD.t + (1 - (kg - lo) / (hi - lo || 1)) * plotH;
-  const ticks = [lo, (lo + hi) / 2, hi];
-
-  // The average line breaks where there is no average, so gaps aren't drawn as data.
-  const segments = [];
-  let seg = [];
-  avg.forEach((v, i) => {
-    if (v == null) {
-      if (seg.length > 1) segments.push(seg);
-      seg = [];
-    } else seg.push(`${x(i)},${y(v)}`);
-  });
-  if (seg.length > 1) segments.push(seg);
-
-  // Tap anywhere on the chart: the nearest day with a weigh-in or an average is picked.
-  const pick = (e) => {
-    // The phone gives locationX; the browser's click only has offsetX.
-    const lx = e.nativeEvent.locationX ?? e.nativeEvent.offsetX;
-    if (!plotW || !Number.isFinite(lx)) return;
-    const at = Math.round(((lx - PAD.l) / plotW) * (DAYS - 1));
+  // Anywhere on the chart: the nearest day with a weigh-in or an average.
+  const near = (px, w) => {
+    const at = Math.round(((px - PAD.l) / (w - PAD.l - PAD.r)) * (DAYS - 1));
     let best = null;
-    weights.forEach((w, i) => {
-      if (w == null && avg[i] == null) return;
+    weights.forEach((kg, i) => {
+      if (kg == null && avg[i] == null) return;
       if (best == null || Math.abs(i - at) < Math.abs(best - at)) best = i;
     });
-    setSel(best === sel ? null : best);
+    return best;
   };
   const picked = sel != null && (weights[sel] != null || avg[sel] != null) ? sel : null;
+  // Without one picked, the last weigh-in.
+  const shown = picked ?? weights.findLastIndex((w) => w != null);
 
   return (
     <View>
       {header}
       <Text style={[styles.picked, picked == null && { color: colors.muted, fontWeight: '400' }]}>
-        {picked == null
-          ? 'Tap the chart to see a day'
-          : `${picked === DAYS - 1 ? 'Today' : shortDate(days[picked])}: ${weights[picked] != null ? `${fmtKg(weights[picked])} kg` : 'no weigh-in'}${avg[picked] != null ? ` · average ${fmtKg(avg[picked])}` : ''}`}
+        {`${shown === DAYS - 1 ? 'Today' : shortDate(days[shown])}: ${weights[shown] != null ? `${fmtKg(weights[shown])} kg` : 'no weigh-in'}${avg[shown] != null ? ` · average ${fmtKg(avg[shown])}` : ''}`}
       </Text>
-      <Pressable
-        style={{ height: H, marginTop: 6 }}
-        onLayout={(e) => setWidth(e.nativeEvent.layout.width)}
-        onPress={pick}
-        accessibilityLabel={`Weight chart, last 6 weeks: ${logged.length} weigh-ins between ${fmtKg(Math.min(...logged))} and ${fmtKg(Math.max(...logged))} kilograms`}
-      >
-        {width > 0 ? (
-          <Svg width={width} height={H} pointerEvents="none">
-            {ticks.map((t) => (
-              <React.Fragment key={t}>
-                <Line x1={PAD.l} x2={width - PAD.r} y1={y(t)} y2={y(t)} stroke={colors.border} strokeWidth={1} />
-                <SvgText x={PAD.l - 6} y={y(t) + 4} fontSize={10} fill={colors.muted} textAnchor="end">
-                  {t.toFixed(t % 1 ? 1 : 0)}
-                </SvgText>
-              </React.Fragment>
-            ))}
-            {[0, Math.floor((DAYS - 1) / 2), DAYS - 1].map((i) => (
-              <SvgText key={i} x={x(i)} y={H - 4} fontSize={10} fill={colors.muted} textAnchor={i === 0 ? 'start' : i === DAYS - 1 ? 'end' : 'middle'}>
-                {i === DAYS - 1 ? 'Today' : shortDate(days[i])}
-              </SvgText>
-            ))}
-            {picked != null ? (
-              <Line x1={x(picked)} x2={x(picked)} y1={PAD.t} y2={H - PAD.b} stroke={colors.muted} strokeWidth={1} strokeDasharray="3,3" />
-            ) : null}
-            {weights.map((w, i) =>
-              w == null ? null : <Circle key={days[i]} cx={x(i)} cy={y(w)} r={3.5} fill={colors.muted} stroke={colors.card} strokeWidth={2} />
-            )}
-            {segments.map((pts) => (
-              <Polyline key={pts[0]} points={pts.join(' ')} fill="none" stroke={info.color} strokeWidth={2} strokeLinejoin="round" strokeLinecap="round" />
-            ))}
-            {picked != null && weights[picked] != null ? (
-              <Circle cx={x(picked)} cy={y(weights[picked])} r={6} fill={colors.text} stroke={colors.card} strokeWidth={2} />
-            ) : null}
-            {picked != null && avg[picked] != null ? (
-              <Circle cx={x(picked)} cy={y(avg[picked])} r={5} fill={info.color} stroke={colors.card} strokeWidth={2} />
-            ) : null}
-          </Svg>
-        ) : null}
-      </Pressable>
+      <DayPick height={H} style={{ marginTop: 6 }} sel={picked} onSel={setSel} near={near} label={`Weight chart, last 6 weeks: ${logged.length} weigh-ins between ${fmtKg(Math.min(...logged))} and ${fmtKg(Math.max(...logged))} kilograms`}>
+        {(width) => <Weights days={days} weights={weights} avg={avg} width={width} picked={picked} color={info.color} />}
+      </DayPick>
       <View style={styles.legend}>
         <View style={styles.legendItem}>
           <View style={[styles.dot, { backgroundColor: colors.muted }]} />

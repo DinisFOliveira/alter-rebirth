@@ -99,7 +99,7 @@ export default function LevelsCard() {
             `Perfect days in a row multiply that day's XP: +${Math.round(RULES.streakBonus * 100)}% per day, up to ×${RULES.maxMultiplier}.`,
             `Every ${STREAK_BLOCK} perfect days in a row give +${STREAK_XP} XP. A missed day starts the count again; a rough day with its few habits done or a vacation pauses it.`,
             ...rulesText(ruleSetOn(state, starts ?? today), state.alterName),
-            'Each level up is a new alter, up to level 10. Each level needs more XP than the last. Today is only judged once it ends.',
+            'Today is only judged once it ends.',
           ].map((t) => (
             <Text key={t} style={styles.rule}>
               • {t}

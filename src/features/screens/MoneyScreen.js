@@ -2,6 +2,7 @@ import React from 'react';
 import { ScrollView, View } from 'react-native';
 import { KeyboardDoneBar, Segments, Title } from '../components';
 import { dayKey } from '../dates';
+import KeyboardRoom from '../KeyboardRoom';
 import MoneySpending from '../MoneySpending';
 import MoneyWallet from '../MoneyWallet';
 import { useBarScroll } from '../nav';
@@ -39,6 +40,7 @@ export default function MoneyScreen() {
           onChange={(k) => setPref('moneyView', k)}
         />
         {view === 'wallet' ? <MoneyWallet now={now} today={today} live={live} /> : <MoneySpending today={today} />}
+        <KeyboardRoom />
       </ScrollView>
       <KeyboardDoneBar />
     </View>

@@ -7,6 +7,7 @@ import { quickPlan } from './quickPlan';
 import { BREAKFAST_HABIT, DEFAULT_CORE, HABIT_PARTS, MACROS_HABIT, PLAN_HABITS, PRESETS_VERSION, SKINCARE, SLEEP_HABIT, WEEK_REVIEW_HABIT, isWeekly, nameKey, withShortNames } from './habitPresets';
 import { askedOf, edited, goalOf, habitKey, kindOf, reachedOn, sleepGoal, withGoal, withGoals, withValue } from './habitGoals';
 import { withFinished, withToggled, without } from './habitTimers';
+import { tipsOf } from './habitTips';
 import { gymFollows, timesForNew, timesOf, withTimes } from './habitWeek';
 import { withTickTimes } from './tickTimes';
 import { DEFAULT_PLAN, EMPTY_BODY, cycleFor, isCustomPlan, shortDate, withCutStart } from './plan';
@@ -149,6 +150,7 @@ function makeDefaultState() {
     nutrition: { ...EMPTY_NUTRITION }, // calorie goal, food diary, exercise: see nutrition.js
     water: {}, // { day: ml } logged in the app, see water.js
     screen: { ...EMPTY_SCREEN }, // minutes in the apps you want less of, and the limit: see screenTime.js
+    tips: {}, // { page: [{ id, name, text, part? }] } what you found out about a habit, see habitTips.js
     board: null, // the group of friends you compare workouts with, see board.js
   };
 }
@@ -958,6 +960,20 @@ export function StoreProvider({ children }) {
     },
     deleteMeal(mealId) {
       update((s) => ({ meals: (s.meals || []).filter((m) => m.id !== mealId) }));
+    },
+    /** One of your own tips on a page (see habitTips.js): a new one goes last, one you have changes where it is. */
+    saveTip(page, tip) {
+      update((s) => {
+        const list = tipsOf(s, page);
+        const kept = { id: tip.id ?? uid(), name: tip.name, text: tip.text, ...(tip.part ? { part: tip.part } : {}) };
+        return { tips: { ...s.tips, [page]: list.some((t) => t.id === kept.id) ? list.map((t) => (t.id === kept.id ? kept : t)) : [...list, kept] } };
+      });
+    },
+    deleteTip(page, id) {
+      update((s) => {
+        const { [page]: list, ...rest } = { ...s.tips, [page]: tipsOf(s, page).filter((t) => t.id !== id) };
+        return { tips: list.length ? { ...rest, [page]: list } : rest };
+      });
     },
     /** The plan's starting numbers (weight, fat, height, age, maintenance, target fat). */
     updatePlan(changes) {

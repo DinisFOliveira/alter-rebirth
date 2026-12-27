@@ -16,6 +16,7 @@ test('it never strikes twice in the same place', () => {
       assert.ok(Math.min(away, 1 - away) > 0.26, 'the next one is on another side');
       assert.ok(s.at[0] > -0.15 && s.at[0] < 1.15 && s.at[1] > -0.15, 'around the figure');
       assert.ok(s.at[1] < 0.93, 'not over what is written under it');
+      assert.ok(round || s.at[1] > s.size * 0.4, 'nor over the name above it');
       assert.ok(s.kind >= 0 && s.kind < KINDS && s.size > 0.1 && s.size < 0.5 && s.wait > 0 && s.ms > 0);
       side = s.side;
       places.add(`${Math.round(s.at[0] * 5)},${Math.round(s.at[1] * 5)}`);

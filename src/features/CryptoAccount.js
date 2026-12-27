@@ -160,7 +160,7 @@ export default function CryptoAccount({ account: a, live, onRefresh, onClose }) 
         ))}
         {coins.length ? null : <Text style={ui.line}>Nothing there yet.</Text>}
         <Text style={[ui.small, { marginTop: 10 }]}>
-          {updatedText(a.at, today)}. {live?.note || 'It goes up and down every day: what counts is the long run.'}
+          {updatedText(a.at, today)}.{live?.note ? ` ${live.note}` : ''}
         </Text>
       </Card>
       {live?.busy ? <ActivityIndicator color={colors.muted} style={{ height: 50 }} /> : <Button label="Update now" onPress={onRefresh} />}
