@@ -10,6 +10,8 @@ const path = require('node:path');
 const [, , apk, out] = process.argv;
 const APP = JSON.parse(fs.readFileSync('app.json', 'utf8')).expo.android.package;
 const SERVER = 'https://alter-rebirth-leaderboard.krackeyy.workers.dev';
+/** "seed 7" in the message: other taps at random. */
+const luck = Number(/seed (\d+)/.exec(process.env.MESSAGE || '')?.[1] || 31);
 const only = /only (new|pages|keyboard|board|data|health|remind|update|random|films|share)/.exec(process.env.MESSAGE || '')?.[1];
 fs.mkdirSync(out, { recursive: true });
 const report = [];
@@ -626,6 +628,8 @@ async function ask(where, method, body, key) {
       // Without a network: nothing of this may reach the real leaderboard.
       // And without the phone's own panel, which a finger from the top edge pulls over the app.
       shell('svc wifi disable; svc data disable; cmd statusbar collapse; cmd statusbar send-disable-flag statusbar-expansion');
+      // With motion, like a real phone: some mistakes only happen while a page is still closing. Reading the screen needs it still.
+      const motion = (on) => shell(['window_animation_scale', 'transition_animation_scale', 'animator_duration_scale'].map((scale) => `settings put global ${scale} ${on ? 1 : 0}`).join('; '));
       try {
         await seed();
         adb('logcat', '-b', 'crash', '-c');
@@ -634,7 +638,9 @@ async function ask(where, method, body, key) {
           await stop();
           await start(6000);
           await tap(new RegExp(`^${['Today', 'Train', 'Alter', 'Money', 'Progress'][round % 5]}, tab`), 1200);
-          shell(`monkey -p ${APP} --pct-touch 74 --pct-motion 16 --pct-nav 0 --pct-majornav 6 --pct-syskeys 0 --pct-appswitch 0 --pct-anyevent 0 --pct-trackball 0 --pct-flip 0 --pct-pinchzoom 4 --throttle 110 -s ${round * 31} 220 || true`);
+          motion(true);
+          shell(`monkey -p ${APP} --pct-touch 74 --pct-motion 16 --pct-nav 0 --pct-majornav 6 --pct-syskeys 0 --pct-appswitch 0 --pct-anyevent 0 --pct-trackball 0 --pct-flip 0 --pct-pinchzoom 4 --throttle 110 -s ${round * luck} 220 || true`);
+          motion(false);
           await sleep(1500);
           shot(`random-${round}`);
           const crash = adb('logcat', '-b', 'crash', '-d', '-v', 'raw').trim();
@@ -646,6 +652,7 @@ async function ask(where, method, body, key) {
         }
         log('     habits after it:', saved().habits.length);
       } finally {
+        motion(false);
         shell('cmd statusbar send-disable-flag none; svc wifi enable; svc data enable');
       }
     });
