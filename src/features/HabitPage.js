@@ -19,6 +19,7 @@ import HowOften from './HowOften';
 import { dayName } from './moneyUi';
 import { useNow } from './now';
 import { PageSheet, SheetScroll, SheetTitle } from './sheets';
+import { nextTip, tipsKey } from './habitTips';
 import TipsSheet from './TipsSheet';
 import { habitParts, useStore } from './store';
 import { colors, MIN_TAP, num, numBold } from './theme';
@@ -51,6 +52,7 @@ export function HabitBody({ habit: opened, onClose, onEdit }) {
   const left = next - s.total;
   const goal = goalOf(state, habit);
   const mine = state.habits.includes(habit);
+  const toTry = nextTip(state, tipsKey(habit.name));
   return (
     <SheetScroll header={<SheetTitle onClose={onClose}>{habit.name}</SheetTitle>} contentStyle={styles.body}>
       <Hero habit={habit} stats={s} width={width} />
@@ -93,17 +95,21 @@ export function HabitBody({ habit: opened, onClose, onEdit }) {
       {habitParts(habit) || !mine ? null : (
         <HowOften times={timesOf(habit)} onChange={(n) => setHabitTimes(habit.id, n)} core={!!state.program.coreIds?.includes(habit.id)} style={goal ? null : styles.block} />
       )}
+      {habitParts(habit) && !goal ? <View style={{ height: 14 }} /> : null}
       <HabitAuto habit={habit} />
       {/* The morning asks for the night by itself. */}
       {mine && goal?.kind !== 'sleep' ? <ReminderRow habit={habit} /> : null}
       {mine ? <PauseRow habit={habit} /> : null}
-      <Pressable onPress={() => setTips(true)} accessibilityRole="button" style={({ pressed }) => [styles.nudge, { marginTop: 0 }, pressed && { opacity: 0.6 }]}>
-        <Text style={[styles.nudgeText, { flex: 1 }]}>Tips</Text>
+      <Pressable onPress={() => setTips(true)} accessibilityRole="button" style={({ pressed }) => [styles.nudge, pressed && { opacity: 0.6 }]}>
+        <Text style={styles.nudgeText}>Tips</Text>
+        <Text style={[styles.muted, styles.nextTip]} numberOfLines={1}>
+          {toTry ? `Next: ${toTry}` : ''}
+        </Text>
         <Ionicons name="chevron-forward" size={18} color={colors.muted} />
       </Pressable>
       <TipsSheet habit={tips ? habit : null} onClose={() => setTips(false)} />
       {onEdit ? (
-        <Pressable onPress={() => onEdit(habit)} accessibilityRole="button" style={({ pressed }) => [styles.nudge, { marginTop: 0 }, pressed && { opacity: 0.6 }]}>
+        <Pressable onPress={() => onEdit(habit)} accessibilityRole="button" style={({ pressed }) => [styles.nudge, pressed && { opacity: 0.6 }]}>
           <Text style={[styles.nudgeText, { flex: 1 }]}>Edit habit</Text>
           <Ionicons name="chevron-forward" size={18} color={colors.muted} />
         </Pressable>
@@ -356,7 +362,8 @@ const styles = StyleSheet.create({
   stage: { color: colors.text, fontSize: 17, fontWeight: '700' },
   note: { color: '#C3CAEA', fontSize: 14, lineHeight: 19, marginTop: 2 },
   muted: { color: colors.muted, fontSize: 14, flexShrink: 1, ...num },
-  nudge: { flexDirection: 'row', alignItems: 'center', gap: 12, minHeight: MIN_TAP, marginTop: 12, marginBottom: 12 },
+  nudge: { flexDirection: 'row', alignItems: 'center', gap: 12, minHeight: MIN_TAP },
+  nextTip: { flex: 1, textAlign: 'right' },
   nudgeText: { color: colors.text, fontSize: 17, fontWeight: '600' },
   small: { color: colors.muted, fontSize: 12, ...num },
   line: { position: 'absolute', right: 4, color: colors.muted, fontSize: 11 },

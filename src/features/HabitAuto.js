@@ -4,7 +4,7 @@ import { Ionicons } from '@expo/vector-icons';
 import { goalOf, goalText, kindOf } from './habitGoals';
 import { howItTicks, needsGoal } from './selfTicks';
 import { useStore } from './store';
-import { colors } from './theme';
+import { colors, MIN_TAP } from './theme';
 
 /** On a habit's page: what ticks it for you, when something does. */
 export default function HabitAuto({ habit }) {
@@ -21,6 +21,6 @@ export default function HabitAuto({ habit }) {
 }
 
 const styles = StyleSheet.create({
-  row: { flexDirection: 'row', alignItems: 'center', gap: 10, marginTop: 18 },
+  row: { flexDirection: 'row', alignItems: 'center', gap: 10, marginTop: 10, minHeight: MIN_TAP },
   text: { flex: 1, color: colors.text, fontSize: 15, lineHeight: 21 },
 });

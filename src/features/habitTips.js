@@ -575,6 +575,12 @@ export function doneCount(state, key) {
   const given = (TIPS[key]?.parts ?? []).flatMap(([part, tips]) => tips.filter(([name, , info]) => canDo(part, info) && isDone(state, key, part, name)));
   return given.length + tipsOf(state, key).filter((t) => t.done).length;
 }
+/** The name of the first one on a page you don't do yet, once you started ticking there. Null when there is none. */
+export function nextTip(state, key) {
+  if (!doneCount(state, key)) return null;
+  const given = (TIPS[key]?.parts ?? []).flatMap(([part, tips]) => tips.filter(([name, , info]) => canDo(part, info) && !isDone(state, key, part, name)));
+  return given[0]?.[0] ?? tipsOf(state, key).find((t) => !t.done)?.name ?? null;
+}
 /** Nothing ticked anywhere yet. */
 export const noneDone = (state) => !Object.keys(state.tipsDone ?? {}).length && !Object.values(state.tips ?? {}).some((list) => Array.isArray(list) && list.some((t) => t.done));
 

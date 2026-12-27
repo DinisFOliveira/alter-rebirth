@@ -83,6 +83,8 @@ test('what you already do is ticked, counted, and no longer said to you', () => 
   const [own] = tips.tipsOf(store.state, 'Skincare');
   store.do.saveTip('Skincare', { ...own, done: true });
   assert.equal(tips.doneCount(store.state, 'Skincare'), 2);
+  assert.equal(tips.nextTip(store.state, 'Skincare'), 'Moisturizer');
+  assert.equal(tips.nextTip(store.state, 'Gym'), null, 'nothing is asked before you start');
   assert.ok(!tips.spokenTips(store.state, 'Skincare').some((line) => line.startsWith('Humidifier')));
   store.do.saveTip('Skincare', { ...own, done: false });
   store.do.tickTip('Skincare', tips.doneId('Morning', 'Cleanser'));
