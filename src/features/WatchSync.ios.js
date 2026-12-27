@@ -68,7 +68,8 @@ export default function WatchSync() {
     if (!native || !state) return undefined;
     // A little after the last change, and only when the watch would show something different.
     const id = setTimeout(() => {
-      const snapshot = watchSnapshot(state, today, { gym, rest, counts, drankAt });
+      // The clock as it is now: `today` can be a minute behind, and the watch forgets a tick that yesterday's snapshot says it has.
+      const snapshot = watchSnapshot(state, dayKey(), { gym, rest, counts, drankAt });
       if (snapshot.alter.picture !== pictured.current) sendPicture((pictured.current = snapshot.alter.picture));
       const json = JSON.stringify(snapshot);
       const key = `${json}${done.join()}`;
