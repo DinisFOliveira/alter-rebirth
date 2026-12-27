@@ -1,7 +1,7 @@
 /** Protects the habits widget on Android: every habit shows, a touch ticks it with the app closed, and the app takes it in once. */
 const assert = require('node:assert/strict');
 const test = require('node:test');
-const { createApp, hasFile, inRoot } = require('./harness.cjs');
+const { createApp, hasFile, inRoot, setNow } = require('./harness.cjs');
 const { demoPerson } = require('./people.cjs');
 if (!hasFile('src/widgets/HabitsWidget.android.tsx')) return void test.skip('no Android widget on this branch');
 const { draw, eachView, press, widgetOf, wordsOf } = require('./widget-engine.cjs');
@@ -71,6 +71,25 @@ test('after midnight it shows the new day, and days later still an unticked one'
   assert.equal(rings(tree(late)).length, 3);
   const after = press(layout, late, { target: 'h0' }, 'android');
   assert.deepEqual([after.days.map((d) => d.day), after.taps[0].day], [[today()], today()]);
+});
+
+test('used for days without opening the app, each day starts with nothing ticked', () => {
+  const start = Date.now();
+  try {
+    const days = habitDays(demoPerson(app), today(), {});
+    const { key } = days[3].habits.find((h) => h.tap && !h.done);
+    let props = { days, size: { width: 320, height: 180 } };
+    const left = () => rings(tree(props))[days[3].habits.findIndex((h) => h.key === key)].contentDescription;
+    for (let n = 3; n < 7; n += 1) {
+      setNow(start + n * 24 * 60 * 60 * 1000);
+      assert.match(left(), /, not done$/, `day ${n + 1}`);
+      props = { ...props, ...press(layout, props, { target: key }, 'android') };
+      assert.match(left(), /, done$/, `touched on day ${n + 1}`);
+    }
+    assert.deepEqual(readTaps(tapsTimeline(props)).map((t) => t.done), [true, true, true, true]);
+  } finally {
+    setNow(start);
+  }
 });
 
 test('without habits, and before the app was ever opened, it says what to do', () => {

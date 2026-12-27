@@ -10,11 +10,12 @@ export const canTap = (habit, done, doneThatDay) => kindOf(habit) !== 'sleep' &&
 
 /**
  * What was tapped after `since` (ms), oldest first: [{ id, part, done, day, time, at }]. The widget only keeps the last
- * tap of each circle, so `done` is how it was left. `timeline`: what expo-widgets has stored, an entry for each day.
+ * tap of each circle on a day, so `done` is how it was left. `timeline`: what expo-widgets has stored, an entry for each
+ * day; the last one also has the days after it, until the app is opened.
  */
 export function readTaps(timeline, since = 0) {
   return (timeline || [])
-    .flatMap(({ props }) => (props?.day ? (props.taps || []).map((t) => ({ ...t, day: props.day })) : []))
+    .flatMap(({ props }) => (props?.day ? (props.taps || []).map((t) => ({ ...t, day: t.day || props.day })) : []))
     .filter((t) => t.at > since)
     .sort((a, b) => a.at - b.at)
     .map(({ key, done, at, day }) => {

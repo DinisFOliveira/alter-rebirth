@@ -9,7 +9,7 @@ import { DEFAULT_PLAN, isCustomPlan, lowestKg, shortDate } from './plan';
 import PlanFields from './PlanFields';
 import { useNow } from './now';
 import { useStore } from './store';
-import { SheetScroll } from './sheets';
+import { SheetScroll, useBackStep } from './sheets';
 import { accentStyles, colors, MIN_TAP, numBold } from './theme';
 
 /** Asks your goal, activity, weekly pace, body and weights, then shows the calories and macros. */
@@ -24,9 +24,11 @@ export default function GoalSetupSheet({ visible, onClose }) {
 /** What the plan knows about you, or nothing while it's still the number everyone starts with. */
 const known = (state, key) => (state.plan[key] === DEFAULT_PLAN[key] ? null : state.plan[key]);
 
-const latestWeight = (state) => {
-  const days = Object.keys(state.body.weights).sort();
-  return days.length ? state.body.weights[days[days.length - 1]] : known(state, 'startWeight');
+/** What you weigh now: your last weigh-in, or what you said for the goal you have when there is none since. */
+const latestWeight = (state, saved) => {
+  const last = Object.keys(state.body.weights).sort().at(-1);
+  if (saved?.weightKg && !(last > (saved.set || ''))) return saved.weightKg;
+  return last ? state.body.weights[last] : known(state, 'startWeight');
 };
 
 function Wizard({ onClose }) {
@@ -42,12 +44,14 @@ function Wizard({ onClose }) {
     sex: saved?.sex || null,
     age: String(saved?.age ?? known(state, 'age') ?? ''),
     height: String(saved?.heightCm ?? known(state, 'heightCm') ?? ''),
-    weight: String(saved?.weightKg ?? latestWeight(state) ?? ''),
+    weight: String(latestWeight(state, saved) ?? ''),
     goalKg: saved?.goalKg != null ? String(saved.goalKg) : '',
     split: saved?.split || 'protein',
   }));
   const [step, setStep] = useState(0);
   const set = (k, v) => setD((x) => ({ ...x, [k]: v }));
+  const goBack = () => setStep((s) => s - 1);
+  useBackStep(step > 0 ? goBack : undefined);
 
   const age = parseNumber(d.age, 13, 90);
   const heightCm = parseNumber(d.height, 120, 230);
@@ -102,7 +106,7 @@ function Wizard({ onClose }) {
     <>
       <View style={styles.header}>
         {step > 0 ? (
-          <Pressable onPress={() => setStep((s) => s - 1)} style={styles.side} accessibilityRole="button" accessibilityLabel="Back" hitSlop={8}>
+          <Pressable onPress={goBack} style={styles.side} accessibilityRole="button" accessibilityLabel="Back" hitSlop={8}>
             <Ionicons name="chevron-back" size={24} color={colors.accentText} />
           </Pressable>
         ) : (

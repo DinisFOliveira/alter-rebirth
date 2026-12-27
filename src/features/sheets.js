@@ -112,6 +112,20 @@ export function useSheetLock(on) {
   }, [on, navigation]);
 }
 
+/** Inside a sheet, on a second step: Android's back goes one step back like the arrow, instead of closing the sheet with what you filled in. */
+export function useBackStep(onBack) {
+  const navigation = useNavigation();
+  useEffect(() => {
+    if (!onBack || Platform.OS !== 'android') return undefined;
+    const back = BackHandler.addEventListener('hardwareBackPress', () => {
+      if (!navigation.isFocused()) return false; // another sheet came up over this one
+      onBack();
+      return true;
+    });
+    return () => back.remove();
+  }, [onBack, navigation]);
+}
+
 /** The content of the sheet screen sheet/[id]. */
 export function SheetScreen({ id }) {
   const navigation = useNavigation();
@@ -182,6 +196,7 @@ export function SheetScroll({ header, headerStyle, contentStyle, children, ...re
  * and it swallows taps. `color` is the sheet's own background. `onBack` puts an arrow on the left, for a second step.
  */
 export function SheetTitle({ children, onClose, onBack, color = colors.bg, style }) {
+  useBackStep(onBack);
   return (
     <View style={[titleStyles.header, { backgroundColor: color }]}>
       <Text style={[titleStyles.title, style]} numberOfLines={1} accessibilityRole="header">

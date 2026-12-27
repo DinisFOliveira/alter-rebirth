@@ -79,10 +79,12 @@ export const setDemo = (on) => (on ? AsyncStorage.removeItem(DEMO_OFF_KEY) : Asy
 /** Other made-up data from the next start of the app. */
 export const newDemo = () => AsyncStorage.removeItem(DEMO_KEY);
 
+let forgotten = false; // everything was erased since the app opened: what it read then isn't kept any more
+
 /** Keeps the day's copy: `text` as it was read, once the app has shown it can open with it. */
 export async function keepCopy(text) {
   const today = dayKey();
-  if ((await read(COPY_DAY_KEY)) === today) return;
+  if (forgotten || (await read(COPY_DAY_KEY)) === today) return;
   try {
     await AsyncStorage.setItem(COPY_KEY, text);
     await AsyncStorage.setItem(COPY_DAY_KEY, today);
@@ -96,13 +98,23 @@ export const readUnread = () => read(UNREAD_KEY);
 /** The day of the copy, or null without one. */
 export const copyDay = async () => (!(__DEV__ && (await demoOn())) && (await read(COPY_KEY)) ? read(COPY_DAY_KEY) : null);
 
-/** Goes back to the day's copy. What was there is kept, like anything that couldn't be read. */
+/**
+ * Goes back to the day's copy. What was there takes its place, so going back again returns to it: when that
+ * didn't help, it was the app that broke and not your data.
+ */
 export async function goBackToCopy() {
   const [now, copy] = [await read(KEY), await read(COPY_KEY)];
   if (!copy) return;
-  if (now) await AsyncStorage.setItem(UNREAD_KEY, now);
+  if (now) {
+    await AsyncStorage.setItem(UNREAD_KEY, now);
+    await AsyncStorage.setItem(COPY_KEY, now);
+    await AsyncStorage.setItem(COPY_DAY_KEY, dayKey());
+  }
   await AsyncStorage.setItem(KEY, copy);
 }
 
 /** Starting over means it: the copies go too. */
-export const forgetCopies = () => Promise.all([COPY_KEY, COPY_DAY_KEY, UNREAD_KEY].map((key) => AsyncStorage.removeItem(key))).catch(() => {});
+export function forgetCopies() {
+  forgotten = true;
+  return Promise.all([COPY_KEY, COPY_DAY_KEY, UNREAD_KEY].map((key) => AsyncStorage.removeItem(key))).catch(() => {});
+}

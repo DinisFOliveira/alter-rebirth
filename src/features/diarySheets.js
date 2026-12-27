@@ -7,7 +7,7 @@ import { Button, KEYBOARD_DONE, KeyboardDoneBar, PageSheet } from './components'
 import { SheetScroll, SheetTitle } from './sheets';
 import { dayKey, parseDay } from './dates';
 import { foodEmoji } from './foodEmoji';
-import { QUICK_ADD, entryTotals, mealForTime } from './nutrition';
+import { QUICK_ADD, amountText, entryTotals, mealForTime, servingUnit } from './nutrition';
 import { fmt, parseNumber } from './planUi';
 import { useStore } from './store';
 import { accentStyles, colors, MIN_TAP, num, numBold } from './theme';
@@ -339,8 +339,7 @@ function CopyBody({ start, pickFirst, to, today, oldest, logged, onClose }) {
             const on = !off.has(e.id);
             const quick = e.name === QUICK_ADD;
             const emoji = quick ? null : foodEmoji(e.name);
-            const n = e.servings ?? 1;
-            const amount = e.grams ? `${Math.round(e.grams * n)} g` : e.serving ? `${n === 1 ? '' : `${n} × `}${e.serving}` : '1 entry';
+            const amount = amountText(e) || '1 entry';
             const k = entryTotals(e).kcal;
             return (
               <Pressable
@@ -395,16 +394,21 @@ function EntryBody({ entry, day, today, oldest, logged, onClose }) {
   const n = entry.servings ?? 1;
   const quick = !entry.grams && !entry.serving;
   const gramsKnown = entry.grams > 0;
+  const weighed = servingUnit(entry);
   const start = entryTotals(entry);
   const [name, setName] = useState(entry.name);
-  const [unit, setUnit] = useState(gramsKnown ? 'g' : 'serving');
-  const [amount, setAmount] = useState(gramsKnown ? String(Math.round(entry.grams * n)) : String(n));
-  const [nums, setNums] = useState({ kcal: String(start.kcal), protein: String(Math.round(start.protein)), carbs: String(Math.round(start.carbs)), fat: String(Math.round(start.fat)) });
+  const inGrams = (servings) => String(Math.round(entry.grams * servings * 10) / 10);
+  const was = gramsKnown ? { unit: 'g', amount: inGrams(n) } : { unit: 'serving', amount: String(n) };
+  const [unit, setUnit] = useState(was.unit);
+  const [amount, setAmount] = useState(was.amount);
+  const [nums, setNums] = useState({ kcal: String(start.kcal), protein: String(start.protein), carbs: String(start.carbs), fat: String(start.fat) });
   const [when, setWhen] = useState({ day, at: entry.at });
   const [note, setNote] = useState(entry.note || '');
 
   const value = parseNumber(amount, unit === 'g' ? 1 : 0.1, unit === 'g' ? 5000 : 50);
-  const factor = value == null ? null : unit === 'g' ? value / entry.grams : value;
+  // Left as it was, it is what you logged to the last digit: a new time or note never moves the calories.
+  const same = unit === was.unit && amount === was.amount;
+  const factor = same ? n : value == null ? null : unit === 'g' ? value / entry.grams : value;
   const read = (t, max) => (t.trim() ? parseNumber(t, 0, max) : 0);
   const q = { kcal: read(nums.kcal, 10000), protein: read(nums.protein, 600), carbs: read(nums.carbs, 1500), fat: read(nums.fat, 600) };
   const totals = quick ? q : factor != null ? entryTotals({ ...entry, servings: factor }) : null;
@@ -427,7 +431,7 @@ function EntryBody({ entry, day, today, oldest, logged, onClose }) {
 
   const switchUnit = (u) => {
     if (u === unit) return;
-    if (factor != null) setAmount(u === 'g' ? String(Math.round(factor * entry.grams)) : String(Math.round(factor * 100) / 100));
+    if (factor != null) setAmount(u === 'g' ? inGrams(factor) : String(Math.round(factor * 100) / 100));
     setUnit(u);
   };
 
@@ -497,22 +501,22 @@ function EntryBody({ entry, day, today, oldest, logged, onClose }) {
           </View>
         ) : (
           <>
-            <View style={[styles.amountRow, value == null && { borderBottomColor: colors.danger }]}>
+            <View style={[styles.amountRow, factor == null && { borderBottomColor: colors.danger }]}>
               <TextInput
                 value={amount}
                 onChangeText={setAmount}
                 keyboardType="decimal-pad"
                 inputAccessoryViewID={KEYBOARD_DONE}
-                accessibilityLabel={unit === 'g' ? 'Amount in grams' : 'Number of servings'}
+                accessibilityLabel={unit === 'g' ? `Amount in ${weighed === 'ml' ? 'millilitres' : 'grams'}` : 'Number of servings'}
                 style={styles.amountInput}
                 maxLength={6}
               />
-              <Text style={styles.amountUnit}>{unit === 'g' ? 'g' : Number(amount) === 1 ? 'serving' : 'servings'}</Text>
+              <Text style={styles.amountUnit}>{unit === 'g' ? weighed : Number(amount) === 1 ? 'serving' : 'servings'}</Text>
             </View>
             {gramsKnown ? (
               <View style={styles.segment} accessibilityRole="radiogroup">
                 {[
-                  ['g', 'g'],
+                  ['g', weighed],
                   ['serving', 'servings'],
                 ].map(([k, label]) => (
                   <Pressable key={k} onPress={() => switchUnit(k)} accessibilityRole="radio" aria-checked={unit === k} style={[styles.segBtn, unit === k && styles.segOn]}>

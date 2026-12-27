@@ -50,6 +50,7 @@ export default function WidgetSync() {
   const today = dayKey(useNow());
   const shown = useRef('');
   const latest = useRef(state);
+  const due = useRef(null); // what writes the last change on the widget
   useEffect(() => {
     latest.current = state;
   });
@@ -72,10 +73,16 @@ export default function WidgetSync() {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [ready]);
 
+  // Android stops the timers of an app that isn't in front: leaving right after a tick, the wait below would never end.
+  useEffect(() => {
+    const sub = AppState.addEventListener('change', (s) => s === 'background' && due.current?.());
+    return () => sub.remove();
+  }, []);
+
   useEffect(() => {
     if (!HAS_WIDGETS || !state) return undefined;
     // A little after the last change, and only when something the widget shows is different.
-    const id = setTimeout(() => {
+    const write = () => {
       // Never written over before they are read.
       if (take()) return;
       const days = habitDays(state, today, withWater(health, state, today));
@@ -85,7 +92,9 @@ export default function WidgetSync() {
       updateWidget(days).catch(() => {
         shown.current = '';
       });
-    }, 500);
+    };
+    due.current = write;
+    const id = setTimeout(write, 500);
     return () => clearTimeout(id);
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [state, today, health]);

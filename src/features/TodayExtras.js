@@ -5,6 +5,7 @@ import { shiftDay } from './dates';
 import { gentleAsk } from './gentle';
 import { weekToReview } from './insights';
 import { TabContext } from './nav';
+import { useNow } from './now';
 import { REVIEW_XP, isReviewed, lateReview } from './review';
 import { focusMinutes, shortClean, socialShows, socialThisWeek } from './life';
 import { daySummary, leftText } from './money';
@@ -180,7 +181,7 @@ export function WeekSummaryCard({ today, now }) {
 /** You are off: what for, until when, and a way out. */
 export function VacationBanner() {
   const { state, endTimeOff } = useStore();
-  const today = dayKey();
+  const today = dayKey(useNow());
   const off = timeOffNow(state, today);
   if (!off || off.from > today) return null;
   const { icon, name } = TIME_OFF.find((t) => t.key === off.why);

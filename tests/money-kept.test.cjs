@@ -44,6 +44,12 @@ test('money moved to a goal', () => {
   assert.equal(free(), 50, 'a goal you reached spent it');
   store = start();
   act = store.do;
+  // Money > Wallet offers what the goal is missing, and the rest stays kept.
+  act.moveKept('h', money.keptFor(store.state.money.goals[1], free()));
+  assert.deepEqual([store.state.money.goals[1].saved, free()], [90, 60]);
+  assert.equal(money.keptFor(store.state.money.goals[0], free()), 60, 'all of it when it fits');
+  store = start();
+  act = store.do;
   act.moveKept('g', 100);
   act.deleteWish('b');
   assert.equal(free(), 0, 'the same money is not moved twice');

@@ -442,6 +442,9 @@ function planTraining(training, t) {
   return next;
 }
 
+/** The ids of everything a plan can bring. */
+const planIds = ({ habits, quits, money, training }) => [habits, quits, money?.subs, money?.goals, training?.programs].flatMap((list) => (list || []).map((x) => x.id));
+
 /** The rest of an imported plan: reminder times from your sleep and training, gym fee, money, alter name. */
 function planExtras(s, p) {
   const out = {};
@@ -608,7 +611,9 @@ export function StoreProvider({ children }) {
         const fresh = [];
         for (const h of list) {
           if (habitLike([...s.habits, ...fresh], h.name)) continue;
-          fresh.push(reviveOrMake(archived, withGoal(h), sessionsPerWeek(s.training)));
+          // Back from the archive, it is how you made it now.
+          const back = reviveOrMake(archived, withGoal(h), sessionsPerWeek(s.training));
+          fresh.push({ ...withTimes(back, h.times ?? timesOf(back), dayKey()), emoji: h.emoji ?? back.emoji, stat: h.stat ?? back.stat });
         }
         const back = new Set(fresh.map((h) => h.id));
         const habits = [...s.habits, ...fresh];
@@ -626,7 +631,14 @@ export function StoreProvider({ children }) {
         was = Object.fromEntries(Object.keys(next).map((k) => [k, s[k]]));
         return next;
       });
-      return () => was && update(() => was);
+      // What you ticked in between stays.
+      const undo = (s) => {
+        const day = dayKey();
+        const had = was.completions?.[day] || [];
+        const since = (s.completions[day] || []).filter((id) => id !== keepId && !had.includes(id));
+        return since.length && was.completions ? { ...was, completions: { ...was.completions, [day]: [...had, ...since] } } : was;
+      };
+      return () => was && update(undo);
     },
     updateHabit(habitId, changes) {
       update((s) => ({ habits: s.habits.map((h) => (h.id === habitId ? edited(h, changes) : h)) }));
@@ -686,7 +698,10 @@ export function StoreProvider({ children }) {
         const program = coreIds.length !== (s.program.coreIds || []).length ? withCore(s.program, coreIds) : s.program;
         const habit = s.habits.find((h) => h.id === habitId);
         const archivedHabits = [...(s.archivedHabits || []).filter((h) => h.id !== habitId), ...(habit ? [habit] : [])];
-        return { habits: s.habits.filter((h) => h.id !== habitId), archivedHabits, program, habitTimers: without(s.habitTimers, habitId), pauses: withoutPause(s, habitId, dayKey()) };
+        // A rough day doesn't go on asking for it.
+        const rough = s.badDays?.[dayKey()];
+        const badDays = rough?.ids?.includes(habitId) ? { ...s.badDays, [dayKey()]: { ...rough, ids: rough.ids.filter((id) => id !== habitId) } } : s.badDays;
+        return { habits: s.habits.filter((h) => h.id !== habitId), archivedHabits, program, badDays, habitTimers: without(s.habitTimers, habitId), pauses: withoutPause(s, habitId, dayKey()) };
       });
     },
     /** Turns a habit off for a week, or for a week more. What you had promised about it goes too. */
@@ -953,7 +968,12 @@ export function StoreProvider({ children }) {
       return made;
     },
     deleteCustomFood(id) {
-      update((s) => ({ nutrition: { ...s.nutrition, foods: (s.nutrition.foods || []).filter((f) => f.id !== id) } }));
+      update((s) => {
+        const gone = (s.nutrition.foods || []).find((f) => f.id === id);
+        if (!gone) return {};
+        // Also from the ones you had lately, or its barcode would bring the old numbers back.
+        return { nutrition: { ...s.nutrition, foods: s.nutrition.foods.filter((f) => f.id !== id), recent: (s.nutrition.recent || []).filter((f) => !sameFood(f, gone)) } };
+      });
     },
     // ----- Favourite meals -----
 
@@ -1091,19 +1111,31 @@ export function StoreProvider({ children }) {
           training: planTraining(s.training, p.training),
           ...planExtras(s, p),
         };
+        // What the plan brought, so undoing it takes only that.
+        const had = new Set(planIds(s));
+        next.planUndo = { ...next.planUndo, brought: [...(s.planUndo?.day === today ? s.planUndo.brought || [] : []), ...planIds({ ...s, ...next }).filter((id) => !had.has(id))] };
         return { ...next, completions: caughtUp({ ...s, ...next }, habits.filter((h) => !s.habits.includes(h))) };
       });
     },
-    /** Puts back everything the last imported plan replaced (offered on the day it was imported). */
+    /** Puts back what the last imported plan replaced and takes out what it brought (offered on the day it was imported). What you did since stays. */
     undoPlan() {
       update((s) => {
         const u = s.planUndo;
         if (!u) return {};
-        // The habits it brought go, and what they ticked today with them.
         const known = new Set([...u.habits, ...u.archivedHabits].map((h) => h.id));
+        // An import from before the app kept what it brought: everything new since.
+        const had = new Set(planIds({ ...u, money: u.moneyPlan, training: u.trainingSetup }));
+        const brought = new Set(u.brought ?? planIds(s).filter((id) => !had.has(id)));
+        const mine = (list) => (list || []).filter((x) => !brought.has(x.id));
+        const was = new Map([...u.habits, ...(u.trainingSetup?.programs || [])].map((x) => [x.id, x]));
+        // A plan changes how much a habit you had asks for, and how many workouts a program has.
+        const habits = mine(s.habits).map((h) => (was.has(h.id) ? { ...h, goal: undefined, minutes: undefined, ...askedOf(was.get(h.id)) } : h));
+        const programs = mine(s.training.programs).map((x) => (was.has(x.id) ? { ...x, perWeek: was.get(x.id).perWeek } : x));
+        const coreIds = (u.program.coreIds || []).filter((id) => habits.some((h) => h.id === id));
         const today = dayKey();
         return {
-          completions: { ...s.completions, [today]: (s.completions[today] || []).filter((id) => known.has(id)) },
+          // The habits it brought go, and what they ticked today with them.
+          completions: { ...s.completions, [today]: (s.completions[today] || []).filter((id) => known.has(id) || !brought.has(id)) },
           plan: u.plan,
           yearPlan: u.yearPlan,
           planUndo: null,
@@ -1112,16 +1144,16 @@ export function StoreProvider({ children }) {
             ...s.training,
             split: u.split ?? undefined,
             daysPerWeek: u.daysPerWeek ?? undefined,
-            ...(u.trainingSetup ? { programs: u.trainingSetup.programs ?? [], programId: u.trainingSetup.programId, baseline: u.trainingSetup.baseline ?? undefined } : {}),
+            ...(u.trainingSetup ? { programs, programId: programs.some((x) => x.id === u.trainingSetup.programId) ? u.trainingSetup.programId : null, baseline: u.trainingSetup.baseline ?? undefined } : {}),
           },
           ...(u.reminderTimes ? { reminders: { ...s.reminders, times: u.reminderTimes, ...('schedule' in u ? { schedule: u.schedule ?? undefined } : {}) } } : {}),
           ...('guide' in u || 'why' in u ? { prefs: { ...s.prefs, ...('guide' in u ? { guide: u.guide } : {}), ...('why' in u ? { why: u.why } : {}) } } : {}),
-          ...(u.moneyPlan ? { money: { ...s.money, ...u.moneyPlan } } : {}),
+          ...(u.moneyPlan ? { money: { ...s.money, budget: u.moneyPlan.budget, income: u.moneyPlan.income, subs: mine(s.money.subs), goals: mine(s.money.goals) } } : {}),
           ...(u.alterName ? { alterName: u.alterName } : {}),
-          habits: u.habits,
-          archivedHabits: u.archivedHabits,
-          program: u.program,
-          quits: u.quits,
+          habits,
+          archivedHabits: [...mine(s.archivedHabits), ...u.archivedHabits.filter((h) => brought.has(h.id))],
+          program: coreIds.length === (u.program.coreIds || []).length ? u.program : withCore(u.program, coreIds),
+          quits: mine(s.quits),
         };
       });
     },
@@ -1147,11 +1179,11 @@ export function StoreProvider({ children }) {
     setMoney(key, value) {
       update((s) => ({ money: { ...s.money, [key]: value } }));
     },
-    /** A spend, with an optional note (where) and src ('pay' when Apple Pay logged it). Returns its id. */
+    /** A spend, with an optional note (where) and src ('pay' when Apple Pay logged it). Returns its id. A no-spend day stays said: it shows again if this is undone. */
     addSpend(day, amount, cat, { note, src } = {}) {
       const id = uid();
       const entry = { id, day, amount, cat, ...(note ? { note } : {}), ...(src ? { src } : {}) };
-      update((s) => ({ money: { ...s.money, log: [...s.money.log, entry], noSpend: dropDay(s.money.noSpend, day) } }));
+      update((s) => ({ money: { ...s.money, log: [...s.money.log, entry] } }));
       return id;
     },
     updateSpend(id, patch) {
@@ -1159,7 +1191,6 @@ export function StoreProvider({ children }) {
         money: {
           ...s.money,
           log: s.money.log.map((e) => (e.id === id ? { ...e, ...patch } : e)),
-          noSpend: patch.day ? dropDay(s.money.noSpend, patch.day) : s.money.noSpend,
         },
       }));
     },
@@ -1212,11 +1243,13 @@ export function StoreProvider({ children }) {
         return swap(endSub(old, today), { ...fresh, since: nextDayKey(today) });
       });
     },
-    /** Cancelled: it stops charging, and what it charged stays in your history. */
+    /** Cancelled: it stops charging, and what it charged stays in your history. One you only added today was a mistake, and goes whole. */
     deleteSub(id, today = dayKey()) {
-      update((s) => ({
-        money: { ...s.money, subs: s.money.subs.flatMap((x) => (x.id !== id ? [x] : hasCharged(x, today) ? [endSub(x, today)] : [])) },
-      }));
+      update((s) => {
+        const { subs } = s.money;
+        const isNew = (x) => x.since === today && !subs.some((o) => o.name === x.name && o.until === today);
+        return { money: { ...s.money, subs: subs.flatMap((x) => (x.id !== id ? [x] : hasCharged(x, today) && !isNew(x) ? [endSub(x, today)] : [])) } };
+      });
     },
     addGoal({ name, target, by }) {
       update((s) => ({ money: { ...s.money, goals: [...s.money.goals, { id: uid(), name, target, saved: 0, by: by || null }] } }));
@@ -1453,9 +1486,10 @@ export function StoreProvider({ children }) {
     removeSet(day, exIndex, setIndex) {
       updateExercise(day, exIndex, (e) => ({ ...e, sets: e.sets.filter((_, j) => j !== setIndex) }));
     },
-    /** A set just deleted goes back where it was. */
+    /** A set just deleted goes back where it was. A finished workout has no rows still to do. */
     putBackSet(day, exIndex, setIndex, set) {
-      updateExercise(day, exIndex, (e) => ({ ...e, sets: [...e.sets.slice(0, setIndex), set, ...e.sets.slice(setIndex)] }));
+      const into = (e) => ({ ...e, sets: [...e.sets.slice(0, setIndex), set, ...e.sets.slice(setIndex)] });
+      updateSession(day, (w) => (w.finished && set.done === false ? w : { ...w, exercises: w.exercises.map((e, i) => (i === exIndex ? into(e) : e)) }));
     },
     /** Add an exercise to a session, with empty rows for its sets. */
     addExercise(day, name, muscle) {
@@ -1514,7 +1548,10 @@ export function StoreProvider({ children }) {
     },
     /** An exercise just removed goes back where it was, sets and all. */
     putBackExercise(day, exIndex, ex) {
-      updateSession(day, (w) => ({ ...w, exercises: [...w.exercises.slice(0, exIndex), ex, ...w.exercises.slice(exIndex)] }));
+      updateSession(day, (w) => {
+        const back = w.finished ? { ...ex, sets: ex.sets.filter((x) => x.done !== false) } : ex;
+        return back.sets.length || !w.finished ? { ...w, exercises: [...w.exercises.slice(0, exIndex), back, ...w.exercises.slice(exIndex)] } : w;
+      });
     },
     /** The note comes back every time you do that exercise ('' takes it away for good), see withNote. */
     setExerciseNote(day, exIndex, note) {
@@ -1563,7 +1600,7 @@ export function StoreProvider({ children }) {
       update((s) => {
         const { [day]: gone, ...sessions } = s.training.sessions;
         // Its tick goes with it, on the day it was done: after midnight that is still yesterday.
-        const gym = gone?.finished ? s.habits.find((h) => nameKey(h.name) === nameKey(PLAN_HABITS.gym))?.id : null;
+        const gym = gone?.finished || gone?.finishedAt ? s.habits.find((h) => nameKey(h.name) === nameKey(PLAN_HABITS.gym))?.id : null;
         const list = s.completions[day] || [];
         return { training: { ...s.training, sessions }, completions: list.includes(gym) ? { ...s.completions, [day]: list.filter((x) => x !== gym) } : s.completions };
       });

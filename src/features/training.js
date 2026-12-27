@@ -63,12 +63,13 @@ export const isWork = (s) => s.done !== false && s.type !== 'warmup';
 export const workSets = (ex) => (ex?.sets || []).filter(isWork);
 /** Hard sets logged in a session. */
 export const countSets = (session) => (session ? session.exercises.reduce((n, e) => n + workSets(e).length, 0) : 0);
+/** An exercise's first row still to do, or -1. A warm-up you went past isn't one any more. */
+export const openRow = (ex) => ex?.sets.findIndex((s, i) => !isDone(s) && !(s.type === 'warmup' && ex.sets.slice(i).some(isDone))) ?? -1;
 /** The set to do after a rest: the next one of that exercise, or of the first exercise still open. Null when all are done. */
 export function nextSet(session, index) {
   const list = session?.exercises || [];
-  const open = (ex) => ex?.sets.findIndex((s) => !isDone(s)) ?? -1;
-  const at = open(list[index]) >= 0 ? index : list.findIndex((ex) => open(ex) >= 0);
-  return at < 0 ? null : { name: list[at].name, set: open(list[at]) + 1, of: list[at].sets.length };
+  const at = openRow(list[index]) >= 0 ? index : list.findIndex((ex) => openRow(ex) >= 0);
+  return at < 0 ? null : { name: list[at].name, set: openRow(list[at]) + 1, of: list[at].sets.length };
 }
 
 /** Did a session get any hard set? */

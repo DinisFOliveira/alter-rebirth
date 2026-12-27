@@ -59,6 +59,9 @@ test('the meal you usually eat is offered, once it is a habit', () => {
 
 test('the meal by the hour: six in the afternoon is still a snack, dinner starts at half past', () => {
   const meals = {
+    '00:30': 'snacks',
+    '04:59': 'snacks',
+    '05:00': 'breakfast',
     '07:30': 'breakfast',
     '10:59': 'breakfast',
     '11:00': 'lunch',
@@ -98,6 +101,28 @@ test('the meal by the hour: six in the afternoon is still a snack, dinner starts
     ],
   );
   for (const g of log) for (const x of g.entries) assert.equal(nutrition.mealForTime(x.at), nutrition.mealForTime(g.hour));
+});
+
+test('something eaten after midnight is a late snack: breakfast is still to come', () => {
+  const today = '2026-12-25';
+  const eaten = (name, at) => ({ id: name + at, name, at, meal: nutrition.mealForTime(at), servings: 1, serving: '1 bowl', kcal: 300, protein: 10, carbs: 30, fat: 5 });
+  const days = [1, 2, 3].map((back) => [shiftDay(today, -back), [eaten('Oats', '08:00'), eaten('Fruit', '16:30')]]);
+  const state = { nutrition: { diary: { ...Object.fromEntries(days), [today]: [eaten('Cookies', '00:30')] } }, body: { food: {} } };
+  assert.deepEqual(
+    app.feature('foodStats').mealsOf(state, today).map((meal) => meal.label),
+    ['Snacks'],
+  );
+  assert.deepEqual(nutrition.usualMeal(state, today, '08:30')?.names, ['Oats']);
+  assert.deepEqual(nutrition.usualMeal(state, today, '16:30')?.names, ['Fruit'], 'nor is it the afternoon one');
+});
+
+test('a meal saved again under the same name shows its new numbers, also among the recent foods', () => {
+  const store = app.storeWith(demoPerson(app, '2026-12-25'));
+  const found = (query) => nutrition.searchFoods(store.state, query).filter((food) => food.name === 'Gym lunch');
+  store.do.saveMeal({ name: 'Gym lunch', kcal: 500, protein: 30 });
+  store.do.addDiary('2026-12-25', 'lunch', found('gym lunch')[0], 1, '13:00');
+  store.do.saveMeal({ name: 'Gym lunch', kcal: 700, protein: 45 });
+  for (const query of ['gym lunch', '']) assert.deepEqual(found(query).map((food) => [food.kcal, food.protein]), [[700, 45]]);
 });
 
 test('a label that does not add up is noticed, and no food of the app has one', () => {
