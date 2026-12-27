@@ -195,9 +195,9 @@ function CalendarView({ state }) {
           <Text style={styles.title} accessibilityLiveRegion="polite">
             {day ? dayTitle(day) : first.toLocaleDateString('en-GB', { month: 'long', year: 'numeric' })}
           </Text>
-          {/* A day speaks in the place of the month's count, so nothing moves. */}
+          {/* A day speaks in the place of the month's count, so nothing moves. Rough days are left to their squares: a fourth number doesn't fit. */}
           <Text style={[styles.muted, day && { color: colors.text }]} numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.8}>
-            {day ? dayLine(state, day, dayStatus(state, day, today)) : !COUNTED.some((k) => counts[k]) ? ' ' : `${counts.perfect} perfect${counts.partial ? ` · ${counts.partial} partly` : ''} · ${counts.missed} missed${counts.rest ? ` · ${counts.rest} rough` : ''}`}
+            {day ? dayLine(state, day, dayStatus(state, day, today)) : !COUNTED.some((k) => counts[k]) ? ' ' : `${counts.perfect} perfect${counts.partial ? ` · ${counts.partial} partly` : ''} · ${counts.missed} missed`}
           </Text>
         </View>
         {arrow(1, 'chevron-forward', 'Next month', month >= last)}
