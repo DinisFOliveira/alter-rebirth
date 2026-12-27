@@ -1,7 +1,7 @@
 /** Protects the Apple Watch: what the iPhone sends it is what Snapshot.swift reads, and what comes back lands once, on its own day. */
 const assert = require('node:assert/strict');
 const test = require('node:test');
-const { createApp, setNow, readSource, hasFile } = require('./harness.cjs');
+const { createApp, setNow, readSource, hasFile, needs } = require('./harness.cjs');
 const { demoPerson } = require('./people.cjs');
 if (!hasFile('src/features/watchData.js')) return void test.skip('the watch app is not on this branch');
 const app = createApp();
@@ -622,4 +622,29 @@ test('a focus from the wrist, however late it gets here', () => {
   assert.equal(next.timer.endsAt, at('21:24'));
   for (const odd of [{ minutes: 3 }, { minutes: 500 }, { minutes: 'x' }, { at: 'x' }, { at: 5 }, { id: '' }]) assert.equal(act(idle, { ...start, ...odd }).timer, null, JSON.stringify(odd));
   setNow('2026-12-23', '18:00');
+});
+
+test('just after midnight, what it sends is of the new day: a snapshot of yesterday would drop the tick it confirms', needs('src/features/WatchSync.ios.js'), async () => {
+  const effects = [];
+  const sent = [];
+  const at = setNow('2026-12-27', '23:59');
+  const { file } = createApp({
+    mocks: {
+      react: { useEffect: (run) => effects.push(run), useRef: (current) => ({ current }), useState: (first) => [first, () => {}] },
+      expo: { requireOptionalNativeModule: () => ({ takeActions: () => [], addListener: () => ({ remove() {} }), send: (json) => sent.push(JSON.parse(json).day) }) },
+      'expo-asset': { Asset: {} },
+      './alterImages': { ALTER_IMAGES: {}, VERSION: 1 },
+      './health': { useHealth: () => ({}) },
+      './liveRest': { useLiveRest: () => null },
+      './now': { useNow: () => at }, // it only moves once a minute
+      './store': { useStore: () => ({ state: {}, applyWatch() {}, finishTimer() {} }) },
+      './training': { workoutDay: () => '2026-12-27' },
+      './watchData': { watchSnapshot: (state, day) => ({ day, alter: { picture: '' } }), actionId: () => '', withWatchActions: () => ({}) },
+    },
+  });
+  file('src/features/WatchSync.ios.js').default();
+  setNow('2026-12-28', '00:00');
+  effects.forEach((run) => run());
+  await new Promise((done) => setTimeout(done, 500));
+  assert.deepEqual(sent, ['2026-12-28']);
 });
