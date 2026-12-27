@@ -5,12 +5,14 @@
 import { useSyncExternalStore } from 'react';
 import { Platform } from 'react-native';
 import { Directory, File, Paths } from 'expo-file-system';
+import { ImageManipulator, SaveFormat } from 'expo-image-manipulator';
 import { photoName, photosIn, replaced } from './photoDays';
 import { demoPhotos } from './photosDemo';
 
 const WEB = Platform.OS === 'web';
 const folder = () => new Directory(Paths.document, 'progress');
 const NONE = [];
+const WIDE = 1200; // as it comes from the camera a photo is ten times heavier and shows no more here
 
 let mine = null; // [{ name, day, pose, uri }], once read
 let made = null; // the same, for made-up data
@@ -41,14 +43,35 @@ export function usePhotos(demo) {
   );
 }
 
+/** The camera's own copy of a picture, which would stay in the phone's temporary files. */
+export function dropTaken(uri) {
+  if (!uri || WEB) return;
+  try {
+    const file = new File(uri);
+    if (file.exists) file.delete();
+  } catch {
+    // The phone empties them by itself in time.
+  }
+}
+
+async function smaller(uri) {
+  try {
+    const picture = await ImageManipulator.manipulate(uri).resize({ width: WIDE }).renderAsync();
+    return (await picture.saveAsync({ format: SaveFormat.JPEG, compress: 0.8 })).uri;
+  } catch {
+    return uri;
+  }
+}
+
 /** Keeps the picture at `uri` as the one of that day and pose; one already there goes. */
 export async function keepPhoto(demo, day, pose, uri) {
   const name = photoName(day, pose, Date.now());
+  const small = WEB ? uri : await smaller(uri);
   if (demo || WEB) {
     const now = (demo ? made : mine) ?? NONE;
     const uris = new Map(now.map((p) => [p.name, p.uri]));
     for (const old of replaced([...uris.keys()], day, pose)) uris.delete(old);
-    const next = withUris(uris.set(name, uri));
+    const next = withUris(uris.set(name, small));
     if (demo) made = next;
     else mine = next;
     return emit();
@@ -56,7 +79,7 @@ export async function keepPhoto(demo, day, pose, uri) {
   const dir = folder();
   dir.create({ intermediates: true, idempotent: true });
   const before = replaced(dir.list().map((f) => f.name), day, pose);
-  await new File(uri).move(new File(dir, name));
+  await new File(small).move(new File(dir, name));
   // Only once the new one is there.
   for (const old of before) new File(dir, old).delete();
   mine = read();

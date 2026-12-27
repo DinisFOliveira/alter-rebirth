@@ -724,8 +724,10 @@ async function ask(where, method, body, key) {
       press(await reach(/^Take the first$/));
       await sleep(2500);
       shot('photos-2-asks');
-      await tap(/^Allow the camera$/, 2500);
-      await tap(/^(While using the app|Only this time)$/i, 6000);
+      if (find(/^Allow the camera$/)) {
+        await tap(/^Allow the camera$/, 2500);
+        await tap(/^(While using the app|Only this time)$/i, 6000);
+      }
       shot('photos-3-camera');
       await tap(/^Timer, 10 seconds/, 600);
       for (const pose of ['front', 'side', 'back']) {
@@ -736,6 +738,8 @@ async function ask(where, method, body, key) {
       }
       shot('photos-5-page');
       log('     files:', shell(`ls -s ${folder}`).trim().replace(/\s+/g, ' '));
+      const left = shell(`find /data/data/${APP}/cache -name '*.jpg' 2>/dev/null || true`).trim();
+      if (left) throw new Error(`photos left in the temporary files: ${left}`);
       await sleep(1500);
       const now = saved();
       const habit = now.habits.find((h) => h.name === 'Progress photo').id;

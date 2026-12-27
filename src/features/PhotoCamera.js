@@ -6,14 +6,13 @@ import * as Haptics from 'expo-haptics';
 import { Image } from 'expo-image';
 import { Button, PageSheet } from './components';
 import { POSES } from './photoDays';
-import { keepPhoto } from './photos';
+import { dropTaken, keepPhoto } from './photos';
 import { SheetTitle } from './sheets';
 import { useStore } from './store';
 import { accentStyles, colors, MIN_TAP } from './theme';
 import { showToast } from './toast';
 
 const WAITS = [10, 3]; // seconds, to step back or with somebody else holding it
-const SIZE = '1920x1080'; // a whole one is several times heavier and shows no more here
 
 /** Takes one pose: the last photo of it lies over the camera, so you stand where you stood. `pose` null keeps it closed. */
 export default function PhotoCamera({ pose, onClose, ...rest }) {
@@ -33,13 +32,15 @@ function Taking({ first, photos, today, demo, onClose, onKept }) {
   const [wait, setWait] = useState(WAITS[0]);
   const [left, setLeft] = useState(null); // seconds until it takes it
   const [ghost, setGhost] = useState(true);
-  const [size, setSize] = useState(undefined);
   const [taken, setTaken] = useState(null); // the picture waiting for an answer
   const [failed, setFailed] = useState(false);
   const camera = useRef(null);
   const last = photos.findLast((p) => p.pose === pose && p.day < today);
   const width = Math.min(screen, 560, (tall - 330) * 0.75);
   const frame = { width, height: (width * 4) / 3 };
+
+  // Once answered, or closed without an answer, it leaves nothing behind.
+  useEffect(() => () => dropTaken(taken), [taken]);
 
   useEffect(() => {
     if (left == null) return undefined;
@@ -61,10 +62,6 @@ function Taking({ first, photos, today, demo, onClose, onKept }) {
     return () => clearTimeout(t);
   }, [left]);
 
-  const ready = async () => {
-    const sizes = await camera.current?.getAvailablePictureSizesAsync().catch(() => []);
-    if (sizes?.includes(SIZE)) setSize(SIZE);
-  };
   const keep = async () => {
     try {
       await keepPhoto(demo, today, pose, taken);
@@ -110,7 +107,7 @@ function Taking({ first, photos, today, demo, onClose, onKept }) {
           <Image source={{ uri: taken }} style={frame} contentFit="cover" />
         ) : (
           <>
-            <CameraView ref={camera} style={StyleSheet.absoluteFill} facing={facing} pictureSize={size} onCameraReady={ready} onMountError={() => setFailed(true)} animateShutter={false} />
+            <CameraView ref={camera} style={StyleSheet.absoluteFill} facing={facing} ratio="4:3" onMountError={() => setFailed(true)} animateShutter={false} />
             {last && ghost ? <Image source={{ uri: last.uri }} style={[StyleSheet.absoluteFill, styles.ghost, facing === 'front' && styles.mirror]} contentFit="cover" pointerEvents="none" /> : null}
             {left != null ? (
               <View style={styles.count} pointerEvents="none" accessibilityLiveRegion="assertive">
