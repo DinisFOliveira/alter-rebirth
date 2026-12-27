@@ -8,9 +8,11 @@ import { dayKey } from './dates';
 import { presetFor } from './habitPresets';
 import { canDo, doneCount, doneId, findTips, isDone, LEAVE, noneDone, ownPages, TIPS, tipsIndex, tipsKey, tipsOf, tipsPage } from './habitTips';
 import { useNow } from './now';
+import { shortDate } from './plan';
 import { PageSheet, SheetScroll, SheetTitle } from './sheets';
 import { useStore } from './store';
 import { accentStyles, colors, MIN_TAP, pixel } from './theme';
+import { tipChange } from './tipChange';
 import { forYou } from './tipsForYou';
 import { tipsIn } from './tipsPaste';
 import { showToast } from './toast';
@@ -86,8 +88,9 @@ function Page({ name, onAll }) {
     Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light).catch(() => {});
     job();
   };
-  const row = (t) => ({ name: t.name, text: t.text, own: t, done: !!t.done, onTick: canDo(t.part) ? tick(() => saveTip(key, { ...t, done: !t.done })) : null });
-  const given = (part) => ([what, text, info]) => ({ name: what, text, done: isDone(state, key, part, what), onTick: canDo(part, info) ? tick(() => tickTip(key, doneId(part, what))) : null });
+  const change = (id) => tipChange(state, key, id, today);
+  const row = (t) => ({ name: t.name, text: t.text, own: t, done: !!t.done, change: t.done ? change(t.id) : null, onTick: canDo(t.part) ? tick(() => saveTip(key, { ...t, done: !t.done, since: null })) : null });
+  const given = (part) => ([what, text, info]) => ({ name: what, text, done: isDone(state, key, part, what), change: isDone(state, key, part, what) ? change(doneId(part, what)) : null, onTick: canDo(part, info) ? tick(() => tickTip(key, doneId(part, what))) : null });
   return (
     <>
       {page && noneDone(state) ? <Text style={styles.hint}>Tap what you already do.</Text> : null}
@@ -150,17 +153,25 @@ function Part({ title, look, mark, tips, onPick, hidden, editor = null }) {
   );
 }
 
+const changeText = ({ before, after, unit, turn }) => (turn ? `${before} → ${after} ${unit}` : `still ${after} ${unit}`);
+
 /** Tapping one ticks it. On one of yours only the circle does, and the rest opens it. */
-function Tip({ tip: { name, text, own, done, onTick }, color, mark, first, onPick }) {
+function Tip({ tip: { name, text, own, done, change, onTick }, color, mark, first, onPick }) {
   const words = (
     <View style={{ flex: 1 }}>
       <Text style={[styles.name, done && styles.did]}>{name}</Text>
       {text ? <Text style={[styles.text, done && styles.did]}>{text}</Text> : null}
+      {change ? (
+        <Text style={styles.since}>
+          Since {shortDate(change.since)}
+          {change.unit ? <Text style={change.turn > 0 && styles.better}>{` · ${changeText(change)}`}</Text> : null}
+        </Text>
+      ) : null}
     </View>
   );
   const circle = onTick ? <Circle done={done} color={color} /> : <Mark look={mark} />;
   const line = [styles.row, !first && styles.line];
-  const spoken = `${name}. ${text}`;
+  const spoken = `${name}. ${text}${change ? ` Since ${shortDate(change.since)}${change.unit ? `: ${changeText(change)}` : ''}` : ''}`;
   if (own) {
     return (
       <View style={line}>
@@ -360,6 +371,8 @@ const styles = accentStyles(() => ({
   countText: { color: colors.muted, fontSize: 14, fontVariant: ['tabular-nums'] },
   name: { color: colors.text, fontSize: 16, fontWeight: '700' },
   text: { color: '#B9B9C8', fontSize: 15, lineHeight: 21, marginTop: 3 },
+  since: { color: colors.muted, fontSize: 14, lineHeight: 20, marginTop: 4 },
+  better: { color: colors.accent2, fontWeight: '700' },
   empty: { color: colors.muted, fontSize: 15, textAlign: 'center', marginVertical: 26 },
   editor: { paddingVertical: 14, gap: 10 },
   input: { color: colors.text, fontSize: 16, backgroundColor: colors.cardAlt, borderRadius: 12, paddingHorizontal: 14, minHeight: MIN_TAP + 2 },

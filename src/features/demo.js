@@ -21,7 +21,7 @@ import { placesOf, pointsFor, pointsIn, worth } from './strongest';
 import { exerciseInfo, fromLibrary, makeSession, weekStart } from './training';
 import { STEPS, walletTotal } from './wallet';
 
-export const DEMO_VERSION = 38;
+export const DEMO_VERSION = 39;
 
 const DAYS = 135;
 const GOOD = 0.75; // of the days; on the others some things still get done, which makes it about 75% in all
@@ -351,9 +351,12 @@ function makeUp(seed, now, share) {
   const water = {};
   const sips = dice(seed + 1);
   const goalMl = GOALS[WATER_HABIT].goal;
+  const drinks = shiftDay(today, -25);
   for (const { day, good, away } of days) {
     const ticked = completions[day]?.includes(habitOf(WATER_HABIT).id);
-    const all = goalMl + (ticked ? sips.whole(0, 2) : -sips.whole(1, good ? 4 : 7)) * 250;
+    // A little more since the tip about it, see tipsSince below.
+    const more = day > drinks ? 1 : 0;
+    const all = goalMl + (ticked ? sips.whole(0, 1) + 2 * more : -Math.max(1, sips.whole(1, good ? 4 : 7) - more)) * 250;
     // Today it goes down glass by glass from breakfast on.
     const part = day === today && !ticked ? Math.min(1, Math.max(0, (minute - 450) / 720)) : 1;
     const ml = Math.floor((all * part) / 250) * 250;
@@ -521,6 +524,13 @@ function makeUp(seed, now, share) {
       Skincare: ['Morning/Moisturizer', 'Morning/SPF', 'Night/Cleanser', 'Going further/Pillowcase'],
       Gym: ['The basics/A little more each time', 'The basics/Rest', 'The basics/All the way'],
       Creatine: ['The basics/3 to 5 g, every day', 'The basics/Plain monohydrate'],
+      Water: ['The basics/Check the colour', 'The basics/Tied to things'],
+      Sleep: ['The basics/Same hours', 'The basics/Cold, dark, quiet'],
+    },
+    tipsSince: {
+      Skincare: { 'Morning/Moisturizer': first, 'Morning/SPF': first, 'Night/Cleanser': first, 'Going further/Pillowcase': shiftDay(today, -8) },
+      Water: { 'The basics/Check the colour': first, 'The basics/Tied to things': drinks },
+      Sleep: { 'The basics/Same hours': first, 'The basics/Cold, dark, quiet': shiftDay(today, -31) },
     },
     sleep,
     water,

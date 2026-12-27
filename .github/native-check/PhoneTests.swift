@@ -26,7 +26,7 @@ final class PhoneTests: XCTestCase {
 
   private func say(_ line: String) {
     report.append(line)
-    let file = name.contains("Swipes") ? "swipes" : name.contains("Widgets") ? "widgets" : name.contains("Goals") ? "goals" : name.contains("Blur") ? "blur" : name.contains("Reminders") ? "reminders" : name.contains("Ticks") ? "ticks" : "pages"
+    let file = name.contains("Swipes") ? "swipes" : name.contains("Widgets") ? "widgets" : name.contains("Goals") ? "goals" : name.contains("Blur") ? "blur" : name.contains("Reminders") ? "reminders" : name.contains("Ticks") ? "ticks" : name.contains("Random") ? "random" : "pages"
     try? report.joined(separator: "\n").write(to: folder.appendingPathComponent("\(file).txt"), atomically: true, encoding: .utf8)
   }
 
@@ -160,6 +160,64 @@ final class PhoneTests: XCTestCase {
 
   private func any(_ start: String) -> XCUIElement {
     app.descendants(matching: .any).matching(NSPredicate(format: "label BEGINSWITH %@", start)).firstMatch
+  }
+
+  /// Hundreds of touches where nobody planned them, from a seed so the same ones can be made again (RANDOM_SEED). The app may
+  /// open whatever they ask for; it may not close by itself nor end on its crash screen.
+  func testRandom() {
+    var seed = UInt64((try? String(contentsOf: folder.appendingPathComponent("seed.txt"), encoding: .utf8)).flatMap { Int($0.trimmingCharacters(in: .whitespacesAndNewlines)) } ?? 7)
+    func dice(_ below: Int) -> Int {
+      seed = (seed &* 6364136223846793005 &+ 1442695040888963407)
+      return Int((seed >> 33) % UInt64(below))
+    }
+    func at(_ x: Double, _ y: Double) -> XCUICoordinate { app.coordinate(withNormalizedOffset: CGVector(dx: x, dy: y)) }
+    func along(_ from: XCUICoordinate, _ to: XCUICoordinate, _ speed: CGFloat) {
+      from.press(forDuration: 0, thenDragTo: to, withVelocity: XCUIGestureVelocity(rawValue: speed), thenHoldForDuration: 0)
+    }
+    let started = Date()
+    var total = 0
+    var left = 0
+    for round in 1...10 where Date().timeIntervalSince(started) < 40 * 60 {
+      open()
+      go((round - 1) % pages.count)
+      var last: [String] = []
+      for _ in 1...130 {
+        // Below the clock and above the line at the bottom, which belong to the phone.
+        let x = Double(4 + dice(92)) / 100
+        let y = Double(8 + dice(87)) / 100
+        let kind = dice(100)
+        total += 1
+        last.append("\(kind) \(x) \(y)")
+        switch kind {
+        case 0..<70: at(x, y).tap()
+        case 70..<74: at(x, y).press(forDuration: 0.7)
+        case 74..<77: at(x, y).doubleTap()
+        case 77..<87: along(at(x, 0.8), at(x, 0.25), 1200)
+        case 87..<91: along(at(x, 0.3), at(x, 0.8), 1500)
+        case 91..<94: along(at(x, 0.1), at(x, 0.85), 2500) // what closes a sheet
+        case 94..<98: along(at(x < 0.5 ? 0.1 : 0.9, y), at(x < 0.5 ? 0.85 : 0.15, y), 1800)
+        default: app.pinch(withScale: x + 0.5, velocity: x < 0.5 ? -1 : 1)
+        }
+        if app.state == .runningForeground { continue }
+        usleep(700_000)
+        if app.state == .notRunning || app.state == .unknown {
+          shoot("random-crash")
+          say("CLOSED BY ITSELF in round \(round), after \(total) touches. The last ones:\n\(last.suffix(25).joined(separator: "\n"))")
+          return XCTFail("the app closed by itself in round \(round)")
+        }
+        // A link, or Settings: back to the app.
+        left += 1
+        app.activate()
+        sleep(1)
+      }
+      shoot("random-\(round)")
+      if app.staticTexts.matching(NSPredicate(format: "label BEGINSWITH %@", "Your data is still on this")).firstMatch.exists {
+        say("ON THE CRASH SCREEN after round \(round). The last ones:\n\(last.suffix(25).joined(separator: "\n"))")
+        return XCTFail("the crash screen after round \(round)")
+      }
+      say("round \(round): \(total) touches so far, \(left) times out of the app, \(Int(Date().timeIntervalSince(started))) s")
+    }
+    say("done")
   }
 
   /// A habit's goal: the menu of Sleep has one and no timer, its wheel spins and Save keeps it. Then the same wheel on the
