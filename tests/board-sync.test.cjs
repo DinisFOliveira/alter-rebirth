@@ -62,7 +62,7 @@ function stage() {
 }
 
 /** Someone in a group, with a server that answers when the test says so. `since`: how long ago it last did. `done`: sets it doesn't know about yet. */
-function phone({ since = MINUTE, done = 0 } = {}) {
+function phone({ since = MINUTE, done = 0, alone = false } = {}) {
   setNow(START);
   const { react, show, redraw } = stage();
   const listeners = new Set();
@@ -93,13 +93,14 @@ function phone({ since = MINUTE, done = 0 } = {}) {
   const training = (sets) => ({ sessions: sets ? { '2026-12-24': workout(sets) } : {} });
   const everyone = (scores) => [{ id: 'me', name: 'Ann', at: 1, scores }, { id: 'x', name: 'Bob', at: 1, scores: { lifts: {} } }];
   const first = board.myScores(training(0), '2026-12-24');
-  state = { training: training(done), board: { code: 'ABCD2345', id: 'me', name: 'Ann', members: everyone(first), sent: JSON.stringify(first), at: START - since, news: null } };
+  state = { training: training(done), board: { code: 'ABCD2345', id: 'me', name: 'Ann', members: everyone(first).slice(0, alone ? 1 : 2), sent: JSON.stringify(first), at: START - since, news: null } };
   const { type: Sync } = app.feature('BoardSync').default();
   show(() => Sync({ state, today: '2026-12-24' }));
   return {
     asked: () => requests.map((r) => r.sets),
     /** Your sets this week as the group has them. */
     mine: () => state.board.members[0].scores.week.sets,
+    people: () => state.board.members.length,
     train: (sets) => {
       state = { ...state, training: training(sets) };
       redraw();
@@ -161,4 +162,53 @@ test('a workout corrected with quick taps ends with the last of them, whatever t
   await one.answer(1);
   assert.equal(one.mine(), 8);
   assert.deepStrictEqual(one.asked(), [5, 8]);
+});
+
+test('waiting for the first friend, coming back to the app a minute later is enough to see them', async () => {
+  const one = phone({ since: 0, alone: true });
+  assert.equal(one.people(), 1);
+  one.back(2);
+  assert.deepStrictEqual(one.asked(), [0]);
+  await one.answer(0);
+  assert.equal(one.people(), 2);
+  one.back(2);
+  assert.deepStrictEqual(one.asked(), [0], 'with someone there, a quarter of an hour again');
+});
+
+test('with the leaderboard open it asks at once and goes on asking, until it is closed or there is an error', () => {
+  const { react, show, redraw } = stage();
+  const timers = [];
+  const AppState = { currentState: 'active' };
+  const app = createApp({ mocks: { react: { ...react, useSyncExternalStore: () => null }, 'react-native': { AppState, Platform: { OS: 'ios' } } } });
+  const { useBoardOpen, LOOK_AGAIN } = app.feature('boardLive');
+  let asked = 0;
+  let live = { busy: false, error: null, refresh: () => (asked += 1) };
+  let off = false;
+  const real = [globalThis.setInterval, globalThis.clearInterval];
+  globalThis.setInterval = (run, ms) => timers.push({ run, ms, on: true });
+  globalThis.clearInterval = (id) => id && (timers[id - 1].on = false);
+  try {
+    show(() => useBoardOpen(live, off));
+    assert.equal(asked, 1);
+    assert.equal(timers[0].ms, LOOK_AGAIN);
+    timers[0].run();
+    assert.equal(asked, 2);
+    for (const change of [{ busy: true }, { busy: false, error: 'offline' }]) {
+      live = { ...live, ...change };
+      redraw();
+      timers[0].run();
+      assert.equal(asked, 2, JSON.stringify(change));
+    }
+    live = { ...live, error: null };
+    redraw();
+    AppState.currentState = 'background';
+    timers[0].run();
+    assert.equal(asked, 2, 'out of sight');
+    off = true;
+    redraw();
+    assert.equal(timers[0].on, false);
+    assert.equal(asked, 2, 'the sample group has no server');
+  } finally {
+    [globalThis.setInterval, globalThis.clearInterval] = real;
+  }
 });
