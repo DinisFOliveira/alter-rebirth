@@ -44,3 +44,16 @@ test('a countdown started before midnight counts for that day, and says so', () 
   ticks(timer('2026-12-25')).timedToast(read);
   assert.match(said.join(), /^(\+\d+ XP|✓ Read)$/);
 });
+
+test('a countdown paused after midnight goes on from where it was', () => {
+  const { timerOf } = feature('habitTimers');
+  setNow('2026-12-24', '23:50');
+  open(person()).toggleHabitTimer(read.id);
+  setNow('2026-12-25', '00:02');
+  open().toggleHabitTimer(read.id);
+  assert.deepEqual(timerOf(state(), read.id, '2026-12-25', Date.now()), { running: false, left: 8 * 60000, total: 20 * 60000 });
+  open().toggleHabitTimer(read.id);
+  setNow('2026-12-25', '00:10');
+  open().finishHabitTimer();
+  assert.deepEqual(state().completions, { '2026-12-25': [read.id] });
+});

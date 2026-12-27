@@ -51,8 +51,9 @@ export function withToggled(state, habit, today, now) {
   if (state.habitTimers?.[habit.id] && !s.habitTimers[habit.id]) return done;
   const timers = {};
   for (const [id, t] of Object.entries(s.habitTimers || {})) {
-    const paused = t.endsAt ? { ...t, left: t.endsAt - now, endsAt: 0 } : t;
-    if (paused.day === today || t.endsAt) timers[id] = paused;
+    // One started before midnight and paused after it is today's from here on, or its minutes would be lost.
+    const paused = t.endsAt ? { ...t, day: today, left: t.endsAt - now, endsAt: 0 } : t;
+    if (paused.day === today) timers[id] = paused;
   }
   const mine = s.habitTimers?.[habit.id];
   if (!mine?.endsAt) {
