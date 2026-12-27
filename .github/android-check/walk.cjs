@@ -127,7 +127,7 @@ async function seed(change) {
   shell(`sqlite3 ${DB} < /data/local/tmp/seed.sql && chown $(stat -c %u:%g ${DB}) ${DB}*`);
   return text.length;
 }
-const value = (key) => shell(`sqlite3 ${DB} "SELECT value FROM catalystLocalStorage WHERE key='${key}'"`).replace(/\r?\n$/, '');
+const value = (key) => shell(`sqlite3 -cmd '.timeout 8000' ${DB} "SELECT value FROM catalystLocalStorage WHERE key='${key}'"`).replace(/\r?\n$/, '');
 function savedText() {
   const first = value(KEY);
   const count = Number(/^#parts:(\d+)/.exec(first)?.[1] || 0);
@@ -556,9 +556,12 @@ async function ask(where, method, body, key) {
       }
       log('     circles on the screen:', circles.map((n) => n.label || n.text).join(' / '));
       if (!circles.length) throw new Error('no circle to tick');
-      shell(`input tap ${Math.round(circles[0].x)} ${Math.round(circles[0].y)}`);
+      // The name opens the habit's page; the circle at the end of the row ticks it, held.
+      const y = Math.round(circles[0].y);
+      shell(`input swipe 950 ${y} 950 ${y} 1200`);
       await sleep(2500);
       const after = done();
+      shot('ticked');
       await stop();
       await start(8000);
       if (after === before || done() !== after) throw new Error(`ticks: ${before}, then ${after}, opened again ${done()}`);
@@ -576,7 +579,7 @@ async function ask(where, method, body, key) {
       await tap(/^Today, tab/, 1500);
       shot('years');
       const circle = seen().find((n) => /CheckBox/.test(n.kind) && n.y > 300 && n.y < 1900);
-      if (circle) shell(`input tap ${Math.round(circle.x)} ${Math.round(circle.y)}`);
+      if (circle) shell(`input swipe 950 ${Math.round(circle.y)} 950 ${Math.round(circle.y)} 1200`);
       await sleep(2500);
       const now = savedText();
       log('     letters before and after:', letters, now.length);

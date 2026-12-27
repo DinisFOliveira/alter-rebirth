@@ -585,5 +585,28 @@ export function tipsIndex() {
   return [{ title: 'Looks', pages: looks }, ...areas].filter((a) => a.pages.length);
 }
 
+/** Habits of your own with no page here, that you wrote something about: their names. */
+export function ownPages(state) {
+  const names = new Map([...(state.archivedHabits || []), ...state.habits].map((h) => [tipsKey(h.name), h.name]));
+  return Object.keys(state.tips || {}).filter((key) => !TIPS[key] && tipsOf(state, key).length).map((key) => names.get(key) ?? key.charAt(0).toUpperCase() + key.slice(1));
+}
+
+const plain = (s) => s.toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '');
+
+/** What a search finds: [{ page, tip? }], the pages called that first and then the ones where a tip says it (`tip` is its name). */
+export function findTips(state, asked) {
+  const words = plain(asked).split(/\s+/).filter(Boolean);
+  if (!words.length) return [];
+  const has = (...texts) => words.every((w) => plain(texts.join(' ')).includes(w));
+  const pages = [...tipsIndex().flatMap((a) => a.pages), ...ownPages(state)];
+  const called = pages.filter((p) => has(p));
+  const said = pages.filter((p) => !called.includes(p)).flatMap((p) => {
+    const given = (TIPS[p]?.parts ?? []).flatMap(([, tips]) => tips);
+    const [tip] = [...tipsOf(state, tipsKey(p)).map((t) => [t.name, t.text]), ...given].find(([name, text]) => has(name, text)) ?? [];
+    return tip ? [{ page: p, tip }] : [];
+  });
+  return [...called.map((page) => ({ page })), ...said];
+}
+
 /** For the test: ready-made habits with nowhere to go. */
 export const withoutTips = () => ALL_HABITS.map(([name]) => name).filter((name) => !PAGE_OF.has(name.toLowerCase()));

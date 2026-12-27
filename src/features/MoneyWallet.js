@@ -158,7 +158,7 @@ function AccountRow({ account: a, today, live, hide, part, change, onPress }) {
         <Ionicons name={kind.icon} size={18} color={kind.color} />
       </View>
       <View style={{ flex: 1 }}>
-        <Text style={styles.name} numberOfLines={1}>
+        <Text style={styles.name} numberOfLines={2}>
           {a.name}
         </Text>
         <Text style={[styles.sub, (live?.error || stale > 14) && { color: colors.fire }]} numberOfLines={2}>

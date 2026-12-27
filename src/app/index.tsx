@@ -449,13 +449,14 @@ export default function Home() {
       >
         {TABS.map(({ key, Screen }) => {
           const on = key === tab;
+          const read = on && !cover; // for a screen reader: under the cover there is nothing yet
           return (
             <View
               key={key}
               {...swipeNotTap}
               style={{ width: pageSize.w, height: pageSize.h }}
-              accessibilityElementsHidden={!on}
-              importantForAccessibility={on ? 'auto' : 'no-hide-descendants'}
+              accessibilityElementsHidden={!read}
+              importantForAccessibility={read ? 'auto' : 'no-hide-descendants'}
             >
               <Animated.View style={[styles.card, { width: pageSize.w - GAP, paddingTop: insets.top, borderRadius: corner }]}>
                 {visited.includes(key) ? (

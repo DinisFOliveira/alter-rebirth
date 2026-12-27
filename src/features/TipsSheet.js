@@ -5,7 +5,7 @@ import HabitIcon from './HabitIcon';
 import { Button } from './components';
 import { dayKey } from './dates';
 import { presetFor } from './habitPresets';
-import { LEAVE, TIPS, tipsIndex, tipsKey, tipsOf, tipsPage } from './habitTips';
+import { findTips, LEAVE, ownPages, TIPS, tipsIndex, tipsKey, tipsOf, tipsPage } from './habitTips';
 import { useNow } from './now';
 import { PageSheet, SheetScroll, SheetTitle } from './sheets';
 import { useStore } from './store';
@@ -45,6 +45,7 @@ export default function TipsSheet({ habit, onClose }) {
 function Body({ name, onClose }) {
   // Where you are: the habit you held, the list of all of them, or one picked there.
   const [at, setAt] = useState(name ? { name } : { list: true });
+  const [asked, setAsked] = useState(''); // here, so coming back from a page finds the search as it was
   const back = at.list ? name && (() => setAt({ name })) : at.from ? () => setAt({ list: true }) : undefined;
   return (
     <SheetScroll
@@ -57,7 +58,7 @@ function Body({ name, onClose }) {
       headerStyle={{ backgroundColor: colors.bg }}
       contentStyle={styles.body}
     >
-      {at.list ? <Index onPick={(page) => setAt({ name: page, from: 'list' })} /> : <Page name={at.name} onAll={at.from ? null : () => setAt({ list: true })} />}
+      {at.list ? <Index asked={asked} onAsk={setAsked} onPick={(page) => setAt({ name: page, from: 'list' })} /> : <Page name={at.name} onAll={at.from ? null : () => setAt({ list: true })} />}
     </SheetScroll>
   );
 }
@@ -164,9 +165,9 @@ function Editor({ at, tip, parts, onDone }) {
   const [text, setText] = useState(tip.text);
   const [part, setPart] = useState(parts.includes(tip.part) ? tip.part : null);
   // A whole list copied from somewhere is as many tips.
-  const list = tip.id || name.trim() ? null : tipsIn(text);
+  const list = tip.id || name.trim() ? null : tipsIn(text, parts);
   const save = () => {
-    for (const one of list || [{ name: name.trim(), text: text.trim() }]) saveTip(at, { ...tip, ...one, part });
+    for (const one of list || [{ name: name.trim(), text: text.trim() }]) saveTip(at, { ...tip, ...one, part: one.part ?? part });
     onDone();
   };
   const remove = () => {
@@ -214,28 +215,70 @@ function Editor({ at, tip, parts, onDone }) {
   );
 }
 
-function Index({ onPick }) {
+function Index({ asked, onAsk, onPick }) {
   const { state } = useStore();
-  return tipsIndex().map(({ title, pages }) => (
-    <View key={title}>
-      <Text style={styles.section} accessibilityRole="header">
-        {title.toUpperCase()}
-      </Text>
-      <View style={styles.list}>
-        {pages.map((page, i) => {
-          const own = tipsOf(state, page).length;
-          return (
-            <Pressable key={page} onPress={() => onPick(page)} accessibilityRole="button" accessibilityLabel={own ? `${page}, ${own} of yours` : page} style={({ pressed }) => [styles.row, styles.pick, i > 0 && styles.line, pressed && { opacity: 0.6 }]}>
-              <HabitIcon habit={{ name: page, emoji: TIPS[page].emoji, stat: presetFor(page)?.[2] ?? 'discipline' }} size={32} />
-              <Text style={[styles.name, { flex: 1 }]}>{page}</Text>
-              {own ? <Ionicons name={YOURS.icon} size={14} color={YOURS.color} /> : null}
-              <Ionicons name="chevron-forward" size={18} color={colors.muted} />
-            </Pressable>
-          );
-        })}
+  const found = asked.trim() ? findTips(state, asked) : null;
+  const own = ownPages(state);
+  return (
+    <>
+      <View style={styles.search}>
+        <Ionicons name="search" size={18} color={colors.muted} />
+        <TextInput
+          value={asked}
+          onChangeText={onAsk}
+          placeholder="Search"
+          placeholderTextColor={colors.muted}
+          accessibilityLabel="Search the tips"
+          style={styles.searchInput}
+          autoCorrect={false}
+          returnKeyType="search"
+          clearButtonMode="while-editing"
+        />
       </View>
+      {found ? (
+        found.length ? <Pages list={found} onPick={onPick} /> : <Text style={styles.empty}>Nothing about that.</Text>
+      ) : (
+        [...(own.length ? [{ title: 'Yours', pages: own }] : []), ...tipsIndex()].map(({ title, pages }) => (
+          <View key={title}>
+            <Text style={styles.section} accessibilityRole="header">
+              {title.toUpperCase()}
+            </Text>
+            <Pages list={pages.map((page) => ({ page }))} onPick={onPick} />
+          </View>
+        ))
+      )}
+    </>
+  );
+}
+
+/** Pages to open. `tip`: what was found in it. */
+function Pages({ list, onPick }) {
+  const { state } = useStore();
+  return (
+    <View style={styles.list}>
+      {list.map(({ page, tip }, i) => {
+        const own = tipsOf(state, tipsKey(page)).length;
+        const icon = TIPS[page] ? { name: page, emoji: TIPS[page].emoji, stat: presetFor(page)?.[2] ?? 'discipline' } : (state.habits.find((h) => h.name === page) ?? { name: page, stat: 'discipline' });
+        return (
+          <Pressable
+            key={page}
+            onPress={() => onPick(page)}
+            accessibilityRole="button"
+            accessibilityLabel={[page, tip, own && `${own} of yours`].filter(Boolean).join(', ')}
+            style={({ pressed }) => [styles.row, styles.pick, i > 0 && styles.line, pressed && { opacity: 0.6 }]}
+          >
+            <HabitIcon habit={icon} size={32} />
+            <View style={{ flex: 1 }}>
+              <Text style={styles.name}>{page}</Text>
+              {tip ? <Text style={styles.found}>{tip}</Text> : null}
+            </View>
+            {own ? <Ionicons name={YOURS.icon} size={14} color={YOURS.color} /> : null}
+            <Ionicons name="chevron-forward" size={18} color={colors.muted} />
+          </Pressable>
+        );
+      })}
     </View>
-  ));
+  );
 }
 
 const styles = accentStyles(() => ({
@@ -245,6 +288,9 @@ const styles = accentStyles(() => ({
   row: { flexDirection: 'row', gap: 12, paddingVertical: 13 },
   pick: { alignItems: 'center', paddingVertical: 8, minHeight: MIN_TAP + 6 },
   line: { borderTopWidth: StyleSheet.hairlineWidth, borderTopColor: colors.border },
+  search: { flexDirection: 'row', alignItems: 'center', gap: 8, paddingHorizontal: 12, borderRadius: 12, backgroundColor: colors.cardAlt, minHeight: MIN_TAP, marginBottom: 10 },
+  searchInput: { flex: 1, color: colors.text, fontSize: 16, paddingVertical: 10 },
+  found: { color: colors.muted, fontSize: 13, marginTop: 1 },
   mark: { width: 24, height: 24, borderRadius: 8, alignItems: 'center', justifyContent: 'center', marginTop: 1 },
   name: { color: colors.text, fontSize: 16, fontWeight: '700' },
   text: { color: '#B9B9C8', fontSize: 15, lineHeight: 21, marginTop: 3 },
