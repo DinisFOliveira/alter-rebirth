@@ -412,6 +412,7 @@ function splitOf(s) {
 
 // Habits the app ticks itself, under the names people (and AIs) tend to give them.
 const AUTO_NAMES = [
+  [/\b(lift|train)\w* weights?\b|\bweights?[ -]?(train|lift)|^weights\b/i, PLAN_HABITS.gym],
   [/weigh/i, PLAN_HABITS.weighIn],
   [/(log|track|count).*(food|meal|calorie|kcal|macro)|food (log|diary)/i, PLAN_HABITS.logFood],
   [/(hit|reach|eat).*protein|protein (goal|target)/i, PLAN_HABITS.protein],

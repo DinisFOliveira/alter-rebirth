@@ -353,6 +353,12 @@ test('numbers with their unit, and times and decimals as they are written in Por
   assert.deepEqual([other.training.time, other.sleep], ['18:00', { wake: '07:00', bed: null }]);
 });
 
+test('lifting weights is the gym, not stepping on the scale', () => {
+  const nameOf = (name) => check([{ type: 'maintain', days: 56 }], { habits: [name] }).plan.habits[0].name;
+  for (const name of ['Weight training', 'Lift weights', 'Weights', 'Weightlifting']) assert.equal(nameOf(name), 'Gym', name);
+  for (const name of ['Weigh myself', 'Log weight', 'Morning weigh-in', 'Weight check']) assert.equal(nameOf(name), 'Weigh in', name);
+});
+
 test('the example of the prompt, and the quits of a plan', () => {
   const today = '2026-12-23';
   const prompt = planImport.planPrompt(today, 'pt-PT');
