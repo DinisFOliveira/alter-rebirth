@@ -19,6 +19,7 @@
  */
 import { codeVariants } from './barcode';
 import { daysBetween, shiftDay } from './dates';
+import { perObject } from './memo';
 import { countSets, weekStart } from './training';
 import { PT_DISHES, PT_PRODUCTS } from './foodsPT';
 import { MIN_KCAL, dayTargets, lowestKg, phaseFor, stateOn, weekAverage, weekWeight } from './plan';
@@ -101,6 +102,14 @@ const AIM_COLOR = { lose: '#FF7A59', maintain: '#2BD9A6', gain: '#5CA8FF' };
 
 export const weeklyLabel = (w) => (w === 0 ? 'Maintain' : `${w < 0 ? 'Lose' : 'Gain'} ${Math.abs(w)} kg a week`);
 
+/** How a goal has gone by each Monday since it was set, the start first. Kept by weigh-ins and goal: a day years later asks for all of them. */
+const walks = perObject(() => new WeakMap());
+function goalWalk(body, goal, start) {
+  const known = walks(body.weights);
+  if (!known.has(goal)) known.set(goal, [start]);
+  return known.get(goal);
+}
+
 /**
  * Your own goal as it stands on `day`: from the first whole week on, with the weight of the week before
  * instead of the one you started at. Once you get to the weight you wanted (`reached`) it holds it, until
@@ -112,18 +121,19 @@ export function goalOn(state, day) {
   const goal = state.nutrition?.goal;
   if (goal?.mode !== 'custom' || !goal.set) return goal;
   const way = Math.sign(goal.weekly || 0);
-  let weightKg = goal.weightKg;
   const low = goal.aim === 'lose' && goal.heightCm > 0 ? lowestKg(goal.heightCm) : null;
   const to = low == null ? goal.goalKg : Math.max(goal.goalKg ?? low, low);
-  let reached = low != null && weightKg <= low;
-  let monday = weekStart(shiftDay(goal.set, 13));
-  for (; monday <= day; monday = shiftDay(monday, 7)) {
-    const kg = weekWeight(state.body, monday);
-    if (kg == null) continue;
-    weightKg = Math.round(kg * 10) / 10;
-    const past = to != null && way ? way * (weightKg - to) : -Infinity;
-    reached = past >= 0 || (reached && past > -1);
+  const first = weekStart(shiftDay(goal.set, 13));
+  const mondays = Math.max(0, Math.floor(daysBetween(first, day) / 7) + 1);
+  const walk = goalWalk(state.body, goal, { weightKg: goal.weightKg, reached: low != null && goal.weightKg <= low });
+  while (walk.length <= mondays) {
+    const before = walk[walk.length - 1];
+    const kg = weekWeight(state.body, shiftDay(first, 7 * (walk.length - 1)));
+    const now = kg == null ? null : Math.round(kg * 10) / 10;
+    const past = to != null && way ? way * (now - to) : -Infinity;
+    walk.push(now == null ? before : { weightKg: now, reached: past >= 0 || (before.reached && past > -1) });
   }
+  const { weightKg, reached } = walk[mondays];
   const lightest = reached && low != null && to === low && goal.goalKg !== low;
   // A day keeps the calories it had: a change counts from the day you made it.
   const adjust = (goal.adjusts || []).reduce((n, a) => (a.day <= day ? n + a.kcal : n), 0);
