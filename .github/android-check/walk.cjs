@@ -320,7 +320,9 @@ async function ask(where, method, body, key) {
       const text = fs.readFileSync(path.join(out, '..', 'backup.json'), 'utf8');
       const kept = JSON.parse(text);
       log('     the backup:', path.basename(file), text.length, 'letters,', (kept.habits ?? kept.state?.habits ?? kept.data?.habits)?.length, 'habits');
+      await back(); // the phone's own page for sharing
       await back();
+      if (!find(/^Reminders and night mode/)) throw new Error('back closed Settings instead of going to its first page');
       await back();
     });
   }
