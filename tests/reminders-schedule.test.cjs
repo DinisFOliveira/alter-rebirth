@@ -93,6 +93,10 @@ test('the set that comes next', () => {
   assert.equal(nextSet(workout(sets(1), sets(1)), 0), null);
   assert.equal(nextSet(null, 0), null);
   assert.equal(nextSet(workout(sets(1)), 7), null);
+  const warm = (done) => ({ kg: 30, reps: 5, done, type: 'warmup' });
+  assert.deepEqual(nextSet(workout([warm(true), warm(false), ...sets(0, 0)]), 0), { name: 'Ex0', set: 2, of: 4 }, 'the next warm-up');
+  assert.deepEqual(nextSet(workout([warm(true), warm(false), ...sets(1, 0)]), 0), { name: 'Ex0', set: 4, of: 4 }, 'one you skipped');
+  assert.deepEqual(nextSet(workout([warm(true), warm(false), ...sets(1, 1)], sets(0)), 0), { name: 'Ex1', set: 1, of: 1 }, 'and the exercise is done');
 });
 
 test('the end of a rest: moved, cancelled, turned off', async () => {

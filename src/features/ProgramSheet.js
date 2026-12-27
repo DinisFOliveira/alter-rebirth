@@ -53,8 +53,11 @@ function Programs({ onClose, start }) {
   // ---------- Editor ----------
   if (view.name === 'edit' || view.name === 'pick') {
     return <Editor view={view} setView={setView} training={training} onSave={(p) => {
-      store.saveProgram(p, true);
-      onClose();
+      // Putting another of yours right doesn't make you follow it.
+      const follow = view.isNew || p.id === followed.id;
+      store.saveProgram(p, follow);
+      if (follow) onClose();
+      else setView({ name: 'home' });
     }} onCancel={() => (start?.view === 'edit' ? onClose() : setView({ name: 'home' }))} />;
   }
 
