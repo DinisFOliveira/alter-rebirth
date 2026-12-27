@@ -145,7 +145,7 @@ export default function TodayScreen() {
   const [wasEmpty] = useState(() => !state.habits.length);
   const guide = guideOf(state);
   const fresh = isNewcomer(state, today);
-  const { isDone, onToggle, onPart, xpToast, sound, sheet } = useHabitTick();
+  const { isDone, onToggle, onPart, timedToast, sound, sheet } = useHabitTick();
   // Yesterday, for as long as something of it isn't ticked, and until you go back to today.
   const [backOn, setBackOn] = useState(null); // the day you were on when you went back to yesterday
   const back = backOn === today;
@@ -175,7 +175,7 @@ export default function TodayScreen() {
   const onTimerEnd = (habit) => {
     Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success).catch(() => {});
     playSound(sound);
-    if (!isDone(habit)) xpToast(habit);
+    timedToast(habit);
     LayoutAnimation.configureNext(LayoutAnimation.Presets.easeInEaseOut);
     finishHabitTimer();
   };
