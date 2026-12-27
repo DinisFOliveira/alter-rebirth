@@ -11,11 +11,13 @@ import { timesOf } from './habitWeek';
 import { spendsBetween, eur } from './money';
 import { perObject } from './memo';
 import { habitsOn } from './pauses';
+import { shortDate } from './plan';
 import { coreFor, isPerfectDay } from './program';
 import { progression } from './progression';
 import { proteinMoment } from './proteinLine';
 import { SLEEP_GOAL_MIN, lateNight, sleepMinutes } from './sleep';
 import { usualTime } from './tickTimes';
+import { tipThatWorked } from './tipChange';
 import { countSets, hasWork, isWork, prsOn, sessionKg, sessionMinutes } from './training';
 import { isRestDay, isVacation } from './wellbeing';
 
@@ -180,7 +182,13 @@ function weekendSleep(state, today) {
   return more >= 60 ? `At the weekend you sleep ${Math.floor(more / 60)} h ${more % 60 ? `${more % 60} min ` : ''}more than in the week.` : null;
 }
 
-const FACTS = { lift, weekday, clockwork, sleepDays, spendDay, tonnes, sleepRecords, bounce, firstTick, weekendSleep };
+/** Something went up after you took up one of the tips. */
+function tip(state, today) {
+  const c = tipThatWorked(state, today);
+  return c && `${c.what} went from ${c.before} to ${c.after} ${c.unit.replace(' in mood', '')} since “${c.name}”, ${shortDate(c.since)}.`;
+}
+
+const FACTS = { lift, tip, weekday, clockwork, sleepDays, spendDay, tonnes, sleepRecords, bounce, firstTick, weekendSleep };
 
 /** Everything true about you today that you may not have noticed: [{ key, text }]. */
 export const factsOf = (state, today) =>
