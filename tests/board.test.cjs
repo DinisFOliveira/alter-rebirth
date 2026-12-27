@@ -360,6 +360,8 @@ test('the news', () => {
   assert.equal(board.newsBetween(group, withNew('y', { 'Bench press': [81, 5] }), today), null);
   assert.equal(board.newsBetween(group, withNew('me', { 'Dumbbell fly': [5, 10] }), today), null); // not first, or a light one: no news
   assert.equal(board.newsBetween({ ...group, members: [group.members[0]] }, group, today), null); // someone stronger joined
+  const strong = withNew('me', { 'Bench press': [82, 5] });
+  assert.equal(board.newsBetween(strong, { ...strong, members: strong.members.filter((p) => p.id !== 'x') }, today), null); // Bob left the group: nothing was taken from him
   const later = board.withMembers(group, withNew('me', { 'Bench press': [95, 5] }).members, 'sent', today, 9);
   assert.equal(later.news.good, true);
   assert.equal(board.boardLine(later, today), 'You took mid & lower chest from Bob');
