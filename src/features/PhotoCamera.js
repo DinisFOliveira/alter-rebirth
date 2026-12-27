@@ -3,9 +3,9 @@ import { ActivityIndicator, Linking, Pressable, StyleSheet, Text, useWindowDimen
 import { Ionicons } from '@expo/vector-icons';
 import { CameraView, useCameraPermissions } from 'expo-camera';
 import * as Haptics from 'expo-haptics';
-import { Image } from 'expo-image';
 import { Button, PageSheet } from './components';
 import { POSES } from './photoDays';
+import Photo from './Photo';
 import { dropTaken, keepPhoto } from './photos';
 import { SheetTitle } from './sheets';
 import { useStore } from './store';
@@ -104,11 +104,11 @@ function Taking({ first, photos, today, demo, onClose, onKept }) {
       {title}
       <View style={[styles.frame, frame]}>
         {taken ? (
-          <Image source={{ uri: taken }} style={frame} contentFit="cover" />
+          <Photo source={{ uri: taken }} style={frame} />
         ) : (
           <>
             <CameraView ref={camera} style={StyleSheet.absoluteFill} facing={facing} ratio="4:3" onMountError={() => setFailed(true)} animateShutter={false} />
-            {last && ghost ? <Image source={{ uri: last.uri }} style={[StyleSheet.absoluteFill, styles.ghost, facing === 'front' && styles.mirror]} contentFit="cover" pointerEvents="none" /> : null}
+            {last && ghost ? <Photo source={{ uri: last.uri }} style={[StyleSheet.absoluteFill, styles.ghost, facing === 'front' && styles.mirror]} pointerEvents="none" /> : null}
             {left != null ? (
               <View style={styles.count} pointerEvents="none" accessibilityLiveRegion="assertive">
                 <Text style={styles.countText}>{left}</Text>

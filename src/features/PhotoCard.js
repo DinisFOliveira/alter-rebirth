@@ -2,7 +2,6 @@ import React, { useEffect, useRef, useState } from 'react';
 import { AppState, Platform, Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
 import * as Haptics from 'expo-haptics';
-import { Image } from 'expo-image';
 import * as Sharing from 'expo-sharing';
 import { Button, Segments, showActions } from './components';
 import { dayKey } from './dates';
@@ -10,6 +9,7 @@ import { isYou } from './moneyLock';
 import { useNow } from './now';
 import PhotoCamera from './PhotoCamera';
 import { apart, comparePose, nextPose, POSES, weightAround } from './photoDays';
+import Photo from './Photo';
 import { deletePhoto, usePhotos } from './photos';
 import { PHONE } from './phone';
 import { shortDate } from './plan';
@@ -78,7 +78,7 @@ export default function PhotoCard({ width }) {
         </>
       ) : (
         <Pressable onPress={show} accessibilityRole="button" accessibilityLabel="Show your photos" style={({ pressed }) => [styles.frame, { width, height: width * SHAPE }, pressed && { opacity: 0.8 }]}>
-          <Image source={{ uri: pair.after.uri }} style={StyleSheet.absoluteFill} contentFit="cover" blurRadius={Platform.OS === 'ios' ? 60 : 24} />
+          <Photo source={{ uri: pair.after.uri }} style={StyleSheet.absoluteFill} blurRadius={Platform.OS === 'ios' ? 60 : 24} />
           <View style={styles.cover}>
             <Ionicons name="eye" size={30} color="#FFFFFF" />
             <Text style={styles.coverText}>Show</Text>
@@ -119,7 +119,7 @@ function Wipe({ pair: { before, after }, width }) {
   const [at, setAt] = useState(0.5);
   const height = width * SHAPE;
   const size = { width, height };
-  if (!before) return <Image source={{ uri: after.uri }} style={[styles.frame, size]} contentFit="cover" accessibilityLabel={`${labelOf(after.pose)}, ${shortDate(after.day)}`} />;
+  if (!before) return <Photo source={{ uri: after.uri }} style={[styles.frame, size]} accessibilityLabel={`${labelOf(after.pose)}, ${shortDate(after.day)}`} />;
   const move = (n) => setAt(Math.max(0, Math.min(1, n)));
   return (
     <Scrub now onAt={move}>
@@ -131,9 +131,9 @@ function Wipe({ pair: { before, after }, width }) {
         accessibilityActions={[{ name: 'increment' }, { name: 'decrement' }]}
         onAccessibilityAction={({ nativeEvent: { actionName } }) => move(at + (actionName === 'increment' ? 0.25 : -0.25))}
       >
-        <Image source={{ uri: after.uri }} style={size} contentFit="cover" />
+        <Photo source={{ uri: after.uri }} style={size} />
         <View style={[styles.left, { width: at * width, height }]}>
-          <Image source={{ uri: before.uri }} style={size} contentFit="cover" />
+          <Photo source={{ uri: before.uri }} style={size} />
         </View>
         <View pointerEvents="none" style={[styles.wire, { left: at * width - 1 }]}>
           <View style={styles.knob}>
@@ -185,7 +185,7 @@ function Strip({ pair: { before, after, others }, onPick, onHold }) {
             accessibilityHint={p === after ? 'Hold to delete it' : 'Compares with it. Hold to delete it'}
             style={({ pressed }) => pressed && { opacity: 0.6 }}
           >
-            <Image source={{ uri: p.uri }} style={[styles.thumb, on && styles.thumbOn]} contentFit="cover" />
+            <Photo source={{ uri: p.uri }} style={[styles.thumb, on && styles.thumbOn]} />
             <Text style={[styles.thumbDate, on && { color: colors.text }]}>{shortDate(p.day)}</Text>
           </Pressable>
         );
