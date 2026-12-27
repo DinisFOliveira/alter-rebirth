@@ -45,7 +45,7 @@ function Actions({ actions, progress, close }) {
             close();
             a.onPress();
           }}
-          style={[styles.action, { backgroundColor: a.destructive ? colors.danger : '#5B5B70' }]}
+          style={[styles.action, { backgroundColor: a.destructive ? '#D7304F' : '#5B5B70' }]}
         >
           <Ionicons name={a.icon} size={20} color="#fff" />
           <Text style={styles.label}>{a.label}</Text>
