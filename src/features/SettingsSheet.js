@@ -1,5 +1,5 @@
 import React, { useState } from 'react';
-import { Alert, Linking, Platform, Pressable, StyleSheet, Switch, Text, View } from 'react-native';
+import { Alert, Linking, Platform, Pressable, StyleSheet, Text, View } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
 import { nativeApplicationVersion, nativeBuildVersion } from 'expo-application';
 import { forgetCopies } from './backup';
@@ -28,6 +28,7 @@ import TipsSheet from './TipsSheet';
 import { accentStyles, colors, MIN_TAP, pixel } from './theme';
 import { SOUND_CHOICES, playSound, soundOf } from './tickSound';
 import { timeOffNow } from './wellbeing';
+import Toggle from './Toggle';
 
 const DemoCard = __DEV__ ? require('./DemoCard').default : null; // never in a build
 
@@ -158,10 +159,9 @@ function SettingsBody({ onClose, start }) {
                 <Text style={styles.label}>Hold to tick a habit</Text>
                 <Text style={styles.small}>So a stray tap never ticks one. Off, a tap on the circle is enough.</Text>
               </View>
-              <Switch
+              <Toggle
                 value={state.prefs?.holdTick !== false}
                 onValueChange={(v) => setPref('holdTick', v)}
-                trackColor={{ true: colors.accent }}
                 accessibilityLabel="Hold to tick a habit"
               />
             </View>
@@ -198,7 +198,7 @@ function SettingsBody({ onClose, start }) {
                 <Text style={styles.label}>👁️ Blur my money</Text>
                 <Text style={styles.small}>{ANDROID ? 'In the Wallet.' : 'In the Wallet and on its widget.'} A tap and {UNLOCK} show it.</Text>
               </View>
-              <Switch value={!!state.prefs?.hideMoney} onValueChange={blurMoney} trackColor={{ true: colors.accent }} accessibilityLabel="Blur my money" />
+              <Toggle value={!!state.prefs?.hideMoney} onValueChange={blurMoney} accessibilityLabel="Blur my money" />
             </View>
 
             <View style={styles.divider} />

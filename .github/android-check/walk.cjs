@@ -155,7 +155,11 @@ async function ask(where, method, body, key) {
   // Early in the afternoon: at night the app opens on its sleep screen.
   const hour = new Date().getUTCHours() - 14;
   process.env.TZ = `Etc/GMT${hour < 0 ? hour : `+${hour}`}`;
-  shell(`cmd alarm set-timezone ${process.env.TZ} || setprop persist.sys.timezone ${process.env.TZ}`);
+  // The phone looks for its time zone by itself when it starts, and sometimes puts its own back.
+  for (let tries = 0; tries < 6 && shell('date +%H').trim() !== '14'; tries += 1) {
+    shell(`settings put global auto_time_zone 0; cmd alarm set-timezone ${process.env.TZ} || setprop persist.sys.timezone ${process.env.TZ}`);
+    await sleep(2500);
+  }
   adb('install', '-r', '-g', apk);
   adb('logcat', '-c');
   log('time in the phone:', shell('date').trim());
@@ -597,9 +601,12 @@ async function ask(where, method, body, key) {
       try {
         await seed();
         adb('logcat', '-b', 'crash', '-c');
-        for (let round = 1; round <= 5; round += 1) {
+        for (let round = 1; round <= 10; round += 1) {
+          // Closed and opened again on another tab each time, or it stays in the first page it can't leave.
+          await stop();
           await start(6000);
-          shell(`monkey -p ${APP} --pct-touch 72 --pct-motion 24 --pct-nav 0 --pct-majornav 0 --pct-syskeys 0 --pct-appswitch 0 --pct-anyevent 0 --pct-trackball 0 --pct-flip 0 --pct-pinchzoom 4 --throttle 110 -s ${round * 31} 400 || true`);
+          await tap(new RegExp(`^${['Today', 'Train', 'Alter', 'Money', 'Progress'][round % 5]}, tab`), 1200);
+          shell(`monkey -p ${APP} --pct-touch 74 --pct-motion 16 --pct-nav 0 --pct-majornav 6 --pct-syskeys 0 --pct-appswitch 0 --pct-anyevent 0 --pct-trackball 0 --pct-flip 0 --pct-pinchzoom 4 --throttle 110 -s ${round * 31} 220 || true`);
           await sleep(1500);
           shot(`random-${round}`);
           const crash = adb('logcat', '-b', 'crash', '-d', '-v', 'raw').trim();
