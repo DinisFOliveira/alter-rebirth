@@ -235,9 +235,12 @@ export function entryTime(e) {
 /** From this time on it is dinner: something at six is still a snack. */
 export const DINNER_FROM = '18:30';
 
+/** Before this time it is still last night: a late snack, not breakfast. */
+export const NIGHT_OVER = '05:00';
+
 /** The meal a time of day falls in (entries still keep a meal, for the older parts of the app). */
 export function mealForTime(hhmm) {
-  return hhmm < '11:00' ? 'breakfast' : hhmm < '16:00' ? 'lunch' : hhmm < DINNER_FROM ? 'snacks' : 'dinner';
+  return hhmm < NIGHT_OVER ? 'snacks' : hhmm < '11:00' ? 'breakfast' : hhmm < '16:00' ? 'lunch' : hhmm < DINNER_FROM ? 'snacks' : 'dinner';
 }
 
 const USUAL_DAYS = 14;
@@ -249,9 +252,9 @@ const USUAL_TIMES = 3;
  * of the days with this meal logged. Nothing once this meal has food today.
  */
 export function usualMeal(state, today, hhmm) {
-  if (hhmm < '05:00') return null;
+  if (hhmm < NIGHT_OVER) return null;
   const meal = mealForTime(hhmm);
-  const eaten = (day) => (state.nutrition?.diary?.[day] || []).filter((e) => mealForTime(entryTime(e)) === meal);
+  const eaten = (day) => (state.nutrition?.diary?.[day] || []).filter((e) => entryTime(e) >= NIGHT_OVER && mealForTime(entryTime(e)) === meal);
   if (eaten(today).length) return null;
   const foods = new Map(); // name and serving -> how many days, and the last time
   let days = 0;
@@ -542,8 +545,14 @@ const idOf = (f) => `${norm(f.name)}|${norm(f.brand || '')}`;
  */
 export function searchFoods(state, query) {
   const mine = state.nutrition?.foods || [];
-  const meals = (state.meals || []).map((m) => ({ id: `meal-${m.id}`, name: m.name, serving: 'my meal', kcal: m.kcal, protein: m.protein, carbs: m.carbs || 0, fat: m.fat || 0 }));
-  const recent = (state.nutrition?.recent || []).filter((f) => f.name !== QUICK_ADD);
+  // The newest first: saved again under the same name, it is the one that counts.
+  const meals = [...(state.meals || [])].reverse().map((m) => ({ id: `meal-${m.id}`, name: m.name, serving: 'my meal', kcal: m.kcal, protein: m.protein, carbs: m.carbs || 0, fat: m.fat || 0 }));
+  const recent = (state.nutrition?.recent || [])
+    .filter((f) => f.name !== QUICK_ADD)
+    .map((f) => {
+      const { kcal, protein, carbs, fat } = (f.serving === 'my meal' && meals.find((m) => m.name === f.name)) || f;
+      return { ...f, kcal, protein, carbs, fat };
+    });
   const words = norm(query || '').split(/\s+/).filter(Boolean);
   const seen = new Set();
   const pick = (list, tag) => {
