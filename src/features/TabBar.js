@@ -171,6 +171,9 @@ export default function TabBar({ tabs, active, onChange, mini }) {
               aria-selected={on}
               accessibilityLabel={`${t.label}, tab ${i + 1} of ${n}`}
               onAccessibilityTap={() => onChange(t.key)}
+              // The same double tap, as Android tells it.
+              accessibilityActions={ANDROID ? ACTIVATE : undefined}
+              onAccessibilityAction={ANDROID ? () => onChange(t.key) : undefined}
               style={styles.tab}
             >
               <Ionicons name={on ? t.icon : `${t.icon}-outline`} size={25} color={ICON} />
@@ -181,6 +184,8 @@ export default function TabBar({ tabs, active, onChange, mini }) {
     </View>
   );
 }
+
+const ACTIVATE = [{ name: 'activate' }];
 
 const styles = StyleSheet.create({
   wrap: { position: 'absolute', left: SIDE, right: SIDE },

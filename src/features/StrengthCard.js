@@ -1,5 +1,5 @@
 import React from 'react';
-import { Pressable, StyleSheet, Text, View } from 'react-native';
+import { Pressable, StyleSheet, Text, useWindowDimensions, View } from 'react-native';
 import Svg, { Circle, Path } from 'react-native-svg';
 import { Card, ProgressBar } from './components';
 import { daysBetween } from './dates';
@@ -42,6 +42,8 @@ function Lift({ lift, today, onPress }) {
   const up = Math.round(change);
   const start = dayName(since, today).replace(/^[TY]/, (c) => c.toLowerCase());
   const goal = `${next.value} ${unit}`;
+  // With large text the words need the line's room.
+  const large = useWindowDimensions().fontScale > 1.2;
   return (
     <Pressable
       onPress={onPress}
@@ -58,7 +60,7 @@ function Lift({ lift, today, onPress }) {
           {up > 0 ? `+${up} ${unit} since ${start}` : `Since ${start}`}
         </Text>
       </View>
-      <Line points={points} />
+      {large ? null : <Line points={points} />}
       <View style={styles.numbers}>
         <Text style={styles.best}>
           {whole(best)}
@@ -110,7 +112,7 @@ const styles = accentStyles(() => ({
   lift: { flexDirection: 'row', alignItems: 'center', gap: 10, minHeight: MIN_TAP + 14, borderBottomWidth: StyleSheet.hairlineWidth, borderBottomColor: colors.border },
   name: { color: colors.text, fontSize: 15, fontWeight: '600' },
   small: { color: colors.muted, fontSize: 12, lineHeight: 17, marginTop: 1, ...num },
-  numbers: { width: 74, alignItems: 'flex-end' },
+  numbers: { minWidth: 74, alignItems: 'flex-end' },
   best: { color: colors.text, fontSize: 19, ...numBold },
   unit: { color: colors.muted, fontSize: 13, ...numBold },
   total: { flexDirection: 'row', alignItems: 'center', gap: 12, marginTop: 14 },
