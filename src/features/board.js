@@ -182,11 +182,11 @@ export function monthTable({ members, id }, today) {
   );
 }
 
-/** The group's latest records this month: [{ key, id, name, me, lift, day, set, was }]. */
+/** The group's latest records this month: [{ key, id, name, me, lift, day, set, was }]. A friend's newer app can have exercises that this one doesn't. */
 export function latestRecords({ members, id }, today) {
   return members
     .flatMap((m) =>
-      (m.scores?.records?.month === today.slice(0, 7) ? m.scores.records.last || [] : []).map(([lift, day, kg, reps, kg0, reps0]) => ({ key: `${m.id} ${day} ${lift}`, id: m.id, name: m.name, me: m.id === id, lift, day, set: setText(lift, kg, reps), was: setText(lift, kg0, reps0) }))
+      (m.scores?.records?.month === today.slice(0, 7) ? m.scores.records.last || [] : []).filter(([lift]) => EXERCISES[lift]).map(([lift, day, kg, reps, kg0, reps0]) => ({ key: `${m.id} ${day} ${lift}`, id: m.id, name: m.name, me: m.id === id, lift, day, set: setText(lift, kg, reps), was: setText(lift, kg0, reps0) }))
     )
     .sort((a, b) => b.day.localeCompare(a.day) || b.me - a.me)
     .slice(0, MOST_NEWS);
