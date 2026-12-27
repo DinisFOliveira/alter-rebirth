@@ -1,7 +1,7 @@
 import React, { useState } from 'react';
 import { Text, TextInput, View } from 'react-native';
 import * as Haptics from 'expo-haptics';
-import Frame, { accountStyles as styles } from './AccountFrame';
+import Frame, { accountStyles as styles, updatedText } from './AccountFrame';
 import { Button, Card, KEYBOARD_DONE, LinkList, PageSheet } from './components';
 import CryptoAccount, { AddCoins } from './CryptoAccount';
 import KrakenAccount, { ConnectKraken } from './KrakenAccount';
@@ -31,7 +31,7 @@ export default function AccountSheet({ open, live, onClose }) {
       ) : account?.kind === 'tangem' ? (
         <CryptoAccount account={account} live={live.tangem} onRefresh={live.tangem.refresh} onClose={onClose} />
       ) : account ? (
-        <Form account={account} kind={account.kind} onClose={onClose} />
+        <ByHand account={account} onClose={onClose} />
       ) : (
         <NewAccount live={live} onClose={onClose} />
       )}
@@ -69,10 +69,35 @@ function NewAccount({ live, onClose }) {
   );
 }
 
-/** An account you keep by hand: a name and what it has now. */
-function Form({ account, kind, onClose, onBack }) {
-  const { addAccount, updateAccount, deleteAccount } = useStore();
+/** An account you keep by hand. Once it has days behind it they come first, as in the ones that update themselves. */
+function ByHand({ account, onClose }) {
   const today = dayKey(useNow());
+  const lived = Object.keys(account.past || {}).some((d) => d < today);
+  const [editing, setEditing] = useState(!lived);
+  if (editing) return <Form account={account} kind={account.kind} onClose={onClose} onBack={lived ? () => setEditing(false) : undefined} />;
+  return (
+    <Frame title={account.name} onClose={onClose}>
+      <AccountChart account={account} today={today} edge={20} />
+      {account.at ? <Text style={[styles.sub, { fontSize: 14, marginTop: 12 }]}>{updatedText(account.at, today)}</Text> : null}
+      <Button label="Update" onPress={() => setEditing(true)} style={{ marginTop: 16 }} />
+      <Remove account={account} onClose={onClose} />
+    </Frame>
+  );
+}
+
+function Remove({ account, onClose }) {
+  const { deleteAccount } = useStore();
+  const ask = () =>
+    askDelete('Remove this account?', `"${account.name}" leaves your wallet and its total.`, 'Remove', () => {
+      deleteAccount(account.id);
+      onClose();
+    });
+  return <Button label="Remove this account" outline color={colors.danger} onPress={ask} style={{ marginTop: 10 }} />;
+}
+
+/** A name and what it has now. With `onBack`, saving goes back to where you came from. */
+function Form({ account, kind, onClose, onBack }) {
+  const { addAccount, updateAccount } = useStore();
   const info = kindInfo(kind);
   const [name, setName] = useState(account?.name ?? (kind === 'cash' || kind === 'savings' ? info.label : kind === 'crypto' ? 'Crypto' : ''));
   const [value, setValue] = useState(account ? String(Math.abs(account.value)) : '');
@@ -88,7 +113,7 @@ function Form({ account, kind, onClose, onBack }) {
     const next = { name: name.trim().slice(0, 30) || info.label, value: v };
     if (account) updateAccount(account.id, next);
     else addAccount({ ...next, kind });
-    onClose();
+    (account && onBack ? onBack : onClose)();
   };
 
   return (
@@ -126,25 +151,7 @@ function Form({ account, kind, onClose, onBack }) {
         />
       </Card>
       <Button label={account ? 'Update' : 'Add it'} onPress={save} disabled={!ready} />
-      {account && Object.keys(account.past || {}).some((d) => d < today) ? (
-        <Card style={{ marginTop: 16 }}>
-          <AccountChart account={account} today={today} />
-        </Card>
-      ) : null}
-      {account ? (
-        <Button
-          label="Remove this account"
-          outline
-          color={colors.danger}
-          onPress={() =>
-            askDelete('Remove this account?', `"${account.name}" leaves your wallet and its total.`, 'Remove', () => {
-              deleteAccount(account.id);
-              onClose();
-            })
-          }
-          style={{ marginTop: 10 }}
-        />
-      ) : null}
+      {account && !onBack ? <Remove account={account} onClose={onClose} /> : null}
     </Frame>
   );
 }
