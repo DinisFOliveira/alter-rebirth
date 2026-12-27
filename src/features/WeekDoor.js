@@ -41,7 +41,7 @@ export function WeekDoor({ end, title, onSeen, onEnd }) {
           </View>
           <View style={{ flex: 1 }}>
             <Text style={styles.title}>{title}</Text>
-            <Text style={styles.line} numberOfLines={1}>
+            <Text style={styles.line} numberOfLines={2}>
               {line}
             </Text>
             <View style={styles.lights}>

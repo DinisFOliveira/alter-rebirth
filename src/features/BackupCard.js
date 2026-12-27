@@ -8,7 +8,9 @@ import { colors } from './theme';
 const DAY = 24 * 60 * 60 * 1000;
 
 /** Over two weeks since the last backup (or never)? */
-export const isStale = (ts) => !ts || Date.now() - ts > 14 * DAY;
+const isStale = (ts) => !ts || Date.now() - ts > 14 * DAY;
+/** Is there something to lose, and no recent copy of it? Not in the first days. */
+export const wantsBackup = (state) => isStale(state.lastBackupAt) && Object.keys(state.completions).length > 3;
 
 const notify = (title, text) => (Platform.OS === 'web' ? window.alert(`${title}\n\n${text}`) : Alert.alert(title, text));
 
@@ -67,7 +69,7 @@ export default function BackupCard() {
   const restore = useRestore();
   const [busy, setBusy] = useState(false);
   const last = age(state.lastBackupAt);
-  const stale = isStale(state.lastBackupAt);
+  const stale = wantsBackup(state);
 
   const save = async () => {
     setBusy(true);

@@ -31,6 +31,7 @@ import { TabContext, useBarScroll } from '../nav';
 import { CaloriesMini } from '../CaloriesView';
 import { MANY, automatic, wayOf } from '../habitReminders';
 import { coreFor, programStatus } from '../program';
+import { eats, isNewcomer } from '../newcomer';
 import { useNow } from '../now';
 import { isCustomPlan } from '../plan';
 import CoachCard, { GuideQuestion, TidyCard } from '../CoachCard';
@@ -141,7 +142,7 @@ export default function TodayScreen() {
   // An empty app starts with one card. It stays while the first habits go in, so nothing jumps under your thumb.
   const [wasEmpty] = useState(() => !state.habits.length);
   const guide = guideOf(state);
-  const starting = wasEmpty && !guide && !isCustomPlan(state.plan) && !Object.keys(state.completions).some((d) => d < today);
+  const fresh = isNewcomer(state, today);
   const { isDone, onToggle, onPart, xpToast, sound, sheet } = useHabitTick();
   // Yesterday, for as long as something of it isn't ticked, and until you go back to today.
   const [backOn, setBackOn] = useState(null); // the day you were on when you went back to yesterday
@@ -155,6 +156,8 @@ export default function TodayScreen() {
   const stageIndex = wornStage(state, stageIndexFor(lv.level));
   const stage = stages()[stageIndex];
   const run = programStatus(state, today);
+  // Picking your habits by hand is over with your core ones chosen.
+  const starting = wasEmpty && !guide && !isCustomPlan(state.plan) && !Object.keys(state.completions).some((d) => d < today) && (run.coreCount === 0 || pickingCore);
   const away = awayGap(state, today);
   const coreSet = new Set(run.coreIds);
   // The habit picked in last night's Review as today's focus.
@@ -243,6 +246,8 @@ export default function TodayScreen() {
           : prog.restart && !prog.todayNear
             ? `${prog.restart.need === 1 ? 'One is' : 'Two are'} enough today`
             : `${COUNT[left] ?? left} to go`;
+  // Until a second perfect day in a row, "×1.05" says nothing: what the ★ is for comes first.
+  const learning = fresh && prog.streak < 2 && !(prog.restart && prog.todayNear);
   const ringNote =
     (allOff
       ? 'Your core habits are off'
@@ -254,9 +259,13 @@ export default function TodayScreen() {
           : `${left === 1 ? 'One habit keeps' : `${COUNT[left] ?? left} habits keep`} your streak`
         : run.coreCount === 0
           ? 'They decide your day'
-          : prog.todayPerfect
-            ? `🔥 Earning ×${prog.multiplier.toFixed(2)} XP`
-            : `${prog.restart && prog.todayNear ? 'Safe today. ' : ''}Close the ring for ×${prog.multiplier.toFixed(2)} XP`) + strikes;
+          : learning
+            ? prog.todayPerfect
+              ? '🔥 Each one in a row gives more XP'
+              : 'The ★ habits make a perfect day'
+            : prog.todayPerfect
+              ? `🔥 Earning ×${prog.multiplier.toFixed(2)} XP`
+              : `${prog.restart && prog.todayNear ? 'Safe today. ' : ''}Close the ring for ×${prog.multiplier.toFixed(2)} XP`) + strikes;
   const asksQuiet = !state.prefs?.quietAsked && automatic(state).length >= MANY;
   const mood = moodNow(state, now, prog);
   // Where an area of your week lives (balance.js).
@@ -269,8 +278,8 @@ export default function TodayScreen() {
   const over = unfolded !== today && !away && dayOver(state, now);
   const hoursLeft = 24 - hour;
 
-  // One question about sleep at a time.
-  const sleepCard = starting ? null : asksBedtime(state) ? <BedtimeCard /> : <SleepCard onMinimumDay={!badToday && !prog.todayPerfect ? askMinimum : undefined} />;
+  // One question about sleep at a time. In the first week your bedtime is asked in the evening, and nothing on the first day.
+  const sleepCard = starting || (fresh && prog.firstDay) ? null : asksBedtime(state) && (!fresh || hour >= 17) ? <BedtimeCard /> : <SleepCard onMinimumDay={!badToday && !prog.todayPerfect ? askMinimum : undefined} />;
 
   const dateLabel = now.toLocaleDateString('en-GB', { weekday: 'long', day: 'numeric', month: 'long' });
 
@@ -335,6 +344,10 @@ export default function TodayScreen() {
       ) : null}
 
       <StartCard show={starting} />
+      {/* Later it opens from the ＋ beside "Habits": adding one isn't a daily thing. What you add goes below it, so nothing moves under your thumb. */}
+      {starting || !state.habits.length ? (
+        <SuggestedHabits onCustom={() => setAdding(true)} startOpen={starting} />
+      ) : null}
       {/* The night is a morning matter: it waits on top until noon, and below the habits after that. */}
       {hour < 12 ? sleepCard : null}
       {/* The weekly question about a habit you don't keep waits for a moment when your coach has nothing to say. */}
@@ -347,18 +360,21 @@ export default function TodayScreen() {
       ) : (
         <TidyCard today={today} />
       )}
-      <DayRing
-        done={dayIds.size - missingCore.length}
-        total={dayIds.size}
-        line={ringLine}
-        note={ringNote}
-        level={lv}
-        stage={stageIndex}
-        stageColors={stage}
-        mood={mood.key}
-        fire={fireOf(state, today, mood.key === 'asleep')}
-        onPress={() => openTab?.('alter')}
-      />
+      {/* Nothing to close before you have picked your habits. */}
+      {starting ? null : (
+        <DayRing
+          done={dayIds.size - missingCore.length}
+          total={dayIds.size}
+          line={ringLine}
+          note={ringNote}
+          level={lv}
+          stage={stageIndex}
+          stageColors={stage}
+          mood={mood.key}
+          fire={fireOf(state, today, mood.key === 'asleep')}
+          onPress={() => openTab?.('alter')}
+        />
+      )}
 
       {over ? (
         <>
@@ -370,6 +386,7 @@ export default function TodayScreen() {
       {showCorePicker ? (
         <Card style={{ borderColor: colors.accentText }}>
           <Text style={styles.cardTitle}>🎯 Pick your core habits</Text>
+          <Text style={styles.pickText}>Two or three you can keep. Do them all and it is a perfect day.</Text>
           <View style={styles.pickWrap}>
             {coreChoices.map((h) => {
               const on = coreSet.has(h.id);
@@ -397,6 +414,7 @@ export default function TodayScreen() {
           {run.coreCount > 0 ? (
             <Button label={`Done · ${run.coreCount} core habit${run.coreCount === 1 ? '' : 's'}`} onPress={() => {
                 setPickingCore(false);
+                if (starting) page.current?.scrollTo({ y: 0, animated: false });
                 if (automatic(state).length >= MANY) setQuieting(true);
               }}
               style={{ marginTop: 12 }}
@@ -459,22 +477,17 @@ export default function TodayScreen() {
         </View>
       ) : null}
 
-      {/* Later it opens from the ＋ beside "Habits": adding one isn't a daily thing. */}
-      {starting || !state.habits.length ? (
-        <View style={{ marginTop: 8 }}>
-          <SuggestedHabits onCustom={() => setAdding(true)} startOpen={starting} />
-        </View>
-      ) : null}
-
       {hour < 12 ? null : sleepCard}
-      <CaloriesMini />
-      <DayLinks
-        today={today}
-        now={now}
-        onFocus={() => setFocusOpen(true)}
-        onMinimum={run.coreCount > 0 && !badToday && !prog.todayPerfect && !prog.todayVacation ? askMinimum : undefined}
-        onSupport={rough || badToday ? () => setSupport(true) : undefined}
-      />
+      {starting || (fresh && !eats(state)) ? null : <CaloriesMini />}
+      {starting ? null : (
+        <DayLinks
+          today={today}
+          now={now}
+          onFocus={() => setFocusOpen(true)}
+          onMinimum={run.coreCount > 0 && !badToday && !prog.todayPerfect && !prog.todayVacation && !(fresh && prog.firstDay) ? askMinimum : undefined}
+          onSupport={rough || badToday ? () => setSupport(true) : undefined}
+        />
+      )}
       {/* What belongs to the week comes after what belongs to the day. */}
       <WeekSummaryCard today={today} now={now} />
       <YearReady today={today} />
@@ -544,6 +557,7 @@ const styles = accentStyles(() => ({
   container: { padding: 20, paddingBottom: TAB_BAR_SPACE },
   // The level card: the alter, its level and a segmented XP bar, outlined in the accent.
   cardTitle: { color: colors.text, fontSize: 17, fontWeight: '700' },
+  pickText: { color: colors.muted, fontSize: 14, lineHeight: 20, marginTop: 4 },
   pickWrap: { flexDirection: 'row', flexWrap: 'wrap', gap: 8, marginTop: 12 },
   pickChip: { flexDirection: 'row', alignItems: 'center', gap: 8, minHeight: MIN_TAP, paddingLeft: 9, paddingRight: 13, borderRadius: 14, backgroundColor: colors.cardAlt, borderWidth: 1, borderColor: colors.border },
   pickChipOn: { backgroundColor: colors.accent, borderColor: colors.accent },

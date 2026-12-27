@@ -4,8 +4,11 @@ import { Ionicons } from '@expo/vector-icons';
 import { KeyboardDoneBar, PageSheet } from './components';
 import { muscleLabel } from './exercises';
 import FixSets from './FixSets';
+import { useNow } from './now';
+import { isCutting } from './nutrition';
 import { shortDate } from './plan';
 import { SheetScroll, SheetTitle } from './sheets';
+import { dayKey, useStore } from './store';
 import { exerciseHistory, exerciseInfo } from './training';
 import { colors, MIN_TAP, num, numBold } from './theme';
 
@@ -23,6 +26,8 @@ export default function ExerciseHistory({ name, day, training, onClose }) {
 
 function History({ name, day = null, training, onClose }) {
   const [fixing, setFixing] = useState(day);
+  const { state } = useStore();
+  const now = useNow();
   const info = exerciseInfo(name, training);
   const list = exerciseHistory(training, name);
   const weighted = list.some((h) => h.sets.some((s) => s.kg > 0));
@@ -37,6 +42,8 @@ function History({ name, day = null, training, onClose }) {
   const min = Math.min(...values, max);
   const first = values[0];
   const last = values[values.length - 1];
+  // Less than before is no warning while you cut.
+  const less = isCutting(state, dayKey(now)) ? colors.muted : colors.fire;
   const change = values.length >= 2 && first > 0 ? Math.round(((last - first) / first) * 100) : null;
 
   const header = <SheetTitle onClose={onClose}>{name}</SheetTitle>;
@@ -59,7 +66,7 @@ function History({ name, day = null, training, onClose }) {
             <View style={styles.chartCard} accessible accessibilityLabel={`${weighted ? 'Estimated one-rep max' : 'Best reps'} over the last ${bars.length} sessions: from ${kg(first)} to ${kg(last)}${change != null ? `, ${change >= 0 ? 'up' : 'down'} ${Math.abs(change)}%` : ''}`}>
               <View style={styles.rowBetween}>
                 <Text style={styles.chartTitle}>{weighted ? 'Estimated 1RM' : 'Best reps'} · last {bars.length}</Text>
-                {change != null ? <Text style={[styles.change, { color: change >= 0 ? colors.accent2 : colors.fire }]}>{change >= 0 ? '+' : ''}{change}%</Text> : null}
+                {change != null ? <Text style={[styles.change, { color: change >= 0 ? colors.accent2 : less }]}>{change >= 0 ? '+' : ''}{change}%</Text> : null}
               </View>
               <View style={styles.chart}>
                 {bars.map((h, i) => {

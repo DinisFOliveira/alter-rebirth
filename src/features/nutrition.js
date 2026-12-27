@@ -21,7 +21,7 @@ import { codeVariants } from './barcode';
 import { daysBetween, shiftDay } from './dates';
 import { countSets, weekStart } from './training';
 import { PT_DISHES, PT_PRODUCTS } from './foodsPT';
-import { MIN_KCAL, dayTargets, lowestKg, stateOn, weekAverage, weekWeight } from './plan';
+import { MIN_KCAL, dayTargets, lowestKg, phaseFor, stateOn, weekAverage, weekWeight } from './plan';
 
 export const EMPTY_NUTRITION = { goal: null, diary: {}, exercise: {}, foods: [], recent: [], done: {}, notes: {} };
 
@@ -141,6 +141,12 @@ export function weightToCheer(state, day) {
 
 /** Do your calories follow the plan (the year plan, or one you imported)? Not with a goal of your own, nor before you set any. */
 export const followsPlan = (state) => state.nutrition?.goal?.mode === 'plan';
+
+/** Eating to lose weight these days, by your own goal or the plan's phase: then a lift that holds is a lift that goes well. */
+export function isCutting(state, day) {
+  const goal = state.nutrition?.goal;
+  return goal?.mode === 'custom' ? goal.aim === 'lose' : !!goal && phaseFor(state.plan, day).key === 'cut';
+}
 
 /**
  * How your own goal is going on `day`, in kg: where you started, where you are (this week's average) and

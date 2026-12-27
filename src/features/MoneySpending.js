@@ -38,6 +38,9 @@ export default function MoneySpending({ today }) {
   const [pay, setPay] = useState(false);
   const review = lastMonthReview(state, today);
   const m = monthSummary(state, today);
+  const spends = state.money.log.length > 0;
+  // With nothing in it the month is a second €0.
+  const monthly = spends || !!state.money.budget || !!m.income || !!m.spent || !!m.comingSubs;
 
   const copyCheckup = async () => {
     const ok = await Clipboard.setStringAsync(checkupPrompt(state, today)).catch(() => false);
@@ -60,14 +63,14 @@ export default function MoneySpending({ today }) {
       ) : null}
       {review ? <LastMonth review={review} /> : null}
       <ControlCard today={today} onDay={(day) => setView({ day })} />
-      <MonthCard m={m} budget={state.money.budget} onEdit={setEditing} onCat={(cat) => setView({ cat })} />
+      {monthly ? <MonthCard m={m} budget={state.money.budget} onEdit={setEditing} onCat={(cat) => setView({ cat })} /> : null}
       <FixedCosts today={today} />
 
       <LinkList
         items={[
-          { key: 'all', icon: 'list', label: 'All spends', onPress: () => setView({}) },
+          spends && { key: 'all', icon: 'list', label: 'All spends', onPress: () => setView({}) },
           { key: 'pay', icon: 'flash', color: colors.gold, label: 'Log Apple Pay by itself', sub: 'Set up once, in Shortcuts', onPress: () => setPay(true) },
-          { key: 'ai', icon: 'sparkles', color: '#B57CFF', label: 'Check-up with an AI', sub: 'Copies a prompt with your totals', onPress: copyCheckup },
+          monthly && { key: 'ai', icon: 'sparkles', color: '#B57CFF', label: 'Check-up with an AI', sub: 'Copies a prompt with your totals', onPress: copyCheckup },
         ]}
       />
 
