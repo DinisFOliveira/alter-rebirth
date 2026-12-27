@@ -19,6 +19,7 @@ import { useHealth } from './health';
 import HowOften from './HowOften';
 import { dayName } from './moneyUi';
 import { useNow } from './now';
+import { HAS_SHORTCUTS } from './phone';
 import ScreenTimeCard from './ScreenTimeCard';
 import { SCREEN_HABIT } from './screenTime';
 import { PageSheet, SheetScroll, SheetTitle } from './sheets';
@@ -99,7 +100,7 @@ export function HabitBody({ habit: opened, onClose, onEdit }) {
       <HabitAuto habit={habit} />
       {/* The morning asks for the night by itself. */}
       {mine && goal?.kind !== 'sleep' ? <ReminderRow habit={habit} /> : null}
-      {nameKey(habit.name) === nameKey(SCREEN_HABIT) ? <ScreenTimeCard style={{ marginTop: 14 }} /> : null}
+      {HAS_SHORTCUTS && nameKey(habit.name) === nameKey(SCREEN_HABIT) ? <ScreenTimeCard style={{ marginTop: 14 }} /> : null}
       {mine ? <PauseRow habit={habit} /> : null}
       <Pressable onPress={() => setTips(true)} accessibilityRole="button" style={({ pressed }) => [styles.nudge, { marginTop: 0 }, pressed && { opacity: 0.6 }]}>
         <Text style={[styles.nudgeText, { flex: 1 }]}>Tips</Text>

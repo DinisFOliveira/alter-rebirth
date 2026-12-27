@@ -16,7 +16,7 @@ import { hideMoney, showMoney } from './moneyLock';
 import { useNow } from './now';
 import { followsPlan } from './nutrition';
 import LevelsCard from './LevelsCard';
-import { ANDROID, NEWEST_APK, UNLOCK } from './phone';
+import { ANDROID, HAS_SHORTCUTS, NEWEST_APK, UNLOCK } from './phone';
 import PlanSetupSheet from './PlanSetupSheet';
 import { isCustomPlan } from './plan';
 import RemindersCard from './RemindersCard';
@@ -106,7 +106,7 @@ function SettingsBody({ onClose, start }) {
               items={[
                 { key: 'reminders', icon: 'notifications', color: colors.danger, label: 'Reminders and night mode', value: state.reminders?.on ? 'On' : 'Off', onPress: () => setPage('reminders') },
                 { key: 'ticks', icon: 'checkmark-circle', color: colors.accent2, label: 'Ticks and sound', value: SOUND_CHOICES.find((s) => s.key === soundOf(state))?.label, onPress: () => setPage('ticks') },
-                { key: 'scroll', icon: 'phone-portrait', color: '#B57CFF', label: 'Scrolling', onPress: () => setPage('scroll') },
+                HAS_SHORTCUTS && { key: 'scroll', icon: 'phone-portrait', color: '#B57CFF', label: 'Scrolling', onPress: () => setPage('scroll') },
                 { key: 'food', icon: 'restaurant', color: colors.fire, label: 'Food', sub: 'Favourite meals, databases', onPress: () => setPage('food') },
                 { key: 'life', icon: 'calendar', color: '#5CA8FF', label: 'Life', sub: 'Time off, money, haircut', value: timeOffNow(state, today) ? 'Time off' : undefined, onPress: () => setPage('life') },
               ]}
