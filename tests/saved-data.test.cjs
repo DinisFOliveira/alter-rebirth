@@ -78,6 +78,23 @@ test('from a new phone to a broken file', async () => {
   assert.equal(await saved.copyDay(), null);
 });
 
+test('going back to the copy when the app is what broke: going back again brings the latest', async () => {
+  const [yesterday, latest] = [{ habits: [1], n: 1 }, { habits: [1], n: 2 }];
+  for (const key of Object.keys(disk)) delete disk[key];
+  Object.assign(disk, { [KEY]: JSON.stringify(latest), [KEY + '-copy']: JSON.stringify(yesterday), [KEY + '-copy-day']: '2026-12-22' });
+  await saved.goBackToCopy();
+  // It opens, is brought up to date and saved, and breaks again.
+  const { state } = await saved.loadSaved(migrate);
+  assert.equal(state.n, 1);
+  await saved.save(state);
+  await saved.keepCopy(disk[KEY]);
+  assert.equal(await saved.copyDay(), dayKey(), 'the day to go back to is the latest one');
+  await saved.goBackToCopy();
+  assert.equal((await saved.loadSaved(migrate)).state.n, 2, 'nothing you logged is gone');
+  await saved.goBackToCopy();
+  assert.equal((await saved.loadSaved(migrate)).state.n, 1);
+});
+
 test('a backup reads back as it was', () => {
   const person = { habits: [{ id: 1, name: 'É "x"' }], completions: {}, money: { told: { a: 1 } }, quits: [{ kept: 3 }] };
   assert.deepEqual(backup.readBackup(backup.makeBackup(person)).state, person);
