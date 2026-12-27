@@ -9,153 +9,14 @@
  * popular but harmful goes in "Leave out" with the reason.
  */
 import { ALL_HABITS, HABIT_GROUPS, nameKey } from './habitPresets';
+import { LEAVE, LOOKS_TIPS, page } from './looksTips';
 
-const BASICS = 'The basics';
-const MORE = 'Going further';
-/** The part with what isn't worth it, drawn differently. */
-export const LEAVE = 'Leave out';
-
-const page = (emoji, from, basics, more = [], leave = []) => ({
-  emoji,
-  from,
-  parts: [[BASICS, basics], [MORE, more], [LEAVE, leave]].filter(([, tips]) => tips.length),
-});
+export { LEAVE };
 
 export const TIPS = {
-  // ---- Care
-  Skincare: {
-    emoji: '🧴',
-    from: 'American Academy of Dermatology',
-    parts: [
-      ['Morning', [
-        ['Cleanser', 'Only if your skin gets oily overnight. If not, lukewarm water is enough.'],
-        ['Moisturizer', 'On slightly damp skin. A light, non-comedogenic one if you get spots, a richer one if your face feels tight.'],
-        ['SPF', 'Last, every morning. Two fingers’ length for the face, and don’t forget ears and neck.'],
-      ]],
-      ['Night', [
-        ['Cleanser', 'The wash that matters: it takes off sunscreen, sweat and grease. Gentle, with your fingertips, for half a minute. Pat dry.'],
-        ['Treatment', 'If you use one, it goes here, on dry skin. One at a time.'],
-        ['Moisturizer', 'Straight after. On top of a treatment it also calms the irritation.'],
-      ]],
-      [MORE, [
-        ['For spots', 'Benzoyl peroxide 2.5 to 5%, thin, over the whole area that breaks out and not only on the spot. It bleaches towels.'],
-        ['For blackheads', 'Salicylic acid 2%, two or three nights a week.'],
-        ['For spots and lines', 'A retinoid has the most proof behind it. A pea for the whole face, two nights a week at first. Ask a pharmacist or a doctor which one. Never while pregnant.'],
-        ['One new thing at a time', 'Two weeks to see if it irritates, eight before you decide whether it works.'],
-        ['Pillowcase', 'Change it every week. Skin, hair and oil end up on it, and your face spends eight hours there.'],
-        ['When to see a doctor', 'If spots hurt, leave marks, or are still there after three months of this.'],
-      ]],
-      [LEAVE, [
-        ['Squeezing and rough scrubs', 'The mark they leave lasts longer than the spot.'],
-        ['Ten steps', 'More products irritate more often than they help.'],
-        ['Needling at home', 'Infection and scars for very little. That is for a clinic.'],
-      ]],
-    ],
-  },
-  Sunscreen: page('🌞', 'American Academy of Dermatology, World Health Organization', [
-    ['How much', 'Two fingers’ length for the face and neck. With half of that, the number on the bottle isn’t true.'],
-    ['Which one', 'Broad spectrum, SPF 30 or more. The best one is the one you don’t mind wearing every day.'],
-    ['When', 'The last step, 15 minutes before you go out. Outdoors, again every two hours and after swimming or sweating.'],
-    ['Missed spots', 'Ears, neck, eyelids, lips, a parting in the hair, the back of the hands.'],
-  ], [
-    ['Why bother', 'In a trial of four and a half years, the skin of who used it daily aged clearly less than that of who used it now and then.'],
-    ['Clouds', 'Go by the UV index and not by the heat. From 3 up it counts, clouds or not.'],
-    ['Shade first', 'From eleven to four, a hat and the shade do more than any cream.'],
-  ], [
-    ['Tanning', 'A tan is the skin showing damage. Self-tanner gives the colour without it.'],
-    ['Tanning sprays and injections', 'Melanotan is sold without a licence and has been linked to moles that change.'],
-  ]),
-  'Brush teeth': page('🪥', 'NHS, American Association of Orthodontists', [
-    ['Two minutes, twice', 'Before bed is the one that can’t fail.'],
-    ['Spit, don’t rinse', 'Water washes away the fluoride that was going to protect them.'],
-    ['The toothpaste', '1,350 to 1,500 ppm of fluoride. It is written on the back.'],
-    ['Light hand', 'A soft brush, tilted to the gum, in small circles. Pressing wears the gums down, and they don’t grow back.'],
-    ['Tongue', 'A few strokes with a scraper. A lot of bad breath starts there.'],
-  ], [
-    ['Cleaning', 'At the dentist once or twice a year. It takes off the stains a brush can’t.'],
-    ['Whitening', 'What works is peroxide from a dentist, after a check-up. Kits sold in European shops are too weak to do much.'],
-    ['Coffee and tea', 'Drink some water after. Wait half an hour to brush after anything acidic.'],
-    ['Straighter teeth', 'Aligners or braces, with an orthodontist. It works at any age.'],
-  ], [
-    ['Charcoal and lemon', 'They look like they whiten because they wear the enamel off.'],
-    ['Mewing', 'Nothing shows it changes an adult’s jaw, and orthodontists warn it can shift the bite.'],
-  ]),
-  Floss: page('🦷', 'NHS', [
-    ['Once a day', 'At night, so nothing stays there while you sleep.'],
-    ['How', 'Hug each tooth in a C shape and slide up and down, a little under the gum. Don’t snap it in.'],
-    ['Bleeding', 'In the first days it is a gum that needed it, not a reason to stop. Still there after two weeks: dentist.'],
-    ['Before or after brushing', 'Whichever you won’t skip.'],
-  ], [
-    ['Small brushes', 'Where they fit between your teeth, they usually clean better than floss.'],
-    ['Water flosser', 'Good with braces or if you hate floss. Better than nothing, a bit worse than the brushes.'],
-  ]),
-  'Hair care': page('💇', 'American Academy of Dermatology, Mayo Clinic', [
-    ['Wash when it is oily', 'Every day if it needs it. Dry, thick or curly hair wants it much less often.'],
-    ['Shampoo the scalp', 'And conditioner on the lengths. The other way round leaves it flat.'],
-    ['The cut', 'Every three to five weeks. Take a photo, and tell the barber how much time you give it in the morning.'],
-    ['Drying', 'Press with the towel, don’t rub. Dryer on medium, and not too close.'],
-  ], [
-    ['Dandruff', 'A shampoo with ketoconazole or zinc, twice a week, left on for three to five minutes.'],
-    ['Shape', 'Dry it in the direction you want it to stay, then a little matte product. Most people use too much.'],
-    ['Thinning', 'See a doctor early: what works keeps hair much better than it brings it back. It has side effects and stops working when you stop.'],
-  ], [
-    ['Shampoos against hair loss', 'They can make it look fuller for the day. None treats the loss.'],
-    ['Biotin', 'It only helps the few who lack it, and it can spoil blood tests.'],
-  ]),
-  'Shave / beard': page('🪒', 'American Academy of Dermatology', [
-    ['After the shower', 'Warm, wet hair cuts easier. Then gel, and a minute for it to work.'],
-    ['With the grain', 'In the direction it grows, without stretching the skin. Rinse the blade after each stroke.'],
-    ['The blade', 'A new one every five to seven shaves, and kept dry.'],
-    ['After', 'Cool water and moisturizer. Nothing with alcohol.'],
-  ], [
-    ['Neckline', 'About two fingers above the Adam’s apple, in a curve from ear to ear. It is what makes a beard look meant.'],
-    ['Shape', 'A little shorter on the sides than on the chin makes the jaw look longer.'],
-    ['Brows', 'Only the strays in the middle and below. Trim the long ones and keep them thick.'],
-    ['Bumps', 'Let it rest some days, then an electric trimmer that doesn’t cut to the skin.'],
-  ], [
-    ['Digging out ingrown hairs', 'It is how one bump becomes a mark.'],
-    ['Oils to grow a beard', 'They soften it. They don’t make more of it.'],
-  ]),
-  Shower: page('🚿', 'American Academy of Dermatology', [
-    ['Lukewarm and short', 'Five to ten minutes. Hot water strips the oil that keeps skin soft.'],
-    ['Soap where it matters', 'Armpits, groin and feet. The rest is mostly fine with water.'],
-    ['Moisturizer', 'In the first three minutes, over damp skin.'],
-  ], [
-    ['Antiperspirant', 'It works better put on at night, on dry skin. Deodorant in the morning.'],
-    ['Towel', 'Hang it open, and change it every three or four uses. A separate one for the face.'],
-    ['Spots on the back', 'Shower right after training, and let a benzoyl peroxide wash sit for two minutes.'],
-  ]),
-  'Nails & hands': page('💅', 'American Academy of Dermatology', [
-    ['After the shower', 'Soft nails cut clean. Hands almost straight with rounded corners, toes straight across.'],
-    ['Cuticles', 'Push them back, don’t cut them: they keep infections out.'],
-    ['Hand cream', 'By the sink, and one time before bed.'],
-  ], [
-    ['Biting', 'Keep them short and use a bitter polish. It works by catching you doing it.'],
-    ['Calluses', 'File them down when they get thick. Torn ones cost you a week of pulling.'],
-  ]),
-  Clothes: page('👕', 'What tailors and stylists agree on', [
-    ['Fit first', 'The shoulder seam sits where your shoulder ends. Cheap and well fitted beats expensive and loose.'],
-    ['A tailor', 'Shortening trousers or sleeves costs little and changes the most.'],
-    ['Few colours', 'Navy, white, grey, black, olive and brown go with each other. One stronger piece at a time.'],
-    ['Shoes', 'Clean ones. Five minutes a week with a brush and a damp cloth.'],
-  ], [
-    ['The night before', 'Pick it when you aren’t in a hurry, and check the weather.'],
-    ['Scent', 'One or two sprays on the neck, after a shower. If people notice it before you, it is too much.'],
-    ['Wash less, air more', 'Jeans and knits last longer. Gym clothes the same day, or the smell stays.'],
-  ]),
-  'Posture check': page('🧍', 'NHS', [
-    ['Move often', 'The best posture is the next one. Get up every 30 to 45 minutes.'],
-    ['The screen', 'Top edge at eye level, an arm away. On the phone, bring it up instead of your head down.'],
-    ['Pull more', 'Rows and face pulls twice a week. A strong upper back stands straight without thinking about it.'],
-    ['Chin tucks', 'Ten slow ones, as if making a double chin. Good for a neck that sticks forward.'],
-  ], [
-    ['Open the front', 'Chest in a doorway and hip flexors on one knee, a minute each.'],
-    ['Hang', 'From a bar for 20 to 30 seconds, at the end of the workout.'],
-    ['Sleep', 'On your side or back, with a pillow that keeps the neck in line.'],
-  ], [
-    ['Posture straps', 'They hold you while you wear them, and nothing learns.'],
-    ['Heavy neck harnesses', 'Easy to hurt, slow to heal. If you train it, light and slow.'],
-  ]),
+  ...LOOKS_TIPS,
+
+  // ---- Home and order
   'Make the bed': page('🛌', 'NHS', [
     ['Air it first', 'Pull the duvet back while you get ready, then make it. It dries what you sweated.'],
     ['Make it easy', 'One duvet and no cushions: 30 seconds.'],
@@ -546,7 +407,7 @@ export const TIPS = {
   'Phone-free morning': page('🌅', 'What works in practice', [
     ['It sleeps outside', 'If it isn’t in the room, the first hour is already won.'],
     ['Put something there', 'Water, light, shower, breakfast. An empty hour goes back to the phone.'],
-    ['Silent until ten', 'Let Focus on the iPhone do it on its own.'],
+    ['Silent until ten', 'Let a Focus mode of the phone do it on its own.'],
   ]),
   'Low screen time': page('📊', 'Research on phone use', [
     ['Only people', 'Turn off every notification that doesn’t come from a person.'],
@@ -647,14 +508,20 @@ const BY_WORD = [
   [/\b(spf|sunscreen|sun cream)\b/, 'Sunscreen'],
   [/\b(floss|interdental)/, 'Floss'],
   [/\b(teeth|tooth|brush my|tongue|mouthwash|whiten|retainer)/, 'Brush teeth'],
-  [/\b(beard|shav|brow|moustache|mustache)/, 'Shave / beard'],
+  [/\b(brows?|eyebrows?|eye (cream|drops)|dark circles|sunglasses)\b/, 'Eyes & brows'],
+  [/\b(beard|shav|moustache|mustache)/, 'Shave / beard'],
+  [/\b(haircut|barber)/, 'Haircut'],
   [/\b(hair|scalp|shampoo|minoxidil)/, 'Hair care'],
   [/\b(skin|face wash|wash (my )?face|moisturi[sz]|cleanse|retin|acne|serum|lotion)/, 'Skincare'],
-  [/\b(posture|neck|chin tuck|dead hang|jaw|mewing)/, 'Posture check'],
+  [/\b(jaw|jawline|mewing|debloat|face)\b/, 'Face'],
+  [/\b(posture|neck|chin tuck|dead hang)/, 'Posture check'],
   [/\b(nails?|cuticle|hand cream)\b/, 'Nails & hands'],
   [/\b(cold (shower|plunge|bath)|ice bath)/, 'Cold shower'],
   [/\bshower/, 'Shower'],
-  [/\b(outfit|clothes|perfume|cologne|fragrance|style)\b/, 'Clothes'],
+  [/\b(perfume|cologne|fragrance|deodorant|antiperspirant|scent|breath mints?)\b/, 'Scent & breath'],
+  [/\b(outfit|clothes|style)\b/, 'Clothes'],
+  [/\b(eye contact|small talk|speak(ing)? (slowly|slower|up)|public speaking|charisma)\b/, 'Presence'],
+  [/\bselfies?\b/, 'Photos'],
   [/\b(run|running|jog|cycling|bike|swim|rowing|cardio|zone 2|hiit)\b/, 'Cardio'],
   [/\b(walk|steps)\b/, 'Steps'],
   [/\b(gym|lift|weights|workout|work out|push[- ]?ups?|pull[- ]?ups?|abs|calisthenics)\b/, 'Gym'],
@@ -694,20 +561,20 @@ export function tipsPage(name) {
 /** Where what you add yourself is kept: with the page, so two habits about the same thing share it, or by the habit's name. */
 export const tipsKey = (name) => tipsPage(name) || nameKey(name || '');
 
-/** Your own for that page, oldest first: [{ id, name, text }]. */
+/** Your own for that page, oldest first: [{ id, name, text, part? }]; `part` is the title of the one it goes under. */
 export const tipsOf = (state, key) => (Array.isArray(state.tips?.[key]) ? state.tips[key] : []);
 
-const LOOKS = ['Skincare', 'Sunscreen', 'Hair care', 'Brush teeth', 'Floss', 'Shave / beard', 'Posture check', 'Clothes', 'Nails & hands', 'Shower'];
 /** All the pages, by area, to look through: how you look first, then in the order the habits are suggested. */
 export function tipsIndex() {
-  const seen = new Set(LOOKS);
+  const looks = Object.keys(LOOKS_TIPS);
+  const seen = new Set(looks);
   const areas = HABIT_GROUPS.map((g) => ({
     title: g.title,
     pages: g.habits.map(([name]) => tipsPage(name)).filter((p) => p && !seen.has(p) && seen.add(p)),
   }));
   const rest = Object.keys(TIPS).filter((p) => !seen.has(p));
   areas.find((a) => a.title === 'Mind')?.pages.push(...rest);
-  return [{ title: 'Looks', pages: LOOKS }, ...areas].filter((a) => a.pages.length);
+  return [{ title: 'Looks', pages: looks }, ...areas].filter((a) => a.pages.length);
 }
 
 /** For the test: ready-made habits with nowhere to go. */

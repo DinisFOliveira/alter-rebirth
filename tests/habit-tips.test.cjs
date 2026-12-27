@@ -27,9 +27,7 @@ test('the pages are short, complete and say who they come from', () => {
 });
 
 test('old names and your own habits find their page', () => {
-  const at = { Skincare: 'Skincare', 'Take creatine': 'Creatine', 'Wash my face': 'Skincare', 'Morning run': 'Cardio', 'Brush my hair': 'Hair care', 'Brush my teeth': 'Brush teeth', 'No screens 30 min before bed': 'No phone in bed', 'Drink water': 'Water', 'Water the plants': 'Water', 'Feed the cat': null };
-  delete at['Brush my hair'];
-  delete at['Water the plants'];
+  const at = { Skincare: 'Skincare', 'Take creatine': 'Creatine', 'Wash my face': 'Skincare', 'Morning run': 'Cardio', 'Brush my teeth': 'Brush teeth', 'No screens 30 min before bed': 'No phone in bed', 'Drink water': 'Water', 'Book a haircut': 'Haircut', 'Trim my eyebrows': 'Eyes & brows', 'Put on perfume': 'Scent & breath', 'Hold eye contact': 'Presence', 'Feed the cat': null };
   for (const [name, page] of Object.entries(at)) assert.equal(tips.tipsPage(name), page, name);
   assert.equal(tips.tipsKey('Feed the cat'), 'feed the cat');
 });
@@ -56,4 +54,13 @@ test('what you add yourself is kept with the page, can be changed, deleted and b
   store.do.deleteTip('Skincare', second.id);
   assert.deepEqual(store.state.tips, {});
   assert.deepEqual(tips.tipsOf({ tips: { Skincare: null } }, 'Skincare'), []);
+});
+
+test('one of yours can go under a part of the page, and come back out of it', () => {
+  const store = app.storeWith({ habits: [] });
+  store.do.saveTip('Skincare', { name: 'Vitamin C', text: 'Before the SPF', part: 'Morning' });
+  const [tip] = tips.tipsOf(store.state, 'Skincare');
+  assert.equal(tip.part, 'Morning');
+  store.do.saveTip('Skincare', { ...tip, part: null });
+  assert.ok(!('part' in tips.tipsOf(store.state, 'Skincare')[0]));
 });
