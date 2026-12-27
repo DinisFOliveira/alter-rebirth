@@ -112,6 +112,13 @@ test('the plugin finishes what expo-widgets made, in that order', async () => {
     await made.mods.android.dangerous({ ...made, modRequest: { projectRoot: root, platformProjectRoot: root, modName: 'dangerous', platform: 'android' }, modResults: {} });
     const read = (...file) => fs.readFileSync(path.join(root, 'app/src/main', ...file), 'utf8');
     assert.match(read('java/com/a/b/HabitsWidgetProvider.kt'), /^package com\.a\.b\n[\s\S]*HabitsWidgetHome\.drawAtMidnight/);
+    assert.match(read('java/com/a/b/HabitsWidgetProvider.kt'), /NEW_DAY[\s\S]*touchNothing\(\)/);
+    // The new day is drawn the way a touch is, by names expo-widgets keeps to itself: a new version could change them.
+    const kotlin = (file) => fs.readFileSync(inRoot(file), 'utf8');
+    const names = kotlin('modules/habits-widget/android/src/main/java/expo/modules/habitswidget/HabitsWidgetHome.kt').match(/"expo\.modules\.widgets\.[\w.]+"/g);
+    const theirs = kotlin('node_modules/expo-widgets/android/src/main/java/expo/modules/widgets/WidgetInteractionAction.kt');
+    assert.equal(names.length, 3);
+    for (const name of names) assert.ok(theirs.includes(name), name);
     const info = read('res/xml/habits_widget_info.xml');
     assert.match(info, /previewImage="@drawable\/habit_preview"/);
     assert.match(info, /targetCellWidth="4"/);

@@ -43,12 +43,19 @@ const provider = (name) => `package ${name}
 
 import android.appwidget.AppWidgetManager
 import android.content.Context
+import android.content.Intent
 import android.os.Bundle
 import expo.modules.habitswidget.HabitsWidgetHome
 import expo.modules.widgets.ExpoWidgetsAppWidgetProvider
 
 // From plugins/android-widget.js.
 class HabitsWidgetProvider : ExpoWidgetsAppWidgetProvider("HabitsWidget") {
+  override fun onReceive(context: Context, intent: Intent) {
+    val newDay = intent.action == HabitsWidgetHome.NEW_DAY
+    if (newDay) HabitsWidgetHome.drawAtMidnight(context)
+    super.onReceive(context, if (newDay) HabitsWidgetHome.touchNothing() else intent)
+  }
+
   override fun onUpdate(context: Context, appWidgetManager: AppWidgetManager, appWidgetIds: IntArray) {
     appWidgetIds.lastOrNull()?.let { HabitsWidgetHome.saveSize(context, appWidgetManager.getAppWidgetOptions(it)) }
     HabitsWidgetHome.drawAtMidnight(context)
