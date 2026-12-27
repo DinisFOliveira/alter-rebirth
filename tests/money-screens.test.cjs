@@ -1,4 +1,4 @@
-/** Protects what the pages of Money show and do when you tap: the forms of what you have just deleted. */
+/** Protects what the pages of Money show and do when you tap: the day's sheet, and the forms of what you have just deleted. */
 const assert = require('node:assert/strict');
 const fs = require('node:fs');
 const test = require('node:test');
@@ -63,4 +63,10 @@ test('cancelling a fixed cost closes its form, so saving it there cannot bring i
   costs.tap('Cancel Music');
   assert.doesNotMatch(costs.texts(), /Save|Music/);
   assert.equal(costs.money().subs.find((s) => s.id === 's').until, '2026-12-28');
+});
+
+test('the sheet of today says what its card says after days with nothing logged', () => {
+  const log = [['2026-12-01', 10], ['2026-12-02', 10], [today, 4]].map(([day, amount]) => ({ id: day, day, amount, cat: 'food' }));
+  const sheet = page('SpendsSheet', { view: { day: today }, onClose() {} }, { budget: 310, log });
+  assert.match(sheet.texts(), /of €10 today has/);
 });
