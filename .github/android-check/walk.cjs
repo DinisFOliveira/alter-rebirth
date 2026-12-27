@@ -425,6 +425,17 @@ async function ask(where, method, body, key) {
       if (!members.some((m) => m.name === 'Android')) throw new Error('the app never got to the server');
       if (!saved().board?.members?.some((m) => m.name === 'Robot')) throw new Error('the app does not have the friend');
     });
+    // Both leave, so nothing of the test stays on the server.
+    await step('leaving the group', async () => {
+      const link = await reach(/^Leave the group$/);
+      shell(`input tap ${Math.round(link.x)} ${Math.round(link.y)}`);
+      await sleep(1200);
+      shot('board-4');
+      await tap(/^Leave$/, 5000);
+      const { members } = await ask(`/${friend.code}/scores`, 'POST', { name: 'Robot', scores: {} }, friend.key);
+      log('     left in the group:', members.map((m) => m.name).join(', '));
+      if (members.some((m) => m.name === 'Android') || saved().board) throw new Error('it is still in the group');
+    });
     if (friend) await ask(`/${friend.code}/me`, 'DELETE', null, friend.key).catch(() => {});
   }
 
