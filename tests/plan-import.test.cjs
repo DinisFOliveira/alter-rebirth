@@ -2,7 +2,8 @@
 const assert = require('node:assert/strict');
 const test = require('node:test');
 const { createApp, setNow } = require('./harness.cjs');
-const { dates, feature, open, state, store } = createApp();
+const app = createApp();
+const { dates, feature, open, state, store } = app;
 const nutrition = feature('nutrition');
 const plans = feature('plan');
 const planImport = feature('planImport');
@@ -365,4 +366,37 @@ test('a gym fee on its own, as older plans had it, is one of the fixed costs', (
   const read = (money) => planImport.checkPlan({ ...code, name: 'Mine', start: '2026-12-28', money }, { today }).plan.money.fixed;
   assert.deepEqual(read({ gymMonthly: 30 }), [{ name: 'Gym', amount: 30, dayOfMonth: 1 }]);
   assert.equal(read({ gymMonthly: 30, fixed: [{ name: 'Gym', amount: 30, day: 1 }] }).length, 1, 'once');
+});
+
+test('undoing an import takes only what the plan brought', () => {
+  const today = '2026-12-23';
+  setNow(today);
+  const read = planImport.checkPlan({ ...planImport.findPlanCode(planImport.planPrompt(today, 'pt-PT')), name: 'Mine', start: today }, { today });
+  assert.ok(read.plan, read.errors?.join());
+  const start = store.makeDefaultState();
+  const s = app.storeWith({
+    ...start,
+    habits: [{ id: 'mine', name: 'Juggle', emoji: '🤹', stat: 'mind' }],
+    quits: [{ id: 'old', name: 'Chess at night', startedAt: 1, resets: 0 }],
+  });
+  const before = JSON.parse(JSON.stringify(s.state));
+  s.do.applyPlan(read.plan);
+  assert.ok(s.state.habits.length > 1 && s.state.money.goals.length && s.state.money.subs.length, 'the plan brought things');
+  // The rest of the day goes on: a new habit, a slip, a goal, a cost, and a habit of the plan's thrown out.
+  s.do.addHabit('Piano', '🎹', 'mind');
+  s.do.toggleHabit(s.state.habits.find((h) => h.name === 'Piano').id, today);
+  s.do.resetQuit('old');
+  s.do.addGoal({ name: 'Bike', target: 100 });
+  s.do.addSub({ name: 'Phone', amount: 10, day: 3 });
+  s.do.deleteHabit(s.state.habits.find((h) => !['Juggle', 'Piano'].includes(h.name)).id);
+  s.do.undoPlan();
+  const after = s.state;
+  assert.deepEqual(after.habits.map((h) => h.name), ['Juggle', 'Piano']);
+  assert.deepEqual(after.completions[today], [after.habits[1].id]);
+  assert.equal(after.quits.map((q) => `${q.name} ${q.resets}`).join(), 'Chess at night 1');
+  assert.deepEqual(after.money.goals.map((g) => g.name), ['Bike']);
+  assert.deepEqual(after.money.subs.map((x) => x.name), ['Phone']);
+  assert.deepEqual(after.program.coreIds, before.program.coreIds);
+  assert.equal(after.archivedHabits.length, 0, 'what the plan brought is not left in the archive');
+  assert.deepEqual([after.plan.name, after.money.budget, after.training.programs ?? []], [before.plan.name, before.money.budget, before.training.programs ?? []]);
 });

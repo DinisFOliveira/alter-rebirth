@@ -439,6 +439,9 @@ function planTraining(training, t) {
   return next;
 }
 
+/** The ids of everything a plan can bring. */
+const planIds = ({ habits, quits, money, training }) => [habits, quits, money?.subs, money?.goals, training?.programs].flatMap((list) => (list || []).map((x) => x.id));
+
 /** The rest of an imported plan: reminder times from your sleep and training, gym fee, money, alter name. */
 function planExtras(s, p) {
   const out = {};
@@ -1088,19 +1091,31 @@ export function StoreProvider({ children }) {
           training: planTraining(s.training, p.training),
           ...planExtras(s, p),
         };
+        // What the plan brought, so undoing it takes only that.
+        const had = new Set(planIds(s));
+        next.planUndo = { ...next.planUndo, brought: [...(s.planUndo?.day === today ? s.planUndo.brought || [] : []), ...planIds({ ...s, ...next }).filter((id) => !had.has(id))] };
         return { ...next, completions: caughtUp({ ...s, ...next }, habits.filter((h) => !s.habits.includes(h))) };
       });
     },
-    /** Puts back everything the last imported plan replaced (offered on the day it was imported). */
+    /** Puts back what the last imported plan replaced and takes out what it brought (offered on the day it was imported). What you did since stays. */
     undoPlan() {
       update((s) => {
         const u = s.planUndo;
         if (!u) return {};
-        // The habits it brought go, and what they ticked today with them.
         const known = new Set([...u.habits, ...u.archivedHabits].map((h) => h.id));
+        // An import from before the app kept what it brought: everything new since.
+        const had = new Set(planIds({ ...u, money: u.moneyPlan, training: u.trainingSetup }));
+        const brought = new Set(u.brought ?? planIds(s).filter((id) => !had.has(id)));
+        const mine = (list) => (list || []).filter((x) => !brought.has(x.id));
+        const was = new Map([...u.habits, ...(u.trainingSetup?.programs || [])].map((x) => [x.id, x]));
+        // A plan changes how much a habit you had asks for, and how many workouts a program has.
+        const habits = mine(s.habits).map((h) => (was.has(h.id) ? { ...h, goal: undefined, minutes: undefined, ...askedOf(was.get(h.id)) } : h));
+        const programs = mine(s.training.programs).map((x) => (was.has(x.id) ? { ...x, perWeek: was.get(x.id).perWeek } : x));
+        const coreIds = (u.program.coreIds || []).filter((id) => habits.some((h) => h.id === id));
         const today = dayKey();
         return {
-          completions: { ...s.completions, [today]: (s.completions[today] || []).filter((id) => known.has(id)) },
+          // The habits it brought go, and what they ticked today with them.
+          completions: { ...s.completions, [today]: (s.completions[today] || []).filter((id) => known.has(id) || !brought.has(id)) },
           plan: u.plan,
           yearPlan: u.yearPlan,
           planUndo: null,
@@ -1109,16 +1124,16 @@ export function StoreProvider({ children }) {
             ...s.training,
             split: u.split ?? undefined,
             daysPerWeek: u.daysPerWeek ?? undefined,
-            ...(u.trainingSetup ? { programs: u.trainingSetup.programs ?? [], programId: u.trainingSetup.programId, baseline: u.trainingSetup.baseline ?? undefined } : {}),
+            ...(u.trainingSetup ? { programs, programId: programs.some((x) => x.id === u.trainingSetup.programId) ? u.trainingSetup.programId : null, baseline: u.trainingSetup.baseline ?? undefined } : {}),
           },
           ...(u.reminderTimes ? { reminders: { ...s.reminders, times: u.reminderTimes, ...('schedule' in u ? { schedule: u.schedule ?? undefined } : {}) } } : {}),
           ...('guide' in u || 'why' in u ? { prefs: { ...s.prefs, ...('guide' in u ? { guide: u.guide } : {}), ...('why' in u ? { why: u.why } : {}) } } : {}),
-          ...(u.moneyPlan ? { money: { ...s.money, ...u.moneyPlan } } : {}),
+          ...(u.moneyPlan ? { money: { ...s.money, budget: u.moneyPlan.budget, income: u.moneyPlan.income, subs: mine(s.money.subs), goals: mine(s.money.goals) } } : {}),
           ...(u.alterName ? { alterName: u.alterName } : {}),
-          habits: u.habits,
-          archivedHabits: u.archivedHabits,
-          program: u.program,
-          quits: u.quits,
+          habits,
+          archivedHabits: [...mine(s.archivedHabits), ...u.archivedHabits.filter((h) => brought.has(h.id))],
+          program: coreIds.length === (u.program.coreIds || []).length ? u.program : withCore(u.program, coreIds),
+          quits: mine(s.quits),
         };
       });
     },
@@ -1144,11 +1159,11 @@ export function StoreProvider({ children }) {
     setMoney(key, value) {
       update((s) => ({ money: { ...s.money, [key]: value } }));
     },
-    /** A spend, with an optional note (where) and src ('pay' when Apple Pay logged it). Returns its id. */
+    /** A spend, with an optional note (where) and src ('pay' when Apple Pay logged it). Returns its id. A no-spend day stays said: it shows again if this is undone. */
     addSpend(day, amount, cat, { note, src } = {}) {
       const id = uid();
       const entry = { id, day, amount, cat, ...(note ? { note } : {}), ...(src ? { src } : {}) };
-      update((s) => ({ money: { ...s.money, log: [...s.money.log, entry], noSpend: dropDay(s.money.noSpend, day) } }));
+      update((s) => ({ money: { ...s.money, log: [...s.money.log, entry] } }));
       return id;
     },
     updateSpend(id, patch) {
@@ -1156,7 +1171,6 @@ export function StoreProvider({ children }) {
         money: {
           ...s.money,
           log: s.money.log.map((e) => (e.id === id ? { ...e, ...patch } : e)),
-          noSpend: patch.day ? dropDay(s.money.noSpend, patch.day) : s.money.noSpend,
         },
       }));
     },
