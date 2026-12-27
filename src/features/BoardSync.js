@@ -12,6 +12,7 @@ import { useStore } from './store';
 import { useLive } from './useLive';
 
 const FRESH = 15 * 60 * 1000;
+const FRESH_ALONE = 60 * 1000; // you sent the code and wait for someone to join
 // Only the installed iPhone app has the native part (modules/alter-race): not Expo Go.
 const native = requireOptionalNativeModule('AlterRace');
 
@@ -36,7 +37,7 @@ function Sync({ state, today }) {
   // The sample group (see demo.js) has no server behind it: only you change in it.
   const real = board.sample ? null : board;
   const tried = useRef(board.sent); // what went out last, with or without an answer
-  const live = useLive(real?.at, FRESH, async () => {
+  const live = useLive(real?.at, board.members.length < 2 ? FRESH_ALONE : FRESH, async () => {
     tried.current = text;
     syncBoard(real.code, await sendScores(real, mine), text);
   });

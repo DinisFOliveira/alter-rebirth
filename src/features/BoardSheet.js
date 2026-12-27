@@ -5,6 +5,7 @@ import Frame, { accountStyles, Safe, updatedText } from './AccountFrame';
 import { codeText, invitation, latestRecords, pastWeeks, readCode, standing } from './board';
 import { joinGroup, leaveGroup, startGroup } from './boardApi';
 import BoardBody from './BoardBody';
+import { useBoardOpen } from './boardLive';
 import { monthName } from './cardRules';
 import { Button, Card, Segments } from './components';
 import { metalOf } from './metals';
@@ -88,6 +89,7 @@ function Group({ board, live, today, onClose }) {
   const [view, setView] = useState('week');
   const [leaving, setLeaving] = useState(false);
   const [one, setOne] = useState(null); // whose line stands out
+  useBoardOpen(live, !!board.sample);
   const look = looks(board);
   const table = (rows) => (
     <View style={styles.table}>
@@ -139,7 +141,7 @@ function Group({ board, live, today, onClose }) {
         </Text>
       ) : null}
       <Button label="Invite a friend" outline={!alone} color={alone ? undefined : colors.accentText} onPress={() => Share.share({ message: invitation(board.code, { android: NEWEST_APK, needsLink: ANDROID }) }).catch(() => {})} />
-      {live.busy || leaving ? (
+      {leaving ? (
         <ActivityIndicator color={colors.muted} style={{ height: 44, marginTop: 6 }} />
       ) : (
         <View style={{ alignItems: 'center', marginTop: 6 }}>
@@ -152,7 +154,7 @@ function Group({ board, live, today, onClose }) {
       )}
       <Text style={[styles.note, { marginTop: 6, marginBottom: 0 }]}>
         {alone ? '' : `Code ${codeText(board.code)} · `}
-        {updatedText(board.at, today)}
+        {live.busy ? 'Updating…' : updatedText(board.at, today)}
       </Text>
     </Frame>
   );
