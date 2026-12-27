@@ -10,7 +10,7 @@ const path = require('node:path');
 const [, , apk, out] = process.argv;
 const APP = JSON.parse(fs.readFileSync('app.json', 'utf8')).expo.android.package;
 const SERVER = 'https://alter-rebirth-leaderboard.krackeyy.workers.dev';
-const only = /only (new|pages|keyboard|board|data|health|remind|update|random)/.exec(process.env.MESSAGE || '')?.[1];
+const only = /only (new|pages|keyboard|board|data|health|remind|update|random|films)/.exec(process.env.MESSAGE || '')?.[1];
 fs.mkdirSync(out, { recursive: true });
 const report = [];
 const log = (...said) => {
@@ -250,6 +250,84 @@ async function ask(where, method, body, key) {
       }
       await back();
       await back();
+    });
+  }
+
+  if (!only || only === 'films') {
+    const press = (node) => shell(`input tap ${Math.round(node.x)} ${Math.round(node.y)}`);
+    const top = async () => {
+      for (let i = 0; i < 4; i += 1) shell('input swipe 540 700 540 1900 200');
+      await sleep(900);
+    };
+    await step('the garden day by day, and its bar', async () => {
+      await seed();
+      await start(9000);
+      await tap(/^Progress, tab/, 2000);
+      await tap(/^Watch your garden grow/, 2500);
+      shot('garden-1');
+      const day = () => Number(/^Day (\d+)\./.exec(find(/^Day \d+\./)?.label || '')?.[1]);
+      await tap(/^Pause$/, 700).catch(() => {});
+      const date = find(/^\d+ \w+ 20\d\d$/);
+      // Along the bar, and well off it on the way, as a thumb goes.
+      const y = Math.round(date.bottom + 60);
+      const from = day();
+      shell(`input swipe 200 ${y} 850 ${y + 160} 900`);
+      await sleep(900);
+      const far = day();
+      shell(`input swipe 850 ${y} 300 ${y - 120} 900`);
+      await sleep(900);
+      const near = day();
+      shot('garden-2');
+      log('     days on the bar:', from, far, near);
+      if (!(far > near)) throw new Error('the bar does not follow the finger');
+      await back();
+    });
+    await step('the year and the week, as films', async () => {
+      for (const [name, door] of [['year', /^Your 20\d\d\. /], ['week', /^(Last week|Your week)\. /]]) {
+        await top();
+        press(await reach(door));
+        await sleep(3500);
+        shot(`${name}-1`);
+        for (let page = 2; page <= 9; page += 1) {
+          shell('input tap 900 1200');
+          await sleep(1600);
+          if (page % 3 === 0) shot(`${name}-${page}`);
+        }
+        if (!running()) throw new Error(`the ${name} closed the app`);
+        await back();
+        await sleep(800);
+      }
+    });
+    await step('the wallet, and a finger along its line', async () => {
+      await tap(/^Money, tab/, 1800);
+      await tap(/Wallet$/, 1800);
+      shot('wallet-1');
+      const line = find(/^Your total, /);
+      if (!line) throw new Error('no line');
+      shell(`input swipe 250 ${Math.round(line.y)} 700 ${Math.round(line.y)} 1500`);
+      await tap(/^(past year|1Y)$/, 1200);
+      shot('wallet-2');
+      shell('input swipe 540 1800 540 600 400');
+      await sleep(900);
+      shot('wallet-3');
+    });
+    await step('hold a plus, and trade the challenge', async () => {
+      await tap(/^Today, tab/, 1800);
+      await top();
+      press(await reach(/^Focus timer/));
+      await sleep(2200);
+      const minutes = () => Number(/^Focus length: (\d+)/.exec(find(/^Focus length: \d+ minutes$/)?.label || '')?.[1]);
+      const before = minutes();
+      const plus = find(/^Longer, /);
+      if (plus) shell(`input swipe ${Math.round(plus.x)} ${Math.round(plus.y)} ${Math.round(plus.x)} ${Math.round(plus.y)} 1800`);
+      await sleep(700);
+      shot('focus');
+      log('     minutes, before and after holding:', before, minutes());
+      if (!(minutes() > before + 5)) throw new Error('holding + adds nothing more than a tap');
+      await back();
+      press(await reach(/^Swap$/));
+      await sleep(1200);
+      shot('trade');
     });
   }
 
