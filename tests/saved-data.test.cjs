@@ -95,6 +95,21 @@ test('going back to the copy when the app is what broke: going back again brings
   assert.equal((await saved.loadSaved(migrate)).state.n, 1);
 });
 
+test('restored on a new phone, the backup you came from counts as the last one', async () => {
+  let file = null;
+  const phone = createApp({
+    mocks: {
+      'expo-file-system': { Paths: {}, File: class { create() {} write(text) { file = text; } } },
+      'expo-sharing': { isAvailableAsync: async () => true, shareAsync: async () => {} },
+    },
+  });
+  const old = phone.store.makeDefaultState();
+  await phone.feature('backup').shareBackup({ ...old, completions: { '2026-12-01': [], '2026-12-02': [], '2026-12-03': [], '2026-12-04': [] } });
+  const { state } = phone.feature('backup').readBackup(file);
+  const restored = phone.act(old, 'restoreBackup', state);
+  assert.equal(phone.feature('BackupCard').wantsBackup(restored), false);
+});
+
 test('a backup reads back as it was', () => {
   const person = { habits: [{ id: 1, name: 'É "x"' }], completions: {}, money: { told: { a: 1 } }, quits: [{ kept: 3 }] };
   assert.deepEqual(backup.readBackup(backup.makeBackup(person)).state, person);
