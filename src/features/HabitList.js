@@ -16,6 +16,7 @@ import { countedToday } from './healthData';
 import { shiftDay } from './dates';
 import { dayTitle } from './dayLine';
 import { habitsThen } from './dayBack';
+import { isNewcomer } from './newcomer';
 import { habitsOn, pauseOn } from './pauses';
 import { showToast } from './toast';
 import { habitDone, isCounted, weekOf } from './habitWeek';
@@ -39,6 +40,8 @@ const MOVES = [
   { key: 'day', label: 'Move to Daytime', icon: 'partly-sunny-outline', sf: 'cloud.sun' },
   { key: 'evening', label: 'Move to Evening', icon: 'moon-outline', sf: 'moon' },
 ];
+
+const FEW = 6;
 
 const ease = () => LayoutAnimation.configureNext(LayoutAnimation.Presets.easeInEaseOut);
 
@@ -64,6 +67,8 @@ export default function HabitList({ today, now, back = false, days, coreIds, day
   const away = back ? [] : state.habits.filter((h) => !mine.includes(h));
   const canFilter = mine.some(isMain);
   const coreOnly = canFilter && !!state.prefs?.coreOnly;
+  // Nothing to filter in a first, short list.
+  const few = mine.length <= FEW && isNewcomer(state, today);
   const shown = coreOnly ? mine.filter(isMain) : mine;
   const hidden = mine.length - shown.length;
   // One counted by the week isn't in today's count until it is done, or until its week needs today.
@@ -139,14 +144,14 @@ export default function HabitList({ today, now, back = false, days, coreIds, day
   return (
     <View style={styles.wrap}>
       <View style={styles.top}>
-        <Text style={styles.heading} accessibilityRole="header">
+        <Text style={styles.heading} accessibilityRole="header" maxFontSizeMultiplier={1.35}>
           Habits
         </Text>
-        <Text style={styles.count} accessibilityLabel={`${doneCount} of ${asked.length} done ${back ? 'yesterday' : 'today'}`}>
+        <Text style={styles.count} maxFontSizeMultiplier={1.35} accessibilityLabel={`${doneCount} of ${asked.length} done ${back ? 'yesterday' : 'today'}`}>
           {doneCount}/{asked.length}
         </Text>
         <View style={{ flex: 1 }} />
-        {canFilter ? (
+        {canFilter && (coreOnly || !few) ? (
           <Pressable
             onPress={() => {
               ease();
@@ -159,7 +164,9 @@ export default function HabitList({ today, now, back = false, days, coreIds, day
             style={[styles.chip, coreOnly && styles.chipOn]}
           >
             <Ionicons name="star" size={12} color={coreOnly ? colors.text : colors.accentText} />
-            <Text style={[styles.chipText, coreOnly && { color: colors.text }]}>Core only</Text>
+            <Text style={[styles.chipText, coreOnly && { color: colors.text }]} maxFontSizeMultiplier={1.2}>
+              Core only
+            </Text>
           </Pressable>
         ) : null}
         {onAdd ? (

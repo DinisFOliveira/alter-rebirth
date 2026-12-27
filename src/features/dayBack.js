@@ -16,10 +16,13 @@ export function bornOn(habit) {
 /** The habits that existed on a day. One done before it was made here (a backup, a habit brought back) existed too. */
 export const habitsThen = (state, day) => habitsOn(state, day).filter((h) => (bornOn(h) ?? day) <= day || state.completions[day]?.includes(h.id));
 
-/** What yesterday can still be filled in with: what wasn't ticked, a day of rest included. Null when the day isn't there to fill in. */
+/**
+ * What yesterday can still be filled in with: what wasn't ticked, a day of rest included. Null when the day isn't there to fill
+ * in, or was the first one: it is never judged, and it may have started at eleven at night.
+ */
 export function leftYesterday(state, today) {
   const day = shiftDay(today, -1);
-  if (day < (state.program?.judgeFrom ?? today) || isVacation(state, day)) return null;
+  if (day <= (state.program?.judgeFrom ?? today) || isVacation(state, day)) return null;
   return habitsThen(state, day).filter((h) => (!isWeekly(h) || isCounted(h)) && !habitDone(state, h, day));
 }
 

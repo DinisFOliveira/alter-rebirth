@@ -49,7 +49,7 @@ export function YearDoor({ year, today, title = `Your ${year}`, onSeen, style })
           </View>
           <View style={{ flex: 1, gap: 2 }}>
             <Text style={styles.title}>{title}</Text>
-            <Text style={styles.line} numberOfLines={1}>
+            <Text style={styles.line} numberOfLines={2}>
               {line}
             </Text>
             <View style={{ marginTop: 10 }} pointerEvents="none">

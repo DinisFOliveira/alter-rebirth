@@ -16,9 +16,10 @@ const SHOW_MS = 7000;
  * Down there it never covers a screen's title or the buttons next to it.
  * Tap it to open the review; swipe it down, tap ✕ or wait and it leaves. Missing a review costs nothing.
  */
-export default function ReviewToast({ yesterday = false, onReview, onClose }) {
+export default function ReviewToast({ yesterday = false, first = false, onReview, onClose }) {
   const insets = useSafeAreaInsets();
-  const title = yesterday ? "You didn't review yesterday" : "Today isn't reviewed yet";
+  // "Reviewed" says nothing until you have done one.
+  const title = yesterday ? "You didn't review yesterday" : first ? 'How was today?' : "Today isn't reviewed yet";
   const [slide] = useState(() => new Animated.Value(0));
   const [leaving, setLeaving] = useState(false);
 

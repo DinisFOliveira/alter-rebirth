@@ -140,7 +140,7 @@ export function NeverMissTwice({ prog, today, quiet, why }) {
   } else if (slipped) {
     lines.push('Yesterday slipped. Never miss twice: today is the day that counts. Start with the easiest core habit, now.');
   }
-  if (prog.comebackWaiting) lines.push(`Comeback bonus: your first perfect day after the relapse gives +${COMEBACK_XP} XP.`);
+  if (prog.comebackWaiting) lines.push(`Comeback bonus: your next perfect day gives +${COMEBACK_XP} XP.`);
   if (prog.redemption) {
     lines.push(
       `Redemption: ${prog.redemption.run}/${prog.redemption.need} perfect days in a row win back ${prog.redemption.back} XP from the relapse.`

@@ -131,6 +131,23 @@ jobs:
         if: steps.signing.outputs.ready == 'true'
         run: npm ci
 
+      # The link friends install the app with, for "Invite a friend". This repository is public and the link has
+      # few places, so it is a secret. Without it an invitation has only the group's code.
+      - name: Add the TestFlight link
+        if: steps.signing.outputs.ready == 'true'
+        shell: bash
+        env:
+          JOIN_LINK: ${{ secrets.JOIN_LINK }}
+        run: |
+          link="$(tr -d '[:space:]' <<< "$JOIN_LINK")"
+          if [[ "$link" =~ ^https://testflight\.apple\.com/join/[A-Za-z0-9]+$ ]]; then
+            echo "EXPO_PUBLIC_JOIN_LINK=$link" > .env.local
+          elif [ -n "$link" ]; then
+            echo "::warning::JOIN_LINK is not a TestFlight public link, so invitations go without it."
+          else
+            echo "::notice::No JOIN_LINK secret: invitations have only the group's code."
+          fi
+
       - name: Import the distribution certificate
         if: steps.signing.outputs.ready == 'true'
         shell: bash

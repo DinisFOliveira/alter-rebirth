@@ -290,7 +290,7 @@ const styles = accentStyles(() => ({
   side: { flex: 1, maxWidth: 190, aspectRatio: BODY_W / BODY_H },
   // It keeps its height, so nothing moves under your thumb as you tap from muscle to muscle.
   panel: { minHeight: 66, justifyContent: 'center', marginTop: 10 },
-  legend: { flexDirection: 'row', justifyContent: 'center', gap: 16, marginBottom: 4 },
+  legend: { flexDirection: 'row', flexWrap: 'wrap', justifyContent: 'center', columnGap: 16, rowGap: 4, marginBottom: 4 },
   legendItem: { flexDirection: 'row', alignItems: 'center', gap: 6 },
   dot: { width: 10, height: 10, borderRadius: 3 },
   readyDot: { borderWidth: 1.5, borderColor: READY, backgroundColor: 'rgba(141, 245, 208, 0.18)' },

@@ -9,7 +9,7 @@ import { askedOf, edited, goalOf, habitKey, kindOf, reachedOn, sleepGoal, withGo
 import { withFinished, withToggled, without } from './habitTimers';
 import { gymFollows, timesForNew, timesOf, withTimes } from './habitWeek';
 import { withTickTimes } from './tickTimes';
-import { DEFAULT_PLAN, EMPTY_BODY, cycleFor, isCustomPlan, shortDate } from './plan';
+import { DEFAULT_PLAN, EMPTY_BODY, cycleFor, isCustomPlan, shortDate, withCutStart } from './plan';
 import { forgetCopies, keepCopy, loadSaved, readUnread, save } from './saved';
 import { habitLike, merged } from './sameHabit';
 import { withCheered } from './strength';
@@ -133,7 +133,7 @@ function makeDefaultState() {
     badDays: {}, // { day: { ids } } minimum days, see wellbeing.js
     lastBackupAt: null,
     meals: [], // favourite meals: [{ id, name, kcal, protein }]
-    prefs: { coreOnly: false }, // Today shows only the core habits; gymMonthly (€), weekSeen, alterStyle (see alterStyle.js)
+    prefs: { coreOnly: false }, // Today shows only the core habits; gymMonthly (€), weekSeen, phaseSeen (see newPhase.js), alterStyle (see alterStyle.js)
     parts: {}, // { day: { habitId: ['am', 'pm'] } } for habits done in parts
     tickedAt: {}, // { day: { habitId: 'HH:MM' } } when today's habits were ticked, see tickTimes.js
     social: { log: [] }, // social challenges: [{ day, key, ok }]
@@ -1338,7 +1338,7 @@ export function StoreProvider({ children }) {
     },
     /** Start this cycle's cut on a day (normally today). */
     startCut(day = dayKey()) {
-      update((s) => ({ plan: { ...s.plan, cutStarts: { ...s.plan.cutStarts, [cycleFor(s.plan, day).key]: day } } }));
+      update((s) => ({ plan: withCutStart(s.plan, day) }));
     },
     /** Undo a cut started by mistake: back to building. */
     undoCut(day = dayKey()) {

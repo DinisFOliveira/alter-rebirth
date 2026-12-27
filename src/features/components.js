@@ -135,7 +135,9 @@ export function Segments({ options, value, onChange }) {
     <View style={styles.switch} accessibilityRole="tablist">
       {options.map(([k, label]) => (
         <Pressable key={k} onPress={() => onChange(k)} accessibilityRole="tab" aria-selected={value === k} style={[styles.switchBtn, value === k && styles.switchOn]}>
-          <Text style={[styles.switchText, value === k && { color: colors.text }]}>{label}</Text>
+          <Text style={[styles.switchText, value === k && { color: colors.text }]} maxFontSizeMultiplier={1.3} numberOfLines={1}>
+            {label}
+          </Text>
         </Pressable>
       ))}
     </View>
@@ -146,7 +148,9 @@ export function Title({ children, sub, right }) {
   return (
     <View style={styles.titleRow}>
       <View style={{ flex: 1 }}>
-        <Text style={styles.title}>{children}</Text>
+        <Text style={styles.title} maxFontSizeMultiplier={1.4}>
+          {children}
+        </Text>
         {sub ? <Text style={styles.sub}>{sub}</Text> : null}
       </View>
       {right}
@@ -371,7 +375,7 @@ const styles = accentStyles(() => ({
   listIcon: { width: 30, height: 30, borderRadius: 9, alignItems: 'center', justifyContent: 'center' },
   listLabel: { color: colors.text, fontSize: 15, fontWeight: '600' },
   listSub: { color: colors.muted, fontSize: 12, marginTop: 2 },
-  listValue: { color: colors.muted, fontSize: 13, fontWeight: '600' },
+  listValue: { color: colors.muted, fontSize: 13, fontWeight: '600', flexShrink: 1, maxWidth: '45%', textAlign: 'right' },
   iconButton: { width: MIN_TAP, height: MIN_TAP, alignItems: 'center', justifyContent: 'center' },
   switch: { flexDirection: 'row', gap: 6, backgroundColor: colors.card, borderRadius: 14, padding: 4, marginBottom: 14, borderWidth: 1, borderColor: colors.border },
   switchBtn: { flex: 1, minHeight: 40, borderRadius: 10, alignItems: 'center', justifyContent: 'center' },
