@@ -61,12 +61,15 @@ export function withAnswers(state, answers) {
       // "Not today" on one of yesterday's says nothing about today.
       if (!ids.length || (kind === 'skip' && day && day !== today)) continue;
       const prefs = out.prefs || state.prefs || {};
+      const word = prefs.promise?.day === today && ids.includes(prefs.promise.id) ? prefs.promise : null;
       if (kind === 'later') {
         const back = laterAt(at);
-        if (back) out.prefs = { ...prefs, later: [...(prefs.later || []).filter((x) => x.day === today && !x.ids.some((id) => ids.includes(id))), { at: back, day: today, ids }] };
+        // The time you gave moves with it.
+        if (back && word && word.at <= at) out.prefs = { ...prefs, promise: { ...word, at: back } };
+        else if (back) out.prefs = { ...prefs, later: [...(prefs.later || []).filter((x) => x.day === today && !x.ids.some((id) => ids.includes(id))), { at: back, day: today, ids }] };
       } else {
         const said = prefs.dropped?.day === today ? prefs.dropped.ids : [];
-        out.prefs = { ...prefs, dropped: { day: today, ids: [...new Set([...said, ...ids])] } };
+        out.prefs = { ...prefs, dropped: { day: today, ids: [...new Set([...said, ...ids])] }, ...(word ? { promise: null } : {}) };
       }
       continue;
     }

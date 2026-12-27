@@ -114,6 +114,38 @@ test('a promise, kept or broken', () => {
   );
 });
 
+test('the notification of a promise goes away with it', () => {
+  const promise = { id: core[0], at: guide.timeOn(today, '19:00'), day: today };
+  // With the daily reminders off nothing else tells the phone to plan again.
+  const promised = { ...openToday, reminders: { ...openToday.reminders, on: false }, prefs: { ...openToday.prefs, promise } };
+  const key = (s) => remindersConfig.reminderKey(s, today);
+  const due = (s) => remindersConfig.promiseReminder(s, now.getTime());
+  assert.ok(due(promised));
+  const kept = { ...promised, completions: { ...promised.completions, [today]: [core[0]] } };
+  assert.equal(due(kept), null);
+  assert.notEqual(key(kept), key(promised), 'done early: it is planned again without it');
+  for (const why of ['holiday', 'ill']) assert.equal(due({ ...promised, vacations: [{ from: today, to: today, why }] }), null, why);
+  assert.equal(due({ ...promised, badDays: { [today]: { ids: [] } } }), null, 'a rough day');
+  const later = { ...promised, prefs: { ...promised.prefs, promise: null, later: [{ at: promise.at, day: today, ids: [core[0]] }] } };
+  assert.equal(remindersConfig.laterNudges(later, now.getTime()).length, 1);
+  assert.equal(remindersConfig.laterNudges({ ...later, badDays: { [today]: { ids: [] } } }, now.getTime()).length, 0);
+  // A habit with a time of its own, done today and then deleted, was still going to ring tomorrow.
+  const extra = { ...kept, habits: [...kept.habits, { id: 'x', name: 'Piano', emoji: '🎹', stat: 'mind' }], completions: { ...kept.completions, [today]: [core[0], 'x'] }, prefs: { ...kept.prefs, nudges: { x: '09:00' } } };
+  assert.notEqual(key(app.act(extra, 'deleteHabit', 'x')), key(extra), 'deleted');
+  assert.notEqual(key(app.act(extra, 'updateHabit', 'x', { name: 'Guitar' })), key(extra), 'renamed');
+});
+
+test('an answer on the notification of a promise is about the promise', () => {
+  const { withAnswers } = feature('notifyAnswers');
+  const promise = { id: core[0], at: guide.timeOn(today, '18:00'), day: today };
+  const promised = { ...openToday, prefs: { ...openToday.prefs, promise } };
+  const habits = [promised.habits.find((h) => h.id === core[0]).name];
+  const said = (kind) => withAnswers(promised, [{ kind, at: now.getTime(), habits, day: today }]).prefs;
+  assert.equal(said('skip').promise, null, 'not today: it is not a broken word');
+  assert.deepEqual(said('later').promise, { ...promise, at: guide.timeOn(today, '19:30') });
+  assert.equal(said('later').later, promised.prefs.later);
+});
+
 test('nudges and reasons', () => {
   const nudged = { ...openToday, prefs: { ...openToday.prefs, nudges: { [core[0]]: '09:00', gone: '10:00' } } };
   assert.equal(remindersConfig.daysNudges(nudged, past(-1), today).length, 1);
