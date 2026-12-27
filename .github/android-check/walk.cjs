@@ -10,7 +10,7 @@ const path = require('node:path');
 const [, , apk, out] = process.argv;
 const APP = JSON.parse(fs.readFileSync('app.json', 'utf8')).expo.android.package;
 const SERVER = 'https://alter-rebirth-leaderboard.krackeyy.workers.dev';
-const only = /only (new|pages|keyboard|board|data|health|remind|update|random|films)/.exec(process.env.MESSAGE || '')?.[1];
+const only = /only (new|pages|keyboard|board|data|health|remind|update|random|films|share)/.exec(process.env.MESSAGE || '')?.[1];
 fs.mkdirSync(out, { recursive: true });
 const report = [];
 const log = (...said) => {
@@ -248,6 +248,50 @@ async function ask(where, method, body, key) {
         await sleep(3500);
         shot('food-search');
       }
+      await back();
+      await back();
+    });
+  }
+
+  if (!only || only === 'share') {
+    // What it leaves in its cache to hand over, newest first.
+    const made = (kind) => shell(`find /data/data/${APP}/cache -name '${kind}' | head -1`).trim();
+    const touch = async (what, wait) => {
+      const node = await reach(what, 14);
+      shell(`input tap ${Math.round(node.x)} ${Math.round(node.y)}`);
+      await sleep(wait);
+    };
+    await step('a month card, sent as a picture', async () => {
+      await seed();
+      await start(9000);
+      await tap(/^Alter, tab/, 2000);
+      await touch(/ card, \d+ of \d+ days perfect$/, 2500);
+      shot('card');
+      await tap('Share', 6000);
+      shot('card-share');
+      const file = made('alter-*.png');
+      if (!file) throw new Error('no picture was made');
+      adb('pull', file, path.join(out, 'card-sent.png'));
+      await back();
+      await back();
+    });
+    await step('a backup, as a file', async () => {
+      await start(3000);
+      await tap(/^Today, tab/, 1500);
+      for (let i = 0; i < 9 && !find('Settings'); i += 1) {
+        shell('input swipe 540 700 540 1900 200');
+        await sleep(700);
+      }
+      await tap('Settings', 1800);
+      await touch(/^Your data/, 1800);
+      await tap('Save a backup', 6000);
+      shot('backup-share');
+      const file = made('*.json');
+      if (!file) throw new Error('no file was made');
+      adb('pull', file, path.join(out, '..', 'backup.json'));
+      const text = fs.readFileSync(path.join(out, '..', 'backup.json'), 'utf8');
+      const kept = JSON.parse(text);
+      log('     the backup:', path.basename(file), text.length, 'letters,', (kept.habits ?? kept.state?.habits ?? kept.data?.habits)?.length, 'habits');
       await back();
       await back();
     });
