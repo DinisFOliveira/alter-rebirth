@@ -210,7 +210,8 @@ const monthLog = (state, day) => (state.money?.log && byMonth(state.money.log)[d
 export function dayAllowance(state, day) {
   const month = day.slice(0, 7);
   const budget = monthBudget(state, month, day);
-  if (!budget) return null;
+  // 0 is a budget too: the fixed costs take all of it.
+  if (budget == null) return null;
   const from = monthStart(state, month, day);
   const last = lastDayOf(month);
   const before = sum(monthLog(state, day).filter((e) => e.day < day));
@@ -500,6 +501,9 @@ export function goalStatus(goal, today) {
   const weeks = Math.max(1, Math.ceil(days / 7));
   return { left, done, perWeek: left / weeks, weeks, late: false };
 }
+
+/** How much of the money kept (`free`) goes to a goal: never more than it is missing, or what is over is lost in it. */
+export const keptFor = (goal, free) => Math.min(free, Math.max(0, Math.round((goal.target - goal.saved) * 100) / 100));
 
 /** The 30-day rule: when a wish can be bought, and how long is left. */
 export function wishStatus(wish, today) {

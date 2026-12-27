@@ -117,7 +117,11 @@ export default function FixedCosts({ today }) {
             icon="trash-outline"
             label={`Cancel ${s.name}`}
             size={18}
-            onPress={() => askDelete('Cancelled it?', `"${s.name}" stops counting from tomorrow. Past charges stay in your history.`, 'Yes, cancelled', () => deleteSub(s.id, today))}
+            onPress={() => askDelete('Cancelled it?', `"${s.name}" stops counting from tomorrow. Past charges stay in your history.`, 'Yes, cancelled', () => {
+              deleteSub(s.id, today);
+              // Its form may be open below: saved from there it would come back.
+              setForm((f) => (f?.id === s.id ? null : f));
+            })}
           />
         </View>
       ))}
