@@ -23,6 +23,9 @@ const FINE = new Set([
   'SleepCard: saved',
   'Bedtime: offer',
   'AlertHost: alert',
+  'MoneySpending: state.money',
+  'QuitPlan: quit.plan',
+  'SocialCard: s.done',
 ]);
 const HOW = {
   presets: [[packagePath('babel-preset-expo'), { 'react-compiler': {} }]],
@@ -42,12 +45,18 @@ const eachComponent = (tree, look) =>
       if (!found.getFunctionParent()) look(found.node.id?.name || found.parent.id?.name, found);
     },
   });
+/** "s.other" for s.other and s.other?.key's s?.other, null for anything that isn't a name or something in one. */
+function pathOf(node) {
+  if (types.isIdentifier(node)) return node.name;
+  const inside = (types.isMemberExpression(node) || types.isOptionalMemberExpression(node)) && !node.computed ? pathOf(node.object) : null;
+  return inside && `${inside}.${node.property.name}`;
+}
 /** What the code itself treats as maybe missing: a?.b, a && b, a ? b : c, if (!a), a == null, { x } = a || {}. */
 function maybeMissing(component) {
   const names = new Set();
   const add = (node) => {
     if (types.isUnaryExpression(node, { operator: '!' })) add(node.argument);
-    if (types.isIdentifier(node)) names.add(node.name);
+    if (pathOf(node)) names.add(pathOf(node));
   };
   component.traverse({
     OptionalMemberExpression: ({ node }) => node.optional && add(node.object),
@@ -78,10 +87,10 @@ test('nothing that can be missing is read before it is checked', () => {
         BinaryExpression({ node: { operator, left, right } }) {
           const kept = types.isMemberExpression(left, { computed: true }) && left.object.name === '$';
           if (operator !== '!==' || !kept || !types.isMemberExpression(right)) return;
-          let thing = right;
-          while (types.isMemberExpression(thing)) thing = thing.object;
-          const reads = `${name}: ${thing.name}`;
-          if (missing.get(name)?.has(thing.name) && !FINE.has(reads)) found.push(`${path.basename(file)} ${reads}.${right.property.name}`);
+          for (let thing = right.object; thing; thing = thing.object) {
+            const reads = `${name}: ${pathOf(thing)}`;
+            if (missing.get(name)?.has(pathOf(thing)) && !FINE.has(reads)) found.push(`${path.basename(file)} ${reads}, for ${pathOf(right)}`);
+          }
         },
       });
     });
