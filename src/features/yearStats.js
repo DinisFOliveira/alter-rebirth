@@ -201,12 +201,12 @@ function growPage(state, y) {
   };
 }
 
-/** What the next year can bring: a little more of what this one was. */
+/** What the next year can bring: a little more of what this one was. The story stays until mid January, so it says which year. */
 function nextYear(y) {
   const tenth = y.counted ? Math.round((10 * y.perfect) / y.counted) : 0;
-  if (!y.perfect) return { key: 'year', icon: 'sunny', title: 'The first perfect day', why: 'Start with one, on the first of January.' };
+  if (!y.perfect) return { key: 'year', icon: 'sunny', title: 'The first perfect day', why: 'Start with one, in January.' };
   if (tenth >= 9) return { key: 'year', icon: 'repeat', title: 'The same again', why: `${tenth} of every 10 days perfect. There is not much to add to that.` };
-  return { key: 'year', icon: 'trending-up', title: `${tenth + 1} good days in every 10`, why: tenth ? `This year it was ${tenth}. One more is all it takes.` : 'Not all of them. Just one more in each ten.' };
+  return { key: 'year', icon: 'trending-up', title: `${tenth + 1} good days in every 10`, why: tenth ? `In ${y.year} it was ${tenth}. One more is all it takes.` : 'Not all of them. Just one more in each ten.' };
 }
 
 function endPage(state, y, pages) {
@@ -230,8 +230,8 @@ function endPage(state, y, pages) {
   };
 }
 
-function spoken(page) {
-  const bits = page.key === 'end' ? [page.title, `${page.big} XP`, `Next year: ${page.focus.title}`, page.focus.why] : [[page.big, page.of, page.title].filter(Boolean).join(' '), page.text, ...(page.facts || []).map((f) => f.text)];
+function spoken(page, year) {
+  const bits = page.key === 'end' ? [page.title, `${page.big} XP`, `In ${year + 1}: ${page.focus.title}`, page.focus.why] : [[page.big, page.of, page.title].filter(Boolean).join(' '), page.text, ...(page.facts || []).map((f) => f.text)];
   return bits.map((b) => b.replace(/\.$/, '')).join('. ');
 }
 
@@ -263,7 +263,7 @@ export function yearStory(state, year, today) {
   const pages = [daysPage, habitsPage, trainPage, sleepPage, quitPage, monthPage, growPage].map((page) => page(state, y)).filter(Boolean);
   pages.push(endPage(state, y, pages));
   const since = span.from > `${year}-01-01` ? `since ${parseDay(span.from).toLocaleDateString('en-GB', { day: 'numeric', month: 'long' })}` : '';
-  const story = { year, ...span, kicker: `YOUR ${year}`, range: since, pages: pages.map((p) => ({ ...p, say: spoken(p) })) };
+  const story = { year, ...span, kicker: `YOUR ${year}`, range: since, pages: pages.map((p) => ({ ...p, say: spoken(p, year) })) };
   known.set(key, story);
   return story;
 }
