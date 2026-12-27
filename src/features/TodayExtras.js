@@ -84,7 +84,7 @@ export function AwayCard({ gap, today }) {
       const back = after.xp - before.xp;
       // A level won back can bring its evolution, which is a party of its own.
       if (after.level > before.level) showToast(`👋 Welcome back · level ${after.level} again`);
-      else celebrate({ key: `away-${gap.to}`, emoji: '👋', title: 'Welcome back', sub: back > 0 ? `+${fmt(back)} XP back` : 'Nothing lost. Pick up where you left off.' });
+      else celebrate({ key: `away-${gap.to}`, text: `Welcome back  ·  ${back > 0 ? `+${fmt(back)} XP back` : 'nothing lost'}` });
     }
     answerAway(gap, yes);
   };
@@ -215,7 +215,7 @@ export function SocialCard({ today }) {
   }
   const log = (ok) => {
     logSocial(today, s.challenge.key, ok);
-    celebrate({ key: `social-${today}`, emoji: '🗣️', title: ok ? 'Challenge done' : 'You went for it', sub: ok ? `+${SOCIAL_XP} XP` : `That's the whole point. +${SOCIAL_XP} XP` });
+    celebrate({ key: `social-${today}`, text: `+${SOCIAL_XP} XP  ·  ${ok ? 'Challenge done' : 'You went for it'}` });
   };
   if (s.done) {
     return (

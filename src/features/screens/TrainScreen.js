@@ -21,7 +21,7 @@ import ExercisePicker from '../ExercisePicker';
 import MuscleMap from '../MuscleMap';
 import OldWorkout from '../OldWorkout';
 import ProgramSheet from '../ProgramSheet';
-import { freshMilestones, milestoneFrom, milestoneText } from '../strength';
+import { freshMilestones, milestoneText } from '../strength';
 import StrengthCard from '../StrengthCard';
 import WorkoutAsk from '../WorkoutAsk';
 import WorkoutDone from '../WorkoutDone';
@@ -139,17 +139,13 @@ export default function TrainScreen() {
     if (!done || !finishing.current) return;
     finishing.current = false;
     scrollPageToTop('train'); // the report is up there
-    const { prs, sets } = sessionSummary(training, day);
+    const { prs } = sessionSummary(training, day);
     const fresh = freshMilestones(training, weights, day);
     const xp = `+${sessionXp(state, day)} XP`;
     if (fresh.length) cheerLifts(fresh);
     celebrate({
       key: `workout-${day}`,
-      emoji: fresh.length ? '⭐' : prs.length ? '🏆' : '💪',
-      title: fresh.length ? milestoneText(fresh[0]) : prs.length > 1 ? `${prs.length} new records` : prs.length ? 'New record' : 'Workout done',
-      sub: fresh.length
-        ? `${fresh.length > 1 ? `And ${milestoneText(fresh[1])}` : milestoneFrom(fresh[0])} · ${xp}`
-        : `${prs.length === 1 ? `${prs[0]} · ` : ''}${sets} set${sets === 1 ? '' : 's'} · ${xp}`,
+      text: `${xp}  ·  ${fresh.length ? milestoneText(fresh[0]) : prs.length > 1 ? `${prs.length} new records` : prs.length ? `New record on ${prs[0]}` : 'Workout done'}`,
     });
   }, [done, state, training, weights, day, cheerLifts]);
   // Ended on the watch, with every set ticked here: it finishes by itself, once, a moment after the last thing you

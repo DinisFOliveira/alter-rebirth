@@ -34,9 +34,9 @@ export function raceLine(board, scores, session, day, today) {
 /** The confetti for the news that you passed someone or took a muscle (`news` as in board.js). */
 export function raceParty(board, today) {
   const rows = weekTable(board, today);
-  const { place, text } = standing(rows, 'week');
+  const { place } = standing(rows, 'week');
   const { news } = board;
-  return { key: `race-${news.text}-${board.at}`, emoji: '🏁', title: news.text.replace(/ this week$/, ''), sub: news.week ? `${place} of ${rows.length} this week. ${text}` : 'Now keep it.' };
+  return { key: `race-${news.text}-${board.at}`, text: news.week ? `${news.text.replace(/ this week$/, '')}  ·  ${place} of ${rows.length} this week` : news.text };
 }
 
 /** The workout that comes next, with the sets it has: { name, sets }, or null. */

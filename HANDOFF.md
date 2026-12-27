@@ -6,7 +6,7 @@ A personal, original iPhone app: habits, training, calories, money, sleep and mo
 - Expo SDK 58, React Native, Expo Router, React Compiler. Read `AGENTS.md` first.
 - Run it on a phone in Expo Go: `npx expo start --tunnel`. The address changes on every start. On Windows, npm may need `NODE_OPTIONS=--use-system-ca`.
 - Expo Go and the browser show made-up data (`src/features/demo.js`). A new feature that needs data adds it there and raises `DEMO_VERSION`.
-- Before committing: `npx tsc --noEmit` and `npx expo lint`.
+- Before committing: `npm test`, `npx tsc --noEmit` and `npm run lint`. GitHub runs the three on every push to a branch other than `main`. `node tests/run.cjs food` runs only the tests with "food" in the name.
 
 ## Branches
 - `next`: the app. New work starts here.
@@ -20,6 +20,7 @@ Merge in that order, always with a merge commit. Swift can be compiled without a
 - `src/app`: the screens' routes. One tab bar (Today, Train, Alter, Money, Progress), and one route for every sheet.
 - `src/features/store.js`: all state and actions, saved on the phone, with the migrations of older versions.
 - `src/features/*.js` without a capital: rules, with no interface. With a capital: components.
+- `tests/`: they load the rules in node, with a clock that stands still (`harness.cjs`) and made-up people (`people.cjs`). A test for files only some branches have skips itself on the others.
 - XP rules never judge the past again: a change is a new entry in `RULE_SETS` (`progression.js`) that counts from a day on.
 - A sheet's buttons go in its content, not in its top edge: there iOS takes the tap for a drag.
 

@@ -36,7 +36,7 @@ async function newTaps() {
 function cheer(was, next, today) {
   const [a, b] = [progression(was, today), progression(next, today)];
   const gain = (b.earned[today] ?? 0) - (a.earned[today] ?? 0);
-  if (b.todayPerfect && !a.todayPerfect) celebrate({ key: `perfect-${today}`, emoji: '🔥', title: 'Perfect day', sub: `Habit XP ×${a.multiplier.toFixed(2)} today` });
+  if (b.todayPerfect && !a.todayPerfect) celebrate({ key: `perfect-${today}`, text: `${gain > 0 ? `+${gain} XP  ·  ` : ''}Perfect day` });
   else if (gain > 0) showToast(`+${gain} XP  ·  from the widget`);
 }
 

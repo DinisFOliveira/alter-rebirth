@@ -1,5 +1,6 @@
 import React, { useEffect, useState } from 'react';
 import { ActivityIndicator, Pressable, StyleSheet, Text, TextInput, View } from 'react-native';
+import * as Haptics from 'expo-haptics';
 import { Ionicons } from '@expo/vector-icons';
 import AccountSheet from './AccountSheet';
 import Blurred from './Blurred';
@@ -7,6 +8,7 @@ import { Button, Card, IconButton, KEYBOARD_DONE, ProgressBar, PromptModal, show
 import { addDays, dayKey, parseDay } from './dates';
 import { WISH_WAIT, autoSaved, costPerWorkout, eur, goalStatus, parseEuros, wishStatus } from './money';
 import { hideMoney, showMoney, useMoneyShown } from './moneyLock';
+import MoneyPop from './MoneyPop';
 import { askDelete, Chip, dayName, moneyStyles as ui, TextLink } from './moneyUi';
 import { celebrate } from './Party';
 import { shortDate } from './plan';
@@ -22,6 +24,7 @@ export default function MoneyWallet({ now, today, live }) {
   const { state, setPref, markStep } = useStore();
   const { accounts } = state.money;
   const [open, setOpen] = useState(null); // {} to add an account, { id } for one of yours
+  const [pop, setPop] = useState(null); // { n, amount } while what a wish let go kept you comes up
   const blurs = !!state.prefs?.hideMoney;
   const shown = useMoneyShown();
   const hide = blurs && !shown;
@@ -45,7 +48,7 @@ export default function MoneyWallet({ now, today, live }) {
   useEffect(() => {
     if (!step || hide) return;
     markStep(step);
-    celebrate({ key: `step-${step}`, emoji: '💰', title: `${eur(step)} in your wallet`, sub: 'You built that. Keep going.' });
+    celebrate({ key: `step-${step}`, text: `${eur(step)} in your wallet` });
   }, [step, hide, markStep]);
 
   return (
@@ -63,8 +66,8 @@ export default function MoneyWallet({ now, today, live }) {
         </Card>
       ) : null}
       <Goals today={today} nowMs={now.getTime()} />
-      <Wishes today={today} />
-      <Kept nowMs={now.getTime()} today={today} />
+      <Wishes today={today} onKept={(amount) => setPop((p) => (amount ? { n: (p?.n || 0) + 1, amount } : null))} />
+      <Kept nowMs={now.getTime()} today={today} pop={pop} onPopped={() => setPop(null)} />
       <AccountSheet open={open} live={live} onClose={() => setOpen(null)} />
     </>
   );
@@ -168,6 +171,7 @@ function Goals({ today, nowMs }) {
   const kept = Math.floor(autoSaved(state, nowMs).free);
   const [form, setForm] = useState(null); // { id?, name, target, by, months } while adding or changing one
   const [topUp, setTopUp] = useState(null); // the goal getting a custom amount
+  const [pop, setPop] = useState(null); // { id, n, amount } while what you put in one comes up out of it
   const t = form ? parseEuros(form.target, 1, 10000000) : null;
   const ready = !!form?.name.trim() && t != null;
 
@@ -183,11 +187,17 @@ function Goals({ today, nowMs }) {
     const put = move ? moveKept : addToGoal;
     put(g.id, amount);
     // Taking out more than it has stops at 0, so only what really moved is put back.
-    const undo = { label: 'Undo', onPress: () => put(g.id, -Math.max(amount, -g.saved)) };
-    if (g.saved < g.target && g.saved + amount >= g.target) {
-      celebrate({ key: `goal-${g.id}`, emoji: '🎯', title: `${g.name}: done!`, sub: `${eur(g.target)} saved. That was all you.` });
-      showToast(`+${eur(amount)} · ${g.name}`, undo);
-    } else showToast(`${amount > 0 ? '+' : ''}${eur(amount)} · ${g.name}`, undo);
+    const real = Math.max(amount, -g.saved);
+    const undo = () => {
+      setPop(null);
+      put(g.id, -real);
+    };
+    if (g.saved < g.target && g.saved + amount >= g.target) celebrate({ key: `goal-${g.id}` }); // the jar says the rest
+    else if (amount > 0) {
+      Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Medium).catch(() => {});
+      setPop({ id: g.id, n: (pop?.n || 0) + 1, amount });
+    }
+    showToast(`${eur(Math.abs(real))} ${real < 0 ? 'out of' : 'in'} ${g.name}`, { label: 'Undo', onPress: undo });
   };
 
   return (
@@ -221,7 +231,10 @@ function Goals({ today, nowMs }) {
             <View style={styles.goalRow}>
               <SavingsJar saved={g.saved} target={g.target} />
               <View style={{ flex: 1 }}>
-                <Text style={styles.goalPart}>{s.done ? '100%' : `${Math.min(99, Math.floor((g.saved / g.target) * 100))}%`}</Text>
+                <View style={{ alignSelf: 'flex-start' }}>
+                  <Text style={styles.goalPart}>{s.done ? '100%' : `${Math.min(99, Math.floor((g.saved / g.target) * 100))}%`}</Text>
+                  {pop?.id === g.id ? <MoneyPop key={pop.n} amount={pop.amount} step={Math.max(2, pop.amount / 7)} seed={`${g.id}${pop.n}`} onDone={() => setPop(null)} /> : null}
+                </View>
                 <Text style={ui.small}>
                   {eur(g.saved)} of {eur(g.target)}
                   {s.done
@@ -307,8 +320,8 @@ function Goals({ today, nowMs }) {
   );
 }
 
-/** Want something? Wait 30 days. Skipping it counts as money kept. */
-function Wishes({ today }) {
+/** Want something? Wait 30 days. Skipping it counts as money kept: `onKept` gets how much, or 0 when it is undone. */
+function Wishes({ today, onKept }) {
   const { state, addWish, resolveWish, reopenWish, deleteWish } = useStore();
   const wishes = state.money.wishes.filter((w) => !w.done);
   const [form, setForm] = useState(null); // { name, price } while adding one
@@ -320,15 +333,22 @@ function Wishes({ today }) {
     addWish({ name: form.name.trim().slice(0, 30), price: p }, today);
     setForm(null);
   };
-  const undo = (w) => ({ label: 'Undo', onPress: () => reopenWish(w.id) });
+  const undo = (w) => ({
+    label: 'Undo',
+    onPress: () => {
+      onKept(0);
+      reopenWish(w.id);
+    },
+  });
   const buy = (w) => {
     resolveWish(w.id, 'bought', today);
-    showToast(`🛍️ ${w.name} · ${eur(w.price)} logged`, undo(w));
+    showToast(`${w.name} · ${eur(w.price)} logged`, undo(w));
   };
   const skip = (w) => {
     resolveWish(w.id, 'skipped', today);
-    showToast(`👋 ${w.name} is off the list`, undo(w));
-    celebrate({ key: `wish-${w.id}`, emoji: '👋', title: `${eur(w.price)} kept`, sub: `You didn't need "${w.name}".` });
+    Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success).catch(() => {});
+    onKept(w.price);
+    showToast(`${w.name} is off the list`, undo(w));
   };
 
   return (
@@ -394,8 +414,8 @@ function Wishes({ today }) {
   );
 }
 
-/** Money kept without effort: quit trackers, skipped wishes, and the gym's cost per workout. */
-function Kept({ nowMs, today }) {
+/** Money kept without effort: quit trackers, skipped wishes, and the gym's cost per workout. `pop`: what just came in, up out of the total. */
+function Kept({ nowMs, today, pop, onPopped }) {
   const { state } = useStore();
   const kept = autoSaved(state, nowMs);
   const gym = costPerWorkout(state, today);
@@ -409,7 +429,16 @@ function Kept({ nowMs, today }) {
     <Card>
       <View style={ui.rowBetween}>
         <Text style={ui.cardTitle}>Kept without trying</Text>
-        {kept.total ? <Text style={[ui.listValue, { color: colors.accent2 }]}>{eur(kept.total)}</Text> : null}
+        {kept.total ? (
+          <View>
+            <Text style={[ui.listValue, { color: colors.accent2 }]}>{eur(kept.total)}</Text>
+            {pop ? (
+              <View style={styles.pop} pointerEvents="none">
+                <MoneyPop key={pop.n} amount={pop.amount} step={pop.amount / 7} big seed={`kept${pop.n}`} onDone={onPopped} />
+              </View>
+            ) : null}
+          </View>
+        ) : null}
       </View>
       {kept.quits.map((q) => (
         <View key={q.name} style={ui.listRow}>
@@ -446,6 +475,8 @@ function Kept({ nowMs, today }) {
 const styles = StyleSheet.create({
   total: { color: colors.text, fontSize: 44, marginTop: 2, ...numBold },
   hidden: { alignSelf: 'flex-start', minHeight: MIN_TAP, marginTop: 6 },
+  // The total sits at the edge of the screen: what comes up out of it leans in.
+  pop: { ...StyleSheet.absoluteFill, left: -80 },
   icon: { width: 36, height: 36, borderRadius: 11, alignItems: 'center', justifyContent: 'center' },
   name: { color: colors.text, fontSize: 15, fontWeight: '600' },
   sub: { color: colors.muted, fontSize: 12, marginTop: 2 },

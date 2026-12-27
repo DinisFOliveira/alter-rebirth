@@ -22,7 +22,6 @@ import { challengeToCheer } from '../features/insights';
 import { weightToCheer } from '../features/nutrition';
 import { fmtKg } from '../features/planUi';
 import { quitToCheer } from '../features/life';
-import { cheerLine } from '../features/quitRules';
 import { blockHours } from '../features/focusRules';
 import PartyHost, { celebrate } from '../features/Party';
 import { shortDate } from '../features/plan';
@@ -324,7 +323,7 @@ export default function Home() {
     if (blockHours(state, state.timer)) return;
     const { startedAt, endsAt } = state.timer;
     const xp = blockXp(state, state.timer);
-    celebrate({ key: `focus-${endsAt}`, emoji: '⏱️', title: `${Math.round((endsAt - startedAt) / 60000)} min of focus`, sub: xp ? `+${xp} XP` : "You're at today's most focus XP. It still counts." });
+    celebrate({ key: `focus-${endsAt}`, text: `${xp ? `+${xp} XP  ·  ` : ''}${Math.round((endsAt - startedAt) / 60000)} min of focus` });
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [timerOver]);
   // The same for a habit's countdown (Today counts it to the second while it is on screen).
@@ -351,7 +350,7 @@ export default function Home() {
   const cheerKey = cheer ? `quit-${cheer.id}-${cheer.at}` : ''; // two quits started together get there together
   useEffect(() => {
     if (!cheer) return;
-    celebrate({ key: cheerKey, emoji: '🛡️', title: `${cheer.label} clean`, sub: cheerLine(state?.quits.find((q: { id: string }) => q.id === cheer.id), cheer.label) });
+    celebrate({ key: cheerKey, text: `${state?.quits.find((q: { id: string }) => q.id === cheer.id)?.name}: ${cheer.label} clean` });
     markQuitCheered(cheer.id, cheer.at);
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [cheerKey]);
@@ -359,7 +358,7 @@ export default function Home() {
   const won = inView && !cheer ? challengeToCheer(state, today) : null;
   useEffect(() => {
     if (!won) return;
-    celebrate({ key: `challenge-${won.key}`, emoji: won.emoji, title: won.title, sub: 'Challenge complete. Not many people get here.' });
+    celebrate({ key: `challenge-${won.key}`, text: `${won.title}: challenge complete` });
     setPref('challengesCheered', [...(state?.prefs?.challengesCheered || []), won.key]);
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [won?.key]);
@@ -367,7 +366,7 @@ export default function Home() {
   const weight = inView && !cheer && !won ? weightToCheer(state, today) : null;
   useEffect(() => {
     if (!weight) return;
-    celebrate({ key: `weight-${weight.kg}`, emoji: '⚖️', title: `You got to ${fmtKg(weight.kg)} kg`, sub: `${fmtKg(weight.moved)} kg ${weight.lost ? 'lost' : 'gained'}. Now you eat to stay there.` });
+    celebrate({ key: `weight-${weight.kg}`, text: `You got to ${fmtKg(weight.kg)} kg. Now you eat to stay there.` });
     setNutritionGoal({ ...state?.nutrition.goal, cheered: true });
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [weight?.kg]);
