@@ -83,7 +83,8 @@ export const pastOf = (a) => ({ worth: a.past || {}, told: a.told || {} });
 export function withWorth(money, today, { quiet = false, before = 0, now = Date.now() } = {}) {
   const total = walletTotal(money);
   const worth = { ...(money.worth || {}) };
-  if (money.accounts?.length) worth[today] = total;
+  // With the last account gone there is nothing from today on. A wallet that only began today never was.
+  if (money.accounts?.length || Object.keys(worth).some((day) => day < today)) worth[today] = total;
   else delete worth[today];
   const accounts = (money.accounts || []).map((a) => withPast(a, today, quiet));
   const next = { ...money, accounts, worth, ticks: withTick(money.ticks, now, total), stepSeen: quiet ? stepFor(total).from : money.stepSeen || 0 };
