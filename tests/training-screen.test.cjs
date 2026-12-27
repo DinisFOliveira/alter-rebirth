@@ -98,6 +98,13 @@ test('a swap after sets were ticked can be taken back', () => {
   asked.toast.action.onPress();
   assert.deepEqual(workout().exercises[0], before[0]);
   assert.equal(workout().exercises.length, before.length);
+  // Moved to the end before the Undo: only the one swapped in goes.
+  const names = () => workout().exercises.map((e) => e.name).sort();
+  const had = names();
+  swap(0, 'Dumbbell bench press');
+  app.open().moveExercise(today, 0, before.length - 1);
+  asked.toast.action.onPress();
+  assert.deepEqual(names(), had);
 });
 
 test('changing a program you do not follow leaves you on yours', () => {

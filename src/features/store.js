@@ -1550,6 +1550,14 @@ export function StoreProvider({ children }) {
         return back.sets.length || !w.finished ? { ...w, exercises: [...w.exercises.slice(0, exIndex), back, ...w.exercises.slice(exIndex)] } : w;
       });
     },
+    /** A swap taken back: `name` goes, also when it was moved since, and the one before it is there again, sets and all. */
+    swapBack(day, exIndex, name, ex) {
+      updateSession(day, (w) => {
+        const back = w.finished ? { ...ex, sets: ex.sets.filter((x) => x.done !== false) } : ex;
+        const at = w.exercises[exIndex]?.name === name ? exIndex : w.exercises.findIndex((e) => e.name === name);
+        return { ...w, exercises: at < 0 ? [...w.exercises.slice(0, exIndex), back, ...w.exercises.slice(exIndex)] : w.exercises.map((e, i) => (i === at ? back : e)) };
+      });
+    },
     /** The note comes back every time you do that exercise ('' takes it away for good), see withNote. */
     setExerciseNote(day, exIndex, note) {
       updateExercise(day, exIndex, (e) => ({ ...e, note }));
