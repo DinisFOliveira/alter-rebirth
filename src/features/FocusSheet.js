@@ -130,7 +130,7 @@ export function FocusBody({ onClose }) {
                 <Text style={[styles.time, { fontSize: Math.min(76, height * 0.108) }]} maxFontSizeMultiplier={1.2} accessibilityRole="timer" accessibilityLabel={`${clock(left)} left${focus ? `, ${Math.floor(share * 100)}% drawn` : ' of the break'}`}>
                   {clock(left)}
                 </Text>
-                <Text style={styles.hint}>{focus ? 'It keeps counting if you leave the app.' : 'Stand up, drink water, look out of a window.'}</Text>
+                <Text style={styles.hint}>{focus ? ' ' : 'Stand up, drink water, look out of a window.'}</Text>
                 <Button label={focus ? 'Stop here' : 'Skip the break'} outline color="#AEB6DD" onPress={stop} style={styles.btn} />
               </>
             ) : (

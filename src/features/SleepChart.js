@@ -1,9 +1,10 @@
 import React, { useState } from 'react';
-import { Pressable, StyleSheet, Text, View } from 'react-native';
+import { StyleSheet, Text, View } from 'react-native';
 import Svg, { Defs, Line, LinearGradient, Rect, Stop, Text as SvgText } from 'react-native-svg';
 import { fmtDuration } from './clock';
 import { Card } from './components';
 import { dayKey, parseDay } from './dates';
+import DayPick from './DayPick';
 import { useNow } from './now';
 import { MIN_NIGHTS, NIGHTS, sleepLook } from './sleepStats';
 import { useStore } from './store';
@@ -20,7 +21,6 @@ const weekday = (day, style) => parseDay(day).toLocaleDateString('en-GB', { week
 export default function SleepChart() {
   const { state } = useStore();
   const today = dayKey(useNow());
-  const [width, setWidth] = useState(0);
   const [sel, setSel] = useState(null); // the tapped day
   const look = sleepLook(state, today);
 
@@ -37,18 +37,14 @@ export default function SleepChart() {
   }
 
   const { nights, axis, band } = look;
-  const col = Math.max(0, width - PAD.l - PAD.r) / NIGHTS;
-  const bar = Math.min(16, col * 0.62);
   const y = (min) => PAD.t + ((min - axis.lo) / (axis.hi - axis.lo)) * (H - PAD.t - PAD.b);
   const picked = nights.find((n) => n.day === sel && n.mins);
 
-  const pick = (e) => {
-    // The phone gives locationX; the browser's click only has offsetX.
-    const px = e.nativeEvent.locationX ?? e.nativeEvent.offsetX;
-    if (!(col > 0) || !Number.isFinite(px)) return;
-    const at = (px - PAD.l) / col - 0.5;
-    const near = nights.map((n, i) => ({ n, far: Math.abs(i - at) })).filter((x) => x.n.mins).sort((a, b) => a.far - b.far)[0];
-    setSel(near.n.day === sel ? null : near.n.day);
+  const shown = picked ?? nights.findLast((n) => n.mins);
+  const colOf = (width) => Math.max(0, width - PAD.l - PAD.r) / NIGHTS;
+  const near = (px, width) => {
+    const at = (px - PAD.l) / colOf(width) - 0.5;
+    return nights.map((n, i) => ({ n, far: Math.abs(i - at) })).filter((x) => x.n.mins).sort((a, b) => a.far - b.far)[0].n.day;
   };
 
   return (
@@ -65,17 +61,11 @@ export default function SleepChart() {
         </View>
       </View>
       <Text style={[styles.picked, !picked && styles.hint]} accessibilityLiveRegion="polite">
-        {picked ? `${picked.day === today ? 'Last night' : `${weekday(picked.day, 'short')} ${parseDay(picked.day).getDate()}`}: ${picked.bed} to ${picked.wake}, ${fmtDuration(picked.mins)}` : 'Tap a night to see it'}
+        {`${shown.day === today ? 'Last night' : `${weekday(shown.day, 'short')} ${parseDay(shown.day).getDate()}`}: ${shown.bed} to ${shown.wake}, ${fmtDuration(shown.mins)}`}
       </Text>
-      <Pressable
-        style={{ height: H }}
-        onLayout={(e) => setWidth(e.nativeEvent.layout.width)}
-        onPress={pick}
-        accessibilityRole="image"
-        accessibilityLabel={`Your last ${look.logged} nights: ${fmtDuration(look.avg)} on average, usually ${look.usual.bed} to ${look.usual.wake}. ${look.word}`}
-      >
-        {width > 0 ? <Nights look={look} width={width} sel={picked?.day} today={today} y={y} col={col} bar={bar} /> : null}
-      </Pressable>
+      <DayPick height={H} sel={picked?.day ?? null} onSel={setSel} near={near} label={`Your last ${look.logged} nights: ${fmtDuration(look.avg)} on average, usually ${look.usual.bed} to ${look.usual.wake}. ${look.word}`}>
+        {(width) => <Nights look={look} width={width} sel={picked?.day} today={today} y={y} col={colOf(width)} bar={Math.min(16, colOf(width) * 0.62)} />}
+      </DayPick>
       <View style={styles.legend}>
         <Key color={LONG} label={`${fmtDuration(look.goal)} or more`} />
         {nights.some((n) => n.mins && n.mins < look.goal) ? <Key color={SHORT} label="Shorter" /> : null}
