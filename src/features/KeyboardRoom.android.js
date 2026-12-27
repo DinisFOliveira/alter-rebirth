@@ -25,7 +25,12 @@ export default function KeyboardRoom({ scroll }) {
   const bring = () => {
     const field = height ? TextInput.State.currentlyFocusedInput() : null;
     const view = scroll ? scroll.current : pageView(page);
-    if (field) view?.scrollResponderScrollNativeHandleToKeyboard?.(field, GAP, true);
+    if (!field || !view?.scrollResponderScrollNativeHandleToKeyboard) return;
+    // It counts from the top of the screen, and in a sheet the page starts lower, under the title.
+    const go = (top) => view.scrollResponderScrollNativeHandleToKeyboard(field, GAP + Math.max(0, top || 0), true);
+    const box = view.getNativeScrollRef?.() ?? view;
+    if (box.measureInWindow) box.measureInWindow((x, y) => go(y));
+    else go(0);
   };
   return <View onLayout={bring} style={{ height: height ? height + bottom : 0 }} />;
 }

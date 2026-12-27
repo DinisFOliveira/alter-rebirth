@@ -10,7 +10,7 @@ const path = require('node:path');
 const [, , apk, out] = process.argv;
 const APP = JSON.parse(fs.readFileSync('app.json', 'utf8')).expo.android.package;
 const SERVER = 'https://alter-rebirth-leaderboard.krackeyy.workers.dev';
-const only = /only (new|pages|keyboard|board|data|health|remind|update|random)/.exec(process.env.MESSAGE || '')?.[1];
+const only = /only (new|pages|keyboard|board|data|health|remind|update|random|films|share)/.exec(process.env.MESSAGE || '')?.[1];
 fs.mkdirSync(out, { recursive: true });
 const report = [];
 const log = (...said) => {
@@ -59,9 +59,12 @@ async function tap(what, wait = 1200) {
 }
 /** Scrolls down until it is there. */
 async function reach(what, most = 10) {
+  let was = null;
   for (let i = 0; i < most; i += 1) {
     const node = find(what);
-    if (node && node.y < 2000) return node;
+    // Over the tab bar, or at the end of a page, where it doesn't come any higher.
+    if (node && (node.y < 2000 || (node.y < 2320 && node.y === was))) return node;
+    was = node?.y;
     shell('input swipe 540 1700 540 900 350');
     await sleep(700);
   }
@@ -92,6 +95,9 @@ let failed = 0;
 const start = async (wait = 7000, cover = false) => {
   shell(`am start -W -n ${APP}/.MainActivity`);
   await sleep(wait);
+  // A slow emulator says so about its own home screen, over the app. About this app it is a failure like any other.
+  const stuck = find(/isn't responding$/);
+  if (stuck && !/Alter/.test(stuck.text)) await tap('Close app', 1500);
   // The app opens on the alter: a tap takes it away. Under it is Today or the alter's own page.
   if (!cover && find(/^Swipe up$/i)) await tap(/, level \d+$/, 1800);
 };
@@ -155,7 +161,11 @@ async function ask(where, method, body, key) {
   // Early in the afternoon: at night the app opens on its sleep screen.
   const hour = new Date().getUTCHours() - 14;
   process.env.TZ = `Etc/GMT${hour < 0 ? hour : `+${hour}`}`;
-  shell(`cmd alarm set-timezone ${process.env.TZ} || setprop persist.sys.timezone ${process.env.TZ}`);
+  // The phone looks for its time zone by itself when it starts, and sometimes puts its own back.
+  for (let tries = 0; tries < 6 && shell('date +%H').trim() !== '14'; tries += 1) {
+    shell(`settings put global auto_time_zone 0; cmd alarm set-timezone ${process.env.TZ} || setprop persist.sys.timezone ${process.env.TZ}`);
+    await sleep(2500);
+  }
   adb('install', '-r', '-g', apk);
   adb('logcat', '-c');
   log('time in the phone:', shell('date').trim());
@@ -253,6 +263,130 @@ async function ask(where, method, body, key) {
     });
   }
 
+  if (!only || only === 'share') {
+    // What it leaves in its cache to hand over, newest first.
+    const made = (kind) => shell(`find /data/data/${APP}/cache -name '${kind}' | head -1`).trim();
+    const touch = async (what, wait) => {
+      const node = await reach(what, 14);
+      shell(`input tap ${Math.round(node.x)} ${Math.round(node.y)}`);
+      await sleep(wait);
+    };
+    await step('a month card, sent as a picture', async () => {
+      await seed();
+      await start(9000);
+      await tap(/^Alter, tab/, 2000);
+      await touch(/ card, \d+ of \d+ days perfect$/, 2500);
+      shot('card');
+      await tap('Share', 6000);
+      shot('card-share');
+      const file = made('alter-*.png');
+      if (!file) throw new Error('no picture was made');
+      adb('pull', file, path.join(out, 'card-sent.png'));
+      await back();
+      await back();
+    });
+    await step('a backup, as a file', async () => {
+      await start(3000);
+      await tap(/^Today, tab/, 1500);
+      for (let i = 0; i < 9 && !find('Settings'); i += 1) {
+        shell('input swipe 540 700 540 1900 200');
+        await sleep(700);
+      }
+      await tap('Settings', 1800);
+      await touch('Your data', 1800);
+      await tap('Save a backup', 6000);
+      shot('backup-share');
+      const file = made('*.json');
+      if (!file) throw new Error('no file was made');
+      adb('pull', file, path.join(out, '..', 'backup.json'));
+      const text = fs.readFileSync(path.join(out, '..', 'backup.json'), 'utf8');
+      const kept = JSON.parse(text);
+      log('     the backup:', path.basename(file), text.length, 'letters,', (kept.habits ?? kept.state?.habits ?? kept.data?.habits)?.length, 'habits');
+      await back();
+      await back();
+    });
+  }
+
+  if (!only || only === 'films') {
+    const press = (node) => shell(`input tap ${Math.round(node.x)} ${Math.round(node.y)}`);
+    const top = async () => {
+      for (let i = 0; i < 4; i += 1) shell('input swipe 540 700 540 1900 200');
+      await sleep(900);
+    };
+    await step('the garden day by day, and its bar', async () => {
+      await seed();
+      await start(9000);
+      await tap(/^Progress, tab/, 2000);
+      await tap(/^Watch your garden grow/, 2500);
+      shot('garden-1');
+      const day = () => Number(/^Day (\d+)\./.exec(find(/^Day \d+\./)?.label || '')?.[1]);
+      await tap(/^Pause$/, 700).catch(() => {});
+      const date = find(/^\d+ \w+ 20\d\d$/);
+      // Along the bar, and well off it on the way, as a thumb goes.
+      const y = Math.round(date.bottom + 60);
+      const from = day();
+      shell(`input swipe 200 ${y} 850 ${y + 160} 900`);
+      await sleep(900);
+      const far = day();
+      shell(`input swipe 850 ${y} 300 ${y - 120} 900`);
+      await sleep(900);
+      const near = day();
+      shot('garden-2');
+      log('     days on the bar:', from, far, near);
+      if (!(far > near)) throw new Error('the bar does not follow the finger');
+      await back();
+    });
+    await step('the year and the week, as films', async () => {
+      for (const [name, door] of [['year', /^Your 20\d\d\. /], ['week', /^(Last week|Your week)\. /]]) {
+        await top();
+        press(await reach(door));
+        await sleep(3500);
+        shot(`${name}-1`);
+        for (let page = 2; page <= 9; page += 1) {
+          shell('input tap 900 1200');
+          await sleep(1600);
+          if (page % 3 === 0) shot(`${name}-${page}`);
+        }
+        if (!running()) throw new Error(`the ${name} closed the app`);
+        await back();
+        await sleep(800);
+      }
+    });
+    await step('the wallet, and a finger along its line', async () => {
+      await tap(/^Money, tab/, 1800);
+      await tap(/Wallet$/, 1800);
+      shot('wallet-1');
+      const line = find(/^Your total, /);
+      if (!line) throw new Error('no line');
+      shell(`input swipe 250 ${Math.round(line.y)} 700 ${Math.round(line.y)} 1500`);
+      await tap(/^(past year|1Y)$/, 1200);
+      shot('wallet-2');
+      shell('input swipe 540 1800 540 600 400');
+      await sleep(900);
+      shot('wallet-3');
+    });
+    await step('hold a plus, and trade the challenge', async () => {
+      await tap(/^Today, tab/, 1800);
+      await top();
+      press(await reach(/^Focus timer/));
+      await sleep(2200);
+      const minutes = () => Number(/^Focus length: (\d+)/.exec(find(/^Focus length: \d+ minutes$/)?.label || '')?.[1]);
+      const before = minutes();
+      const plus = find(/^Longer, /);
+      if (plus) shell(`input swipe ${Math.round(plus.x)} ${Math.round(plus.y)} ${Math.round(plus.x)} ${Math.round(plus.y)} 1800`);
+      await sleep(700);
+      shot('focus');
+      log('     minutes, before and after holding:', before, minutes());
+      if (!(minutes() > before + 5)) throw new Error('holding + adds nothing more than a tap');
+      await back();
+      press(await reach(/^This week’s challenge$/));
+      await sleep(1200);
+      press(await reach(/^Swap$/));
+      await sleep(1200);
+      shot('trade');
+    });
+  }
+
   if (!only || only === 'keyboard') {
     await step('the keyboard in a small window', async () => {
       await seed();
@@ -323,14 +457,13 @@ async function ask(where, method, body, key) {
       });
       await start(9000);
       await tap(/^Train, tab/, 1800);
-      const row = await reach(/^(Friends|Train with friends|Leaderboard)/);
+      const row = await reach(/^(Friends|Compete with friends)\. /);
       shell(`input tap ${Math.round(row.x)} ${Math.round(row.y)}`);
       await sleep(1800);
       shot('board-1');
       fs.writeFileSync(path.join(out, 'board-1.txt'), seen().filter((n) => n.text || n.label).map((n) => `${n.kind} | ${n.text} | ${n.label}`).join('\n'));
-      const fields = () => seen().filter((n) => /EditText/.test(n.kind));
-      if (fields().length < 2) await tap(/code/i, 1200);
-      const [name, code] = fields();
+      const [name, code] = [find('Your name in the group'), find('Code of the group')];
+      if (!name || !code) throw new Error('no place to write the name and the code');
       shell(`input tap ${Math.round(name.x)} ${Math.round(name.y)}`);
       await sleep(600);
       shell("input text 'Android'");
@@ -347,6 +480,17 @@ async function ask(where, method, body, key) {
       log('     in the group, on the server:', members.map((m) => m.name).join(', '));
       if (!members.some((m) => m.name === 'Android')) throw new Error('the app never got to the server');
       if (!saved().board?.members?.some((m) => m.name === 'Robot')) throw new Error('the app does not have the friend');
+    });
+    // Both leave, so nothing of the test stays on the server.
+    await step('leaving the group', async () => {
+      const link = await reach(/^Leave the group$/);
+      shell(`input tap ${Math.round(link.x)} ${Math.round(link.y)}`);
+      await sleep(1200);
+      shot('board-4');
+      await tap(/^Leave$/, 5000);
+      const { members } = await ask(`/${friend.code}/scores`, 'POST', { name: 'Robot', scores: {} }, friend.key);
+      log('     left in the group:', members.map((m) => m.name).join(', '));
+      if (members.some((m) => m.name === 'Android') || saved().board) throw new Error('it is still in the group');
     });
     if (friend) await ask(`/${friend.code}/me`, 'DELETE', null, friend.key).catch(() => {});
   }
@@ -386,6 +530,7 @@ async function ask(where, method, body, key) {
       const { sleep: nights, nutrition } = saved();
       log('     the night:', JSON.stringify(nights[today]), 'exercise:', JSON.stringify(nutrition.exercise[today]));
       if (last.steps?.text !== '9,321') throw new Error(`steps: ${last.steps?.text}`);
+      if (nutrition.exercise[today]?.[0]?.kcal !== 377) throw new Error('the run did not bring its calories');
       if (nights[today]?.bed !== '23:40' || nights[today]?.wake !== '07:25') throw new Error('the night did not come in');
       await back();
       await back();
@@ -401,9 +546,14 @@ async function ask(where, method, body, key) {
       await tap(/^Today, tab/, 1500);
       const done = () => Object.values(saved().completions).reduce((sum, day) => sum + day.length, 0);
       const before = done();
-      shell('input swipe 540 1700 540 700 400');
-      await sleep(900);
-      const circles = seen().filter((n) => /CheckBox/.test(n.kind) && n.y > 300 && n.y < 1900);
+      // Not one that ticks itself: those open what they need instead.
+      const open = () => seen().filter((n) => /CheckBox/.test(n.kind) && /^(Creatine|Read|Skincare|Meditate)/.test(n.label) && n.y > 300 && n.y < 1900);
+      let circles = open();
+      for (let i = 0; i < 6 && !circles.length; i += 1) {
+        shell('input swipe 540 1700 540 1000 400');
+        await sleep(900);
+        circles = open();
+      }
       log('     circles on the screen:', circles.map((n) => n.label || n.text).join(' / '));
       if (!circles.length) throw new Error('no circle to tick');
       shell(`input tap ${Math.round(circles[0].x)} ${Math.round(circles[0].y)}`);
@@ -421,6 +571,8 @@ async function ask(where, method, body, key) {
       });
       const before = Object.keys(saved().journal).length;
       await start(12000);
+      // So many days written about are worth a few levels.
+      if (find(/^Keep /)) await tap(/^Keep /, 1500);
       await tap(/^Today, tab/, 1500);
       shot('years');
       const circle = seen().find((n) => /CheckBox/.test(n.kind) && n.y > 300 && n.y < 1900);
@@ -437,9 +589,12 @@ async function ask(where, method, body, key) {
       await seed((state) => {
         state.reminders = { ...state.reminders, on: true };
       });
-      await start(12000);
+      await start(9000);
       const planned = () => shell(`dumpsys alarm | grep -c 'tag=.*${APP}' || true`).trim();
-      log('     alarms planned:', planned());
+      let waited = 9;
+      for (; planned() === '0' && waited < 60; waited += 5) await sleep(5000);
+      log('     alarms planned:', planned(), 'after', waited, 'seconds');
+      if (planned() === '0') shot('reminders-none');
       shell('input keyevent 3');
       // Hours go by: whatever was planned for them comes now.
       shell('settings put global auto_time 0');
@@ -465,9 +620,12 @@ async function ask(where, method, body, key) {
       try {
         await seed();
         adb('logcat', '-b', 'crash', '-c');
-        for (let round = 1; round <= 5; round += 1) {
+        for (let round = 1; round <= 10; round += 1) {
+          // Closed and opened again on another tab each time, or it stays in the first page it can't leave.
+          await stop();
           await start(6000);
-          shell(`monkey -p ${APP} --pct-touch 72 --pct-motion 24 --pct-nav 0 --pct-majornav 0 --pct-syskeys 0 --pct-appswitch 0 --pct-anyevent 0 --pct-trackball 0 --pct-flip 0 --pct-pinchzoom 4 --throttle 110 -s ${round * 31} 400 || true`);
+          await tap(new RegExp(`^${['Today', 'Train', 'Alter', 'Money', 'Progress'][round % 5]}, tab`), 1200);
+          shell(`monkey -p ${APP} --pct-touch 74 --pct-motion 16 --pct-nav 0 --pct-majornav 6 --pct-syskeys 0 --pct-appswitch 0 --pct-anyevent 0 --pct-trackball 0 --pct-flip 0 --pct-pinchzoom 4 --throttle 110 -s ${round * 31} 220 || true`);
           await sleep(1500);
           shot(`random-${round}`);
           const crash = adb('logcat', '-b', 'crash', '-d', '-v', 'raw').trim();

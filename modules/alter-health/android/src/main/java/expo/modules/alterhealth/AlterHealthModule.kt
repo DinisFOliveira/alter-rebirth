@@ -51,6 +51,12 @@ private val KINDS = setOf(
   HealthPermission.getReadPermission(ExerciseSessionRecord::class)
 )
 
+/** How far off a workout's own times what was measured in it may start and end. */
+private val EDGE: Duration = Duration.ofMinutes(1)
+
+/** What a body burns in a minute at rest, more or less. It is in a workout's total, and the day's goal already counts it. */
+private const val RESTING = 1.15
+
 /** How far back the newest steps are looked for. */
 private val TWO_WEEKS: Duration = Duration.ofDays(14)
 
@@ -196,10 +202,12 @@ class AlterHealthModule : Module() {
       }
     }
 
-    // Health Connect adds up the phone and the watch without counting a step twice.
+    // Health Connect adds up the phone and the watch without counting a step twice, but only the apps on its own list of
+    // sources: with none of them there, it is what the one with most steps says.
     AsyncFunction("readSteps") Coroutine { from: Double, until: Double ->
-      val total = if (allowed(StepsRecord::class)) sum(StepsRecord.COUNT_TOTAL, at(from), at(until)) ?: 0L else 0L
-      mapOf("total" to total.toDouble(), "at" to newestSteps(at(from).minus(TWO_WEEKS), at(until)))
+      var total = if (allowed(StepsRecord::class)) (sum(StepsRecord.COUNT_TOTAL, at(from), at(until)) ?: 0L).toDouble() else 0.0
+      if (total <= 0) total = most(StepsRecord::class, at(from), at(until)) { it.count.toDouble() }
+      mapOf("total" to total, "at" to newestSteps(at(from).minus(TWO_WEEKS), at(until)))
     }
 
     AsyncFunction("readWater") Coroutine { from: Double, until: Double ->
@@ -211,9 +219,11 @@ class AlterHealthModule : Module() {
       val can = { kind: KClass<out Record> -> HealthPermission.getReadPermission(kind) in extras }
       all(ExerciseSessionRecord::class, from, until).filter { !isOurs(it) && it.exerciseType != ExerciseSessionRecord.EXERCISE_TYPE_GUIDED_BREATHING }.map { workout ->
         val type = APPLE[workout.exerciseType] ?: 0
-        val active = if (can(ActiveCaloriesBurnedRecord::class)) sum(ActiveCaloriesBurnedRecord.ACTIVE_CALORIES_TOTAL, workout.startTime, workout.endTime)?.inKilocalories else null
-        val kcal = active?.takeIf { it > 0 }
-          ?: if (can(TotalCaloriesBurnedRecord::class)) sum(TotalCaloriesBurnedRecord.ENERGY_TOTAL, workout.startTime, workout.endTime)?.inKilocalories else null
+        // The sum of all energy is no use here: where nobody measured any, Health Connect answers with a body at rest.
+        val during = { start: Instant, end: Instant -> start >= workout.startTime.minus(EDGE) && end <= workout.endTime.plus(EDGE) }
+        var kcal = if (can(ActiveCaloriesBurnedRecord::class)) sum(ActiveCaloriesBurnedRecord.ACTIVE_CALORIES_TOTAL, workout.startTime, workout.endTime)?.inKilocalories ?: 0.0 else 0.0
+        if (kcal <= 0) kcal = most(ActiveCaloriesBurnedRecord::class, workout.startTime.minus(EDGE), workout.endTime) { if (during(it.startTime, it.endTime)) it.energy.inKilocalories else 0.0 }
+        if (kcal <= 0) kcal = most(TotalCaloriesBurnedRecord::class, workout.startTime.minus(EDGE), workout.endTime) { if (during(it.startTime, it.endTime)) it.energy.inKilocalories else 0.0 } - RESTING * minutesOf(workout)
         val pulse = if (can(HeartRateRecord::class)) sum(HeartRateRecord.BPM_AVG, workout.startTime, workout.endTime) else null
         mapOf(
           "start" to workout.startTime.toEpochMilli().toDouble(),
@@ -223,7 +233,7 @@ class AlterHealthModule : Module() {
           "strength" to one(type in STRENGTH),
           "cardio" to one(type in CARDIO),
           "stretch" to one(type in STRETCH),
-          "kcal" to (kcal ?: 0.0),
+          "kcal" to kcal.coerceAtLeast(0.0),
           "bpm" to (pulse?.toDouble() ?: 0.0)
         )
       }
@@ -288,6 +298,10 @@ class AlterHealthModule : Module() {
 
   private suspend fun <T : Any> sum(metric: AggregateMetric<T>, from: Instant, to: Instant): T? =
     client.aggregate(AggregateRequest(metrics = setOf(metric), timeRangeFilter = TimeRangeFilter.between(from, to)))[metric]
+
+  /** Added up app by app, and the most that any of them has: two that saw the same walk don't make it twice as long. */
+  private suspend fun <T : Record> most(kind: KClass<T>, from: Instant, to: Instant, value: (T) -> Double): Double =
+    all(kind, from.toEpochMilli().toDouble(), to.toEpochMilli().toDouble()).groupBy { it.metadata.dataOrigin.packageName }.values.maxOfOrNull { list -> list.sumOf { value(it) } } ?: 0.0
 
   private suspend fun newestSteps(from: Instant, to: Instant): Double {
     if (!allowed(StepsRecord::class)) return 0.0
