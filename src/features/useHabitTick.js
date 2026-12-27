@@ -46,10 +46,11 @@ export function useHabitTick({ back = false } = {}) {
     const gain = (progression(next, today).earned[today] ?? 0) - (prog.earned[today] ?? 0);
     const perfectAfter = !prog.todayVacation && dayIds.length > 0 && dayIds.every((id) => after.includes(id));
     const week = isCounted(habit) ? weekOf(next, habit, today) : null;
+    const earned = gain > 0 ? `+${gain} XP  ·  ` : '';
     if (week?.count === week?.times && week) {
-      celebrate({ key: `week-${habit.id}-${today}`, emoji: '🎯', title: `${habit.name}, ${week.count} of ${week.times}`, sub: 'This week is done' });
+      celebrate({ key: `week-${habit.id}-${today}`, text: `${earned}${habit.name}, ${week.count} of ${week.times} this week` });
     } else if (perfectAfter && !prog.todayPerfect) {
-      celebrate({ key: `perfect-${today}`, emoji: '🔥', title: 'Perfect day', sub: `Habit XP ×${prog.multiplier.toFixed(2)} today` });
+      celebrate({ key: `perfect-${today}`, text: `${earned}Perfect day` });
     } else {
       // The extras' XP for the day can be full already.
       const said = week && week.count < week.times ? `  ·  ${week.count} of ${week.times} this week` : '';

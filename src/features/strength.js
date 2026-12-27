@@ -287,12 +287,9 @@ export const withCheered = (cheered, milestones) => ({
   ...Object.fromEntries(milestones.map((m) => [m.key, Math.max(cheered?.[m.key] || 0, m.value)])),
 });
 
-const plain = (n) => `${Math.round(n * 100) / 100}`;
 /** "Bench press: 80 kg", "Squat: your own weight", "Deadlift: 2 × your weight". */
 export const milestoneText = ({ name, unit, value, times }) =>
   `${name}: ${times ? (times === 1 ? 'your own weight' : `${times} × your weight`) : `${value} ${unit}`}`;
-/** Where a milestone comes from: the set, and that it's an estimate. */
-export const milestoneFrom = ({ unit, set }) => (unit === 'kg' ? `Your estimated max, from ${plain(set.kg)} kg × ${set.reps}` : 'In one set');
 
 // ---------- Everything you lifted ----------
 

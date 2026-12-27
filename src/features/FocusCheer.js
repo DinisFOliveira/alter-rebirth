@@ -12,7 +12,7 @@ export default function FocusCheer({ on }) {
   const hours = on && !busy ? state.prefs?.focusParty : null;
   useEffect(() => {
     if (!hours) return;
-    celebrate({ key: `focus-hours-${hours}`, emoji: '🌕', title: `${hours} hours of focus`, sub: 'One more full moon in your sky.' });
+    celebrate({ key: `focus-hours-${hours}`, text: `${hours} hours of focus` });
     setPref('focusParty', null);
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [hours]);
