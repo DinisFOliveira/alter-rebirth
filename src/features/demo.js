@@ -21,7 +21,7 @@ import { placesOf, pointsFor, pointsIn, worth } from './strongest';
 import { exerciseInfo, fromLibrary, makeSession, weekStart } from './training';
 import { STEPS, walletTotal } from './wallet';
 
-export const DEMO_VERSION = 36;
+export const DEMO_VERSION = 37;
 
 const DAYS = 135;
 const GOOD = 0.75; // of the days; on the others some things still get done, which makes it about 75% in all
@@ -476,11 +476,17 @@ function makeUp(seed, now, share) {
     if (i % 7 !== 3) worth[day] = r2(total * (0.62 + 0.374 * share) + drift * (1 - 0.8 * share));
   }
   worth[today] = total;
-  // Each account's own share of it: what is invested moves, a bank account goes down and up again every month.
-  for (const [n, a] of accounts.entries()) {
-    const moves = ['t212', 'kraken', 'broker'].includes(a.kind) ? 0.05 : a.kind === 'savings' ? 0 : 0.16;
-    a.past = Object.fromEntries(Object.keys(worth).filter((_, i) => moves || i % 9 === 0).sort().reverse().map((day, i) => [day, r2((worth[day] / total) * a.value * (1 - moves * Math.sin(i / (4 + n))))]));
-    a.past[today] = a.value;
+  // Each account's own part of it: what is invested moves, a bank account goes down and up again every month, and savings only
+  // now and then. Every day they add up to the total.
+  const newest = Object.keys(worth).sort().reverse();
+  const swing = { t212: 0.05, kraken: 0.05, broker: 0.05 };
+  for (const a of accounts) a.past = {};
+  for (const [i, day] of newest.entries()) {
+    const put = worth[newest[Math.min(newest.length - 1, Math.ceil(i / 9) * 9)]] / total;
+    const parts = accounts.map((a, n) => (a.kind === 'savings' ? put * a.value : (worth[day] / total) * a.value * (1 - (swing[a.kind] ?? 0.16) * Math.sin(i / (4 + n)))));
+    const sum = (kept) => parts.reduce((n, part, k) => ((accounts[k].kind === 'savings') === kept ? n + part : n), 0);
+    const fit = Math.max(0, worth[day] - sum(true)) / sum(false);
+    for (const [k, a] of accounts.entries()) a.past[day] = i === 0 ? a.value : r2(a.kind === 'savings' ? parts[k] : parts[k] * fit);
   }
   // And a few times today.
   const ticks = [];

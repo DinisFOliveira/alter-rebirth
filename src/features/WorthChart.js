@@ -24,7 +24,7 @@ const whenOf = (p, key) => {
   return key === '1Y' || key === '5Y' ? `${shortDate(p.day)} ${d.getFullYear()}` : `${d.toLocaleDateString('en-GB', { weekday: 'short' })} ${shortDate(p.day)}`;
 };
 /** Of money that nearly wasn't there every percentage is silly, so past ten times there is none. */
-const percent = (part) => {
+export const percent = (part) => {
   const n = Math.abs(part);
   return n && n < 10 ? ` (${(n * 100).toFixed(n < 0.1 ? 2 : n < 1 ? 1 : 0)}%)` : '';
 };

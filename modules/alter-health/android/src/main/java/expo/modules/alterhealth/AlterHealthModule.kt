@@ -2,6 +2,7 @@ package expo.modules.alterhealth
 
 import android.content.Context
 import android.content.Intent
+import android.os.Build
 import androidx.health.connect.client.HealthConnectClient
 import androidx.health.connect.client.PermissionController
 import androidx.health.connect.client.aggregate.AggregateMetric
@@ -20,6 +21,7 @@ import androidx.health.connect.client.records.WeightRecord
 import androidx.health.connect.client.request.AggregateRequest
 import androidx.health.connect.client.request.ReadRecordsRequest
 import androidx.health.connect.client.time.TimeRangeFilter
+import expo.modules.interfaces.permissions.PermissionsResponseListener
 import expo.modules.kotlin.activityresult.AppContextActivityResultContract
 import expo.modules.kotlin.activityresult.AppContextActivityResultLauncher
 import expo.modules.kotlin.exception.CodedException
@@ -30,6 +32,8 @@ import java.io.Serializable
 import java.time.Duration
 import java.time.Instant
 import java.time.ZoneOffset
+import kotlin.coroutines.resume
+import kotlin.coroutines.suspendCoroutine
 import kotlin.reflect.KClass
 
 /** What only gives a workout its calories and pulse. Without them it still comes in. */
@@ -122,7 +126,7 @@ private val STRETCH = setOf(57, 62, 66, 80)
 
 private class NoHealth : CodedException("Health Connect is not on this phone")
 
-/** The app's kinds of data as Health Connect asks for them. */
+/** The app's kinds of data as Health Connect asks for them while it is an app of its own (before Android 14). */
 private class AskForHealth : AppContextActivityResultContract<HashSet<String>, HashSet<String>> {
   private val real = PermissionController.createRequestPermissionResultContract()
 
@@ -162,7 +166,9 @@ class AlterHealthModule : Module() {
 
     AsyncFunction("requestAuthorization") Coroutine { ->
       val granted = client.permissionController.getGrantedPermissions()
-      if (!granted.containsAll(KINDS + EXTRAS)) asker.launch(HashSet(KINDS + EXTRAS))
+      if (!granted.containsAll(KINDS + EXTRAS)) {
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.UPSIDE_DOWN_CAKE) ask(KINDS + EXTRAS) else asker.launch(HashSet(KINDS + EXTRAS))
+      }
       // Nothing at all allowed is a "no": the app stays disconnected and says so.
       if (client.permissionController.getGrantedPermissions().none { it in KINDS }) throw CodedException("Nothing was allowed in Health Connect")
       true
@@ -241,6 +247,12 @@ class AlterHealthModule : Module() {
     AsyncFunction("deleteWorkout") Coroutine { _: String -> false }
     AsyncFunction("saveMood") Coroutine { _: String, _: Double, _: Double -> false }
     AsyncFunction("deleteMood") Coroutine { _: String -> false }
+  }
+
+  /** Since Android 14 these are permissions like any other, and the launcher above never hears the answer to those. */
+  private suspend fun ask(kinds: Set<String>) {
+    val permissions = appContext.permissions ?: throw NoHealth()
+    suspendCoroutine<Unit> { answered -> permissions.askForPermissions(PermissionsResponseListener { answered.resume(Unit) }, *kinds.toTypedArray()) }
   }
 
   private fun at(milliseconds: Double): Instant = Instant.ofEpochMilli(milliseconds.toLong())

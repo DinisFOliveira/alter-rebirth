@@ -16,8 +16,8 @@ import { useStore } from './store';
 import { colors, MIN_TAP, num, numBold } from './theme';
 import SavingsJar from './SavingsJar';
 import { showToast } from './toast';
-import { amountIn, counts, kindInfo, staleDays, stepFor, stepReached, walletTotal } from './wallet';
-import WorthChart from './WorthChart';
+import { accountChange, amountIn, counts, kindInfo, rangeOf, shares, staleDays, stepFor, stepReached, walletTotal } from './wallet';
+import WorthChart, { percent } from './WorthChart';
 
 /** Money › Wallet: what you have, what you are saving for, and what you kept without trying. `live`: see walletLive.js. */
 export default function MoneyWallet({ now, today, live }) {
@@ -43,6 +43,9 @@ export default function MoneyWallet({ now, today, live }) {
     if (!hide || (await showMoney())) setOpen({ id });
   };
 
+  const range = rangeOf(state);
+  const split = shares(state.money);
+
   // A round number in the wallet, once.
   const step = stepReached(state.money);
   useEffect(() => {
@@ -57,11 +60,29 @@ export default function MoneyWallet({ now, today, live }) {
       {accounts.length ? (
         <Card>
           <View style={ui.rowBetween}>
-            <Text style={ui.cardTitle}>Accounts</Text>
+            <Text style={ui.cardTitle}>
+              Accounts{hide ? '' : <Text style={styles.range}>{`   ${range.name}`}</Text>}
+            </Text>
             <TextLink label="＋ Account" onPress={() => setOpen({})} />
           </View>
+          {split.length ? (
+            <View style={styles.split} importantForAccessibility="no-hide-descendants" accessibilityElementsHidden>
+              {split.map((x) => (
+                <View key={x.id} style={{ flexGrow: x.part, flexBasis: 0, minWidth: 4, backgroundColor: kindInfo(x.kind).color }} />
+              ))}
+            </View>
+          ) : null}
           {accounts.map((a) => (
-            <AccountRow key={a.id} account={a} today={today} live={live[a.kind]} hide={hide} onPress={() => openAccount(a.id)} />
+            <AccountRow
+              key={a.id}
+              account={a}
+              today={today}
+              live={live[a.kind]}
+              hide={hide}
+              part={split.find((x) => x.id === a.id)?.part}
+              change={accountChange(a, today, range.key, now.getTime())}
+              onPress={() => openAccount(a.id)}
+            />
           ))}
         </Card>
       ) : null}
@@ -115,16 +136,22 @@ function Total({ money, today, hide, onHide, onAdd }) {
   );
 }
 
-function AccountRow({ account: a, today, live, hide, onPress }) {
+const FRESH = 3; // days an amount typed by hand goes without saying how old it is
+
+/** `part`: how much of the total it is. `change`: how much it moved in the range of the chart above. */
+function AccountRow({ account: a, today, live, hide, part, change, onPress }) {
   const kind = kindInfo(a.kind);
   const amount = amountIn(a, a.value);
   const stale = staleDays(a, today);
-  const updated = live?.error ? live.error : live?.busy ? 'Updating…' : stale > 1 ? `Updated ${stale} days ago` : `Updated ${dayName(dayKey(new Date(a.at)), today).replace(/^[TY]/, (c) => c.toLowerCase())}`;
+  const share = part && !(stale > FRESH) ? `${part < 0.01 ? '<1' : Math.round(part * 100)}%` : null;
+  // What a practice account made is the only change it has.
+  const moved = change ?? (a.result ? { by: a.result, part: 0 } : null);
+  const updated = live?.error ? live.error : live?.busy ? 'Updating…' : (share ?? (stale > 1 ? `Updated ${stale} days ago` : `Updated ${dayName(dayKey(new Date(a.at)), today).replace(/^[TY]/, (c) => c.toLowerCase())}`));
   return (
     <Pressable
       onPress={onPress}
       accessibilityRole="button"
-      accessibilityLabel={`${a.name}, ${hide ? 'amount hidden' : amount}, ${updated}`}
+      accessibilityLabel={`${a.name}, ${hide ? 'amount hidden' : amount}, ${updated}${share === updated ? ' of the total' : ''}`}
       style={({ pressed }) => [ui.listRow, { minHeight: 56 }, pressed && { opacity: 0.6 }]}
     >
       <View style={[styles.icon, { backgroundColor: `${kind.color}1F` }]}>
@@ -141,10 +168,11 @@ function AccountRow({ account: a, today, live, hide, onPress }) {
       {live?.busy ? <ActivityIndicator size="small" color={colors.muted} /> : null}
       <View style={{ alignItems: 'flex-end' }}>
         {hide ? <Blurred right /> : <Text style={ui.listValue}>{amount}</Text>}
-        {a.result && !hide ? (
-          <Text style={[styles.result, { color: a.result > 0 ? colors.accent2 : colors.danger }]}>
-            {a.result > 0 ? '+' : ''}
-            {amountIn(a, a.result)}
+        {moved?.by && !hide ? (
+          <Text style={[styles.result, { color: moved.by > 0 ? colors.accent2 : colors.danger }]}>
+            {moved.by > 0 ? '+' : '−'}
+            {amountIn(a, Math.abs(moved.by))}
+            {percent(moved.part)}
           </Text>
         ) : null}
       </View>
@@ -464,7 +492,9 @@ const styles = StyleSheet.create({
   icon: { width: 36, height: 36, borderRadius: 11, alignItems: 'center', justifyContent: 'center' },
   name: { color: colors.text, fontSize: 15, fontWeight: '600' },
   sub: { color: colors.muted, fontSize: 12, marginTop: 2 },
-  result: { fontSize: 12, fontWeight: '600', ...num },
+  range: { color: colors.muted, fontSize: 13, fontWeight: '400' },
+  split: { flexDirection: 'row', gap: 2, height: 6, borderRadius: 3, overflow: 'hidden', marginTop: 10, marginBottom: 4 },
+  result: { fontSize: 12, marginTop: 2, fontWeight: '600', ...num },
   goal: { marginTop: 12, gap: 6 },
   goalRow: { flexDirection: 'row', alignItems: 'center', gap: 16 },
   goalPart: { color: colors.text, fontSize: 26, ...numBold },
