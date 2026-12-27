@@ -8,7 +8,7 @@ import { balance } from './balance';
 import { nowHHMM, shiftTime } from './clock';
 import { coachLine, toneFor } from './coachLines';
 import { parseDay, shiftDay } from './dates';
-import { GUIDES, WHYS, isCoach, laterTimes, nextUp, nudgeTime, promiseNow, tidy, timeOn, withWhy } from './guide';
+import { GUIDES, isCoach, laterTimes, nextUp, nudgeTime, promiseNow, tidy, timeOn, whysFor, withWhy } from './guide';
 import { WHY_MAX } from './planImport';
 import { coreHabitIds, isPerfectDay } from './program';
 import { isNewcomer } from './newcomer';
@@ -107,7 +107,7 @@ export default function CoachCard({ now, level, onDo, onOpen, children }) {
     buttons = [...laterTimes(state, now, up.id).map((t) => ({ label: t, onPress: () => promise(timeOn(today, t)) })), fine('Back')];
   } else if (step?.name === 'why') {
     text = say('why');
-    buttons = WHYS.map(({ key, label }) => ({ label, onPress: () => answer(key) }));
+    buttons = whysFor(up).map(({ key, label }) => ({ label, onPress: () => answer(key) }));
   } else if (step?.name === 'forgot') {
     text = say('forgot', { time: state.prefs?.nudges?.[up.id] ?? '' });
     buttons = [{ label: 'OK', onPress: () => move(null) }];

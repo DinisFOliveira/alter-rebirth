@@ -135,6 +135,16 @@ test('the notification of a promise goes away with it', () => {
   assert.notEqual(key(app.act(extra, 'updateHabit', 'x', { name: 'Guitar' })), key(extra), 'renamed');
 });
 
+test('"I forgot" is only an answer where a daily reminder can follow', () => {
+  const { wayOf } = feature('habitReminders');
+  for (const name of ['Sleep', 'Read', 'Gym', 'Weigh in']) {
+    const habit = { id: 'n', name, emoji: '⭐' };
+    const reminds = wayOf({ ...openToday, habits: [habit], prefs: { nudges: { n: '09:00' } } }, habit) === '09:00';
+    assert.equal(guide.whysFor(habit).some((w) => w.key === 'forgot'), reminds, name);
+  }
+  assert.ok(!guide.whysFor({ id: 'n', name: 'Sleep' }).some((w) => w.key === 'forgot'));
+});
+
 test('an answer on the notification of a promise is about the promise', () => {
   const { withAnswers } = feature('notifyAnswers');
   const promise = { id: core[0], at: guide.timeOn(today, '18:00'), day: today };
