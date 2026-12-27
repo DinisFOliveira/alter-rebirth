@@ -79,10 +79,12 @@ export const setDemo = (on) => (on ? AsyncStorage.removeItem(DEMO_OFF_KEY) : Asy
 /** Other made-up data from the next start of the app. */
 export const newDemo = () => AsyncStorage.removeItem(DEMO_KEY);
 
+let forgotten = false; // everything was erased since the app opened: what it read then isn't kept any more
+
 /** Keeps the day's copy: `text` as it was read, once the app has shown it can open with it. */
 export async function keepCopy(text) {
   const today = dayKey();
-  if ((await read(COPY_DAY_KEY)) === today) return;
+  if (forgotten || (await read(COPY_DAY_KEY)) === today) return;
   try {
     await AsyncStorage.setItem(COPY_KEY, text);
     await AsyncStorage.setItem(COPY_DAY_KEY, today);
@@ -112,4 +114,7 @@ export async function goBackToCopy() {
 }
 
 /** Starting over means it: the copies go too. */
-export const forgetCopies = () => Promise.all([COPY_KEY, COPY_DAY_KEY, UNREAD_KEY].map((key) => AsyncStorage.removeItem(key))).catch(() => {});
+export function forgetCopies() {
+  forgotten = true;
+  return Promise.all([COPY_KEY, COPY_DAY_KEY, UNREAD_KEY].map((key) => AsyncStorage.removeItem(key))).catch(() => {});
+}

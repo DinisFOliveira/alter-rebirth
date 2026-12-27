@@ -76,6 +76,9 @@ test('from a new phone to a broken file', async () => {
   await saved.forgetCopies();
   assert.deepEqual(Object.keys(disk), [KEY]);
   assert.equal(await saved.copyDay(), null);
+  // The day's copy is made a little after the app opens: erased before that, what it had read isn't kept.
+  await saved.keepCopy(whole);
+  assert.deepEqual(Object.keys(disk), [KEY]);
 });
 
 test('going back to the copy when the app is what broke: going back again brings the latest', async () => {
@@ -93,6 +96,21 @@ test('going back to the copy when the app is what broke: going back again brings
   assert.equal((await saved.loadSaved(migrate)).state.n, 2, 'nothing you logged is gone');
   await saved.goBackToCopy();
   assert.equal((await saved.loadSaved(migrate)).state.n, 1);
+});
+
+test('restored on a new phone, the backup you came from counts as the last one', async () => {
+  let file = null;
+  const phone = createApp({
+    mocks: {
+      'expo-file-system': { Paths: {}, File: class { create() {} write(text) { file = text; } } },
+      'expo-sharing': { isAvailableAsync: async () => true, shareAsync: async () => {} },
+    },
+  });
+  const old = phone.store.makeDefaultState();
+  await phone.feature('backup').shareBackup({ ...old, completions: { '2026-12-01': [], '2026-12-02': [], '2026-12-03': [], '2026-12-04': [] } });
+  const { state } = phone.feature('backup').readBackup(file);
+  const restored = phone.act(old, 'restoreBackup', state);
+  assert.equal(phone.feature('BackupCard').wantsBackup(restored), false);
 });
 
 test('a backup reads back as it was', () => {
