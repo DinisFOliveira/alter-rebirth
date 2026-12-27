@@ -174,9 +174,9 @@ function trainingWeeks(state, today, first) {
 }
 const minKey = (a, b) => (a < b ? a : b);
 
+/** The first day you used the app. Weigh-ins don't say: Health brings those of the three months before it. */
 function firstDay(state, today) {
   let first = state.program?.startDay || today;
-  for (const k of Object.keys(state.body.weights)) if (k < first) first = k;
   for (const k of Object.keys(state.body.food)) if (k < first) first = k;
   for (const k of Object.keys(state.training?.sessions || {})) if (k < first) first = k;
   return first;
@@ -191,7 +191,7 @@ const challengeTitle = (c, state) => c.title ?? `${c.goal} weeks of ${Math.max(1
 
 /** The three challenges that count themselves from what you already log. */
 export function challenges(state, today) {
-  const first = firstDay(state, today);
+  const first = Object.keys(state.body.weights).reduce(minKey, firstDay(state, today));
   const runs = {
     protein30: dayRun(state, (d) => proteinHit(state, d), today, first),
     weigh14: dayRun(state, (d) => weighed(state, d), today, first),
