@@ -136,3 +136,10 @@ test('a workout reopened and deleted takes the gym tick with it, and a finished 
   s.do.deleteWorkout(today);
   assert.ok(!s.state.completions[today]?.includes(gym));
 });
+
+test('a suggestion you had before comes back with the look you gave it', () => {
+  const s = app.storeWith({ ...copy(person), habits: [], archivedHabits: [{ id: 'old', name: 'Read', emoji: '🐙', stat: 'spirit', xp: 10, per: 'week', times: 3 }] });
+  s.do.addHabits([{ name: 'Read', emoji: '📖', stat: 'mind', per: undefined }]);
+  const [{ id, emoji, stat, times }] = s.state.habits;
+  assert.deepEqual([id, emoji, stat, times], ['old', '🐙', 'spirit', 3]);
+});

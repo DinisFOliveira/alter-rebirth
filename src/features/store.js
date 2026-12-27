@@ -608,9 +608,9 @@ export function StoreProvider({ children }) {
         const fresh = [];
         for (const h of list) {
           if (habitLike([...s.habits, ...fresh], h.name)) continue;
-          // Back from the archive, it is how you made it now.
+          // Back from the archive, one you wrote yourself (it says how often) is how you made it now. A suggestion brings yours back as it was.
           const back = reviveOrMake(archived, withGoal(h), sessionsPerWeek(s.training));
-          fresh.push({ ...withTimes(back, h.times ?? timesOf(back), dayKey()), emoji: h.emoji ?? back.emoji, stat: h.stat ?? back.stat });
+          fresh.push(h.times == null ? back : { ...withTimes(back, h.times, dayKey()), emoji: h.emoji ?? back.emoji, stat: h.stat ?? back.stat });
         }
         const back = new Set(fresh.map((h) => h.id));
         const habits = [...s.habits, ...fresh];
