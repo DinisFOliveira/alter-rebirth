@@ -332,7 +332,7 @@ function gapBefore(state, id, day) {
 const NOD_EVERY = 21;
 const BEST = ['A new best on {exercise}. I felt that one.', '{exercise}: a new best. So that is what that noise was.', '{exercise} went up. So did I.', 'New best on {exercise}. Somebody write that on a wall.', 'A new best on {exercise}. The old you is a little annoyed.', '{exercise}: new record. I would know, I was under it too.'];
 const AFTER = ['{sets}. Now eat something and sit down.', '{sets}. I did not lift anything and I am tired.', 'I counted {sets} from in here. Well done.', '{sets}. Tomorrow you will know exactly where they went.', '{sets}. That one is in the bank.'];
-const DID = ['{habit}, done. I saw.', '{habit}. Good.', 'I felt that. {habit}.', 'That was {habit}. One less.', '{habit} at {time}. Noted.', '{habit} is in. What else?', 'So that was {habit}. Not so bad.', 'Thank you for {habit}. I needed that.'];
+const DID = ['{habit}, done. I saw.', '{habit}. Good.', 'I felt that. {habit}.', 'That was {habit}. One less.', '{habit} at {time}. Noted.', 'One more in: {habit}. What else?', 'So that was {habit}. Not so bad.', 'Thank you for {habit}. I needed that.'];
 
 /** The last thing you ticked or trained, while it is still fresh: { key, text } or null. */
 export function justDid(state, now, heard) {
@@ -354,7 +354,7 @@ export function justDid(state, now, heard) {
   const key = `did:${id} ${day}`;
   if (!isWeekly(habit)) {
     const gap = gapBefore(state, id, day);
-    if (gap >= AWAY && !isVacation(state, shiftDay(day, -1))) return { key, text: `${habit.name} is back. It had been ${gap} days.` };
+    if (gap >= AWAY && !isVacation(state, shiftDay(day, -1))) return { key, text: `${habit.name} again. It had been ${gap} days.` };
     const run = streakTo(state, id, day);
     if (run >= 5 && run % 5 === 0) return { key, text: `${habit.name}, ${run} days in a row. I am not saying anything. I am just saying.` };
   }

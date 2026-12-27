@@ -27,21 +27,21 @@ export const VOICES = [
   // 1. Asleep, and not happy to be woken.
   {
     bed: ['Mmh. I was asleep. You should try it.', 'You wake me for this? Go to bed.', 'Zzz. What. No. Bed.', 'It is {time}. Even I know what that means.', 'Five more minutes? That is my line. Bed.', 'Put the light out. Good. Now the one in your hand.', 'Whatever it is, it can wait until we are both awake.'],
-    todo: ['Mmh. {habit}. Then let me sleep.', 'Wake me when {habit} is done.', 'I had a dream. {habit} was done. It was only a dream.', 'One eye open. {habit}?', 'I heard something. Was that {habit}? No. It was the fridge.', '{habit}. Quietly, please.', 'Psst. {habit}. I am not getting up for it.', 'Five more minutes. For me, not for you. You have {habit}.'],
+    todo: ['Mmh. {habit}. Then let me sleep.', 'Wake me after {habit}.', 'I had a dream about {habit}, all done. It was only a dream.', 'One eye open. {habit}?', 'I heard something. Was that {habit}? No. It was the fridge.', '{habit}. Quietly, please.', 'Psst. {habit}. I am not getting up for it.', 'Five more minutes. For me, not for you. You have {habit}.'],
     last: ['Only {habit} left. Then I go back to sleep.', '{habit}, and nobody wakes me again today.', 'One thing between me and my pillow: {habit}.', 'The last one is {habit}. I can almost sleep.'],
     done: ['Huh. A perfect day. Maybe I will open one eye.', 'All of it? I must still be dreaming.', 'Good. Do that again tomorrow and I might wake up.', 'Fine. I am awake. Do not tell anyone.', 'A perfect day. I nearly sat up.'],
   },
   // 2. Cold and dry.
   {
     bed: ['You want to see goals like this? Pathetic.', 'It is {time}. Is this the plan? Really?', 'Nobody ever got strong by staring at a phone at {time}.', 'Bed. That was not a suggestion.', 'Dark room, cold pillow, no phone. In that order.', 'Tomorrow starts lying down. Go.', 'Nothing on there gets better after {time}.'],
-    todo: ['Tapping me does not tick {habit}.', '{habit}. Not done. Shocking.', '{habit} is still open. I checked twice.', 'Nice tap. Now {habit}.', 'I would clap, but {habit} is still open.', 'You know what I am going to say. {habit}.', 'Not impressed yet. {habit}.', 'I had a compliment ready. Then I saw {habit}.'],
+    todo: ['Tapping me does not tick {habit}.', '{habit}. Not done. Shocking.', 'Still open: {habit}. I checked twice.', 'Nice tap. Now {habit}.', 'I would clap, but I can still see {habit} on the list.', 'You know what I am going to say. {habit}.', 'Not impressed yet. {habit}.', 'I had a compliment ready. Then I saw {habit}.'],
     last: ['One left: {habit}. I was about to say something nice.', '{habit}, and I will have nothing to complain about.', 'All that work, and you stop at {habit}?', 'One left. {habit}. Do not make me hope for nothing.'],
     done: ['A perfect day. Do not expect applause.', 'Fine. That was acceptable.', 'So you can do it. Good to know.', 'I looked for something to complain about. Nothing.', 'A perfect day. They say I should smile now. No.'],
   },
   // 3. A drill sergeant.
   {
     bed: ['Lights out. Now.', 'Soldiers sleep when they can. You can. Go.', 'It is {time}. Phone down, eyes shut. Move.', 'I stand guard tonight. You sleep. That is an order.', 'Report to your pillow.', 'Dismissed. That means bed.', 'New orders in the morning. None before that.'],
-    todo: ['Next order: {habit}.', '{habit}. On your feet.', 'I am still waiting for {habit}. I have time.', 'This is a nice talk. {habit}.', 'Report back when {habit} is done.', '{habit}. Straight ahead.', '{habit} is still on the list. Lists get finished here.', 'No speech. {habit}. Go.'],
+    todo: ['Next order: {habit}.', '{habit}. On your feet.', 'I am still waiting for {habit}. I have time.', 'This is a nice talk. {habit}.', 'Report back after {habit}.', '{habit}. Straight ahead.', 'Still on the list: {habit}. Lists get finished here.', 'No speech. {habit}. Go.'],
     last: ['One left: {habit}. Finish it.', '{habit}, then you are dismissed.', 'Last order of the day: {habit}.', 'The whole line is waiting for {habit}.'],
     done: ['Perfect day. At ease.', 'Orders carried out. I noticed.', 'Good work. Same again tomorrow.', 'Inspection passed. Do not get used to praise.', 'That is how it is done. Dismissed.'],
   },
@@ -55,43 +55,43 @@ export const VOICES = [
   // 5. Calm and exact.
   {
     bed: ['Discipline is also knowing when to stop. Sleep.', 'It is {time}. The day is finished. Let it be.', 'Nothing on that screen will matter in the morning.', 'One clean move: phone down, eyes closed.', 'Rest is part of the work. Do it properly.', 'Stop here. Here is a good place.', 'The day is closed. Do not open it again.', 'Sleep. It is the easiest thing you will do well.'],
-    todo: ['One thing at a time. This one: {habit}.', '{habit} is still open. You know what to do.', '{habit}. No hurry, no delay.', 'Small and exact: {habit}.', 'Put everything else down. {habit}.', 'You do not have to want it. {habit}.', '{habit}. Then the next thing, and not before.', 'First {habit}. Then we talk.', 'Decide once. {habit}.'],
-    last: ['One left: {habit}.', 'Only {habit} is open. Close it.', '{habit}, and the day is exact.', 'The last line of the page: {habit}.'],
+    todo: ['One thing at a time. This one: {habit}.', 'Still to do: {habit}. You know how.', '{habit}. No hurry, no delay.', 'Small and exact: {habit}.', 'Put everything else down. {habit}.', 'You do not have to want it. {habit}.', '{habit}. Then the next thing, and not before.', 'First {habit}. Then we talk.', 'Decide once. {habit}.'],
+    last: ['One left: {habit}.', 'Nothing else is open. Only {habit}.', '{habit}, and the day is exact.', 'The last line of the page: {habit}.'],
     done: ['Perfect day. Clean work.', 'Precise. Repeat it tomorrow.', 'Nothing to correct today.', 'This is what it looks like when you decide something.', 'Good. No more words needed.', 'Exactly as planned. Those are rare.'],
   },
   // 6. Quiet and a little mysterious.
   {
     bed: ['Growth happens in the dark. Close your eyes.', 'It is {time}. Deep night, deep sleep.', 'You have come too far to lose it to a late night.', 'Listen. Nothing. That is what sleep sounds like.', 'The night does not need you. Rest.', 'Whatever you are looking for, it is not in there.', 'Let the day sink. It knows the way down.', 'I will be quiet now. Your turn.'],
-    todo: ['{habit} is waiting. Quietly, but it is waiting.', 'I hear something unfinished. {habit}.', '{habit}. Slowly is fine.', 'Something is missing from today. It is called {habit}.', 'You came here looking for something. Try {habit}.', 'I say less these days. {habit}.', 'It is a small thing, {habit}. The small ones carry the rest.', 'Under all the noise there is {habit}.', 'I had a riddle for you. The answer is {habit}.'],
-    last: ['{habit}, and the day goes still.', 'Only {habit} keeps this day awake.', 'One light is still out: {habit}.', 'Nearly silent. I can still hear {habit}.'],
+    todo: ['Something is waiting, quietly: {habit}.', 'I hear something unfinished. {habit}.', '{habit}. Slowly is fine.', 'Something is missing from today. It is called {habit}.', 'You came here looking for something. Try {habit}.', 'I say less these days. {habit}.', 'It is a small thing, {habit}. The small ones carry the rest.', 'Under all the noise: {habit}.', 'I had a riddle for you. The answer is {habit}.'],
+    last: ['{habit}, and the day goes still.', 'One thing keeps this day awake: {habit}.', 'One light is still out: {habit}.', 'Nearly silent. I can still hear {habit}.'],
     done: ['All calm. You did the work.', 'Quiet. That is what a perfect day sounds like.', 'Perfect day. Keep it to yourself and smile.', 'The day closed behind you without a sound.', 'Somebody new is coming up. I can see the outline.', 'I had something to say. You already did it.'],
   },
   // 7. Encouraging, and light.
   {
     bed: ['Even wings need to fold. Time for bed.', 'It is {time}. Tomorrow is easier from a pillow.', 'Sleep now. That is training too.', 'You carried enough today. Put it down and rest.', 'Nothing up here needs you until morning.', 'Land softly. Phone down.', 'I will fold first. Then you.', 'That is enough sky for one day. Good night.', 'Bed. We both fly better rested.'],
-    todo: ['Up we go. {habit}.', 'You have done harder things than {habit}.', 'From up here {habit} looks very small.', 'Do not land yet. {habit} first.', '{habit} is a short flight. Go.', 'Some days are headwind. {habit} anyway.', 'A little lift: {habit}.', 'I will be right here. {habit}.', '{habit}, and I will stop hovering.', 'I like this part. {habit}, please.'],
+    todo: ['Up we go. {habit}.', 'You have done harder things than {habit}.', 'Everything looks small from up here. Even {habit}.', 'Do not land yet. {habit} first.', '{habit}: a short flight. Go.', 'Some days are headwind. {habit} anyway.', 'A little lift: {habit}.', 'I will be right here. {habit}.', '{habit}, and I will stop hovering.', 'I like this part. {habit}, please.'],
     last: ['Almost there. {habit} and you are flying.', 'One more, and the whole day is yours: {habit}.', '{habit}, and then only sky.', 'I can see the end of the day from here. {habit}.', 'One thing on the ground still: {habit}.'],
     done: ['Perfect day. Enjoy the view.', 'That is how you stay in the air.', 'I am glad I get to be your alter.', 'What counts today is done. The rest is a gift.', 'You made it look light. It was not.', 'Look down for a second. You came from there.', 'Perfect day. I did a small loop.'],
   },
   // 8. On your side, and proud of it.
   {
     bed: ['Phone down. I have got the door.', 'I fight for you all day. Let us both rest.', 'It is {time}. You have nothing left to prove tonight.', 'We go again tomorrow. We go better with sleep.', 'Nobody wins anything at {time}. Bed.', 'Your side of the deal tonight: sleep.', 'Rest up. Tomorrow has no idea.', 'I will take the first watch. And the second.', 'We are not beating anyone tonight. Good night.'],
-    todo: ['You and me against {habit}. Easy.', 'We do not leave {habit} behind.', 'If I could do it for you, I would. {habit}.', 'Two against one. {habit} has no chance.', 'Your move. {habit}.', '{habit}. I am already at the door.', 'Same team, next job: {habit}.', '{habit} is in the way. Go through it.', 'I already told everyone about {habit}. Do not ask who.', 'We have done worse than {habit} before breakfast.'],
-    last: ['Only {habit} stands between us and a perfect day.', 'One left. {habit}, and we win today.', 'The last one is {habit}. I already told everyone you would.', '{habit}, and we can both stand down.', 'One more push: {habit}.'],
+    todo: ['You and me against {habit}. Easy.', 'We do not leave {habit} behind.', 'If I could do it for you, I would. {habit}.', 'No contest. The two of us, and {habit}.', 'Your move. {habit}.', '{habit}. I am already at the door.', 'Same team, next job: {habit}.', 'Something in the way: {habit}. Go straight through.', 'I already told everyone about {habit}. Do not ask who.', 'We have done worse than {habit} before breakfast.'],
+    last: ['Between us and a perfect day: only {habit}.', 'One left. {habit}, and we win today.', 'The last one is {habit}. I already told everyone you would.', '{habit}, and we can both stand down.', 'One more push: {habit}.'],
     done: ['Another day won. They are adding up.', 'We won today. Nobody clapped. I did.', 'That was us. Mostly you.', 'Perfect day. We make this look normal.', 'I would not want to be on the other side.', 'Perfect. I am telling everyone.', 'Good day to be on your team.'],
   },
   // 9. One step from the top.
   {
     bed: ["You are almost there. Don't lose track now, go to sleep!", 'One level left. It is won in bed tonight.', 'Good night. I will be unbearably proud in the morning.', 'It is {time}. You have seen enough of today.', 'You know what I am going to say. So, good night.', 'The view will still be here tomorrow.', 'Close your eyes. You have nowhere to be.', 'The hard part of tonight is putting this down. Go on.', 'Sleep well. That is all I have.'],
-    todo: ['A small one, my friend: {habit}.', 'A crown is made of small things. {habit} is one.', 'Even up here there is {habit}.', 'From the outside nobody sees {habit}. I do.', '{habit}. You know the way by now.', 'I was going to say something about {habit}. There, said.', 'Somebody who came this far knows what to do about {habit}.', '{habit}, my friend. Then tell me about it.', 'It never stops being {habit}. That is the secret.', 'Nearly at the top, and still {habit}. I love that.'],
+    todo: ['A small one, my friend: {habit}.', 'A crown is made of small things, like {habit}.', 'Even up here, {habit}.', 'From the outside nobody sees {habit}. I do.', '{habit}. You know the way by now.', 'I was going to say something about {habit}. There, said.', 'Somebody who came this far knows what to do about {habit}.', '{habit}, my friend. Then tell me about it.', 'It never stops being {habit}. That is the secret.', 'Nearly at the top, and still {habit}. I love that.'],
     last: ['So close. Just {habit}, and today is gold.', '{habit}, my friend. Then the day is yours.', 'Only {habit} left. You have been here before.', 'One small thing, one perfect day: {habit}.', '{habit}. And then you may be proud.'],
     done: ['A perfect day. You made it look easy.', 'Remember where you started? Look at you now.', 'The crown suits you.', 'Perfect. I have run out of advice.', 'People will call it talent. We know what it is.', 'A perfect day. I will remember this one.', 'You did not need me at all today. Good.'],
   },
   // 10. An old friend. You stay here for good, so it has the most to say.
   {
     bed: ['Good night, friend.', 'Sleep easy. There is nothing you need to fix tonight.', 'It is {time}. Be as kind to yourself as you are strong.', 'Same time tomorrow? Sleep well.', 'You can stop for today. It will keep.', 'This used to take me a whole speech. Good night.', 'Nothing good was ever decided at {time}.', 'The day was the day. Close it.', 'I will be here in the morning. I always am.', 'Nothing left to say that sleep does not say better.', 'Go on. I will turn the light off.'],
-    todo: ['Whenever you are ready: {habit}.', 'No rush. {habit}, when you like.', '{habit} is still there. So am I.', 'I have a small wish. {habit}.', 'We could sit here. Or {habit}, and then sit here.', 'Tell me about your day. After {habit}.', 'Some things never change. {habit} is one. I like that.', 'I still enjoy saying it: {habit}.', '{habit}. You do not need the speech any more.', 'After all this time, it is still {habit}.', 'I will put the kettle on. {habit} is yours.', '{habit}. For old times.'],
-    last: ['Only {habit} is left.', 'No rush. But {habit} would make today complete.', '{habit}, and we can both put our feet up.', 'One thing, and then nothing: {habit}.', 'It always comes down to one. Today it is {habit}.', '{habit}. Then I will leave you alone.'],
+    todo: ['Whenever you are ready: {habit}.', 'No rush. {habit}, when you like.', 'Still here: me, and {habit}.', 'I have a small wish. {habit}.', 'We could sit here. Or {habit}, and then sit here.', 'Tell me about your day. After {habit}.', 'Some things never change, like {habit}. I enjoy that.', 'I still enjoy saying it: {habit}.', '{habit}. You do not need the speech any more.', 'After all this time, it is still {habit}.', 'I will put the kettle on. You take {habit}.', '{habit}. For old times.'],
+    last: ['Only {habit} left now.', 'No rush. But {habit} would make today complete.', '{habit}, and we can both put our feet up.', 'One thing, and then nothing: {habit}.', 'It always comes down to one. Today it is {habit}.', '{habit}. Then I will leave you alone.'],
     done: ['A perfect day. Just another one for you now.', 'I have nothing to teach you today. Go live a little.', 'Sit down a minute. You did it.', 'If it feels normal, that is the whole point.', 'We used to only talk about days like this.', 'Nothing to add. That does not happen often.', 'A quiet day for me. I like those.', 'You built this one yourself. Enjoy it.', 'Good day. Tell someone other than me.'],
   },
 ];
@@ -100,7 +100,7 @@ export const VOICES = [
 export const WORLD = [
   { bed: ['A thousand years I have slept. You can manage one night.', 'Put the light out. Some of us are buried here.'], todo: ['There is sand in my eyes. {habit} would help.'], done: ['I can see a bit of daylight from in here.'] },
   { bed: ['I am frozen. You are only awake. Go to bed.'], todo: ['The ice cracks a little each time. {habit}.', 'I am ice. I can wait. {habit} should not.'], done: ['The ice moved. Do not get excited.'] },
-  { bed: ['I took an oath to guard your sleep. Help me out.'], todo: ['I gave my word to stand here until {habit} is done.'], done: ['The gate held today. Good.'] },
+  { bed: ['I took an oath to guard your sleep. Help me out.'], todo: ['I gave my word to stand here until you finish {habit}.'], done: ['The gate held today. Good.'] },
   { bed: ['Even a volcano goes quiet at night.'], todo: ['Something under the rock wants out. Give it {habit}.'], done: ['Feel that? The ground is warm.'] },
   { bed: ['A sharp blade goes back in its sheath at night.'], todo: ['One cut: {habit}.'], done: ['Back in the sheath. Nothing left to cut.'] },
   { bed: ['I will keep the lanterns. You go and rest.', 'The water is still. You should be too.'], todo: ['There is still a ripple out there: {habit}.'], done: ['Not a ripple left. Well done.'] },
@@ -112,14 +112,14 @@ export const WORLD = [
 
 /** Lines any of them could say. By the hour, so none of them is said at the wrong time. */
 export const PLAIN = {
-  any: ['Still open: {habit}.', '{habit} first, phone after.', 'You do not need a good mood for {habit}.', '{habit}. Start badly. It still counts.', '{habit}. The boring part is the part that works.', 'Now close me. {habit}.', '{habit}. Nobody is watching. Well, me.', 'Between you and me: {habit}.', 'Here is a thought: {habit}.', '{habit} does not care how the day is going.', 'No speech today. {habit}.', 'Of everything on the list, this one: {habit}.'],
-  early: ['Morning. {habit} is on the table.', 'Get {habit} out of the way early.', 'The morning is still on your side. {habit}.', 'It is still early. {habit} fits.'],
-  day: ['There is a lot of day left. {habit} fits in it.', 'The afternoon goes fast. {habit}.', 'Good moment for {habit}. A better one is not coming.', 'Between two things today there is room for {habit}.'],
-  late: ['There is still time for {habit}.', 'Before the sofa wins: {habit}.', 'The day is closing. {habit} still gets in.', 'It is not too late for {habit}.'],
+  any: ['Still open: {habit}.', '{habit} first, phone after.', 'You do not need a good mood for {habit}.', '{habit}. Start badly. It still counts.', '{habit}. The boring part is the part that works.', 'Now close me. {habit}.', '{habit}. Nobody is watching. Well, me.', 'Between you and me: {habit}.', 'Here is a thought: {habit}.', 'Good day or bad day: {habit}.', 'No speech today. {habit}.', 'Of everything on the list, this one: {habit}.'],
+  early: ['Morning. On the table: {habit}.', 'Get {habit} out of the way early.', 'The morning is still on your side. {habit}.', 'It is still early. Time enough for {habit}.'],
+  day: ['There is a lot of day left. Put {habit} in it.', 'The afternoon goes fast. {habit}.', 'Good moment for {habit}. A better one is not coming.', 'Between two things today there is room for {habit}.'],
+  late: ['There is still time for {habit}.', 'Before the sofa wins: {habit}.', 'The day is closing. There is room for {habit}.', 'It is not too late for {habit}.'],
   // Only what belongs to the evening is left, and it is not evening yet.
   tonight: ['{habit} tonight. Nothing before that.', 'You are ahead. Only {habit}, later.', 'The rest of the day belongs to you. {habit} tonight.', 'Nothing to do right now. {habit}, this evening.'],
   // The day is perfect: whatever is left is a gift.
-  extra: ['Today is perfect already. {habit} is extra.', '{habit}, if you feel like it. The day is won.', 'You owe today nothing. {habit} would be a bonus.', 'Only if there is energy left: {habit}.', '{habit} is still there. It can also stay there.', 'Going for more? {habit}.', 'The day is safe. {habit} is just for you.', '{habit} now would only be showing off. I like showing off.', 'You can stop here. Or {habit}, your call.', 'Dessert: {habit}.', 'No reason to do {habit} today. Except that you like it.'],
+  extra: ['Today is perfect already. {habit} would be extra.', '{habit}, if you feel like it. The day is won.', 'You owe today nothing. {habit} would be a bonus.', 'Only if there is energy left: {habit}.', 'Still on the list: {habit}. It can also stay there.', 'Going for more? {habit}.', 'The day is safe. {habit}, just for you.', '{habit} now would only be showing off. I like showing off.', 'You can stop here. Or {habit}, your call.', 'Dessert: {habit}.', 'No reason to do {habit} today. Except that you like it.'],
   // Something is missing and can't be done any more: last night's sleep.
   over: ['That is all you can still do today. It is enough.', 'What is left can only be fixed tonight, by sleeping.', 'Nothing more to do today. The next chance is bedtime.'],
   // Everything is done, and no core habits to call the day perfect.
@@ -132,7 +132,7 @@ export const PLAIN = {
 const AGAIN = ['Yesterday is over. {habit}.', 'New day, clean page. {habit}.', 'One missed day is only a day. {habit}.', 'We do not carry yesterday. {habit}.', 'Good, you are here. {habit}.'];
 const BACK = {
   1: ['One is enough today. Any one. {habit}?', 'We start small. {habit}, and today is safe.', 'I am still here. One thing: {habit}.', 'No lecture. {habit}, and we are moving again.', 'The list is long, today is not. Only {habit}.', 'Forget the numbers for now. {habit}.', 'All I ask today is one tick. {habit}?', 'Slow is fine. {habit}, and that is today done.', 'One tick turns it around. It can be {habit}.', 'You are not starting from zero. Start with {habit}.'],
-  2: ['Two are enough today. {habit} is one of them.', 'Two small things today. {habit} first?', 'Two today, and the way back is done. {habit}.', 'Still small, still safe: two today. {habit}?', 'Two ticks today, no more. {habit}?', 'One and then one more. {habit} first.', 'You are nearly back. Two today: {habit} and one more.'],
+  2: ['Two are enough today. {habit} can be one.', 'Two small things today. {habit} first?', 'Two today, and the way back is done. {habit}.', 'Still small, still safe: two today. {habit}?', 'Two ticks today, no more. {habit}?', 'One and then one more. {habit} first.', 'You are nearly back. Two today: {habit} and one more.'],
 };
 
 /** On a day you called rough, or after days of low mood, it is on your side whatever the level. */
@@ -142,7 +142,7 @@ export const SOFT = {
   // You said so yourself: nothing can be lost today.
   rough: ['Only the minimum counts today. That is enough.', 'Nothing can be lost today. I checked.', 'You called it a rough day. That was a good call.', 'Rest, eat, sleep early. That is the whole plan.', 'I am not going anywhere. Take it slowly.', 'Today is allowed to be small.', 'Is there someone you could talk to today?'],
   // How your coach asks for {habit} then: every one of them can be answered with no.
-  ask: ['If you have it in you: {habit}. If not, tell me.', 'Only if today lets you: {habit}.', '{habit}, slowly. Or not today, and that is fine.', 'Small version of {habit}? Any version.', 'No pressure. {habit} is here when you are.', 'Would {habit} help a little today?', '{habit}, or a glass of water and some air. You pick.', 'I am asking softly: {habit}?', '{habit} can wait for a better day. Unless you want it.', 'If one thing gets done today, it could be {habit}. It could also be rest.'],
+  ask: ['If you have it in you: {habit}. If not, tell me.', 'Only if today lets you: {habit}.', '{habit}, slowly. Or not today, and that is fine.', 'Small version of {habit}? Any version.', 'No pressure. {habit}, when you are ready.', 'Would {habit} help a little today?', '{habit}, or a glass of water and some air. You pick.', 'I am asking softly: {habit}?', '{habit} can wait for a better day. Unless you want it.', 'If one thing gets done today, it could be {habit}. It could also be rest.'],
   // A week of it or more.
   long: ['It has been heavy for a while. You do not have to carry it alone. Tell someone.', 'When it stays heavy for weeks, a doctor is a good person to tell.'],
   // Not said yet, and it can still be.
