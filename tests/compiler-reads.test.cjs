@@ -98,3 +98,24 @@ test('nothing that can be missing is read before it is checked', () => {
   assert.ok(seen > 50);
   assert.deepEqual([...new Set(found)], []);
 });
+
+test('no screen reads the clock by itself: the compiler would keep that moment for as long as the app is open', () => {
+  const found = [];
+  const reads = ({ callee, arguments: given }) =>
+    !given.length && (types.isIdentifier(callee, { name: 'dayKey' }) || types.isIdentifier(callee, { name: 'nowHHMM' }) || pathOf(callee) === 'Date.now');
+  for (const file of filesIn(inRoot('src'))) {
+    const source = fs.readFileSync(file, 'utf8').replace(/\r\n/g, '\n');
+    if (!/from 'react'/.test(source)) continue;
+    eachComponent(parse(source, file), (name, component) => {
+      if (!/^([A-Z]|use[A-Z])/.test(name || '')) return;
+      const look = (path, read) => {
+        if (read && path.getFunctionParent()?.node === component.node) found.push(`${path.node.loc.start.line} ${name}`);
+      };
+      component.traverse({
+        CallExpression: (path) => look(path, reads(path.node)),
+        NewExpression: (path) => look(path, types.isIdentifier(path.node.callee, { name: 'Date' }) && !path.node.arguments.length),
+      });
+    });
+  }
+  assert.deepEqual(found, []);
+});
