@@ -73,3 +73,17 @@ test('saving an entry without touching its amount leaves its numbers as they wer
     assert.deepEqual(entryTotals({ ...food, ...saved[0][2] }), entryTotals(food), food.serving);
   }
 });
+
+test('the goal sheet starts from what you weigh now, not from the weight of the goal before', () => {
+  const goal = { mode: 'custom', aim: 'lose', activity: 'light', weekly: -0.5, sex: 'male', age: 30, heightCm: 178, weightKg: 84, goalKg: 72, split: 'protein', set: '2026-09-01' };
+  const weight = (weights) => {
+    const state = { ...person, body: { ...person.body, weights }, nutrition: { ...person.nutrition, goal } };
+    const sheet = openSheet('GoalSetupSheet', { visible: true, onClose() {} }, { state });
+    for (const label of ['📉  Lose weight', 'Lightly active', 'Lose 0.5 kg a week']) sheet.find(label).onPress();
+    sheet.find('Next').onPress();
+    return sheet.find('Current weight').value;
+  };
+  assert.equal(weight({ '2026-09-01': 84, '2026-12-24': 75.6 }), '75.6');
+  assert.equal(weight({ '2026-08-20': 86 }), '84', 'nothing newer on the scale');
+  assert.equal(weight({}), '84');
+});
