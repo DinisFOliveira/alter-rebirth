@@ -57,7 +57,14 @@
     "plugins": [
       "./plugins/with-android.js",
       "./plugins/android-widget.js",
-      "expo-router",
+      [
+        "expo-router",
+        {
+          "asyncRoutes": {
+            "web": false
+          }
+        }
+      ],
       [
         "expo-splash-screen",
         {
@@ -215,11 +222,6 @@
       "reactCompiler": true
     },
     "extra": {
-      "router": {
-        "asyncRoutes": {
-          "web": true
-        }
-      },
       "eas": {
         "projectId": "3ab215ed-730c-4123-b67c-b19f896ae106"
       }
