@@ -75,7 +75,7 @@ function Taking({ first, photos, today, demo, onClose, onKept }) {
     const then = mine.find((key) => !kept.includes(key));
     setTaken(null);
     if (then) setPose(then);
-    else onKept(pose);
+    else onKept(first);
   };
 
   const title = <SheetTitle onClose={onClose} color="#000000">{POSES.find((p) => p.key === pose).label}</SheetTitle>;
