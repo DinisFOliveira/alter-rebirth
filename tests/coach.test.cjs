@@ -160,6 +160,10 @@ test('every line is filled in, short, and not the one of yesterday', () => {
   }
 });
 
+test('under the name of a habit, a reminder never says that name again', () => {
+  for (const lines of [...coachLines.COACH.own, coachLines.GENTLE.own]) for (const l of lines) assert.ok(!l.includes('{') && l.length <= 45, l);
+});
+
 test('the reminders of a day, by mode and by how it is going', () => {
   const reminded = {
     ...nothingDone,
