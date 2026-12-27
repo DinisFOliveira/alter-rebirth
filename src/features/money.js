@@ -210,7 +210,8 @@ const monthLog = (state, day) => (state.money?.log && byMonth(state.money.log)[d
 export function dayAllowance(state, day) {
   const month = day.slice(0, 7);
   const budget = monthBudget(state, month, day);
-  if (!budget) return null;
+  // 0 is a budget too: the fixed costs take all of it.
+  if (budget == null) return null;
   const from = monthStart(state, month, day);
   const last = lastDayOf(month);
   const before = sum(monthLog(state, day).filter((e) => e.day < day));
