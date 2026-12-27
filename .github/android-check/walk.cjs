@@ -346,6 +346,8 @@ async function ask(where, method, body, key) {
       const toggle = seen().find((n) => /Switch/.test(n.kind) && n.bottom > n.top);
       shell(`input tap ${Math.round(toggle.x)} ${Math.round(toggle.y)}`);
       await sleep(4000);
+      // Health Connect introduces itself the first time any app asks.
+      if (find('Get started')) await tap('Get started', 3000);
       shot('health-asks');
       fs.writeFileSync(path.join(out, 'health-asks.txt'), seen().filter((n) => n.text || n.label).map((n) => `${n.kind} | ${n.text} | ${n.label}`).join('\n'));
       await tap(/^Allow all/, 1200);
