@@ -564,6 +564,14 @@ export const tipsKey = (name) => tipsPage(name) || nameKey(name || '');
 /** Your own for that page, oldest first: [{ id, name, text, part? }]; `part` is the title of the one it goes under. */
 export const tipsOf = (state, key) => (Array.isArray(state.tips?.[key]) ? state.tips[key] : []);
 
+const SAID = 96; // letters your alter gets through in one breath
+
+/** The tips about a habit that are short enough to be said out loud, yours first: ["Cleanser: Gentle, twice a day."]. */
+export function spokenTips(state, name) {
+  const given = (TIPS[tipsPage(name)]?.parts ?? []).filter(([title]) => title !== LEAVE).flatMap(([, tips]) => tips);
+  return [...tipsOf(state, tipsKey(name)).map((t) => [t.name, t.text]), ...given].filter(([, text]) => text).map(([what, how]) => `${what}: ${how}`).filter((line) => line.length <= SAID && !/[{}\n]/.test(line));
+}
+
 /** All the pages, by area, to look through: how you look first, then in the order the habits are suggested. */
 export function tipsIndex() {
   const looks = Object.keys(LOOKS_TIPS);

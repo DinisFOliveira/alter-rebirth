@@ -85,3 +85,20 @@ test('what it says at each hour, level and kind of day', () => {
   }
   assert.ok(say(person({ habits: [] }), timeAt(12), 1).text);
 });
+
+test('now and then it says a tip about the habit that is missing, yours too, and never on a bad day', () => {
+  const { spokenTips } = feature('habitTips');
+  const only = (x) => person({ habits: [habit('c', 'Creatine', { when: 'day' })], program: { coreIds: ['c'] }, ...x });
+  const heard = (state, now) => new Set(Array.from({ length: 200 }, (_, i) => alterLines.pickLine(state, now, 5, null, i / 200).text));
+  const mine = { Creatine: [{ id: 'a', name: 'Mug', text: 'In the coffee, before I leave.' }, { id: 'b', name: 'Long', text: 'x'.repeat(200) }, { id: 'c', name: 'Just a name', text: '' }] };
+  const said = heard(only({ tips: mine }), timeAt(13));
+  assert.ok(said.has('Mug: In the coffee, before I leave.'));
+  const tips = spokenTips({ tips: mine }, 'Creatine');
+  assert.ok(tips.every((t) => t.length <= 96));
+  const share = [...said].filter((l) => tips.includes(l)).length;
+  assert.ok(share > 2 && share < said.size / 2, `${share} of ${said.size}`);
+  for (const [state, now] of [[only({ tips: mine, badDays: { [today]: true } }), timeAt(13)], [only({ tips: mine }), timeAt(23, 50)], [only({ tips: mine, completions: { [today]: ['c'] } }), timeAt(13)]])
+    assert.ok(![...heard(state, now)].some((l) => tips.includes(l)));
+  // A habit only you know has none, and still has something to say.
+  assert.deepEqual(spokenTips({}, 'Juggling'), []);
+});
