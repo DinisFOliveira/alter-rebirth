@@ -22,9 +22,9 @@ import { eur } from './money';
 import { libraryProgram } from './programs';
 
 const STEPS = [
-  ['1', 'Send the prompt to an AI', 'Copy it below and paste it in a new chat: ChatGPT, Claude, Gemini or another.'],
-  ['2', 'Answer its questions', 'About 8 short rounds: goal, body, daily life, training, food, habits, money and your alter. It estimates what you don’t know, then makes a PDF.'],
-  ['3', 'Import the plan', 'Pick the PDF here, or paste the plan code it also gives you in the chat.'],
+  ['1', 'Send the prompt to an AI', 'In a new chat: ChatGPT, Claude, Gemini or another.'],
+  ['2', 'Answer its questions', 'About 8 short rounds. It estimates what you don’t know, then makes a PDF.'],
+  ['3', 'Import the plan', 'Pick the PDF here, or paste the code it gives you in the chat. The whole app follows it.'],
 ];
 
 /** A date with the year when it isn't this year: "4 Jan 2027". */
@@ -258,8 +258,8 @@ function SetupBody({ onClose }) {
         <Text style={styles.section}>HOW IT WORKS</Text>
         <Card>
           <Text style={styles.lead}>
-            The app can follow a plan made for you: any length, with your own phases, calories, training program and starting
-            weights, sleep times, habits, what you want to quit, and your money: a budget, fixed costs and savings goals.
+            A plan made for you, as long as you like: calories, training with starting weights, sleep, habits, what you want to
+            quit, and your money.
           </Text>
           {STEPS.map(([n, title, text]) => (
             <View key={n} style={styles.step}>
@@ -272,10 +272,6 @@ function SetupBody({ onClose }) {
               </View>
             </View>
           ))}
-          <Text style={[styles.small, { marginTop: 12 }]}>
-            Then the app adapts: calories, macros and phases in Train › Food, your program and first weights on Train, reminder
-            times, the core habits that make a perfect day, your quit timers, and what is safe to spend on Money.
-          </Text>
         </Card>
 
         <Text style={styles.section}>THE PROMPT</Text>

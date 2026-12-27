@@ -56,7 +56,11 @@ function SpendsBody({ day, cat, onClose }) {
       <Text style={styles.total}>{eur(total)}</Text>
       {allowance != null ? (
         <Text style={styles.sub}>
-          {allowance > 0 ? `${fixed ? `${eur(total - fixed)} ` : ''}of ${eur(allowance)} that day had` : 'The month had nothing left that day'}
+          {allowance > 0
+            ? `${fixed ? `${eur(total - fixed)} ` : ''}of ${eur(allowance)} ${day === today ? 'today has' : 'that day had'}`
+            : day === today
+              ? 'The month has nothing left'
+              : 'The month had nothing left that day'}
           {fixed ? `, plus ${eur(fixed)} of fixed costs` : ''}
         </Text>
       ) : null}
@@ -70,7 +74,7 @@ function SpendsBody({ day, cat, onClose }) {
             </View>
           )}
           {d.items.map((e) => (
-            <SpendRow key={e.id || `${e.name}${e.day}`} e={e} onPress={() => openTab?.('spend', { entry: e })} />
+            <SpendRow key={e.id || `${e.name}${e.day}`} e={e} within={cat} onPress={() => openTab?.('spend', { entry: e })} />
           ))}
         </View>
       ))}
@@ -81,7 +85,7 @@ function SpendsBody({ day, cat, onClose }) {
           <Button label="＋ Add a spend" onPress={() => openTab?.('spend', { day })} />
           {!logged ? (
             <View style={{ alignItems: 'center' }}>
-              <TextLink label={claimed ? 'Undo the no-spend day' : 'I spent nothing that day ✓'} onPress={() => setNoSpend(day, !claimed)} />
+              <TextLink label={claimed ? 'Undo the no-spend day' : day === today ? 'Nothing today ✓' : 'I spent nothing that day ✓'} onPress={() => setNoSpend(day, !claimed)} />
             </View>
           ) : null}
         </View>
@@ -90,12 +94,12 @@ function SpendsBody({ day, cat, onClose }) {
   );
 }
 
-/** One spend. A subscription's charge is worked out, so there is nothing to change on it here. */
-function SpendRow({ e, onPress }) {
+/** One spend. A subscription's charge is worked out, so there is nothing to change on it here. `within`: the category the page is about. */
+function SpendRow({ e, within, onPress }) {
   const c = catInfo(e.cat);
   const fixed = e.cat === 'subs';
   const name = e.name || e.note || c.label;
-  const sub = [name !== c.label ? c.label : null, e.src === 'pay' ? 'Apple Pay' : e.src === 'watch' ? 'Apple Watch' : null].filter(Boolean).join(' · ');
+  const sub = [name !== c.label && !within ? c.label : null, e.src === 'pay' ? 'Apple Pay' : e.src === 'watch' ? 'Apple Watch' : null].filter(Boolean).join(' · ');
   return (
     <Pressable
       onPress={onPress}
