@@ -1,0 +1,74 @@
+/** Protects streaks: days away and rough days let off, weekly habits, and two quits that reach the same milestone together. */
+const assert = require('node:assert/strict');
+const test = require('node:test');
+const { createApp, setNow } = require('./harness.cjs');
+
+const app = createApp();
+const { dates, feature, store } = app;
+const { shiftDay } = dates;
+const habitStats = feature('habitStats');
+const today = '2026-12-24';
+const now = setNow(today, '00:00');
+const daysAgo = (n) => shiftDay(today, -n);
+
+const ticked = (ago, x) => {
+  const completions = {};
+  for (const n of ago) completions[daysAgo(n)] = ['h'];
+  return { habits: [], completions, badDays: {}, vacations: [], ...x };
+};
+const range = (from, to) => Array.from({ length: to - from + 1 }, (_, i) => from + i);
+const read = { id: 'h', name: 'Read' };
+const streak = (s) => store.habitStreak(s, 'h', now);
+const stats = (s) => habitStats.habitStats({ ...s, habits: [read], parts: {}, training: { sessions: {}, programs: [] } }, read, today);
+test('every day, today still open, and days let off', () => {
+  assert.equal(streak(ticked([])), 0);
+  assert.equal(streak(ticked([0, 1, 2])), 3);
+  assert.equal(streak(ticked([1, 2, 4])), 2, 'today is still open');
+  assert.equal(streak(ticked([2, 3])), 0);
+  // 20 days, 5 of vacation, back today
+  const vacation = ticked([0, ...range(6, 25)], { vacations: [{ from: daysAgo(5), to: daysAgo(1) }] });
+  assert.equal(streak(vacation), 21);
+  assert.equal(stats(vacation).streak, 21);
+  assert.equal(stats(vacation).best, 21, 'and the best is never less');
+  assert.equal(streak(ticked(range(3, 9), { vacations: [{ from: daysAgo(2), to: null }] })), 7, 'still away');
+  assert.equal(streak(ticked([0, 2, 3], { badDays: { [daysAgo(1)]: true } })), 3);
+  assert.equal(streak(ticked([0, 3, 4], { badDays: { [daysAgo(1)]: true } })), 1, 'only the rough day is let off');
+  assert.equal(streak(ticked([], { vacations: [{ from: daysAgo(400), to: null }] })), 0);
+  assert.equal(stats(ticked([0, 1, 5, 6, 7])).best, 3);
+});
+
+test('once a week: a week with a vacation in it waits', () => {
+  const weekly = { id: 'h', name: 'Clean', per: 'week' };
+  const weeks = (s) => store.habitWeekStreak(s, 'h', now);
+  assert.equal(weeks(ticked([1, 8, 15])), 3);
+  assert.equal(weeks(ticked([1, 15])), 1);
+  assert.equal(weeks(ticked([1, 15], { vacations: [{ from: daysAgo(11), to: daysAgo(6) }] })), 2);
+  assert.equal(
+    habitStats.habitStats(
+      {
+        ...ticked([1, 15], { vacations: [{ from: daysAgo(11), to: daysAgo(6) }] }),
+        habits: [weekly],
+        parts: {},
+        training: { sessions: {}, programs: [] },
+      },
+      weekly,
+      today,
+    ).best,
+    2,
+  );
+});
+
+test('two quits from the same day both get their party', () => {
+  const life = feature('life');
+  const startedAt = now.getTime() - 7 * 864e5;
+  const quits = [
+    { id: 'a', name: 'Smoking', startedAt: startedAt },
+    { id: 'b', name: 'Sugar', startedAt: startedAt },
+  ];
+  const opened = app.storeWith({ quits, habits: [], completions: {} });
+  const first = life.quitToCheer(quits, now.getTime() + 1e3);
+  opened.do.markQuitCheered(first.id, first.at);
+  const second = life.quitToCheer(opened.state.quits, now.getTime() + 1e3);
+  assert.equal(first.at, second.at);
+  assert.notEqual(first.id, second.id);
+});
