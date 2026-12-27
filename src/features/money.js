@@ -20,7 +20,6 @@ import { daysBetween, shiftDay } from './dates';
 import { chargeDays, everyOf, nextCharge, yearlyCost } from './costDays';
 import { moneySaved } from './life';
 import { perObject } from './memo';
-import { weekStart } from './training';
 
 export const EMPTY_MONEY = { log: [], noSpend: {}, budget: null, income: null, subs: [], goals: [], wishes: [], movedKept: 0, accounts: [], worth: {}, stepSeen: 0, care: true };
 
@@ -464,16 +463,6 @@ export function lastMonthReview(state, today) {
     forgotten,
     rate: income && whole(first) ? (income - spent) / income : null,
   };
-}
-
-/** Totals for the last `n` weeks (Monday to Sunday), oldest first. */
-export function weeklyTotals(state, today, n = 8) {
-  const monday = weekStart(today);
-  return Array.from({ length: n }, (_, i) => {
-    const from = addDayKey(monday, -7 * (n - 1 - i));
-    const to = i === n - 1 ? today : addDayKey(from, 6);
-    return { from, total: sum(spendsBetween(state, from, to)) };
-  });
 }
 
 /** The subscriptions you still have: a cancelled one stays in the list for its past charges only. */

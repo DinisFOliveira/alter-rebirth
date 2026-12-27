@@ -10,7 +10,7 @@ const path = require('node:path');
 const [, , apk, out] = process.argv;
 const APP = JSON.parse(fs.readFileSync('app.json', 'utf8')).expo.android.package;
 const SERVER = 'https://alter-rebirth-leaderboard.krackeyy.workers.dev';
-const only = /only (new|pages|keyboard|board|data|health|remind|update)/.exec(process.env.MESSAGE || '')?.[1];
+const only = /only (new|pages|keyboard|board|data|health|remind|update|random)/.exec(process.env.MESSAGE || '')?.[1];
 fs.mkdirSync(out, { recursive: true });
 const report = [];
 const log = (...said) => {
@@ -89,9 +89,11 @@ async function step(name, run) {
 }
 let failed = 0;
 
-const start = async (wait = 7000) => {
+const start = async (wait = 7000, cover = false) => {
   shell(`am start -W -n ${APP}/.MainActivity`);
   await sleep(wait);
+  // The app opens on the alter: a tap takes it away. Under it is Today or the alter's own page.
+  if (!cover && find(/^Swipe up$/i)) await tap(/, level \d+$/, 1800);
 };
 const stop = async () => {
   shell(`am force-stop ${APP}`);
@@ -136,8 +138,20 @@ async function ask(where, method, body, key) {
 }
 
 (async () => {
-  adb('root');
-  adb('wait-for-device');
+  // An emulator that has just started sometimes refuses the first time.
+  for (let tries = 1; ; tries += 1) {
+    try {
+      adb('wait-for-device');
+      adb('root');
+      await sleep(3000);
+      adb('wait-for-device');
+      if (shell('id -u').trim() !== '0') throw new Error('not root yet');
+      break;
+    } catch (e) {
+      if (tries === 8) throw e;
+      await sleep(5000);
+    }
+  }
   // Early in the afternoon: at night the app opens on its sleep screen.
   const hour = new Date().getUTCHours() - 14;
   process.env.TZ = `Etc/GMT${hour < 0 ? hour : `+${hour}`}`;
@@ -176,8 +190,9 @@ async function ask(where, method, body, key) {
   if (!only || only === 'pages') {
     await step('full, page by page', async () => {
       await seed();
-      await start(9000);
+      await start(9000, true);
       shot('cover');
+      await tap(/, level \d+$/, 1800);
       await tap(/^Today, tab/, 2000);
       shot('today-1');
       shell('input swipe 540 1800 540 600 400');
@@ -209,8 +224,10 @@ async function ask(where, method, body, key) {
       if (!running()) throw new Error('back closed the app');
     });
     await step('settings', async () => {
-      for (let i = 0; i < 5; i += 1) shell('input swipe 540 700 540 1900 200');
-      await sleep(900);
+      for (let i = 0; i < 9 && !find('Settings'); i += 1) {
+        shell('input swipe 540 700 540 1900 200');
+        await sleep(700);
+      }
       await tap('Settings', 1800);
       shot('settings');
       await back();
@@ -223,7 +240,7 @@ async function ask(where, method, body, key) {
       shot('food');
       await tap(/^(\+|＋|Add|Log).*(food|Breakfast|Lunch|Snack|Dinner)?/i, 1800);
       shot('food-add');
-      const field = seen().find((n) => /EditText/.test(n.kind));
+      const field = find(/^Search foods/); // not the first field: the page behind has one too
       if (field) {
         shell(`input tap ${Math.round(field.x)} ${Math.round(field.y)}`);
         await sleep(900);
@@ -384,6 +401,8 @@ async function ask(where, method, body, key) {
       await tap(/^Today, tab/, 1500);
       const done = () => Object.values(saved().completions).reduce((sum, day) => sum + day.length, 0);
       const before = done();
+      shell('input swipe 540 1700 540 700 400');
+      await sleep(900);
       const circles = seen().filter((n) => /CheckBox/.test(n.kind) && n.y > 300 && n.y < 1900);
       log('     circles on the screen:', circles.map((n) => n.label || n.text).join(' / '));
       if (!circles.length) throw new Error('no circle to tick');
@@ -439,11 +458,37 @@ async function ask(where, method, body, key) {
     });
   }
 
+  if (!only || only === 'random') {
+    await step('two thousand taps at random', async () => {
+      // Without a network: nothing of this may reach the real leaderboard.
+      shell('svc wifi disable; svc data disable');
+      try {
+        await seed();
+        adb('logcat', '-b', 'crash', '-c');
+        for (let round = 1; round <= 5; round += 1) {
+          await start(6000);
+          shell(`monkey -p ${APP} --pct-touch 72 --pct-motion 24 --pct-nav 0 --pct-majornav 0 --pct-syskeys 0 --pct-appswitch 0 --pct-anyevent 0 --pct-trackball 0 --pct-flip 0 --pct-pinchzoom 4 --throttle 110 -s ${round * 31} 400 || true`);
+          await sleep(1500);
+          shot(`random-${round}`);
+          const crash = adb('logcat', '-b', 'crash', '-d', '-v', 'raw').trim();
+          if (crash.includes(APP)) {
+            fs.writeFileSync(path.join(out, 'random-crash.txt'), crash.slice(0, 20000));
+            throw new Error(`it crashed in round ${round}: ${crash.split('\n').find((line) => /Exception|Error/.test(line)) || ''}`);
+          }
+          if (find(/^Your data is still on this phone/)) throw new Error(`round ${round} ended on the crash screen`);
+        }
+        log('     habits after it:', saved().habits.length);
+      } finally {
+        shell('svc wifi enable; svc data enable');
+      }
+    });
+  }
+
   if (!only) {
     await step('with motion, the alter is alive', async () => {
       for (const scale of ['window_animation_scale', 'transition_animation_scale', 'animator_duration_scale']) shell(`settings put global ${scale} 1`);
       await seed();
-      await start(9000);
+      await start(9000, true);
       shot('alive-1');
       await sleep(1500);
       shot('alive-2');
