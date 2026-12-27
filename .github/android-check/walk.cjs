@@ -543,7 +543,8 @@ async function ask(where, method, body, key) {
       await tap(/^Today, tab/, 1500);
       const done = () => Object.values(saved().completions).reduce((sum, day) => sum + day.length, 0);
       const before = done();
-      const open = () => seen().filter((n) => /CheckBox/.test(n.kind) && n.y > 300 && n.y < 1900);
+      // Not one that ticks itself: those open what they need instead.
+      const open = () => seen().filter((n) => /CheckBox/.test(n.kind) && /^(Creatine|Read|Skincare|Meditate)/.test(n.label) && n.y > 300 && n.y < 1900);
       let circles = open();
       for (let i = 0; i < 6 && !circles.length; i += 1) {
         shell('input swipe 540 1700 540 1000 400');
