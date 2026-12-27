@@ -1,0 +1,43 @@
+name: Checks
+
+# Tests, types and lint on every push and pull request. Pushes to main are left to
+# testflight.yml, and a commit message with [skip ci] skips this too.
+
+on:
+  push:
+    branches-ignore: ["main", "native-check*"]
+  pull_request:
+
+permissions:
+  contents: read
+
+# A newer push to the same branch supersedes the checks still running.
+concurrency:
+  group: checks-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  checks:
+    name: Tests, types and lint
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 24
+          cache: npm
+      - name: Install
+        id: install
+        run: npm ci
+      # Each one runs even when another failed, to see everything at once.
+      - name: Tests
+        run: npm test
+      - name: Typecheck
+        if: ${{ !cancelled() && steps.install.outcome == 'success' }}
+        run: npx tsc --noEmit
+      - name: Lint
+        if: ${{ !cancelled() && steps.install.outcome == 'success' }}
+        run: npm run lint

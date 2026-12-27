@@ -230,7 +230,7 @@ export default function ReviewScreen({ day, header, onSaved }) {
     const run = reviewRun(journal, d);
     onSaved?.();
     if (run % 7 === 0 && draft.mood > LOW_MOOD) {
-      celebrate({ key: `review-${d}`, emoji: '🌙', title: `${run} reviews in a row`, sub: gain });
+      celebrate({ key: `review-${d}`, text: `${gain}  ·  ${run} reviews in a row` });
       return;
     }
     Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success).catch(() => {});

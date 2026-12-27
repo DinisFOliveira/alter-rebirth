@@ -48,7 +48,7 @@ export default function MoneyWallet({ now, today, live }) {
   useEffect(() => {
     if (!step || hide) return;
     markStep(step);
-    celebrate({ key: `step-${step}`, emoji: '💰', title: `${eur(step)} in your wallet` });
+    celebrate({ key: `step-${step}`, text: `${eur(step)} in your wallet` });
   }, [step, hide, markStep]);
 
   return (
@@ -192,7 +192,7 @@ function Goals({ today, nowMs }) {
       setPop(null);
       put(g.id, -real);
     };
-    if (g.saved < g.target && g.saved + amount >= g.target) celebrate({ key: `goal-${g.id}`, emoji: '🎯', title: `${g.name}: done!`, sub: `${eur(g.target)} saved` });
+    if (g.saved < g.target && g.saved + amount >= g.target) celebrate({ key: `goal-${g.id}` }); // the jar says the rest
     else if (amount > 0) {
       Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Medium).catch(() => {});
       setPop({ id: g.id, n: (pop?.n || 0) + 1, amount });

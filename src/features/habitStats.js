@@ -282,24 +282,10 @@ export function milestonesToCheer(state, today) {
   });
 }
 
-const WORDS = {
-  7: 'It has roots now.',
-  21: 'It is starting to feel normal.',
-  50: 'This is just something you do.',
-  100: 'Three digits. Few people get here.',
-  200: 'Two hundred small wins.',
-  365: "A whole year's worth.",
-  500: 'This is who you are.',
-  1000: 'One thousand. Nothing to add.',
-};
-const PLANTS = ['🌱', '🌱', '🌿', '🌷', '🌳'];
-
 /** The words of the party for one or more milestones at once. */
-export function milestoneParty(state, list, today) {
+export function milestoneParty(list) {
   const key = `habit-${list.map((x) => `${x.habit.id}-${x.times}`).join('-')}`;
-  if (list.length > 1) return { key, emoji: '🌳', title: `${list.length} milestones`, sub: list.map((x) => `${x.habit.name} ${x.times}`).join(' · ') };
-  const [{ habit, times }] = list;
-  return { key, emoji: PLANTS[habitStats(state, habit, today).stage], title: `${habit.name}, ${times} times`, sub: WORDS[times] ?? 'And still going.' };
+  return { key, text: list.map((x) => `${x.habit.name}, ${x.times} times`).join('  ·  ') };
 }
 
 // ---------- What goes with your fuller days ----------
