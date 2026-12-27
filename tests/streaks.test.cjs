@@ -98,3 +98,18 @@ test('a rough day never asks for a habit that is off, or for one of the week', (
   assert.deepEqual(wellbeing.minimumIds(act(act(person, 'pauseHabit', 'Weigh in'), 'pauseHabit', 'Log food'), today), ['Read']);
   assert.deepEqual(wellbeing.minimumIds(act(person, 'setHabitTimes', 'Weigh in', 1), today), ['Log food']);
 });
+
+test('a rough day already done stays done when its habit is turned off or deleted after', () => {
+  const { isRestDay } = feature('wellbeing');
+  const habits = ['Weigh in', 'Read'].map((name) => ({ id: name, name, emoji: '⭐', stat: 'body' }));
+  const fresh = store.makeDefaultState();
+  const person = { ...fresh, habits, program: { ...fresh.program, startDay: daysAgo(20), judgeFrom: daysAgo(20), coreIds: ['Read'], coreHistory: [{ from: daysAgo(20), ids: ['Read'] }] } };
+  const done = app.act(app.act(person, 'setBadDay', today, true), 'toggleHabit', 'Weigh in');
+  for (const how of ['pauseHabit', 'deleteHabit']) {
+    const after = app.act(done, how, 'Weigh in');
+    assert.ok(isRestDay(after, today), how);
+    setNow(shiftDay(today, 1), '09:00');
+    assert.ok(isRestDay(after, today), `${how}, the next morning`);
+    setNow(today, '00:00');
+  }
+});

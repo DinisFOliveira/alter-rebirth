@@ -412,7 +412,7 @@ function splitOf(s) {
 
 // Habits the app ticks itself, under the names people (and AIs) tend to give them.
 const AUTO_NAMES = [
-  [/\b(lift|train)\w* weights?\b|\bweights?[ -]?(train|lift)|^weights\b/i, PLAN_HABITS.gym],
+  [/\b(lift|train)\w* weights?\b|weights?[ -]?(train|lift)|^weights\b/i, PLAN_HABITS.gym],
   [/weigh/i, PLAN_HABITS.weighIn],
   [/(log|track|count).*(food|meal|calorie|kcal|macro)|food (log|diary)/i, PLAN_HABITS.logFood],
   [/(hit|reach|eat).*protein|protein (goal|target)/i, PLAN_HABITS.protein],
@@ -456,7 +456,9 @@ const STAT_HINTS = [
 function timesAsked(name, h, workouts) {
   if (isGym({ name })) return workouts >= 1 ? workouts : 7;
   if (!h || typeof h !== 'object') return 7;
-  const said = numIn(h.times ?? h.timesPerWeek ?? /^\s*([1-6])\s*(?:x|×|times)/i.exec(String(h.per ?? h.frequency ?? ''))?.[1]);
+  const asked = h.times ?? h.timesPerWeek ?? /^\s*([1-6])\s*(?:x|×|times)/i.exec(String(h.per ?? h.frequency ?? ''))?.[1];
+  // "2 per day" and "6:30" say nothing about the week.
+  const said = /(?:\/|\b(?:a|per|each|every|por|ao))\s*(?:day|dia)\b|\d:\d/i.test(asked) ? null : numIn(asked);
   return said >= 1 && said < 7 ? Math.round(said) : 7;
 }
 
@@ -483,7 +485,8 @@ function rateFor(type, kcal) {
 export function timeOf(v) {
   const said = String(v ?? '').trim().replace(/^(\d{1,2})\s*h(?!\d)/i, '$1:00');
   const m = /^(\d{1,2})(?:[:h.](\d{2}))?(?::\d{2})?\s*(am|pm|a\.m\.|p\.m\.)?(?:\s*(?:-|to\b|até\b).*)?$/i.exec(said);
-  if (!m || (!m[2] && !m[3])) return null;
+  // "6:30-7:30 pm" doesn't say which half of the day it starts in.
+  if (!m || (!m[2] && !m[3]) || (!m[3] && /[ap]\.?m\.?$/i.test(said))) return null;
   let h = Number(m[1]);
   const min = Number(m[2] || 0);
   const ap = (m[3] || '').toLowerCase()[0];
@@ -558,15 +561,25 @@ function readProgram(raw, warn) {
   return { custom: { name: short(raw.name || 'My program', 40), days } };
 }
 
+/** Kilos in 60, "62,5 kg", "135 lb" or "80 kg (176 lb)". Null for "3x5 @ 80", where the first number isn't the weight. */
+function kilosIn(v) {
+  if (typeof v !== 'string') return numIn(v);
+  const pounds = /lb|pound/i.test(v);
+  const kg = /(\d+(?:[.,]\d+)?)\s*kg/i.exec(v)?.[1];
+  if (kg && (pounds || /x|×/i.test(v))) return numIn(kg);
+  if (!pounds) return /x|×/i.test(v) ? null : numIn(v);
+  const lb = numIn(v);
+  return lb == null ? null : lb / 2.2046;
+}
+
 /** Working weights you already lift: [{ name, kg, reps }]. */
 function readLifts(raw, warn) {
   const lifts = [];
   for (const l of (Array.isArray(raw) ? raw : []).slice(0, 20)) {
     if (!l || typeof l !== 'object') continue;
     const named = exerciseName(l.exercise ?? l.name);
-    const said = l.kg ?? l.weight ?? l.weightKg;
-    const pounds = numIn(l.lb ?? l.lbs ?? (/lb|pound/i.test(String(said)) ? said : null));
-    const kg = pounds == null ? numIn(said) : pounds / 2.2046;
+    const pounds = numIn(l.lb ?? l.lbs);
+    const kg = kilosIn(l.kg ?? l.weight ?? l.weightKg) ?? (pounds == null ? null : pounds / 2.2046);
     const reps = numIn(l.reps);
     if (!named || kg == null || lifts.some((x) => x.name === named.name)) continue;
     if (kg > 400) {
@@ -586,6 +599,13 @@ function readSleep(raw) {
   return wake || bed ? { wake, bed } : null;
 }
 
+/** Euros in 4.5, "4,50 €" or "1 pack (5 €)". Null for "20 cigarettes". */
+function costIn(v) {
+  if (typeof v !== 'string') return numIn(v);
+  const [, before, after] = /(?:€|eur)\s*(\d[\d.,]*)|(\d[\d.,]*)\s*(?:€|eur)/i.exec(v) || [];
+  return before || after ? bigNumIn(before || after) : /[a-z]/i.test(v) ? null : bigNumIn(v);
+}
+
 /** When a fixed cost is charged. Without a date, one paid by the week starts today and a yearly one has just been paid. */
 function readWhen(f) {
   const every = String(f.every ?? '').toLowerCase();
@@ -603,7 +623,7 @@ function readWhen(f) {
 function readMoney(raw) {
   const m = raw && typeof raw === 'object' ? raw : {};
   const amount = (v, max) => {
-    const n = bigNumIn(v);
+    const n = bigNumIn(v) * (/\d\s*(?:k|mil)\b/i.test(v) ? 1000 : 1);
     return n != null && n > 0 ? Math.round(clamp(n, 0, max) * 100) / 100 : null;
   };
   const list = (v) => (Array.isArray(v) ? v : []).filter((x) => x && typeof x === 'object');
@@ -893,7 +913,7 @@ export function checkPlan(code, { today = dayKey(), current = {} } = {}) {
     const name = short(typeof q === 'string' ? q : q && typeof q === 'object' ? q.name || '' : '', 40);
     if (!name || quits.some((x) => nameKey(x.name) === nameKey(name))) continue;
     const since = dateOf(q.since);
-    const perDay = numIn(q.perDay);
+    const perDay = costIn(q.perDay);
     quits.push({ name, since: since && since <= today && since > '1950' ? since : null, perDay: perDay > 0 && perDay <= 1000 ? Math.round(perDay * 100) / 100 : null });
   }
 
