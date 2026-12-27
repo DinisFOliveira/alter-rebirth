@@ -55,3 +55,84 @@ test('done and taken back, nothing is different', () => {
     assert.deepEqual(plain(s.state), before, name);
   }
 });
+
+test('a habit made again is how you made it now, with its history', () => {
+  const s = app.storeWith(copy(person));
+  const { timesOf } = feature('habitWeek');
+  const old = s.state.habits.find((h) => timesOf(h) === 7 && s.state.completions[today]?.includes(h.id)) || s.state.habits[0];
+  s.do.deleteHabit(old.id);
+  s.do.addHabit(old.name, '🎯', 'spirit', 3);
+  const back = s.state.habits.find((h) => h.name === old.name);
+  assert.deepEqual([back.id, back.emoji, back.stat, timesOf(back)], [old.id, '🎯', 'spirit', 3]);
+});
+
+test('two habits joined and split again: what you ticked in between stays', () => {
+  const s = app.storeWith(copy(person));
+  s.do.addHabit('Floss', '🦷', 'body');
+  s.do.addHabit('Clean desk', '🧹', 'mind');
+  s.do.addHabit('Call mum', '📞', 'spirit');
+  const [a, b, c] = ['Floss', 'Clean desk', 'Call mum'].map((n) => s.state.habits.find((h) => h.name === n));
+  s.do.setPref('promise', { id: b.id, day: today, at: now.getTime() + 3600000 });
+  const split = s.do.mergeHabits(a.id, b.id, a);
+  assert.equal(s.state.prefs.promise.id, a.id, 'the time you gave is of the one that stayed');
+  s.do.toggleHabit(c.id, today);
+  split();
+  assert.ok(s.state.habits.some((h) => h.id === b.id));
+  assert.ok(s.state.completions[today].includes(c.id));
+  assert.equal(s.state.prefs.promise.id, b.id);
+});
+
+test('a rough day stops asking for a habit you delete', () => {
+  const s = app.storeWith({ ...copy(person), badDays: {}, completions: { ...copy(person.completions), [today]: [] } });
+  const { minimumIds, minimumDone } = feature('wellbeing');
+  s.do.setBadDay(today, true);
+  const [gone, ...rest] = minimumIds(s.state, today);
+  assert.ok(rest.length, 'it asks for more than one');
+  s.do.deleteHabit(gone);
+  for (const id of rest) if (!(s.state.completions[today] || []).includes(id)) s.do.toggleHabit(id, today);
+  assert.ok(minimumDone(s.state, today));
+  setNow('2026-12-24', '09:00');
+  assert.ok(minimumDone(s.state, today), 'and the next morning it is still done');
+  setNow('2026-12-23', '13:30');
+});
+
+test('a cost added by mistake and taken off the same day never charged', () => {
+  const s = app.storeWith(copy(person));
+  const { subCharges } = feature('money');
+  const before = subCharges(s.state, '2026-12-01', today).length;
+  s.do.addSub({ name: 'Wrong one', amount: 9, dayOfMonth: 23 }, today);
+  const id = s.state.money.subs.at(-1).id;
+  assert.equal(subCharges(s.state, '2026-12-01', today).length, before + 1);
+  s.do.deleteSub(id, today);
+  assert.equal(subCharges(s.state, '2026-12-01', today).length, before);
+});
+
+test('a food of yours that is deleted is gone from the ones you had lately too', () => {
+  const s = app.storeWith(copy(person));
+  const made = s.do.addCustomFood({ name: 'My bread', serving: '1 slice', kcal: 100, protein: 4, carbs: 18, fat: 1, code: '123' });
+  s.do.addDiary(today, 'snacks', made, 1);
+  assert.ok(s.state.nutrition.recent.some((f) => f.name === 'My bread'));
+  s.do.deleteCustomFood(made.id);
+  assert.ok(!s.state.nutrition.recent.some((f) => f.name === 'My bread'));
+});
+
+test('a workout reopened and deleted takes the gym tick with it, and a finished one gets no empty rows', () => {
+  const sets = [{ weight: 60, reps: 8, done: true }, { weight: 60, reps: 8, done: false }];
+  const s = app.storeWith({ ...copy(person), completions: {} });
+  s.do.addHabit('Gym', '🏋️', 'strength');
+  const gym = s.state.habits.find((h) => feature('habitPresets').nameKey(h.name) === 'gym').id;
+  s.do.startWorkout(today, null);
+  s.do.addExercise(today, 'Bench press', 'chest');
+  const at = s.state.training.sessions[today].exercises.length - 1;
+  s.do.putBackSet(today, at, 0, sets[0]);
+  s.do.finishWorkout(today, {});
+  const was = copy(s.state.training.sessions[today]);
+  s.do.putBackSet(today, 0, 0, sets[1]);
+  assert.deepEqual(copy(s.state.training.sessions[today]), was);
+  s.do.putBackExercise(today, 0, { name: 'Dips', muscle: 'chest', sets: [sets[1]] });
+  assert.deepEqual(copy(s.state.training.sessions[today]), was);
+  assert.ok(s.state.completions[today]?.includes(gym));
+  s.do.reopenWorkout(today);
+  s.do.deleteWorkout(today);
+  assert.ok(!s.state.completions[today]?.includes(gym));
+});
