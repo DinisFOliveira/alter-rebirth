@@ -322,6 +322,18 @@ export const TIPS = {
     ['No headphones', 'Once in a while. It is when ideas turn up.'],
   ]),
 
+  Write: page('✏️', 'What writers do', [
+    ['Small and every day', '300 words is one page. A year of them is a book.'],
+    ['Write first, fix later', 'Two different jobs. Correcting each sentence is how you stay on the first.'],
+    ['Stop in the middle', 'When you know what comes next. Tomorrow you start by finishing it.'],
+  ], [
+    ['Nothing to say', 'Five minutes without lifting the pen, whatever comes. The first good line is often in there.'],
+    ['Read it out loud', 'Where you stumble is what to rewrite.'],
+    ['Let it rest', 'A day between writing and correcting. You see it like someone else’s.'],
+  ], [
+    ['Waiting to feel like it', 'It mostly comes after you begin.'],
+  ]),
+
   // ---- Focus
   '#1 priority': page('⭐', 'What works in practice', [
     ['Pick it the night before', 'In the morning everything seems urgent.'],
@@ -330,6 +342,14 @@ export const TIPS = {
   ], [
     ['The one you avoid', 'That is usually it.', KNOW],
     ['Say what done looks like', 'Or it will never be.'],
+  ]),
+  'Quick tasks': page('⏱️', 'What works in practice', [
+    ['All in one go', 'Ten minutes with a timer, once a day. One at a time, all day long, they eat the day.'],
+    ['Two minutes or less', 'Do it then and there. Writing it down takes as long.'],
+    ['Bigger than it looked', 'Out of this list, and onto the calendar with an hour.'],
+  ], [
+    ['After the real work', 'They feel productive, so they are what you hide in. Late in the day is a good place for them.'],
+    ['One list', 'Wherever they turn up, they go to the same place.'],
   ]),
   'Deep work': page('🎧', 'Research on attention', [
     ['One task, written down', 'Before the timer starts.'],
@@ -465,6 +485,16 @@ export const TIPS = {
     ['Phones away', 'On the table they already make the conversation shallower.'],
     ['When you think of someone', 'Tell them right then. It takes ten seconds.'],
   ]),
+  'Kind gesture': page('🤝', 'Psychological Science, 2018', [
+    ['Small and today', 'Hold the door, carry the bag, bring the coffee you know they like.'],
+    ['Say thank you properly', 'What they did, and what it changed for you. Two sentences are enough.'],
+    ['Say the good thing', 'You thought it anyway. Out loud it takes five seconds.'],
+  ], [
+    ['It lands better than you think', 'In a study, people who wrote a thank-you letter expected it to feel awkward. Those who got it were happier than the writers guessed.', KNOW],
+    ['Someone who won’t expect it', 'An old teacher, a colleague, who cleans the office.'],
+  ], [
+    ['Keeping score', 'If you wait for it to come back, it was a trade.'],
+  ]),
   'Family time': page('👨‍👩‍👦', 'What works in practice', [
     ['One meal', 'Everyone at the table, no screens.'],
     ['Ask to be taught', 'A recipe, a repair, a card game.'],
@@ -492,15 +522,12 @@ const SAME_AS = {
   'Sunday reset': 'Weekly review',
   'Hardest task first': '#1 priority',
   '3 priorities': '#1 priority',
-  'Quick tasks': '#1 priority',
-  'Free writing': 'Journal',
-  Write: 'Journal',
+  'Free writing': 'Write',
   'Daily win': '3 good things',
   'Talk to someone': 'See friends',
-  'Kind gesture': 'See friends',
   'Reply to friends': 'See friends',
   'Be present': 'See friends',
-  'Thank someone': 'See friends',
+  'Thank someone': 'Kind gesture',
   'Call a friend': 'See friends',
   'Invite someone': 'See friends',
 };
@@ -539,6 +566,7 @@ const BY_WORD = [
   [/\b(soda|soft drinks?|sugary|coke)\b/, 'No sugary drinks'],
   [/\b(fast food|junk|takeaway|sweets)\b/, 'No fast food'],
   [/\b(sunlight|sunshine)\b/, 'Morning sunlight'],
+  [/\b(wake up|get up|up (early|by|at))\b/, 'Sleep schedule'],
   [/\b(sleep|in bed by|bedtime|nap)\b/, 'Sleep'],
   [/\b(phone|screens?|instagram|tiktok|social media|scroll)/, 'Low screen time'],
   [/\b(meditat|mindful|pray)/, 'Meditate'],
@@ -547,6 +575,8 @@ const BY_WORD = [
   [/\b(gratitude|grateful)/, '3 good things'],
   [/\b(read|book)\b/, 'Read'],
   [/\b(english|spanish|french|german|japanese|italian|mandarin|korean|duolingo|anki)\b/, 'Language'],
+  [/\b(write|writing)\b/, 'Write'],
+  [/\b(call|visit) (my )?(mum|mom|mother|dad|father|parents|grand\w+|brother|sister)\b/, 'Call family'],
   [/\b(study|exam|revise|homework)/, 'Study'],
   [/\b(guitar|piano|drums|violin|singing)\b/, 'Instrument'],
 ];

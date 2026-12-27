@@ -28,7 +28,7 @@ test('the pages are short, complete and say who they come from', () => {
 });
 
 test('old names and your own habits find their page', () => {
-  const at = { Skincare: 'Skincare', 'Take creatine': 'Creatine', 'Wash my face': 'Skincare', 'Morning run': 'Cardio', 'Brush my teeth': 'Brush teeth', 'No screens 30 min before bed': 'No phone in bed', 'Drink water': 'Water', 'Book a haircut': 'Haircut', 'Trim my eyebrows': 'Eyes & brows', 'Put on perfume': 'Scent & breath', 'Hold eye contact': 'Presence', 'Feed the cat': null };
+  const at = { Skincare: 'Skincare', 'Take creatine': 'Creatine', 'Wash my face': 'Skincare', 'Morning run': 'Cardio', 'Brush my teeth': 'Brush teeth', 'No screens 30 min before bed': 'No phone in bed', 'Drink water': 'Water', 'Book a haircut': 'Haircut', 'Trim my eyebrows': 'Eyes & brows', 'Put on perfume': 'Scent & breath', 'Hold eye contact': 'Presence', 'Wake up at 7': 'Sleep schedule', 'Call my mum': 'Call family', 'Thank someone': 'Kind gesture', 'Write 300 words': 'Write', 'Feed the cat': null };
   for (const [name, page] of Object.entries(at)) assert.equal(tips.tipsPage(name), page, name);
   assert.equal(tips.tipsKey('Feed the cat'), 'feed the cat');
 });
