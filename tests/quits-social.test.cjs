@@ -83,3 +83,21 @@ test('what it costs is in the XP, and never with the gentle rules', () => {
   const today = progression(person({ social: { from: '2026-12-21', log: [] } }), '2026-12-23');
   assert.ok(!today.events.some((e) => e.type === 'social'), 'a week still going costs nothing');
 });
+
+test('a challenge you take back is there to do again', () => {
+  const today = '2026-12-27'; // a Sunday
+  const did = { log: [{ day: '2026-12-24', key: 'wave', ok: true }] };
+  const at = (startDay, judgeFrom, social) => life.socialShows({ program: { startDay, judgeFrom }, social }, today);
+  // The week you start has none, unless it is done or was taken back.
+  assert.equal(at('2026-12-22', '2026-12-22', { log: [] }), null);
+  assert.equal(at('2026-12-22', '2026-12-22', did), 'card');
+  assert.equal(at('2026-12-22', '2026-12-22', { log: [], undone: today }), 'card');
+  // Left alone for weeks it is a line, but never right after an Undo.
+  assert.equal(at('2026-10-01', '2026-10-01', { log: [] }), 'line');
+  assert.equal(at('2026-10-01', '2026-10-01', { log: [], undone: today }), 'card');
+  assert.equal(at('2026-10-01', '2026-10-01', { log: [], undone: '2026-12-20' }), 'line');
+  // And the button itself is what remembers it.
+  const day = dates.dayKey();
+  const after = app.act({ social: did }, 'undoSocial', '2026-12-24');
+  assert.deepEqual({ ...after.social }, { log: [], undone: day });
+});

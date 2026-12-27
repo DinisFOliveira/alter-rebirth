@@ -5,7 +5,8 @@
  * - A low mood several days in a row points you to people who can help.
  */
 import { addDays, dayKey, daysBetween, parseDay, shiftDay } from './dates';
-import { PLAN_HABITS, nameKey } from './habitPresets';
+import { PLAN_HABITS, isWeekly, nameKey } from './habitPresets';
+import { isPaused } from './pauses';
 
 export const MINIMUM_HABITS = [PLAN_HABITS.weighIn, PLAN_HABITS.logFood];
 export const BAD_DAY_EVERY = 7; // at most one minimum day per 7 days
@@ -21,15 +22,18 @@ export const SUPPORT_LINES = [
 
 /**
  * The habits that make a minimum day (falls back to the first core habit). A rough day keeps the ones it had when you
- * said so. The older ones didn't, so a habit you had never done by then doesn't count: you added it later.
+ * said so. The older ones didn't, so a habit you had never done by then doesn't count: you added it later. One that is
+ * off isn't in the list to be done, and one counted by the week can't decide a day. What you did counts, off or deleted since.
  */
 export function minimumIds(state, day = dayKey()) {
   const past = day < dayKey();
-  const kept = state.badDays?.[day]?.ids;
-  if (kept) return past ? kept : kept.filter((id) => state.habits.some((h) => h.id === id));
+  const did = (id) => !!state.completions[day]?.includes(id);
+  const on = (id) => did(id) || !isPaused(state, id, day);
+  const kept = (state.badDays?.[day]?.ids || []).filter((id) => on(id) && (past || did(id) || state.habits.some((h) => h.id === id)));
+  if (kept.length) return kept;
   const had = (id) => !past || Object.keys(state.completions).some((d) => d <= day && state.completions[d].includes(id));
-  const ids = state.habits.filter((h) => MINIMUM_HABITS.some((n) => nameKey(n) === nameKey(h.name)) && had(h.id)).map((h) => h.id);
-  return ids.length ? ids : (state.program?.coreIds || []).slice(0, 1);
+  const ids = state.habits.filter((h) => MINIMUM_HABITS.some((n) => nameKey(n) === nameKey(h.name)) && had(h.id) && on(h.id) && (past || !isWeekly(h))).map((h) => h.id);
+  return ids.length ? ids : (state.program?.coreIds || []).filter(on).slice(0, 1);
 }
 
 /** Their names, for a sentence: "Weigh in and Log food". */

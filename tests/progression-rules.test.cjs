@@ -198,7 +198,7 @@ for (const rules of ['fair', 'work']) {
         today,
         today,
       );
-      assert.ok(!/strike/.test(text), text);
+      assert.ok(!/strike|perfect/.test(text), text); // its few habits never make a perfect day
     }
   });
 }

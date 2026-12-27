@@ -45,6 +45,7 @@ import {
   lastTime,
   nextDay,
   nextSet,
+  openRow,
   prsOn,
   recentSessions,
   sessionDiffers,
@@ -175,7 +176,7 @@ export default function TrainScreen() {
   // Forgotten open, it lets the phone sleep again.
   const awake = !!session && !session.finished && now.getTime() - (session.lastAt || session.startedAt) < AWAKE_FOR;
   // The exercise you're on: the first with sets to do.
-  const isOpen = (ex) => ex.sets.some((s) => !isDone(s));
+  const isOpen = (ex) => openRow(ex) >= 0;
   const current = session ? session.exercises.findIndex(isOpen) : -1;
   // Where each exercise is on the page. One done folds away, and the next takes its place under your thumb.
   const places = useRef({});
@@ -207,21 +208,34 @@ export default function TrainScreen() {
   };
 
   // Sets added or deleted: offer to make it the plan, so it needn't be done every time.
-  // "Just today" is remembered for that exercise until the next workout.
+  // "Just today" is remembered for that exercise until the next workout. Gives back what an Undo does to the plan.
   const [keepToday, setKeepToday] = useState([]);
   const askPlanSets = (name, n) => {
-    if (!session || session.program !== program.id || keepToday.includes(name) || !(n >= 1)) return;
+    if (!session || session.program !== program.id || keepToday.includes(name) || !(n >= 1)) return null;
     const d = program.days.find((x) => x.id === session.day);
     const planned = d?.exercises.find((e) => e.name === name);
-    if (!planned || planned.sets === n) return;
+    if (!planned || planned.sets === n) return null;
+    let changed = false;
+    const change = () => {
+      changed = true;
+      store.setPlannedSets(program.id, d.id, name, n);
+    };
     Alert.alert(
-      `${n} sets from now on?`,
+      `${n} ${n === 1 ? 'set' : 'sets'} from now on?`,
       `${name} in ${d.name} has ${planned.sets} ${planned.sets === 1 ? 'set' : 'sets'} in ${program.name}. Change it to ${n}, so you don't have to every time?`,
       [
         { text: 'Just today', style: 'cancel', onPress: () => setKeepToday((k) => [...k, name]) },
-        { text: 'Change Plan', isPreferred: true, onPress: () => store.setPlannedSets(program.id, d.id, name, n) },
+        { text: 'Change plan', isPreferred: true, onPress: change },
       ]
     );
+    return () => changed && store.setPlannedSets(program.id, d.id, name, planned.sets);
+  };
+
+  // The sets of the one before go with it, so ticked ones can be brought back.
+  const swap = (index, old, name, muscle) => {
+    store.replaceExercise(day, index, name, muscle);
+    if (!old.sets.some(isDone)) return;
+    showToast(`${old.name} swapped`, { label: 'Undo', onPress: () => store.swapBack(day, index, name, old) });
   };
 
   const finish = () => {
@@ -442,7 +456,7 @@ export default function TrainScreen() {
                       </Text>
                     </View>
                   ) : null}
-                  {session.exercises.length === 0 ? <Text style={[styles.muted, { marginTop: 8 }]}>An empty workout: add the exercises you do, one by one.</Text> : null}
+                  {session.exercises.length === 0 ? <Text style={[styles.muted, { marginTop: 8 }]}>No exercises yet.</Text> : null}
                 </Card>
               )}
 
@@ -460,7 +474,7 @@ export default function TrainScreen() {
                   cutting={cutting}
                   onSetCount={(n) => askPlanSets(ex.name, n)}
                   actions={store}
-                  rest={restAt === i ? rest : null}
+                  rest={restAt === i && next ? rest : null}
                   onRestChange={(target) => {
                     setRest((r) => (r ? { ...r, target } : r));
                     if (!rest?.warmup) store.setRest(ex.name, target);
@@ -553,7 +567,7 @@ export default function TrainScreen() {
                 swapFor={swapping ? { name: swapping.name, muscle: exerciseInfo(swapping.name, training, swapping).muscle } : null}
                 onCancel={() => setPicker(null)}
                 onPick={(name, muscle) => {
-                  if (picker.mode === 'swap') store.replaceExercise(day, picker.index, name, muscle);
+                  if (picker.mode === 'swap') swap(picker.index, swapping, name, muscle);
                   else store.addExercise(day, name, muscle);
                   setPicker(null);
                 }}

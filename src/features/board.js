@@ -182,11 +182,11 @@ export function monthTable({ members, id }, today) {
   );
 }
 
-/** The group's latest records this month: [{ key, id, name, me, lift, day, set, was }]. */
+/** The group's latest records this month: [{ key, id, name, me, lift, day, set, was }]. A friend's newer app can have exercises that this one doesn't. */
 export function latestRecords({ members, id }, today) {
   return members
     .flatMap((m) =>
-      (m.scores?.records?.month === today.slice(0, 7) ? m.scores.records.last || [] : []).map(([lift, day, kg, reps, kg0, reps0]) => ({ key: `${m.id} ${day} ${lift}`, id: m.id, name: m.name, me: m.id === id, lift, day, set: setText(lift, kg, reps), was: setText(lift, kg0, reps0) }))
+      (m.scores?.records?.month === today.slice(0, 7) ? m.scores.records.last || [] : []).filter(([lift]) => EXERCISES[lift]).map(([lift, day, kg, reps, kg0, reps0]) => ({ key: `${m.id} ${day} ${lift}`, id: m.id, name: m.name, me: m.id === id, lift, day, set: setText(lift, kg, reps), was: setText(lift, kg0, reps0) }))
     )
     .sort((a, b) => b.day.localeCompare(a.day) || b.me - a.me)
     .slice(0, MOST_NEWS);
@@ -298,7 +298,8 @@ export function newsBetween(before, after, today) {
     if (now[m].length < 2 || !old[m].length) continue;
     const had = old[m][0];
     const has = now[m][0];
-    if (has.me && !holds(old[m], has.id) && now[m][1].rank > 1) found.push({ text: `You took ${what} from ${had.name}`, good: true });
+    // One who left the group had nothing taken from them.
+    if (has.me && !holds(old[m], has.id) && now[m][1].rank > 1 && after.members.some((x) => x.id === had.id)) found.push({ text: `You took ${what} from ${had.name}`, good: true });
     // Only when you were still training it: what you let go isn't taken. And joining the group isn't taking either.
     else if (!has.me && had.me && before.members.some((x) => x.id === has.id) && old[m][1]?.rank !== 1 && now[m].some((r) => r.me)) found.push({ text: `${has.name} took ${what} from you`, good: false });
   }

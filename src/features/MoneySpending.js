@@ -345,11 +345,11 @@ function MonthCard({ m, budget, onEdit, onCat }) {
       <Text style={ui.kicker}>{m.name.toUpperCase()}</Text>
       <Text style={ui.big} accessibilityLabel={`${eur(m.spent)} spent this month`}>
         {eur(m.spent)}
-        <Text style={styles.unit}>{m.budget ? ` of ${eur(m.budget)}` : ' spent'}</Text>
+        <Text style={styles.unit}>{m.budget != null ? ` of ${eur(m.budget)}` : ' spent'}</Text>
       </Text>
-      {m.budget ? (
+      {m.budget != null ? (
         <View style={{ marginTop: 10 }}>
-          <ProgressBar value={m.spent / m.budget} color={over ? colors.danger : fast ? colors.fire : colors.accent2} />
+          <ProgressBar value={m.spent / (m.budget || 1)} color={over ? colors.danger : fast ? colors.fire : colors.accent2} />
           <Text style={[ui.line, over && { color: colors.danger }]}>
             {over ? `${eur(-m.left)} over the budget` : `${eur(m.left)} left for ${m.daysLeft} day${m.daysLeft === 1 ? '' : 's'}`}
             {fast ? ' · going faster than the month' : ''}

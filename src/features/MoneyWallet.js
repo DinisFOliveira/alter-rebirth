@@ -6,7 +6,7 @@ import AccountSheet from './AccountSheet';
 import Blurred from './Blurred';
 import { Button, Card, IconButton, KEYBOARD_DONE, ProgressBar, PromptModal, showActions } from './components';
 import { addDays, dayKey, parseDay } from './dates';
-import { WISH_WAIT, autoSaved, eur, goalStatus, parseEuros, wishStatus } from './money';
+import { WISH_WAIT, autoSaved, eur, goalStatus, keptFor, parseEuros, wishStatus } from './money';
 import { hideMoney, showMoney, useMoneyShown } from './moneyLock';
 import MoneyPop from './MoneyPop';
 import { askDelete, Chip, dayName, moneyStyles as ui, TextLink } from './moneyUi';
@@ -158,7 +158,7 @@ function AccountRow({ account: a, today, live, hide, part, change, onPress }) {
         <Ionicons name={kind.icon} size={18} color={kind.color} />
       </View>
       <View style={{ flex: 1 }}>
-        <Text style={styles.name} numberOfLines={1}>
+        <Text style={styles.name} numberOfLines={2}>
           {a.name}
         </Text>
         <Text style={[styles.sub, (live?.error || stale > 14) && { color: colors.fire }]} numberOfLines={2}>
@@ -228,6 +228,7 @@ function Goals({ today, nowMs }) {
       {!goals.length && !form ? <Text style={ui.small}>A trip, a driving licence, an emergency fund: give it a number.</Text> : null}
       {goals.map((g) => {
         const s = goalStatus(g, today);
+        const mine = keptFor(g, kept);
         return (
           <View key={g.id} style={styles.goal}>
             <View style={ui.rowBetween}>
@@ -242,7 +243,10 @@ function Goals({ today, nowMs }) {
                 onPress={() =>
                   showActions(g.name, [
                     { label: 'Edit', onPress: () => setForm({ id: g.id, name: g.name, target: String(g.target), by: g.by, months: g.by ? 'keep' : null }) },
-                    { label: 'Delete', destructive: true, onPress: () => askDelete('Delete this goal?', `"${g.name}" and its progress are removed.`, 'Delete', () => deleteGoal(g.id)) },
+                    { label: 'Delete', destructive: true, onPress: () => askDelete('Delete this goal?', `"${g.name}" and its progress are removed.`, 'Delete', () => {
+                      deleteGoal(g.id);
+                      setForm((f) => (f?.id === g.id ? null : f));
+                    }) },
                   ])
                 }
               />
@@ -256,23 +260,25 @@ function Goals({ today, nowMs }) {
                 </View>
                 <Text style={ui.small}>
                   {eur(g.saved)} of {eur(g.target)}
-                  {s.done
-                    ? ' · done!'
-                    : s.late
-                      ? ` · the date passed, ${eur(s.left)} to go`
-                      : s.perWeek != null
-                        ? ` · ${eur(Math.ceil(s.perWeek))} a week until ${shortDate(g.by)}`
-                        : ` · ${eur(s.left)} to go`}
                 </Text>
+                {s.done ? null : (
+                  <Text style={[ui.small, { marginTop: 0 }]}>
+                    {s.late
+                      ? `The date passed, ${eur(s.left)} to go`
+                      : s.perWeek != null
+                        ? `${eur(Math.ceil(s.perWeek))} a week until ${shortDate(g.by)}`
+                        : `${eur(s.left)} to go`}
+                  </Text>
+                )}
               </View>
             </View>
             {!s.done ? (
-              <View style={[ui.chips, { marginTop: 4 }]}>
-                {kept >= 1 ? <Chip label={`Move the ${eur(kept)} you kept`} color={colors.accent2} onPress={() => add(g, kept, true)} /> : null}
+              <View style={[ui.chips, { marginTop: 4, gap: 6 }]}>
+                {kept >= 1 ? <Chip label={`+${eur(mine)} kept`} a11y={`Move ${eur(mine)} of what you kept to ${g.name}`} color={colors.accent2} onPress={() => add(g, mine, true)} /> : null}
                 {[10, 50].map((v) => (
                   <Chip key={v} label={`+${eur(v)}`} a11y={`Add ${v} euros to ${g.name}`} onPress={() => add(g, v)} />
                 ))}
-                <Chip label="+ other" a11y={`Add another amount to ${g.name}`} onPress={() => setTopUp(g)} />
+                <Chip label="Other" a11y={`Add another amount to ${g.name}`} onPress={() => setTopUp(g)} />
               </View>
             ) : form || goals.some((x) => !goalStatus(x, today).done) ? null : (
               // A party and then nothing is how a good habit ends.

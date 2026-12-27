@@ -2,7 +2,7 @@
  * What your alter says when it speaks first, as your coach: on its card and in notifications. The tone follows your level,
  * like its lines when you tap it (alterLines.js): 0 dry (levels 1 to 3), 1 firm (4 to 6), 2 on your side (7 to 10), and 3
  * gentle, on heavy days, whatever the level. Dry is about the excuse, never about you, your body or your food.
- * {habit}, {time} and {now} are filled in.
+ * {habit}, {time} and {now} are filled in. A habit can be one thing or many ("Vitamins"): no verb that only fits one.
  */
 import { isHeavy } from './alterLines';
 import { parseDay } from './dates';
@@ -34,9 +34,9 @@ export const COACH = {
   ],
   // It went by.
   broken: [
-    ['You said {time}. It is {now}. {habit}?', '{habit} was for {time}. Pick another time, or do it now.', '{time} came and went. {habit} is still here.'],
-    ['You said {time}. It is {now} and {habit} is still open.', '{time} went by without {habit}. There is still today.', 'We said {habit} at {time}. Now, or a new time?'],
-    ['{time} slipped by. It happens. {habit} now?', 'We said {time}. Still time for {habit}.', 'I kept your place. {habit} is waiting.'],
+    ['You said {time}. It is {now}. {habit}?', 'We had {time} for {habit}. Pick another time, or do it now.', '{time} came and went. Still here: {habit}.'],
+    ['You said {time}. It is {now}. Still open: {habit}.', '{time} went by without {habit}. There is still today.', 'We said {habit} at {time}. Now, or a new time?'],
+    ['{time} slipped by. It happens. {habit} now?', 'We said {time}. Still time for {habit}.', 'I kept your place. {habit}, when you are ready.'],
   ],
   // You kept it.
   kept: [
@@ -53,7 +53,7 @@ export const COACH = {
   // The answers.
   forgot: [['Then I will not let you forget. Every day at {time}.', 'My job, then. Every day at {time}.'], ['Then I remind you, every day at {time}.', 'Easy. A nudge every day at {time}.'], ['Easy to fix. I will remind you every day at {time}.', 'Let me hold that one for you. Every day at {time}.']],
   time: [['Then tomorrow it goes first.', 'Tomorrow, before the day fills up. I will be there.'], ['Then tomorrow it goes first, before the day fills up.', 'Full days happen. Tomorrow it goes first.'], ['Some days are full. Tomorrow we do it first.', 'It happens. Tomorrow it gets the first hour.']],
-  phone: [['It is good at that. Put it in another room for ten minutes. {habit}.', 'Phone in another room, ten minutes, {habit}.'], ['Honest, at least. Put it in another room for ten minutes. {habit} first.', 'Ten minutes without it, and {habit} is done.'], ['It gets everybody. Leave it in another room for ten minutes, and then {habit}.', 'Mine would too. Ten minutes in another room, then {habit}.']],
+  phone: [['It is good at that. Put it in another room for ten minutes. {habit}.', 'Phone in another room, ten minutes, {habit}.'], ['Honest, at least. Put it in another room for ten minutes. {habit} first.', 'Ten minutes without it are enough for {habit}.'], ['It gets everybody. Leave it in another room for ten minutes, and then {habit}.', 'Mine would too. Ten minutes in another room, then {habit}.']],
   ill: [['Then rest. Today asks nothing of you.', 'Bed. That is the whole plan.'], ['Then today asks nothing of you. Drink water, sleep.', 'Rest. The list can wait.'], ['Then we rest. Getting better is the only habit today.', 'Get well. I will keep everything as it is.']],
   mood: [['Fair. Do five minutes without feeling like it. Then you may stop.', 'You do not have to feel like it. Five minutes.'], ['You do not need to feel like it. Do five minutes, then stop if you want.', 'Nobody feels like it. Five minutes, then decide.'], ['I know. Start with five minutes. You can stop after that.', 'Then do a small one. Five minutes, and I will not say another word.']],
   much: [['Then fewer promises, and keep them.', 'Carry less, then. I mean it.'], ['Fewer promises you keep beat many you do not.', 'Then the list is wrong, not you. Take something off it.'], ['Then let us carry less for a while. That is not giving up.', 'The list should fit you, not the other way round.']],
@@ -103,8 +103,8 @@ export const COACH = {
   // An hour nobody asked for: only while things are slipping.
   push: mix(
     ['One thing: {habit}. Only that.', 'This week can still turn. {habit}.', 'Start small: {habit}.', 'Do not wait for tonight. {habit}.', 'Forget the rest of the list. {habit}.', 'One tick and you are moving: {habit}.', 'Yesterday does not matter. {habit}.', 'Good moment for {habit}.', 'If today had one job, it is {habit}.', 'Small and now beats big and later. {habit}.', 'Where were we? {habit}.', '{habit}. You will not regret that one.'],
-    ['I am back. So is {habit}.', '{habit}. I will keep asking.', 'Same question as always: {habit}?', 'Prove me wrong. {habit}.', 'I have all day. You do not. {habit}.', 'Still here. Still {habit}.', 'You can ignore me. {habit} stays open anyway.', 'Surprise me. {habit}.'],
-    ['This week needs a turn. Start with {habit}.', 'A week turns on one day. {habit}.', 'Back to basics: {habit}.', 'Put me down after this. {habit}.', 'Stand up first. Then {habit}.', 'No big plan. {habit}.', 'Do not fix the whole week. Only this: {habit}.', 'There is a gap in your day somewhere. {habit} goes in it.'],
+    ['Me again, about {habit}.', '{habit}. I will keep asking.', 'Same question as always: {habit}?', 'Prove me wrong. {habit}.', 'I have all day. You do not. {habit}.', 'Still here. Still {habit}.', 'You can ignore me. I will still ask for {habit}.', 'Surprise me. {habit}.'],
+    ['This week needs a turn. Start with {habit}.', 'A week turns on one day. {habit}.', 'Back to basics: {habit}.', 'Put me down after this. {habit}.', 'Stand up first. Then {habit}.', 'No big plan. {habit}.', 'Do not fix the whole week. Only this: {habit}.', 'There is a gap in your day somewhere. Put {habit} in it.'],
     ['Let us not lose this week. {habit}?', 'One small step back on track: {habit}.', 'I would rather nag you than lose you. {habit}.', 'Still on your side. {habit}?', 'Come on. {habit}, and I go quiet.', 'It does not have to be a good day for {habit}.', 'Hey. {habit}. That is the whole message.', 'You and me, five minutes from now: {habit}.']
   ),
   // Under the name of a habit you asked to be reminded of: on good weeks and bad ones, so it never says how the week goes.
@@ -116,17 +116,17 @@ export const COACH = {
   ),
   // The last one of the day.
   last: mix(
-    ['Still open today: {habit}.', 'There is still time for {habit}.', 'Before the phone goes down: {habit}.', 'The day closes soon. {habit} still gets in.', 'Last call for today: {habit}.', 'One last look: {habit}.', 'Not over yet: {habit}.', 'Today still has room for {habit}.'],
+    ['Still open today: {habit}.', 'There is still time for {habit}.', 'Before the phone goes down: {habit}.', 'The day closes soon. You can still make it: {habit}.', 'Last call for today: {habit}.', 'One last look: {habit}.', 'Not over yet: {habit}.', 'Today still has room for {habit}.'],
     ['Midnight does not wait. {habit}.', '{habit}. After midnight it is too late.', 'The clock is winning. {habit}.', 'Tick tock. {habit}.'],
     ['Finish the page: {habit}.', 'You still have today. {habit}.', '{habit}, and the day is complete.', 'Close it properly: {habit}.'],
     ['One last thing before you rest: {habit}.', 'You can still save today. {habit}.', 'I left the light on for {habit}.', '{habit}, then good night.']
   ),
   // One part of life goes well while another is out of hand. {good} and {bad} are its areas ({Good} and {Bad} where they
-  // start a sentence), {note} is the number.
+  // start a sentence), {note} is the number. "Habits" is one of them: no verb that only fits one thing.
   uneven: [
-    ['{Good}: strong. {Bad}: {note}.', 'Nice {good}. Now look at {bad}: {note}.', '{Bad} is hiding behind {good}: {note}.', '{Good} carries this week. {Bad} does not: {note}.'],
-    ['{Good} goes well. {Bad}, less: {note}.', 'Strong on one side. {Bad}: {note}.', 'You know how to do {good}. Use it on {bad}: {note}.', '{Bad} has the most to gain right now: {note}.'],
-    ['{Good} is under control. {Bad} could use you: {note}.', 'Nobody walks on one leg. {Bad}: {note}.', 'I love what you do with {good}. {Bad} next: {note}.', '{Bad} would like some of what {good} gets: {note}.'],
+    ['{Good}: strong. {Bad}: {note}.', 'Nice {good}. Now look at {bad}: {note}.', 'You hide {bad} behind {good}: {note}.', 'This week stands on {good}, not on {bad}: {note}.'],
+    ['Going well: {good}. Less so, {bad}: {note}.', 'Strong on one side. {Bad}: {note}.', 'You know how to do {good}. Use it on {bad}: {note}.', 'The most to gain right now is in {bad}: {note}.'],
+    ['{Good}: under control. {Bad} could use you: {note}.', 'Nobody walks on one leg. {Bad}: {note}.', 'I love what you do with {good}. {Bad} next: {note}.', 'Give {bad} some of what you give {good}: {note}.'],
   ],
 };
 

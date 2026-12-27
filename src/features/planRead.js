@@ -42,8 +42,8 @@ export function numIn(v) {
   return one ? Number(one[0]) : null;
 }
 
-/** numIn for calories, where "1.900" and "1,900" are both one thousand nine hundred. */
-const kcalIn = (v) => numIn(typeof v === 'string' ? v.replace(/(\d)[.,\s](?=\d{3}(?!\d))/g, '$1') : v);
+/** numIn for calories and money, where "1.900" and "1,900" are both one thousand nine hundred. */
+export const bigNumIn = (v) => numIn(typeof v === 'string' ? v.replace(/(\d)[.,\s](?=\d{3}(?!\d))/g, '$1') : v);
 
 // ---------- A phase ----------
 
@@ -116,7 +116,7 @@ function kcalOf(fields, maintenance) {
   // "kcal" is the name in the prompt; the others are guesses of the AI.
   for (const key of keys.sort((a, b) => (b === 'kcal') - (a === 'kcal'))) {
     const said = fields.get(key);
-    let value = kcalIn(said);
+    let value = bigNumIn(said);
     if (value == null) continue;
     if (typeof said === 'string' && said.includes('%')) value = (maintenance * value) / 100;
     else if (value && Math.abs(value) < 1) value *= maintenance;

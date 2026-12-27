@@ -6,6 +6,7 @@ import { shiftDay, daysBetween, parseDay } from './dates';
 import { PLAN_HABITS, nameKey } from './habitPresets';
 import { perObject } from './memo';
 import { timesOf } from './habitWeek';
+import { isLogging } from './selfTicks';
 import { habitParts, habitStreak, habitWeekStreak, isDayOff, isWeekOff, isWeekly } from './store';
 import { usualTime } from './tickTimes';
 import { sessionsPerWeek } from './training';
@@ -314,6 +315,8 @@ export function bestCompany(state, today) {
   }
   let found = null;
   for (const habit of habits) {
+    // Those only say that you opened the app that day.
+    if (isLogging(habit.name)) continue;
     const sides = [[], []]; // without, with
     for (const d of days) {
       if (d < ticks[habit.id][0]) continue;

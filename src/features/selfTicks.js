@@ -29,6 +29,10 @@ export const howItTicks = (name) => BY_KEY.get(nameKey(name)) || null;
 /** Only the app can know this one is done (shortcutTicks.js uses it in place of howItTicks). */
 export const onlyTheApp = (name) => BY_KEY.has(nameKey(name)) && !ALSO_KEYS.has(nameKey(name));
 
+const LIVED = [PLAN_HABITS.gym, SLEEP_HABIT].map(nameKey);
+/** Ticked by writing something down here: on a day without the app none of them is done, whatever you did. */
+export const isLogging = (name) => onlyTheApp(name) && !LIVED.includes(nameKey(name));
+
 const BY_GOAL = [PLAN_HABITS.protein, MACROS_HABIT].map(nameKey);
 /** Ticked by reaching a food goal, so it needs one first. */
 export const needsGoal = (name) => BY_GOAL.includes(nameKey(name));

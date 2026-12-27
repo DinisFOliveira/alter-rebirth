@@ -19,6 +19,7 @@
  */
 import { codeVariants } from './barcode';
 import { daysBetween, shiftDay } from './dates';
+import { perObject } from './memo';
 import { countSets, weekStart } from './training';
 import { PT_DISHES, PT_PRODUCTS } from './foodsPT';
 import { MIN_KCAL, dayTargets, lowestKg, phaseFor, stateOn, weekAverage, weekWeight } from './plan';
@@ -101,6 +102,14 @@ const AIM_COLOR = { lose: '#FF7A59', maintain: '#2BD9A6', gain: '#5CA8FF' };
 
 export const weeklyLabel = (w) => (w === 0 ? 'Maintain' : `${w < 0 ? 'Lose' : 'Gain'} ${Math.abs(w)} kg a week`);
 
+/** How a goal has gone by each Monday since it was set, the start first. Kept by weigh-ins and goal: a day years later asks for all of them. */
+const walks = perObject(() => new WeakMap());
+function goalWalk(body, goal, start) {
+  const known = walks(body.weights);
+  if (!known.has(goal)) known.set(goal, [start]);
+  return known.get(goal);
+}
+
 /**
  * Your own goal as it stands on `day`: from the first whole week on, with the weight of the week before
  * instead of the one you started at. Once you get to the weight you wanted (`reached`) it holds it, until
@@ -112,18 +121,19 @@ export function goalOn(state, day) {
   const goal = state.nutrition?.goal;
   if (goal?.mode !== 'custom' || !goal.set) return goal;
   const way = Math.sign(goal.weekly || 0);
-  let weightKg = goal.weightKg;
   const low = goal.aim === 'lose' && goal.heightCm > 0 ? lowestKg(goal.heightCm) : null;
   const to = low == null ? goal.goalKg : Math.max(goal.goalKg ?? low, low);
-  let reached = low != null && weightKg <= low;
-  let monday = weekStart(shiftDay(goal.set, 13));
-  for (; monday <= day; monday = shiftDay(monday, 7)) {
-    const kg = weekWeight(state.body, monday);
-    if (kg == null) continue;
-    weightKg = Math.round(kg * 10) / 10;
-    const past = to != null && way ? way * (weightKg - to) : -Infinity;
-    reached = past >= 0 || (reached && past > -1);
+  const first = weekStart(shiftDay(goal.set, 13));
+  const mondays = Math.max(0, Math.floor(daysBetween(first, day) / 7) + 1);
+  const walk = goalWalk(state.body, goal, { weightKg: goal.weightKg, reached: low != null && goal.weightKg <= low });
+  while (walk.length <= mondays) {
+    const before = walk[walk.length - 1];
+    const kg = weekWeight(state.body, shiftDay(first, 7 * (walk.length - 1)));
+    const now = kg == null ? null : Math.round(kg * 10) / 10;
+    const past = to != null && way ? way * (now - to) : -Infinity;
+    walk.push(now == null ? before : { weightKg: now, reached: past >= 0 || (before.reached && past > -1) });
   }
+  const { weightKg, reached } = walk[mondays];
   const lightest = reached && low != null && to === low && goal.goalKg !== low;
   // A day keeps the calories it had: a change counts from the day you made it.
   const adjust = (goal.adjusts || []).reduce((n, a) => (a.day <= day ? n + a.kcal : n), 0);
@@ -235,9 +245,12 @@ export function entryTime(e) {
 /** From this time on it is dinner: something at six is still a snack. */
 export const DINNER_FROM = '18:30';
 
+/** Before this time it is still last night: a late snack, not breakfast. */
+export const NIGHT_OVER = '05:00';
+
 /** The meal a time of day falls in (entries still keep a meal, for the older parts of the app). */
 export function mealForTime(hhmm) {
-  return hhmm < '11:00' ? 'breakfast' : hhmm < '16:00' ? 'lunch' : hhmm < DINNER_FROM ? 'snacks' : 'dinner';
+  return hhmm < NIGHT_OVER ? 'snacks' : hhmm < '11:00' ? 'breakfast' : hhmm < '16:00' ? 'lunch' : hhmm < DINNER_FROM ? 'snacks' : 'dinner';
 }
 
 const USUAL_DAYS = 14;
@@ -249,9 +262,9 @@ const USUAL_TIMES = 3;
  * of the days with this meal logged. Nothing once this meal has food today.
  */
 export function usualMeal(state, today, hhmm) {
-  if (hhmm < '05:00') return null;
+  if (hhmm < NIGHT_OVER) return null;
   const meal = mealForTime(hhmm);
-  const eaten = (day) => (state.nutrition?.diary?.[day] || []).filter((e) => mealForTime(entryTime(e)) === meal);
+  const eaten = (day) => (state.nutrition?.diary?.[day] || []).filter((e) => entryTime(e) >= NIGHT_OVER && mealForTime(entryTime(e)) === meal);
   if (eaten(today).length) return null;
   const foods = new Map(); // name and serving -> how many days, and the last time
   let days = 0;
@@ -542,8 +555,14 @@ const idOf = (f) => `${norm(f.name)}|${norm(f.brand || '')}`;
  */
 export function searchFoods(state, query) {
   const mine = state.nutrition?.foods || [];
-  const meals = (state.meals || []).map((m) => ({ id: `meal-${m.id}`, name: m.name, serving: 'my meal', kcal: m.kcal, protein: m.protein, carbs: m.carbs || 0, fat: m.fat || 0 }));
-  const recent = (state.nutrition?.recent || []).filter((f) => f.name !== QUICK_ADD);
+  // The newest first: saved again under the same name, it is the one that counts.
+  const meals = [...(state.meals || [])].reverse().map((m) => ({ id: `meal-${m.id}`, name: m.name, serving: 'my meal', kcal: m.kcal, protein: m.protein, carbs: m.carbs || 0, fat: m.fat || 0 }));
+  const recent = (state.nutrition?.recent || [])
+    .filter((f) => f.name !== QUICK_ADD)
+    .map((f) => {
+      const { kcal, protein, carbs, fat } = (f.serving === 'my meal' && meals.find((m) => m.name === f.name)) || f;
+      return { ...f, kcal, protein, carbs, fat };
+    });
   const words = norm(query || '').split(/\s+/).filter(Boolean);
   const seen = new Set();
   const pick = (list, tag) => {
@@ -574,6 +593,13 @@ export function findFoodByCode(state, code) {
 
 /** "ml" for drinks and soups, else "g". */
 export const servingUnit = (food) => (/\bml\b/.test(food?.serving || '') ? 'ml' : 'g');
+
+/** How much of it was eaten: "500 ml", "70 g" or "1.5 × 1 medium". '' for only calories. */
+export function amountText(e) {
+  const n = e.servings ?? 1;
+  if (e.grams) return `${Math.round(e.grams * n)} ${servingUnit(e)}`;
+  return e.serving ? `${n === 1 ? '' : `${n} × `}${e.serving}` : '';
+}
 
 /** A food rewritten for an amount in grams (or ml), when its serving weight is known. */
 export function scaleFood(food, amount) {

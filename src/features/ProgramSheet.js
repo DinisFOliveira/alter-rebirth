@@ -2,7 +2,7 @@ import React, { useState } from 'react';
 import { Alert, Pressable, StyleSheet, Text, TextInput, View } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
 import HoldStep from './HoldStep';
-import { Button, KEYBOARD_DONE, KeyboardDoneBar, PageSheet, showActions } from './components';
+import { KEYBOARD_DONE, KeyboardDoneBar, PageSheet, showActions } from './components';
 import ExercisePicker from './ExercisePicker';
 import { muscleLabel } from './exercises';
 import { LEVELS, PLACES, PROGRAMS } from './programs';
@@ -53,8 +53,11 @@ function Programs({ onClose, start }) {
   // ---------- Editor ----------
   if (view.name === 'edit' || view.name === 'pick') {
     return <Editor view={view} setView={setView} training={training} onSave={(p) => {
-      store.saveProgram(p, true);
-      onClose();
+      // Putting another of yours right doesn't make you follow it.
+      const follow = view.isNew || p.id === followed.id;
+      store.saveProgram(p, follow);
+      if (follow) onClose();
+      else setView({ name: 'home' });
     }} onCancel={() => (start?.view === 'edit' ? onClose() : setView({ name: 'home' }))} />;
   }
 
@@ -230,7 +233,7 @@ function Chip({ on, label, onPress }) {
   );
 }
 
-function SheetHeader({ left, onLeft, title }) {
+function SheetHeader({ left, onLeft, title, onSave }) {
   return (
     <View style={styles.header}>
       <Pressable onPress={onLeft} disabled={!onLeft} style={styles.side} accessibilityRole={onLeft ? 'button' : undefined} hitSlop={12}>
@@ -239,7 +242,13 @@ function SheetHeader({ left, onLeft, title }) {
       <Text style={styles.headerTitle} accessibilityRole="header" numberOfLines={1}>
         {title}
       </Text>
-      <View style={styles.side} />
+      {onSave ? (
+        <Pressable onPress={onSave} style={[styles.side, { alignItems: 'flex-end' }]} accessibilityRole="button" hitSlop={12}>
+          <Text style={[styles.link, { fontWeight: '700' }]}>Save</Text>
+        </Pressable>
+      ) : (
+        <View style={styles.side} />
+      )}
     </View>
   );
 }
@@ -382,7 +391,7 @@ function Editor({ view, setView, training, onSave, onCancel }) {
     ].filter(Boolean));
   };
 
-  const header = <SheetHeader left="Cancel" onLeft={cancel} title={view.isNew ? 'New program' : 'Edit program'} />;
+  const header = <SheetHeader left="Cancel" onLeft={cancel} title={view.isNew ? 'New program' : 'Edit program'} onSave={save} />;
   return (
     <>
       <SheetScroll header={header} headerStyle={{ backgroundColor: colors.bg }} contentStyle={styles.body}>
@@ -481,10 +490,6 @@ function Editor({ view, setView, training, onSave, onCancel }) {
           <Text style={styles.createText}>Add a workout</Text>
         </Pressable>
         <Text style={styles.note}>Tip: 10–20 hard sets per muscle a week, spread over 2 or more workouts, is where most people grow best.</Text>
-        <View style={styles.ends}>
-          <Button label="Cancel" outline onPress={cancel} style={{ flex: 1 }} />
-          <Button label="Save" onPress={save} style={{ flex: 1 }} />
-        </View>
       </SheetScroll>
       <KeyboardDoneBar />
     </>
@@ -492,7 +497,6 @@ function Editor({ view, setView, training, onSave, onCancel }) {
 }
 
 const styles = accentStyles(() => ({
-  ends: { flexDirection: 'row', gap: 10, marginTop: 16 },
   header: { flexDirection: 'row', alignItems: 'center', paddingHorizontal: 12, paddingVertical: 6, borderBottomWidth: StyleSheet.hairlineWidth, borderBottomColor: colors.border, backgroundColor: colors.bg },
   side: { width: 76, minHeight: MIN_TAP, justifyContent: 'center' },
   headerTitle: { flex: 1, textAlign: 'center', color: colors.text, fontSize: 17, fontWeight: '700' },

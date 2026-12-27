@@ -25,7 +25,8 @@ struct WorkoutView: View {
             picked = others(left, set)?.ex
             phone.play(.click)
           }
-          .id(set.key)
+          // Changed on the iPhone meanwhile, it starts again from the new numbers.
+          .id("\(set.key) \(set.load) \(set.reps)")
         }
       } else {
         VStack(spacing: 8) {

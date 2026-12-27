@@ -5,8 +5,9 @@ import { shiftDay } from './dates';
 import { gentleAsk } from './gentle';
 import { weekToReview } from './insights';
 import { TabContext } from './nav';
+import { useNow } from './now';
 import { REVIEW_XP, isReviewed, lateReview } from './review';
-import { focusMinutes, shortClean, socialThisWeek } from './life';
+import { focusMinutes, shortClean, socialShows, socialThisWeek } from './life';
 import { daySummary, leftText } from './money';
 import { fmt } from './planUi';
 import QuitPage from './QuitPage';
@@ -180,7 +181,7 @@ export function WeekSummaryCard({ today, now }) {
 /** You are off: what for, until when, and a way out. */
 export function VacationBanner() {
   const { state, endTimeOff } = useStore();
-  const today = dayKey();
+  const today = dayKey(useNow());
   const off = timeOffNow(state, today);
   if (!off || off.from > today) return null;
   const { icon, name } = TIME_OFF.find((t) => t.key === off.why);
@@ -200,8 +201,6 @@ export function VacationBanner() {
   );
 }
 
-const IGNORED = 21; // days without one done: from then on the card is a line, until you open it
-
 /**
  * One social challenge a week, from easy to hard, from your first Monday on: the first days have enough to set up. Going for
  * it is the win, whatever happens. It can be swapped for another as hard, but never two weeks in a row.
@@ -211,10 +210,9 @@ export function SocialCard({ today }) {
   const [open, setOpen] = useState(false);
   const [asks, setAsks] = useState(null); // 'how' it went, or whether to 'swap' it
   const s = socialThisWeek(state, today);
-  const since = shiftDay(today, -IGNORED);
-  const ignored = (state.program?.judgeFrom ?? today) < since && !(state.social?.log || []).some((e) => e.day > since);
-  if (!s.done && (state.program?.startDay ?? today) >= weekStart(today)) return null;
-  if (ignored && !open) {
+  const shows = socialShows(state, today);
+  if (!shows) return null;
+  if (shows === 'line' && !open) {
     return <LinkList items={[{ key: 'social', icon: 'chatbubbles', color: colors.accentText, label: 'This week’s challenge', onPress: () => setOpen(true) }]} />;
   }
   const log = (ok) => {
@@ -234,9 +232,10 @@ export function SocialCard({ today }) {
       </View>
     );
   }
+  const other = s.other?.key; // read here: inside the tap the compiler reads it on every render, also with none left
   const swap = () => {
     setAsks(null);
-    swapSocial(today, s.other.key);
+    swapSocial(today, other);
   };
   const costs = !rulesOn(state, today).gentle && weekStart(today) >= (state.social?.from ?? '9');
   const note = [s.rested ? 'You swapped last week, so this one stays.' : '', costs ? `Done by Sunday, or −${SOCIAL_MISS} XP.` : ''].filter(Boolean).join(' ');
@@ -268,7 +267,7 @@ export function SocialCard({ today }) {
         ) : (
           <>
             <Button label="✓ Did it" onPress={() => setAsks('how')} style={half} />
-            {s.other ? <Button label="Swap" outline color={colors.accentText} onPress={() => setAsks('swap')} style={half} /> : null}
+            {other ? <Button label="Swap" outline color={colors.accentText} onPress={() => setAsks('swap')} style={half} /> : null}
           </>
         )}
       </View>

@@ -1,5 +1,5 @@
 import { StatusBar } from 'expo-status-bar';
-import { useEffect, useRef, useState } from 'react';
+import { type ComponentType, useEffect, useRef, useState } from 'react';
 import { Animated, AppState, type GestureResponderEvent, Keyboard, type NativeScrollEvent, type NativeSyntheticEvent, type ScrollViewInstance, Platform, StyleSheet, useWindowDimensions, View } from 'react-native';
 import { ScrollView as GestureScrollView } from 'react-native-gesture-handler';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
@@ -43,7 +43,7 @@ import MoneyScreen from '../features/screens/MoneyScreen';
 import StatsScreen from '../features/screens/StatsScreen';
 import TodayScreen from '../features/screens/TodayScreen';
 import TrainScreen from '../features/screens/TrainScreen';
-import { computeXp, levelInfo, useStore } from '../features/store';
+import { computeXp, levelInfo, PageStore, useStore } from '../features/store';
 import TabBar from '../features/TabBar';
 import { countSets, forgottenWorkout, isTraining, sessionName } from '../features/training';
 import { setAlterStyle } from '../features/alterStyle';
@@ -69,6 +69,19 @@ const CARD_RADIUS = 44;
 
 /** Away from the app longer than this, and it opens on the alter again. */
 const COVER_AFTER_AWAY = 10 * 60 * 1000;
+
+/** One of the tabs. It stays loaded behind the others, where it has nothing to hurry for. */
+function Page({ name, Screen, seen, worn }: { name: TabKey; Screen: ComponentType; seen: boolean; worn: string }) {
+  return (
+    <PageContext.Provider value={name}>
+      <SeenContext.Provider value={seen}>
+        <PageStore later={!seen}>
+          <Screen key={worn} />
+        </PageStore>
+      </SeenContext.Provider>
+    </PageContext.Provider>
+  );
+}
 
 export default function Home() {
   const { state, markStageSeen, finishTimer, finishHabitTimer, setPref, addSpend, markQuitCheered, finishWorkout, setNutritionGoal } = useStore();
@@ -449,22 +462,17 @@ export default function Home() {
       >
         {TABS.map(({ key, Screen }) => {
           const on = key === tab;
+          const read = on && !cover; // for a screen reader: under the cover there is nothing yet
           return (
             <View
               key={key}
               {...swipeNotTap}
               style={{ width: pageSize.w, height: pageSize.h }}
-              accessibilityElementsHidden={!on}
-              importantForAccessibility={on ? 'auto' : 'no-hide-descendants'}
+              accessibilityElementsHidden={!read}
+              importantForAccessibility={read ? 'auto' : 'no-hide-descendants'}
             >
               <Animated.View style={[styles.card, { width: pageSize.w - GAP, paddingTop: insets.top, borderRadius: corner }]}>
-                {visited.includes(key) ? (
-                  <PageContext.Provider value={key}>
-                    <SeenContext.Provider value={!cover && (on || key === left)}>
-                      <Screen key={worn} />
-                    </SeenContext.Provider>
-                  </PageContext.Provider>
-                ) : null}
+                {visited.includes(key) ? <Page name={key} Screen={Screen} seen={!cover && (on || key === left)} worn={worn} /> : null}
               </Animated.View>
             </View>
           );

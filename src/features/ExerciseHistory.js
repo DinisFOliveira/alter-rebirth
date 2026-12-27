@@ -34,7 +34,8 @@ function History({ name, day = null, training, onClose }) {
   // Best set: heaviest estimated 1RM, or most reps for bodyweight.
   let best = null;
   for (const h of list) for (const s of h.sets) if (!best || (weighted ? (s.kg || 0) * (1 + s.reps / 30) : s.reps) > best.score) best = { ...s, day: h.day, score: weighted ? (s.kg || 0) * (1 + s.reps / 30) : s.reps };
-  const heaviest = weighted ? Math.max(...list.flatMap((h) => h.sets.map((s) => s.kg || 0))) : null;
+  const top = (h) => Math.max(...h.sets.map((s) => s.kg || 0));
+  const heaviest = weighted && list.length ? list.reduce((a, b) => (top(b) > top(a) ? b : a)) : null;
   // The last 12 sessions, oldest first, as bars. The ones only ticked have no weight to draw.
   const bars = (weighted ? list.filter((h) => h.sets.some((s) => s.kg > 0)) : list).slice(0, 12).reverse();
   const values = bars.map((h) => (weighted ? h.best : Math.max(...h.sets.map((s) => s.reps))));
@@ -58,9 +59,9 @@ function History({ name, day = null, training, onClose }) {
       ) : (
         <>
           <View style={styles.stats}>
-            <Stat label="Best set" value={setText(best, info.secs)} sub={shortDate(best.day)} />
-            {weighted ? <Stat label="Est. 1RM" value={`${kg(best.score)} kg`} sub="from the best set" /> : null}
-            {weighted ? <Stat label="Heaviest" value={`${kg(heaviest)} kg`} /> : <Stat label="Sessions" value={String(list.length)} />}
+            <Stat label="Best set" value={setText(best, info.secs)} sub={shortDate(best.day)} wide />
+            {weighted ? <Stat label="Heaviest" value={`${kg(top(heaviest))} kg`} sub={shortDate(heaviest.day)} /> : null}
+            {weighted ? <Stat label="Est. 1RM" value={`${kg(best.score)} kg`} /> : <Stat label="Sessions" value={String(list.length)} />}
           </View>
           {bars.length >= 2 ? (
             <View style={styles.chartCard} accessible accessibilityLabel={`${weighted ? 'Estimated one-rep max' : 'Best reps'} over the last ${bars.length} sessions: from ${kg(first)} to ${kg(last)}${change != null ? `, ${change >= 0 ? 'up' : 'down'} ${Math.abs(change)}%` : ''}`}>
@@ -111,9 +112,9 @@ function History({ name, day = null, training, onClose }) {
   );
 }
 
-function Stat({ label, value, sub }) {
+function Stat({ label, value, sub, wide }) {
   return (
-    <View style={styles.stat}>
+    <View style={[styles.stat, wide && styles.wide]}>
       <Text style={styles.statLabel}>{label}</Text>
       <Text style={styles.statValue} numberOfLines={1} adjustsFontSizeToFit>
         {value}
@@ -129,8 +130,9 @@ const styles = StyleSheet.create({
   empty: { color: colors.muted, fontSize: 15, lineHeight: 21, marginTop: 20 },
   stats: { flexDirection: 'row', gap: 8, marginTop: 14 },
   stat: { flex: 1, backgroundColor: colors.card, borderRadius: 14, borderWidth: 1, borderColor: colors.border, padding: 12 },
+  wide: { flex: 1.25 }, // "102.5 × 10"
   statLabel: { color: colors.muted, fontSize: 12, fontWeight: '600' },
-  statValue: { color: colors.text, fontSize: 20, marginTop: 4, ...numBold },
+  statValue: { color: colors.text, fontSize: 18, marginTop: 4, ...numBold },
   statSub: { color: colors.muted, fontSize: 12, marginTop: 2 },
   chartCard: { backgroundColor: colors.card, borderRadius: 14, borderWidth: 1, borderColor: colors.border, padding: 14, marginTop: 10 },
   rowBetween: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center' },

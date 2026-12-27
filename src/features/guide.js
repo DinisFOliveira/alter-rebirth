@@ -10,7 +10,7 @@
 import { fromMin, nowHHMM, shiftTime, toMin } from './clock';
 import { dayKey, parseDay, shiftDay } from './dates';
 import { missingHabits } from './alterLines';
-import { MANY, automatic } from './habitReminders';
+import { MANY, automatic, canRemind } from './habitReminders';
 import { PLAN_HABITS, isWeekly, nameKey } from './habitPresets';
 import { isGym } from './habitWeek';
 import { coreFor, coreHabitIds } from './program';
@@ -141,6 +141,9 @@ export const WHYS = [
   { key: 'much', label: 'Too much' },
   { key: 'ill', label: "I'm ill" },
 ];
+
+/** The ones that make sense for a habit: "I forgot" promises a daily reminder, and Sleep has none (see canRemind). */
+export const whysFor = (habit) => WHYS.filter(({ key }) => key !== 'forgot' || canRemind(habit));
 
 const DAYS_KEPT = 60;
 

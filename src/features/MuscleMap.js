@@ -202,9 +202,9 @@ export default function MuscleMap({ training, week, today, next }) {
             </View>
             <Text style={[styles.muted, styles.center]} numberOfLines={2}>
               {none.length === asked.length
-                ? `A new week since Monday ${shortDate(week.from)}. Tap a muscle to see when you last trained it.`
+                ? `A new week since Monday ${shortDate(week.from)}.`
                 : none.length > 7
-                  ? `${none.length} muscles got nothing yet. Tap one to see its workouts.`
+                  ? `${none.length} muscles got nothing yet.`
                   : none.length
                   ? `Nothing yet for ${none.map((m) => all[m].label.toLowerCase()).join(', ')}.`
                   : 'Every muscle got something this week.'}

@@ -19,6 +19,7 @@ import { dayTitle } from './dayLine';
 import { habitsThen } from './dayBack';
 import { isNewcomer } from './newcomer';
 import { habitsOn, pauseOn } from './pauses';
+import { ANDROID } from './phone';
 import { showToast } from './toast';
 import { habitDone, isCounted, weekOf } from './habitWeek';
 import { habitParts, habitStreak, habitWeekStreak, isWeekly, useStore } from './store';
@@ -398,8 +399,9 @@ function RowMain({ row, core, focus, showPart, streak, goal, counted, timerText,
       aria-checked={row.ticked ?? done}
       accessibilityLabel={label.filter(Boolean).join(', ')}
       accessibilityHint={row.ticked ?? done ? 'Double-tap to mark as not done' : 'Double-tap to mark as done'}
-      accessibilityActions={items.map((a) => ({ name: a.label, label: a.label }))}
-      onAccessibilityAction={(ev) => items.find((a) => a.label === ev.nativeEvent.actionName)?.onPress()}
+      // Android tells a screen reader's double tap as one more action.
+      accessibilityActions={[...(ANDROID ? [{ name: 'activate' }] : []), ...items.map((a) => ({ name: a.label, label: a.label }))]}
+      onAccessibilityAction={({ nativeEvent: { actionName } }) => (actionName === 'activate' ? onTick() : items.find((a) => a.label === actionName)?.onPress())}
       style={({ pressed }) => [styles.main, pressed && { opacity: 0.6 }]}
     >
       <HabitIcon habit={h} part={part?.key} style={done && styles.faded} />

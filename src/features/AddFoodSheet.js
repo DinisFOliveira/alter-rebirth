@@ -87,7 +87,14 @@ function Body({ startDay, startAt, start, today, oldest, logged, onClose }) {
   // The ＋ of a row logs what the row says: one serving, or as much as last time.
   const addNow = (f) => done(f.name, addDiary(day, meal, f, f.last || 1, at));
 
+  /** You went on without waiting for the barcode: its answer no longer matters. */
+  const forgetLookup = () => {
+    lookupId.current += 1;
+    setLookup(null);
+  };
+
   const pick = (f, inGrams = false) => {
+    forgetLookup();
     const g = inGrams && f.grams > 0;
     setPicked(f);
     setUnit(g ? 'grams' : 'serving');
@@ -117,7 +124,6 @@ function Body({ startDay, startAt, start, today, oldest, logged, onClose }) {
     lookupId.current = id;
     const mine = findFoodByCode(state, code);
     if (mine) {
-      setLookup(null);
       pick(mine);
       return;
     }
@@ -125,10 +131,9 @@ function Body({ startDay, startAt, start, today, oldest, logged, onClose }) {
     try {
       const r = await lookupBarcode(code);
       if (lookupId.current !== id) return;
-      if (r.food) {
-        setLookup(null);
-        pick(r.food, r.food.source !== 'off'); // the nutrition database gives values per 100 g
-      } else if (r.incomplete) setLookup({ code, status: 'incomplete', food: r.incomplete });
+      // The nutrition database gives values per 100 g.
+      if (r.food) pick(r.food, r.food.source !== 'off');
+      else if (r.incomplete) setLookup({ code, status: 'incomplete', food: r.incomplete });
       else setLookup({ code, status: 'missing' });
     } catch {
       if (lookupId.current === id) setLookup({ code, status: 'error' });
@@ -140,7 +145,7 @@ function Body({ startDay, startAt, start, today, oldest, logged, onClose }) {
   };
   const createFromLabel = (code, food) => {
     setMade({ ...EMPTY_MADE, code: code || '', name: food?.name || '', brand: food?.brand || '' });
-    setLookup(null);
+    forgetLookup();
     setTab('create');
   };
 

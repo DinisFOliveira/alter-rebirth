@@ -360,6 +360,8 @@ test('the news', () => {
   assert.equal(board.newsBetween(group, withNew('y', { 'Bench press': [81, 5] }), today), null);
   assert.equal(board.newsBetween(group, withNew('me', { 'Dumbbell fly': [5, 10] }), today), null); // not first, or a light one: no news
   assert.equal(board.newsBetween({ ...group, members: [group.members[0]] }, group, today), null); // someone stronger joined
+  const strong = withNew('me', { 'Bench press': [82, 5] });
+  assert.equal(board.newsBetween(strong, { ...strong, members: strong.members.filter((p) => p.id !== 'x') }, today), null); // Bob left the group: nothing was taken from him
   const later = board.withMembers(group, withNew('me', { 'Bench press': [95, 5] }).members, 'sent', today, 9);
   assert.equal(later.news.good, true);
   assert.equal(board.boardLine(later, today), 'You took mid & lower chest from Bob');
@@ -393,6 +395,26 @@ test('the news', () => {
   board.newsBetween(group, odd, today);
 });
 
+test('the body opens with muscles nobody trained yet', () => {
+  const drawn = createApp({ mocks: { react: { useState: (first) => [first, () => {}] } } });
+  const show = (members) => {
+    const some = { ...group, members };
+    const page = drawn.feature('BoardBody').default({ board: some, look: race.looks(some), today, table: () => null });
+    const labels = [];
+    const walk = (el) => {
+      if (!el?.props) return;
+      if (typeof el.props.accessibilityLabel === 'string') labels.push(el.props.accessibilityLabel);
+      [el.props.children].flat(Infinity).forEach(walk);
+    };
+    walk(page);
+    return labels.join('; ');
+  };
+  const only = (id, name, lifts) => member(id, name, lifts, 1, 5);
+  assert.match(show([only('me', 'Ann', { 'Bench press': [80, 5] }), only('x', 'Bob', { 'Bench press': [90, 5] })]), /chest: Bob.*Quads: nobody/i);
+  assert.match(show([only('me', 'Ann', { Squat: [80, 5] }), only('x', 'Bob', { Squat: [80, 5] })]), /Quads: Ann and Bob/);
+  assert.match(show([only('me', 'Ann', {}), only('x', 'Bob', {})]), /Quads: nobody/);
+});
+
 test('codes, invitations and the group shown before you join one', () => {
   for (const t of ['ABCD2345', 'abcd-2345', ' abcd 2345 ', board.invitation('ABCD2345'), 'code: ABCD-2345.'])
     assert.equal(board.readCode(t), 'ABCD2345', t);
@@ -405,6 +427,21 @@ test('codes, invitations and the group shown before you join one', () => {
   assert.equal(mine.past['Bench press'].length, 12);
   assert.equal(mine.past['Bench press'][0], null);
   assert.deepStrictEqual(mine.past.Squat, [...Array(7).fill(206.7), 116.7, ...Array(4).fill(128.3)]); // the old best runs out
+});
+
+test('a record on an exercise that only a newer version of the app has breaks nothing', () => {
+  const newer = member('x', 'Bob', { 'Brand new lift': [50, 5] }, 1, 5, 2);
+  newer.scores.records.last = [
+    ['Brand new lift', '2026-12-22', 50, 5, 45, 5],
+    ['Squat', '2026-12-21', 100, 5, 95, 5],
+  ];
+  const some = { ...group, members: [group.members[0], newer] };
+  assert.deepStrictEqual(
+    board.latestRecords(some, today).filter((n) => !n.me).map((n) => n.lift),
+    ['Squat'],
+  );
+  assert.equal(board.monthTable(some, today).length, 2);
+  board.bodyOf(some);
 });
 
 test('how far to the next place', () => {

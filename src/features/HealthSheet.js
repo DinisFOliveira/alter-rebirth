@@ -140,7 +140,7 @@ function HealthPage({ demo, onClose }) {
       </Card>
       <Text style={styles.note}>It syncs by itself every time you open the app. What it reads is sent to nobody.</Text>
 
-      <WatchTrain />
+      {ANDROID ? null : <WatchTrain />}
 
       <Text style={styles.section}>READS</Text>
       <Card>

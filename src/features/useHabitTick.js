@@ -2,6 +2,7 @@ import React, { useEffect, useState } from 'react';
 import { LayoutAnimation } from 'react-native';
 import * as Haptics from 'expo-haptics';
 import { tickNote } from './alterFacts';
+import { dayTitle } from './dayLine';
 import { PLAN_HABITS, nameKey } from './habitPresets';
 import { habitDone, isCounted, weekOf } from './habitWeek';
 import { useNow } from './now';
@@ -60,6 +61,13 @@ export function useHabitTick({ back = false } = {}) {
     }
   };
 
+  /** The same for a countdown that ended. It ticks the day it was started on, which can be over already. */
+  const timedToast = (habit) => {
+    const day = state.habitTimers?.[habit.id]?.day ?? today;
+    if (day < today) showToast(`✓ ${habit.name}  ·  for ${day === dayKey(addDays(now, -1)) ? 'yesterday' : dayTitle(day)}`);
+    else if (!isDone(habit)) xpToast(habit);
+  };
+
   const tick = (habit) => {
     const counted = isCounted(habit);
     const wasDone = counted ? doneToday.includes(habit.id) : isDone(habit);
@@ -113,14 +121,15 @@ export function useHabitTick({ back = false } = {}) {
   };
   const withTick = (habit) => ({ ...state, completions: { ...state.completions, [yesterday]: [...(state.completions[yesterday] || []), habit.id] } });
   const tickBack = (habit) => {
-    const did = (state.completions[yesterday] || []).includes(habit.id);
+    const once = isWeekly(habit) && !isCounted(habit); // done on another day of the week, a tap takes that one back
+    const did = once ? isDoneBack(habit) : (state.completions[yesterday] || []).includes(habit.id);
     Haptics.impactAsync(did ? Haptics.ImpactFeedbackStyle.Light : Haptics.ImpactFeedbackStyle.Medium).catch(() => {});
     if (!did) {
       playSound(sound);
       xpBack(habit, withTick(habit));
     }
     LayoutAnimation.configureNext(LayoutAnimation.Presets.easeInEaseOut);
-    toggleHabit(habit.id, isWeekly(habit) && !isCounted(habit) && !did && isDoneBack(habit) ? weeklyDoneDay(state, habit.id, yesterday) : yesterday);
+    toggleHabit(habit.id, once && did ? weeklyDoneDay(state, habit.id, yesterday) : yesterday);
   };
   const onBack = (habit) => {
     if (!isDoneBack(habit) && nameKey(habit.name) === nameKey(PLAN_HABITS.weighIn) && state.body.weights[yesterday] == null) setWeighing(habit);
@@ -175,5 +184,5 @@ export function useHabitTick({ back = false } = {}) {
       <YesterdaySheet asking={asking?.habit ?? null} onPick={onPickDay} onClose={() => setAsking(null)} />
     </>
   );
-  return back ? { isDone: isDoneBack, onToggle: onBack, onPart: onPartBack, xpToast, sound, sheet } : { isDone, onToggle, onPart, xpToast, sound, sheet };
+  return back ? { isDone: isDoneBack, onToggle: onBack, onPart: onPartBack, sound, sheet } : { isDone, onToggle, onPart, timedToast, sound, sheet };
 }

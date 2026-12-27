@@ -29,10 +29,10 @@
  * All this is the 'first' set of rules; RULE_SETS has the others and what they change.
  */
 import { stages } from './alter';
-import { addDays, dayKey, daysBetween, parseDay } from './dates';
+import { addDays, dayKey, daysBetween, parseDay, shiftDay } from './dates';
 import { focusTimeOn, socialMissed, withBlock } from './life';
 import { perObject } from './memo';
-import { STREAK_BLOCK, STREAK_XP, coreFor, hasCore, isFirstDay, isPerfectDay, wholeCore } from './program';
+import { STREAK_BLOCK, STREAK_XP, coreIn, isFirstDay, isPerfectDay, wholeCore } from './program';
 import { REVIEW_XP, isReviewed } from './review';
 import { prsOn, workSets } from './training';
 import { badDayAvailable, isRestDay, isVacation, withBadDay } from './wellbeing';
@@ -125,9 +125,10 @@ function dayParts(state, d, xpById, rules) {
   const workout = w?.finished ? workoutXp(w, prs, rules) : 0;
   const focus = focusXp(state, d);
   const social = SOCIAL_XP * (state.social?.log || []).filter((e) => e.day === d).length;
-  const asked = coreFor(state, d);
-  const coreDone = count(asked);
-  return { habits, workout, prs, extra: focus + social, asked: asked.length, coreDone, near: rules.shared && asked.length > 2 && coreDone === asked.length - 1 };
+  const deciding = coreIn(state, d, core);
+  const asked = deciding.length;
+  const coreDone = count(deciding);
+  return { habits, workout, prs, extra: focus + social, deciding, asked, coreDone, near: rules.shared && asked > 2 && coreDone === asked - 1 };
 }
 
 /** What a day's workout gives once it is finished, by that day's rules. */
@@ -202,17 +203,19 @@ function replay(state, today) {
   let redemption = null; // { lost, run } after a relapse
   let restart = 0; // the day of the soft way back you are on, 1 or 2; one that isn't kept comes again
   const earned = {}; // XP each day gave, bonuses included (what a miss took isn't in here)
+  const xpOn = {}; // XP you had on each day while it was still open, as progression(state, day) would say
 
+  // Years of days go by here at every tick: each asks for its core habits once, and only a Sunday looks at its week.
   const days = Math.max(0, daysBetween(first, today));
-  for (let i = 0; i <= days; i += 1) {
-    const d = dayKey(addDays(parseDay(first), i));
+  const weekday = parseDay(first).getDay();
+  for (let i = 0, d = first; i <= days; i += 1, d = shiftDay(d, 1)) {
     const rules = rulesOn(state, d);
     if (rules.gentle && !rules.rough) strikes = 0;
     const parts = dayParts(state, d, xpById, rules);
     const vacation = isVacation(state, d);
     // Days without core habits (none picked yet) aren't judged either.
-    const ruled = d >= judgeFrom && !vacation && hasCore(state, d);
-    const perfect = d >= startDay && !vacation && isPerfectDay(state, d);
+    const ruled = d >= judgeFrom && !vacation && parts.asked > 0;
+    const perfect = d >= startDay && !vacation && isPerfectDay(state, d, parts.deciding);
     const mult = ruled && perfect ? multiplierFor(power + 1) : 1;
     const before = xp;
     xp += Math.round(parts.habits * mult) + parts.workout + parts.extra;
@@ -243,7 +246,8 @@ function replay(state, today) {
       events.push({ day: d, type: 'streak', xp: STREAK_XP, text: `${streak + 1} perfect days in a row` });
     }
     earned[d] = xp - before;
-    if (d < today && !rules.gentle && socialMissed(state, d, (day) => isVacation(state, day))) {
+    xpOn[d] = xp;
+    if ((weekday + i) % 7 === 0 && d < today && !rules.gentle && socialMissed(state, d, (day) => isVacation(state, day))) {
       const penalty = Math.min(xp, SOCIAL_MISS);
       xp -= penalty;
       lost += penalty;
@@ -345,6 +349,7 @@ function replay(state, today) {
     relapses: events.filter((e) => e.type === 'relapse').map((e) => e.day),
     judgeFrom,
     earned,
+    xpOn,
     todayVacation,
     missedYesterday,
     lastEvent,

@@ -1,6 +1,5 @@
 import React, { useState } from 'react';
 import { Alert, Linking, Platform, Pressable, StyleSheet, Text, View } from 'react-native';
-import { Ionicons } from '@expo/vector-icons';
 import { nativeApplicationVersion, nativeBuildVersion } from 'expo-application';
 import { forgetCopies } from './backup';
 import BackupCard, { wantsBackup } from './BackupCard';
@@ -11,6 +10,7 @@ import { addDays, dayKey } from './dates';
 import { GUIDES, guideOf } from './guide';
 import { disconnectHealth } from './health';
 import HealthRow from './HealthSheet';
+import { addWidget, useCanAddWidget } from './homeWidget';
 import { haircutStatus } from './life';
 import { hideMoney, showMoney } from './moneyLock';
 import { useNow } from './now';
@@ -75,6 +75,7 @@ function SettingsBody({ onClose, start }) {
   const [why, setWhy] = useState(null); // draft while typing
   const [planOpen, setPlanOpen] = useState(false);
   const [tips, setTips] = useState(null); // {} while the list of tips is open
+  const widget = useCanAddWidget();
   const custom = isCustomPlan(state.plan);
   const meals = state.meals || [];
   const now = useNow();
@@ -90,13 +91,8 @@ function SettingsBody({ onClose, start }) {
 
   return (
     <View style={styles.screen}>
-      <SheetScroll key={page} header={<SheetTitle onClose={onClose}>{PAGES[page] || 'Settings'}</SheetTitle>} headerStyle={{ backgroundColor: colors.bg }} contentStyle={styles.body} keyboardDismissMode="on-drag">
-        {page ? (
-          <Pressable onPress={() => setPage(null)} accessibilityRole="button" style={({ pressed }) => [styles.back, pressed && { opacity: 0.6 }]}>
-            <Ionicons name="chevron-back" size={20} color={colors.accentText} />
-            <Text style={styles.link}>All settings</Text>
-          </Pressable>
-        ) : (
+      <SheetScroll key={page} header={<SheetTitle onClose={onClose} onBack={page ? () => setPage(null) : undefined}>{PAGES[page] || 'Settings'}</SheetTitle>} headerStyle={{ backgroundColor: colors.bg }} contentStyle={styles.body} keyboardDismissMode="on-drag">
+        {page ? null : (
           <>
             <LinkList
               items={[
@@ -118,6 +114,7 @@ function SettingsBody({ onClose, start }) {
             <HealthRow />
             <LinkList
               items={[
+                widget && { key: 'widget', icon: 'apps', color: colors.accent2, label: 'Habits on your Home Screen', sub: 'Tick them without opening the app', onPress: addWidget },
                 { key: 'data', icon: 'cloud-upload', label: 'Your data', sub: 'Backup, restore, erase', value: wantsBackup(state) ? 'No recent backup' : undefined, onPress: () => setPage('data') },
                 { key: 'wrong', icon: 'chatbubble-ellipses', color: colors.muted, label: 'Something wrong?', onPress: tellWhatIsWrong },
                 ANDROID && { key: 'newest', icon: 'download', color: colors.muted, label: 'Get the newest version', sub: 'Your data stays', onPress: () => Linking.openURL(NEWEST_APK).catch(() => {}) },
@@ -310,5 +307,4 @@ const styles = accentStyles(() => ({
   chipOn: { borderColor: colors.accent, backgroundColor: colors.accentSoft },
   chipText: { color: colors.muted, fontSize: 14, fontWeight: '600' },
   version: { color: colors.muted, fontSize: 13, textAlign: 'center', marginTop: 14 },
-  back: { flexDirection: 'row', alignItems: 'center', gap: 4, minHeight: MIN_TAP, alignSelf: 'flex-start', marginTop: -10, marginBottom: 6 },
 }));

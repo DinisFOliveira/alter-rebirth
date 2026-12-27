@@ -72,3 +72,44 @@ test('two quits from the same day both get their party', () => {
   assert.equal(first.at, second.at);
   assert.notEqual(first.id, second.id);
 });
+
+test('a rough day never asks for a habit that is off, or for one of the week', () => {
+  const wellbeing = feature('wellbeing');
+  const { progression } = feature('progression');
+  const habits = ['Weigh in', 'Log food', 'Read'].map((name) => ({ id: name, name, emoji: '⭐', stat: 'body' }));
+  const ids = habits.map((h) => h.id);
+  const core = { startDay: daysAgo(20), judgeFrom: daysAgo(20), coreIds: ids, coreHistory: [{ from: daysAgo(20), ids }] };
+  const fresh = store.makeDefaultState();
+  const person = { ...fresh, habits, completions: Object.fromEntries(range(1, 20).map((n) => [daysAgo(n), ids])), program: { ...fresh.program, ...core } };
+  const { act } = app;
+  assert.deepEqual(wellbeing.minimumIds(person, today), ['Weigh in', 'Log food']);
+
+  const off = act(act(person, 'pauseHabit', 'Weigh in'), 'setBadDay', today, true);
+  assert.equal(wellbeing.minimumNames(off), 'Log food');
+  assert.equal(wellbeing.minimumNames(act(off, 'pauseHabit', 'Log food')), 'Read', 'the last one it asked for turned off too');
+  const done = act(off, 'toggleHabit', 'Log food');
+  assert.ok(progression(done, today).todayRest);
+  const later = act(act(act(person, 'setBadDay', today, true), 'pauseHabit', 'Weigh in'), 'toggleHabit', 'Log food');
+  setNow(shiftDay(today, 1), '09:00');
+  assert.equal(progression(done, shiftDay(today, 1)).streak, 20, 'the streak waited');
+  assert.equal(progression(later, shiftDay(today, 1)).streak, 20, 'also when it was turned off after calling the day rough');
+  setNow(today, '00:00');
+
+  assert.deepEqual(wellbeing.minimumIds(act(act(person, 'pauseHabit', 'Weigh in'), 'pauseHabit', 'Log food'), today), ['Read']);
+  assert.deepEqual(wellbeing.minimumIds(act(person, 'setHabitTimes', 'Weigh in', 1), today), ['Log food']);
+});
+
+test('a rough day already done stays done when its habit is turned off or deleted after', () => {
+  const { isRestDay } = feature('wellbeing');
+  const habits = ['Weigh in', 'Read'].map((name) => ({ id: name, name, emoji: '⭐', stat: 'body' }));
+  const fresh = store.makeDefaultState();
+  const person = { ...fresh, habits, program: { ...fresh.program, startDay: daysAgo(20), judgeFrom: daysAgo(20), coreIds: ['Read'], coreHistory: [{ from: daysAgo(20), ids: ['Read'] }] } };
+  const done = app.act(app.act(person, 'setBadDay', today, true), 'toggleHabit', 'Weigh in');
+  for (const how of ['pauseHabit', 'deleteHabit']) {
+    const after = app.act(done, how, 'Weigh in');
+    assert.ok(isRestDay(after, today), how);
+    setNow(shiftDay(today, 1), '09:00');
+    assert.ok(isRestDay(after, today), `${how}, the next morning`);
+    setNow(today, '00:00');
+  }
+});

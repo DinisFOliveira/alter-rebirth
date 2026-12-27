@@ -32,8 +32,8 @@ export function readBackup(text) {
   return { state, exportedAt: data.exportedAt };
 }
 
-/** Opens the share sheet with the backup file (Save to Files, AirDrop, Mail…). */
-export const shareBackup = (state) => shareText(JSON.stringify(state));
+/** Opens the share sheet with the backup file (Save to Files, AirDrop, Mail…). It knows of itself, for the phone it is restored on. */
+export const shareBackup = (state) => shareText(JSON.stringify({ ...state, lastBackupAt: Date.now() }));
 
 /** The same, for a state that is still text because it may not open. */
 export async function shareText(saved) {

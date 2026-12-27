@@ -10,11 +10,12 @@ export const canTap = (habit, done, doneThatDay) => kindOf(habit) !== 'sleep' &&
 
 /**
  * What was tapped after `since` (ms), oldest first: [{ id, part, done, day, time, at }]. The widget only keeps the last
- * tap of each circle, so `done` is how it was left. `timeline`: what expo-widgets has stored, an entry for each day.
+ * tap of each circle on a day, so `done` is how it was left. `timeline`: what expo-widgets has stored, an entry for each
+ * day; the last one also has the days after it, until the app is opened.
  */
 export function readTaps(timeline, since = 0) {
   return (timeline || [])
-    .flatMap(({ props }) => (props?.day ? (props.taps || []).map((t) => ({ ...t, day: props.day })) : []))
+    .flatMap(({ props }) => (props?.day ? (props.taps || []).map((t) => ({ ...t, day: t.day || props.day })) : []))
     .filter((t) => t.at > since)
     .sort((a, b) => a.at - b.at)
     .map(({ key, done, at, day }) => {
@@ -23,6 +24,9 @@ export function readTaps(timeline, since = 0) {
       return { id, part, done: !!done, day, at, time: dayKey(when) === day ? nowHHMM(when) : '23:59' };
     });
 }
+
+/** What Android's widget keeps (HabitsWidget.android.tsx), a list of touches with their day, as the timeline above. */
+export const tapsTimeline = (shown) => (shown?.taps || []).map((tap) => ({ props: { day: tap.day, taps: [tap] } }));
 
 /** What changes in the state with them in it. Nothing when it knew them all. */
 export function withTaps(state, taps) {
