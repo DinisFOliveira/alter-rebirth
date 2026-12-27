@@ -21,7 +21,7 @@ import { placesOf, pointsFor, pointsIn, worth } from './strongest';
 import { exerciseInfo, fromLibrary, makeSession, weekStart } from './training';
 import { STEPS, walletTotal } from './wallet';
 
-export const DEMO_VERSION = 35;
+export const DEMO_VERSION = 36;
 
 const DAYS = 135;
 const GOOD = 0.75; // of the days; on the others some things still get done, which makes it about 75% in all
@@ -467,6 +467,12 @@ function makeUp(seed, now, share) {
     if (i % 7 !== 3) worth[day] = r2(total * (0.62 + 0.374 * share) + drift * (1 - 0.8 * share));
   }
   worth[today] = total;
+  // Each account's own share of it: what is invested moves, a bank account goes down and up again every month.
+  for (const [n, a] of accounts.entries()) {
+    const moves = ['t212', 'kraken', 'broker'].includes(a.kind) ? 0.05 : a.kind === 'savings' ? 0 : 0.16;
+    a.past = Object.fromEntries(Object.keys(worth).filter((_, i) => moves || i % 9 === 0).sort().reverse().map((day, i) => [day, r2((worth[day] / total) * a.value * (1 - moves * Math.sin(i / (4 + n))))]));
+    a.past[today] = a.value;
+  }
   // And a few times today.
   const ticks = [];
   for (let ms = at + 7.5 * 60 * 60000; ms < now.getTime() - 20 * 60000; ms += whole(35, 80) * 60000) ticks.push([ms, r2(total * (1 - 0.006 * (1 - ticks.length / 14)) + around(0, total * 0.0022))]);

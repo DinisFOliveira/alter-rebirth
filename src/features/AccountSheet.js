@@ -5,12 +5,15 @@ import Frame, { accountStyles as styles } from './AccountFrame';
 import { Button, Card, KEYBOARD_DONE, LinkList, PageSheet } from './components';
 import CryptoAccount, { AddCoins } from './CryptoAccount';
 import KrakenAccount, { ConnectKraken } from './KrakenAccount';
+import { dayKey } from './dates';
 import { parseEuros } from './money';
 import { askDelete, Chip, moneyStyles as ui } from './moneyUi';
+import { useNow } from './now';
 import { useStore } from './store';
 import T212Account, { ConnectT212 } from './T212Account';
 import { colors } from './theme';
 import { ACCOUNT_KINDS, kindInfo } from './wallet';
+import { AccountChart } from './WorthChart';
 
 /**
  * Add an account ({}), or see and change one of yours ({ id }). null keeps it closed. `live`: how the last
@@ -69,6 +72,7 @@ function NewAccount({ live, onClose }) {
 /** An account you keep by hand: a name and what it has now. */
 function Form({ account, kind, onClose, onBack }) {
   const { addAccount, updateAccount, deleteAccount } = useStore();
+  const today = dayKey(useNow());
   const info = kindInfo(kind);
   const [name, setName] = useState(account?.name ?? (kind === 'cash' || kind === 'savings' ? info.label : kind === 'crypto' ? 'Crypto' : ''));
   const [value, setValue] = useState(account ? String(Math.abs(account.value)) : '');
@@ -122,6 +126,11 @@ function Form({ account, kind, onClose, onBack }) {
         />
       </Card>
       <Button label={account ? 'Update' : 'Add it'} onPress={save} disabled={!ready} />
+      {account && Object.keys(account.past || {}).some((d) => d < today) ? (
+        <Card style={{ marginTop: 16 }}>
+          <AccountChart account={account} today={today} />
+        </Card>
+      ) : null}
       {account ? (
         <Button
           label="Remove this account"

@@ -11,6 +11,7 @@ import { useStore } from './store';
 import { connectT212, forgetT212 } from './t212';
 import { colors, MIN_TAP, num } from './theme';
 import { amountIn } from './wallet';
+import { AccountChart } from './WorthChart';
 
 const HELP = 'https://helpcentre.trading212.com/hc/en-us/articles/14584770928157-Trading-212-API-key';
 const STEPS = [
@@ -49,7 +50,7 @@ export default function T212Account({ account: a, live, onRefresh, onClose }) {
   if (again) return <ConnectT212 onClose={onClose} onBack={() => setAgain(false)} />;
   return (
     <Frame title={a.name} onClose={onClose}>
-      <Text style={styles.total}>{amountIn(a, a.value)}</Text>
+      <AccountChart account={a} today={today} edge={20} />
       {a.result ? (
         <Text style={[own.result, { color: a.result > 0 ? colors.accent2 : colors.danger }]}>
           {a.result > 0 ? '+' : ''}
@@ -57,7 +58,7 @@ export default function T212Account({ account: a, live, onRefresh, onClose }) {
           {share != null ? ` (${share > 0 ? '+' : ''}${share.toFixed(1)}%)` : ''} on what you hold
         </Text>
       ) : null}
-      {a.demo ? <Text style={[ui.small, { textAlign: 'center' }]}>Practice money: it isn&apos;t in your wallet&apos;s total.</Text> : null}
+      {a.demo ? <Text style={ui.small}>Practice money: it isn&apos;t in your wallet&apos;s total.</Text> : null}
       {live?.error ? (
         <Text style={styles.error} accessibilityLiveRegion="polite">
           {live.error}
@@ -96,5 +97,5 @@ export default function T212Account({ account: a, live, onRefresh, onClose }) {
 
 const own = StyleSheet.create({
   demo: { flexDirection: 'row', alignItems: 'center', minHeight: MIN_TAP, marginTop: 14 },
-  result: { fontSize: 15, fontWeight: '600', textAlign: 'center', marginTop: 2, ...num },
+  result: { fontSize: 15, fontWeight: '600', marginTop: 2, ...num },
 });

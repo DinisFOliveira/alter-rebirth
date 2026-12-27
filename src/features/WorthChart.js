@@ -8,13 +8,14 @@ import Scrub from './Scrub';
 import { shortDate } from './plan';
 import { useStore } from './store';
 import { colors, MIN_TAP, num, numBold } from './theme';
-import { RANGES, walletTotal, worthRange } from './wallet';
+import { amountIn, pastOf, RANGES, walletTotal, worthRange } from './wallet';
 
 const H = 176;
 const TOP = 30; // room for the day over the line
 const END = 9; // and for the dot at its end
 const TAG = 116;
 const EDGE = 18; // the card's own padding: the line goes from one side of it to the other
+const DAYS = RANGES.filter((r) => r.days > 1); // an account doesn't write down its hours
 
 const two = (n) => String(n).padStart(2, '0');
 const whenOf = (p, key) => {
@@ -30,21 +31,22 @@ const percent = (part) => {
 
 /**
  * Your total and how it got there, like a broker's: slide a finger along the line and the number is the one of that day.
- * Let go and it is today again. The dashed line is where the range began.
+ * Let go and it is today again. The dashed line is where the range began. `now`: what there is now, `say` how an amount is
+ * written, and `edge` the room on each side of it.
  */
-export default function WorthChart({ money, today }) {
+export default function WorthChart({ money, today, now: has = walletTotal(money), say = eur, ranges = RANGES, edge = EDGE }) {
   const { state, setPref } = useStore();
   const now = useNow();
   const [width, setWidth] = useState(0);
   const [at, setAt] = useState(null); // the point under the finger
   const felt = useRef(0);
-  const key = RANGES.some((r) => r.key === state.prefs?.worthRange) ? state.prefs.worthRange : '30D';
+  const key = ranges.some((r) => r.key === state.prefs?.worthRange) ? state.prefs.worthRange : '30D';
   const range = worthRange(money, today, key, now.getTime());
   const points = range?.points ?? [];
   const last = points.length - 1;
   const i = at == null ? last : Math.min(at, last);
   const p = points[i];
-  const total = at == null || !p ? walletTotal(money) : p.total;
+  const total = at == null || !p ? has : p.total;
   const up = (points[last]?.by ?? 0) >= 0;
   const color = up ? colors.accent2 : colors.danger;
 
@@ -88,14 +90,14 @@ export default function WorthChart({ money, today }) {
       <Path d={line} stroke={color} strokeWidth={2.5} strokeLinejoin="round" strokeLinecap="round" fill="none" opacity={strength} />
     </Svg>
   );
-  const change = p ? `${p.by >= 0 ? '↑' : '↓'} ${eur(Math.abs(p.by))}${percent(p.part)}` : '';
+  const change = p ? `${p.by >= 0 ? '↑' : '↓'} ${say(Math.abs(p.by))}${percent(p.part)}` : '';
   const first = points[0]?.day ?? today;
   const reach = range?.whole ? range.name : `since ${shortDate(first)}${first.slice(0, 4) === today.slice(0, 4) ? '' : ` ${first.slice(0, 4)}`}`;
 
   return (
     <View>
-      <Text style={styles.total} numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.5} accessibilityLabel={`${eur(total)} in total`}>
-        {eur(total)}
+      <Text style={styles.total} numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.5} accessibilityLabel={`${say(total)} in total`}>
+        {say(total)}
       </Text>
       {p ? (
         <Text style={styles.change} numberOfLines={1}>
@@ -109,10 +111,10 @@ export default function WorthChart({ money, today }) {
         <Scrub
           onAt={pick}
           onEnd={() => setAt(null)}
-          style={styles.chart}
+          style={[styles.chart, { marginHorizontal: -edge }]}
           accessible
           accessibilityRole="image"
-          accessibilityLabel={`Your total, ${reach}: from ${eur(points[0].total)} to ${eur(points[last].total)}`}
+          accessibilityLabel={`Your total, ${reach}: from ${say(points[0].total)} to ${say(points[last].total)}`}
         >
           <View style={StyleSheet.absoluteFill} pointerEvents="none" onLayout={(e) => setWidth(e.nativeEvent.layout.width)}>
             {width ? (
@@ -126,7 +128,7 @@ export default function WorthChart({ money, today }) {
                 {at == null ? null : (
                   <>
                     <View style={[styles.hair, { left: x(p) - 0.5 }]} />
-                    <Text style={[styles.tag, { left: Math.max(EDGE, Math.min(width - TAG - EDGE, x(p) - TAG / 2)) }]} maxFontSizeMultiplier={1.2}>
+                    <Text style={[styles.tag, { left: Math.max(edge, Math.min(width - TAG - edge, x(p) - TAG / 2)) }]} maxFontSizeMultiplier={1.2}>
                       {whenOf(p, key)}
                     </Text>
                   </>
@@ -139,7 +141,7 @@ export default function WorthChart({ money, today }) {
         </Scrub>
       ) : null}
       <View style={styles.ranges} accessibilityRole="radiogroup" accessibilityLabel="How far back">
-        {RANGES.map((r) => {
+        {ranges.map((r) => {
           const on = r.key === key;
           return (
             <Pressable key={r.key} onPress={() => choose(r.key)} accessibilityRole="radio" accessibilityState={{ checked: on }} accessibilityLabel={r.name} style={styles.range}>
@@ -156,10 +158,22 @@ export default function WorthChart({ money, today }) {
   );
 }
 
+/** One account: what it has, and how it got there once it has changed on another day. */
+export function AccountChart({ account: a, today, edge }) {
+  const money = pastOf(a);
+  const say = (n) => amountIn(a, n);
+  if (Object.keys(money.worth).some((d) => d < today)) return <WorthChart money={money} today={today} now={a.value} say={say} ranges={DAYS} edge={edge} />;
+  return (
+    <Text style={styles.total} numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.5}>
+      {say(a.value)}
+    </Text>
+  );
+}
+
 const styles = StyleSheet.create({
   total: { color: colors.text, fontSize: 44, marginTop: 2, ...numBold },
   change: { color: colors.muted, fontSize: 15, marginTop: 2, ...num },
-  chart: { height: H, marginHorizontal: -EDGE, marginTop: 8 },
+  chart: { height: H, marginTop: 8 },
   lit: { position: 'absolute', left: 0, top: 0, bottom: 0, overflow: 'hidden' },
   hair: { position: 'absolute', top: TOP - 6, bottom: 0, width: 1, backgroundColor: colors.text, opacity: 0.35 },
   tag: { position: 'absolute', top: 0, width: TAG, textAlign: 'center', color: colors.text, fontSize: 13, fontWeight: '600', ...num },
