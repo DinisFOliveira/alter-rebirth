@@ -11,6 +11,7 @@ import { PageSheet, SheetScroll, SheetTitle } from './sheets';
 import { useStore } from './store';
 import { accentStyles, colors, MIN_TAP, pixel } from './theme';
 import { forYou } from './tipsForYou';
+import { tipsIn } from './tipsPaste';
 import { showToast } from './toast';
 
 /** What each part of a page looks like. */
@@ -162,8 +163,10 @@ function Editor({ at, tip, parts, onDone }) {
   const [name, setName] = useState(tip.name);
   const [text, setText] = useState(tip.text);
   const [part, setPart] = useState(parts.includes(tip.part) ? tip.part : null);
+  // A whole list copied from somewhere is as many tips.
+  const list = tip.id || name.trim() ? null : tipsIn(text);
   const save = () => {
-    saveTip(at, { ...tip, name: name.trim(), text: text.trim(), part });
+    for (const one of list || [{ name: name.trim(), text: text.trim() }]) saveTip(at, { ...tip, ...one, part });
     onDone();
   };
   const remove = () => {
@@ -187,11 +190,11 @@ function Editor({ at, tip, parts, onDone }) {
       <TextInput
         value={text}
         onChangeText={setText}
-        placeholder="How to do it"
+        placeholder={tip.id ? 'How to do it' : 'How to do it, or paste a whole list'}
         placeholderTextColor={colors.muted}
         accessibilityLabel="How to do it"
         style={[styles.input, styles.long]}
-        maxLength={600}
+        maxLength={tip.id || name.trim() ? 600 : 12000}
         multiline
       />
       {parts.length ? (
@@ -205,7 +208,7 @@ function Editor({ at, tip, parts, onDone }) {
       ) : null}
       <View style={styles.buttons}>
         <Button label={tip.id ? 'Delete' : 'Cancel'} outline color={tip.id ? colors.danger : colors.muted} onPress={tip.id ? remove : onDone} style={{ flex: 1 }} />
-        <Button label="Save" disabled={!name.trim()} onPress={save} style={{ flex: 1 }} />
+        <Button label={list ? `Save ${list.length} tips` : 'Save'} disabled={!name.trim() && !list} onPress={save} style={{ flex: 1 }} />
       </View>
     </View>
   );
