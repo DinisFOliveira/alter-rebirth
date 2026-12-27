@@ -4,6 +4,7 @@ import * as Haptics from 'expo-haptics';
 import { useEffect, useLayoutEffect, useRef, useState } from 'react';
 import { Animated, PanResponder, Platform, StyleSheet, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
+import { ANDROID } from './phone';
 
 // The iPhone's own Liquid Glass (iOS 26). Anywhere it isn't there (older iOS, the web) the bar is
 // frosted glass instead (a blur of what is behind it).
@@ -26,7 +27,7 @@ const ICON = '#F4F4F8';
 const SMALL = 0.83; // the bar's size while a page is scrolled down, like Instagram's
 
 /** How far from the screen's bottom the bar's top edge is, for things that float just above it. */
-export const tabBarTop = (insetBottom) => (Platform.OS === 'android' ? insetBottom + 8 : Math.max(insetBottom - 14, 12)) + HEIGHT;
+export const tabBarTop = (insetBottom) => (ANDROID ? insetBottom + 8 : Math.max(insetBottom - 14, 12)) + HEIGHT;
 
 const tick = () => Haptics.selectionAsync().catch(() => {});
 const spring = (value, toValue, speed = 22, bounciness = 5) => Animated.spring(value, { toValue, speed, bounciness, useNativeDriver: false });
@@ -153,7 +154,7 @@ export default function TabBar({ tabs, active, onChange, mini }) {
           <GlassView pointerEvents="none" glassEffectStyle="regular" colorScheme="dark" style={styles.glass} />
         ) : (
           <View pointerEvents="none" style={styles.frost}>
-            <BlurView tint="dark" intensity={50} style={StyleSheet.absoluteFill} />
+            {ANDROID ? null : <BlurView tint="dark" intensity={50} style={StyleSheet.absoluteFill} />}
           </View>
         )}
         {/* The outline, like Instagram's: a fine bright edge over a soft glow just inside it. */}
@@ -185,8 +186,9 @@ const styles = StyleSheet.create({
   wrap: { position: 'absolute', left: SIDE, right: SIDE },
   capsule: { flexDirection: 'row', height: HEIGHT, padding: PAD },
   glass: { ...StyleSheet.absoluteFill, borderRadius: HEIGHT / 2 },
-  // The blur needs overflow hidden for its round ends; a little tint, like glass.
-  frost: { ...StyleSheet.absoluteFill, borderRadius: HEIGHT / 2, overflow: 'hidden', backgroundColor: 'rgba(40, 40, 52, 0.35)' },
+  // The blur needs overflow hidden for its round ends; a little tint, like glass. Android doesn't blur: there what is
+  // behind would be read through the icons, so the bar is almost solid.
+  frost: { ...StyleSheet.absoluteFill, borderRadius: HEIGHT / 2, overflow: 'hidden', backgroundColor: ANDROID ? 'rgba(27, 27, 37, 0.96)' : 'rgba(40, 40, 52, 0.35)' },
   glow: { ...StyleSheet.absoluteFill, borderRadius: HEIGHT / 2, borderWidth: 1, borderColor: 'rgba(255, 255, 255, 0.18)' },
   edge: { ...StyleSheet.absoluteFill, borderRadius: HEIGHT / 2, borderWidth: StyleSheet.hairlineWidth, borderColor: 'rgba(255, 255, 255, 0.25)' },
   bubble: { position: 'absolute', top: PAD, left: 0, bottom: PAD, borderRadius: (HEIGHT - PAD * 2) / 2, borderWidth: StyleSheet.hairlineWidth },

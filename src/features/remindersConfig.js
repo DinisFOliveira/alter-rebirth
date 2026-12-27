@@ -244,7 +244,7 @@ function habitNote(state, habits, day, today, i = 0) {
   if (habits.length > 1) return { ...note, title: joined(names), body: 'Still open today.' };
   const [h] = habits;
   const title = `${h.emoji} ${h.name}`;
-  if (isCoach(state)) return { ...note, title, body: coachLine('push', toneFor(state, progression(state, today).level, today), day, { habit: h.name }, i * 7 + 3) };
+  if (isCoach(state)) return { ...note, title, body: coachLine('own', toneFor(state, progression(state, today).level, today), day, {}, i * 7 + 3) };
   if (isWeekly(h)) return { ...note, title, body: weekOf(state, h, day).due ? 'Your week needs it today.' : 'Still open this week.' };
   // The one figure that is worth its place: how much is missing. Food is only logged here, so it is right with the app closed too.
   const food = day === today && FOOD.includes(nameKey(h.name)) ? proteinNow(state, new Date()) : null;

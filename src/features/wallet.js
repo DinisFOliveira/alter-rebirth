@@ -171,6 +171,23 @@ export function worthRange(money, today, key, now = Date.now()) {
   };
 }
 
+/** The range picked for the chart, which the accounts below it follow. */
+export const rangeOf = (state) => RANGES.find((x) => x.key === state.prefs?.worthRange) || RANGES[2];
+
+/** How much one account changed in a range: { by, part }, or null while it has nothing to compare with. */
+export function accountChange(a, today, key, now = Date.now()) {
+  if (!Object.keys(a.past || {}).some((d) => d < today)) return null;
+  const last = worthRange(pastOf(a), today, key, now)?.points.at(-1);
+  return last ? { by: last.by, part: last.part } : null;
+}
+
+/** What part of the total each account is, in your order: [{ id, kind, part }]. Empty with nothing to split. */
+export function shares(money) {
+  const total = walletTotal(money);
+  const all = (money.accounts || []).filter((a) => counts(a) && a.value > 0);
+  return total > 0 && all.length > 1 ? all.map((a) => ({ id: a.id, kind: a.kind, part: a.value / total })) : [];
+}
+
 /** Days since an account was updated by hand, or null if it updates itself. */
 export function staleDays(account, today) {
   if (kindInfo(account.kind).auto || !account.at) return null;
