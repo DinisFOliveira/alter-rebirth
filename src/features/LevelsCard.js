@@ -2,10 +2,11 @@ import React, { useState } from 'react';
 import { Pressable, Text, View } from 'react-native';
 import { Card } from './components';
 import { STREAK_BLOCK, STREAK_XP, programStatus } from './program';
-import { CORE_XP, EXTRA_MAX, FOCUS_MAX, FOCUS_STEP, FULL_WORKOUT, RULES, progression, ruleSetOn } from './progression';
-import { gentleNext } from './gentle';
+import { CORE_XP, EXTRA_MAX, FOCUS_MAX, FOCUS_STEP, FULL_WORKOUT, RULES, progression, ruleSetOn, SOCIAL_MISS } from './progression';
+import { gentleNext, strikesFrom } from './gentle';
 import { BAD_DAY_EVERY } from './wellbeing';
 import { useNow } from './now';
+import { shortDate } from './plan';
 import { dayKey, useStore } from './store';
 import { accentStyles, colors, MIN_TAP, numBold, pixel } from './theme';
 
@@ -28,6 +29,7 @@ function rulesText(rules, name) {
             ? `${RULES.strikesToRelapse} strikes = relapse: ${name} loses up to ${rules.relapseMax} XP, and can drop a level.`
             : `${RULES.strikesToRelapse} strikes = relapse: ${name} falls back to the start of the previous level, and can lose its evolution.`,
           `${RULES.healAfter} perfect days in a row heal one strike.`,
+          `A week that ends without its challenge costs ${SOCIAL_MISS} XP.`,
           ...(rules.shared ? [`Call it a rough day on Today, once every ${BAD_DAY_EVERY} days, and nothing can be lost: no XP, no strike.`] : []),
         ]),
   ];
@@ -55,6 +57,7 @@ export default function LevelsCard() {
           : `${left} more perfect ${left === 1 ? 'day' : 'days'} in a row for +${STREAK_XP} XP`;
 
   const gentle = gentleNext(state, today);
+  const starts = strikesFrom(state, today); // your first week: the rules say what comes after it
   const changing = gentle !== ruleSetOn(state, today).gentle;
 
   return (
@@ -95,19 +98,21 @@ export default function LevelsCard() {
             `A perfect day means every core habit is done (${run.coreCount} right now). Hold a habit's name in Today to make it core.`,
             `Perfect days in a row multiply that day's XP: +${Math.round(RULES.streakBonus * 100)}% per day, up to ×${RULES.maxMultiplier}.`,
             `Every ${STREAK_BLOCK} perfect days in a row give +${STREAK_XP} XP. A missed day starts the count again; a rough day with its few habits done or a vacation pauses it.`,
-            ...rulesText(ruleSetOn(state, today), state.alterName),
-            'Each level up is a new alter, up to level 10. Each level needs more XP than the last. Today is only judged once it ends.',
+            ...rulesText(ruleSetOn(state, starts ?? today), state.alterName),
+            'Today is only judged once it ends.',
           ].map((t) => (
             <Text key={t} style={styles.rule}>
               • {t}
             </Text>
           ))}
           <Text style={styles.rule}>
-            {gentle ? '🌱 Nothing to lose' : '❌ Strikes and lost levels'}: {changing ? 'from tomorrow.' : 'on now.'}
+            {starts ? `🌱 Nothing to lose in your first week. Strikes start on ${shortDate(starts)}.` : `${gentle ? '🌱 Nothing to lose' : '❌ Strikes and lost levels'}: ${changing ? 'from tomorrow.' : 'on now.'}`}
           </Text>
-          <Pressable onPress={() => setGentle(!gentle)} accessibilityRole="button" style={styles.rulesButton}>
-            <Text style={styles.rulesButtonText}>{changing ? 'Undo' : gentle ? 'Bring strikes back, from tomorrow' : 'Play with nothing to lose, from tomorrow'}</Text>
-          </Pressable>
+          {starts ? null : (
+            <Pressable onPress={() => setGentle(!gentle)} accessibilityRole="button" style={styles.rulesButton}>
+              <Text style={styles.rulesButtonText}>{changing ? 'Undo' : gentle ? 'Bring strikes back, from tomorrow' : 'Play with nothing to lose, from tomorrow'}</Text>
+            </Pressable>
+          )}
           {prog.lost ? <Text style={[styles.rule, { color: colors.danger }]}>XP lost so far: {prog.lost}</Text> : null}
         </View>
       ) : null}

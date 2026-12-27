@@ -3,7 +3,7 @@ import { Animated, Easing, Platform, Pressable, StyleSheet, Text, View } from 'r
 import Svg, { Circle, Line } from 'react-native-svg';
 import AlterAvatar from './AlterAvatar';
 import AlterFire from './AlterFire';
-import { alterStyle, isThemed } from './alterStyle';
+import { alterStyle, isPictured } from './alterStyle';
 import { ProgressBar } from './components';
 import { accentStyles, colors, num, pixelBold } from './theme';
 
@@ -41,7 +41,7 @@ export default function DayRing({ done, total, line, note, level, stage, stageCo
     >
       <View style={styles.ring}>
         <View style={styles.fire}>
-          <AlterFire size={FIRE} {...fire} colors={stageColors} {...(isThemed(alterStyle()) ? { round: SIZE - WIDTH, long: 0.28 } : { long: 0.66 })} tag="ring" />
+          <AlterFire size={FIRE} {...fire} colors={stageColors} {...(isPictured(alterStyle()) ? { round: SIZE - WIDTH, long: 0.28 } : { long: 0.66 })} tag="ring" />
         </View>
         <Svg width={SIZE} height={SIZE} style={StyleSheet.absoluteFill}>
           <Circle cx={SIZE / 2} cy={SIZE / 2} r={R} stroke={colors.cardAlt} strokeWidth={WIDTH} fill="none" />

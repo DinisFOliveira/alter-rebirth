@@ -5,7 +5,7 @@ import { daySummary, leftText } from './money';
 import { shortDate } from './plan';
 import { accentStyles, colors, MIN_TAP, num, numBold, pixel } from './theme';
 
-/** Asks before something is deleted (in the browser, webAlert.js draws the question). */
+/** Asks before something is deleted (alertBox.js draws the question where it isn't an iPhone). */
 export const askDelete = (title, text, okLabel, onOk) =>
   Alert.alert(title, text, [
     { text: 'Cancel', style: 'cancel' },

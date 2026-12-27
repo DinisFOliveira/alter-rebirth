@@ -1,5 +1,5 @@
 import React, { useState } from 'react';
-import { KeyboardAvoidingView, Modal, Platform, Pressable, StyleSheet, Text, TextInput, View } from 'react-native';
+import { KeyboardAvoidingView, Modal, Pressable, StyleSheet, Text, TextInput, View } from 'react-native';
 import { fmtKg, parseNumber } from './planUi';
 import { useFullScreen } from './sheets';
 import { accentStyles, colors, MIN_TAP, num } from './theme';
@@ -33,7 +33,7 @@ function Card({ last, onSave, onClose }) {
     else onSave(Math.round(kg * 10) / 10);
   };
   return (
-    <KeyboardAvoidingView behavior={Platform.OS === 'ios' ? 'padding' : undefined} style={{ flex: 1 }}>
+    <KeyboardAvoidingView behavior="padding" style={{ flex: 1 }}>
       <Pressable style={styles.backdrop} onPress={onClose} accessible={false}>
         <View style={styles.card} accessibilityViewIsModal onStartShouldSetResponder={() => true}>
           <Text style={styles.title} accessibilityRole="header">
@@ -49,7 +49,7 @@ function Card({ last, onSave, onClose }) {
               onSubmitEditing={save}
               autoFocus
               keyboardType="decimal-pad"
-              placeholder={last != null ? fmtKg(last) : '72.4'}
+              placeholder={last != null ? fmtKg(last) : '–'}
               placeholderTextColor={colors.muted}
               maxLength={5}
               accessibilityLabel={`Weight in kilos${last != null ? `, last time ${fmtKg(last)}` : ''}`}

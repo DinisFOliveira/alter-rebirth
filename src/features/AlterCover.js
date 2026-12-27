@@ -6,6 +6,7 @@ import { Ionicons } from '@expo/vector-icons';
 import AlterAvatar from './AlterAvatar';
 import AlterFire from './AlterFire';
 import Scenery from './Scenery';
+import { Feet } from './ShadowWall';
 import { stages, stageIndexFor, wornStage } from './alter';
 import { useStill } from './alterLife';
 import { fireOf, starOf } from './fire';
@@ -72,11 +73,18 @@ export default function AlterCover({ shown, onOpen }) {
 
   // Each time the cover is shown: back in place, then the alter fades in and the hint bobs.
   useEffect(() => {
-    if (!shown) return undefined;
+    if (!shown) return;
     leaving.current = false;
     lift.setValue(0);
     enter.setValue(0);
     Animated.timing(enter, { toValue: 1, duration: 900, easing: SOFT, ...JS }).start();
+  }, [shown, enter, lift]);
+  useEffect(() => {
+    if (!shown || still) {
+      bob.setValue(1);
+      return undefined;
+    }
+    bob.setValue(0);
     const loop = Animated.loop(
       Animated.sequence([
         Animated.timing(bob, { toValue: 1, duration: 1300, easing: Easing.inOut(Easing.sin), ...JS }),
@@ -85,7 +93,7 @@ export default function AlterCover({ shown, onOpen }) {
     );
     loop.start();
     return () => loop.stop();
-  }, [shown, enter, lift, bob]);
+  }, [shown, still, bob]);
 
   const [open] = useState(() => () => {
     if (leaving.current) return;
@@ -111,6 +119,10 @@ export default function AlterCover({ shown, onOpen }) {
   /* eslint-enable react-hooks/refs */
 
   const size = Math.min(width - 48, height * 0.5, 400);
+  // Where the alter ends: it is in the middle of what the name and the hint leave.
+  const above = insets.top + 116;
+  const below = Math.max(insets.bottom, 16) + 48;
+  const floor = ((above + height - below) / 2 + size * 0.46) / height;
   // Only lifting it fades the cover (so the tab shows through gently); the opening fades the content.
   const fade = lift.interpolate({ inputRange: [-height * 0.7, 0], outputRange: [0, 1], extrapolate: 'clamp' });
   const shrink = lift.interpolate({ inputRange: [-height, 0], outputRange: [0.9, 1], extrapolate: 'clamp' });
@@ -128,7 +140,7 @@ export default function AlterCover({ shown, onOpen }) {
       {...pan.panHandlers}
     >
       <View style={StyleSheet.absoluteFill} pointerEvents="none" accessibilityElementsHidden importantForAccessibility="no-hide-descendants">
-        <Scenery streak={prog.streak} width={width} height={height} tag="cover" asleep={night} />
+        <Scenery streak={prog.streak} width={width} height={height} tag="cover" asleep={night} wall={stage} floor={floor} />
       </View>
       <Pressable
         onPress={open}
@@ -150,6 +162,7 @@ export default function AlterCover({ shown, onOpen }) {
           <View style={{ width: size, height: size }}>
             <AlterFire size={size} {...fireOf(state, today, asleep)} colors={stage} animated={shown} tag="cover" />
             <AlterAvatar stage={stageIndex} size={size} mood={asleep ? 'asleep' : moodKey} star={starOf(state, today)} animated={shown} tag="cover" />
+            <Feet colors={stage} size={size} width={width} tag="cover" />
           </View>
         </Animated.View>
 

@@ -12,7 +12,7 @@ import { fmt } from './planUi';
 import QuitPage from './QuitPage';
 import { pullOf, roughNow, waveNow } from './quitRules';
 import { celebrate } from './Party';
-import { COMEBACK_XP, SOCIAL_XP, progression, roughYesterday } from './progression';
+import { COMEBACK_XP, SOCIAL_MISS, SOCIAL_XP, progression, roughYesterday, rulesOn } from './progression';
 import { shortDate } from './plan';
 import { screenLine } from './screenTime';
 import { dayKey, useStore } from './store';
@@ -84,7 +84,7 @@ export function AwayCard({ gap, today }) {
       const back = after.xp - before.xp;
       // A level won back can bring its evolution, which is a party of its own.
       if (after.level > before.level) showToast(`👋 Welcome back · level ${after.level} again`);
-      else celebrate({ key: `away-${gap.to}`, emoji: '👋', title: 'Welcome back', sub: back > 0 ? `+${fmt(back)} XP back` : 'Nothing lost. Pick up where you left off.' });
+      else celebrate({ key: `away-${gap.to}`, text: `Welcome back  ·  ${back > 0 ? `+${fmt(back)} XP back` : 'nothing lost'}` });
     }
     answerAway(gap, yes);
   };
@@ -140,7 +140,7 @@ export function NeverMissTwice({ prog, today, quiet, why }) {
   } else if (slipped) {
     lines.push('Yesterday slipped. Never miss twice: today is the day that counts. Start with the easiest core habit, now.');
   }
-  if (prog.comebackWaiting) lines.push(`Comeback bonus: your first perfect day after the relapse gives +${COMEBACK_XP} XP.`);
+  if (prog.comebackWaiting) lines.push(`Comeback bonus: your next perfect day gives +${COMEBACK_XP} XP.`);
   if (prog.redemption) {
     lines.push(
       `Redemption: ${prog.redemption.run}/${prog.redemption.need} perfect days in a row win back ${prog.redemption.back} XP from the relapse.`
@@ -202,10 +202,14 @@ export function VacationBanner() {
 
 const IGNORED = 21; // days without one done: from then on the card is a line, until you open it
 
-/** One social challenge a week, from easy to hard, from your first Monday on: the first days have enough to set up. Going for it is the win, whatever happens. */
+/**
+ * One social challenge a week, from easy to hard, from your first Monday on: the first days have enough to set up. Going for
+ * it is the win, whatever happens. It can be swapped for another as hard, but never two weeks in a row.
+ */
 export function SocialCard({ today }) {
-  const { state, logSocial, undoSocial } = useStore();
+  const { state, logSocial, swapSocial, undoSocial } = useStore();
   const [open, setOpen] = useState(false);
+  const [asks, setAsks] = useState(null); // 'how' it went, or whether to 'swap' it
   const s = socialThisWeek(state, today);
   const since = shiftDay(today, -IGNORED);
   const ignored = (state.program?.judgeFrom ?? today) < since && !(state.social?.log || []).some((e) => e.day > since);
@@ -214,30 +218,59 @@ export function SocialCard({ today }) {
     return <LinkList items={[{ key: 'social', icon: 'chatbubbles', color: colors.accentText, label: 'This week’s challenge', onPress: () => setOpen(true) }]} />;
   }
   const log = (ok) => {
+    setAsks(null);
     logSocial(today, s.challenge.key, ok);
-    celebrate({ key: `social-${today}`, emoji: '🗣️', title: ok ? 'Challenge done' : 'You went for it', sub: ok ? `+${SOCIAL_XP} XP` : `That's the whole point. +${SOCIAL_XP} XP` });
+    celebrate({ key: `social-${today}`, text: `+${SOCIAL_XP} XP  ·  ${ok ? 'Challenge done' : 'You went for it'}` });
   };
   if (s.done) {
     return (
       <View style={styles.socialDone}>
         <Text style={styles.socialDoneText}>
-          🗣️ {s.done.ok ? 'Social challenge done' : 'You went for it, and that is the whole point'} (+{SOCIAL_XP} XP). Next one on Monday.
+          🗣️ {s.done.ok ? 'Challenge done' : 'You went for it, and that is the whole point'} (+{SOCIAL_XP} XP). Next one on Monday.
         </Text>
-        <Pressable onPress={() => undoSocial(s.done.day)} accessibilityRole="button" accessibilityLabel="Undo the social challenge" style={styles.endBtn}>
+        <Pressable onPress={() => undoSocial(s.done.day)} accessibilityRole="button" accessibilityLabel="Undo the challenge" style={styles.endBtn}>
           <Text style={styles.link}>Undo</Text>
         </Pressable>
       </View>
     );
   }
+  const swap = () => {
+    setAsks(null);
+    swapSocial(today, s.other.key);
+  };
+  const costs = !rulesOn(state, today).gentle && weekStart(today) >= (state.social?.from ?? '9');
+  const note = [s.rested ? 'You swapped last week, so this one stays.' : '', costs ? `Done by Sunday, or −${SOCIAL_MISS} XP.` : ''].filter(Boolean).join(' ');
+  const half = { flex: 1 };
   return (
     <Card>
       <Text style={styles.kicker}>
         THIS WEEK&apos;S CHALLENGE · {s.of ? `${s.step}/${s.of}` : `No. ${s.step}`}
       </Text>
       <Text style={styles.socialText}>🗣️ {s.challenge.text}</Text>
+      {asks ? (
+        <Text style={styles.socialAsk} accessibilityLiveRegion="polite">
+          {asks === 'how' ? 'How did it go?' : 'Swap it, and next week’s can’t be swapped.'}
+        </Text>
+      ) : note ? (
+        <Text style={styles.socialNote}>{note}</Text>
+      ) : null}
       <View style={{ flexDirection: 'row', gap: 10, marginTop: 12 }}>
-        <Button label="✓ Did it" onPress={() => log(true)} style={{ flex: 1 }} />
-        <Button label="Tried, went badly" outline color={colors.accentText} onPress={() => log(false)} style={{ flex: 1 }} />
+        {asks === 'how' ? (
+          <>
+            <Button label="It went well" onPress={() => log(true)} style={half} />
+            <Button label="It went badly" outline color={colors.accentText} onPress={() => log(false)} style={half} />
+          </>
+        ) : asks === 'swap' ? (
+          <>
+            <Button label="Swap it" onPress={swap} style={half} />
+            <Button label="Keep it" outline color={colors.accentText} onPress={() => setAsks(null)} style={half} />
+          </>
+        ) : (
+          <>
+            <Button label="✓ Did it" onPress={() => setAsks('how')} style={half} />
+            {s.other ? <Button label="Swap" outline color={colors.accentText} onPress={() => setAsks('swap')} style={half} /> : null}
+          </>
+        )}
       </View>
     </Card>
   );
@@ -327,6 +360,8 @@ const styles = accentStyles(() => ({
   link: { color: colors.accentText, fontSize: 15, fontWeight: '600' },
   kicker: { color: colors.accentText, fontSize: 12, fontWeight: '800', letterSpacing: 1.2, ...pixel },
   socialText: { color: colors.text, fontSize: 16, fontWeight: '600', lineHeight: 22, marginTop: 6 },
+  socialAsk: { color: colors.text, fontSize: 15, fontWeight: '700', lineHeight: 21, marginTop: 12 },
+  socialNote: { color: colors.muted, fontSize: 13, lineHeight: 18, marginTop: 8 },
   socialDone: { flexDirection: 'row', alignItems: 'center', gap: 10, backgroundColor: colors.card, borderRadius: 14, paddingLeft: 14, paddingRight: 10, marginBottom: 10, borderWidth: 1, borderColor: colors.border },
   socialDoneText: { color: colors.text, fontSize: 13, lineHeight: 19, flex: 1, paddingVertical: 10 },
 }));

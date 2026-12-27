@@ -35,10 +35,11 @@ function Wizard({ onClose }) {
   const today = dayKey(now);
   const saved = state.nutrition?.goal?.mode === 'custom' ? state.nutrition.goal : null;
   const [d, setD] = useState(() => ({
-    aim: saved?.aim || (state.nutrition?.goal?.mode === 'plan' ? 'plan' : 'lose'),
-    activity: saved?.activity || 'sedentary',
+    // Nothing is picked for you the first time: a wrong answer left as it was gives a wrong goal.
+    aim: saved?.aim || (state.nutrition?.goal?.mode === 'plan' ? 'plan' : null),
+    activity: saved?.activity || null,
     weekly: saved?.weekly ?? -0.5,
-    sex: saved?.sex || 'male',
+    sex: saved?.sex || null,
     age: String(saved?.age ?? known(state, 'age') ?? ''),
     height: String(saved?.heightCm ?? known(state, 'heightCm') ?? ''),
     weight: String(saved?.weightKg ?? latestWeight(state) ?? ''),
@@ -80,7 +81,7 @@ function Wizard({ onClose }) {
     : ['aim', 'activity', ...(maintain ? [] : ['weekly']), 'you', 'weight', 'result'];
   const key = steps[Math.min(step, steps.length - 1)];
   const valid = {
-    you: age != null && heightCm != null,
+    you: !!d.sex && age != null && heightCm != null,
     weight: weightKg != null && (maintain || goalKg !== undefined) && !wrongWay && !tooLow && !alreadyLow,
   };
   const canNext = valid[key] ?? true;
@@ -128,15 +129,15 @@ function Wizard({ onClose }) {
         {key === 'aim' ? (
           <>
             <Text style={styles.q}>What is your goal?</Text>
-            <Text style={styles.sub}>Your calories and macros are worked out from your answers. You can change them any time.</Text>
             {AIMS.map((a) => {
               const own = a.key === 'plan' && isCustomPlan(state.plan);
+              const theirs = a.key !== 'plan' || own || state.nutrition?.goal?.mode === 'plan'; // is there a "my" in it yet?
               return (
                 <Option
                   key={a.key}
                   on={d.aim === a.key}
                   onPress={() => pickAim(a.key)}
-                  title={`${a.emoji}  ${own ? 'Follow my plan' : a.label}`}
+                  title={`${a.emoji}  ${own ? 'Follow my plan' : theirs ? a.label : 'Follow a year plan'}`}
                   hint={own ? `"${state.plan.name}": its phases, adjusted every Monday from your weight` : a.hint}
                 />
               );

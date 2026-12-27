@@ -1,14 +1,14 @@
-import React, { useEffect, useRef, useState } from 'react';
+import React, { useEffect, useState } from 'react';
 import { Animated, Easing, Platform, StyleSheet, View } from 'react-native';
 import Svg, { Circle, Defs, Path, RadialGradient, Stop } from 'react-native-svg';
-import { go, useStill } from './alterLife';
+import { go, useFlare, useStill } from './alterLife';
+import AlterAura from './AlterAura';
 import { mix } from './alterArt';
-import { alterStyle, isThemed } from './alterStyle';
-import { HEART, SHEET, embers, flames } from './fire';
+import { alterStyle, isPictured } from './alterStyle';
+import { HEART, SHEET, embers, flameColor, flames } from './fire';
 
 const native = Platform.OS !== 'web';
 const SOFT = 2; // drawn at half its size: fire has no sharp edges, and each piece that moves is a picture in memory
-const GOLD = { back: ['#FFC24A', '#FF9A2E', '#FF5A1A'], core: ['#FFD978', '#FFF3C4', '#FFC845'] };
 
 // Each group goes up and down in a rhythm of its own.
 const FLICKER = [
@@ -23,17 +23,22 @@ const LIFTS = [
 ];
 
 /**
- * The fire behind the alter, as high as the day is done (see fire.js): `power` from 0 to 1, in the colours of its level,
- * golden on a perfect day. It fills the parent, which is the alter's own square, and rises over it. When it grows it
+ * The fire behind the alter, as high as the day is done (see fire.js): `power` from 0 to 1, always in the alter's own
+ * colour. On a perfect day (`full`) its heart burns close to white. It fills the parent, which is the alter's own square, and rises over it. When it grows it
  * flares, so the habit you ticked is seen in it.
  * The pictures fill their square, so their fire starts farther out; `round`: from the edge of a circle that wide, in
  * points, with the parent's middle as its own. `long`: how tall next to what it could be, where there is a name over it.
  */
-export default function AlterFire({ size, power, gold = false, colors: c, animated = true, tag = '', round = 0, long = round ? 0.55 : 1 }) {
+export default function AlterFire(props) {
+  // A shadow doesn't burn: see there.
+  return props.colors.ink ? <AlterAura {...props} /> : <Flames {...props} />;
+}
+
+function Flames({ size, power, full = false, colors: c, animated = true, tag = '', round = 0, long = round ? 0.55 : 1 }) {
   const still = useStill();
   const alive = animated && !still;
-  const [a] = useState(() => ({ flicker: new Animated.Value(0), rise: new Animated.Value(0), grow: new Animated.Value(alive ? 0 : 1) }));
-  const had = useRef(0);
+  const [a] = useState(() => ({ flicker: new Animated.Value(0), rise: new Animated.Value(0) }));
+  const grow = useFlare(power, alive);
 
   useEffect(() => {
     if (!alive || !(power > 0)) return undefined;
@@ -46,31 +51,18 @@ export default function AlterFire({ size, power, gold = false, colors: c, animat
     };
   }, [alive, power > 0, a]); // eslint-disable-line react-hooks/exhaustive-deps
 
-  // From as high as it was to as high as it is: past it for a moment when it grew, and quietly when it fell.
-  useEffect(() => {
-    const was = had.current;
-    had.current = power;
-    if (!alive || !(power > 0)) {
-      a.grow.setValue(1);
-      return;
-    }
-    if (was === power) return;
-    a.grow.setValue(Math.min(1.25, was / power));
-    if (power > was) Animated.spring(a.grow, { toValue: 1, friction: 4, tension: 34, useNativeDriver: native }).start();
-    else Animated.timing(a.grow, { toValue: 1, duration: 500, useNativeDriver: native }).start();
-  }, [alive, power, a]);
-
   const k = size / 200;
-  const from = round ? round / 2 / k : isThemed(alterStyle()) ? 72 : undefined;
+  const from = round ? round / 2 / k : isPictured(alterStyle()) ? 72 : undefined;
   const fire = flames(power, { from, long });
   if (!fire) return null;
   const reach = (from ?? 44) - 44; // how much farther out than around a drawn one
   const w = SHEET.w * k;
   const h = SHEET.h * k;
-  const back = gold ? GOLD.back : [c.color, c.color, c.glow];
-  // The last habits after a perfect day turn the gold white-hot.
+  const color = flameColor(c.color);
+  const back = [color, color, c.glow];
+  // The last habits after a perfect day make it hotter still.
   const hot = Math.max(0, (power - 0.8) * 5);
-  const core = gold ? [GOLD.core[0], mix(GOLD.core[1], '#FFFFFF', hot), mix(GOLD.core[2], '#FFF6D8', hot)] : [c.eye ?? c.color, mix(c.eye ?? c.color, '#FFFFFF', 0.55), c.color];
+  const core = [color, full ? mix(c.color, '#FFFFFF', 0.25 + 0.35 * hot) : c.color, color];
   const box = { width: w, height: h };
   const glow = Math.min(94, reach + 62 + 32 * power);
   // Everything turns and grows from its heart.
@@ -101,7 +93,7 @@ export default function AlterFire({ size, power, gold = false, colors: c, animat
   const move = (n) => ({ transform: [{ rotate: a.flicker.interpolate({ inputRange: AT, outputRange: FLICKER[n].turn }) }, { scaleY: a.flicker.interpolate({ inputRange: AT, outputRange: FLICKER[n].y }) }] });
   return (
     <View pointerEvents="none" style={[styles.wrap, box, { left: -SHEET.x * k, top: round ? size / 2 - HEART.y * k : -SHEET.y * k }]} accessibilityElementsHidden importantForAccessibility="no-hide-descendants">
-      <Animated.View style={[StyleSheet.absoluteFill, heart, { transform: [{ scaleY: a.grow }, { scaleX: go(a.grow, [0.8, 1]) }] }]}>
+      <Animated.View style={[StyleSheet.absoluteFill, heart, { transform: [{ scaleY: grow }, { scaleX: go(grow, [0.8, 1]) }] }]}>
         {/* What shines between the flames: without it there is a dark hole around a thin alter. */}
         {sheet(
           <>
@@ -138,7 +130,7 @@ export default function AlterFire({ size, power, gold = false, colors: c, animat
                 },
               ]}
             >
-              {sheet(group.map(([x, y, r]) => <Circle key={`${x}${y}`} cx={x} cy={y} r={r} fill={gold ? '#FFE08A' : c.eye ?? c.color} />))}
+              {sheet(group.map(([x, y, r]) => <Circle key={`${x}${y}`} cx={x} cy={y} r={r} fill={full ? mix(c.color, '#FFFFFF', 0.3) : c.color} />))}
             </Animated.View>
           ))
         : null}

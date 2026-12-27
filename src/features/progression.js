@@ -22,14 +22,15 @@
  * - In exams a few core habits decide the day, and the XP still goes by all of them.
  * - The way back after a relapse is soft: any one core habit keeps the first day, two the next, then all again. Kept
  *   isn't perfect: it gives no bonus, so falling on purpose never pays.
- * - Focus blocks and social challenges (even the ones that went badly) give XP too.
+ * - Focus blocks and social challenges (even the ones that went badly) give XP too. A week that ends without its
+ *   challenge takes SOCIAL_MISS, unless nothing is ever taken away (gentle).
  * Days are judged from program.judgeFrom (the day these rules arrived) and never today,
  * which is still open.
  * All this is the 'first' set of rules; RULE_SETS has the others and what they change.
  */
 import { stages } from './alter';
 import { addDays, dayKey, daysBetween, parseDay } from './dates';
-import { focusTimeOn, withBlock } from './life';
+import { focusTimeOn, socialMissed, withBlock } from './life';
 import { perObject } from './memo';
 import { STREAK_BLOCK, STREAK_XP, coreFor, hasCore, isFirstDay, isPerfectDay, wholeCore } from './program';
 import { REVIEW_XP, isReviewed } from './review';
@@ -96,6 +97,7 @@ export const FOCUS_XP = 5; // a block, whatever its length, by the first rules
 export const FOCUS_STEP = 5;
 export const FOCUS_MAX = 50; // a day
 export const SOCIAL_XP = 40;
+export const SOCIAL_MISS = 20; // what a week without its challenge takes
 
 /** What a day's focus blocks are worth. */
 export function focusXp(state, day) {
@@ -241,6 +243,12 @@ function replay(state, today) {
       events.push({ day: d, type: 'streak', xp: STREAK_XP, text: `${streak + 1} perfect days in a row` });
     }
     earned[d] = xp - before;
+    if (d < today && !rules.gentle && socialMissed(state, d, (day) => isVacation(state, day))) {
+      const penalty = Math.min(xp, SOCIAL_MISS);
+      xp -= penalty;
+      lost += penalty;
+      events.push({ day: d, type: 'social', xp: -penalty, text: 'The week ended without its challenge' });
+    }
 
     if (ruled && d < today) {
       const enough = restart > 0 && parts.coreDone >= Math.min(restart, parts.asked);
@@ -263,7 +271,8 @@ function replay(state, today) {
       } else if (parts.near) {
         missesInRow = 0;
         power = Math.max(0, power - SLIP);
-        events.push({ day: d, type: 'near', xp: 0, text: 'One core habit short · no strike' });
+        // The day you start is never judged, so there is nothing to forgive either.
+        if (!isFirstDay(state, d)) events.push({ day: d, type: 'near', xp: 0, text: 'One core habit short · no strike' });
       } else if (!isFirstDay(state, d)) {
         streak = 0;
         power = rules.keepHalf ? Math.floor(power / 2) : 0;
@@ -296,7 +305,7 @@ function replay(state, today) {
           pendingComeback = true;
           restart = 1;
           redemption = drop > 0 ? { lost: drop, run: 0 } : null; // nothing taken, nothing to win back
-          events.push({ day: d, type: 'relapse', xp: -drop, text: to < from ? `Relapse · level ${from} → ${to}` : 'Relapse' });
+          events.push({ day: d, type: 'relapse', xp: -drop, text: to < from ? `Relapse · level ${from} → ${to}` : from === 1 ? 'Relapse · level 1 starts over' : 'Relapse' });
         }
       }
     }

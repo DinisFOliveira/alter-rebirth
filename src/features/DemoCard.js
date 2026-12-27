@@ -1,15 +1,22 @@
 import React from 'react';
-import { StyleSheet, Switch, Text, View } from 'react-native';
+import { StyleSheet, Text, View } from 'react-native';
 import { reloadAppAsync } from 'expo';
-import { Button, Card } from './components';
-import { newDemo, setDemo } from './saved';
+import { Button, Card, Segments } from './components';
+import { isGreatDemo, newDemo, setDemo, setGreatDemo } from './saved';
 import { useStore } from './store';
 import { colors } from './theme';
+import Toggle from './Toggle';
 
-/** Made-up data on or off, only in development (see saved.js). Both choices start the app again. */
+const PEOPLE = [
+  ['usual', '75%'],
+  ['great', '97%, every alter'],
+];
+
+/** Made-up data on or off, and of whom, only in development (see saved.js). Every choice starts the app again. */
 export default function DemoCard() {
   const { state } = useStore();
   const on = !!state.demo;
+  const who = isGreatDemo(state) ? 'great' : 'usual';
   const then = (change) => change.then(() => reloadAppAsync()).catch(() => {});
   return (
     <Card>
@@ -18,9 +25,16 @@ export default function DemoCard() {
           <Text style={styles.label}>Made-up data</Text>
           <Text style={styles.small}>{on ? 'New every day. Yours is kept apart: switch this off to see it.' : 'You are seeing your own data.'}</Text>
         </View>
-        <Switch value={on} onValueChange={(v) => then(setDemo(v))} trackColor={{ true: colors.accent }} accessibilityLabel="Made-up data" />
+        <Toggle value={on} onValueChange={(v) => then(setDemo(v))} accessibilityLabel="Made-up data" />
       </View>
-      {on ? <Button label="Make up other data" outline onPress={() => then(newDemo())} style={styles.button} /> : null}
+      {on ? (
+        <>
+          <View style={styles.button}>
+            <Segments options={PEOPLE} value={who} onChange={(key) => key !== who && then(setGreatDemo(key === 'great'))} />
+          </View>
+          <Button label="Make up other data" outline onPress={() => then(newDemo())} style={styles.button} />
+        </>
+      ) : null}
     </Card>
   );
 }

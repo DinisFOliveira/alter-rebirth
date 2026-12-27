@@ -1,6 +1,7 @@
 import React, { useState } from 'react';
 import { Alert, Pressable, StyleSheet, Text, TextInput, View } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
+import HoldStep from './HoldStep';
 import { Button, KEYBOARD_DONE, KeyboardDoneBar, PageSheet, showActions } from './components';
 import ExercisePicker from './ExercisePicker';
 import { muscleLabel } from './exercises';
@@ -188,7 +189,6 @@ function Programs({ onClose, start }) {
       </Pressable>
 
       <Text style={[styles.section, { marginTop: 26 }]}>LIBRARY</Text>
-      <Text style={styles.hint}>Pick one that fits the days you can really train. You can change any exercise after.</Text>
       <View style={styles.filters} accessibilityRole="radiogroup" accessibilityLabel="Days a week">
         {DAY_FILTERS.map((d) => (
           <Chip key={d ?? 'any'} on={days === d} label={d == null ? 'Any days' : `${d} days`} onPress={() => setDays(d)} />
@@ -254,13 +254,13 @@ function Stepper({ value, min, max, onChange, label }) {
       }}
       accessibilityActions={[{ name: 'increment' }, { name: 'decrement' }]}
     >
-      <Pressable onPress={() => onChange(Math.max(min, value - 1))} hitSlop={6} style={styles.stepBtn} importantForAccessibility="no">
+      <HoldStep onStep={() => onChange(value - 1)} disabled={value <= min} hitSlop={6} style={styles.stepBtn} importantForAccessibility="no">
         <Ionicons name="remove" size={18} color={value <= min ? colors.border : colors.text} />
-      </Pressable>
+      </HoldStep>
       <Text style={styles.stepValue}>{value}</Text>
-      <Pressable onPress={() => onChange(Math.min(max, value + 1))} hitSlop={6} style={styles.stepBtn} importantForAccessibility="no">
+      <HoldStep onStep={() => onChange(value + 1)} disabled={value >= max} hitSlop={6} style={styles.stepBtn} importantForAccessibility="no">
         <Ionicons name="add" size={18} color={value >= max ? colors.border : colors.text} />
-      </Pressable>
+      </HoldStep>
     </View>
   );
 }

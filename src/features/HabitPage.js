@@ -19,9 +19,11 @@ import { useHealth } from './health';
 import HowOften from './HowOften';
 import { dayName } from './moneyUi';
 import { useNow } from './now';
+import { HAS_SHORTCUTS } from './phone';
 import ScreenTimeCard from './ScreenTimeCard';
 import { SCREEN_HABIT } from './screenTime';
 import { PageSheet, SheetScroll, SheetTitle } from './sheets';
+import TipsSheet from './TipsSheet';
 import { habitParts, useStore } from './store';
 import { colors, MIN_TAP, num, numBold } from './theme';
 import { waterOn } from './water';
@@ -45,6 +47,7 @@ export function HabitBody({ habit: opened, onClose, onEdit }) {
   const habit = state.habits.find((h) => h.id === opened.id) ?? opened;
   const { width: screen } = useWindowDimensions();
   const today = dayKey(useNow());
+  const [tips, setTips] = useState(false);
   const width = Math.min(screen, 560) - 40;
   const { color } = STATS[habit.stat] || STATS.discipline;
   const s = habitStats(state, habit, today);
@@ -56,7 +59,7 @@ export function HabitBody({ habit: opened, onClose, onEdit }) {
     <SheetScroll header={<SheetTitle onClose={onClose}>{habit.name}</SheetTitle>} contentStyle={styles.body}>
       <Hero habit={habit} stats={s} width={width} />
 
-      {s.total ? <StrengthChart key={habit.id} series={s.series} id={habit.id} color={color} width={width} today={today} /> : null}
+      {s.total ? <StrengthChart key={habit.id} series={s.series} id={habit.id.replace(/\W/g, '')} color={color} width={width} today={today} /> : null}
 
       <View
         style={styles.block}
@@ -97,8 +100,13 @@ export function HabitBody({ habit: opened, onClose, onEdit }) {
       <HabitAuto habit={habit} />
       {/* The morning asks for the night by itself. */}
       {mine && goal?.kind !== 'sleep' ? <ReminderRow habit={habit} /> : null}
-      {nameKey(habit.name) === nameKey(SCREEN_HABIT) ? <ScreenTimeCard style={{ marginTop: 14 }} /> : null}
+      {HAS_SHORTCUTS && nameKey(habit.name) === nameKey(SCREEN_HABIT) ? <ScreenTimeCard style={{ marginTop: 14 }} /> : null}
       {mine ? <PauseRow habit={habit} /> : null}
+      <Pressable onPress={() => setTips(true)} accessibilityRole="button" style={({ pressed }) => [styles.nudge, { marginTop: 0 }, pressed && { opacity: 0.6 }]}>
+        <Text style={[styles.nudgeText, { flex: 1 }]}>Tips</Text>
+        <Ionicons name="chevron-forward" size={18} color={colors.muted} />
+      </Pressable>
+      <TipsSheet habit={tips ? habit : null} onClose={() => setTips(false)} />
       {onEdit ? (
         <Pressable onPress={() => onEdit(habit)} accessibilityRole="button" style={({ pressed }) => [styles.nudge, { marginTop: 0 }, pressed && { opacity: 0.6 }]}>
           <Text style={[styles.nudgeText, { flex: 1 }]}>Edit habit</Text>

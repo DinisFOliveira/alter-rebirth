@@ -109,12 +109,6 @@ export const boatsText = (look, now) =>
     ? `Every clean day brings one boat home: ${look.home} so far. The next gets in ${homeTime(look, now)}.`
     : `Every clean day brings one boat home and lights a window. The first gets in ${homeTime(look, now)}.`;
 
-/** What to say under a milestone's party: the piece it adds, or just well done when earlier runs had built it already. */
-export function cheerLine(quit, label) {
-  const i = QUIT_MILESTONES.findIndex((m) => m.label === label);
-  return i >= 0 && !cleanBefore(quit) ? `${quit.name}: ${PIECES[i].toLowerCase()}, new at your lighthouse.` : `${quit.name}: you're winning this one.`;
-}
-
 // ---------- The plan: when it pulls, and what you do then ----------
 
 /** When it pulls. The ones with `hours` make the water rough at that time of the day; the others can come at any time. */

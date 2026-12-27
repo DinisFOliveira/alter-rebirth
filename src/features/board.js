@@ -92,12 +92,6 @@ const bestAt = (days, end, but) => {
   return those.length ? top(those) : null;
 };
 
-/** Your best set of every exercise in the 12 weeks up to a day: { lift: [kg, reps] }. */
-export function bestSetsBy(sessions, end, but) {
-  const found = Object.entries(bestSets(sessions)).map(([lift, { days }]) => [lift, bestAt(days, end, but)]);
-  return Object.fromEntries(found.filter((x) => x[1]).map(([lift, { kg, reps }]) => [lift, [kg, reps]]));
-}
-
 /** Everything the others get to see. */
 export function myScores(training, today) {
   const sessions = training?.sessions || {};
@@ -347,4 +341,12 @@ export function readCode(text) {
   return /^[A-HJ-NP-Z2-9]{8}$/.test(all) ? all : null;
 }
 export const codeText = (code) => `${code.slice(0, 4)}-${code.slice(4)}`;
-export const invitation = (code) => `Train with me in Alter Rebirth. Open Train, tap Compete with friends and join with the code ${codeText(code)}`;
+/** Where friends get the app. The build puts it in (testflight.yml): this repository is public and the link has few places. */
+const JOIN_LINK = process.env.EXPO_PUBLIC_JOIN_LINK || '';
+/** What a friend needs to be in your group: the app for their phone, when there is a link to it (`needsLink`: say it even with one phone's only), and the code. */
+export function invitation(code, { iphone = JOIN_LINK, android = '', needsLink = false } = {}) {
+  const join = `tap Compete with friends and join with the code ${codeText(code)}`;
+  if (!iphone && !needsLink) return `Train with me in Alter Rebirth. Open Train, ${join}`;
+  const links = [iphone && `iPhone: ${iphone}`, android && `Android: ${android}`].filter(Boolean);
+  return `Train with me in Alter Rebirth.\n\n1. Get the app\n${links.join('\n')}\n\n2. In Train, ${join}`;
+}

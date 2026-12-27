@@ -6,6 +6,7 @@ import { Button } from './components';
 import { useHealth } from './health';
 import { goalOf, goalText, isAvoiding, kindOf } from './habitGoals';
 import { minuteGoal } from './healthData';
+import { HAS_SHORTCUTS } from './phone';
 import { howItTicks, needsGoal } from './selfTicks';
 import { NEW_SHORTCUTS, OPEN_LABEL, openShortcuts } from './shortcutsApp';
 import { useStore } from './store';
@@ -32,7 +33,8 @@ export default function HabitAuto({ habit }) {
   const { on } = useHealth();
   const kind = kindOf(habit);
   const mine = kind === 'sleep' ? `after a night of ${goalText(goalOf(state, habit))} or more` : howItTicks(habit.name);
-  const counted = !mine && (kind || minuteGoal(habit));
+  // Neither Apple Health nor Shortcuts exists on Android.
+  const counted = HAS_SHORTCUTS && !mine && (kind || minuteGoal(habit));
   const how = mine || (counted ? 'when Apple Health counts it' : null);
   if (how) {
     return (
@@ -46,7 +48,7 @@ export default function HabitAuto({ habit }) {
     );
   }
   // "No fast food" has no place to stick a tag on.
-  if (isAvoiding(habit)) return null;
+  if (isAvoiding(habit) || !HAS_SHORTCUTS) return null;
   return (
     <View>
       <Pressable onPress={() => setOpen(!open)} accessibilityRole="button" aria-expanded={open} style={({ pressed }) => [styles.toggle, pressed && { opacity: 0.6 }]}>

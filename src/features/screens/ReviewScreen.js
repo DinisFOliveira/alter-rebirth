@@ -15,6 +15,7 @@ import { programStatus } from '../program';
 import { celebrate } from '../Party';
 import { progression } from '../progression';
 import { showToast } from '../toast';
+import { eats, isNewcomer, trains } from '../newcomer';
 import { useNow } from '../now';
 import { sleepBucket, sleepMinutes } from '../sleep';
 import { fmtDuration } from '../clock';
@@ -202,9 +203,11 @@ export default function ReviewScreen({ day, header, onSaved }) {
   const usesMoney = !!state.money.budget || state.money.log.length > 0;
   const kind = dayKind(state, d);
   const spent = spendsBetween(state, d, d).reduce((n, e) => n + e.amount, 0);
+  // In the first week it doesn't ask after what you never said you do.
+  const fresh = isNewcomer(state, today);
   const summary = [
-    food ? `🍽️ ${fmt(food.kcal || 0)}${of(fmt(target ? kcalGoal(state, d) : 0))} kcal · ${food.protein ?? 0}${of(target?.protein)} g protein` : isPast ? '🍽️ Food not logged' : '🍽️ Food not logged yet',
-    sessionSets ? `🏋️ ${sessionName(session)} · ${sessionSets} ${sessionSets === 1 ? 'set' : 'sets'}${prs.length ? ` · 🏆 ${prs.join(', ')}` : ''}` : isPast ? '🏋️ No workout' : '🏋️ No workout today',
+    !food && fresh && !eats(state) ? null : food ? `🍽️ ${fmt(food.kcal || 0)}${of(fmt(target ? kcalGoal(state, d) : 0))} kcal · ${food.protein ?? 0}${of(target?.protein)} g protein` : isPast ? '🍽️ Food not logged' : '🍽️ Food not logged yet',
+    !sessionSets && fresh && !trains(state) ? null : sessionSets ? `🏋️ ${sessionName(session)} · ${sessionSets} ${sessionSets === 1 ? 'set' : 'sets'}${prs.length ? ` · 🏆 ${prs.join(', ')}` : ''}` : isPast ? '🏋️ No workout' : '🏋️ No workout today',
     spent ? `💶 ${eur(spent)} spent${kind === 'under' ? ' · in control ✓' : ''}` : kind === 'zero' ? '💶 No-spend day ★' : null,
     slept != null ? `😴 ${fmtDuration(slept)} of sleep ${isPast ? 'the night before' : 'last night'}` : null,
   ].filter(Boolean);
@@ -227,7 +230,7 @@ export default function ReviewScreen({ day, header, onSaved }) {
     const run = reviewRun(journal, d);
     onSaved?.();
     if (run % 7 === 0 && draft.mood > LOW_MOOD) {
-      celebrate({ key: `review-${d}`, emoji: '🌙', title: `${run} reviews in a row`, sub: gain });
+      celebrate({ key: `review-${d}`, text: `${gain}  ·  ${run} reviews in a row` });
       return;
     }
     Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success).catch(() => {});

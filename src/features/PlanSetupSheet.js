@@ -473,7 +473,6 @@ function PlanPreview({ found, today, startToday, setStartToday, onApply, onLayou
             {[
               p.money.budget ? `Budget ${eur(p.money.budget)}` : null,
               p.money.income ? `income ${eur(p.money.income)}` : null,
-              p.money.gymMonthly ? `gym ${eur(p.money.gymMonthly)}/month` : null,
               ...p.money.fixed.map((f) => `${f.name} ${eur(f.amount)} ${everyOf(f) === 'month' ? `on day ${f.dayOfMonth}` : `every ${everyOf(f)}`}`),
               ...p.money.goals.map((g) => `🎯 ${g.name} ${eur(g.target)}`),
             ]

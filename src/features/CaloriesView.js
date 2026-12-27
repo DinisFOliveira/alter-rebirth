@@ -6,6 +6,7 @@ import AddFoodSheet from './AddFoodSheet';
 import { Button, Card, KEYBOARD_DONE, ProgressBar, PromptModal } from './components';
 import { CopySheet, DayPickerSheet, EntrySheet, MACRO, WhenSheet } from './diarySheets';
 import HoldMenu, { NativeHold } from './HoldMenu';
+import { ANDROID, HEALTH } from './phone';
 import SwipeRow, { swipeA11y, useDeferredDelete } from './SwipeRow';
 import { addDays, parseDay } from './dates';
 import FoodPlate, { PlateIcon } from './FoodPlate';
@@ -382,8 +383,10 @@ export default function CaloriesView() {
           ].map(([label, got, want, color]) => (
             <View key={label} style={styles.macro} accessible accessibilityLabel={`${label}: ${Math.round(got)}${goal ? ` of ${want}` : ''} grams`}>
               <View style={styles.macroRow}>
-                <Text style={styles.macroLabel}>{label}</Text>
-                <Text style={styles.macroValue}>
+                <Text style={styles.macroLabel} maxFontSizeMultiplier={1.25}>
+                  {label}
+                </Text>
+                <Text style={styles.macroValue} maxFontSizeMultiplier={1.25}>
                   {Math.round(got)}
                   <Text style={styles.macroOf}>{goal ? ` / ${want} g` : ' g'}</Text>
                 </Text>
@@ -534,7 +537,7 @@ export default function CaloriesView() {
               e.auto
                 ? undefined
                 : e.from === 'health'
-                  ? () => ask('Leave this one out?', `${e.name}, ${e.kcal} kcal. It stays in Apple Health.`, 'Leave out', () => deleteBurn(day, e.id))
+                  ? () => ask('Leave this one out?', `${e.name}, ${e.kcal} kcal. It stays in ${HEALTH}.`, 'Leave out', () => deleteBurn(day, e.id))
                   : () => ask('Delete this exercise?', `${e.name}, ${e.kcal} kcal`, 'Delete', () => deleteBurn(day, e.id))
             }
             disabled={e.auto}
@@ -577,7 +580,9 @@ export default function CaloriesView() {
             </View>
             {health.on && health.lastSync && !health.last.workout ? (
               <Text style={styles.entryMeta}>
-                Did your watch record it? None came from Apple Health yet. In the Health app, tap your picture › Apps › Alter Rebirth and turn on Workouts and Active Energy.
+                {ANDROID
+                  ? 'Did your watch record it? None came from Health Connect yet. Its app has to share workouts there.'
+                  : 'Did your watch record it? None came from Apple Health yet. In the Health app, tap your picture › Apps › Alter Rebirth and turn on Workouts and Active Energy.'}
               </Text>
             ) : null}
             <Pressable onPress={() => setBurn(null)} accessibilityRole="button" style={styles.addRow}>
@@ -805,7 +810,7 @@ const styles = accentStyles(() => ({
   macroLabel: { color: colors.muted, fontSize: 13, fontWeight: '600' },
   macroValue: { color: colors.text, fontSize: 15, ...numBold },
   macroOf: { color: colors.muted, fontSize: 12, fontWeight: '600' },
-  plateNote: { color: colors.muted, fontSize: 12, lineHeight: 16, height: 32 },
+  plateNote: { color: colors.muted, fontSize: 12, lineHeight: 16, minHeight: 32 },
   verdict: { flexDirection: 'row', alignItems: 'center', gap: 7, height: 32 },
   verdictDot: { width: 9, height: 9, borderRadius: 5 },
   verdictText: { color: colors.text, fontSize: 14, fontWeight: '700', flexShrink: 1 },

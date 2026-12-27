@@ -11,8 +11,10 @@ import { parseDay, shiftDay } from './dates';
 import { GUIDES, WHYS, isCoach, laterTimes, nextUp, nudgeTime, promiseNow, tidy, timeOn, withWhy } from './guide';
 import { WHY_MAX } from './planImport';
 import { coreHabitIds, isPerfectDay } from './program';
+import { isNewcomer } from './newcomer';
 import { ensurePermission } from './reminders';
 import { isReviewed } from './review';
+import { needsGoal } from './selfTicks';
 import { isAsleep } from './sleep';
 import { dayKey, useStore } from './store';
 import { accentStyles, colors, MIN_TAP } from './theme';
@@ -27,7 +29,8 @@ const FACT = [2, 5];
 
 /**
  * What your coach has to say at this moment: { text, habit, word, area }, or null. `habit` is what it asks for, `word`
- * your promise about it (guide.js) and `area` the part of your week that is out of hand (balance.js).
+ * your promise about it (guide.js) and `area` the part of your week that is out of hand (balance.js). In the first week
+ * `goal` says that the habit has no number to reach yet.
  */
 export function coachSays(state, now, level) {
   const today = dayKey(now);
@@ -37,6 +40,7 @@ export function coachSays(state, now, level) {
   if (word && !word.broken) return { text: say('promised', { habit: word.habit.name, time: word.time }), habit: word.habit, word };
   if (word) return { text: say('broken', { habit: word.habit.name, time: word.time, now: nowHHMM(now) }), habit: word.habit, word };
   const habit = nextUp(state, now);
+  if (habit && needsGoal(habit.name) && !state.nutrition?.goal && isNewcomer(state, today)) return { text: `${habit.name}. How much? Set your goal.`, habit, goal: true };
   if (habit) return { text: askLine(state, now, level, habit), habit };
   if (now.getHours() >= DAY_OVER && isPerfectDay(state, today) && isReviewed(state.journal[today])) return { text: say('over') };
   // Nothing to ask for: your word, if you kept it, or the part of your week that is out of hand.
@@ -131,6 +135,12 @@ export default function CoachCard({ now, level, onDo, onOpen, children }) {
         ];
   } else if (word && !word.broken) {
     buttons = [{ label: 'Done already', onPress: () => onDo(word.habit) }];
+  } else if (up && says?.goal) {
+    buttons = [
+      { label: 'Set my goal', main: true, onPress: () => onOpen({ tab: 'train', view: 'calories' }) },
+      { label: 'Did it', onPress: () => onDo(up) },
+      { label: 'Not today', quiet: true, onPress: no },
+    ];
   } else if (up) {
     buttons = [
       { label: 'Did it', main: true, onPress: () => onDo(up) },

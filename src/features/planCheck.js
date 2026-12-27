@@ -124,10 +124,10 @@ export function phaseBar(state, today) {
   });
 }
 
-/** What comes after this phase: "Cut around 1 Mar, at about 74.2 kg". '' once the plan is over. */
+/** What comes after this phase: "Cut around 1 Mar, at about 74.2 kg". '' once the plan is over, and while the cut only waits for you to start it. */
 export function comingUp(state, today) {
   const change = nextPhaseChange(state, today);
-  if (!change) return '';
+  if (!change || change.due) return '';
   const kg = projectWeight(state, today, change.day);
   const at = `${change.sure ? '' : 'around '}${shortDate(change.day)}${kg == null ? '' : `, at about ${fmtKg(kg)} kg`}`;
   return change.end ? `The plan ends ${at}` : `${PHASE_INFO[change.key].name} ${at}`;

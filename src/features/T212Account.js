@@ -1,15 +1,18 @@
 import React, { useState } from 'react';
-import { StyleSheet, Switch, Text, View } from 'react-native';
+import { StyleSheet, Text, View } from 'react-native';
 import Frame, { accountStyles as styles, updatedText } from './AccountFrame';
 import { Card } from './components';
 import { dayKey } from './dates';
 import { ConnectKey, KeyButtons } from './KeyAccount';
 import { moneyStyles as ui } from './moneyUi';
 import { useNow } from './now';
+import { PHONE, VAULT } from './phone';
 import { useStore } from './store';
 import { connectT212, forgetT212 } from './t212';
 import { colors, MIN_TAP, num } from './theme';
 import { amountIn } from './wallet';
+import { AccountChart } from './WorthChart';
+import Toggle from './Toggle';
 
 const HELP = 'https://helpcentre.trading212.com/hc/en-us/articles/14584770928157-Trading-212-API-key';
 const STEPS = [
@@ -27,14 +30,14 @@ export function ConnectT212({ onClose, onBack }) {
       steps={STEPS}
       guide={HELP}
       second="Secret"
-      safe="The key stays in this iPhone's Keychain. It is never in a backup and goes nowhere but Trading 212. The app only reads: it has no way to buy or sell."
+      safe={`The key stays in this ${PHONE}'s ${VAULT}. It is never in a backup and goes nowhere but Trading 212. The app only reads: it has no way to buy or sell.`}
       onConnect={async (key) => syncKeyed('t212', await connectT212({ ...key, demo }))}
       onClose={onClose}
       onBack={onBack}
     >
       <View style={own.demo}>
         <Text style={[styles.label, { flex: 1 }]}>Practice account</Text>
-        <Switch value={demo} onValueChange={setDemo} trackColor={{ true: colors.accent }} accessibilityLabel="Practice account" />
+        <Toggle value={demo} onValueChange={setDemo} accessibilityLabel="Practice account" />
       </View>
     </ConnectKey>
   );
@@ -48,7 +51,7 @@ export default function T212Account({ account: a, live, onRefresh, onClose }) {
   if (again) return <ConnectT212 onClose={onClose} onBack={() => setAgain(false)} />;
   return (
     <Frame title={a.name} onClose={onClose}>
-      <Text style={styles.total}>{amountIn(a, a.value)}</Text>
+      <AccountChart account={a} today={today} edge={20} />
       {a.result ? (
         <Text style={[own.result, { color: a.result > 0 ? colors.accent2 : colors.danger }]}>
           {a.result > 0 ? '+' : ''}
@@ -56,7 +59,7 @@ export default function T212Account({ account: a, live, onRefresh, onClose }) {
           {share != null ? ` (${share > 0 ? '+' : ''}${share.toFixed(1)}%)` : ''} on what you hold
         </Text>
       ) : null}
-      {a.demo ? <Text style={[ui.small, { textAlign: 'center' }]}>Practice money: it isn&apos;t in your wallet&apos;s total.</Text> : null}
+      {a.demo ? <Text style={ui.small}>Practice money: it isn&apos;t in your wallet&apos;s total.</Text> : null}
       {live?.error ? (
         <Text style={styles.error} accessibilityLiveRegion="polite">
           {live.error}
@@ -86,7 +89,7 @@ export default function T212Account({ account: a, live, onRefresh, onClose }) {
             </View>
           </View>
         ))}
-        <Text style={[ui.small, { marginTop: 10 }]}>{updatedText(a.at, today)}. It goes up and down every day: what counts is the long run.</Text>
+        <Text style={[ui.small, { marginTop: 10 }]}>{updatedText(a.at, today)}</Text>
       </Card>
       <KeyButtons account={a} live={live} onRefresh={onRefresh} onAgain={() => setAgain(true)} forget={forgetT212} onClose={onClose} />
     </Frame>
@@ -95,5 +98,5 @@ export default function T212Account({ account: a, live, onRefresh, onClose }) {
 
 const own = StyleSheet.create({
   demo: { flexDirection: 'row', alignItems: 'center', minHeight: MIN_TAP, marginTop: 14 },
-  result: { fontSize: 15, fontWeight: '600', textAlign: 'center', marginTop: 2, ...num },
+  result: { fontSize: 15, fontWeight: '600', marginTop: 2, ...num },
 });

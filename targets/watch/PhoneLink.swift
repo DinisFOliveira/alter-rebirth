@@ -41,6 +41,22 @@ final class PhoneLink: NSObject, ObservableObject, WCSessionDelegate {
     let ends: Date
   }
 
+  /// A focus, in milliseconds as JavaScript has them. `ends` is 0 when it was stopped here.
+  struct Focus: Codable, Equatable {
+    /// The action that started or stopped it, until the iPhone has heard of it.
+    let id: String
+    let from: Double
+    let ends: Double
+
+    var start: Date { Date(timeIntervalSince1970: from / 1000) }
+    var end: Date { Date(timeIntervalSince1970: ends / 1000) }
+
+    /// How much of it is done, up to 1.
+    func part(at date: Date) -> Double {
+      ends > from ? max(0, min(1, (date.timeIntervalSince1970 * 1000 - from) / (ends - from))) : 1
+    }
+  }
+
   private struct Tick: Codable {
     let id: String
     let day: String
@@ -67,6 +83,7 @@ final class PhoneLink: NSObject, ObservableObject, WCSessionDelegate {
     var sips: [Sip] = []
     /// Optional because what an older version saved has none, and it still has to be read.
     var spends: [Spend]?
+    var focus: Focus?
   }
 
   /// Not handed over yet: the link takes a moment to be ready when the app opens, and a message can get lost.
@@ -74,6 +91,8 @@ final class PhoneLink: NSObject, ObservableObject, WCSessionDelegate {
   private var onItsWay: Set<String> = []
   /// The iPhone's rest you didn't wait for: it keeps coming in until it ends there.
   private var skipped: Double?
+  /// The end that already has its tap waiting.
+  private var tapsAt = 0.0
   private let awake = Awake()
   private let store = UserDefaults.standard
   private let snapshotKey = "snapshot"
@@ -166,6 +185,13 @@ final class PhoneLink: NSObject, ObservableObject, WCSessionDelegate {
     return max(0, spent + unheard)
   }
 
+  /// The focus that is running, started here or on the iPhone.
+  var focus: Focus? {
+    let said = snapshot?.focus.map { Focus(id: "", from: $0.from, ends: $0.ends) }
+    guard let focus = pending.focus ?? said, focus.end > Date(), focus.start < focus.end else { return nil }
+    return focus
+  }
+
   var workout: Snapshot.Workout? {
     guard let workout = snapshot?.workout, workout.until > Date().timeIntervalSince1970 * 1000 else { return nil }
     return workout
@@ -254,6 +280,36 @@ final class PhoneLink: NSObject, ObservableObject, WCSessionDelegate {
     let sip = Sip(id: UUID().uuidString, day: Self.today, ml: ml)
     pending.sips.append(sip)
     send(["id": sip.id, "type": "water", "day": sip.day, "ml": ml])
+  }
+
+  func startFocus(_ minutes: Int) {
+    guard focus == nil else { return }
+    let from = (Date().timeIntervalSince1970 * 1000).rounded()
+    let next = Focus(id: UUID().uuidString, from: from, ends: from + Double(minutes) * 60000)
+    pending.focus = next
+    send(["id": next.id, "type": "focus", "day": Self.today, "minutes": minutes, "at": from])
+    play(.start)
+    tapAtTheEnd()
+  }
+
+  func stopFocus() {
+    guard let focus else { return }
+    let id = UUID().uuidString
+    pending.focus = Focus(id: id, from: focus.from, ends: 0)
+    send(["id": id, "type": "unfocus", "day": Self.today, "from": focus.from, "of": focus.id, "at": (Date().timeIntervalSince1970 * 1000).rounded()])
+    play(.stop)
+  }
+
+  /// A tap on the wrist when it ends, with the app in front. With the arm down it is the iPhone's notification that comes here.
+  private func tapAtTheEnd() {
+    guard let focus, focus.ends != tapsAt else { return }
+    tapsAt = focus.ends
+    DispatchQueue.main.asyncAfter(deadline: .now() + focus.end.timeIntervalSinceNow + 0.1) { [weak self] in
+      guard let self else { return }
+      let mine = self.pending.focus?.ends ?? self.snapshot?.focus?.ends
+      if mine == focus.ends, abs(focus.end.timeIntervalSinceNow) < 5 { self.play(.notification) }
+      self.objectWillChange.send()
+    }
   }
 
   func finish(_ set: Snapshot.WorkoutSet, reps: Int, kg: Double?) {
@@ -389,8 +445,10 @@ final class PhoneLink: NSObject, ObservableObject, WCSessionDelegate {
       left.ticks = left.ticks.filter { !confirmed.contains($0.value.id) && $0.value.day == Self.today }
       left.sips = left.sips.filter { !confirmed.contains($0.id) && $0.day == Self.today }
       left.spends = left.spends?.filter { !confirmed.contains($0.id) && $0.day == Self.today }
+      if let mine = left.focus, confirmed.contains(mine.id) || (mine.ends > 0 && mine.end < Date()) { left.focus = nil }
       left.sets = left.sets.filter { !confirmed.contains($0.value.id) && $0.value.day == next.workout?.day }
       self.pending = left
+      self.tapAtTheEnd()
       // A rest started on the iPhone is counted here too.
       let ends = Date(timeIntervalSince1970: (self.workout?.rest ?? 0) / 1000)
       if ends > Date(), self.workout?.rest != self.skipped, ends.timeIntervalSince(self.rest?.ends ?? .distantPast) > 1 { self.count(Rest(from: Date(), ends: ends)) }

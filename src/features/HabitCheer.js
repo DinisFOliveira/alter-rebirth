@@ -17,7 +17,7 @@ export default function HabitCheer({ on }) {
   const key = list.map((x) => `${x.habit.id}${x.times}`).join();
   useEffect(() => {
     if (!key) return;
-    celebrate(milestoneParty(state, list, today));
+    celebrate(milestoneParty(list));
     // Remembered on the habit, so it never comes twice.
     list.forEach(({ habit, times }) => updateHabit(habit.id, { cheered: times }));
     // eslint-disable-next-line react-hooks/exhaustive-deps

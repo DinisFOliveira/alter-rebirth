@@ -1,22 +1,22 @@
 import React, { useState } from 'react';
-import { Alert, Linking, Platform, Pressable, StyleSheet, Switch, Text, TextInput, View } from 'react-native';
+import { Alert, Linking, Platform, Pressable, StyleSheet, Text, View } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
+import { nativeApplicationVersion, nativeBuildVersion } from 'expo-application';
 import { forgetCopies } from './backup';
-import BackupCard, { isStale } from './BackupCard';
+import BackupCard, { wantsBackup } from './BackupCard';
 import ChallengesCard from './ChallengesCard';
 import { GuidePicker, WhyInput } from './CoachCard';
-import { Button, Card, IconButton, KEYBOARD_DONE, KeyboardDoneBar, LinkList, PageSheet } from './components';
+import { Button, Card, IconButton, KeyboardDoneBar, LinkList, PageSheet } from './components';
 import { addDays, dayKey } from './dates';
 import { GUIDES, guideOf } from './guide';
 import { disconnectHealth } from './health';
 import HealthRow from './HealthSheet';
 import { haircutStatus } from './life';
-import { eur, gymFee } from './money';
 import { hideMoney, showMoney } from './moneyLock';
 import { useNow } from './now';
 import { followsPlan } from './nutrition';
-import { parseNumber } from './planUi';
 import LevelsCard from './LevelsCard';
+import { ANDROID, HAS_SHORTCUTS, NEWEST_APK, UNLOCK } from './phone';
 import PlanSetupSheet from './PlanSetupSheet';
 import { isCustomPlan } from './plan';
 import RemindersCard from './RemindersCard';
@@ -24,9 +24,11 @@ import ScreenTimeCard from './ScreenTimeCard';
 import { useStore } from './store';
 import { SheetScroll, SheetTitle } from './sheets';
 import TimeOff from './TimeOff';
+import TipsSheet from './TipsSheet';
 import { accentStyles, colors, MIN_TAP, pixel } from './theme';
 import { SOUND_CHOICES, playSound, soundOf } from './tickSound';
 import { timeOffNow } from './wellbeing';
+import Toggle from './Toggle';
 
 const DemoCard = __DEV__ ? require('./DemoCard').default : null; // never in a build
 
@@ -55,25 +57,30 @@ function ask(title, text, okLabel, onOk) {
   ]);
 }
 
+/** TestFlight sends the screenshot with a comment, and which iPhone and build it came from. On Android there is nothing like it. */
+function tellWhatIsWrong() {
+  const title = 'Something wrong?';
+  if (ANDROID) return Alert.alert(title, 'Take a screenshot of it and send it to whoever gave you the app.');
+  const how = 'Take a screenshot of it and tap the small picture in the corner. Then Done, and Share Beta Feedback.';
+  if (Platform.OS === 'web') return window.alert(`${title}\n\n${how}`);
+  return Alert.alert(title, how, [
+    { text: 'Open TestFlight', onPress: () => Linking.openURL('itms-beta://').catch(() => {}) },
+    { text: 'OK', style: 'cancel' },
+  ]);
+}
+
 function SettingsBody({ onClose, start }) {
   const { state, setPref, deleteMeal, resetAll, setHaircut } = useStore();
   const [page, setPage] = useState(start); // a key of PAGES, or null for the list of them
   const [why, setWhy] = useState(null); // draft while typing
-  const [gym, setGym] = useState(null); // draft of the gym fee
   const [planOpen, setPlanOpen] = useState(false);
+  const [tips, setTips] = useState(null); // {} while the list of tips is open
   const custom = isCustomPlan(state.plan);
   const meals = state.meals || [];
   const now = useNow();
   const today = dayKey(now);
   const hair = haircutStatus(state, today);
 
-  const fee = gymFee(state);
-  const saveGym = () => {
-    if (gym == null) return;
-    const v = parseNumber(gym, 0, 1000);
-    if (v !== undefined) setPref('gymMonthly', v || null);
-    setGym(null);
-  };
   // Turning it off shows everything, so it asks like the Wallet does.
   const blurMoney = async (on) => {
     if (on) hideMoney();
@@ -96,24 +103,37 @@ function SettingsBody({ onClose, start }) {
                 { key: 'plan', icon: 'compass', label: 'Your plan', value: custom ? state.plan.name : followsPlan(state) ? 'Year plan' : 'Make one', onPress: () => setPlanOpen(true) },
                 { key: 'alter', icon: 'sparkles', color: '#B57CFF', label: 'Your alter', value: GUIDES.find((g) => g.key === guideOf(state))?.name, onPress: () => setPage('alter') },
                 { key: 'levels', icon: 'trophy', color: colors.gold, label: 'Levels and challenges', onPress: () => setPage('levels') },
+                { key: 'tips', icon: 'bulb', color: '#5CA8FF', label: 'Tips', onPress: () => setTips({}) },
               ]}
             />
             <LinkList
               items={[
                 { key: 'reminders', icon: 'notifications', color: colors.danger, label: 'Reminders and night mode', value: state.reminders?.on ? 'On' : 'Off', onPress: () => setPage('reminders') },
                 { key: 'ticks', icon: 'checkmark-circle', color: colors.accent2, label: 'Ticks and sound', value: SOUND_CHOICES.find((s) => s.key === soundOf(state))?.label, onPress: () => setPage('ticks') },
-                { key: 'scroll', icon: 'phone-portrait', color: '#B57CFF', label: 'Scrolling', onPress: () => setPage('scroll') },
+                HAS_SHORTCUTS && { key: 'scroll', icon: 'phone-portrait', color: '#B57CFF', label: 'Scrolling', onPress: () => setPage('scroll') },
                 { key: 'food', icon: 'restaurant', color: colors.fire, label: 'Food', sub: 'Favourite meals, databases', onPress: () => setPage('food') },
                 { key: 'life', icon: 'calendar', color: '#5CA8FF', label: 'Life', sub: 'Time off, money, haircut', value: timeOffNow(state, today) ? 'Time off' : undefined, onPress: () => setPage('life') },
               ]}
             />
             <HealthRow />
-            <LinkList items={[{ key: 'data', icon: 'cloud-upload', label: 'Your data', sub: 'Backup, restore, erase', value: isStale(state.lastBackupAt) ? 'No recent backup' : undefined, onPress: () => setPage('data') }]} />
+            <LinkList
+              items={[
+                { key: 'data', icon: 'cloud-upload', label: 'Your data', sub: 'Backup, restore, erase', value: wantsBackup(state) ? 'No recent backup' : undefined, onPress: () => setPage('data') },
+                { key: 'wrong', icon: 'chatbubble-ellipses', color: colors.muted, label: 'Something wrong?', onPress: tellWhatIsWrong },
+                ANDROID && { key: 'newest', icon: 'download', color: colors.muted, label: 'Get the newest version', sub: 'Your data stays', onPress: () => Linking.openURL(NEWEST_APK).catch(() => {}) },
+              ]}
+            />
             {DemoCard ? <Text style={styles.section}>DEMO DATA</Text> : null}
             {DemoCard ? <DemoCard /> : null}
+            {nativeBuildVersion ? (
+              <Text style={styles.version}>
+                Version {nativeApplicationVersion} · build {nativeBuildVersion.split('.')[0]}
+              </Text>
+            ) : null}
           </>
         )}
         <PlanSetupSheet visible={planOpen} onClose={() => setPlanOpen(false)} />
+        <TipsSheet habit={tips} onClose={() => setTips(null)} />
 
         {page === 'alter' ? (
           <Card>
@@ -139,16 +159,14 @@ function SettingsBody({ onClose, start }) {
                 <Text style={styles.label}>Hold to tick a habit</Text>
                 <Text style={styles.small}>So a stray tap never ticks one. Off, a tap on the circle is enough.</Text>
               </View>
-              <Switch
+              <Toggle
                 value={state.prefs?.holdTick !== false}
                 onValueChange={(v) => setPref('holdTick', v)}
-                trackColor={{ true: colors.accent }}
                 accessibilityLabel="Hold to tick a habit"
               />
             </View>
             <View style={styles.divider} />
             <Text style={styles.label}>Sound when you tick</Text>
-            <Text style={styles.small}>Quiet while the iPhone is on silent.</Text>
             <View style={styles.chips} accessibilityRole="radiogroup" accessibilityLabel="Sound when you tick">
               {SOUND_CHOICES.map(({ key, label }) => {
                 const on = soundOf(state) === key;
@@ -175,33 +193,12 @@ function SettingsBody({ onClose, start }) {
             <TimeOff today={today} />
 
             <View style={styles.divider} />
-            <Text style={styles.label}>🏋️ Gym fee per month (€)</Text>
-            {fee?.fixed ? (
-              <Text style={styles.small}>
-                {eur(fee.fee)}, from {fee.fixed} in your fixed costs.
-              </Text>
-            ) : (
-              <TextInput
-                value={gym ?? (state.prefs?.gymMonthly ? String(state.prefs.gymMonthly) : '')}
-                onChangeText={setGym}
-                onBlur={saveGym}
-                onSubmitEditing={saveGym}
-                keyboardType="decimal-pad"
-                inputAccessoryViewID={KEYBOARD_DONE}
-                placeholder="e.g. 30"
-                placeholderTextColor={colors.muted}
-                accessibilityLabel="Gym fee per month in euros"
-                style={styles.input}
-              />
-            )}
-
-            <View style={styles.divider} />
             <View style={styles.switchRow}>
               <View style={{ flex: 1 }}>
                 <Text style={styles.label}>👁️ Blur my money</Text>
-                <Text style={styles.small}>In the Wallet and on its widget. A tap and Face ID show it.</Text>
+                <Text style={styles.small}>{ANDROID ? 'In the Wallet.' : 'In the Wallet and on its widget.'} A tap and {UNLOCK} show it.</Text>
               </View>
-              <Switch value={!!state.prefs?.hideMoney} onValueChange={blurMoney} trackColor={{ true: colors.accent }} accessibilityLabel="Blur my money" />
+              <Toggle value={!!state.prefs?.hideMoney} onValueChange={blurMoney} accessibilityLabel="Blur my money" />
             </View>
 
             <View style={styles.divider} />
@@ -312,5 +309,6 @@ const styles = accentStyles(() => ({
   chip: { minHeight: MIN_TAP, justifyContent: 'center', paddingHorizontal: 14, borderRadius: 22, borderWidth: 1, borderColor: colors.border, backgroundColor: colors.cardAlt },
   chipOn: { borderColor: colors.accent, backgroundColor: colors.accentSoft },
   chipText: { color: colors.muted, fontSize: 14, fontWeight: '600' },
+  version: { color: colors.muted, fontSize: 13, textAlign: 'center', marginTop: 14 },
   back: { flexDirection: 'row', alignItems: 'center', gap: 4, minHeight: MIN_TAP, alignSelf: 'flex-start', marginTop: -10, marginBottom: 6 },
 }));

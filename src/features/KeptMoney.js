@@ -36,13 +36,13 @@ export default function KeptMoney({ quit, at, today }) {
     const amount = Math.min(kept.free, Math.max(0, Math.round((g.target - g.saved) * 100) / 100));
     moveKept(g.id, amount, quit.id);
     close();
-    if (g.saved + amount >= g.target) celebrate({ key: `goal-${g.id}`, emoji: '🎯', title: `${g.name}: done!`, sub: `${eur(g.target)} saved. That was all you.` });
-    showToast(`+${eur(amount)} · ${g.name}`, { label: 'Undo', onPress: () => moveKept(g.id, -amount, quit.id) });
+    if (g.saved + amount >= g.target) celebrate({ key: `goal-${g.id}` });
+    showToast(`${eur(amount)} in ${g.name}${g.saved + amount >= g.target ? ': done!' : ''}`, { label: 'Undo', onPress: () => moveKept(g.id, -amount, quit.id) });
   };
   const spend = (name, amount, wish) => {
     const undo = spendKept({ name, amount, wish, quitId: quit.id, day: today });
     close();
-    showToast(`🎁 ${name} · ${eur(amount)}, already paid for`, { label: 'Undo', onPress: undo });
+    showToast(`${name} · ${eur(amount)}, already paid for`, { label: 'Undo', onPress: undo });
   };
   const keep = () => {
     Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success).catch(() => {});

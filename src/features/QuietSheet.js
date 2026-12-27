@@ -1,5 +1,5 @@
 import React, { useState } from 'react';
-import { Switch, Text, View } from 'react-native';
+import { Text, View } from 'react-native';
 import { Button } from './components';
 import { dayKey } from './dates';
 import HabitIcon from './HabitIcon';
@@ -9,6 +9,7 @@ import { coreHabitIds } from './program';
 import { PageSheet, SheetScroll, SheetTitle } from './sheets';
 import { useStore } from './store';
 import { colors, MIN_TAP } from './theme';
+import Toggle from './Toggle';
 
 /** Which of your core habits remind you, asked when there are many (see habitReminders.js). Closed without the button, nothing changes. */
 export default function QuietSheet({ visible, onClose }) {
@@ -52,10 +53,9 @@ function QuietBody({ onClose }) {
                 <Text style={[styles.name, !on && { color: colors.muted }]}>{h.name}</Text>
                 {note ? <Text style={styles.note}>{note}</Text> : null}
               </View>
-              <Switch
+              <Toggle
                 value={on}
                 onValueChange={(v) => setLoud(v ? [...loud, h.id] : loud.filter((id) => id !== h.id))}
-                trackColor={{ true: colors.accent }}
                 accessibilityLabel={`${h.name} reminds me`}
               />
             </View>

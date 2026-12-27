@@ -1,0 +1,46 @@
+name: Build the Android app
+description: Installs what it needs and makes one APK, for one kind of processor.
+inputs:
+  abi:
+    description: The processor, arm64-v8a for phones or x86_64 for the emulator
+    required: true
+  out:
+    description: Where to leave the APK
+    required: true
+runs:
+  using: composite
+  steps:
+    - uses: actions/setup-node@v7
+      with:
+        node-version: 24
+        cache: npm
+    - uses: actions/setup-java@v5
+      with:
+        distribution: temurin
+        java-version: 17
+    - uses: actions/cache@v6
+      with:
+        path: |
+          ~/.gradle/caches
+          ~/.gradle/wrapper
+        key: gradle-${{ inputs.abi }}-${{ hashFiles('package-lock.json') }}
+        restore-keys: gradle-${{ inputs.abi }}-
+    - shell: bash
+      run: npm ci
+    # "only update" in the message: an old build, to see that the app says there is a newer one.
+    - name: Generate the native project
+      shell: bash
+      env:
+        BUILD: ${{ contains(github.event.head_commit.message, 'only update') && 1 || github.run_number }}
+      run: |
+        node -e 'const fs = require("fs"); const app = JSON.parse(fs.readFileSync("app.json")); app.expo.android.versionCode = Number(process.env.BUILD); fs.writeFileSync("app.json", JSON.stringify(app, null, 2))'
+        npx expo prebuild --platform android --clean --no-install
+    - name: Build
+      shell: bash
+      run: |
+        mkdir -p ~/.gradle
+        printf 'org.gradle.jvmargs=-Xmx5g -XX:MaxMetaspaceSize=1g\norg.gradle.parallel=true\norg.gradle.caching=true\n' > ~/.gradle/gradle.properties
+        cd android
+        ./gradlew --no-daemon :app:assembleRelease -x lintVitalAnalyzeRelease -x lintVitalReportRelease -x lintVitalRelease -PreactNativeArchitectures=${{ inputs.abi }}
+        cp app/build/outputs/apk/release/app-release.apk "../${{ inputs.out }}"
+        ls -la "../${{ inputs.out }}"

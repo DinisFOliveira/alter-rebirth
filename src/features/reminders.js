@@ -8,6 +8,7 @@ import { requireOptionalNativeModule } from 'expo';
 import * as Notifications from 'expo-notifications';
 import { addDays, dayKey, shiftDay } from './dates';
 import { BUTTONS } from './notifyAnswers';
+import { ANDROID } from './phone';
 import { nextInbody } from './plan';
 import { runningTimer } from './habitTimers';
 import { breakMinutes, haircutStatus, nextQuitMilestone } from './life';
@@ -26,7 +27,13 @@ const HAIRCUT_SOON = 3;
 
 export const supported = Platform.OS === 'ios' || Platform.OS === 'android';
 
+/** Android files notifications under channels, which say how loud they are. */
+const CHANNEL = 'reminders';
+const when = (date) => ({ type: Notifications.SchedulableTriggerInputTypes.DATE, date, ...(ANDROID ? { channelId: CHANNEL } : {}) });
+
 if (supported) {
+  // eslint-disable-next-line import/namespace -- it is there: the linter can't follow how it is exported
+  if (ANDROID) Notifications.setNotificationChannelAsync(CHANNEL, { name: 'Reminders', importance: Notifications.AndroidImportance.HIGH }).catch(() => {});
   // Show reminders even while the app is open.
   Notifications.setNotificationHandler({
     handleNotification: async ({ request }) => {
@@ -90,7 +97,7 @@ async function scheduleRest() {
   await Notifications.scheduleNotificationAsync({
     identifier: REST_ID,
     content: { title: '💪 Rest over', body: `Next: ${name}, set ${set} of ${of}.`, data: { rest: true, open: 'workout' } },
-    trigger: { type: Notifications.SchedulableTriggerInputTypes.DATE, date: new Date(rest.endsAt) },
+    trigger: when(new Date(rest.endsAt)),
   });
 }
 
@@ -121,7 +128,7 @@ async function schedule(state) {
         body: focus ? `Nice work. Take ${breakMinutes((state.timer.endsAt - state.timer.startedAt) / 60000)} minutes away from the screen.${then}` : 'Ready for another block? The timer is a tap away.',
         data: { open: 'focus' },
       },
-      trigger: { type: Notifications.SchedulableTriggerInputTypes.DATE, date: new Date(state.timer.endsAt) },
+      trigger: when(new Date(state.timer.endsAt)),
     });
   }
   // And the ten minutes of a hard moment. It never says what they were about.
@@ -129,7 +136,7 @@ async function schedule(state) {
   if (waveEnds && later(new Date(waveEnds)) && !settings.off?.timer) {
     await Notifications.scheduleNotificationAsync({
       content: { title: '🌊 Ten minutes are over', body: 'That was the hard part.', data: { open: 'today' } },
-      trigger: { type: Notifications.SchedulableTriggerInputTypes.DATE, date: new Date(waveEnds) },
+      trigger: when(new Date(waveEnds)),
     });
   }
   // So does a habit's countdown.
@@ -138,13 +145,13 @@ async function schedule(state) {
   if (timed && later(new Date(run.endsAt)) && !settings.off?.timer) {
     await Notifications.scheduleNotificationAsync({
       content: { title: `${timed.emoji} ${timed.name} done`, body: `Time's up. It's ticked for you.${state.timer?.mode === 'focus' ? '' : then}`, data: { open: 'habits' } },
-      trigger: { type: Notifications.SchedulableTriggerInputTypes.DATE, date: new Date(run.endsAt) },
+      trigger: when(new Date(run.endsAt)),
     });
   }
   // `habits`, `left` and `at` are for the buttons: the iPhone reads them with the app closed (modules/alter-shortcuts).
   const send = async ({ title, body, open, category, habits, left }, date, day) => {
     if (!later(date)) return;
-    await Notifications.scheduleNotificationAsync({ content: { title, body, data: { open, day, ...(habits ? { habits } : {}), ...(left ? { left, at: date.getTime() } : {}) }, ...(category ? { categoryIdentifier: category } : {}) }, trigger: { type: Notifications.SchedulableTriggerInputTypes.DATE, date } });
+    await Notifications.scheduleNotificationAsync({ content: { title, body, data: { open, day, ...(habits ? { habits } : {}), ...(left ? { left, at: date.getTime() } : {}) }, ...(category ? { categoryIdentifier: category } : {}) }, trigger: when(date) });
   };
   // What you asked for yourself comes with the daily reminders off too: the time you gave your coach, and a habit's own reminder.
   const word = promiseReminder(state, now.getTime());
@@ -163,7 +170,7 @@ async function schedule(state) {
     const day = dayKey(addDays(now, i));
     if (i >= AWAY_AFTER) {
       const hello = settings.off?.away || isVacation(state, day) ? null : awayReminder(state, i);
-      if (hello) await Notifications.scheduleNotificationAsync({ content: { ...hello, data: { open: 'habits' } }, trigger: { type: Notifications.SchedulableTriggerInputTypes.DATE, date: at(day, AWAY_TIME) } });
+      if (hello) await Notifications.scheduleNotificationAsync({ content: { ...hello, data: { open: 'habits' } }, trigger: when(at(day, AWAY_TIME)) });
       continue;
     }
     for (const r of daysReminders(state, day, today)) {
@@ -181,7 +188,7 @@ async function schedule(state) {
         await Notifications.scheduleNotificationAsync({
           // Anyone can read a lock screen, so it doesn't say free of what.
           content: { title: `🏅 ${m.label} free!`, body: 'There is something new at your lighthouse.', data: { open: 'today' } },
-          trigger: { type: Notifications.SchedulableTriggerInputTypes.DATE, date: new Date(awakeAt(m.at, settings.schedule?.wake)) },
+          trigger: when(new Date(awakeAt(m.at, settings.schedule?.wake))),
         });
       }
     }
@@ -200,7 +207,7 @@ async function schedule(state) {
           body: `${charges.map((c) => `${c.name} ${eur(c.amount)}`).join(', ')}.${asked === charges.length ? ` Still using ${asked === 1 ? 'it' : 'them'}?` : ''}`,
           data: { open: 'money' },
         },
-        trigger: { type: Notifications.SchedulableTriggerInputTypes.DATE, date },
+        trigger: when(date),
       });
     }
   }
@@ -213,7 +220,7 @@ async function schedule(state) {
     if (later(date)) {
       await Notifications.scheduleNotificationAsync({
         content: { title: soon ? `💇 Haircut due in ${HAIRCUT_SOON} days` : '💇 Haircut time', body: soon ? 'A good moment to book it.' : '4 weeks since the last one. After it, hold this and tap Done, or log “Haircut” in Money.', data: { open: 'today' }, categoryIdentifier: 'haircut' },
-        trigger: { type: Notifications.SchedulableTriggerInputTypes.DATE, date },
+        trigger: when(date),
       });
     }
   }
@@ -224,7 +231,7 @@ async function schedule(state) {
     if (date > now) {
       await Notifications.scheduleNotificationAsync({
         content: { title: '📏 InBody day', body: 'Scan in the morning, fasted, then add the result in your plan.', data: { open: 'diary' } },
-        trigger: { type: Notifications.SchedulableTriggerInputTypes.DATE, date },
+        trigger: when(date),
       });
     }
   }

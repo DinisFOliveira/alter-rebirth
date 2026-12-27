@@ -6,13 +6,15 @@ import AlterAvatar from '../AlterAvatar';
 import AlterFire from '../AlterFire';
 import { SpeechBubble, useAlterTalk } from '../AlterTalk';
 import Scenery, { sceneFor } from '../Scenery';
-import AttributeRow from '../AttributeRow';
+import { Feet } from '../ShadowWall';
+import AttributeRow, { hasAttributes } from '../AttributeRow';
 import BalanceCard from '../BalanceCard';
 import LevelCard from '../LevelCard';
 import MonthCards from '../MonthCards';
+import { monthCards } from '../cardRules';
 import NextHabit from '../NextHabit';
 import { stageIndexFor, stages, wornStage } from '../alter';
-import { ALTER_STYLES, alterStyle, isThemed } from '../alterStyle';
+import { ALTER_STYLES, alterStyle, isPictured } from '../alterStyle';
 import { Button, PromptModal } from '../components';
 import { fireOf, starOf } from '../fire';
 import { TabContext, useBarScroll } from '../nav';
@@ -20,6 +22,8 @@ import { colors, pixelBold, TAB_BAR_SPACE } from '../theme';
 import { dayKey, useStore } from '../store';
 import { moodNow } from '../insights';
 import { RULES, progression } from '../progression';
+import { alterCalled } from '../guide';
+import { isNewcomer } from '../newcomer';
 import { useNow } from '../now';
 
 const AVATAR = 250;
@@ -69,7 +73,12 @@ export default function AlterScreen() {
   const fire = fireOf(state, today, mood.key === 'asleep');
   const lastStrike = prog.strikes === RULES.strikesToRelapse - 1;
   const healNote = !prog.healIn ? '' : prog.healIn === 1 ? 'The next perfect day heals a strike.' : `${prog.healIn} perfect days in a row heal a strike.`;
-  const strikeNote = lastStrike ? `One more missed day and ${state.alterName} drops a level. ${healNote}`.trim() : healNote;
+  const fresh = isNewcomer(state, today);
+  // On level 1 there is none to drop to.
+  const falls = lv.level > 1 ? 'it drops a level' : 'this level starts over';
+  const strikeNote = lastStrike
+    ? `One more missed day and ${lv.level > 1 ? `${alterCalled(state)} drops a level` : falls}. ${healNote}`.trim()
+    : [fresh ? `At ${RULES.strikesToRelapse}, ${falls}.` : '', healNote].filter(Boolean).join(' ');
 
   return (
     <View style={{ flex: 1 }}>
@@ -77,7 +86,7 @@ export default function AlterScreen() {
         <View style={styles.hero} onLayout={(e) => setHero({ w: e.nativeEvent.layout.width, h: e.nativeEvent.layout.height })}>
           {/* The sky follows your perfect days in a row. */}
           <View style={StyleSheet.absoluteFill} pointerEvents="none" accessibilityElementsHidden importantForAccessibility="no-hide-descendants">
-            <Scenery streak={prog.streak} width={hero.w} height={hero.h} tag="alter" asleep={mood.key === 'asleep'} moonY={mood.key === 'asleep' ? 0.14 : 0.3} />
+            <Scenery streak={prog.streak} width={hero.w} height={hero.h} wall={stage} tag="alter" asleep={mood.key === 'asleep'} moonY={mood.key === 'asleep' ? 0.14 : 0.3} />
           </View>
           <Pressable
             onPress={() => setRenaming(true)}
@@ -95,14 +104,16 @@ export default function AlterScreen() {
           <View style={styles.avatarBox}>
             <View style={{ width: AVATAR, height: AVATAR }}>
               {/* What you did today burns around it. */}
-              <AlterFire size={AVATAR} {...fire} colors={stage} long={isThemed(alterStyle()) ? 0.5 : 0.6} tag="alter" />
+              <AlterFire size={AVATAR} {...fire} colors={stage} long={isPictured(alterStyle()) ? 0.5 : 0.6} tag="alter" />
               <AlterAvatar stage={stageIndex} size={AVATAR} mood={mood.key} star={starOf(state, today)} label={`${state.alterName}, a level ${lv.level} alter`} onTouch={talk} />
+              <Feet colors={stage} size={AVATAR} width={hero.w} tag="alter" />
             </View>
             <SpeechBubble said={said} bottom={AVATAR - 34} />
           </View>
           <Text style={styles.sceneText}>
-            🔥 {prog.streak} perfect {prog.streak === 1 ? 'day' : 'days'}
-            {scene.next ? ` · ${scene.nextName} in ${scene.next} ${scene.next === 1 ? 'day' : 'days'}` : ''}
+            {fresh && !prog.streak
+              ? 'A perfect day brings the first light'
+              : `🔥 ${prog.streak} perfect ${prog.streak === 1 ? 'day' : 'days'}${scene.next ? ` · ${scene.nextName} in ${scene.next} ${scene.next === 1 ? 'day' : 'days'}` : ''}`}
           </Text>
         </View>
         {/* Strikes show only once you have one. */}
@@ -124,9 +135,10 @@ export default function AlterScreen() {
         {/* Not before there is a habit: four zeros and an empty box say nothing. */}
         {state.habits.length ? (
           <>
-            <AttributeRow />
+            {fresh && !hasAttributes(state) ? null : <AttributeRow />}
             <BalanceCard state={state} today={today} onOpen={openArea} />
-            <MonthCards today={today} />
+            {/* Its first card comes with the first of the month. */}
+            {fresh && !monthCards(state, today).length ? null : <MonthCards today={today} />}
           </>
         ) : null}
 

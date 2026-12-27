@@ -2,6 +2,7 @@ import React, { useEffect, useRef, useState } from 'react';
 import { Alert, Keyboard, Platform, Pressable, Text, TextInput, View } from 'react-native';
 import * as Haptics from 'expo-haptics';
 import { Ionicons } from '@expo/vector-icons';
+import HoldStep from './HoldStep';
 import { KEYBOARD_DONE, KeyboardDoneBar, showActions } from './components';
 import { JOINTS, muscleLabel } from './exercises';
 import { shortDate } from './plan';
@@ -56,15 +57,14 @@ function KgSteps({ onStep, of = '', style }) {
   return (
     <View style={[styles.kgSteps, style]}>
       {[-KG_STEP, KG_STEP].map((by) => (
-        <Pressable
+        <HoldStep
           key={by}
-          onPress={() => onStep(by)}
-          accessibilityRole="button"
+          onStep={() => onStep(by)}
           accessibilityLabel={`${KG_STEP} kilos ${by < 0 ? 'less' : 'more'}${of}`}
           style={({ pressed }) => [styles.kgStep, { opacity: pressed ? 0.5 : 1 }]}
         >
           <Text style={styles.kgStepText}>{`${by < 0 ? '−' : '+'}${KG_STEP} kg`}</Text>
-        </Pressable>
+        </HoldStep>
       ))}
     </View>
   );
@@ -120,7 +120,7 @@ export function RestTimer({ since, target, onChange, onDismiss }) {
   );
 }
 
-function SetRow({ set, label, type, prev, target, info, finished, name, logKg, onCommit, onDone, onMenu }) {
+function SetRow({ set, label, type, prev, hasLast, target, info, finished, name, logKg, onCommit, onDone, onMenu }) {
   const [kgDraft, setKgDraft] = useState(null);
   const [repsDraft, setRepsDraft] = useState(null);
   // Are you on the weight? On the web, tapping −2.5 / +2.5 leaves the field first, so wait a moment there.
@@ -247,7 +247,7 @@ function SetRow({ set, label, type, prev, target, info, finished, name, logKg, o
       >
         {/* Next to the kilos box there is no room for "69.75 × 8" on one line. */}
         <Text style={[styles.prev, logKg && prev?.kg > 0 && styles.prevTwo]} numberOfLines={logKg ? 2 : 1}>
-          {!prev ? '—' : logKg ? prev.text.replace(' × ', '\n× ') : prev.text}
+          {!prev ? (hasLast ? '—' : '') : logKg ? prev.text.replace(' × ', '\n× ') : prev.text}
         </Text>
       </Pressable>
       {finished ? (
@@ -276,15 +276,14 @@ function SetRow({ set, label, type, prev, target, info, finished, name, logKg, o
           />
           ) : null}
           <View style={[logKg ? styles.cReps : styles.cRepsWide, styles.repsGroup]}>
-            <Pressable
-              onPress={() => stepReps(-1)}
-              accessibilityRole="button"
+            <HoldStep
+              onStep={() => stepReps(-1)}
               accessibilityLabel={`One ${what === 'reps' ? 'rep' : 'second'} less, ${a11yName}`}
               hitSlop={REP_SLOP}
               style={({ pressed }) => [styles.repBtn, !logKg && styles.repBtnWide, { opacity: pressed ? 0.5 : 1 }]}
             >
               <Ionicons name="remove" size={16} color={colors.accentText} />
-            </Pressable>
+            </HoldStep>
             <TextInput
               value={repsShown}
               onChangeText={setRepsDraft}
@@ -298,15 +297,14 @@ function SetRow({ set, label, type, prev, target, info, finished, name, logKg, o
               style={[styles.repsInput, styles.input, done && styles.inputDone]}
               accessibilityLabel={`${a11yName}, ${what}${target.reps != null && !repsShown ? `, suggested ${target.reps}` : ''}`}
             />
-            <Pressable
-              onPress={() => stepReps(1)}
-              accessibilityRole="button"
+            <HoldStep
+              onStep={() => stepReps(1)}
               accessibilityLabel={`One ${what === 'reps' ? 'rep' : 'second'} more, ${a11yName}`}
               hitSlop={REP_SLOP}
               style={({ pressed }) => [styles.repBtn, !logKg && styles.repBtnWide, { opacity: pressed ? 0.5 : 1 }]}
             >
               <Ionicons name="add" size={16} color={colors.accentText} />
-            </Pressable>
+            </HoldStep>
           </View>
           {logKg ? (
           <Pressable
@@ -385,6 +383,8 @@ export function ExerciseCard({ ex, index, current, count, day, training, finishe
     const reps = tip.up ? low : p?.reps ?? prior?.reps ?? tip.reps ?? low;
     return { set, j, label: String(k), type: set.type || null, prev: p ? { kg: p.kg, reps: p.reps, text: prevText } : null, target: { kg: prior?.kg ?? tip.kg, reps } };
   });
+
+  const hasLast = rows.some((r) => r.prev); // the first time there is nothing to look back at
 
   const save = (j, values) => {
     const pr = best > 0 && setScore(values) > best && ex.sets[j].type !== 'warmup';
@@ -534,8 +534,8 @@ export function ExerciseCard({ ex, index, current, count, day, training, finishe
       <View style={styles.table}>
         <View style={styles.tHead} importantForAccessibility="no-hide-descendants" accessibilityElementsHidden>
           <Text style={[styles.cSet, styles.th]}>SET</Text>
-          <Text style={[styles.cPrev, styles.th, { textAlign: 'left', paddingLeft: 4 }]} numberOfLines={1}>
-            LAST
+          <Text style={[styles.cPrev, styles.th, styles.thLast]} numberOfLines={1}>
+            {hasLast ? 'LAST' : ''}
           </Text>
           {logKg ? <Text style={[styles.cKg, styles.th]}>{info.equip === 'bodyweight' ? '+KG' : 'KG'}</Text> : null}
           <Text style={[logKg ? styles.cReps : styles.cRepsWide, styles.th]}>{info.secs ? 'SECS' : 'REPS'}</Text>
@@ -549,6 +549,7 @@ export function ExerciseCard({ ex, index, current, count, day, training, finishe
             label={r.label}
             type={r.type}
             prev={r.prev}
+            hasLast={hasLast}
             target={r.target}
             info={info}
             name={ex.name}
@@ -597,6 +598,7 @@ const styles = accentStyles(() => ({
   table: { marginTop: 10 },
   tHead: { flexDirection: 'row', alignItems: 'center', gap: 6, paddingBottom: 4 },
   th: { color: colors.muted, fontSize: 11, fontWeight: '700', letterSpacing: 0.4, textAlign: 'center' },
+  thLast: { textAlign: 'left', paddingLeft: 1, letterSpacing: 0 }, // all of it fits on the narrow iPhones
   row: { flexDirection: 'row', alignItems: 'center', gap: 6, minHeight: 46, borderRadius: 10, marginHorizontal: -4, paddingHorizontal: 4 },
   rowDone: { backgroundColor: 'rgba(43, 217, 166, 0.12)' },
   cell: { alignItems: 'center', justifyContent: 'center', minHeight: 40 },

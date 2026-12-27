@@ -1,17 +1,17 @@
 import React, { useEffect, useState, useSyncExternalStore } from 'react';
-import { AccessibilityInfo, Animated, Easing, Platform, StyleSheet, Text, useWindowDimensions, View } from 'react-native';
+import { AccessibilityInfo, Animated, Easing, Platform, StyleSheet, useWindowDimensions, View } from 'react-native';
 import * as Haptics from 'expo-haptics';
-import { colors, numBold, pixelBold } from './theme';
+import { colors } from './theme';
+import { showWin, winMs } from './toast';
 
 /**
- * A few seconds of confetti for something you earned: a perfect day, a goal reached, a round number in
- * your wallet. celebrate({ key, emoji, title, sub }) from anywhere; each `key` only once while the app
- * is open, and two at once come one after the other. It never blocks a touch, and with Reduce Motion on
- * only the message shows.
+ * A few seconds of confetti for something you earned: a perfect day, a goal reached, a round number in your wallet.
+ * celebrate({ key, text }) from anywhere; each `key` only once while the app is open, and two at once come one after the
+ * other. There is no card: `text` is one line above the tab bar, for what the screen doesn't already say. It never blocks a
+ * touch, and with Reduce Motion on only the line shows.
  */
-const PIECES = 44;
-const FALL_MS = 2600;
-const SHOW_MS = 3200;
+const PIECES = 50;
+const FALL_MS = 3000;
 const COLORS = [colors.accent2, colors.accentText, colors.gold, colors.fire, colors.danger, '#B57CFF'];
 
 let party = null;
@@ -35,7 +35,10 @@ export function celebrate(what) {
 }
 
 function start(what) {
-  if (what) Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success).catch(() => {});
+  if (what) {
+    Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success).catch(() => {});
+    if (what.text) showWin(what.text);
+  }
   set(what);
 }
 
@@ -50,18 +53,39 @@ export default function PartyHost() {
 
 const rand = (lo, hi) => lo + Math.random() * (hi - lo);
 
-function Party({ what: { emoji, title, sub }, onEnd }) {
+const STEPS = Array.from({ length: 16 }, (_, i) => i / 15);
+
+/**
+ * The way of one piece, from 0 to 1 of the time: thrown up fast from the middle, then down at a pace of its own, swaying.
+ * Paper doesn't gather speed for long, so after a moment it falls evenly, and no two reach the ground together.
+ */
+function flight(width, height) {
+  const from = rand(0.4, 0.6) * width;
+  const to = rand(-0.15, 1.15) * width;
+  const start = height * 0.42;
+  const top = rand(0.02, 0.32) * height;
+  const peak = rand(0.14, 0.26);
+  const pace = rand(0.75, 1.7) * height;
+  const [sway, waves, phase] = [rand(6, 16), rand(8, 15), rand(0, 6)];
+  const y = (t) => {
+    if (t < peak) return start + (top - start) * (1 - (1 - t / peak) ** 2);
+    const since = t - peak;
+    return top + pace * (since - 0.12 * (1 - Math.exp(-since / 0.12)));
+  };
+  const x = (t) => from + (to - from) * (1 - Math.exp(-4 * t)) + sway * t * Math.sin(phase + waves * t);
+  return { xs: STEPS.map(x), ys: STEPS.map(y) };
+}
+
+function Party({ what: { text = '' }, onEnd }) {
   const { width, height } = useWindowDimensions();
   const [still, setStill] = useState(null); // Reduce Motion; null until the phone says
   const [fall] = useState(() => new Animated.Value(0));
-  const [card] = useState(() => new Animated.Value(0));
   const [pieces] = useState(() =>
     Array.from({ length: PIECES }, (_, i) => ({
       color: COLORS[i % COLORS.length],
-      from: rand(0.3, 0.7) * width,
-      to: rand(-0.1, 1.1) * width,
-      top: rand(0.05, 0.3) * height, // how high it is thrown
-      turn: `${rand(-900, 900)}deg`,
+      ...flight(width, height),
+      turn: `${rand(-720, 720)}deg`,
+      tumble: `${rand(500, 1500)}deg`, // over itself, like paper
       wide: rand(6, 11),
       tall: rand(9, 16),
       round: i % 5 === 0,
@@ -80,52 +104,36 @@ function Party({ what: { emoji, title, sub }, onEnd }) {
 
   useEffect(() => {
     if (still === null) return undefined;
-    const native = Platform.OS !== 'web';
-    Animated.timing(card, { toValue: 1, duration: still ? 1 : 420, easing: Easing.bezier(0.34, 1.56, 0.64, 1), useNativeDriver: native }).start();
-    if (!still) Animated.timing(fall, { toValue: 1, duration: FALL_MS, easing: Easing.linear, useNativeDriver: native }).start();
-    const t = setTimeout(() => {
-      Animated.timing(card, { toValue: 0, duration: 260, useNativeDriver: native }).start(onEnd);
-    }, SHOW_MS);
+    if (!still) Animated.timing(fall, { toValue: 1, duration: FALL_MS, easing: Easing.linear, useNativeDriver: Platform.OS !== 'web' }).start();
+    const t = setTimeout(onEnd, text ? winMs(text) : FALL_MS);
     return () => clearTimeout(t);
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [still]);
 
-  if (still === null) return null;
-  const start = height * 0.42;
+  if (still !== false) return null;
   return (
     <View pointerEvents="none" style={styles.fill}>
-      {still
-        ? null
-        : pieces.map((p, i) => (
-            <Animated.View
-              key={i}
-              style={[
-                styles.piece,
-                {
-                  width: p.wide,
-                  height: p.round ? p.wide : p.tall,
-                  borderRadius: p.round ? p.wide : 2,
-                  backgroundColor: p.color,
-                  opacity: fall.interpolate({ inputRange: [0, 0.02, 0.85, 1], outputRange: [0, 1, 1, 0] }),
-                  transform: [
-                    { translateX: fall.interpolate({ inputRange: [0, 0.35, 1], outputRange: [p.from, p.from + (p.to - p.from) * 0.7, p.to] }) },
-                    // Thrown up fast, slowing at the top, then falling out of the screen.
-                    { translateY: fall.interpolate({ inputRange: [0, 0.12, 0.25, 0.4, 0.7, 1], outputRange: [start, p.top + 60, p.top, p.top + 60, height * 0.55, height + 30] }) },
-                    { rotate: fall.interpolate({ inputRange: [0, 1], outputRange: ['0deg', p.turn] }) },
-                  ],
-                },
-              ]}
-            />
-          ))}
-      <Animated.View
-        style={[styles.card, { top: height * 0.3, opacity: card, transform: [{ scale: card.interpolate({ inputRange: [0, 1], outputRange: [0.7, 1] }) }] }]}
-        accessibilityLiveRegion="assertive"
-      >
-        <Text style={styles.emoji}>{emoji}</Text>
-        {/* Digits are hard to tell apart in the pixel font. */}
-        <Text style={[styles.title, /\d/.test(title) && numBold]}>{title}</Text>
-        {sub ? <Text style={styles.sub}>{sub}</Text> : null}
-      </Animated.View>
+      {pieces.map((p, i) => (
+        <Animated.View
+          key={i}
+          style={[
+            styles.piece,
+            {
+              width: p.wide,
+              height: p.round ? p.wide : p.tall,
+              borderRadius: p.round ? p.wide : 2,
+              backgroundColor: p.color,
+              opacity: fall.interpolate({ inputRange: [0, 0.02, 0.85, 1], outputRange: [0, 1, 1, 0] }),
+              transform: [
+                { translateX: fall.interpolate({ inputRange: STEPS, outputRange: p.xs }) },
+                { translateY: fall.interpolate({ inputRange: STEPS, outputRange: p.ys }) },
+                { rotate: fall.interpolate({ inputRange: [0, 1], outputRange: ['0deg', p.turn] }) },
+                { rotateX: fall.interpolate({ inputRange: [0, 1], outputRange: ['0deg', p.tumble] }) },
+              ],
+            },
+          ]}
+        />
+      ))}
     </View>
   );
 }
@@ -133,19 +141,4 @@ function Party({ what: { emoji, title, sub }, onEnd }) {
 const styles = StyleSheet.create({
   fill: { ...StyleSheet.absoluteFill, zIndex: 60, overflow: 'hidden' },
   piece: { position: 'absolute', left: 0, top: 0 },
-  card: {
-    position: 'absolute',
-    alignSelf: 'center',
-    maxWidth: '84%',
-    alignItems: 'center',
-    paddingHorizontal: 28,
-    paddingVertical: 20,
-    borderRadius: 24,
-    backgroundColor: colors.card,
-    borderWidth: 1.5,
-    borderColor: colors.gold,
-  },
-  emoji: { fontSize: 44 },
-  title: { color: colors.text, fontSize: 24, marginTop: 6, textAlign: 'center', ...pixelBold },
-  sub: { color: colors.muted, fontSize: 15, lineHeight: 21, marginTop: 4, textAlign: 'center' },
 });

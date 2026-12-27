@@ -9,6 +9,7 @@ import HoldTick from './HoldTick';
 import { ProgressBar } from './components';
 import { STATS } from './alter';
 import { whenOf } from './habitPresets';
+import TipsSheet from './TipsSheet';
 import { goalOf, goalText, goalToday, kindOf } from './habitGoals';
 import { countdown, minutesOf, runningTimer, timerOf } from './habitTimers';
 import { useHealth } from './health';
@@ -16,6 +17,7 @@ import { countedToday } from './healthData';
 import { shiftDay } from './dates';
 import { dayTitle } from './dayLine';
 import { habitsThen } from './dayBack';
+import { isNewcomer } from './newcomer';
 import { habitsOn, pauseOn } from './pauses';
 import { showToast } from './toast';
 import { habitDone, isCounted, weekOf } from './habitWeek';
@@ -40,6 +42,8 @@ const MOVES = [
   { key: 'evening', label: 'Move to Evening', icon: 'moon-outline', sf: 'moon' },
 ];
 
+const FEW = 6;
+
 const ease = () => LayoutAnimation.configureNext(LayoutAnimation.Presets.easeInEaseOut);
 
 /**
@@ -55,8 +59,10 @@ export default function HabitList({ today, now, back = false, days, coreIds, day
   const [folds, setFolds] = useState({}); // { 'day:group': folded } once you tap a title
   const [menu, setMenu] = useState(null);
   const [page, setPage] = useState(null); // the habit whose page is open
+  const [tips, setTips] = useState(null); // the habit whose tips are open
 
   const hold = state.prefs?.holdTick !== false;
+  const firstTime = Object.values(state.completions || {}).filter((ids) => ids.length).length < 2; // after that you know
   const running = runningTimer(state)?.id;
 
   const isMain = (h) => coreIds.has(h.id) || dayIds.has(h.id) || h.id === focusId;
@@ -64,6 +70,8 @@ export default function HabitList({ today, now, back = false, days, coreIds, day
   const away = back ? [] : state.habits.filter((h) => !mine.includes(h));
   const canFilter = mine.some(isMain);
   const coreOnly = canFilter && !!state.prefs?.coreOnly;
+  // Nothing to filter in a first, short list.
+  const few = mine.length <= FEW && isNewcomer(state, today);
   const shown = coreOnly ? mine.filter(isMain) : mine;
   const hidden = mine.length - shown.length;
   // One counted by the week isn't in today's count until it is done, or until its week needs today.
@@ -97,6 +105,7 @@ export default function HabitList({ today, now, back = false, days, coreIds, day
     // Weekly habits, habits done in parts and the night's sleep have their place already.
     const moves = isWeekly(h) || habitParts(h) || goal?.kind === 'sleep' ? [] : MOVES.filter((m) => m.key !== whenOf(h));
     return [
+      { label: 'Tips', icon: 'bulb-outline', sf: 'lightbulb', onPress: () => setTips(h) },
       { label: 'See how it grows', icon: 'leaf-outline', sf: 'leaf', onPress: () => setPage(h) },
       core ? { ...core, icon: coreIds.has(h.id) ? 'star-outline' : 'star', sf: coreIds.has(h.id) ? 'star.slash' : 'star' } : null,
       ...moves.map(({ key, ...m }) => ({
@@ -139,14 +148,14 @@ export default function HabitList({ today, now, back = false, days, coreIds, day
   return (
     <View style={styles.wrap}>
       <View style={styles.top}>
-        <Text style={styles.heading} accessibilityRole="header">
+        <Text style={styles.heading} accessibilityRole="header" maxFontSizeMultiplier={1.35}>
           Habits
         </Text>
-        <Text style={styles.count} accessibilityLabel={`${doneCount} of ${asked.length} done ${back ? 'yesterday' : 'today'}`}>
+        <Text style={styles.count} maxFontSizeMultiplier={1.35} accessibilityLabel={`${doneCount} of ${asked.length} done ${back ? 'yesterday' : 'today'}`}>
           {doneCount}/{asked.length}
         </Text>
         <View style={{ flex: 1 }} />
-        {canFilter ? (
+        {canFilter && (coreOnly || !few) ? (
           <Pressable
             onPress={() => {
               ease();
@@ -159,7 +168,9 @@ export default function HabitList({ today, now, back = false, days, coreIds, day
             style={[styles.chip, coreOnly && styles.chipOn]}
           >
             <Ionicons name="star" size={12} color={coreOnly ? colors.text : colors.accentText} />
-            <Text style={[styles.chipText, coreOnly && { color: colors.text }]}>Core only</Text>
+            <Text style={[styles.chipText, coreOnly && { color: colors.text }]} maxFontSizeMultiplier={1.2}>
+              Core only
+            </Text>
           </Pressable>
         ) : null}
         {onAdd ? (
@@ -283,9 +294,10 @@ export default function HabitList({ today, now, back = false, days, coreIds, day
       ) : null}
 
       <Text style={styles.foot}>
-        {back ? `What you tick here counts for ${dayTitle(today)}. ` : ''}{hidden ? `${hidden} more habit${hidden === 1 ? '' : 's'} hidden. ` : ''}{hold ? 'Hold a circle to tick it, a name to edit it.' : 'Tap a circle to tick it, hold a name to edit it.'}
+        {back ? `What you tick here counts for ${dayTitle(today)}. ` : ''}{hidden ? `${hidden} more habit${hidden === 1 ? '' : 's'} hidden. ` : ''}{firstTime ? (hold ? 'Hold a circle to tick it, a name to edit it.' : 'Tap a circle to tick it, hold a name to edit it.') : ''}
       </Text>
       <HoldMenu menu={menu} onClose={() => setMenu(null)} />
+      <TipsSheet habit={tips} onClose={() => setTips(null)} />
       <HabitPage
         habit={page}
         onClose={() => setPage(null)}

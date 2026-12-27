@@ -2,7 +2,7 @@
  * Where your data is kept on this phone: one key has everything, and another how it was the first time you
  * opened the app each day. So a save that went wrong, or an update that can't read it, costs a day at most.
  */
-import AsyncStorage from '@react-native-async-storage/async-storage';
+import AsyncStorage from './phoneStorage';
 import { dayKey } from './dates';
 
 const KEY = 'alter-rebirth-state-v2';
@@ -14,6 +14,8 @@ const UNREAD_KEY = `${KEY}-unread`; // what was there when it couldn't be read
 // never touched by it, and a build has none of this (see demo.js).
 const DEMO_KEY = `${KEY}-demo`;
 const DEMO_OFF_KEY = `${KEY}-demo-off`;
+const DEMO_GREAT_KEY = `${KEY}-demo-great`;
+const GREAT_MARK = ' great';
 
 const RETRY_MS = 500;
 
@@ -60,11 +62,17 @@ const demoOn = async () => !(await read(DEMO_OFF_KEY));
 
 /** New every day, and whenever there is more to show; during the day it keeps what you do with it. */
 async function loadDemo(migrate) {
-  const { DEMO_VERSION, demoState } = require('./demo');
-  const stamp = `${DEMO_VERSION} ${dayKey()}`;
+  const { DEMO_VERSION, GREAT, demoState } = require('./demo');
+  const great = !!(await read(DEMO_GREAT_KEY));
+  const stamp = `${DEMO_VERSION} ${dayKey()}${great ? GREAT_MARK : ''}`;
   const kept = open(await read(DEMO_KEY), migrate);
-  return { state: kept?.demo === stamp ? kept : demoState(migrate, stamp), from: 'demo' };
+  return { state: kept?.demo === stamp ? kept : demoState(migrate, stamp, undefined, undefined, great ? GREAT : undefined), from: 'demo' };
 }
+
+/** Whether it is of someone who does nearly everything, with every alter reached. */
+export const isGreatDemo = (state) => !!state.demo?.endsWith(GREAT_MARK);
+/** That one, or the usual one, from the next start of the app. */
+export const setGreatDemo = (on) => (on ? AsyncStorage.setItem(DEMO_GREAT_KEY, '1') : AsyncStorage.removeItem(DEMO_GREAT_KEY));
 
 /** Made-up data on or off, from the next start of the app. */
 export const setDemo = (on) => (on ? AsyncStorage.removeItem(DEMO_OFF_KEY) : AsyncStorage.setItem(DEMO_OFF_KEY, '1'));
