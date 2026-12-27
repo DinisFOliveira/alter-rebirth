@@ -92,12 +92,6 @@ const bestAt = (days, end, but) => {
   return those.length ? top(those) : null;
 };
 
-/** Your best set of every exercise in the 12 weeks up to a day: { lift: [kg, reps] }. */
-export function bestSetsBy(sessions, end, but) {
-  const found = Object.entries(bestSets(sessions)).map(([lift, { days }]) => [lift, bestAt(days, end, but)]);
-  return Object.fromEntries(found.filter((x) => x[1]).map(([lift, { kg, reps }]) => [lift, [kg, reps]]));
-}
-
 /** Everything the others get to see. */
 export function myScores(training, today) {
   const sessions = training?.sessions || {};
