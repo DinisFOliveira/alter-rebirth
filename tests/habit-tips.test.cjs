@@ -17,7 +17,8 @@ test('the pages are short, complete and say who they come from', () => {
       const names = list.map(([n]) => n);
       assert.equal(new Set(names).size, names.length, `${name}, ${part}: the same one twice`);
       for (const tip of list) {
-        assert.equal(tip.length, 2, `${name}: ${tip[0]}`);
+        assert.ok(tip.length === 2 || tip[2] === tips.KNOW, `${name}: ${tip[0]}`);
+        assert.ok(!(tip[2] && part === tips.LEAVE), `${name}: ${tip[0]} is in the part nobody ticks`);
         assert.ok(tip[0].length <= 34, `${name}: "${tip[0]}" is long for a title`);
         assert.ok(tip[1].length >= 12 && tip[1].length <= 190, `${name}: ${tip[0]} has ${tip[1].length} letters`);
         assert.ok(!tip[1].includes('—'), `${name}: ${tip[0]}`);
@@ -67,6 +68,31 @@ test('a search finds pages by their name first, then by what a tip in them says,
   assert.deepEqual(tips.findTips(state, 'xylophone'), []);
   // Deleted from your habits, what you wrote about it is still there.
   assert.deepEqual(tips.ownPages({ ...state, habits: [] }), ['Feed the cat']);
+});
+
+test('what you already do is ticked, counted, and no longer said to you', () => {
+  const store = app.storeWith({ habits: [] });
+  assert.ok(tips.noneDone(store.state));
+  const said = () => tips.spokenTips(store.state, 'Skincare').filter((line) => line.startsWith('Cleanser: ')).length;
+  const before = said();
+  store.do.tickTip('Skincare', tips.doneId('Morning', 'Cleanser'));
+  assert.ok(tips.isDone(store.state, 'Skincare', 'Morning', 'Cleanser'));
+  assert.ok(!tips.isDone(store.state, 'Skincare', 'Night', 'Cleanser'), 'the same name at night is another one');
+  assert.equal(said(), before - 1);
+  store.do.saveTip('Skincare', { name: 'Humidifier', text: 'In winter' });
+  const [own] = tips.tipsOf(store.state, 'Skincare');
+  store.do.saveTip('Skincare', { ...own, done: true });
+  assert.equal(tips.doneCount(store.state, 'Skincare'), 2);
+  assert.equal(tips.nextTip(store.state, 'Skincare'), 'Moisturizer');
+  assert.equal(tips.nextTip(store.state, 'Gym'), null, 'nothing is asked before you start');
+  assert.ok(!tips.spokenTips(store.state, 'Skincare').some((line) => line.startsWith('Humidifier')));
+  store.do.saveTip('Skincare', { ...own, done: false });
+  store.do.tickTip('Skincare', tips.doneId('Morning', 'Cleanser'));
+  assert.deepEqual(store.state.tipsDone, {});
+  assert.ok(tips.noneDone(store.state));
+  // One that left the page, or was never something to do, isn't counted.
+  assert.equal(tips.doneCount({ tips: {}, tipsDone: { Sunscreen: ['Going further/Clouds', 'The basics/Gone'] } }, 'Sunscreen'), 0);
+  assert.equal(tips.doneCount({}, 'Feed the cat'), 0);
 });
 
 test('one of yours can go under a part of the page, and come back out of it', () => {

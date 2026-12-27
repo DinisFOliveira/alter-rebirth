@@ -150,7 +150,8 @@ function makeDefaultState() {
     nutrition: { ...EMPTY_NUTRITION }, // calorie goal, food diary, exercise: see nutrition.js
     water: {}, // { day: ml } logged in the app, see water.js
     screen: { ...EMPTY_SCREEN }, // minutes in the apps you want less of, and the limit: see screenTime.js
-    tips: {}, // { page: [{ id, name, text, part? }] } what you found out about a habit, see habitTips.js
+    tips: {}, // { page: [{ id, name, text, part?, done? }] } what you found out about a habit, see habitTips.js
+    tipsDone: {}, // { page: ['part/name'] } the tips of that page you already follow
     board: null, // the group of friends you compare workouts with, see board.js
   };
 }
@@ -965,8 +966,16 @@ export function StoreProvider({ children }) {
     saveTip(page, tip) {
       update((s) => {
         const list = tipsOf(s, page);
-        const kept = { id: tip.id ?? uid(), name: tip.name, text: tip.text, ...(tip.part ? { part: tip.part } : {}) };
+        const kept = { id: tip.id ?? uid(), name: tip.name, text: tip.text, ...(tip.part ? { part: tip.part } : {}), ...(tip.done ? { done: true } : {}) };
         return { tips: { ...s.tips, [page]: list.some((t) => t.id === kept.id) ? list.map((t) => (t.id === kept.id ? kept : t)) : [...list, kept] } };
+      });
+    },
+    /** Whether you already do one of the page's tips; `id` comes from doneId. */
+    tickTip(page, id) {
+      update((s) => {
+        const { [page]: had = [], ...rest } = s.tipsDone ?? {};
+        const now = had.includes(id) ? had.filter((x) => x !== id) : [...had, id];
+        return { tipsDone: now.length ? { ...rest, [page]: now } : rest };
       });
     },
     deleteTip(page, id) {

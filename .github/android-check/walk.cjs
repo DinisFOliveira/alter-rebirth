@@ -10,6 +10,8 @@ const path = require('node:path');
 const [, , apk, out] = process.argv;
 const APP = JSON.parse(fs.readFileSync('app.json', 'utf8')).expo.android.package;
 const SERVER = 'https://alter-rebirth-leaderboard.krackeyy.workers.dev';
+/** "seed 7" in the message: other taps at random. */
+const luck = Number(/seed (\d+)/.exec(process.env.MESSAGE || '')?.[1] || 31);
 const only = /only (new|pages|keyboard|board|data|health|remind|update|random|films|share)/.exec(process.env.MESSAGE || '')?.[1];
 fs.mkdirSync(out, { recursive: true });
 const report = [];
@@ -624,18 +626,21 @@ async function ask(where, method, body, key) {
   if (!only || only === 'random') {
     await step('two thousand taps at random', async () => {
       // Without a network: nothing of this may reach the real leaderboard.
-      shell('svc wifi disable; svc data disable');
+      // And without the phone's own panel, which a finger from the top edge pulls over the app.
+      shell('svc wifi disable; svc data disable; cmd statusbar collapse; cmd statusbar send-disable-flag statusbar-expansion');
+      // With motion, like a real phone: some mistakes only happen while a page is still closing. Reading the screen needs it still.
+      const motion = (on) => shell(['window_animation_scale', 'transition_animation_scale', 'animator_duration_scale'].map((scale) => `settings put global ${scale} ${on ? 1 : 0}`).join('; '));
       try {
         await seed();
         adb('logcat', '-b', 'crash', '-c');
         for (let round = 1; round <= 10; round += 1) {
           // Closed and opened again on another tab each time, or it stays in the first page it can't leave.
           await stop();
-          // A finger from the top edge may have opened the phone's own switches.
-          shell('cmd statusbar collapse; am broadcast -a android.intent.action.CLOSE_SYSTEM_DIALOGS; cmd connectivity airplane-mode disable; svc wifi disable; svc data disable');
           await start(6000);
           await tap(new RegExp(`^${['Today', 'Train', 'Alter', 'Money', 'Progress'][round % 5]}, tab`), 1200);
-          shell(`monkey -p ${APP} --pct-touch 74 --pct-motion 16 --pct-nav 0 --pct-majornav 6 --pct-syskeys 0 --pct-appswitch 0 --pct-anyevent 0 --pct-trackball 0 --pct-flip 0 --pct-pinchzoom 4 --throttle 110 -s ${round * 31} 220 || true`);
+          motion(true);
+          shell(`monkey -p ${APP} --pct-touch 74 --pct-motion 16 --pct-nav 0 --pct-majornav 6 --pct-syskeys 0 --pct-appswitch 0 --pct-anyevent 0 --pct-trackball 0 --pct-flip 0 --pct-pinchzoom 4 --throttle 110 -s ${round * luck} 220 || true`);
+          motion(false);
           await sleep(1500);
           shot(`random-${round}`);
           const crash = adb('logcat', '-b', 'crash', '-d', '-v', 'raw').trim();
@@ -643,11 +648,15 @@ async function ask(where, method, body, key) {
             fs.writeFileSync(path.join(out, 'random-crash.txt'), crash.slice(0, 20000));
             throw new Error(`it crashed in round ${round}: ${crash.split('\n').find((line) => /Exception|Error/.test(line)) || ''}`);
           }
-          if (find(/^Your data is still on this phone/)) throw new Error(`round ${round} ended on the crash screen`);
+          // A page that never stands still (the lighthouse) can't be read: the picture above tells then.
+          let stuck = null;
+          try { stuck = find(/^Your data is still on this phone/); } catch { log(`     round ${round}: a page in motion, only its picture`); }
+          if (stuck) throw new Error(`round ${round} ended on the crash screen`);
         }
         log('     habits after it:', saved().habits.length);
       } finally {
-        shell('cmd statusbar collapse; cmd connectivity airplane-mode disable; svc wifi enable; svc data enable');
+        motion(false);
+        shell('cmd statusbar send-disable-flag none; svc wifi enable; svc data enable');
       }
     });
   }

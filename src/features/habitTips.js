@@ -2,16 +2,16 @@
  * How to get the most out of each habit: short, concrete, and only what has something behind it. Anything can be added
  * piece by piece: a new line here shows up on that habit's page.
  *
- * Each page: { emoji, parts: [[title, [[name, text], …]], …], from } with `from` who it comes from.
+ * Each page: { emoji, parts: [[title, [[name, text, KNOW?], …]], …], from } with `from` who it comes from.
  * What people find by themselves is kept apart, in state.tips (see tipsOf).
  *
  * House rules: nothing that needs a prescription is explained beyond "ask a doctor", no doses past the label, and what is
  * popular but harmful goes in "Leave out" with the reason.
  */
 import { ALL_HABITS, HABIT_GROUPS, nameKey } from './habitPresets';
-import { LEAVE, LOOKS_TIPS, page } from './looksTips';
+import { KNOW, LEAVE, LOOKS_TIPS, page } from './looksTips';
 
-export { LEAVE };
+export { KNOW, LEAVE };
 
 export const TIPS = {
   ...LOOKS_TIPS,
@@ -50,7 +50,7 @@ export const TIPS = {
   ], [
     ['What shows the most', 'Side and rear shoulders, upper back and upper chest. They make the waist look smaller too.'],
     ['An easy week', 'Every six to eight, or when everything feels heavier than it should: half the sets.'],
-    ['Outside of it', 'Sleep and protein. Without them you only train the tiredness.'],
+    ['Outside of it', 'Sleep and protein. Without them you only train the tiredness.', KNOW],
   ], [
     ['A new plan every two weeks', 'You only see what works after eight to twelve.'],
     ['Steroids and SARMs', 'Heart, hormones and fertility, sometimes for good. SARMs aren’t approved for anyone.'],
@@ -62,7 +62,7 @@ export const TIPS = {
     ['Not before weights', 'After them, or on another day, so your legs are there for the lifts.'],
   ], [
     ['Build up slowly', 'About a tenth more a week. Shins and knees get used to it slower than your lungs.'],
-    ['Kind to the joints', 'Bike, rower, swimming or walking uphill count the same.'],
+    ['Kind to the joints', 'Bike, rower, swimming or walking uphill count the same.', KNOW],
   ], [
     ['On an empty stomach', 'Over the weeks it doesn’t burn more fat. Do it when it suits you.'],
     ['Sweating more', 'That is water, and it comes back with the first glass.'],
@@ -90,7 +90,7 @@ export const TIPS = {
   Sport: page('⚽', 'World Health Organization', [
     ['With people', 'A fixed day with others is the one you don’t skip.'],
     ['Warm up', 'Ten minutes with changes of direction. It takes a big share of knee and ankle injuries away.'],
-    ['It counts as cardio', 'Take a hard session off that week if you played hard.'],
+    ['It counts as cardio', 'Take a hard session off that week if you played hard.', KNOW],
   ], [
     ['The day after', 'Leave leg day a day apart.'],
   ]),
@@ -98,10 +98,10 @@ export const TIPS = {
     ['3 to 5 g, every day', 'Rest days too. It works by filling the muscle up, not by the hour.'],
     ['With something you always do', 'Breakfast, or brushing your teeth. The time makes no difference.'],
     ['Plain monohydrate', 'The cheapest is also the one with the studies.'],
-    ['The scale goes up', 'A kilo or two in the first weeks, of water inside the muscle. It isn’t fat.'],
+    ['The scale goes up', 'A kilo or two in the first weeks, of water inside the muscle. It isn’t fat.', KNOW],
   ], [
-    ['Loading', 'You can skip it. Without it, the muscle is full in three to four weeks.'],
-    ['Kidneys', 'With a kidney problem, ask your doctor first. It also raises creatinine in blood tests: say you take it.'],
+    ['Loading', 'You can skip it. Without it, the muscle is full in three to four weeks.', KNOW],
+    ['Kidneys', 'With a kidney problem, ask your doctor first. It also raises creatinine in blood tests: say you take it.', KNOW],
   ], [
     ['Weeks on and off', 'There is nothing to rest from.'],
     ['Fear for your hair', 'It came from one small study in 2009. A 2025 trial that looked at the hair itself found no difference.'],
@@ -112,7 +112,7 @@ export const TIPS = {
     ['Food first', 'A multivitamin doesn’t replace fruit and vegetables. It covers small gaps.'],
   ], [
     ['Test, then take', 'Iron, zinc and high doses only after a blood test says you need them.'],
-    ['No animal food', 'Then B12 isn’t optional.'],
+    ['No animal food', 'Then B12 isn’t optional.', KNOW],
   ], [
     ['Huge doses', 'Over 100 micrograms of vitamin D a day can hurt you. What you don’t need, at best, you flush.'],
     ['Hair, skin and nails', 'Mostly biotin, which few people lack. It also changes the results of blood tests.'],
@@ -122,8 +122,8 @@ export const TIPS = {
     ['Read the back', 'What counts is EPA plus DHA, about 250 mg a day, and not the "1,000 mg of fish oil" on the front.'],
     ['With food', 'It gets in better and comes back up less.'],
   ], [
-    ['No fish', 'Oil from algae has the same EPA and DHA.'],
-    ['Smells rancid', 'Then it is. Throw it out, and keep the next one in the fridge.'],
+    ['No fish', 'Oil from algae has the same EPA and DHA.', KNOW],
+    ['Smells rancid', 'Then it is. Throw it out, and keep the next one in the fridge.', KNOW],
   ], [
     ['Taking a lot', 'Over 1 g a day has been linked to an irregular heartbeat. Only if a doctor says so.'],
   ]),
@@ -132,7 +132,7 @@ export const TIPS = {
     ['Breathe out', 'Long and slow. The gasp passes in about 20 seconds, and that is the whole challenge.'],
     ['Not right after weights', 'Cold baths just after lifting take a bit off muscle growth. Leave some hours, or do it in the morning.'],
   ], [
-    ['What it does', 'It wakes you up. In a Dutch trial, 30 seconds a day meant 29% fewer days off sick from work.'],
+    ['What it does', 'It wakes you up. In a Dutch trial, 30 seconds a day meant 29% fewer days off sick from work.', KNOW],
   ], [
     ['For fat or testosterone', 'It doesn’t do that.'],
     ['With a heart condition', 'Ask a doctor first. The shock raises heart rate and blood pressure.'],
@@ -153,19 +153,19 @@ export const TIPS = {
     ['Look at the week', 'A day goes one or two kilos up or down with salt, carbs and a late dinner. The average doesn’t lie.'],
     ['A good pace', 'Losing: 0.5 to 0.75% of your weight a week. Gaining: about half of that.'],
   ], [
-    ['Stuck for two weeks', 'With honest logging, take 150 to 200 kcal off, or walk 2,000 steps more. Not both.'],
-    ['If it ruins your day', 'Once a week works just as well.'],
+    ['Stuck for two weeks', 'With honest logging, take 150 to 200 kcal off, or walk 2,000 steps more. Not both.', KNOW],
+    ['If it ruins your day', 'Once a week works just as well.', KNOW],
   ], [
     ['Drying out for a number', 'Sauna and no water change the scale, not you.'],
   ]),
   'Log food': page('📝', 'Obesity (journal), 2019', [
     ['Before you eat', 'Then it still can change what goes on the plate.'],
     ['What people forget', 'Oil, sauces, drinks, and what you taste while cooking. A spoon of oil is 120 kcal.'],
-    ['Often beats exact', 'Those who lost the most wrote things down three times a day or more, in under 15 minutes in all.'],
+    ['Often beats exact', 'Those who lost the most wrote things down three times a day or more, in under 15 minutes in all.', KNOW],
   ], [
     ['Weigh what is dense', 'Rice, pasta, nuts, cheese, oil. Nobody misjudges lettuce.'],
     ['Eating out', 'Pick the closest thing, add a little for the oil, and move on.'],
-    ['You missed one', 'Log the next. A day with a hole is better than no day.'],
+    ['You missed one', 'Log the next. A day with a hole is better than no day.', KNOW],
   ], [
     ['When it stops being healthy', 'If counting makes you afraid of food, stop and talk to someone. That comes before any number.'],
   ]),
@@ -176,7 +176,7 @@ export const TIPS = {
   ], [
     ['Cheap ones', 'Eggs, tinned tuna, chicken legs, skyr, cottage cheese, lentils, tofu.'],
     ['Behind at dinner', 'Skyr or casein before bed closes the gap, and the muscle uses it overnight.'],
-    ['It fills you up', 'It is what helps the most with hunger on fewer calories.'],
+    ['It fills you up', 'It is what helps the most with hunger on fewer calories.', KNOW],
   ], [
     ['The half hour after training', 'What counts is the day’s total. Eat when it suits you.'],
     ['Shakes as magic', 'They are just food that is easy to carry.'],
@@ -216,7 +216,7 @@ export const TIPS = {
     ['Half the plate', 'Serve them first, before the rest takes the room.'],
     ['Frozen counts', 'Same vitamins, no rush to use it.'],
   ], [
-    ['It shows on your face', 'Carrots, peppers and dark greens give the skin a warmer tone. In a study, people noticed after six weeks.'],
+    ['It shows on your face', 'Carrots, peppers and dark greens give the skin a warmer tone. In a study, people noticed after six weeks.', KNOW],
     ['Change colours', 'Each colour brings something different.'],
   ], [
     ['Juice', 'It counts once a day at most: the sugar stays and the fibre goes.'],
@@ -230,11 +230,11 @@ export const TIPS = {
     ['Make your own', 'With lean mince, a burger at home has far fewer calories.'],
   ]),
   'No sugary drinks': page('🧃', 'World Health Organization, dentists', [
-    ['Why it is worth it', 'They don’t fill you up, so those calories come on top of everything else.'],
+    ['Why it is worth it', 'They don’t fill you up, so those calories come on top of everything else.', KNOW],
     ['Zero versions', 'A good way out. They aren’t water, but they beat sugar.'],
     ['Something cold with bubbles', 'Sparkling water with lemon or mint is often what you wanted.'],
   ], [
-    ['Teeth', 'Sour drinks soften the enamel. With a meal and not in sips all day, and wait to brush.'],
+    ['Teeth', 'Sour drinks soften the enamel. With a meal and not in sips all day, and wait to brush.', KNOW],
     ['Energy drinks', 'Count the caffeine too: a large can has as much as two coffees.'],
   ]),
   'Meal prep': page('🥡', 'Food safety agencies', [
@@ -274,7 +274,7 @@ export const TIPS = {
   ]),
   Meditate: page('🧘', 'NHS, reviews of mindfulness', [
     ['Sit and count', 'Breaths, from one to ten, then again.'],
-    ['Your mind will wander', 'Noticing and coming back is the exercise, not the failure.'],
+    ['Your mind will wander', 'Noticing and coming back is the exercise, not the failure.', KNOW],
     ['After something fixed', 'Coffee, a shower. Ten minutes is enough, and two are better than none.'],
   ], [
     ['Guided at first', 'A voice helps in the first weeks.'],
@@ -284,7 +284,7 @@ export const TIPS = {
   ]),
   Journal: page('📓', 'Research on expressive writing', [
     ['What weighs on you', 'And how it feels, without fixing the spelling. Nobody will read it.'],
-    ['Stuck?', 'Start with "Today I noticed…" and don’t lift the pen for five minutes.'],
+    ['Stuck?', 'Start with "Today I noticed…" and don’t lift the pen for five minutes.', KNOW],
     ['In bed soon', 'End with tomorrow’s list, so it stays on paper.'],
   ], [
     ['Read it back', 'Once a month. You see what keeps coming back.'],
@@ -298,7 +298,7 @@ export const TIPS = {
   ]),
   'Hobby time': page('🎨', 'What works in practice', [
     ['Leave it out', 'The guitar on a stand, the paper on the table. Two minutes of setting up is what stops you.'],
-    ['Be bad at it', 'It is yours. Nobody is grading it.'],
+    ['Be bad at it', 'It is yours. Nobody is grading it.', KNOW],
   ], [
     ['With others', 'A class or a group gives it a day of its own.'],
   ], [
@@ -327,7 +327,7 @@ export const TIPS = {
     ['Before messages', 'The first hour, while nobody has asked you for anything.'],
     ['A first step you can’t refuse', '"Open the file and write one line." Starting is the hard part.'],
   ], [
-    ['The one you avoid', 'That is usually it.'],
+    ['The one you avoid', 'That is usually it.', KNOW],
     ['Say what done looks like', 'Or it will never be.'],
   ]),
   'Deep work': page('🎧', 'Research on attention', [
@@ -380,10 +380,10 @@ export const TIPS = {
     ['Cold, dark, quiet', '16 to 19 °C. If you can see your hand, it could be darker.'],
     ['Slow down', 'The last half hour with low lights and nothing new to think about.'],
   ], [
-    ['Awake for 20 minutes', 'Get up, read something dull, and go back when you are sleepy.'],
-    ['Alcohol', 'It knocks you out and then breaks up the second half of the night.'],
-    ['Puffy eyes', 'Before any cream: a longer night, less salt at dinner, less alcohol.'],
-    ['Tired after eight hours', 'And you snore, or have done for weeks? See a doctor. It could be apnoea.'],
+    ['Awake for 20 minutes', 'Get up, read something dull, and go back when you are sleepy.', KNOW],
+    ['Alcohol', 'It knocks you out and then breaks up the second half of the night.', KNOW],
+    ['Puffy eyes', 'Before any cream: a longer night, less salt at dinner, less alcohol.', KNOW],
+    ['Tired after eight hours', 'And you snore, or have done for weeks? See a doctor. It could be apnoea.', KNOW],
   ], [
     ['Pills every night', 'Melatonin is for jet lag and shifted hours. It isn’t a sleeping pill.'],
     ['Mouth tape', 'Little shows it helps, and with a blocked nose it is a risk.'],
@@ -393,7 +393,7 @@ export const TIPS = {
     ['Weekends', 'An hour of difference at most. More is jet lag every Monday.'],
     ['An alarm to go to bed', 'Forty minutes before the time you want to be asleep.'],
   ], [
-    ['Moving it', 'Fifteen minutes earlier every two or three days.'],
+    ['Moving it', 'Fifteen minutes earlier every two or three days.', KNOW],
     ['Naps', 'Under half an hour, and before three.'],
   ]),
   'No phone in bed': page('📵', 'Research on screens and sleep', [
@@ -401,7 +401,7 @@ export const TIPS = {
     ['A real alarm clock', 'So there is no excuse.'],
     ['Something on the pillow', 'A book. You need something to do instead.'],
   ], [
-    ['It isn’t only the light', 'It is that it never ends. A calm series on a TV hurts less than a feed.'],
+    ['It isn’t only the light', 'It is that it never ends. A calm series on a TV hurts less than a feed.', KNOW],
     ['For emergencies', 'Let calls from family through, and silence the rest.'],
   ]),
   'Phone-free morning': page('🌅', 'What works in practice', [
@@ -428,12 +428,12 @@ export const TIPS = {
     ['Looking at the sun', 'Never. Being outside is enough.'],
   ]),
   'No late caffeine': page('☕', 'Sleep (journal), 2024; European Food Safety Authority', [
-    ['It depends how much', 'One coffee is fine up to four hours before bed. The strong ones still cut deep sleep twelve hours later.'],
-    ['You don’t notice', 'You fall asleep the same and sleep worse. That is why it is hard to believe.'],
-    ['What hides it', 'Energy drinks, cola, black tea and pre-workout, often with 200 to 300 mg.'],
+    ['It depends how much', 'One coffee is fine up to four hours before bed. The strong ones still cut deep sleep twelve hours later.', KNOW],
+    ['You don’t notice', 'You fall asleep the same and sleep worse. That is why it is hard to believe.', KNOW],
+    ['What hides it', 'Energy drinks, cola, black tea and pre-workout, often with 200 to 300 mg.', KNOW],
   ], [
     ['In a day', 'Up to 400 mg, around four coffees, and no more than 200 at once.'],
-    ['Cutting down', 'One less every few days. All at once gives you a headache.'],
+    ['Cutting down', 'One less every few days. All at once gives you a headache.', KNOW],
     ['Slump at three', 'Water and ten minutes outside first.'],
   ]),
   Breathe: page('🌬️', 'Research on slow breathing', [
@@ -452,7 +452,7 @@ export const TIPS = {
     ['While walking', 'You get the steps, and it stops being one more thing to do.'],
     ['One real question', '"What was the best part of your week?" and then listen.'],
   ], [
-    ['Five minutes count', 'It is hearing you that matters.'],
+    ['Five minutes count', 'It is hearing you that matters.', KNOW],
     ['Ask for the stories', 'How they met, what they did at your age. One day you will want to know.'],
   ]),
   'See friends': page('🍻', 'Reviews on social ties and health', [
@@ -564,12 +564,33 @@ export const tipsKey = (name) => tipsPage(name) || nameKey(name || '');
 /** Your own for that page, oldest first: [{ id, name, text, part? }]; `part` is the title of the one it goes under. */
 export const tipsOf = (state, key) => (Array.isArray(state.tips?.[key]) ? state.tips[key] : []);
 
+/** Something you can do, so it can be ticked as done: not the part to leave out, and not what is only good to know. */
+export const canDo = (part, info) => part !== LEAVE && info !== KNOW;
+/** How one of the page's is kept in `state.tipsDone[page]`: the same name can be in the morning and at night. */
+export const doneId = (part, name) => `${part}/${name}`;
+export const isDone = (state, key, part, name) => !!state.tipsDone?.[key]?.includes(doneId(part, name));
+
+/** How many of a page you already do, yours too. One that left the page since no longer counts. */
+export function doneCount(state, key) {
+  const given = (TIPS[key]?.parts ?? []).flatMap(([part, tips]) => tips.filter(([name, , info]) => canDo(part, info) && isDone(state, key, part, name)));
+  return given.length + tipsOf(state, key).filter((t) => t.done).length;
+}
+/** The name of the first one on a page you don't do yet, once you started ticking there. Null when there is none. */
+export function nextTip(state, key) {
+  if (!doneCount(state, key)) return null;
+  const given = (TIPS[key]?.parts ?? []).flatMap(([part, tips]) => tips.filter(([name, , info]) => canDo(part, info) && !isDone(state, key, part, name)));
+  return given[0]?.[0] ?? tipsOf(state, key).find((t) => !t.done)?.name ?? null;
+}
+/** Nothing ticked anywhere yet. */
+export const noneDone = (state) => !Object.keys(state.tipsDone ?? {}).length && !Object.values(state.tips ?? {}).some((list) => Array.isArray(list) && list.some((t) => t.done));
+
 const SAID = 96; // letters your alter gets through in one breath
 
-/** The tips about a habit that are short enough to be said out loud, yours first: ["Cleanser: Gentle, twice a day."]. */
+/** The tips about a habit that are short enough to be said out loud, yours first: ["Cleanser: Gentle, twice a day."]. Not what you already do. */
 export function spokenTips(state, name) {
-  const given = (TIPS[tipsPage(name)]?.parts ?? []).filter(([title]) => title !== LEAVE).flatMap(([, tips]) => tips);
-  return [...tipsOf(state, tipsKey(name)).map((t) => [t.name, t.text]), ...given].filter(([, text]) => text).map(([what, how]) => `${what}: ${how}`).filter((line) => line.length <= SAID && !/[{}\n]/.test(line));
+  const key = tipsKey(name);
+  const given = (TIPS[key]?.parts ?? []).filter(([title]) => title !== LEAVE).flatMap(([title, tips]) => tips.filter(([what]) => !isDone(state, key, title, what)));
+  return [...tipsOf(state, key).filter((t) => !t.done).map((t) => [t.name, t.text]), ...given].filter(([, text]) => text).map(([what, how]) => `${what}: ${how}`).filter((line) => line.length <= SAID && !/[{}\n]/.test(line));
 }
 
 /** All the pages, by area, to look through: how you look first, then in the order the habits are suggested. */
