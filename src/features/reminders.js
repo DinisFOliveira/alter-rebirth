@@ -219,7 +219,7 @@ async function schedule(state) {
     const soon = date === book;
     if (later(date)) {
       await Notifications.scheduleNotificationAsync({
-        content: { title: soon ? `💇 Haircut due in ${HAIRCUT_SOON} days` : '💇 Haircut time', body: soon ? 'A good moment to book it.' : '4 weeks since the last one. After it, hold this and tap Done, or log “Haircut” in Money.', data: { open: 'today' }, categoryIdentifier: 'haircut' },
+        content: { title: soon ? `💇 Haircut due in ${HAIRCUT_SOON} days` : '💇 Haircut time', body: soon ? 'A good moment to book it.' : `4 weeks since the last one. After it, ${ANDROID ? 'open' : 'hold'} this and tap Done, or log “Haircut” in Money.`, data: { open: 'today' }, categoryIdentifier: 'haircut' },
         trigger: when(date),
       });
     }

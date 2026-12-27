@@ -136,6 +136,7 @@ export default function AlterCover({ shown, onOpen }) {
       style={[styles.cover, { width, height, opacity: shown ? fade : 0, transform: [{ translateY: shown ? lift : -height }] }]}
       pointerEvents={shown ? 'auto' : 'none'}
       accessibilityElementsHidden={!shown}
+      accessibilityViewIsModal={shown}
       importantForAccessibility={shown ? 'auto' : 'no-hide-descendants'}
       {...pan.panHandlers}
     >
