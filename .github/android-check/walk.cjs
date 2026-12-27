@@ -59,9 +59,12 @@ async function tap(what, wait = 1200) {
 }
 /** Scrolls down until it is there. */
 async function reach(what, most = 10) {
+  let was = null;
   for (let i = 0; i < most; i += 1) {
     const node = find(what);
-    if (node && node.y < 2000) return node;
+    // Over the tab bar, or at the end of a page, where it doesn't come any higher.
+    if (node && (node.y < 2000 || (node.y < 2320 && node.y === was))) return node;
+    was = node?.y;
     shell('input swipe 540 1700 540 900 350');
     await sleep(700);
   }
