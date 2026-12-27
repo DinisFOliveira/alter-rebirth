@@ -6,6 +6,7 @@ import AlterAvatar from '../AlterAvatar';
 import AlterFire from '../AlterFire';
 import { SpeechBubble, useAlterTalk } from '../AlterTalk';
 import Scenery, { sceneFor } from '../Scenery';
+import { Feet } from '../ShadowWall';
 import AttributeRow, { hasAttributes } from '../AttributeRow';
 import BalanceCard from '../BalanceCard';
 import LevelCard from '../LevelCard';
@@ -105,6 +106,7 @@ export default function AlterScreen() {
               {/* What you did today burns around it. */}
               <AlterFire size={AVATAR} {...fire} colors={stage} long={isPictured(alterStyle()) ? 0.5 : 0.6} tag="alter" />
               <AlterAvatar stage={stageIndex} size={AVATAR} mood={mood.key} star={starOf(state, today)} label={`${state.alterName}, a level ${lv.level} alter`} onTouch={talk} />
+              <Feet colors={stage} size={AVATAR} width={hero.w} tag="alter" />
             </View>
             <SpeechBubble said={said} bottom={AVATAR - 34} />
           </View>
