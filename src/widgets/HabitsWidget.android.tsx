@@ -30,9 +30,9 @@ function Habits(props: HabitsProps) {
   const two = (n: number) => String(n).padStart(2, '0');
   const today = `${now.getFullYear()}-${two(now.getMonth() + 1)}-${two(now.getDate())}`;
   const days = props.days || [];
-  // Not opened for days: the last one it knows, as a new day.
+  // Not opened for days: the last one it knows, as a new day. What was ticked on it was for that day.
   const last = days[days.length - 1];
-  const shown = days.find((d) => d.day === today) || (last ? { day: today, habits: last.habits } : null);
+  const shown = days.find((d) => d.day === today) || (last ? { day: today, habits: last.habits.map((h) => (h.tap ? { ...h, done: false } : h)) } : null);
   const habits = shown ? shown.habits : [];
 
   const open = { $type: 'openURL', url: 'alterrebirth://widget/habits' };

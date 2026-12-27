@@ -63,10 +63,11 @@ async function updateWidgets(state, today, counts, shownUntil) {
     if (icon) icons[icon] ??= await sharedPicture(widgetsDirectory, `habit-v${ICONS_VERSION}-${icon}.png`, HABIT_ICONS[icon]);
   }
   HabitsWidget.updateTimeline(
-    habitDays.map(({ date, groups }) => ({
+    habitDays.map(({ date, groups }, i) => ({
       date,
       props: {
         day: dayKey(date),
+        last: i === habitDays.length - 1,
         taps: [],
         groups: groups.map((g) => ({ ...g, habits: g.habits.map((h) => ({ ...h, icon: icons[h.icon] || '' })) })),
         empty: 'No habits yet. Tap to add some.',
