@@ -8,11 +8,11 @@ import { Button, Card, IconButton, KEYBOARD_DONE, Segments } from './components'
 import { checkAddress, checkPrices, placesOf } from './crypto';
 import { amountText, coinInfo, COINS, heldIn, holdings, looksSecret, netInfo, parseAmount, readAddress, shortAddress } from './cryptoData';
 import { dayKey } from './dates';
-import { eur } from './money';
 import { askDelete, Chip, moneyStyles as ui } from './moneyUi';
 import { useNow } from './now';
 import { useStore } from './store';
 import { colors } from './theme';
+import { AccountChart } from './WorthChart';
 
 const SECRET = 'Stop: that looks like a seed phrase or a private key. The app threw it away. Never give it to any app, site or person. The address is under Receive.';
 const HOW = ['In the Tangem app, tap a coin and then Receive.', 'Copy the address and paste it here.'];
@@ -148,7 +148,7 @@ export default function CryptoAccount({ account: a, live, onRefresh, onClose }) 
 
   return (
     <Frame title={a.name} onClose={onClose}>
-      <Text style={styles.total}>{eur(a.value)}</Text>
+      <AccountChart account={a} today={today} edge={20} />
       {live?.error ? (
         <Text style={styles.error} accessibilityLiveRegion="polite">
           {live.error}

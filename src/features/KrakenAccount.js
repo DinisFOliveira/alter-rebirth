@@ -6,11 +6,11 @@ import { Card } from './components';
 import { dayKey } from './dates';
 import { ConnectKey, KeyButtons } from './KeyAccount';
 import { connectKraken, forgetKraken } from './kraken';
-import { eur } from './money';
 import { moneyStyles as ui } from './moneyUi';
 import { useNow } from './now';
 import { PHONE, VAULT } from './phone';
 import { useStore } from './store';
+import { AccountChart } from './WorthChart';
 
 const HELP = 'https://support.kraken.com/articles/how-to-create-an-api-key-on-kraken-pro';
 const STEPS = [
@@ -44,7 +44,7 @@ export default function KrakenAccount({ account: a, live, onRefresh, onClose }) 
   if (again) return <ConnectKraken onClose={onClose} onBack={() => setAgain(false)} />;
   return (
     <Frame title={a.name} onClose={onClose}>
-      <Text style={styles.total}>{eur(a.value)}</Text>
+      <AccountChart account={a} today={today} edge={20} />
       {live?.error ? (
         <Text style={styles.error} accessibilityLiveRegion="polite">
           {live.error}

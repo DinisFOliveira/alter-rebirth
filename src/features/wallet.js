@@ -5,6 +5,7 @@
  * state.money.accounts = [{ id, name, kind, value, at }]     value in €; at: when it was last updated (ms)
  *   Kraken also has its positions, see krakenData.js
  *   Trading 212 also has { currency, demo, cash, cost, result, positions: [{ name, ticker, qty, value, result }] }
+ *   and past = { day: value }, what it had at the end of each day it changed, and told, as below, for itself
  * state.money.worth = { day: total }                          the total at the end of each day it changed
  * state.money.ticks = [[ms, total]]                          each time it changed in the last two days, for the chart of today
  * state.money.told = { day: change }                          how much of that was adding or removing an account
@@ -62,8 +63,20 @@ function withTick(ticks = [], now, total) {
   return [...(last && now - last[0] < SAME_TICK ? kept.slice(0, -1) : kept), [now, total]];
 }
 
+/** The account with what it has today written down, when that is news. `quiet`, as in withWorth: no money made or lost. */
+function withPast(a, today, quiet) {
+  const past = a.past || {};
+  const last = Object.keys(past).sort().pop();
+  if (last && past[last] === a.value) return a;
+  const next = { ...a, past: { ...past, [today]: a.value } };
+  return quiet && last ? { ...next, told: { ...a.told, [today]: r2((a.told?.[today] || 0) + a.value - past[last]) } } : next;
+}
+
+/** One account as the chart's rules take the whole wallet (worthRange). */
+export const pastOf = (a) => ({ worth: a.past || {}, told: a.told || {} });
+
 /**
- * The money state after its accounts changed: today's total is kept for the chart. A change you made to the
+ * The money state after its accounts changed: today's total is kept for the chart, and so is what each account has. A change you made to the
  * accounts themselves (quiet: a new one, one removed; before: the total until then) moves the milestones
  * without celebrating them, and isn't money you made or lost.
  */
@@ -72,7 +85,8 @@ export function withWorth(money, today, { quiet = false, before = 0, now = Date.
   const worth = { ...(money.worth || {}) };
   if (money.accounts?.length) worth[today] = total;
   else delete worth[today];
-  const next = { ...money, worth, ticks: withTick(money.ticks, now, total), stepSeen: quiet ? stepFor(total).from : money.stepSeen || 0 };
+  const accounts = (money.accounts || []).map((a) => withPast(a, today, quiet));
+  const next = { ...money, accounts, worth, ticks: withTick(money.ticks, now, total), stepSeen: quiet ? stepFor(total).from : money.stepSeen || 0 };
   if (!quiet) return next;
   const told = money.told || {};
   return { ...next, told: { ...told, [today]: r2((told[today] || 0) + total - before) } };

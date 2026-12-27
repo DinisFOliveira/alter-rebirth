@@ -100,3 +100,25 @@ test('today starts at what you had last night and keeps each change since', () =
   money = wallet.withWorth(money, '2026-12-09', { now: at(9) + 4 * 864e5 });
   assert.equal(money.ticks.length, 1, 'what is older than two days goes');
 });
+
+test('each account keeps what it had, and money put in one from outside is not money it made', () => {
+  const days = ['2026-12-01', '2026-12-05', '2026-12-09', '2026-12-10'];
+  const bank = { id: 1, kind: 'bank', value: 100 };
+  let money = wallet.withWorth({ accounts: [bank] }, days[0], { quiet: true });
+  assert.deepEqual(money.accounts[0].past, { [days[0]]: 100 });
+  assert.equal(money.accounts[0].told, undefined);
+  // Another one that comes in changes nothing in the first.
+  const first = money.accounts[0];
+  money = wallet.withWorth({ ...money, accounts: [first, { id: 2, kind: 'tangem', value: 50 }] }, days[1], { quiet: true, before: 100 });
+  assert.equal(money.accounts[0], first);
+  const change = (id, value) => ({ ...money, accounts: money.accounts.map((a) => (a.id === id ? { ...a, value } : a)) });
+  money = wallet.withWorth(change(2, 60), days[2]); // it went up
+  money = wallet.withWorth(change(2, 90), days[3], { quiet: true, before: 160 }); // and more coins you had all along
+  const coins = money.accounts[1];
+  assert.deepEqual([coins.past, coins.told], [{ [days[1]]: 50, [days[2]]: 60, [days[3]]: 90 }, { [days[3]]: 30 }]);
+  const range = wallet.worthRange(wallet.pastOf(coins), days[3], '30D');
+  assert.deepEqual([range.points.length, range.points.at(-1).total, range.points.at(-1).by], [6, 90, 10]);
+  // Back to what it was on the same day: the day has the last word.
+  money = wallet.withWorth(change(2, 60), days[3]);
+  assert.equal(money.accounts[1].past[days[3]], 60);
+});
