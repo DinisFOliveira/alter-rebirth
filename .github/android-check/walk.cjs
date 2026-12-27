@@ -376,6 +376,8 @@ async function ask(where, method, body, key) {
       log('     minutes, before and after holding:', before, minutes());
       if (!(minutes() > before + 5)) throw new Error('holding + adds nothing more than a tap');
       await back();
+      press(await reach(/^This week’s challenge$/));
+      await sleep(1200);
       press(await reach(/^Swap$/));
       await sleep(1200);
       shot('trade');
@@ -540,9 +542,13 @@ async function ask(where, method, body, key) {
       await tap(/^Today, tab/, 1500);
       const done = () => Object.values(saved().completions).reduce((sum, day) => sum + day.length, 0);
       const before = done();
-      shell('input swipe 540 1700 540 700 400');
-      await sleep(900);
-      const circles = seen().filter((n) => /CheckBox/.test(n.kind) && n.y > 300 && n.y < 1900);
+      const open = () => seen().filter((n) => /CheckBox/.test(n.kind) && n.y > 300 && n.y < 1900);
+      let circles = open();
+      for (let i = 0; i < 6 && !circles.length; i += 1) {
+        shell('input swipe 540 1700 540 1000 400');
+        await sleep(900);
+        circles = open();
+      }
       log('     circles on the screen:', circles.map((n) => n.label || n.text).join(' / '));
       if (!circles.length) throw new Error('no circle to tick');
       shell(`input tap ${Math.round(circles[0].x)} ${Math.round(circles[0].y)}`);
@@ -560,6 +566,8 @@ async function ask(where, method, body, key) {
       });
       const before = Object.keys(saved().journal).length;
       await start(12000);
+      // So many days written about are worth a few levels.
+      if (find(/^Keep /)) await tap(/^Keep /, 1500);
       await tap(/^Today, tab/, 1500);
       shot('years');
       const circle = seen().find((n) => /CheckBox/.test(n.kind) && n.y > 300 && n.y < 1900);
@@ -576,9 +584,12 @@ async function ask(where, method, body, key) {
       await seed((state) => {
         state.reminders = { ...state.reminders, on: true };
       });
-      await start(12000);
+      await start(9000);
       const planned = () => shell(`dumpsys alarm | grep -c 'tag=.*${APP}' || true`).trim();
-      log('     alarms planned:', planned());
+      let waited = 9;
+      for (; planned() === '0' && waited < 60; waited += 5) await sleep(5000);
+      log('     alarms planned:', planned(), 'after', waited, 'seconds');
+      if (planned() === '0') shot('reminders-none');
       shell('input keyevent 3');
       // Hours go by: whatever was planned for them comes now.
       shell('settings put global auto_time 0');
