@@ -96,6 +96,13 @@ struct Snapshot: Codable {
     let today: Bool?
   }
 
+  /// How long your focus is, in minutes, and the one running on the iPhone: in milliseconds, 0 without one.
+  struct Focus: Codable {
+    let minutes: Double
+    let from: Double
+    let ends: Double
+  }
+
   struct WorkoutSet: Codable, Identifiable {
     let key: String
     /// Where it is: the exercise and the set, both from 0.
@@ -139,8 +146,7 @@ struct Snapshot: Codable {
   let food: Food?
   let workout: Workout?
   let weigh: Weigh?
-  /// What you said you'd do instead, when a quit pulls.
-  let instead: String?
+  let focus: Focus?
 }
 
 enum Theme {

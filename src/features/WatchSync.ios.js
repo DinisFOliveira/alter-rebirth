@@ -26,7 +26,7 @@ function sendPicture(name) {
 
 /** Sends the day to the Apple Watch and does what was done there. Draws nothing. */
 export default function WatchSync() {
-  const { state, applyWatch } = useStore();
+  const { state, applyWatch, finishTimer } = useStore();
   const now = useNow();
   const today = dayKey(now);
   const gym = state ? workoutDay(state.training, now.getTime()) : today;
@@ -38,6 +38,13 @@ export default function WatchSync() {
   const sent = useRef('');
   const pictured = useRef('');
   const ready = !!state;
+
+  // A focus started on the wrist counts as soon as it ends, without opening the Focus page.
+  const over = state?.timer?.by === 'watch' && state.timer.endsAt <= now.getTime();
+  useEffect(() => {
+    if (over) finishTimer();
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [over]);
 
   useEffect(() => {
     if (!native || !ready) return undefined;

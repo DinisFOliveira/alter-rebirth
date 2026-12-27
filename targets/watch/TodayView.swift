@@ -139,10 +139,20 @@ private struct Actions: View {
           .accessibilityLabel("Calories")
           .accessibilityValue("\(food.figure) \(food.caption)")
       }
-      Tile(symbol: "wind", text: isTight ? nil : "Breathe", color: Theme.gold) { path = [.hardMoment] }
-        .accessibilityLabel("Hard moment")
+      TimelineView(.periodic(from: .now, by: 20)) { moment in
+        Tile(symbol: "timer", text: focus(at: moment.date), color: Theme.gold, part: phone.focus?.part(at: moment.date) ?? 0) { path = [.focus] }
+          .accessibilityLabel("Focus")
+          .accessibilityValue(phone.focus == nil ? "" : "\(focus(at: moment.date) ?? "") left")
+      }
     }
     .buttonStyle(.plain)
+  }
+
+  /// The minutes a focus still has, or its name.
+  private func focus(at date: Date) -> String? {
+    guard let focus = phone.focus else { return isTight ? nil : "Focus" }
+    let left = max(1, Int((focus.end.timeIntervalSince(date) / 60).rounded(.up)))
+    return isTight ? "\(left)" : "\(left) min"
   }
 
   /// Four in a row on a small watch: only numbers fit, no words beside them.
