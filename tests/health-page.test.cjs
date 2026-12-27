@@ -47,3 +47,13 @@ test('Android has the same functions as the iPhone, and knows the exercises by t
   const cases = { STRENGTH: 'strengthTraining', CARDIO: 'cardioTraining', STRETCH: 'stretchTraining' };
   for (const name of Object.keys(cases)) for (const n of kotlin.match(new RegExp(`val ${name} = setOf\\((.*)\\)`))[1].split(',')) assert.ok(ACTIVITY[Number(n)], `${name} ${n}`);
 });
+
+test('what only the iPhone has is not drawn on Android', () => {
+  const guard = { WatchTrain: /ANDROID \? null : $/, ScreenTimeCard: /(HAS_SHORTCUTS && .*|page === 'scroll' \? )$/ };
+  for (const file of ['HealthSheet', 'HabitPage', 'SettingsSheet']) {
+    const code = readSource(`src/features/${file}.js`);
+    for (const [name, before] of Object.entries(guard)) for (const line of code.split('\n')) if (line.includes(`<${name} `)) assert.match(line.slice(0, line.indexOf(`<${name} `)), before, `${file}: ${name}`);
+  }
+  // Its page in Settings opens from a row the iPhone alone has.
+  assert.match(readSource('src/features/SettingsSheet.js'), /HAS_SHORTCUTS && \{ key: 'scroll'/);
+});
