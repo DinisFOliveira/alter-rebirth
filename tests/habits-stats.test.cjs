@@ -278,6 +278,10 @@ test('what goes with your fuller days', () => {
     });
     assert.equal(r.habit.id, 'r');
     assert.ok(r.with > r.without + 0.15 && r.with <= 1 && r.without >= 0);
+    // writing things down is only having opened the app
+    const logs = habits.map((h) => (h.id === 'r' ? { ...h, name: 'Log food' } : h));
+    const same = { r: all.filter(good), x: all.filter((n) => good(n) || n % 2), y: all.filter((n) => (good(n) ? n % 5 : n % 4 === 0)), z: all.filter((n) => n % 2) };
+    assert.notEqual(habitStats.bestCompany(stateWith(logs, same, program), today)?.habit.id, 'r');
     // its own tick never helps it: with the others always the same there is nothing to say
     assert.equal(company({ r: all.filter(good), x: all, y: all, z: all }), null);
     assert.equal(
