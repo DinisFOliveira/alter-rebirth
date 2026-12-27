@@ -3,6 +3,7 @@ import { Pressable, Text, View } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
 import { requireOptionalNativeModule } from 'expo';
 import { Button } from './components';
+import GoalFirst from './GoalFirst';
 import { useHealth } from './health';
 import { goalOf, goalText, isAvoiding, kindOf } from './habitGoals';
 import { minuteGoal } from './healthData';
@@ -27,7 +28,7 @@ const stepsFor = (name) =>
     : [`In Shortcuts, open Automation and tap ＋. Pick what ticks it: ${TRIGGERS}.`, 'Choose Run Immediately, tap Next and then New Blank Automation.', `Add the action Habit done from Alter Rebirth and pick ${name}.`];
 
 /** On a habit's page: what ticks it for you, or how to have something do it. */
-export default function HabitAuto({ habit }) {
+export default function HabitAuto({ habit, onClose }) {
   const { state } = useStore();
   const [open, setOpen] = useState(false);
   const { on } = useHealth();
@@ -38,13 +39,15 @@ export default function HabitAuto({ habit }) {
   const how = mine || (counted ? 'when Apple Health counts it' : null);
   if (how) {
     return (
-      <View style={styles.row} accessible>
-        <Ionicons name="flash" size={18} color={colors.gold} />
-        <Text style={styles.text}>
-          Ticks itself {how}.{counted && !on ? ' Connect Apple Health in Settings.' : ''}
-          {needsGoal(habit.name) && !state.nutrition?.goal ? ' First it needs your calorie goal: set it in Train, under Food.' : ''}
-        </Text>
-      </View>
+      <>
+        <View style={styles.row} accessible>
+          <Ionicons name="flash" size={18} color={colors.gold} />
+          <Text style={styles.text}>
+            Ticks itself {how}.{counted && !on ? ' Connect Apple Health in Settings.' : ''}
+          </Text>
+        </View>
+        {needsGoal(habit.name) && !state.nutrition?.goal ? <GoalFirst onClose={onClose} /> : null}
+      </>
     );
   }
   // "No fast food" has no place to stick a tag on.
