@@ -135,6 +135,21 @@ export function socialThisWeek(state, today) {
   };
 }
 
+const IGNORED = 21; // days without one done: from then on the card is a line, until you open it
+
+/**
+ * How this week's challenge shows: 'card', 'line', or null in the week you started, which has enough to set up. One you took
+ * back this week (`undone`) is a card again whatever the rest says: it was there a moment ago.
+ */
+export function socialShows(state, today) {
+  const { log = [], undone } = state.social || {};
+  const monday = weekStart(today);
+  if (undone >= monday || log.some((e) => e.day >= monday && e.day <= today)) return 'card';
+  if ((state.program?.startDay ?? today) >= monday) return null;
+  const since = shiftDay(today, -IGNORED);
+  return (state.program?.judgeFrom ?? today) < since && !log.some((e) => e.day > since) ? 'line' : 'card';
+}
+
 /** The first week whose challenge can cost you something: the one after you heard of it. */
 export const socialStart = (today) => shiftDay(weekStart(today), 7);
 
