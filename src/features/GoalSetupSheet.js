@@ -129,7 +129,6 @@ function Wizard({ onClose }) {
         {key === 'aim' ? (
           <>
             <Text style={styles.q}>What is your goal?</Text>
-            <Text style={styles.sub}>Your calories and macros are worked out from your answers. You can change them any time.</Text>
             {AIMS.map((a) => {
               const own = a.key === 'plan' && isCustomPlan(state.plan);
               const theirs = a.key !== 'plan' || own || state.nutrition?.goal?.mode === 'plan'; // is there a "my" in it yet?

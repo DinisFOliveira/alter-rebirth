@@ -18,10 +18,10 @@ import { entryTotals, foodTargets } from './nutrition';
 import { NEW_RULES, levelInfo, progression } from './progression';
 import { SLEEP_GOAL_MIN, sleepMinutes } from './sleep';
 import { placesOf, pointsFor, pointsIn, worth } from './strongest';
-import { exerciseInfo, fromLibrary, makeSession } from './training';
+import { exerciseInfo, fromLibrary, makeSession, weekStart } from './training';
 import { STEPS, walletTotal } from './wallet';
 
-export const DEMO_VERSION = 31;
+export const DEMO_VERSION = 32;
 
 const DAYS = 135;
 const GOOD = 0.75; // of the days; on the others some things still get done, which makes it about 75% in all
@@ -503,12 +503,12 @@ function makeUp(seed, now, share) {
       ],
     },
     meals: [{ id: 'demo-m1', name: 'Chicken and rice', kcal: 690, protein: 48 }, { id: 'demo-m2', name: 'Oats with milk', kcal: 390, protein: 17 }],
-    social: { log: days.filter((d) => d.weekday === 0 && d.day !== today).map((d, n) => ({ day: d.day, key: SOCIAL_LADDER[n % SOCIAL_LADDER.length].key, ok: chance(0.75) })).filter(() => chance(0.7)) },
+    social: { from: shiftDay(weekStart(today), -28), swaps: [{ day: shiftDay(weekStart(today), -20), key: 'message-2' }], log: days.filter((d) => d.weekday === 0 && d.day !== today).map((d, n) => ({ day: d.day, key: SOCIAL_LADDER[n % SOCIAL_LADDER.length].key, ok: chance(0.75) })).filter(() => chance(0.7)) },
     haircut: shiftDay(today, -whole(12, 24)),
     // Nothing made up ever sends a notification or covers the screen at night. On the way to an earlier bedtime.
     reminders: { on: false, times: {}, off: {}, nightOff: true, schedule: { bed: '23:45', wake: '07:30', goal: '23:00', since: shiftDay(today, -1), moved: true } },
     lastBackupAt: now.getTime() - 2 * DAY_MS,
-    prefs: { coreOnly: false, gymMonthly: 29.9, alterStyle: 'default', guide: 'coach' },
+    prefs: { coreOnly: false, alterStyle: 'default', guide: 'coach' },
   };
 }
 

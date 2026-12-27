@@ -122,7 +122,6 @@ export function AddCoins({ edit, onDone, onClose, onBack }) {
             accessibilityLabel={`How much ${coinInfo(coin).name} you have`}
             style={[ui.input, styles.value]}
           />
-          <Text style={[ui.small, { marginTop: 8 }]}>The price in euros updates by itself.</Text>
         </Card>
       )}
       {error ? (

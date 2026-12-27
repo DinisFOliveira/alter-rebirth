@@ -1,22 +1,20 @@
 import React, { useState } from 'react';
-import { Alert, Linking, Platform, Pressable, StyleSheet, Switch, Text, TextInput, View } from 'react-native';
+import { Alert, Linking, Platform, Pressable, StyleSheet, Switch, Text, View } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
 import { nativeApplicationVersion, nativeBuildVersion } from 'expo-application';
 import { forgetCopies } from './backup';
 import BackupCard, { wantsBackup } from './BackupCard';
 import ChallengesCard from './ChallengesCard';
 import { GuidePicker, WhyInput } from './CoachCard';
-import { Button, Card, IconButton, KEYBOARD_DONE, KeyboardDoneBar, LinkList, PageSheet } from './components';
+import { Button, Card, IconButton, KeyboardDoneBar, LinkList, PageSheet } from './components';
 import { addDays, dayKey } from './dates';
 import { GUIDES, guideOf } from './guide';
 import { disconnectHealth } from './health';
 import HealthRow from './HealthSheet';
 import { haircutStatus } from './life';
-import { eur, gymFee } from './money';
 import { hideMoney, showMoney } from './moneyLock';
 import { useNow } from './now';
 import { followsPlan } from './nutrition';
-import { parseNumber } from './planUi';
 import LevelsCard from './LevelsCard';
 import PlanSetupSheet from './PlanSetupSheet';
 import { isCustomPlan } from './plan';
@@ -70,7 +68,6 @@ function SettingsBody({ onClose, start }) {
   const { state, setPref, deleteMeal, resetAll, setHaircut } = useStore();
   const [page, setPage] = useState(start); // a key of PAGES, or null for the list of them
   const [why, setWhy] = useState(null); // draft while typing
-  const [gym, setGym] = useState(null); // draft of the gym fee
   const [planOpen, setPlanOpen] = useState(false);
   const custom = isCustomPlan(state.plan);
   const meals = state.meals || [];
@@ -78,13 +75,6 @@ function SettingsBody({ onClose, start }) {
   const today = dayKey(now);
   const hair = haircutStatus(state, today);
 
-  const fee = gymFee(state);
-  const saveGym = () => {
-    if (gym == null) return;
-    const v = parseNumber(gym, 0, 1000);
-    if (v !== undefined) setPref('gymMonthly', v || null);
-    setGym(null);
-  };
   // Turning it off shows everything, so it asks like the Wallet does.
   const blurMoney = async (on) => {
     if (on) hideMoney();
@@ -167,7 +157,6 @@ function SettingsBody({ onClose, start }) {
             </View>
             <View style={styles.divider} />
             <Text style={styles.label}>Sound when you tick</Text>
-            <Text style={styles.small}>Quiet while the iPhone is on silent.</Text>
             <View style={styles.chips} accessibilityRole="radiogroup" accessibilityLabel="Sound when you tick">
               {SOUND_CHOICES.map(({ key, label }) => {
                 const on = soundOf(state) === key;
@@ -192,27 +181,6 @@ function SettingsBody({ onClose, start }) {
         {page === 'life' ? (
           <Card>
             <TimeOff today={today} />
-
-            <View style={styles.divider} />
-            <Text style={styles.label}>🏋️ Gym fee per month (€)</Text>
-            {fee?.fixed ? (
-              <Text style={styles.small}>
-                {eur(fee.fee)}, from {fee.fixed} in your fixed costs.
-              </Text>
-            ) : (
-              <TextInput
-                value={gym ?? (state.prefs?.gymMonthly ? String(state.prefs.gymMonthly) : '')}
-                onChangeText={setGym}
-                onBlur={saveGym}
-                onSubmitEditing={saveGym}
-                keyboardType="decimal-pad"
-                inputAccessoryViewID={KEYBOARD_DONE}
-                placeholder="e.g. 30"
-                placeholderTextColor={colors.muted}
-                accessibilityLabel="Gym fee per month in euros"
-                style={styles.input}
-              />
-            )}
 
             <View style={styles.divider} />
             <View style={styles.switchRow}>

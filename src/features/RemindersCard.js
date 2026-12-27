@@ -8,20 +8,16 @@ import QuietSheet from './QuietSheet';
 import { EXTRA_REMINDERS, PUSHY, isSupport } from './remindersConfig';
 import { useHealth } from './health';
 import { NIGHT_SCREEN, scheduleGuess, usualSleep, withSchedule } from './sleep';
+import HoldStep from './HoldStep';
 import { TimeStepper } from './SleepCard';
 import { useStore } from './store';
 import { accentStyles, colors, MIN_TAP, num } from './theme';
 
 function Stepper({ label, onPress, a11y }) {
   return (
-    <Pressable
-      onPress={onPress}
-      accessibilityRole="button"
-      accessibilityLabel={a11y}
-      style={({ pressed }) => [styles.step, { opacity: pressed ? 0.6 : 1 }]}
-    >
+    <HoldStep onStep={onPress} accessibilityLabel={a11y} style={({ pressed }) => [styles.step, { opacity: pressed ? 0.6 : 1 }]}>
       <Text style={styles.stepText}>{label}</Text>
-    </Pressable>
+    </HoldStep>
   );
 }
 

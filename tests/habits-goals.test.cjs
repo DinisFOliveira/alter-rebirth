@@ -256,23 +256,3 @@ test('minutes from Apple Health tick the thing itself, not what is around it', n
   assert.ok(!goals.isAvoiding(habit('Notes')));
   assert.ok(!goals.isAvoiding(habit('Nose spray')));
 });
-
-test('the price of the gym: from the fixed costs, or as typed', () => {
-  {
-    const money = feature('money');
-    const stateWith = (subs, p = {}) => ({ money: { subs }, prefs: p, training: { sessions: {} } });
-    assert.deepEqual(
-      money.gymFee(stateWith([{ id: 'x', name: 'Gym', amount: 12, weeks: 2, from: '2026-12-25', since: '2026-11-01' }], { gymMonthly: 30 }))
-        .fixed,
-      'Gym',
-    );
-    const fee = money.gymFee(stateWith([{ id: 'x', name: 'Gym', amount: 12, weeks: 2, from: '2026-12-25', since: '2026-11-01' }])).fee;
-    assert.ok(fee > 25.9 && fee < 26.2, String(fee));
-    assert.deepEqual(money.gymFee(stateWith([{ id: 'y', name: 'Music', amount: 8, dayOfMonth: 5 }], { gymMonthly: 30 })), {
-      fee: 30,
-      fixed: null,
-    });
-    assert.equal(money.gymFee(stateWith([])), null);
-    assert.equal(money.costPerWorkout(stateWith([]), '2026-12-25'), null);
-  }
-});

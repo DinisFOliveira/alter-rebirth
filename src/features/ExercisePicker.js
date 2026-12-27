@@ -111,7 +111,6 @@ export default function ExercisePicker({ training, title = 'Add exercise', onPic
           maxLength={40}
         />
         <Text style={styles.label}>WHICH MUSCLE DOES IT TRAIN MOST?</Text>
-        <Text style={styles.hint}>Its sets count for this muscle in “Sets this week”.</Text>
         <View style={[styles.chips, { paddingHorizontal: 0 }]} accessibilityRole="radiogroup" accessibilityLabel="Muscle">
           {MUSCLE_KEYS.map((m) => {
             const on = creating.muscle === m;

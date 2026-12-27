@@ -86,7 +86,7 @@ export default function T212Account({ account: a, live, onRefresh, onClose }) {
             </View>
           </View>
         ))}
-        <Text style={[ui.small, { marginTop: 10 }]}>{updatedText(a.at, today)}. It goes up and down every day: what counts is the long run.</Text>
+        <Text style={[ui.small, { marginTop: 10 }]}>{updatedText(a.at, today)}</Text>
       </Card>
       <KeyButtons account={a} live={live} onRefresh={onRefresh} onAgain={() => setAgain(true)} forget={forgetT212} onClose={onClose} />
     </Frame>
