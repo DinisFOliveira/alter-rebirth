@@ -95,6 +95,9 @@ let failed = 0;
 const start = async (wait = 7000, cover = false) => {
   shell(`am start -W -n ${APP}/.MainActivity`);
   await sleep(wait);
+  // A slow emulator says so about its own home screen, over the app. About this app it is a failure like any other.
+  const stuck = find(/isn't responding$/);
+  if (stuck && !/Alter/.test(stuck.text)) await tap('Close app', 1500);
   // The app opens on the alter: a tap takes it away. Under it is Today or the alter's own page.
   if (!cover && find(/^Swipe up$/i)) await tap(/, level \d+$/, 1800);
 };
@@ -290,7 +293,7 @@ async function ask(where, method, body, key) {
         await sleep(700);
       }
       await tap('Settings', 1800);
-      await touch(/^Your data/, 1800);
+      await touch('Your data', 1800);
       await tap('Save a backup', 6000);
       shot('backup-share');
       const file = made('*.json');
@@ -543,7 +546,8 @@ async function ask(where, method, body, key) {
       await tap(/^Today, tab/, 1500);
       const done = () => Object.values(saved().completions).reduce((sum, day) => sum + day.length, 0);
       const before = done();
-      const open = () => seen().filter((n) => /CheckBox/.test(n.kind) && n.y > 300 && n.y < 1900);
+      // Not one that ticks itself: those open what they need instead.
+      const open = () => seen().filter((n) => /CheckBox/.test(n.kind) && /^(Creatine|Read|Skincare|Meditate)/.test(n.label) && n.y > 300 && n.y < 1900);
       let circles = open();
       for (let i = 0; i < 6 && !circles.length; i += 1) {
         shell('input swipe 540 1700 540 1000 400');
