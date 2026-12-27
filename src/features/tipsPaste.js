@@ -29,7 +29,7 @@ const calm = (s) => (shouted(s) && s.length > 3 ? capital(s.toLowerCase()).repla
 
 /** A line that has no name of its own: what it says first is the name. */
 function named(line) {
-  const [, first, more] = /^(.{8,60}?)[.!?]+\s+(?=[A-ZÀ-Þ\d"“(])(.+)$/.exec(line) || [];
+  const [, first, more] = /^(.{8,60}?)[.!?]+\s+(?=[A-ZÀ-Þ"“(])(.+)$/.exec(line) || [];
   if (first) return { name: capital(first), text: capital(more) };
   if (line.length <= LONGEST.name) return { name: capital(line.replace(/[.;,]$/, '')), text: '' };
   const [, name, text] = /^(.{8,60}?)[.,;]\s+(.+)$/.exec(line) || [];
@@ -41,7 +41,10 @@ function split(text) {
   return text.split(/\r?\n/).flatMap((line) => {
     let n = 0;
     const lines = line.replace(/(^|\s)(\d{1,2})([.)]\s+)(?=[A-Za-zÀ-ɏ])/g, (all, gap, number, dot) => (Number(number) === n + 1 ? `${++n && gap ? '\n' : ''}${number}${dot}` : all));
-    return (n > 2 ? lines : line).replace(/(\S)\s+•\s*(?=\S)/g, '$1\n• ').split('\n');
+    // "r/Skincare • 3h ago" isn't one: the dots begin the line, or come after a colon.
+    const dots = /^\s*•|:\s+•/.test(line);
+    const all = n > 2 ? lines : line;
+    return (dots ? all.replace(/(\S)\s+•\s*(?=\S)/g, '$1\n• ') : all).split('\n');
   });
 }
 
@@ -60,6 +63,7 @@ export function tipsIn(pasted, parts = []) {
   let title = null; // a line that was only "Cleanser:", until the next one says if it is a name or a title
   let edge = 0; // how far in the last tip was; after a title nothing is further in
   let counted = false; // it had a number, so the bullets under it are about it
+  let about = false; // there were bullets under a number, or numbers in headings
   let plainList = false; // under AM or PM, a list with no marks at all
   let opened = false; // the line over the list, which isn't one of it
   const leave = parts.find((p) => DONT.test(p.toLowerCase()));
@@ -126,11 +130,16 @@ export function tipsIn(pasted, parts = []) {
     }
     // "### 1. Sleep" and "**1. Sleep**" are names, and what follows is about them.
     const head = marked && (heading || bold);
-    if (last && marked && !head && (far > edge || (counted && !COUNTED.test(plain)))) {
+    // After an empty line, bullets under the last number are a list of their own, unless the others had theirs.
+    const apart = over && !about && !lines.slice(i).some((l) => COUNTED.test(l.trim()));
+    const under = counted && !COUNTED.test(plain) && !apart;
+    if (last && marked && !head && (far > edge || under)) {
+      about = about || under;
       last.text += `${last.text ? '\n' : ''}${line}`;
       continue;
     }
     counted = marked && COUNTED.test(plain);
+    about = about || head;
     const [, name, text] = NAMED.exec(line) || [];
     if (name && !SENTENCE_END.test(name)) add({ name: calm(name.trim()), text: capital(text.trim()) }, far, crossed);
     else if (marked) {

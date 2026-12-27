@@ -118,3 +118,21 @@ test('a backup reads back as it was', () => {
   assert.deepEqual(backup.readBackup(backup.makeBackup(person)).state, person);
   assert.ok(backup.readBackup('{}').error);
 });
+
+test('with the phone full halfway through going back, the copy is still there', async () => {
+  const [yesterday, latest] = ['{"habits":[1],"n":1}', '{"habits":[1],"n":2}'];
+  const write = storage.setItem;
+  for (const room of [0, 1, 2, 3]) {
+    for (const key of Object.keys(disk)) delete disk[key];
+    Object.assign(disk, { [KEY]: latest, [KEY + '-copy']: yesterday, [KEY + '-copy-day']: '2026-12-22' });
+    let left = room;
+    storage.setItem = async (key, value) => {
+      if (!left) throw new Error('full');
+      left -= 1;
+      disk[key] = value;
+    };
+    await saved.goBackToCopy().catch(() => {});
+    assert.ok(Object.values(disk).includes(yesterday) && Object.values(disk).includes(latest), `room for ${room}`);
+  }
+  storage.setItem = write;
+});
