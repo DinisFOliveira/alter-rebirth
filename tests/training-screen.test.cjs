@@ -81,3 +81,21 @@ test('a deleted set put back puts the program back too', () => {
     assert.equal(planOf('p1').days[0].exercises[0].sets, sets, answer);
   }
 });
+
+test('a swap after sets were ticked can be taken back', () => {
+  inWorkout();
+  app.open().updateSet(today, 0, 0, { kg: 60, reps: 8, done: true });
+  const before = workout().exercises;
+  asked.toast = null;
+  const swap = (i, name) => {
+    drawTrain().filter((x) => x.type === feature('WorkoutLogger').ExerciseCard)[i].props.onSwap();
+    drawTrain().find((x) => x.type === feature('ExercisePicker').default).props.onPick(name);
+  };
+  swap(1, 'Dumbbell row');
+  assert.equal(asked.toast, null, 'nothing was lost');
+  swap(0, 'Dumbbell bench press');
+  assert.equal(workout().exercises[0].name, 'Dumbbell bench press');
+  asked.toast.action.onPress();
+  assert.deepEqual(workout().exercises[0], before[0]);
+  assert.equal(workout().exercises.length, before.length);
+});

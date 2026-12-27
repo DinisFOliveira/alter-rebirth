@@ -230,6 +230,17 @@ export default function TrainScreen() {
     return () => changed && store.setPlannedSets(program.id, d.id, name, planned.sets);
   };
 
+  // The sets of the one before go with it, so ticked ones can be brought back.
+  const swap = (index, old, name, muscle) => {
+    store.replaceExercise(day, index, name, muscle);
+    if (!old.sets.some(isDone)) return;
+    const undo = () => {
+      store.removeExercise(day, index);
+      store.putBackExercise(day, index, old);
+    };
+    showToast(`${old.name} swapped`, { label: 'Undo', onPress: undo });
+  };
+
   const finish = () => {
     Keyboard.dismiss(); // a number still being typed counts too
     const pending = session.exercises.reduce((n, e) => n + e.sets.filter((s) => s.done === false && !(s.reps > 0 && s.kg != null)).length, 0);
@@ -559,7 +570,7 @@ export default function TrainScreen() {
                 swapFor={swapping ? { name: swapping.name, muscle: exerciseInfo(swapping.name, training, swapping).muscle } : null}
                 onCancel={() => setPicker(null)}
                 onPick={(name, muscle) => {
-                  if (picker.mode === 'swap') store.replaceExercise(day, picker.index, name, muscle);
+                  if (picker.mode === 'swap') swap(picker.index, swapping, name, muscle);
                   else store.addExercise(day, name, muscle);
                   setPicker(null);
                 }}
