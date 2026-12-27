@@ -1,8 +1,9 @@
 import React, { useState } from 'react';
 import { Alert, Linking, Platform, Pressable, StyleSheet, Switch, Text, TextInput, View } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
+import { nativeApplicationVersion, nativeBuildVersion } from 'expo-application';
 import { forgetCopies } from './backup';
-import BackupCard, { isStale } from './BackupCard';
+import BackupCard, { wantsBackup } from './BackupCard';
 import ChallengesCard from './ChallengesCard';
 import { GuidePicker, WhyInput } from './CoachCard';
 import { Button, Card, IconButton, KEYBOARD_DONE, KeyboardDoneBar, LinkList, PageSheet } from './components';
@@ -51,6 +52,17 @@ function ask(title, text, okLabel, onOk) {
   Alert.alert(title, text, [
     { text: 'Cancel', style: 'cancel' },
     { text: okLabel, style: 'destructive', onPress: onOk },
+  ]);
+}
+
+/** TestFlight sends the screenshot with a comment, and which iPhone and build it came from. */
+function tellWhatIsWrong() {
+  const title = 'Something wrong?';
+  const how = 'Take a screenshot of it and tap the small picture in the corner. Then Done, and Share Beta Feedback.';
+  if (Platform.OS === 'web') return window.alert(`${title}\n\n${how}`);
+  return Alert.alert(title, how, [
+    { text: 'Open TestFlight', onPress: () => Linking.openURL('itms-beta://').catch(() => {}) },
+    { text: 'OK', style: 'cancel' },
   ]);
 }
 
@@ -106,9 +118,19 @@ function SettingsBody({ onClose, start }) {
               ]}
             />
             <HealthRow />
-            <LinkList items={[{ key: 'data', icon: 'cloud-upload', label: 'Your data', sub: 'Backup, restore, erase', value: isStale(state.lastBackupAt) ? 'No recent backup' : undefined, onPress: () => setPage('data') }]} />
+            <LinkList
+              items={[
+                { key: 'data', icon: 'cloud-upload', label: 'Your data', sub: 'Backup, restore, erase', value: wantsBackup(state) ? 'No recent backup' : undefined, onPress: () => setPage('data') },
+                { key: 'wrong', icon: 'chatbubble-ellipses', color: colors.muted, label: 'Something wrong?', onPress: tellWhatIsWrong },
+              ]}
+            />
             {DemoCard ? <Text style={styles.section}>DEMO DATA</Text> : null}
             {DemoCard ? <DemoCard /> : null}
+            {nativeBuildVersion ? (
+              <Text style={styles.version}>
+                Version {nativeApplicationVersion} · build {nativeBuildVersion.split('.')[0]}
+              </Text>
+            ) : null}
           </>
         )}
         <PlanSetupSheet visible={planOpen} onClose={() => setPlanOpen(false)} />
@@ -309,5 +331,6 @@ const styles = accentStyles(() => ({
   chip: { minHeight: MIN_TAP, justifyContent: 'center', paddingHorizontal: 14, borderRadius: 22, borderWidth: 1, borderColor: colors.border, backgroundColor: colors.cardAlt },
   chipOn: { borderColor: colors.accent, backgroundColor: colors.accentSoft },
   chipText: { color: colors.muted, fontSize: 14, fontWeight: '600' },
+  version: { color: colors.muted, fontSize: 13, textAlign: 'center', marginTop: 14 },
   back: { flexDirection: 'row', alignItems: 'center', gap: 4, minHeight: MIN_TAP, alignSelf: 'flex-start', marginTop: -10, marginBottom: 6 },
 }));

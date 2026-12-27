@@ -229,6 +229,9 @@ export function cutWindow(cycle) {
   };
 }
 
+/** The plan with this cycle's cut started on a day. */
+export const withCutStart = (plan, day) => ({ ...plan, cutStarts: { ...plan.cutStarts, [cycleFor(plan, day).key]: day } });
+
 /** Which phase a day is in, and since when. */
 export function phaseFor(plan, day = dayKey()) {
   if (isCustomPlan(plan)) return customPhase(plan, day);
@@ -392,14 +395,17 @@ export function macrosFor(kcal, proteinPerKg, weight) {
 /** The lightest healthy weight for a height (a BMI of 18.5), in kg. Nothing in the app helps you lose weight below it. */
 export const lowestKg = (heightCm) => Math.ceil(18.5 * (heightCm / 100) ** 2 * 2) / 2;
 
+/** That weight for you, or null with a height nobody gave (the one the app comes with). */
+export const lightestKg = ({ heightCm, heightGiven }) => (heightCm > 0 && (heightCm !== DEFAULT_PLAN.heightCm || heightGiven) ? lowestKg(heightCm) : null);
+
 const mondayOf = (day) => shift(day, -((parseDay(day).getDay() + 6) % 7));
 
-/** In a cut with nothing left to lose: last week's average was that weight already. With a height nobody gave (the one the app comes with) it can't tell. */
+/** In a cut with nothing left to lose: last week's average was that weight already. */
 function cutIsOver(state, day, info) {
-  const { heightCm, heightGiven } = state.plan;
-  if (!(info.adjust < 0) || !(heightCm > 0) || (heightCm === DEFAULT_PLAN.heightCm && !heightGiven)) return false;
+  const lightest = info.adjust < 0 ? lightestKg(state.plan) : null;
+  if (lightest == null) return false;
   const kg = weekWeight(state.body, mondayOf(day));
-  return kg != null && kg <= lowestKg(heightCm);
+  return kg != null && kg <= lightest;
 }
 
 /** The phase's calories with every Monday up to `day`: { kcal, changes, held }, see dayTargets. */
@@ -533,8 +539,8 @@ export function projectWeight(state, day, toDay) {
 
 /**
  * The next phase change: { key, day, sure }. In the build the cut date is the plan's best guess
- * (`sure` false) unless you already started it. In your own plan: the next phase (index), or the
- * end of the plan (`end`, then maintenance); null once it has ended.
+ * (`sure` false) unless you already started it, and `due` once that day is here. In your own plan:
+ * the next phase (index), or the end of the plan (`end`, then maintenance); null once it has ended.
  */
 export function nextPhaseChange(state, day = dayKey()) {
   const phase = phaseFor(state.plan, day);
@@ -551,7 +557,7 @@ export function nextPhaseChange(state, day = dayKey()) {
   if (phase.key === 'maintain') return { key: 'build', day: phase.cycle.next, sure: true };
   const rec = cutRecommendation(state, day);
   const latest = cutWindow(phase.cycle).latest;
-  return { key: 'cut', day: minKey(rec.best, latest), sure: false };
+  return { key: 'cut', day: minKey(rec.best, latest), sure: false, due: rec.due };
 }
 
 /**
@@ -615,6 +621,7 @@ export function nextInbody(state, day = dayKey()) {
  * f·(S − I) = l·(E − S)  →  S = (E·l + f·I) / (l + f).
  * f is the fat trend from InBody (median of pairwise slopes, so one bad reading counts little);
  * the range uses its spread. Needs 4 readings over 6 weeks, otherwise it's 1 March.
+ * The dates are never in the past: once the best one is here, `due` says so.
  */
 export function cutRecommendation(state, day = dayKey()) {
   if (isCustomPlan(state.plan)) return null;
@@ -627,9 +634,9 @@ export function cutRecommendation(state, day = dayKey()) {
   const settle = (key) => {
     let d = nearestMonday(key);
     if (Math.abs(daysBetween(cycle.calendarCut, d)) < 7) d = cycle.calendarCut;
-    d = maxKey(win.earliest, minKey(win.latest, d));
-    return maxKey(d, tomorrow);
+    return maxKey(win.earliest, minKey(win.latest, d));
   };
+  const ahead = (key) => maxKey(key, tomorrow);
   const total = daysBetween(cycle.start, cycle.end);
   const dateFor = (f) => {
     const sDays = f > 0 ? (total * CUT_FAT_PER_WEEK) / (CUT_FAT_PER_WEEK + f) : total;
@@ -637,7 +644,10 @@ export function cutRecommendation(state, day = dayKey()) {
   };
 
   const base = { cycle, window: win, count: meas.length, spanDays };
-  if (meas.length < 4 || spanDays < 42) return { ...base, enough: false, best: settle(cycle.calendarCut) };
+  if (meas.length < 4 || spanDays < 42) {
+    const best = settle(cycle.calendarCut);
+    return { ...base, enough: false, best: ahead(best), due: best <= day };
+  }
 
   const pts = meas.map((m) => ({ x: daysBetween(cycle.start, m.day) / 7, y: (m.weight * m.fatPct) / 100 }));
   const slopes = [];
@@ -651,5 +661,6 @@ export function cutRecommendation(state, day = dayKey()) {
   const fLow = quantile(slopes, 0.25);
   const fHigh = quantile(slopes, 0.75);
   // More fat (higher f) means an earlier cut.
-  return { ...base, enough: true, f, fLow, fHigh, best: dateFor(f), from: dateFor(fHigh), to: dateFor(fLow) };
+  const best = dateFor(f);
+  return { ...base, enough: true, f, fLow, fHigh, best: ahead(best), from: ahead(dateFor(fHigh)), to: ahead(dateFor(fLow)), due: best <= day };
 }

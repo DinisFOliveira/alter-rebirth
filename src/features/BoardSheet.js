@@ -211,7 +211,7 @@ function Winners({ board, look, today }) {
             <View key={w.from} style={styles.week} accessible accessibilityLabel={`Week of ${shortDate(w.from)}: ${names ? `${names}, ${w.sets} sets` : 'nobody trained'}`}>
               {who ? <Badge look={look[who]} size={30} ring="transparent" /> : <View style={styles.off} />}
               <Text style={styles.weekSets}>{w.sets || '–'}</Text>
-              <Text style={styles.weekDay} numberOfLines={1}>
+              <Text style={styles.weekDay} numberOfLines={1} maxFontSizeMultiplier={1.15}>
                 {`${Number(w.from.slice(8))}/${Number(w.from.slice(5, 7))}`}
               </Text>
             </View>
@@ -270,7 +270,7 @@ function Row({ row: { rank, name, me, value, sub, score, from }, look, picked, o
           {name}
           {me ? <Text style={styles.you}> · you</Text> : null}
         </Text>
-        <Text style={styles.sub} numberOfLines={1}>
+        <Text style={styles.sub} numberOfLines={2}>
           {sub}
         </Text>
       </View>

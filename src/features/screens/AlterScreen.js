@@ -6,10 +6,11 @@ import AlterAvatar from '../AlterAvatar';
 import AlterFire from '../AlterFire';
 import { SpeechBubble, useAlterTalk } from '../AlterTalk';
 import Scenery, { sceneFor } from '../Scenery';
-import AttributeRow from '../AttributeRow';
+import AttributeRow, { hasAttributes } from '../AttributeRow';
 import BalanceCard from '../BalanceCard';
 import LevelCard from '../LevelCard';
 import MonthCards from '../MonthCards';
+import { monthCards } from '../cardRules';
 import NextHabit from '../NextHabit';
 import { stageIndexFor, stages, wornStage } from '../alter';
 import { ALTER_STYLES, alterStyle, isThemed } from '../alterStyle';
@@ -20,6 +21,8 @@ import { colors, pixelBold, TAB_BAR_SPACE } from '../theme';
 import { dayKey, useStore } from '../store';
 import { moodNow } from '../insights';
 import { RULES, progression } from '../progression';
+import { alterCalled } from '../guide';
+import { isNewcomer } from '../newcomer';
 import { useNow } from '../now';
 
 const AVATAR = 250;
@@ -69,7 +72,12 @@ export default function AlterScreen() {
   const fire = fireOf(state, today, mood.key === 'asleep');
   const lastStrike = prog.strikes === RULES.strikesToRelapse - 1;
   const healNote = !prog.healIn ? '' : prog.healIn === 1 ? 'The next perfect day heals a strike.' : `${prog.healIn} perfect days in a row heal a strike.`;
-  const strikeNote = lastStrike ? `One more missed day and ${state.alterName} drops a level. ${healNote}`.trim() : healNote;
+  const fresh = isNewcomer(state, today);
+  // On level 1 there is none to drop to.
+  const falls = lv.level > 1 ? 'it drops a level' : 'this level starts over';
+  const strikeNote = lastStrike
+    ? `One more missed day and ${lv.level > 1 ? `${alterCalled(state)} drops a level` : falls}. ${healNote}`.trim()
+    : [fresh ? `At ${RULES.strikesToRelapse}, ${falls}.` : '', healNote].filter(Boolean).join(' ');
 
   return (
     <View style={{ flex: 1 }}>
@@ -101,8 +109,9 @@ export default function AlterScreen() {
             <SpeechBubble said={said} bottom={AVATAR - 34} />
           </View>
           <Text style={styles.sceneText}>
-            🔥 {prog.streak} perfect {prog.streak === 1 ? 'day' : 'days'}
-            {scene.next ? ` · ${scene.nextName} in ${scene.next} ${scene.next === 1 ? 'day' : 'days'}` : ''}
+            {fresh && !prog.streak
+              ? 'A perfect day brings the first light'
+              : `🔥 ${prog.streak} perfect ${prog.streak === 1 ? 'day' : 'days'}${scene.next ? ` · ${scene.nextName} in ${scene.next} ${scene.next === 1 ? 'day' : 'days'}` : ''}`}
           </Text>
         </View>
         {/* Strikes show only once you have one. */}
@@ -124,9 +133,10 @@ export default function AlterScreen() {
         {/* Not before there is a habit: four zeros and an empty box say nothing. */}
         {state.habits.length ? (
           <>
-            <AttributeRow />
+            {fresh && !hasAttributes(state) ? null : <AttributeRow />}
             <BalanceCard state={state} today={today} onOpen={openArea} />
-            <MonthCards today={today} />
+            {/* Its first card comes with the first of the month. */}
+            {fresh && !monthCards(state, today).length ? null : <MonthCards today={today} />}
           </>
         ) : null}
 

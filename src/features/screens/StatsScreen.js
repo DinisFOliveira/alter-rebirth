@@ -14,7 +14,7 @@ import SleepChart from '../SleepChart';
 import LastWeek from '../WeekDoor';
 import { WeightChart } from '../ProgressCharts';
 import QuitSection from '../QuitSection';
-import { isStale } from '../BackupCard';
+import { wantsBackup } from '../BackupCard';
 import SettingsSheet from '../SettingsSheet';
 import { TabContext, useBarScroll } from '../nav';
 import { accentStyles, colors, MIN_TAP, TAB_BAR_SPACE } from '../theme';
@@ -48,7 +48,7 @@ export default function StatsScreen() {
       <Title>Progress</Title>
 
       {/* Not in the first days: there is little to lose yet. */}
-      {isStale(state.lastBackupAt) && Object.keys(state.completions).length > 3 ? (
+      {wantsBackup(state) ? (
         <Pressable onPress={() => setSettings(true)} accessibilityRole="button" style={styles.backup}>
           <Ionicons name="cloud-upload-outline" size={18} color={colors.fire} />
           <Text style={styles.backupText}>{state.lastBackupAt ? 'No backup in over 2 weeks.' : 'No backup yet.'} Save one in Settings</Text>

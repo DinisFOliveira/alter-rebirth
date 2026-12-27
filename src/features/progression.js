@@ -263,7 +263,8 @@ function replay(state, today) {
       } else if (parts.near) {
         missesInRow = 0;
         power = Math.max(0, power - SLIP);
-        events.push({ day: d, type: 'near', xp: 0, text: 'One core habit short · no strike' });
+        // The day you start is never judged, so there is nothing to forgive either.
+        if (!isFirstDay(state, d)) events.push({ day: d, type: 'near', xp: 0, text: 'One core habit short · no strike' });
       } else if (!isFirstDay(state, d)) {
         streak = 0;
         power = rules.keepHalf ? Math.floor(power / 2) : 0;
@@ -296,7 +297,7 @@ function replay(state, today) {
           pendingComeback = true;
           restart = 1;
           redemption = drop > 0 ? { lost: drop, run: 0 } : null; // nothing taken, nothing to win back
-          events.push({ day: d, type: 'relapse', xp: -drop, text: to < from ? `Relapse · level ${from} → ${to}` : 'Relapse' });
+          events.push({ day: d, type: 'relapse', xp: -drop, text: to < from ? `Relapse · level ${from} → ${to}` : from === 1 ? 'Relapse · level 1 starts over' : 'Relapse' });
         }
       }
     }

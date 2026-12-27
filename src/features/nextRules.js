@@ -4,7 +4,8 @@ import { addDays } from './dates';
 import { chosen, nextUp, promiseNow } from './guide';
 import { habitKey } from './habitGoals';
 import { MACROS_HABIT, PLAN_HABITS, REVIEW_HABITS, SLEEP_HABIT, nameKey, whenOf } from './habitPresets';
-import { coreFor, coreHabitIds, isPerfectDay } from './program';
+import { isNewcomer } from './newcomer';
+import { coreFor, coreHabitIds, isFirstDay, isPerfectDay } from './program';
 import { progression } from './progression';
 import { needsGoal } from './selfTicks';
 import { isAsleep } from './sleep';
@@ -13,6 +14,7 @@ import { usualTime } from './tickTimes';
 import { isVacation } from './wellbeing';
 
 const EVENING = '17:00';
+const NIGHT_CARD = [4, 14]; // the hours Today asks about last night (SleepCard.js)
 const PART = { morning: 8 * 60, day: 13 * 60, evening: 20 * 60 }; // for the ones without a usual time
 
 // Where a habit that ticks itself gets done.
@@ -28,9 +30,12 @@ const DOORS = new Map(
   ].map(([name, to]) => [nameKey(name), to])
 );
 
+const isSleep = (habit) => habitKey(habit) === nameKey(SLEEP_HABIT);
+
 /** Where the habit gets done, or null when a tick is all it takes. */
-function doorOf(state, habit) {
+function doorOf(state, habit, { hour, first }) {
   if (habitParts(habit)) return 'habits';
+  if (isSleep(habit) && (first || hour < NIGHT_CARD[0] || hour >= NIGHT_CARD[1])) return null;
   return needsGoal(habit.name) && !state.nutrition?.goal ? null : DOORS.get(habitKey(habit)) ?? null;
 }
 
@@ -72,7 +77,9 @@ export function nextCore(state, now) {
   const no = [...(state.prefs?.dropped?.day === day ? state.prefs.dropped.ids : []), ...(later ? [later.id] : [])];
   const open = state.habits.filter((h) => ids.includes(h.id) && !done.includes(h.id));
   const usual = (h) => usualTime(state, h.id);
-  const place = (h) => (usual(h) ? toMin(usual(h)) : PART[whenOf(h)]);
+  // On your first day the night is over before the app came: it goes last.
+  const first = isFirstDay(state, day) && isNewcomer(state, day);
+  const place = (h) => (first && isSleep(h) ? 24 * 60 : usual(h) ? toMin(usual(h)) : PART[whenOf(h)]);
   const mine = chosen(state, day);
   const waiting = open.filter((h) => !no.includes(h.id)).sort((a, b) => mine.includes(b.id) - mine.includes(a.id) || place(a) - place(b));
   const habit = (word?.broken ? word.habit : nextUp(state, now, no) ?? waiting[0]) ?? later;
@@ -83,8 +90,10 @@ export function nextCore(state, now) {
   const tonight = time < EVENING && (usual(habit) ? usual(habit) >= EVENING : whenOf(habit) === 'evening');
   const left = waiting.length + (later ? 1 : 0);
   const need = restart ? restart.need - restart.done : 0;
-  const count = need ? (need === 1 ? 'ONE IS ENOUGH' : 'TWO ARE ENOUGH') : left > 1 ? `${left} LEFT` : null;
-  const small = night ? 'WHEN YOU WAKE UP' : [habit === later ? 'LATER TODAY' : tonight ? 'FOR TONIGHT' : left === 1 && !need && ids.includes(habit.id) ? 'LAST ONE TODAY' : 'DO THIS NEXT', count].filter(Boolean).join(' · ');
-  const door = night ? 'habits' : doorOf(state, habit);
+  // What is enough takes the whole line: next to anything else it was cut off.
+  const enough = need ? (need === 1 ? 'ONE IS ENOUGH TODAY' : 'TWO ARE ENOUGH TODAY') : null;
+  const count = left > 1 ? `${left} LEFT` : null;
+  const small = night ? 'WHEN YOU WAKE UP' : enough ?? [habit === later ? 'LATER TODAY' : tonight ? 'FOR TONIGHT' : left === 1 && ids.includes(habit.id) ? 'LAST ONE TODAY' : 'DO THIS NEXT', count].filter(Boolean).join(' · ');
+  const door = night ? 'habits' : doorOf(state, habit, { hour: now.getHours(), first });
   return { habit, small, title: habit.name, why: whyOf(state, now, habit, word, open.length === 1), door };
 }

@@ -4,8 +4,10 @@ import * as Haptics from 'expo-haptics';
 import { useKeepAwake } from 'expo-keep-awake';
 import { Ionicons } from '@expo/vector-icons';
 import { Button, Card, IconButton, KeyboardDoneBar, PageSheet, ProgressBar, PromptModal, Segments, Title, showActions } from '../components';
-import { phaseFor, shortDate } from '../plan';
+import { isCutting } from '../nutrition';
+import { shortDate } from '../plan';
 import { fmt, fmtSet } from '../planUi';
+import { hasTrained, ownProgram, trains } from '../newcomer';
 import { useNow } from '../now';
 import { celebrate } from '../Party';
 import { sessionXp } from '../progression';
@@ -55,12 +57,12 @@ import {
 const AWAKE_FOR = 15 * 60 * 1000;
 const SETTLE = 4000;
 
-const HOW_TO_PROGRESS = [
+const howToProgress = (cutting) => [
   'Stop each set with 1–3 reps left (RIR). Not to failure every set, never sloppy.',
   'The grey numbers are your target: from last time, a little heavier once you hit the top of the rep range.',
   'Hit the top of the rep range on every set? Add weight next time. Otherwise, beat last time by one rep.',
   'Rest 2–3 min on big lifts, 1–2 min on small ones. The timer starts when you tick a set.',
-  'Getting weaker for 3 sessions in a row? Check food and sleep first.',
+  cutting ? 'In a cut, keep the weights. Sets or reps may drop.' : 'Getting weaker for 3 sessions in a row? Check food and sleep first.',
 ].join('\n\n');
 
 /** The screen stays on while this is up: between sets the phone lies on a bench, and unlocking it with sweaty hands is a pain. */
@@ -79,9 +81,9 @@ export default function TrainScreen() {
   const now = useNow();
   const today = dayKey(now);
   const training = state.training;
-  const goal = state.nutrition?.goal;
-  const cutting = goal?.mode === 'custom' ? goal.aim === 'lose' : !!goal && phaseFor(state.plan, today).key === 'cut';
+  const cutting = isCutting(state, today);
   const program = activeProgram(training);
+  const trained = hasTrained(state);
   // A workout that goes past midnight stays open, on the day it started.
   const day = workoutDay(training, now.getTime());
   const session = training.sessions[day];
@@ -285,7 +287,7 @@ export default function TrainScreen() {
       automaticallyAdjustKeyboardInsets
     >
       {awake ? <StayAwake /> : null}
-      <Title sub={view === 'calories' ? undefined : `This week: ${week.sessions}/${sessionsPerWeek(training)} workouts`}>{view === 'calories' ? 'Food' : 'Train'}</Title>
+      <Title sub={view === 'calories' || !trains(state) ? undefined : `This week: ${week.sessions}/${sessionsPerWeek(training)} workouts`}>{view === 'calories' ? 'Food' : 'Train'}</Title>
       <Segments
         options={[
           ['workout', '🏋️ Workout'],
@@ -304,7 +306,7 @@ export default function TrainScreen() {
             <Card>
               <View style={styles.rowBetween}>
                 <View style={{ flex: 1 }}>
-                  <Text style={styles.label}>YOUR PROGRAM</Text>
+                  <Text style={styles.label}>{ownProgram(state) ? 'YOUR PROGRAM' : 'A PROGRAM TO START WITH'}</Text>
                   <Text style={styles.programName}>{program.name}</Text>
                 </View>
                 <Pressable
@@ -487,47 +489,50 @@ export default function TrainScreen() {
             </>
           )}
 
-          <MuscleMap training={training} week={week} today={today} next={done ? nextDay(training, program, dayKey(addDays(now, 1))) : suggested} />
+          {/* An empty body and an empty list say nothing: they come with your first set. */}
+          {trained ? <MuscleMap training={training} week={week} today={today} next={done ? nextDay(training, program, dayKey(addDays(now, 1))) : suggested} /> : null}
           {session && !session.finished ? null : <StrengthCard training={training} weights={weights} today={today} onOpen={(name) => setHistoryFor({ name })} />}
           {session && !session.finished ? null : <BoardRow training={training} today={today} />}
 
-          <Card>
-            <Text style={styles.cardTitle}>History</Text>
-            {recent.length === 0 ? <Text style={[styles.muted, { marginTop: 6 }]}>Your finished workouts show up here.</Text> : null}
-            {recent.slice(0, shownDays).map((d) => {
-              const sum = sessionSummary(training, d);
-              return (
-                <Pressable
-                  key={d}
-                  onPress={() => setOpenDay(d)}
-                  accessibilityRole="button"
-                  accessibilityLabel={`${sum.name} on ${shortDate(d)}: ${sum.sets} sets${sum.volume ? `, ${sum.volume} kilograms total` : ''}${sum.minutes ? `, ${sum.minutes} minute${sum.minutes === 1 ? '' : 's'}` : ''}${sum.prs.length ? `, ${sum.prs.length} records` : ''}`}
-                  accessibilityHint="Opens the workout"
-                  style={({ pressed }) => [styles.historyRow, pressed && { opacity: 0.6 }]}
-                >
-                  <View style={{ flex: 1 }}>
-                    <Text style={styles.historyName}>
-                      {sum.name} · {shortDate(d)}
-                    </Text>
-                    <Text style={styles.muted}>
-                      {sum.sets} set{sum.sets === 1 ? '' : 's'}
-                      {sum.volume ? ` · ${fmt(sum.volume)} kg moved` : ''}
-                      {sum.minutes ? ` · ${sum.minutes} min` : ''}
-                      {sum.prs.length ? ` · 🏆 ${sum.prs.length}` : ''}
-                    </Text>
-                  </View>
-                  <Ionicons name="chevron-forward" size={18} color={colors.muted} />
+          {trained ? (
+            <Card>
+              <Text style={styles.cardTitle}>History</Text>
+              {recent.length === 0 ? <Text style={[styles.muted, { marginTop: 6 }]}>Your finished workouts show up here.</Text> : null}
+              {recent.slice(0, shownDays).map((d) => {
+                const sum = sessionSummary(training, d);
+                return (
+                  <Pressable
+                    key={d}
+                    onPress={() => setOpenDay(d)}
+                    accessibilityRole="button"
+                    accessibilityLabel={`${sum.name} on ${shortDate(d)}: ${sum.sets} sets${sum.volume ? `, ${sum.volume} kilograms total` : ''}${sum.minutes ? `, ${sum.minutes} minute${sum.minutes === 1 ? '' : 's'}` : ''}${sum.prs.length ? `, ${sum.prs.length} records` : ''}`}
+                    accessibilityHint="Opens the workout"
+                    style={({ pressed }) => [styles.historyRow, pressed && { opacity: 0.6 }]}
+                  >
+                    <View style={{ flex: 1 }}>
+                      <Text style={styles.historyName}>
+                        {sum.name} · {shortDate(d)}
+                      </Text>
+                      <Text style={styles.muted}>
+                        {sum.sets} set{sum.sets === 1 ? '' : 's'}
+                        {sum.volume ? ` · ${fmt(sum.volume)} kg moved` : ''}
+                        {sum.minutes ? ` · ${sum.minutes} min` : ''}
+                        {sum.prs.length ? ` · 🏆 ${sum.prs.length}` : ''}
+                      </Text>
+                    </View>
+                    <Ionicons name="chevron-forward" size={18} color={colors.muted} />
+                  </Pressable>
+                );
+              })}
+              {recent.length > shownDays ? (
+                <Pressable onPress={() => setShownDays(shownDays + 10)} accessibilityRole="button" style={[styles.linkBtn, { alignSelf: 'center' }]}>
+                  <Text style={styles.link}>Show more</Text>
                 </Pressable>
-              );
-            })}
-            {recent.length > shownDays ? (
-              <Pressable onPress={() => setShownDays(shownDays + 10)} accessibilityRole="button" style={[styles.linkBtn, { alignSelf: 'center' }]}>
-                <Text style={styles.link}>Show more</Text>
-              </Pressable>
-            ) : null}
-          </Card>
+              ) : null}
+            </Card>
+          ) : null}
 
-          <Pressable onPress={() => Alert.alert('How to progress', HOW_TO_PROGRESS)} accessibilityRole="button" style={[styles.linkBtn, { alignSelf: 'center' }]}>
+          <Pressable onPress={() => Alert.alert('How to progress', howToProgress(cutting))} accessibilityRole="button" style={[styles.linkBtn, { alignSelf: 'center' }]}>
             <Text style={styles.link}>How to progress</Text>
           </Pressable>
 
@@ -598,7 +603,7 @@ const styles = accentStyles(() => ({
   startRow: { flexDirection: 'row', gap: 8, marginTop: 14 },
   time: { minWidth: 68, minHeight: MIN_TAP, borderRadius: 14, borderWidth: 1, borderColor: colors.border, backgroundColor: colors.cardAlt, alignItems: 'center', justifyContent: 'center' },
   timeText: { color: colors.text, fontSize: 14, ...numBold },
-  links: { flexDirection: 'row', justifyContent: 'space-between', marginTop: 6 },
+  links: { flexDirection: 'row', flexWrap: 'wrap', justifyContent: 'space-between', columnGap: 16, marginTop: 6 },
   linkBtn: { flexDirection: 'row', alignItems: 'center', gap: 5, minHeight: MIN_TAP },
   link: { color: colors.accentText, fontSize: 15, fontWeight: '600' },
   historyRow: { flexDirection: 'row', alignItems: 'center', minHeight: MIN_TAP + 8, borderTopWidth: 1, borderTopColor: colors.border, marginTop: 8, paddingTop: 8 },
