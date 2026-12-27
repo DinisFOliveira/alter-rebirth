@@ -279,12 +279,15 @@ export function daysNudges(state, day, today = dayKey()) {
     .map(({ at, habits, picked }, i) => ({ key: `nudge-${habits.map((h) => h.id).join('-')}`, at, picked, ...habitNote(state, habits, day, today, i) }));
 }
 
+/** On holiday, ill or on a rough day nothing asks, not even what you had said yourself. */
+const isOff = (state, day) => isVacation(state, day) || !!state.badDays?.[day];
+
 /** The ones you put off for an hour with the button on them (see notifyAnswers.js), still to come: `at` is in ms. */
 export function laterNudges(state, nowMs) {
   const today = dayKey(new Date(nowMs));
   const done = state.completions[today] || [];
   return (state.prefs?.later || []).flatMap(({ at, day, ids }) => {
-    if (day !== today || at <= nowMs) return [];
+    if (day !== today || at <= nowMs || isOff(state, day)) return [];
     const habits = state.habits.filter((h) => ids.includes(h.id) && !done.includes(h.id) && !isPaused(state, h.id, day) && !droppedOn(state, day).includes(h.id));
     return habits.length ? [{ at, day, ...habitNote(state, habits, day, today) }] : [];
   });
@@ -329,7 +332,7 @@ export function awakeAt(ms, wake = '08:00') {
 export function promiseReminder(state, nowMs) {
   const p = state.prefs?.promise;
   const h = p && state.habits.find((x) => x.id === p.id);
-  if (!h || p.at <= nowMs || (state.completions[p.day] || []).includes(h.id) || isPaused(state, h.id, p.day)) return null;
+  if (!h || p.at <= nowMs || (state.completions[p.day] || []).includes(h.id) || isPaused(state, h.id, p.day) || isOff(state, p.day)) return null;
   const at = new Date(p.at);
   const time = fromMin(at.getHours() * 60 + at.getMinutes());
   return { at: p.at, title: state.alterName || 'Your Alter', body: coachLine('due', toneFor(state, progression(state, dayKey(new Date(nowMs))).level, dayKey(new Date(nowMs))), p.day, { habit: h.name, time }), open: 'habits', ...habitButtons([h]) };
@@ -340,10 +343,12 @@ export function reminderKey(state, today = dayKey()) {
   const s = state.reminders || {};
   // The timers ring even with daily reminders off.
   const habitTimer = runningTimer(state);
-  const { promise = null, nudges = null, later = null, dropped = null } = state.prefs || {};
-  const asked = [promise, nudges, later, dropped, state.program?.coreIds, state.pauses, daysNudges(state, today, today)];
+  const { nudges = null, dropped = null } = state.prefs || {};
+  const morning = parseDay(today).getTime(); // what is due from here on: a word you kept, or a habit you deleted, leaves the list
+  const names = state.habits.map((h) => [h.id, h.name, h.emoji]);
+  const asked = [promiseReminder(state, morning), nudges, laterNudges(state, morning), dropped, names, state.program?.coreIds, state.pauses, daysNudges(state, today, today)];
   const wave = state.prefs?.wave?.endsAt ?? null;
-  if (!s.on) return JSON.stringify(['off', state.timer?.endsAt ?? null, habitTimer, asked, wave]);
+  if (!s.on) return JSON.stringify([today, 'off', state.timer?.endsAt ?? null, habitTimer, asked, wave]);
   return JSON.stringify([
     today,
     s,
