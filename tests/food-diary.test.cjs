@@ -116,6 +116,15 @@ test('something eaten after midnight is a late snack: breakfast is still to come
   assert.deepEqual(nutrition.usualMeal(state, today, '16:30')?.names, ['Fruit'], 'nor is it the afternoon one');
 });
 
+test('a meal saved again under the same name shows its new numbers, also among the recent foods', () => {
+  const store = app.storeWith(demoPerson(app, '2026-12-25'));
+  const found = (query) => nutrition.searchFoods(store.state, query).filter((food) => food.name === 'Gym lunch');
+  store.do.saveMeal({ name: 'Gym lunch', kcal: 500, protein: 30 });
+  store.do.addDiary('2026-12-25', 'lunch', found('gym lunch')[0], 1, '13:00');
+  store.do.saveMeal({ name: 'Gym lunch', kcal: 700, protein: 45 });
+  for (const query of ['gym lunch', '']) assert.deepEqual(found(query).map((food) => [food.kcal, food.protein]), [[700, 45]]);
+});
+
 test('a label that does not add up is noticed, and no food of the app has one', () => {
   assert.equal(nutrition.macroKcal({ protein: 20, carbs: 30, fat: 10 }), 290);
   assert.equal(nutrition.macroKcal({}), 0);

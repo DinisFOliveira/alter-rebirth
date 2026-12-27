@@ -545,8 +545,14 @@ const idOf = (f) => `${norm(f.name)}|${norm(f.brand || '')}`;
  */
 export function searchFoods(state, query) {
   const mine = state.nutrition?.foods || [];
-  const meals = (state.meals || []).map((m) => ({ id: `meal-${m.id}`, name: m.name, serving: 'my meal', kcal: m.kcal, protein: m.protein, carbs: m.carbs || 0, fat: m.fat || 0 }));
-  const recent = (state.nutrition?.recent || []).filter((f) => f.name !== QUICK_ADD);
+  // The newest first: saved again under the same name, it is the one that counts.
+  const meals = [...(state.meals || [])].reverse().map((m) => ({ id: `meal-${m.id}`, name: m.name, serving: 'my meal', kcal: m.kcal, protein: m.protein, carbs: m.carbs || 0, fat: m.fat || 0 }));
+  const recent = (state.nutrition?.recent || [])
+    .filter((f) => f.name !== QUICK_ADD)
+    .map((f) => {
+      const { kcal, protein, carbs, fat } = (f.serving === 'my meal' && meals.find((m) => m.name === f.name)) || f;
+      return { ...f, kcal, protein, carbs, fat };
+    });
   const words = norm(query || '').split(/\s+/).filter(Boolean);
   const seen = new Set();
   const pick = (list, tag) => {
