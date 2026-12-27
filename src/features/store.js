@@ -1,4 +1,4 @@
-import React, { createContext, useContext, useEffect, useState } from 'react';
+import React, { createContext, useContext, useDeferredValue, useEffect, useState } from 'react';
 import { Alert } from 'react-native';
 import { shareText } from './backup';
 import { addDays, dayKey, parseDay } from './dates';
@@ -1738,4 +1738,14 @@ export function StoreProvider({ children }) {
 
 export function useStore() {
   return useContext(StoreContext);
+}
+
+/**
+ * The store for a page. The ones behind (`later`) hear what changed a moment after the one you see: with all five open, a tick
+ * drew all of them before it showed, twice the wait on a slow phone.
+ */
+export function PageStore({ later, children }) {
+  const now = useStore();
+  const behind = useDeferredValue(now);
+  return <StoreContext.Provider value={later ? behind : now}>{children}</StoreContext.Provider>;
 }

@@ -202,6 +202,7 @@ function replay(state, today) {
   let redemption = null; // { lost, run } after a relapse
   let restart = 0; // the day of the soft way back you are on, 1 or 2; one that isn't kept comes again
   const earned = {}; // XP each day gave, bonuses included (what a miss took isn't in here)
+  const xpOn = {}; // XP you had on each day while it was still open, as progression(state, day) would say
 
   const days = Math.max(0, daysBetween(first, today));
   for (let i = 0; i <= days; i += 1) {
@@ -243,6 +244,7 @@ function replay(state, today) {
       events.push({ day: d, type: 'streak', xp: STREAK_XP, text: `${streak + 1} perfect days in a row` });
     }
     earned[d] = xp - before;
+    xpOn[d] = xp;
     if (d < today && !rules.gentle && socialMissed(state, d, (day) => isVacation(state, day))) {
       const penalty = Math.min(xp, SOCIAL_MISS);
       xp -= penalty;
@@ -345,6 +347,7 @@ function replay(state, today) {
     relapses: events.filter((e) => e.type === 'relapse').map((e) => e.day),
     judgeFrom,
     earned,
+    xpOn,
     todayVacation,
     missedYesterday,
     lastEvent,
