@@ -11,7 +11,19 @@ setNow(today, '15:00');
 const demos = [7, 42, 99].map((seed) => demoPerson(app, today, seed));
 setNow(today, '15:00');
 
-test('the fire grows with every tick, gold only on a perfect day, low at night', () => {
+test('a flame is the alter’s own hue, only deeper', () => {
+  const { flameColor } = feature('fire');
+  const channels = (hex) => [1, 3, 5].map((i) => parseInt(hex.slice(i, i + 2), 16));
+  const strongest = (hex) => channels(hex).indexOf(Math.max(...channels(hex)));
+  for (const hex of ['#FF6A5C', '#3FD0E8', '#FFC845', '#B57CFF']) {
+    assert.match(flameColor(hex), /^#[0-9A-F]{6}$/);
+    assert.equal(strongest(flameColor(hex)), strongest(hex));
+    assert.ok(Math.min(...channels(flameColor(hex))) < Math.min(...channels(hex)), `${hex} is no deeper`);
+  }
+  for (const hex of ['#EDE8FF', '#D5DCE8', '#8A8AA0']) assert.equal(flameColor(hex), hex, 'a pale one stays pale');
+});
+
+test('the fire grows with every tick, full only on a perfect day, low at night', () => {
   const fire2 = feature('fire');
   const program = feature('program');
   for (const s of demos) {
@@ -25,8 +37,8 @@ test('the fire grows with every tick, gold only on a perfect day, low at night',
       last = power;
     }
     const fire = fire2.fireOf(person2, today);
-    assert.equal(fire.gold, program.isPerfectDay(person2, today));
-    assert.ok(fire2.fireOf(person2, today, true).power < fire.power && !fire2.fireOf(person2, today, true).gold);
+    assert.equal(fire.full, program.isPerfectDay(person2, today));
+    assert.ok(fire2.fireOf(person2, today, true).power < fire.power && !fire2.fireOf(person2, today, true).full);
     assert.ok(fire.power <= 1);
     const star = fire2.starOf(person2, today);
     assert.ok(star >= 0 && star <= 1);

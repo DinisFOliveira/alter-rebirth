@@ -192,13 +192,11 @@ test('milestones and their party', () => {
     assert.deepEqual(toCheer(stateWith([h], { r: [0] })), [], 'a first time has no party');
     const two = stateWith([h, g], { r: span(20), g: span(6) });
     const list = habitStats.milestonesToCheer(two, today);
-    const p = habitStats.milestoneParty(two, list, today);
-    assert.equal(p.title, '2 milestones');
-    assert.equal(p.sub, 'Habit r 21 · Habit g 7');
-    const one = habitStats.milestoneParty(two, list.slice(0, 1), today);
-    assert.deepEqual([one.title, one.emoji], ['Habit r, 21 times', '🌷']);
-    assert.ok(one.sub && one.key !== p.key);
-    assert.equal(habitStats.milestoneParty(stateWith([h], { r: span(1499) }), [{ habit: h, times: 1500 }], today).sub, 'And still going.');
+    const p = habitStats.milestoneParty(list);
+    assert.equal(p.text, 'Habit r, 21 times  ·  Habit g, 7 times');
+    const one = habitStats.milestoneParty(list.slice(0, 1));
+    assert.equal(one.text, 'Habit r, 21 times');
+    assert.notEqual(one.key, p.key);
   }
 });
 

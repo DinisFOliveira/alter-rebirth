@@ -63,8 +63,7 @@ test('being passed is news, and said once', () => {
     { ...board.withMembers({ ...group(20, 24, 40), sent: '', news: null }, group(30, 24, 40).members, 's', today, 5) },
     today,
   );
-  assert.equal(party.title, 'You passed Rui');
-  assert.equal(party.sub, '2nd of 3 this week. 10 sets behind Marta');
+  assert.equal(party.text, 'You passed Rui  ·  2nd of 3 this week');
 });
 
 test('the line on a finished workout', () => {

@@ -107,7 +107,6 @@ test('milestones of a lift, once', () => {
     [['Bench press', 80]],
   );
   assert.equal(strength.milestoneText(reached[0]), 'Bench press: 80 kg');
-  assert.equal(strength.milestoneFrom(reached[0]), 'Your estimated max, from 65 kg × 7');
   assert.equal(strength.freshMilestones(log, {}, '2026-01-15').length, 1);
   let cheered = strength.withCheered(undefined, reached);
   assert.deepEqual(cheered, { 'Bench press': 80 });

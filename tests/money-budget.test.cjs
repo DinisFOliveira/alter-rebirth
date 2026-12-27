@@ -83,7 +83,7 @@ test('the category is guessed from the name of the place', () => {
     ['Uber Eats', 'food'],
     ['UBER *TRIP', 'transport'],
     ['Pingo Doce', 'food'],
-    ['Zara Porto', 'clothes'],
+    ['ZARA 1234', 'clothes'],
     ['Prozis', 'gym'],
     ['STEAM GAMES', 'fun'],
     ['Bar do Zé', 'out'],

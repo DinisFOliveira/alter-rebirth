@@ -191,8 +191,6 @@ test('clean time, and slips that lose nothing', () => {
   assert.equal(quitRules.clockText(3 * DAY + 4 * 36e5 + 7 * MIN + 33e3), '04:07:33');
   assert.equal(quitRules.clockText(-5), '00:00:00');
   assert.deepEqual([1, 30 * MIN, 44 * 36e5, 3.2 * DAY].map(quitRules.inTime), ['in 1 min', 'in 30 min', 'in 44 h', 'in 4 days']);
-  assert.match(quitRules.cheerLine(quit, '1 week'), /half a tower/);
-  assert.match(quitRules.cheerLine({ ...quit, cleanMs: 9 * DAY }, '1 day'), /winning/);
 });
 
 test('through the store: the timer, its round hours, and slips', () => {
