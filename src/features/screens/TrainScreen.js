@@ -219,7 +219,7 @@ export default function TrainScreen() {
       `${name} in ${d.name} has ${planned.sets} ${planned.sets === 1 ? 'set' : 'sets'} in ${program.name}. Change it to ${n}, so you don't have to every time?`,
       [
         { text: 'Just today', style: 'cancel', onPress: () => setKeepToday((k) => [...k, name]) },
-        { text: 'Change Plan', isPreferred: true, onPress: () => store.setPlannedSets(program.id, d.id, name, n) },
+        { text: 'Change plan', isPreferred: true, onPress: () => store.setPlannedSets(program.id, d.id, name, n) },
       ]
     );
   };
