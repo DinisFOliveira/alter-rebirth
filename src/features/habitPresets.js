@@ -36,6 +36,7 @@ export const WATER_HABIT = 'Water';
 export const BREAKFAST_HABIT = 'Breakfast';
 export const PLAN_TOMORROW_HABIT = 'Plan tomorrow';
 export const WEEK_REVIEW_HABIT = 'Weekly review';
+export const PHOTO_HABIT = 'Progress photo';
 export const FOCUS_HABITS = ['Study', 'Deep work'];
 
 /** Ticked when the day's food reaches its targets. */
@@ -77,7 +78,7 @@ export const HABIT_GROUPS = [
       ['Vitamins', '💊', 'body', { when: 'morning', was: 'Take vitamins' }],
       ['Omega-3', '🐟', 'body', { when: 'morning' }],
       ['Cold shower', '🥶', 'discipline', { timed: true, when: 'morning' }],
-      ['Progress photo', '📸', 'discipline', { per: 'week' }],
+      [PHOTO_HABIT, '📸', 'discipline', { per: 'week' }],
     ],
   },
   {

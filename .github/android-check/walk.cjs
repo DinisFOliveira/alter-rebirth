@@ -12,7 +12,7 @@ const APP = JSON.parse(fs.readFileSync('app.json', 'utf8')).expo.android.package
 const SERVER = 'https://alter-rebirth-leaderboard.krackeyy.workers.dev';
 /** "seed 7" in the message: other taps at random. */
 const luck = Number(/seed (\d+)/.exec(process.env.MESSAGE || '')?.[1] || 31);
-const only = /only (new|pages|keyboard|board|data|health|remind|update|random|films|share|widget|speed)/.exec(process.env.MESSAGE || '')?.[1];
+const only = /only (new|pages|keyboard|board|data|health|remind|update|random|films|share|widget|speed|photos)/.exec(process.env.MESSAGE || '')?.[1];
 fs.mkdirSync(out, { recursive: true });
 const report = [];
 const log = (...said) => {
@@ -705,6 +705,51 @@ async function ask(where, method, body, key) {
       shot('widget-7-home');
       const middle = circles()[0];
       if (!middle) throw new Error('it went away');
+    });
+  }
+
+  if (!only || only === 'photos') {
+    await step('progress photos: the camera, three poses, and what stays on the phone', async () => {
+      const folder = `/data/data/${APP}/files/progress`;
+      const press = (node) => shell(`input tap ${Math.round(node.x)} ${Math.round(node.y)}`);
+      const kept = () => shell(`ls ${folder} 2>/dev/null || true`).trim().split(/\s+/).filter(Boolean);
+      await seed();
+      shell(`rm -rf ${folder}`);
+      await start(9000);
+      await tap(/^Today, tab/, 2000);
+      const row = await reach(/^Progress photo/);
+      shell(`input tap ${Math.round(row.x)} ${Math.round(row.y)}`);
+      await sleep(2500);
+      shot('photos-1-first');
+      press(await reach(/^Take the first$/));
+      await sleep(2500);
+      shot('photos-2-asks');
+      await tap(/^Allow the camera$/, 2500);
+      await tap(/^(While using the app|Only this time)$/i, 6000);
+      shot('photos-3-camera');
+      await tap(/^Timer, 10 seconds/, 600);
+      for (const pose of ['front', 'side', 'back']) {
+        await tap(/^Take it in 3 seconds/, 9000);
+        shot(`photos-4-${pose}`);
+        await tap(/^Keep it$/, 3500);
+        if (!kept().some((name) => name.includes(pose))) throw new Error(`no file for ${pose}: ${kept().join(', ') || 'none'}`);
+      }
+      shot('photos-5-page');
+      log('     files:', shell(`ls -s ${folder}`).trim().replace(/\s+/g, ' '));
+      await sleep(1500);
+      const now = saved();
+      const habit = now.habits.find((h) => h.name === 'Progress photo').id;
+      const day = shell('date +%Y-%m-%d').trim();
+      if (!now.completions[day]?.includes(habit)) throw new Error('its habit is not ticked');
+      if (/-(front|side|back)-\d+\.jpg/.test(savedText())) throw new Error('a photo is named in the saved data');
+      // They are still there after closing the app, and out of focus again.
+      await stop();
+      await start(9000);
+      await tap(/^Today, tab/, 2000);
+      press(await reach(/^Progress photo/));
+      await sleep(2500);
+      shot('photos-6-hidden');
+      await reach(/^Show your photos$/);
     });
   }
 

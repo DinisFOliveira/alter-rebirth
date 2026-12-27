@@ -21,7 +21,7 @@ import { placesOf, pointsFor, pointsIn, worth } from './strongest';
 import { exerciseInfo, fromLibrary, makeSession, weekStart } from './training';
 import { STEPS, walletTotal } from './wallet';
 
-export const DEMO_VERSION = 39;
+export const DEMO_VERSION = 40;
 
 const DAYS = 135;
 const GOOD = 0.75; // of the days; on the others some things still get done, which makes it about 75% in all
@@ -180,7 +180,7 @@ const COUNTED = { Cardio: { times: 2, at: '18:30', days: { 3: 0.86, 6: 0.72, 0: 
 /** What they ask for, apart from how often (see habitGoals.js). */
 const GOALS = { [WATER_HABIT]: { kind: 'water', goal: 3000 }, [SLEEP_HABIT]: { kind: 'sleep', goal: 420 }, [STEPS_HABIT]: { kind: 'steps', goal: 8000 } };
 const TIMES = { [PLAN_HABITS.gym]: 4, Cardio: COUNTED.Cardio.times };
-const WEEKLY = { 'Meal prep': 0, 'Call family': 6 }; // the day of the week each tends to happen (0: Sunday)
+const WEEKLY = { 'Meal prep': 0, 'Call family': 6, 'Progress photo': 0 }; // the day of the week each tends to happen (0: Sunday)
 
 /** The one turned off for a week (see pauses.js). */
 const OFF_HABIT = 'Meditate';

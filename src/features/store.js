@@ -3,8 +3,9 @@ import { Alert } from 'react-native';
 import { shareText } from './backup';
 import { addDays, dayKey, parseDay } from './dates';
 import { NEW_RULES, levelInfo, progression } from './progression';
+import { forgetPhotos } from './photos';
 import { quickPlan } from './quickPlan';
-import { BREAKFAST_HABIT, DEFAULT_CORE, HABIT_PARTS, MACROS_HABIT, PLAN_HABITS, PRESETS_VERSION, SKINCARE, SLEEP_HABIT, WEEK_REVIEW_HABIT, isWeekly, nameKey, withShortNames } from './habitPresets';
+import { BREAKFAST_HABIT, DEFAULT_CORE, HABIT_PARTS, MACROS_HABIT, PHOTO_HABIT, PLAN_HABITS, PRESETS_VERSION, SKINCARE, SLEEP_HABIT, WEEK_REVIEW_HABIT, isWeekly, nameKey, withShortNames } from './habitPresets';
 import { askedOf, edited, goalOf, habitKey, kindOf, reachedOn, sleepGoal, withGoal, withGoals, withValue } from './habitGoals';
 import { withFinished, withToggled, without } from './habitTimers';
 import { tipsOf } from './habitTips';
@@ -742,6 +743,10 @@ export function StoreProvider({ children }) {
         const habit = s.habits.find((h) => nameKey(h.name) === nameKey(WEEK_REVIEW_HABIT));
         return habit && !weeklyDoneDay(s, habit.id, sunday) ? { completions: tickNamed(s, WEEK_REVIEW_HABIT, sunday) } : {};
       });
+    },
+    /** You took a progress photo: its habit is done for that day. */
+    photoTaken(day) {
+      update((s) => ({ completions: tickNamed(s, PHOTO_HABIT, day) }));
     },
     /** The party for a milestone (by when it was reached) only comes once. */
     markQuitCheered(quitId, at) {
@@ -1722,10 +1727,11 @@ export function StoreProvider({ children }) {
     exitBoard() {
       update(() => ({ board: null }));
     },
-    /** Everything goes, also what isn't in the state: the copies on this iPhone, the keys of Trading 212 and Kraken, and you in the leaderboard. */
+    /** Everything goes, also what isn't in the state: the copies on this iPhone, your progress photos, the keys of Trading 212 and Kraken, and you in the leaderboard. */
     resetAll() {
       if (state?.demo) return setState({ ...makeDefaultState(), demo: state.demo }); // made-up data: yours stays, see saved.js
       forgetCopies();
+      forgetPhotos();
       forgetT212();
       forgetKraken();
       if (state?.board) dropGroup(state.board.code).catch(() => {});

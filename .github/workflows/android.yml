@@ -89,7 +89,7 @@ jobs:
           ram-size: 4096M
           cores: 3
           disable-animations: true
-          emulator-options: -no-window -gpu swiftshader_indirect -no-snapshot -noaudio -no-boot-anim -camera-back none
+          emulator-options: -no-window -gpu swiftshader_indirect -no-snapshot -noaudio -no-boot-anim -camera-back emulated -camera-front emulated
           script: node .github/android-check/walk.cjs emulator.apk /tmp/native-check/out
       - name: Leave the pictures in their branch
         if: always()

@@ -77,7 +77,7 @@
       [
         "expo-camera",
         {
-          "cameraPermission": "Alter Rebirth uses the camera to scan food barcodes.",
+          "cameraPermission": "Alter Rebirth uses the camera to scan food barcodes, and for progress photos that stay on your phone.",
           "recordAudioAndroid": false
         }
       ],

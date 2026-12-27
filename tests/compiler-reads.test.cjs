@@ -26,6 +26,8 @@ const FINE = new Set([
   'MoneySpending: state.money',
   'QuitPlan: quit.plan',
   'SocialCard: s.done',
+  'Wipe: before',
+  'Dates: before',
 ]);
 const HOW = {
   presets: [[packagePath('babel-preset-expo'), { 'react-compiler': {} }]],

@@ -1,5 +1,5 @@
 /** Habits that go by something you do in the app anyway, so they tick themselves (pure logic). The ticking is in store.js. */
-import { BREAKFAST_HABIT, FOCUS_HABITS, MACROS_HABIT, PLAN_HABITS, PLAN_TOMORROW_HABIT, REVIEW_HABITS, SLEEP_HABIT, WEEK_REVIEW_HABIT, nameKey } from './habitPresets';
+import { BREAKFAST_HABIT, FOCUS_HABITS, MACROS_HABIT, PLAN_HABITS, PHOTO_HABIT, PLAN_TOMORROW_HABIT, REVIEW_HABITS, SLEEP_HABIT, WEEK_REVIEW_HABIT, nameKey } from './habitPresets';
 import { minutesOf } from './habitTimers';
 
 const HOW = {
@@ -18,6 +18,7 @@ const ALSO = {
   [BREAKFAST_HABIT]: 'when you log food before noon',
   [PLAN_TOMORROW_HABIT]: 'when you pick a habit for tomorrow in the evening review',
   [WEEK_REVIEW_HABIT]: 'when you look at your week to the last page',
+  [PHOTO_HABIT]: 'when you take one here',
   ...Object.fromEntries(FOCUS_HABITS.map((name) => [name, 'when your focus blocks of the day add up to its time'])),
 };
 const byKey = (o) => new Map(Object.entries(o).map(([name, how]) => [nameKey(name), how]));

@@ -19,7 +19,9 @@ import HowOften from './HowOften';
 import { dayName } from './moneyUi';
 import { useNow } from './now';
 import { PageSheet, SheetScroll, SheetTitle } from './sheets';
+import { PHOTO_HABIT, nameKey } from './habitPresets';
 import { nextTip, tipsKey } from './habitTips';
+import PhotoCard from './PhotoCard';
 import TipsSheet from './TipsSheet';
 import { habitParts, useStore } from './store';
 import { colors, MIN_TAP, num, numBold } from './theme';
@@ -56,6 +58,7 @@ export function HabitBody({ habit: opened, onClose, onEdit }) {
   return (
     <SheetScroll header={<SheetTitle onClose={onClose}>{habit.name}</SheetTitle>} contentStyle={styles.body}>
       <Hero habit={habit} stats={s} width={width} />
+      {mine && nameKey(habit.name) === nameKey(PHOTO_HABIT) ? <PhotoCard width={width} /> : null}
 
       {s.total ? <StrengthChart key={habit.id} series={s.series} id={habit.id.replace(/\W/g, '')} color={color} width={width} today={today} /> : null}
 

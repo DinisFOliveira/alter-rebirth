@@ -42,18 +42,19 @@ const onScreen = () =>
         });
       });
 
-async function isYou() {
+/** Asks the phone whether it is you: true too where there is nothing to ask with. */
+export async function isYou(promptMessage) {
   // Only the installed app can use Face ID: Expo Go and the browser have nothing to ask with.
   if (Platform.OS === 'web' || isRunningInExpoGo()) return true;
   await onScreen();
   // An iPhone without a passcode has no way to tell who is there.
   if ((await getEnrolledLevelAsync()) === SecurityLevel.NONE) return true;
-  return (await authenticateAsync({ promptMessage: 'See your money', cancelLabel: 'Cancel' })).success;
+  return (await authenticateAsync({ promptMessage, cancelLabel: 'Cancel' })).success;
 }
 
 /** Asks who is there and shows the amounts. True when they are shown. */
 export function showMoney() {
-  asking ??= isYou()
+  asking ??= isYou('See your money')
     .catch(() => false)
     .then((ok) => {
       if (ok) set(Date.now() + SHOWN_MS);
