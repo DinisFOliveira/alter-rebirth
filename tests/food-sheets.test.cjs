@@ -41,6 +41,7 @@ function openSheet(file, props, { state = person, actions = {}, mocks = {} } = {
   };
   const says = ({ props: p }, label) => p.label === label || p.title === label || p.accessibilityLabel === label || p.children?.includes(label);
   return {
+    withProp: (name) => draw().find((node) => name in node.props)?.props,
     find: (label) => draw().find((node) => says(node, label))?.props,
     texts: () => draw().flatMap((node) => node.props.children.filter((x) => typeof x === 'string' || typeof x === 'number')),
   };
@@ -86,4 +87,26 @@ test('the goal sheet starts from what you weigh now, not from the weight of the 
   assert.equal(weight({ '2026-09-01': 84, '2026-12-24': 75.6 }), '75.6');
   assert.equal(weight({ '2026-08-20': 86 }), '84', 'nothing newer on the scale');
   assert.equal(weight({}), '84');
+});
+
+test('a barcode answered late does not take the place of the food you chose meanwhile', async () => {
+  let answer;
+  const lookupBarcode = () => new Promise((resolve) => (answer = resolve));
+  const found = { id: 'off-1', name: 'Scanned biscuits', serving: '30 g', grams: 30, kcal: 140, protein: 2, carbs: 20, fat: 6, source: 'off' };
+  const scanned = () => {
+    const sheet = openSheet('AddFoodSheet', { visible: true, day: today, at: '15:00', start: 'scan', today, oldest: today, onClose() {} }, { mocks: { './foodApi': { lookupBarcode } } });
+    sheet.withProp('onCode').onCode('5601234567895');
+    return sheet;
+  };
+  const answered = () => (answer({ food: found }), new Promise((resolve) => setImmediate(resolve)));
+  const waiting = scanned();
+  await answered();
+  assert.ok(waiting.texts().includes('Scanned biscuits'), 'you waited for it');
+
+  const sheet = scanned();
+  const { food, onPress } = sheet.withProp('food');
+  onPress();
+  await answered();
+  assert.ok(sheet.texts().includes(food.name));
+  assert.ok(!sheet.texts().includes('Scanned biscuits'));
 });
