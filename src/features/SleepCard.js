@@ -35,12 +35,17 @@ export function TimeStepper({ label, value, onChange }) {
 
 /**
  * Morning card on Today: log last night in one tap (the times are guessed), then a short summary.
- * Shown from 04:00 to 14:00.
+ * Shown from 04:00 to 14:00. The app can stay open for days: each morning starts with a new card, so "Later" and times
+ * changed without saving end with their own day.
  */
 export default function SleepCard({ onMinimumDay }) {
-  const { state, logSleep, setPref } = useStore();
   const now = useNow();
   const today = dayKey(now);
+  return <Morning key={today} now={now} today={today} onMinimumDay={onMinimumDay} />;
+}
+
+function Morning({ now, today, onMinimumDay }) {
+  const { state, logSleep, setPref } = useStore();
   const saved = state.sleep?.[today];
   // Read once, it makes room for the habits: from the next time you open the app it is one line. A tap opens it again.
   const read = state.prefs?.nightRead === today;
