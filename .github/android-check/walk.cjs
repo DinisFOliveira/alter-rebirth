@@ -624,15 +624,14 @@ async function ask(where, method, body, key) {
   if (!only || only === 'random') {
     await step('two thousand taps at random', async () => {
       // Without a network: nothing of this may reach the real leaderboard.
-      shell('svc wifi disable; svc data disable');
+      // And without the phone's own panel, which a finger from the top edge pulls over the app.
+      shell('svc wifi disable; svc data disable; cmd statusbar collapse; cmd statusbar send-disable-flag statusbar-expansion');
       try {
         await seed();
         adb('logcat', '-b', 'crash', '-c');
         for (let round = 1; round <= 10; round += 1) {
           // Closed and opened again on another tab each time, or it stays in the first page it can't leave.
           await stop();
-          // A finger from the top edge may have opened the phone's own switches.
-          shell('cmd statusbar collapse; am broadcast -a android.intent.action.CLOSE_SYSTEM_DIALOGS; cmd connectivity airplane-mode disable; svc wifi disable; svc data disable');
           await start(6000);
           await tap(new RegExp(`^${['Today', 'Train', 'Alter', 'Money', 'Progress'][round % 5]}, tab`), 1200);
           shell(`monkey -p ${APP} --pct-touch 74 --pct-motion 16 --pct-nav 0 --pct-majornav 6 --pct-syskeys 0 --pct-appswitch 0 --pct-anyevent 0 --pct-trackball 0 --pct-flip 0 --pct-pinchzoom 4 --throttle 110 -s ${round * 31} 220 || true`);
@@ -647,7 +646,7 @@ async function ask(where, method, body, key) {
         }
         log('     habits after it:', saved().habits.length);
       } finally {
-        shell('cmd statusbar collapse; cmd connectivity airplane-mode disable; svc wifi enable; svc data enable');
+        shell('cmd statusbar send-disable-flag none; svc wifi enable; svc data enable');
       }
     });
   }
