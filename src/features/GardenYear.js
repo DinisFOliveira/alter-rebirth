@@ -78,9 +78,9 @@ function Body({ onClose }) {
   const seen = list.map((p) => ({ ...p, stats: statsOn(p.stats, day) }));
   const plants = seen.filter((p) => p.stats).length;
   const grown = seen.filter((p) => p.stats?.stage === 4).length;
-  // The news of a day stays up for a moment, or it would go by unread.
+  // The news of a day stays up for a moment, or it would go by unread. Standing still, only that day's own.
   let said = null;
-  for (let n = 0; n < NEWS_STAYS && !said; n += 1) said = news[shiftDay(day, -n)] ?? null;
+  for (let n = 0; n < (playing || held ? NEWS_STAYS : 1) && !said; n += 1) said = news[shiftDay(day, -n)] ?? null;
   const facts = [
     [plants, plants === 1 ? 'plant' : 'plants'],
     [grown, 'fully grown'],

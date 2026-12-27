@@ -64,3 +64,8 @@ test('one of yours can go under a part of the page, and come back out of it', ()
   store.do.saveTip('Skincare', { ...tip, part: null });
   assert.ok(!('part' in tips.tipsOf(store.state, 'Skincare')[0]));
 });
+
+test('every page has an icon like the others, not a plain emoji', () => {
+  const { HABIT_ICONS, iconIn } = app.feature('habitIcons');
+  for (const [name, { emoji }] of Object.entries(tips.TIPS)) assert.ok(HABIT_ICONS[iconIn([], { name, emoji })], name);
+});
