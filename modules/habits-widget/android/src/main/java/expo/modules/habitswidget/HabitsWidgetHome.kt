@@ -39,15 +39,19 @@ object HabitsWidgetHome {
     store(context).edit().putString(PROPS, shown.toString()).commit()
   }
 
+  /** The shortest wait Android keeps to for an alarm that needs no permission. With plain set() it can be an hour. */
+  private const val LATEST = 10 * 60 * 1000L
+
   /** Asks to be drawn again when the day changes. It doesn't wake the phone: it happens as soon as somebody does. */
   fun drawAtMidnight(context: Context) {
     val ids = placed(context)
     if (ids.isEmpty()) return
     val again = Intent(AppWidgetManager.ACTION_APPWIDGET_UPDATE).setComponent(provider(context)).putExtra(AppWidgetManager.EXTRA_APPWIDGET_IDS, ids)
     val midnight = LocalDate.now().plusDays(1).atStartOfDay(ZoneId.systemDefault()).toInstant().toEpochMilli()
-    context.getSystemService(AlarmManager::class.java)?.set(
+    context.getSystemService(AlarmManager::class.java)?.setWindow(
       AlarmManager.RTC,
       midnight + 1000,
+      LATEST,
       PendingIntent.getBroadcast(context, 0, again, PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE)
     )
   }
