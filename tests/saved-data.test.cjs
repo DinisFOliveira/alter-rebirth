@@ -76,6 +76,9 @@ test('from a new phone to a broken file', async () => {
   await saved.forgetCopies();
   assert.deepEqual(Object.keys(disk), [KEY]);
   assert.equal(await saved.copyDay(), null);
+  // The day's copy is made a little after the app opens: erased before that, what it had read isn't kept.
+  await saved.keepCopy(whole);
+  assert.deepEqual(Object.keys(disk), [KEY]);
 });
 
 test('going back to the copy when the app is what broke: going back again brings the latest', async () => {
