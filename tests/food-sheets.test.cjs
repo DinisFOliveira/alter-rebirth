@@ -39,7 +39,7 @@ function openSheet(file, props, { state = person, actions = {}, mocks = {} } = {
     walk(body.type(body.props));
     return all;
   };
-  const says = ({ props: p }, label) => p.label === label || p.accessibilityLabel === label || p.children?.includes(label);
+  const says = ({ props: p }, label) => p.label === label || p.title === label || p.accessibilityLabel === label || p.children?.includes(label);
   return {
     find: (label) => draw().find((node) => says(node, label))?.props,
     texts: () => draw().flatMap((node) => node.props.children.filter((x) => typeof x === 'string' || typeof x === 'number')),
@@ -56,4 +56,20 @@ test('a drink is in millilitres in the diary too, not in grams', () => {
   assert.equal(amountText(entry({ serving: '1 medium', servings: 1.5 })), '1.5 × 1 medium');
   assert.equal(amountText(entry({ serving: '' })), '');
   assert.ok(editing(entry({ serving: '250 ml', grams: 250 })).texts().includes('ml'));
+});
+
+test('saving an entry without touching its amount leaves its numbers as they were', () => {
+  const { entryTotals } = createApp().feature('nutrition');
+  const foods = [
+    entry({ serving: '1 slice (35 g)', grams: 35, servings: 1.5, kcal: 385, protein: 9.3 }),
+    entry({ serving: '3.4 g', grams: 3.4, kcal: 340 }),
+    entry({ serving: '0.4 g', grams: 0.4, kcal: 4 }),
+    entry({ serving: '', kcal: 650, protein: 32.4, carbs: 60.4, fat: 20.4 }),
+  ];
+  for (const food of foods) {
+    const saved = [];
+    editing(food, saved).find('Save').onPress();
+    assert.equal(saved.length, 1, food.serving);
+    assert.deepEqual(entryTotals({ ...food, ...saved[0][2] }), entryTotals(food), food.serving);
+  }
 });

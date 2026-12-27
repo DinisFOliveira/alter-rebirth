@@ -397,14 +397,18 @@ function EntryBody({ entry, day, today, oldest, logged, onClose }) {
   const weighed = servingUnit(entry);
   const start = entryTotals(entry);
   const [name, setName] = useState(entry.name);
-  const [unit, setUnit] = useState(gramsKnown ? 'g' : 'serving');
-  const [amount, setAmount] = useState(gramsKnown ? String(Math.round(entry.grams * n)) : String(n));
-  const [nums, setNums] = useState({ kcal: String(start.kcal), protein: String(Math.round(start.protein)), carbs: String(Math.round(start.carbs)), fat: String(Math.round(start.fat)) });
+  const inGrams = (servings) => String(Math.round(entry.grams * servings * 10) / 10);
+  const was = gramsKnown ? { unit: 'g', amount: inGrams(n) } : { unit: 'serving', amount: String(n) };
+  const [unit, setUnit] = useState(was.unit);
+  const [amount, setAmount] = useState(was.amount);
+  const [nums, setNums] = useState({ kcal: String(start.kcal), protein: String(start.protein), carbs: String(start.carbs), fat: String(start.fat) });
   const [when, setWhen] = useState({ day, at: entry.at });
   const [note, setNote] = useState(entry.note || '');
 
   const value = parseNumber(amount, unit === 'g' ? 1 : 0.1, unit === 'g' ? 5000 : 50);
-  const factor = value == null ? null : unit === 'g' ? value / entry.grams : value;
+  // Left as it was, it is what you logged to the last digit: a new time or note never moves the calories.
+  const same = unit === was.unit && amount === was.amount;
+  const factor = same ? n : value == null ? null : unit === 'g' ? value / entry.grams : value;
   const read = (t, max) => (t.trim() ? parseNumber(t, 0, max) : 0);
   const q = { kcal: read(nums.kcal, 10000), protein: read(nums.protein, 600), carbs: read(nums.carbs, 1500), fat: read(nums.fat, 600) };
   const totals = quick ? q : factor != null ? entryTotals({ ...entry, servings: factor }) : null;
@@ -427,7 +431,7 @@ function EntryBody({ entry, day, today, oldest, logged, onClose }) {
 
   const switchUnit = (u) => {
     if (u === unit) return;
-    if (factor != null) setAmount(u === 'g' ? String(Math.round(factor * entry.grams)) : String(Math.round(factor * 100) / 100));
+    if (factor != null) setAmount(u === 'g' ? inGrams(factor) : String(Math.round(factor * 100) / 100));
     setUnit(u);
   };
 
@@ -497,7 +501,7 @@ function EntryBody({ entry, day, today, oldest, logged, onClose }) {
           </View>
         ) : (
           <>
-            <View style={[styles.amountRow, value == null && { borderBottomColor: colors.danger }]}>
+            <View style={[styles.amountRow, factor == null && { borderBottomColor: colors.danger }]}>
               <TextInput
                 value={amount}
                 onChangeText={setAmount}
