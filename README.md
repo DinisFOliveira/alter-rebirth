@@ -25,4 +25,4 @@ Every push to `main` builds the app and uploads it to TestFlight (`.github/workf
 
 ## Android
 
-A push to the branch `android-check` makes the APK and leaves it in the branch `android-apk` ([the newest one](https://github.com/DinisFOliveira/alter-rebirth/raw/android-apk/alter-rebirth.apk)), and walks through the app in an emulator with made-up data (`.github/workflows/android.yml`). It has the same data and the same groups of friends. Steps, sleep and workouts come from Health Connect. The widgets, the Apple Watch app and the Shortcuts are only for the iPhone.
+A push to the branch `android-check` walks through the app in an emulator with made-up data (`.github/workflows/android.yml`). With "Launch" in its message it also makes the APK and leaves it in the branch `android-apk` ([the newest one](https://github.com/DinisFOliveira/alter-rebirth/raw/android-apk/alter-rebirth.apk)), and whoever has the app is told. It has the same data and the same groups of friends. Steps, sleep and workouts come from Health Connect. The widgets, the Apple Watch app and the Shortcuts are only for the iPhone.

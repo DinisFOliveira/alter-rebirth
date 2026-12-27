@@ -13,7 +13,7 @@ A personal, original app for the iPhone, and for Android: habits, training, calo
 - `widgets`: `next` plus widgets and Apple Health.
 - `watch`: `widgets` plus the Apple Watch app. It holds everything.
 - `main`: what is on TestFlight. Every push to it builds and uploads, unless the message says `[skip ci]`.
-- `android-check`: a copy of `watch`. A push to it makes the APK and tries it in an emulator (see the README).
+- `android-check`: a copy of `watch`. A push to it tries the app in an emulator, and with "Launch" in its message makes the APK too (see the README).
 
 Merge in that order, always with a merge commit. Swift can be compiled without a build: see `.github/workflows/native-check.yml` on `watch`.
 
