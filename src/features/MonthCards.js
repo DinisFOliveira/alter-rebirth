@@ -3,11 +3,12 @@ import { Animated, Easing, Platform, Pressable, ScrollView, StyleSheet, Text, Vi
 import * as Haptics from 'expo-haptics';
 import { Ionicons } from '@expo/vector-icons';
 import Svg, { Defs, G, LinearGradient, Rect, Stop, Text as SvgText } from 'react-native-svg';
-import { AlterFigure } from './AlterAvatar';
+import AlterAvatar, { AlterFigure } from './AlterAvatar';
 import { stages } from './alter';
 import { Button, Card } from './components';
 import { daysBetween } from './dates';
 import { cardLines, monthCards, monthName, newCard } from './cardRules';
+import { ANDROID } from './phone';
 import { shareDrawing } from './shareDrawing';
 import { PageSheet, SheetScroll, SheetTitle } from './sheets';
 import { useStore } from './store';
@@ -25,12 +26,17 @@ function CardArt({ card, width, back = false, svgRef }) {
   const s = stages()[back ? 0 : card.stage];
   const lines = cardLines(card);
   const id = `${card.month}${width}${back ? 'b' : ''}`;
+  const mood = card.tier.key === 'legendary' ? 'fire' : 'calm';
+  // Several small ones side by side: Android forgets pictures inside a drawing when there are many, so there the alter
+  // lies on top of it instead.
+  const apart = ANDROID && !back && width < 200;
+  const u = width / W;
   const text = (y, value, size, fill, font = fonts.pixelBold, weight = 'normal') => (
     <SvgText key={y} x={W / 2} y={y} fontSize={size} fill={fill} fontFamily={font} fontWeight={weight} textAnchor="middle">
       {value}
     </SvgText>
   );
-  return (
+  const art = (
     <Svg ref={svgRef} width={width} height={(width * H) / W} viewBox={`0 0 ${W} ${H}`}>
       <Defs>
         <LinearGradient id={`bg${id}`} x1="0" y1="0" x2="0" y2="1">
@@ -52,15 +58,26 @@ function CardArt({ card, width, back = false, svgRef }) {
         <>
           {text(40, monthName(card.month).toUpperCase(), 21, color)}
           {text(57, `${card.month.slice(0, 4)} · No. ${card.no}`, 12, '#C4C4D6', PLAIN)}
-          <G transform="translate(38 55) scale(0.82)">
-            <AlterFigure stage={card.stage} mood={card.tier.key === 'legendary' ? 'fire' : 'calm'} tag={`card${id}`} />
-          </G>
+          {apart ? null : (
+            <G transform="translate(38 55) scale(0.82)">
+              <AlterFigure stage={card.stage} mood={mood} tag={`card${id}`} />
+            </G>
+          )}
           {text(228, `Level ${card.level} · ${card.rank}`, 14, s.color, PLAIN, 'bold')}
           {lines.map((l, i) => text(253 + i * 19, l, 13, '#F2F2F7', PLAIN))}
           {text(335, card.tier.name.toUpperCase(), 12, color)}
         </>
       )}
     </Svg>
+  );
+  if (!apart) return art;
+  return (
+    <View>
+      {art}
+      <View pointerEvents="none" style={{ position: 'absolute', left: 38 * u, top: 55 * u }}>
+        <AlterAvatar stage={card.stage} size={164 * u} animated={false} mood={mood} tag={`card${id}`} />
+      </View>
+    </View>
   );
 }
 
