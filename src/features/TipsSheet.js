@@ -164,9 +164,9 @@ function Editor({ at, tip, parts, onDone }) {
   const [text, setText] = useState(tip.text);
   const [part, setPart] = useState(parts.includes(tip.part) ? tip.part : null);
   // A whole list copied from somewhere is as many tips.
-  const list = tip.id || name.trim() ? null : tipsIn(text);
+  const list = tip.id || name.trim() ? null : tipsIn(text, parts);
   const save = () => {
-    for (const one of list || [{ name: name.trim(), text: text.trim() }]) saveTip(at, { ...tip, ...one, part });
+    for (const one of list || [{ name: name.trim(), text: text.trim() }]) saveTip(at, { ...tip, ...one, part: one.part ?? part });
     onDone();
   };
   const remove = () => {
