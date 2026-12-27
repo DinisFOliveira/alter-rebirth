@@ -61,14 +61,5 @@
     "lint": "expo lint src tests",
     "test": "node tests/run.cjs"
   },
-  "expo": {
-    "autolinking": {
-      "android": {
-        "exclude": [
-          "expo-widgets"
-        ]
-      }
-    }
-  },
   "private": true
 }

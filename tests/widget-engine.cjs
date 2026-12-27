@@ -1,6 +1,6 @@
 /**
- * Draws the widgets of src/widgets the way the iPhone does: the layout travels as text and runs in the small runtime of
- * expo-widgets, with its own React and its own @expo/ui. What comes out is the tree iOS draws.
+ * Draws the widgets of src/widgets the way the phone does: the layout travels as text and runs in the small runtime of
+ * expo-widgets, with its own React and its own @expo/ui. What comes out is the tree iOS draws, or Android with 'android' at the end.
  */
 const fs = require('fs');
 const path = require('path');
@@ -41,33 +41,34 @@ const load = (file) => {
   return module.exports;
 };
 
-let globals = null;
-const start = () => {
-  if (globals) return globals;
+const globals = {};
+const start = (platform) => {
+  if (globals[platform]) return globals[platform];
   globalThis.__DEV__ = true; // so a frame() that mixes fixed and flexible sizes complains
   load(path.join(BUNDLE, 'index.ts'));
-  globals = { ...load(path.join(BUNDLE, 'ui-globals.ts')), ...load(path.join(BUNDLE, 'jsx-runtime-stub.ts')) };
-  return globals;
+  const ui = load(path.join(BUNDLE, platform === 'android' ? 'ui-globals.android.ts' : 'ui-globals.ts'));
+  globals[platform] = { ...ui, ...load(path.join(BUNDLE, 'jsx-runtime-stub.ts')) };
+  return globals[platform];
 };
 
 /** A widget or Live Activity as the app hands it over: { name, layout (text), props (the first ones) }. `engine`: built for Hermes or not. */
-function widgetOf(name, engine = 'hermes') {
-  const file = inRoot(`src/widgets/${name}.tsx`);
+function widgetOf(name, engine = 'hermes', platform = 'ios') {
+  const file = inRoot(`src/widgets/${name}${platform === 'android' ? '.android' : ''}.tsx`);
   const code = compile(fs.readFileSync(file, 'utf8').replace(/\r\n/g, '\n'), file, {
     presets: [[packagePath('babel-preset-expo'), { 'react-compiler': {} }]],
-    caller: { name: 'metro', bundler: 'metro', platform: 'ios', isDev: false, engine, supportsReactCompiler: true },
+    caller: { name: 'metro', bundler: 'metro', platform, isDev: false, engine, supportsReactCompiler: true },
   });
   let made = null;
   const create = (kind, layout, props) => (made = { name: kind, layout, props });
-  const env = { env: { NODE_ENV: 'production', EXPO_OS: 'ios' } };
+  const env = { env: { NODE_ENV: 'production', EXPO_OS: platform } };
   const from = (name) => (name === 'expo-widgets' ? { createWidget: create, createLiveActivity: create } : any);
   new Function('require', 'module', 'exports', 'process', code)(from, { exports: {} }, {}, env);
   return made;
 }
 
 const layouts = new Map();
-const wear = (layout) => {
-  const names = start();
+const wear = (layout, platform = 'ios') => {
+  const names = start(platform);
   if (!layouts.has(layout)) layouts.set(layout, new Function(...Object.keys(names), `return (${layout})`)(...Object.values(names)));
   globalThis.__expoWidgetLayout = layouts.get(layout);
   return layouts.get(layout);
@@ -76,13 +77,13 @@ const environment = (env) => ({ widgetRenderingMode: 'fullColor', colorScheme: '
 const plain = (value) => JSON.parse(JSON.stringify(value));
 
 /** What iOS draws for these props. env: { widgetFamily: 'systemLarge', configuration: {…} }. */
-const draw = (layout, props, env) => {
-  wear(layout);
+const draw = (layout, props, env, platform) => {
+  wear(layout, platform);
   return plain(globalThis.__expoWidgetRender(props, environment(env)));
 };
 /** What a touch on the button `target` changes in the props, or nothing when there is no such button. */
-const press = (layout, props, env) => {
-  wear(layout);
+const press = (layout, props, env, platform) => {
+  wear(layout, platform);
   return globalThis.__expoWidgetHandlePress(props, environment(env));
 };
 /** A Live Activity: one tree for each of its places. */

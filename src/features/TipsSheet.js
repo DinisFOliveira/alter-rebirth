@@ -89,8 +89,19 @@ function Page({ name, onAll }) {
     job();
   };
   const change = (id) => tipChange(state, key, id, today);
-  const row = (t) => ({ name: t.name, text: t.text, own: t, done: !!t.done, change: t.done ? change(t.id) : null, onTick: canDo(t.part) ? tick(() => saveTip(key, { ...t, done: !t.done, since: null })) : null });
-  const given = (part) => ([what, text, info]) => ({ name: what, text, done: isDone(state, key, part, what), change: isDone(state, key, part, what) ? change(doneId(part, what)) : null, onTick: canDo(part, info) ? tick(() => tickTip(key, doneId(part, what))) : null });
+  // A tap by mistake must not cost the day you started, which is what the change is counted from.
+  const back = (since, undo) => (since && since < today ? showToast('Unticked', { label: 'Undo', onPress: undo }) : undefined);
+  const flipMine = (t) => () => {
+    saveTip(key, { ...t, done: !t.done, since: null });
+    if (t.done) back(t.since, () => saveTip(key, t));
+  };
+  const flip = (id) => () => {
+    const since = state.tipsSince?.[key]?.[id];
+    tickTip(key, id);
+    if (since) back(since, () => tickTip(key, id, since));
+  };
+  const row = (t) => ({ name: t.name, text: t.text, own: t, done: !!t.done, change: t.done ? change(t.id) : null, onTick: canDo(t.part) ? tick(flipMine(t)) : null });
+  const given = (part) => ([what, text, info]) => ({ name: what, text, done: isDone(state, key, part, what), change: isDone(state, key, part, what) ? change(doneId(part, what)) : null, onTick: canDo(part, info) ? tick(flip(doneId(part, what))) : null });
   return (
     <>
       {page && noneDone(state) ? <Text style={styles.hint}>Tap what you already do.</Text> : null}

@@ -56,6 +56,7 @@
     },
     "plugins": [
       "./plugins/with-android.js",
+      "./plugins/android-widget.js",
       "expo-router",
       [
         "expo-splash-screen",
@@ -78,11 +79,13 @@
         {
           "bundleIdentifier": "com.kkiy.alterrebirth.ExpoWidgetsTarget",
           "groupIdentifier": "group.com.kkiy.alterrebirth",
+          "enableAndroid": true,
           "widgets": [
             {
               "name": "ShortcutsWidget",
               "displayName": "Shortcuts",
               "description": "Log food, scan a barcode, quick add or weigh in.",
+              "android": null,
               "ios": {
                 "supportedFamilies": [
                   "systemSmall",
@@ -95,6 +98,7 @@
               "name": "TodayWidget",
               "displayName": "Today",
               "description": "Calories left and macros eaten today.",
+              "android": null,
               "ios": {
                 "supportedFamilies": [
                   "systemSmall",
@@ -106,6 +110,7 @@
               "name": "MoneyWidget",
               "displayName": "Wallet",
               "description": "What you have, here and there.",
+              "android": null,
               "ios": {
                 "supportedFamilies": [
                   "systemSmall",
@@ -118,6 +123,7 @@
               "name": "AlterWidget",
               "displayName": "Your alter",
               "description": "Your alter, as it is right now.",
+              "android": null,
               "ios": {
                 "supportedFamilies": [
                   "systemSmall",
@@ -130,6 +136,11 @@
               "name": "HabitsWidget",
               "displayName": "Habits",
               "description": "Today's habits. Tap one to tick it, or anywhere else to open the app.",
+              "android": {
+                "targetCellWidth": 4,
+                "targetCellHeight": 2,
+                "resizeMode": "both"
+              },
               "ios": {
                 "supportedFamilies": [
                   "systemLarge"
@@ -165,6 +176,7 @@
               "name": "StreakWidget",
               "displayName": "Streak",
               "description": "Your perfect streak and today's core habits, on the Lock Screen.",
+              "android": null,
               "ios": {
                 "supportedFamilies": [
                   "accessoryCircular",
