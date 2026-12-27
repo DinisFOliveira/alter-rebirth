@@ -85,7 +85,7 @@ export default function PhotoCard({ width }) {
           </View>
         </Pressable>
       )}
-      <Button label={next ? (photos.some((p) => p.day === today) ? `Take the next: ${labelOf(next).toLowerCase()}` : 'Take today’s') : 'Take one again'} onPress={() => setTaking(next ?? pose)} style={{ marginTop: 14 }} />
+      <Button label={next ? (photos.some((p) => p.day === today) ? `Take the next: ${labelOf(next).toLowerCase()}` : 'Take today’s') : 'Take one again'} outline={!next} onPress={() => setTaking(next ?? pose)} style={{ marginTop: 14 }} />
     </>
   ) : (
     <>
