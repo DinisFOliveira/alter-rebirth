@@ -13,8 +13,8 @@ module.exports = defineConfig([
     rules: { 'no-use-before-define': ['error', { functions: false, classes: false, variables: false }] },
   },
   {
-    // The tests run in node, not in the app.
-    files: ['tests/**/*.cjs'],
+    // The tests and the checks on GitHub run in node, not in the app.
+    files: ['tests/**/*.cjs', '.github/**/*.cjs'],
     languageOptions: {
       sourceType: 'commonjs',
       globals: { __dirname: 'readonly', __filename: 'readonly', Buffer: 'readonly' },

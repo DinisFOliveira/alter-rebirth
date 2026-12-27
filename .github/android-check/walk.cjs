@@ -10,7 +10,7 @@ const path = require('node:path');
 const [, , apk, out] = process.argv;
 const APP = JSON.parse(fs.readFileSync('app.json', 'utf8')).expo.android.package;
 const SERVER = 'https://alter-rebirth-leaderboard.krackeyy.workers.dev';
-const only = /only (new|pages|keyboard|board|data)/.exec(process.env.MESSAGE || '')?.[1];
+const only = /only (new|pages|keyboard|board|data|health)/.exec(process.env.MESSAGE || '')?.[1];
 fs.mkdirSync(out, { recursive: true });
 const report = [];
 const log = (...said) => {
@@ -316,6 +316,47 @@ async function ask(where, method, body, key) {
       if (!saved().board?.members?.some((m) => m.name === 'Robot')) throw new Error('the app does not have the friend');
     });
     if (friend) await ask(`/${friend.code}/me`, 'DELETE', null, friend.key).catch(() => {});
+  }
+
+  if (!only || only === 'health') {
+    await step('steps, sleep and workouts from Health Connect', async () => {
+      const today = await seed((state) => {
+        const days = Object.keys(state.sleep).sort();
+        delete state.sleep[days[days.length - 1]];
+        delete state.body.weights[Object.keys(state.body.weights).sort().pop()];
+      }).then(() => shell('date +%F').trim());
+      shell(`am broadcast -n ${APP}/expo.modules.alterhealth.SampleReceiver --include-stopped-packages`);
+      await sleep(6000);
+      // Asked for the way a person is asked.
+      for (const kind of ['STEPS', 'SLEEP', 'WEIGHT', 'BODY_FAT', 'HYDRATION', 'EXERCISE', 'ACTIVE_CALORIES_BURNED', 'TOTAL_CALORIES_BURNED', 'HEART_RATE'])
+        shell(`pm revoke ${APP} android.permission.health.READ_${kind} || true`);
+      await stop();
+      await start(9000);
+      await tap(/^Today, tab/, 1500);
+      await tap('Settings', 1800);
+      const row = await reach(/^Sync with Health/);
+      shot('health-row');
+      shell(`input tap ${Math.round(row.x)} ${Math.round(row.y)}`);
+      await sleep(1500);
+      const toggle = seen().find((n) => /Switch/.test(n.kind) && n.bottom > n.top);
+      shell(`input tap ${Math.round(toggle.x)} ${Math.round(toggle.y)}`);
+      await sleep(4000);
+      shot('health-asks');
+      fs.writeFileSync(path.join(out, 'health-asks.txt'), seen().filter((n) => n.text || n.label).map((n) => `${n.kind} | ${n.text} | ${n.label}`).join('\n'));
+      await tap(/^Allow all/, 1200);
+      await tap('Allow', 8000);
+      shot('health-on');
+      const { last, error, unread } = JSON.parse(value('alter-rebirth-health'));
+      log('     came in:', JSON.stringify(Object.fromEntries(Object.entries(last).map(([kind, { text }]) => [kind, text]))), error || '', unread.join(' '));
+      const { sleep: nights, nutrition } = saved();
+      log('     the night:', JSON.stringify(nights[today]), 'exercise:', JSON.stringify(nutrition.exercise[today]));
+      if (last.steps?.text !== '9,321') throw new Error(`steps: ${last.steps?.text}`);
+      if (nights[today]?.bed !== '23:40' || nights[today]?.wake !== '07:25') throw new Error('the night did not come in');
+      await back();
+      await back();
+      await sleep(800);
+      shot('health-today');
+    });
   }
 
   if (!only || only === 'data') {

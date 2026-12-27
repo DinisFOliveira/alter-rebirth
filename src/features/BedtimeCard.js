@@ -2,7 +2,7 @@ import React, { useState } from 'react';
 import { StyleSheet, Text, View } from 'react-native';
 import { Button, Card } from './components';
 import { connectHealth, healthAvailable } from './health';
-import { ANDROID } from './phone';
+import { ANDROID, HEALTH } from './phone';
 import { NIGHT_SCREEN, realBedtime, scheduleGuess, towardsBedtime, withSchedule } from './sleep';
 import { TimeStepper } from './SleepCard';
 import { useStore } from './store';
@@ -35,7 +35,7 @@ export default function BedtimeCard() {
       <Text style={styles.text}>
         At bedtime the app turns into a calm screen that sends you to sleep.{' '}
         {healthAvailable()
-          ? 'Connect Apple Health and it learns your usual times from your nights, or set them yourself.'
+          ? `Connect ${HEALTH} and it learns your usual times from your nights, or set them yourself.`
           : ANDROID
             ? null
             : 'Use the same times as in Health › Sleep.'}

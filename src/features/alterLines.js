@@ -15,6 +15,7 @@ import { dayKey, daysBetween, parseDay, shiftDay } from './dates';
 import { habitLines, isAllDay } from './habitLines';
 import { kindOf } from './habitGoals';
 import { isWeekly, whenOf } from './habitPresets';
+import { spokenTips } from './habitTips';
 import { weekOf } from './habitWeek';
 import { habitsOn } from './pauses';
 import { coreFor, coreHabitIds, isPerfectDay } from './program';
@@ -194,7 +195,7 @@ export const isHeavy = (state, day) => !!state.badDays?.[day] || lowMoodDays(sta
 
 const byHour = (now) => [PLAIN.early, PLAIN.day, PLAIN.late][partOf(now)];
 
-/** What can be said about a habit that is still open: { lines (of its level), world, own (of that habit), plain, hour }. */
+/** What can be said about a habit that is still open: { lines (of its level), world, own (of that habit), tips (how to do it, see habitTips.js), plain, hour }. */
 function about(state, now, level, habit) {
   const day = dayKey(now);
   const voice = VOICES[voiceAt(state, level)];
@@ -208,6 +209,7 @@ function about(state, now, level, habit) {
     lines: last ? voice.last : voice.todo,
     world: last ? [] : (worldOf(state, level)?.todo ?? []),
     own: habitLines(state, habit, now),
+    tips: spokenTips(state, habit.name),
     plain: PLAIN.any,
     hour: prog.missedYesterday && fresh ? AGAIN : now.getHours() < 5 || isAllDay(habit, partOf(now) === 2) ? [] : byHour(now), // still up after midnight is not "morning"
   };
@@ -259,7 +261,7 @@ function timeLeft(state, now) {
 }
 
 const FRESH = 14; // days before a line may come back while there are others
-const KINDS = [['lines', 5], ['world', 1], ['own', 3], ['plain', 2], ['hour', 1]];
+const KINDS = [['lines', 5], ['world', 1], ['own', 3], ['tips', 3], ['plain', 2], ['hour', 1]];
 
 /**
  * One of those lines: { turn, line, text, key }. `last` is what this gave before and `random` goes from 0 to 1.

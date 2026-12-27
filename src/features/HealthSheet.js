@@ -1,5 +1,5 @@
 import React, { useState } from 'react';
-import { ActivityIndicator, Linking, Pressable, StyleSheet, Switch, Text, View } from 'react-native';
+import { ActivityIndicator, Linking, Platform, Pressable, StyleSheet, Switch, Text, View } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
 import { Card, PageSheet } from './components';
 import { dayKey } from './dates';
@@ -7,6 +7,7 @@ import { connectHealth, disconnectHealth, healthAvailable, syncHealth, useHealth
 import { lastSaved, whenCame } from './healthData';
 import { dayName } from './moneyUi';
 import { useNow } from './now';
+import { ANDROID, HEALTH } from './phone';
 import { SheetScroll, SheetTitle } from './sheets';
 import { useStore } from './store';
 import { accentStyles, colors, MIN_TAP, num, pixel } from './theme';
@@ -25,9 +26,9 @@ const READS = [
   ['fat', 'Body fat', 'Goes into your plan'],
   ['mindful', 'Mindfulness', 'Ticks meditation'],
   ['daylight', 'Daylight', 'Ticks time outside'],
-];
-/** What goes out: what you log here. */
-const WRITES = [
+].filter(([kind]) => !ANDROID || !['mindful', 'daylight'].includes(kind)); // Health Connect has no place for these
+/** What goes out: what you log here. Android's only reads. */
+const WRITES = ANDROID ? [] : [
   ['food', 'Food', 'Calories, protein, carbs and fat of the day'],
   ['water', 'Water', 'What you log here'],
   ['weight', 'Weight', 'The weigh-ins you type'],
@@ -35,23 +36,32 @@ const WRITES = [
   ['mood', 'Mood', 'From your review of the day'],
 ];
 
+const IN_ANDROID = 34; // Android 14 has it built in
+const STORE = 'https://play.google.com/store/apps/details?id=com.google.android.apps.healthdata';
+
+const openHealth = async () => {
+  if (!ANDROID) return Linking.openURL('x-apple-health://');
+  // Part of the phone since Android 14, an app of its own before.
+  return Linking.sendIntent('android.health.connect.action.HEALTH_HOME_SETTINGS').catch(() => Linking.sendIntent('androidx.health.ACTION_HEALTH_CONNECT_SETTINGS'));
+};
+
 /** Settings: one row that says what the connection does, and opens its page. Nothing where there is no Health. */
 export default function HealthRow() {
   const { state } = useStore();
   const { on, error } = useHealth();
   const [open, setOpen] = useState(false);
   const demo = !!sample && !!state.demo && !healthAvailable();
-  if (!demo && !healthAvailable()) return null;
+  if (!demo && !healthAvailable()) return ANDROID && Platform.Version < IN_ANDROID ? <GetHealth /> : null;
   return (
     <>
-      <Text style={styles.section}>APPLE HEALTH</Text>
+      <Text style={styles.section}>{HEALTH.toUpperCase()}</Text>
       <Card>
         <Pressable onPress={() => setOpen(true)} accessibilityRole="button" accessibilityLabel={`Sync with Health, ${on ? 'on' : 'off'}`} style={({ pressed }) => [styles.entry, pressed && { opacity: 0.6 }]}>
           <Ionicons name="heart" size={22} color={colors.danger} />
           <View style={{ flex: 1 }}>
             <Text style={styles.label}>Sync with Health</Text>
             <Text style={[styles.small, on && error && { color: colors.fire }]}>
-              {on && error ? 'Something is wrong. Tap to see it.' : 'Sleep, steps, weight and water in. Food, workouts and mood out.'}
+              {on && error ? 'Something is wrong. Tap to see it.' : ANDROID ? 'Sleep, steps, weight, water and workouts come in' : 'Sleep, steps, weight and water in. Food, workouts and mood out.'}
             </Text>
           </View>
           <Text style={styles.value}>{on || demo ? 'On' : 'Off'}</Text>
@@ -61,6 +71,25 @@ export default function HealthRow() {
       <PageSheet visible={open} onClose={() => setOpen(false)}>
         <HealthPage demo={demo} onClose={() => setOpen(false)} />
       </PageSheet>
+    </>
+  );
+}
+
+/** On an older Android it is a free app of Google's, which brings together what the watch and the other apps measure. */
+function GetHealth() {
+  return (
+    <>
+      <Text style={styles.section}>{HEALTH.toUpperCase()}</Text>
+      <Card>
+        <Pressable onPress={() => Linking.openURL(STORE).catch(() => {})} accessibilityRole="link" style={({ pressed }) => [styles.entry, pressed && { opacity: 0.6 }]}>
+          <Ionicons name="heart" size={22} color={colors.danger} />
+          <View style={{ flex: 1 }}>
+            <Text style={styles.label}>Get {HEALTH}</Text>
+            <Text style={styles.small}>Free, from Google. With it your steps, sleep and workouts come in by themselves.</Text>
+          </View>
+          <Ionicons name="chevron-forward" size={18} color={colors.muted} />
+        </Pressable>
+      </Card>
     </>
   );
 }
@@ -93,7 +122,7 @@ function HealthPage({ demo, onClose }) {
   const problem = failed || (on ? error : null);
   const empty = on && lastSync && READS.some(([kind]) => !last[kind]);
   return (
-    <SheetScroll header={<SheetTitle onClose={onClose}>Apple Health</SheetTitle>} headerStyle={{ backgroundColor: colors.bg }} contentStyle={styles.body}>
+    <SheetScroll header={<SheetTitle onClose={onClose}>{HEALTH}</SheetTitle>} headerStyle={{ backgroundColor: colors.bg }} contentStyle={styles.body}>
       <Card>
         <View style={styles.row}>
           <Ionicons name="heart" size={22} color={colors.danger} />
@@ -123,24 +152,30 @@ function HealthPage({ demo, onClose }) {
         })}
       </Card>
 
-      <Text style={styles.section}>WRITES</Text>
-      <Card>
-        {WRITES.map(([kind, label, does], i) => {
-          const day = on ? lastSaved(sent[kind]) : null;
-          const no = on && denied.includes(kind);
-          return <Kind key={kind} first={!i} label={label} does={does} when={no ? 'Not allowed' : day ? dayName(day, dayKey(now)) : null} bad={no} />;
-        })}
-      </Card>
+      {WRITES.length ? (
+        <>
+          <Text style={styles.section}>WRITES</Text>
+          <Card>
+            {WRITES.map(([kind, label, does], i) => {
+              const day = on ? lastSaved(sent[kind]) : null;
+              const no = on && denied.includes(kind);
+              return <Kind key={kind} first={!i} label={label} does={does} when={no ? 'Not allowed' : day ? dayName(day, dayKey(now)) : null} bad={no} />;
+            })}
+          </Card>
+        </>
+      ) : null}
 
       <Card>
-        <Pressable onPress={() => Linking.openURL('x-apple-health://').catch(() => {})} accessibilityRole="link" style={({ pressed }) => [styles.entry, pressed && { opacity: 0.6 }]}>
-          <Text style={[styles.label, { flex: 1 }]}>Open Health</Text>
+        <Pressable onPress={() => openHealth().catch(() => {})} accessibilityRole="link" style={({ pressed }) => [styles.entry, pressed && { opacity: 0.6 }]}>
+          <Text style={[styles.label, { flex: 1 }]}>Open {ANDROID ? HEALTH : 'Health'}</Text>
           <Ionicons name="chevron-forward" size={18} color={colors.muted} />
         </Pressable>
       </Card>
       <Text style={styles.note}>
-        {empty || (on && denied.length) ? 'Something missing? ' : ''}You choose what it may read and save in Health: your picture › Apps › Alter Rebirth.
-        {on && lastSync && !last.workout ? ' For the workouts of your watch, turn on Workouts and Active Energy there.' : ''}
+        {empty || (on && denied.length) ? 'Something missing? ' : ''}
+        {ANDROID
+          ? 'The app of your watch, or Google Fit, has to share it with Health Connect. There you also choose what comes here.'
+          : `You choose what it may read and save in Health: your picture › Apps › Alter Rebirth.${on && lastSync && !last.workout ? ' For the workouts of your watch, turn on Workouts and Active Energy there.' : ''}`}
       </Text>
     </SheetScroll>
   );

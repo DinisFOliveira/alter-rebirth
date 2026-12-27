@@ -18,16 +18,16 @@ env:
   APK_BRANCH: android-apk
   KEEP_RUNS: 8
 
-concurrency:
-  group: android
-  cancel-in-progress: false
-
 jobs:
   apk:
     name: APK for phones
     if: "!contains(github.event.head_commit.message, 'only emulator')"
     runs-on: ubuntu-24.04
     timeout-minutes: 60
+    # One after the other, or an older one could end up as the newest.
+    concurrency:
+      group: android-apk
+      cancel-in-progress: false
     permissions:
       contents: write
     steps:
@@ -63,6 +63,8 @@ jobs:
       - uses: actions/checkout@v7
         with:
           persist-credentials: false
+      - name: Somebody to put data in Health Connect
+        run: node .github/android-check/health/prepare.cjs
       - uses: ./.github/android-check/build
         with:
           abi: x86_64
