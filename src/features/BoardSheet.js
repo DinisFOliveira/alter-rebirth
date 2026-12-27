@@ -9,6 +9,7 @@ import { monthName } from './cardRules';
 import { Button, Card, Segments } from './components';
 import { metalOf } from './metals';
 import { askDelete, dayName, moneyStyles as ui, TextLink } from './moneyUi';
+import { ANDROID, NEWEST_APK } from './phone';
 import { shortDate } from './plan';
 import { looks, monthDays, raceOf } from './race';
 import RaceChart, { Badge } from './RaceChart';
@@ -137,7 +138,7 @@ function Group({ board, live, today, onClose }) {
           {live.error}
         </Text>
       ) : null}
-      <Button label="Invite a friend" outline={!alone} color={alone ? undefined : colors.accentText} onPress={() => Share.share({ message: invitation(board.code) }).catch(() => {})} />
+      <Button label="Invite a friend" outline={!alone} color={alone ? undefined : colors.accentText} onPress={() => Share.share({ message: invitation(board.code, { android: NEWEST_APK, needsLink: ANDROID }) }).catch(() => {})} />
       {live.busy || leaving ? (
         <ActivityIndicator color={colors.muted} style={{ height: 44, marginTop: 6 }} />
       ) : (

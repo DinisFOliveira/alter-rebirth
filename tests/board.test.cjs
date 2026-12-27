@@ -599,3 +599,16 @@ test('every row of a muscle says which exercise it came from', () => {
     );
   }
 });
+
+test('the invitation has the app for each phone, and its code can be pasted whole', () => {
+  const both = { iphone: 'https://an.example/iphone', android: 'https://an.example/app.apk' };
+  assert.equal(
+    board.invitation('ABCD2345', both),
+    'Train with me in Alter Rebirth.\n\n1. Get the app\niPhone: https://an.example/iphone\nAndroid: https://an.example/app.apk\n\n2. In Train, tap Compete with friends and join with the code ABCD-2345'
+  );
+  assert.equal(board.readCode(board.invitation('ABCD2345', both)), 'ABCD2345');
+  // From an iPhone without a link of its own, a link for Android alone would only confuse.
+  assert.ok(!/https/.test(board.invitation('ABCD2345', { iphone: '', android: both.android })));
+  const fromAndroid = board.invitation('ABCD2345', { iphone: '', android: both.android, needsLink: true });
+  assert.ok(fromAndroid.includes('Android: https') && !fromAndroid.includes('iPhone'));
+});
