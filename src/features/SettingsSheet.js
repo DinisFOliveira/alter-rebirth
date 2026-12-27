@@ -3,7 +3,7 @@ import { Alert, Linking, Platform, Pressable, StyleSheet, Switch, Text, TextInpu
 import { Ionicons } from '@expo/vector-icons';
 import { nativeApplicationVersion, nativeBuildVersion } from 'expo-application';
 import { forgetCopies } from './backup';
-import BackupCard, { isStale } from './BackupCard';
+import BackupCard, { wantsBackup } from './BackupCard';
 import ChallengesCard from './ChallengesCard';
 import { GuidePicker, WhyInput } from './CoachCard';
 import { Button, Card, IconButton, KEYBOARD_DONE, KeyboardDoneBar, LinkList, PageSheet } from './components';
@@ -120,7 +120,7 @@ function SettingsBody({ onClose, start }) {
             <HealthRow />
             <LinkList
               items={[
-                { key: 'data', icon: 'cloud-upload', label: 'Your data', sub: 'Backup, restore, erase', value: isStale(state.lastBackupAt) ? 'No recent backup' : undefined, onPress: () => setPage('data') },
+                { key: 'data', icon: 'cloud-upload', label: 'Your data', sub: 'Backup, restore, erase', value: wantsBackup(state) ? 'No recent backup' : undefined, onPress: () => setPage('data') },
                 { key: 'wrong', icon: 'chatbubble-ellipses', color: colors.muted, label: 'Something wrong?', onPress: tellWhatIsWrong },
               ]}
             />
