@@ -90,6 +90,11 @@ export function habitGroups(state, day, counts) {
   return MOMENTS.map(([key, title]) => ({ title, habits: rows.filter((r) => r.group === key).map((r) => r.dot) })).filter((g) => g.habits.length);
 }
 
+/** The same for Android's widget, which is told the next days at once: [{ day, habits }], in one list. */
+export function habitDays(state, today, counts, days = 4) {
+  return Array.from({ length: days }, (_, n) => shiftDay(today, n)).map((day) => ({ day, habits: habitGroups(state, day, counts).flatMap((g) => g.habits) }));
+}
+
 const mix = (a, b, part) =>
   `#${[1, 3, 5]
     .map((i) => {

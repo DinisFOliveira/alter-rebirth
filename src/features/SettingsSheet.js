@@ -11,6 +11,7 @@ import { addDays, dayKey } from './dates';
 import { GUIDES, guideOf } from './guide';
 import { disconnectHealth } from './health';
 import HealthRow from './HealthSheet';
+import { addWidget, useCanAddWidget } from './homeWidget';
 import { haircutStatus } from './life';
 import { hideMoney, showMoney } from './moneyLock';
 import { useNow } from './now';
@@ -74,6 +75,7 @@ function SettingsBody({ onClose, start }) {
   const [why, setWhy] = useState(null); // draft while typing
   const [planOpen, setPlanOpen] = useState(false);
   const [tips, setTips] = useState(null); // {} while the list of tips is open
+  const widget = useCanAddWidget();
   const custom = isCustomPlan(state.plan);
   const meals = state.meals || [];
   const now = useNow();
@@ -116,6 +118,7 @@ function SettingsBody({ onClose, start }) {
             <HealthRow />
             <LinkList
               items={[
+                widget && { key: 'widget', icon: 'apps', color: colors.accent2, label: 'Habits on your Home Screen', sub: 'Tick them without opening the app', onPress: addWidget },
                 { key: 'data', icon: 'cloud-upload', label: 'Your data', sub: 'Backup, restore, erase', value: wantsBackup(state) ? 'No recent backup' : undefined, onPress: () => setPage('data') },
                 { key: 'wrong', icon: 'chatbubble-ellipses', color: colors.muted, label: 'Something wrong?', onPress: tellWhatIsWrong },
                 ANDROID && { key: 'newest', icon: 'download', color: colors.muted, label: 'Get the newest version', sub: 'Your data stays', onPress: () => Linking.openURL(NEWEST_APK).catch(() => {}) },
