@@ -1,8 +1,9 @@
 name: Android
 
-# The app for Android, for whoever has no Android Studio. Push any commit to the branch `android-check`: one job makes
-# the APK for phones and leaves it in the branch `android-apk`, the other opens the app in an emulator, walks through it
-# with made-up data and leaves the pictures in `android-check-shots`, in a folder with the run's number.
+# The app for Android, for whoever has no Android Studio. Push any commit to the branch `android-check`: one job opens the
+# app in an emulator, walks through it with made-up data and leaves the pictures in `android-check-shots`, in a folder with
+# the run's number. With "Launch" in the message another makes the APK for phones and leaves it in the branch `android-apk`,
+# from where the app tells people that there is a newer one.
 # No secret is used. It is signed with the key every React Native project starts with, the same in each run, so a new
 # version installs over the last one. A store would want a key of its own.
 
@@ -21,7 +22,8 @@ env:
 jobs:
   apk:
     name: APK for phones
-    if: "!contains(github.event.head_commit.message, 'only emulator')"
+    # Whoever has the app is told about it: only what is really going out.
+    if: contains(github.event.head_commit.message, 'Launch')
     runs-on: ubuntu-24.04
     timeout-minutes: 60
     # One after the other, or an older one could end up as the newest.
@@ -46,6 +48,7 @@ jobs:
           cp alter-rebirth.apk "$work/"
           cd "$work"
           printf 'Alter Rebirth for Android, build %s, from %s\n' "$GITHUB_RUN_NUMBER" "$GITHUB_SHA" > README.md
+          printf '{ "build": %s }\n' "$GITHUB_RUN_NUMBER" > build.json
           git init -q
           git config user.name android-check
           git config user.email android-check@localhost

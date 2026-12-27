@@ -27,10 +27,13 @@ runs:
         restore-keys: gradle-${{ inputs.abi }}-
     - shell: bash
       run: npm ci
+    # "only update" in the message: an old build, to see that the app says there is a newer one.
     - name: Generate the native project
       shell: bash
+      env:
+        BUILD: ${{ contains(github.event.head_commit.message, 'only update') && 1 || github.run_number }}
       run: |
-        node -e 'const fs = require("fs"); const app = JSON.parse(fs.readFileSync("app.json")); app.expo.android.versionCode = Number(process.env.GITHUB_RUN_NUMBER); fs.writeFileSync("app.json", JSON.stringify(app, null, 2))'
+        node -e 'const fs = require("fs"); const app = JSON.parse(fs.readFileSync("app.json")); app.expo.android.versionCode = Number(process.env.BUILD); fs.writeFileSync("app.json", JSON.stringify(app, null, 2))'
         npx expo prebuild --platform android --clean --no-install
     - name: Build
       shell: bash

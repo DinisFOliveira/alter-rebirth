@@ -24,6 +24,7 @@ import { fireOf } from '../fire';
 import GoalSheet from '../GoalSheet';
 import HabitIcon from '../HabitIcon';
 import { NewCardBanner } from '../MonthCards';
+import NewestApp from '../NewestApp';
 import { beenHere, goodThing } from '../hardDays';
 import { moodNow } from '../insights';
 import { stages, STATS, STAT_KEYS, stageIndexFor, wornStage } from '../alter';
@@ -299,6 +300,7 @@ export default function TodayScreen() {
       </Title>
       <AlterNote now={now} />
 
+      <NewestApp />
       <VacationBanner />
       {away ? <AwayCard gap={away} today={today} /> : <NeverMissTwice prog={prog} today={today} quiet={!!guide} why={state.prefs?.why} />}
       {/* One voice at a time: your coach takes the place of the warnings, and support has none. */}

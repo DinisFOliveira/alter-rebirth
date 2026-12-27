@@ -10,7 +10,7 @@ const path = require('node:path');
 const [, , apk, out] = process.argv;
 const APP = JSON.parse(fs.readFileSync('app.json', 'utf8')).expo.android.package;
 const SERVER = 'https://alter-rebirth-leaderboard.krackeyy.workers.dev';
-const only = /only (new|pages|keyboard|board|data|health|remind)/.exec(process.env.MESSAGE || '')?.[1];
+const only = /only (new|pages|keyboard|board|data|health|remind|update)/.exec(process.env.MESSAGE || '')?.[1];
 fs.mkdirSync(out, { recursive: true });
 const report = [];
 const log = (...said) => {
@@ -159,6 +159,17 @@ async function ask(where, method, body, key) {
         await tap(new RegExp(`^${tab}, tab`), 1800);
         shot(`new-3-${tab.toLowerCase()}`);
       }
+    });
+  }
+
+  if (only === 'update') {
+    await step('it says there is a newer version', async () => {
+      await seed();
+      await start(9000);
+      await tap(/^Today, tab/, 4000);
+      shot('update-1');
+      await tap('Get the newest version', 6000);
+      shot('update-2');
     });
   }
 

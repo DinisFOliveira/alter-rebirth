@@ -77,3 +77,8 @@ test('saves that come together leave the last one whole', async () => {
   await Promise.all([storage.setItem('data', 'b'.repeat(900000)), storage.setItem('data', longer)]);
   assert.equal(await storage.getItem('data'), longer);
 });
+
+test('a newer version is one with a higher number, and only when both are known', () => {
+  const { isNewer } = createApp().feature('phone');
+  assert.deepEqual([isNewer('6', 7), isNewer('7', 7), isNewer('8', 7), isNewer(null, 7), isNewer('6', 0), isNewer('6', NaN)], [true, false, false, false, false, false]);
+});
