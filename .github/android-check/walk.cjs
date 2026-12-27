@@ -127,7 +127,7 @@ async function seed(change) {
   shell(`sqlite3 ${DB} < /data/local/tmp/seed.sql && chown $(stat -c %u:%g ${DB}) ${DB}*`);
   return text.length;
 }
-const value = (key) => shell(`sqlite3 ${DB} "SELECT value FROM catalystLocalStorage WHERE key='${key}'"`).replace(/\r?\n$/, '');
+const value = (key) => shell(`sqlite3 -cmd '.timeout 8000' ${DB} "SELECT value FROM catalystLocalStorage WHERE key='${key}'"`).replace(/\r?\n$/, '');
 function savedText() {
   const first = value(KEY);
   const count = Number(/^#parts:(\d+)/.exec(first)?.[1] || 0);
