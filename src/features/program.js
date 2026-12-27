@@ -31,7 +31,7 @@ export function coreIdsOn(state, day) {
 export const wholeCore = (state, day) => (day >= dayKey() ? coreHabitIds(state) : coreIdsOn(state, day)).filter((id) => !isPaused(state, id, day));
 
 /** Of these core habits, the ones that count on a day: only a few in exams, and never one that isn't in your core. */
-function counted(state, day, core) {
+export function coreIn(state, day, core) {
   const exams = core.length > 1 ? examsOn(state, day) : null;
   if (!exams) return core;
   const few = core.filter((id) => exams.ids?.includes(id));
@@ -39,7 +39,7 @@ function counted(state, day, core) {
 }
 
 /** The core habits that decide a day. */
-export const coreFor = (state, day) => counted(state, day, wholeCore(state, day));
+export const coreFor = (state, day) => coreIn(state, day, wholeCore(state, day));
 
 /** A day with no core habits isn't judged: it can't be perfect and it isn't a miss. */
 export const hasCore = (state, day) => coreFor(state, day).length > 0;
@@ -53,12 +53,12 @@ function coreBefore(state, day) {
 
 /**
  * True when every core habit for that day was done. On a day you changed them the old ones do too: adding
- * one late doesn't spoil a day you had already finished.
+ * one late doesn't spoil a day you had already finished. `core`: the ones that decide it, when you have them already.
  */
-export function isPerfectDay(state, day) {
+export function isPerfectDay(state, day, core = coreFor(state, day)) {
   const done = state.completions[day] || [];
   const all = (ids) => ids.length > 0 && ids.every((id) => done.includes(id));
-  return all(coreFor(state, day)) || all(counted(state, day, coreBefore(state, day)));
+  return all(core) || all(coreIn(state, day, coreBefore(state, day)));
 }
 
 /**
