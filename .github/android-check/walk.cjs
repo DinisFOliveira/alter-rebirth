@@ -25,11 +25,16 @@ const sleep = (ms) => new Promise((done) => setTimeout(done, ms));
 
 const shot = (name) => fs.writeFileSync(path.join(out, `${name}.png`), execFileSync('adb', ['exec-out', 'screencap', '-p'], { maxBuffer: 64e6, timeout: 60000 }));
 
-/** Everything on the screen: [{ text, label, x, y, top, bottom }]. */
+/**
+ * Everything on the screen: [{ text, label, x, y, top, bottom }]. Android only reads a screen that stands still, so the
+ * phone here asks for less motion (disable-animations in android.yml), which the app listens to.
+ */
 function seen() {
   for (let tries = 0; tries < 4; tries += 1) {
     try {
-      shell('uiautomator dump /sdcard/ui.xml');
+      shell('rm -f /sdcard/ui.xml');
+      const said = shell('uiautomator dump /sdcard/ui.xml 2>&1 || true').trim();
+      if (!/dumped to/.test(said)) throw new Error(said);
       const xml = shell('cat /sdcard/ui.xml');
       const plain = (s) => s.replace(/&quot;/g, '"').replace(/&apos;/g, "'").replace(/&lt;/g, '<').replace(/&gt;/g, '>').replace(/&#(\d+);/g, (_, n) => String.fromCodePoint(n)).replace(/&amp;/g, '&');
       return [...xml.matchAll(/<node [^>]*>/g)].map(([node]) => {
@@ -395,7 +400,23 @@ async function ask(where, method, body, key) {
     });
   }
 
-  fs.writeFileSync(path.join(out, 'log.txt'), adb('logcat', '-d', '-v', 'time', '*:S', 'ReactNativeJS:V', 'ReactNative:W', 'AndroidRuntime:E', 'unknown:reactnative:W').slice(-60000));
+  if (!only) {
+    await step('with motion, the alter is alive', async () => {
+      for (const scale of ['window_animation_scale', 'transition_animation_scale', 'animator_duration_scale']) shell(`settings put global ${scale} 1`);
+      await seed();
+      await start(9000);
+      shot('alive-1');
+      await sleep(1500);
+      shot('alive-2');
+      if (fs.readFileSync(path.join(out, 'alive-1.png')).equals(fs.readFileSync(path.join(out, 'alive-2.png')))) throw new Error('nothing moved');
+      // Up with the finger, as a person leaves the cover.
+      shell('input swipe 540 1900 540 600 250');
+      await sleep(2500);
+      shot('alive-3');
+    });
+  }
+
+  fs.writeFileSync(path.join(out, 'log.txt'), adb('logcat', '-d', '-v', 'time', '*:S', 'ReactNativeJS:V', 'ReactNative:W', 'AndroidRuntime:E').slice(-60000));
   fs.writeFileSync(path.join(out, 'report.txt'), `${report.join('\n')}\n`);
   process.exit(failed ? 1 : 0);
 })().catch((e) => {
