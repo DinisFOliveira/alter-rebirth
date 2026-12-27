@@ -393,6 +393,26 @@ test('the news', () => {
   board.newsBetween(group, odd, today);
 });
 
+test('the body opens with muscles nobody trained yet', () => {
+  const drawn = createApp({ mocks: { react: { useState: (first) => [first, () => {}] } } });
+  const show = (members) => {
+    const some = { ...group, members };
+    const page = drawn.feature('BoardBody').default({ board: some, look: race.looks(some), today, table: () => null });
+    const labels = [];
+    const walk = (el) => {
+      if (!el?.props) return;
+      if (typeof el.props.accessibilityLabel === 'string') labels.push(el.props.accessibilityLabel);
+      [el.props.children].flat(Infinity).forEach(walk);
+    };
+    walk(page);
+    return labels.join('; ');
+  };
+  const only = (id, name, lifts) => member(id, name, lifts, 1, 5);
+  assert.match(show([only('me', 'Ann', { 'Bench press': [80, 5] }), only('x', 'Bob', { 'Bench press': [90, 5] })]), /chest: Bob.*Quads: nobody/i);
+  assert.match(show([only('me', 'Ann', { Squat: [80, 5] }), only('x', 'Bob', { Squat: [80, 5] })]), /Quads: Ann and Bob/);
+  assert.match(show([only('me', 'Ann', {}), only('x', 'Bob', {})]), /Quads: nobody/);
+});
+
 test('codes, invitations and the group shown before you join one', () => {
   for (const t of ['ABCD2345', 'abcd-2345', ' abcd 2345 ', board.invitation('ABCD2345'), 'code: ABCD-2345.'])
     assert.equal(board.readCode(t), 'ABCD2345', t);
