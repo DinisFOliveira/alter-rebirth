@@ -31,8 +31,14 @@ async function ask(path, method, body, key) {
   throw new AccountError(...(PROBLEMS[data?.error] || ['net', 'The leaderboard had a problem. Try again later.']));
 }
 
+/** The answer, when it has the group in it. Anything else stops here: kept, it would break the tables every time the app opens. */
+function withGroup(data) {
+  if (Array.isArray(data?.members) && data.members.every((m) => m?.id && m.name && typeof m.name === 'string' && m.scores)) return data;
+  throw new AccountError('net', `${NAME} sent something the app couldn’t read. Try again later.`);
+}
+
 async function enter(path, name, scores) {
-  const { code, id, key, members } = await ask(path, 'POST', { name, scores });
+  const { code, id, key, members } = withGroup(await ask(path, 'POST', { name, scores }));
   try {
     await store.save({ code, key });
   } catch {
@@ -56,7 +62,7 @@ export const groupKey = async (code) => {
 export async function sendScores({ code, name }, scores) {
   const saved = await store.read();
   if (saved?.code !== code) throw new AccountError('out', PROBLEMS.out[1]);
-  return (await ask(`/${code}/scores`, 'POST', { name, scores }, saved.key)).members;
+  return withGroup(await ask(`/${code}/scores`, 'POST', { name, scores }, saved.key)).members;
 }
 
 /** Takes you, and all you sent, off the server. */

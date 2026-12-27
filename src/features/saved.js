@@ -105,12 +105,12 @@ export const copyDay = async () => (!(__DEV__ && (await demoOn())) && (await rea
 export async function goBackToCopy() {
   const [now, copy] = [await read(KEY), await read(COPY_KEY)];
   if (!copy) return;
-  if (now) {
-    await AsyncStorage.setItem(UNREAD_KEY, now);
-    await AsyncStorage.setItem(COPY_KEY, now);
-    await AsyncStorage.setItem(COPY_DAY_KEY, dayKey());
-  }
+  if (now) await AsyncStorage.setItem(UNREAD_KEY, now);
+  // The copy is replaced last: with no room left halfway, both are still there.
   await AsyncStorage.setItem(KEY, copy);
+  if (!now) return;
+  await AsyncStorage.setItem(COPY_KEY, now);
+  await AsyncStorage.setItem(COPY_DAY_KEY, dayKey());
 }
 
 /** Starting over means it: the copies go too. */

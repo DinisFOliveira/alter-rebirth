@@ -615,6 +615,11 @@ test('the app itself, against this server', async () => {
   assert.equal(me.members[0].name, 'Dot 💪🏽');
   assert.ok(calls.every(([u]) => u.startsWith(URL0 + '/groups')));
   const myKey = chain.leaderboard;
+  // the name you typed and your scores, and nothing else
+  const [, asked] = calls[0];
+  assert.deepStrictEqual(Object.keys(asked.headers), ['Content-Type']);
+  assert.deepStrictEqual(JSON.parse(asked.body), { name: 'Dot 💪🏽', scores: mine });
+  assert.deepStrictEqual(Object.keys(mine).sort(), ['lifts', 'past', 'records', 'week', 'weeks']);
   assert.equal(JSON.parse(myKey).code, me.code);
   // a friend's phone has its own Keychain; the code comes out of the invitation
   delete chain.leaderboard;
@@ -670,6 +675,14 @@ test('the app itself, against this server', async () => {
   // Cloudflare's own page when the free requests of the day are over, and no connection
   trouble = () => new Response('<html>error code: 1027</html>', { status: 429 });
   await says(boardApi.startGroup('Eve', mine), 'net');
+  // an answer without the group in it is never kept: the tables would break on it
+  for (const odd of [null, 5, [], {}, { members: null }, { members: {} }, { members: [null] }, { members: [{ id: 'a', name: 'A' }] }, { members: [{ id: 'a', scores: {} }] }]) {
+    trouble = () => new Response(JSON.stringify(odd), { status: 200 });
+    await says(boardApi.startGroup('Eve', mine), 'net');
+    chain.leaderboard = myKey;
+    await says(boardApi.sendScores({ code, name: 'Dot' }, mine), 'net');
+    delete chain.leaderboard;
+  }
   trouble = () => {
     throw new TypeError('offline');
   };

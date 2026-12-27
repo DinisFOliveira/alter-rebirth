@@ -35,7 +35,11 @@ function Sync({ state, today }) {
   const text = JSON.stringify(mine);
   // The sample group (see demo.js) has no server behind it: only you change in it.
   const real = board.sample ? null : board;
-  const live = useLive(real?.at, FRESH, async () => syncBoard(real.code, await sendScores(real, mine), text));
+  const tried = useRef(board.sent); // what went out last, with or without an answer
+  const live = useLive(real?.at, FRESH, async () => {
+    tried.current = text;
+    syncBoard(real.code, await sendScores(real, mine), text);
+  });
   const latest = useRef(live.refresh);
   useEffect(() => {
     latest.current = live.refresh;
@@ -47,10 +51,9 @@ function Sync({ state, today }) {
   useEffect(() => () => setBoardLive(null), []);
 
   // A finished workout goes out at once: that is when you want to know. One that comes from the watch with the app closed is sent by
-  // the iPhone's own look (the orders below carry it), or when you open the app.
-  const tried = useRef(board.sent);
+  // the iPhone's own look (the orders below carry it), or when you open the app. One at a time: a second one could get there first.
   useEffect(() => {
-    if (text === board.sent || text === tried.current || AppState.currentState !== 'active') return;
+    if (busy || text === board.sent || text === tried.current || AppState.currentState !== 'active') return;
     tried.current = text;
     if (real) latest.current();
     else syncBoard(board.code, withMine(board, mine).members, text);

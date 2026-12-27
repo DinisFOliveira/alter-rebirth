@@ -429,6 +429,21 @@ test('codes, invitations and the group shown before you join one', () => {
   assert.deepStrictEqual(mine.past.Squat, [...Array(7).fill(206.7), 116.7, ...Array(4).fill(128.3)]); // the old best runs out
 });
 
+test('a record on an exercise that only a newer version of the app has breaks nothing', () => {
+  const newer = member('x', 'Bob', { 'Brand new lift': [50, 5] }, 1, 5, 2);
+  newer.scores.records.last = [
+    ['Brand new lift', '2026-12-22', 50, 5, 45, 5],
+    ['Squat', '2026-12-21', 100, 5, 95, 5],
+  ];
+  const some = { ...group, members: [group.members[0], newer] };
+  assert.deepStrictEqual(
+    board.latestRecords(some, today).filter((n) => !n.me).map((n) => n.lift),
+    ['Squat'],
+  );
+  assert.equal(board.monthTable(some, today).length, 2);
+  board.bodyOf(some);
+});
+
 test('how far to the next place', () => {
   assert.deepStrictEqual(board.standing(board.weekTable(group, today), 'week'), { place: '2nd', text: '10 sets behind Bob' });
   assert.deepStrictEqual(board.standing(board.liftTable(group, 'Bench press'), 'lifts'), { place: '2nd', text: '10 kg behind Bob' });
