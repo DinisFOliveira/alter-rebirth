@@ -139,10 +139,10 @@ export default function HabitList({ today, now, back = false, days, coreIds, day
   return (
     <View style={styles.wrap}>
       <View style={styles.top}>
-        <Text style={styles.heading} accessibilityRole="header">
+        <Text style={styles.heading} accessibilityRole="header" maxFontSizeMultiplier={1.35}>
           Habits
         </Text>
-        <Text style={styles.count} accessibilityLabel={`${doneCount} of ${asked.length} done ${back ? 'yesterday' : 'today'}`}>
+        <Text style={styles.count} maxFontSizeMultiplier={1.35} accessibilityLabel={`${doneCount} of ${asked.length} done ${back ? 'yesterday' : 'today'}`}>
           {doneCount}/{asked.length}
         </Text>
         <View style={{ flex: 1 }} />
@@ -159,7 +159,9 @@ export default function HabitList({ today, now, back = false, days, coreIds, day
             style={[styles.chip, coreOnly && styles.chipOn]}
           >
             <Ionicons name="star" size={12} color={coreOnly ? colors.text : colors.accentText} />
-            <Text style={[styles.chipText, coreOnly && { color: colors.text }]}>Core only</Text>
+            <Text style={[styles.chipText, coreOnly && { color: colors.text }]} maxFontSizeMultiplier={1.2}>
+              Core only
+            </Text>
           </Pressable>
         ) : null}
         {onAdd ? (

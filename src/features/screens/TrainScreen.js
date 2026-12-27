@@ -598,7 +598,7 @@ const styles = accentStyles(() => ({
   startRow: { flexDirection: 'row', gap: 8, marginTop: 14 },
   time: { minWidth: 68, minHeight: MIN_TAP, borderRadius: 14, borderWidth: 1, borderColor: colors.border, backgroundColor: colors.cardAlt, alignItems: 'center', justifyContent: 'center' },
   timeText: { color: colors.text, fontSize: 14, ...numBold },
-  links: { flexDirection: 'row', justifyContent: 'space-between', marginTop: 6 },
+  links: { flexDirection: 'row', flexWrap: 'wrap', justifyContent: 'space-between', columnGap: 16, marginTop: 6 },
   linkBtn: { flexDirection: 'row', alignItems: 'center', gap: 5, minHeight: MIN_TAP },
   link: { color: colors.accentText, fontSize: 15, fontWeight: '600' },
   historyRow: { flexDirection: 'row', alignItems: 'center', minHeight: MIN_TAP + 8, borderTopWidth: 1, borderTopColor: colors.border, marginTop: 8, paddingTop: 8 },

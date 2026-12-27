@@ -382,8 +382,10 @@ export default function CaloriesView() {
           ].map(([label, got, want, color]) => (
             <View key={label} style={styles.macro} accessible accessibilityLabel={`${label}: ${Math.round(got)}${goal ? ` of ${want}` : ''} grams`}>
               <View style={styles.macroRow}>
-                <Text style={styles.macroLabel}>{label}</Text>
-                <Text style={styles.macroValue}>
+                <Text style={styles.macroLabel} maxFontSizeMultiplier={1.25}>
+                  {label}
+                </Text>
+                <Text style={styles.macroValue} maxFontSizeMultiplier={1.25}>
                   {Math.round(got)}
                   <Text style={styles.macroOf}>{goal ? ` / ${want} g` : ' g'}</Text>
                 </Text>
@@ -805,7 +807,7 @@ const styles = accentStyles(() => ({
   macroLabel: { color: colors.muted, fontSize: 13, fontWeight: '600' },
   macroValue: { color: colors.text, fontSize: 15, ...numBold },
   macroOf: { color: colors.muted, fontSize: 12, fontWeight: '600' },
-  plateNote: { color: colors.muted, fontSize: 12, lineHeight: 16, height: 32 },
+  plateNote: { color: colors.muted, fontSize: 12, lineHeight: 16, minHeight: 32 },
   verdict: { flexDirection: 'row', alignItems: 'center', gap: 7, height: 32 },
   verdictDot: { width: 9, height: 9, borderRadius: 5 },
   verdictText: { color: colors.text, fontSize: 14, fontWeight: '700', flexShrink: 1 },

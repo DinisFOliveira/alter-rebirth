@@ -48,7 +48,7 @@ export default function PerfectDays({ onYear }) {
             const on = v === view;
             return (
               <Pressable key={v.key} onPress={() => setPref('perfectView', v.key)} accessibilityRole="tab" aria-selected={on} style={[styles.tab, on && styles.tabOn]}>
-                <Text style={[styles.tabText, on && { color: colors.text }]}>{v.key === 'plan' && !followsPlan(state) ? 'Year' : v.label}</Text>
+                <Text style={[styles.tabText, on && { color: colors.text }]} maxFontSizeMultiplier={1.25} numberOfLines={1}>{v.key === 'plan' && !followsPlan(state) ? 'Year' : v.label}</Text>
               </Pressable>
             );
           })}
@@ -225,8 +225,12 @@ function CalendarView({ state }) {
                   accessibilityLabel={`${shortDate(d)}: ${c.label}`}
                   accessibilityState={{ selected: d === day }}
                 >
-                  <Text style={[styles.cellDate, COUNTED.includes(s) && { color: colors.text }]}>{parseDay(d).getDate()}</Text>
-                  <Text style={styles.cellMark}>{c.mark}</Text>
+                  <Text style={[styles.cellDate, COUNTED.includes(s) && { color: colors.text }]} maxFontSizeMultiplier={1.3}>
+                    {parseDay(d).getDate()}
+                  </Text>
+                  <Text style={styles.cellMark} maxFontSizeMultiplier={1.2}>
+                    {c.mark}
+                  </Text>
                 </Pressable>
               );
             })}

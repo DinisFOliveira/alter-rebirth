@@ -32,14 +32,14 @@ export default function NextHabit({ state, now }) {
         {habit ? <HabitIcon habit={habit} /> : <Text style={styles.emoji}>{emoji}</Text>}
         <View style={{ flex: 1 }}>
           {small ? (
-            <Text style={styles.small} numberOfLines={1}>
+            <Text style={styles.small} numberOfLines={2}>
               {small}
             </Text>
           ) : null}
           <Text style={styles.title} numberOfLines={1}>
             {title}
           </Text>
-          <Text style={styles.why} numberOfLines={1}>
+          <Text style={styles.why} numberOfLines={2}>
             {why}
           </Text>
         </View>

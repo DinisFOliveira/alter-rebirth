@@ -182,7 +182,9 @@ export default function MonthCards({ today }) {
       <ScrollView ref={scroll} horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={styles.row} style={styles.scroll}>
         <View style={styles.next} accessible accessibilityLabel={`${monthName(month)}: your card comes in ${left} ${left === 1 ? 'day' : 'days'}`}>
           <Ionicons name="lock-closed" size={18} color={colors.muted} />
-          <Text style={styles.nextName}>{monthName(month)}</Text>
+          <Text style={styles.nextName} maxFontSizeMultiplier={1.2}>
+            {monthName(month)}
+          </Text>
           <Text style={styles.muted}>
             {left} {left === 1 ? 'day' : 'days'} left
           </Text>
