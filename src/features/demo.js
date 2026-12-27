@@ -1,6 +1,6 @@
 /**
  * Made-up data for trying the app out in development (Expo Go and localhost): four and a half months of someone
- * who sticks to about three quarters of it. Nobody real is behind these numbers. It never goes into a build, see
+ * who sticks to about three quarters of it, or to nearly all (GREAT). Nobody real is behind these numbers. It never goes into a build, see
  * saved.js. Everything agrees with everything else: a ticked Gym has its workout, a hit Protein has its food.
  *
  * A new feature that needs data to be seen adds it here, and DEMO_VERSION goes up so everyone gets it.
@@ -21,10 +21,11 @@ import { placesOf, pointsFor, pointsIn, worth } from './strongest';
 import { exerciseInfo, fromLibrary, makeSession } from './training';
 import { STEPS, walletTotal } from './wallet';
 
-export const DEMO_VERSION = 29;
+export const DEMO_VERSION = 31;
 
 const DAYS = 135;
 const GOOD = 0.75; // of the days; on the others some things still get done, which makes it about 75% in all
+export const GREAT = 0.97; // the other person you can ask for: every level reached, so every alter is there to see
 const DAY_MS = 24 * 60 * 60 * 1000;
 
 /** A group for the leaderboard: three friends who do most of the same lifts, one stronger and two getting there. */
@@ -191,8 +192,10 @@ const habitOf = (name) => {
 };
 
 /** The plain saved state, as if the app had written it: `now` decides how much of today has happened. */
-function makeUp(seed, now) {
+function makeUp(seed, now, share) {
   const { chance, between, whole, pick, around } = dice(seed);
+  /** How often something gets done on a good day: with GREAT, it is missed ten times less. */
+  const often = (p) => (share < GREAT ? p : 1 - (1 - p) / 10);
   const today = dayKey(now);
   const first = shiftDay(today, 1 - DAYS);
   const minute = now.getHours() * 60 + now.getMinutes();
@@ -211,7 +214,7 @@ function makeUp(seed, now) {
     const p = i >= badWeek && i < badWeek + 6 ? 0.3 : weekday === 6 ? 0.66 : weekday === 0 ? 0.74 : 0.87;
     return { day, i, weekday, share: i / (DAYS - 1), luck: p - between(0, 1), away: day >= holiday.from && day <= holiday.to };
   });
-  const enough = days.map((d) => d.luck).sort((a, b) => b - a)[Math.round(DAYS * GOOD)];
+  const enough = days.map((d) => d.luck).sort((a, b) => b - a)[Math.round(DAYS * share)];
   for (const d of days) d.good = d.luck > enough || d.i >= DAYS - 3;
 
   const habits = [...Object.keys(HABITS), ...Object.keys(COUNTED), ...Object.keys(WEEKLY)].map(habitOf);
@@ -282,10 +285,10 @@ function makeUp(seed, now) {
   // ----- Sleep -----
   const sleep = {};
   for (const { day, good, weekday } of days) {
-    if (!chance(good ? 0.94 : 0.75)) continue;
+    if (!chance(good ? often(0.94) : 0.75)) continue;
     const free = weekday === 0 || weekday === 6;
     const up = around(free ? 530 : 440, 28);
-    const slept = good ? around(462, 45) : around(395, 60);
+    const slept = good ? around(462, share < GREAT ? 45 : 20) : around(395, 60);
     const wake = Math.round(up / 5) * 5;
     const night = { bed: fromMin((((Math.round((up - slept) / 5) * 5) % 1440) + 1440) % 1440), wake: fromMin(wake) };
     if (!past(day, wake + 10)) continue;
@@ -299,7 +302,7 @@ function makeUp(seed, now) {
   let turn = 0;
   for (const { day, good, away, weekday, share } of days) {
     const planned = [1, 2, 4, 5].includes(weekday);
-    if (day === today || away || !(planned ? chance(good ? 0.9 : 0.45) : weekday === 6 && chance(0.18))) continue;
+    if (day === today || away || !(planned ? chance(good ? often(0.9) : 0.45) : weekday === 6 && chance(0.18))) continue;
     const plan = program.days[turn % program.days.length];
     turn += 1;
     const w = makeSession(program, plan.id);
@@ -330,7 +333,7 @@ function makeUp(seed, now) {
     for (const name of ['Creatine', WATER_HABIT, 'Read', 'Meditate', SKINCARE]) {
       const { good: up, bad: down } = HABITS[name];
       const at = timeOf(name);
-      if (!chance((good ? up : down) * (away ? 0.6 : 1))) continue;
+      if (!chance((good ? often(up) : down) * (away ? 0.6 : 1))) continue;
       if (name === 'Creatine' && day === today) continue; // left for you: the tick that can make today perfect
       if (name === SKINCARE) {
         if (past(day, at)) parts[day] = { [habitOf(name).id]: ['am', 'pm'] };
@@ -342,7 +345,7 @@ function makeUp(seed, now) {
       const { at, days: on } = COUNTED[name];
       if (chance((on[weekday] ?? 0) * (away ? 0.3 : 1) * (good ? 1 : 0.6))) tick(day, name, around(toMin(at), 40));
     }
-    for (const name in WEEKLY) if (weekday === WEEKLY[name] && day !== today && chance(0.78)) tick(day, name, around(1020, 90));
+    for (const name in WEEKLY) if (weekday === WEEKLY[name] && day !== today && chance(often(0.78))) tick(day, name, around(1020, 90));
   }
   // Water: the days with the habit ticked got to its goal, the others stopped short. Dice of its own, so the rest stays as it was.
   const water = {};
@@ -360,7 +363,7 @@ function makeUp(seed, now) {
   const walk = dice(seed + 2);
   for (const { day, good, away } of days) {
     const { good: up, bad: down, at } = HABITS[STEPS_HABIT];
-    if (walk.chance((good ? up : down) * (away ? 0.8 : 1))) tick(day, STEPS_HABIT, walk.around(toMin(at), 70));
+    if (walk.chance((good ? often(up) : down) * (away ? 0.8 : 1))) tick(day, STEPS_HABIT, walk.around(toMin(at), 70));
   }
   // Read is one tick away from its next milestone: ticking it today brings the party.
   const read = habitOf('Read').id;
@@ -505,14 +508,14 @@ function makeUp(seed, now) {
     // Nothing made up ever sends a notification or covers the screen at night. On the way to an earlier bedtime.
     reminders: { on: false, times: {}, off: {}, nightOff: true, schedule: { bed: '23:45', wake: '07:30', goal: '23:00', since: shiftDay(today, -1), moved: true } },
     lastBackupAt: now.getTime() - 2 * DAY_MS,
-    prefs: { coreOnly: false, gymMonthly: 29.9, alterStyle: 'themed', guide: 'coach' },
+    prefs: { coreOnly: false, gymMonthly: 29.9, alterStyle: 'default', guide: 'coach' },
   };
 }
 
-/** Everything already reached counts as celebrated, so the app opens without a queue of old parties. */
-export function demoState(migrate, stamp, now = new Date(), seed = Math.floor(Math.random() * 2 ** 32)) {
+/** Everything already reached counts as celebrated, so the app opens without a queue of old parties. `share`: of the days that go well. */
+export function demoState(migrate, stamp, now = new Date(), seed = Math.floor(Math.random() * 2 ** 32), share = GOOD) {
   const today = dayKey(now);
-  const state = { ...migrate(makeUp(seed, now)), demo: stamp };
+  const state = { ...migrate(makeUp(seed, now, share)), demo: stamp };
   const times = {};
   for (const list of Object.values(state.completions)) for (const id of list) times[id] = (times[id] || 0) + 1;
   state.habits = state.habits.map((h) => ({ ...h, cheered: milestoneAt(times[h.id] || 0).last }));

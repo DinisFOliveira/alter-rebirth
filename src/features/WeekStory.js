@@ -142,7 +142,7 @@ export function StoryPage({ story, index, on = true, still, width, height, inset
   return (
     <Animated.View style={[StyleSheet.absoluteFill, { opacity: fade }]} pointerEvents={on ? 'auto' : 'none'} accessibilityElementsHidden={!on} importantForAccessibility={on ? 'auto' : 'no-hide-descendants'}>
       <View style={StyleSheet.absoluteFill} pointerEvents="none">
-        <Back page={page} width={width} height={height} />
+        <Back page={page} stage={story.pages[story.pages.length - 1].stage} width={width} height={height} />
       </View>
       <Pressable
         onPress={tap}

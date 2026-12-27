@@ -134,7 +134,7 @@ test('two years of cards are quick', () => {
 });
 
 test('text and buttons can be read in the colours of every level', () => {
-  for (const look of ['default', 'minimal', 'themed', 'mythic']) {
+  for (const look of ['default', 'minimal', 'themed', 'angel']) {
     assert.equal(theme.accentsOf(look).length, alter.stages(look).length);
     for (const [i, card] of theme.accentsOf(look).entries()) {
       assert.ok(contrast('#FFFFFF', card.fill) >= 4.5, 'fill ' + i);
@@ -142,8 +142,8 @@ test('text and buttons can be read in the colours of every level', () => {
       assert.ok(contrast(card.fill, theme.colors.card) >= 3, 'edge ' + look + i);
     }
   }
-  assert.equal(theme.accentsOf('themed'), theme.accentsOf('mythic'));
-  assert.notEqual(theme.accentsOf('themed')[7].text, theme.accentsOf('default')[7].text);
+  assert.equal(theme.accentsOf('minimal'), theme.accentsOf('angel'));
+  assert.notEqual(theme.accentsOf('themed')[7].text, theme.accentsOf('angel')[7].text);
 });
 
 test('styles follow the colour and are not made again for nothing', () => {

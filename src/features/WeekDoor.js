@@ -1,6 +1,7 @@
 import React, { useState } from 'react';
 import { Pressable, StyleSheet, Text, View } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
+import { stageIndexFor, stages } from './alter';
 import { dayKey } from './dates';
 import { useNow } from './now';
 import { progression } from './progression';
@@ -24,6 +25,7 @@ export function WeekDoor({ end, title, onSeen, onEnd }) {
     onSeen?.(story);
   };
   const line = end ? weekLine(state, end) : '';
+  const was = end ? progression(state, end) : null;
   return (
     <>
       {end ? (
@@ -36,7 +38,7 @@ export function WeekDoor({ end, title, onSeen, onEnd }) {
           style={({ pressed }) => [styles.door, pressed && { opacity: 0.8 }]}
         >
           <View style={StyleSheet.absoluteFill} pointerEvents="none">
-            <Scenery streak={progression(state, end).streak} width={size.w} height={size.h} tag={onSeen ? 'door' : 'lastweek'} />
+            <Scenery streak={was.streak} wall={stages()[stageIndexFor(was.level)]} width={size.w} height={size.h} tag={onSeen ? 'door' : 'lastweek'} />
             <View style={styles.shade} />
           </View>
           <View style={{ flex: 1 }}>

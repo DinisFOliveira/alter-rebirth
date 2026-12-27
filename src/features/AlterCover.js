@@ -111,6 +111,10 @@ export default function AlterCover({ shown, onOpen }) {
   /* eslint-enable react-hooks/refs */
 
   const size = Math.min(width - 48, height * 0.5, 400);
+  // Where the alter ends: it is in the middle of what the name and the hint leave.
+  const above = insets.top + 116;
+  const below = Math.max(insets.bottom, 16) + 48;
+  const floor = ((above + height - below) / 2 + size * 0.46) / height;
   // Only lifting it fades the cover (so the tab shows through gently); the opening fades the content.
   const fade = lift.interpolate({ inputRange: [-height * 0.7, 0], outputRange: [0, 1], extrapolate: 'clamp' });
   const shrink = lift.interpolate({ inputRange: [-height, 0], outputRange: [0.9, 1], extrapolate: 'clamp' });
@@ -128,7 +132,7 @@ export default function AlterCover({ shown, onOpen }) {
       {...pan.panHandlers}
     >
       <View style={StyleSheet.absoluteFill} pointerEvents="none" accessibilityElementsHidden importantForAccessibility="no-hide-descendants">
-        <Scenery streak={prog.streak} width={width} height={height} tag="cover" asleep={night} />
+        <Scenery streak={prog.streak} width={width} height={height} tag="cover" asleep={night} wall={stage} floor={floor} />
       </View>
       <Pressable
         onPress={open}

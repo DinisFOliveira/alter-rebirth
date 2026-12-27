@@ -1,7 +1,9 @@
 /**
- * The themed alters are pictures, each cut into pieces: `base` (no eyes), `eyes` (with where they go, on a sheet of
+ * The shadows and the themed alters are pictures, each cut into pieces: `base` (no eyes), `eyes` (with where they go, on a sheet of
  * 1024), `glow` (its light, blurred, that pulses over it), `near` (head and shoulders, for small places) and `dark`
- * (the black shape while it is locked). The Mythic ones that don't exist yet are the themed ones.
+ * (the black shape while it is locked).
+ * A shadow has its wall too (`whole`), for where it fills a circle: `view` is the middle of that circle on the sheet, and how
+ * close it is. Its `near` is round already, and `rim` is the light on its edge, a tenth bigger on every side.
  */
 const THEMED = [
   {
@@ -92,98 +94,126 @@ const THEMED = [
     dark: require('../../assets/alters/themed/10-dark.webp'),
   },
 ];
-const MYTHIC = {
-  1: {
-    base: require('../../assets/alters/mythic/1.webp'),
-    glow: require('../../assets/alters/mythic/1-glow.webp'),
-    near: require('../../assets/alters/mythic/1-near.webp'),
-    dark: require('../../assets/alters/mythic/1-dark.webp'),
+const SHADOWS = [
+  {
+    base: require('../../assets/alters/default/1.webp'),
+    whole: require('../../assets/alters/default/1-whole.webp'),
+    view: [512, 522, 1.3],
+    rim: require('../../assets/alters/default/1-rim.webp'),
+    glow: require('../../assets/alters/default/1-glow.webp'),
+    near: require('../../assets/alters/default/1-near.webp'),
+    dark: require('../../assets/alters/default/1-dark.webp'),
   },
-  2: {
-    base: require('../../assets/alters/mythic/2.webp'),
-    eyes: require('../../assets/alters/mythic/2-eyes.webp'),
-    box: [418, 405, 190, 49],
-    pupils: [[464, 431], [563, 431]],
-    glow: require('../../assets/alters/mythic/2-glow.webp'),
-    near: require('../../assets/alters/mythic/2-near.webp'),
-    dark: require('../../assets/alters/mythic/2-dark.webp'),
+  {
+    base: require('../../assets/alters/default/2.webp'),
+    whole: require('../../assets/alters/default/2-whole.webp'),
+    view: [512, 522, 1.3],
+    eyes: require('../../assets/alters/default/2-eyes.webp'),
+    box: [347, 568, 315, 84],
+    pupils: [[424, 610], [586, 610]],
+    rim: require('../../assets/alters/default/2-rim.webp'),
+    glow: require('../../assets/alters/default/2-glow.webp'),
+    near: require('../../assets/alters/default/2-near.webp'),
+    dark: require('../../assets/alters/default/2-dark.webp'),
   },
-  3: {
-    base: require('../../assets/alters/mythic/3.webp'),
-    eyes: require('../../assets/alters/mythic/3-eyes.webp'),
-    box: [428, 356, 170, 64],
-    pupils: [[469, 389], [556, 388]],
-    glow: require('../../assets/alters/mythic/3-glow.webp'),
-    near: require('../../assets/alters/mythic/3-near.webp'),
-    dark: require('../../assets/alters/mythic/3-dark.webp'),
+  {
+    base: require('../../assets/alters/default/3.webp'),
+    whole: require('../../assets/alters/default/3-whole.webp'),
+    view: [512, 522, 1.3],
+    eyes: require('../../assets/alters/default/3-eyes.webp'),
+    box: [350, 568, 315, 84],
+    pupils: [[427, 610], [589, 610]],
+    rim: require('../../assets/alters/default/3-rim.webp'),
+    glow: require('../../assets/alters/default/3-glow.webp'),
+    near: require('../../assets/alters/default/3-near.webp'),
+    dark: require('../../assets/alters/default/3-dark.webp'),
   },
-  4: {
-    base: require('../../assets/alters/mythic/4.webp'),
-    eyes: require('../../assets/alters/mythic/4-eyes.webp'),
-    box: [433, 372, 160, 53],
-    pupils: [[468, 399], [555, 400]],
-    glow: require('../../assets/alters/mythic/4-glow.webp'),
-    near: require('../../assets/alters/mythic/4-near.webp'),
-    dark: require('../../assets/alters/mythic/4-dark.webp'),
+  {
+    base: require('../../assets/alters/default/4.webp'),
+    whole: require('../../assets/alters/default/4-whole.webp'),
+    view: [512, 522, 1.3],
+    eyes: require('../../assets/alters/default/4-eyes.webp'),
+    box: [370, 524, 287, 74],
+    pupils: [[437, 561], [589, 561]],
+    rim: require('../../assets/alters/default/4-rim.webp'),
+    glow: require('../../assets/alters/default/4-glow.webp'),
+    near: require('../../assets/alters/default/4-near.webp'),
+    dark: require('../../assets/alters/default/4-dark.webp'),
   },
-  5: {
-    base: require('../../assets/alters/mythic/5.webp'),
-    eyes: require('../../assets/alters/mythic/5-eyes.webp'),
-    box: [424, 394, 177, 58],
-    pupils: [[459, 424], [561, 423]],
-    glow: require('../../assets/alters/mythic/5-glow.webp'),
-    near: require('../../assets/alters/mythic/5-near.webp'),
-    dark: require('../../assets/alters/mythic/5-dark.webp'),
+  {
+    base: require('../../assets/alters/default/5.webp'),
+    whole: require('../../assets/alters/default/5-whole.webp'),
+    view: [512, 522, 1.3],
+    eyes: require('../../assets/alters/default/5-eyes.webp'),
+    box: [365, 501, 296, 79],
+    pupils: [[436, 540], [589, 540]],
+    rim: require('../../assets/alters/default/5-rim.webp'),
+    glow: require('../../assets/alters/default/5-glow.webp'),
+    near: require('../../assets/alters/default/5-near.webp'),
+    dark: require('../../assets/alters/default/5-dark.webp'),
   },
-  6: {
-    base: require('../../assets/alters/mythic/6.webp'),
-    eyes: require('../../assets/alters/mythic/6-eyes.webp'),
-    box: [434, 398, 156, 56],
-    pupils: [[470, 427], [552, 427]],
-    glow: require('../../assets/alters/mythic/6-glow.webp'),
-    near: require('../../assets/alters/mythic/6-near.webp'),
-    dark: require('../../assets/alters/mythic/6-dark.webp'),
+  {
+    base: require('../../assets/alters/default/6.webp'),
+    whole: require('../../assets/alters/default/6-whole.webp'),
+    view: [512, 522, 1.3],
+    eyes: require('../../assets/alters/default/6-eyes.webp'),
+    box: [363, 494, 297, 84],
+    pupils: [[435, 536], [589, 536]],
+    rim: require('../../assets/alters/default/6-rim.webp'),
+    glow: require('../../assets/alters/default/6-glow.webp'),
+    near: require('../../assets/alters/default/6-near.webp'),
+    dark: require('../../assets/alters/default/6-dark.webp'),
   },
-  7: {
-    base: require('../../assets/alters/mythic/7.webp'),
-    eyes: require('../../assets/alters/mythic/7-eyes.webp'),
-    box: [424, 390, 179, 65],
-    pupils: [[466, 423], [557, 423]],
-    glow: require('../../assets/alters/mythic/7-glow.webp'),
-    near: require('../../assets/alters/mythic/7-near.webp'),
-    dark: require('../../assets/alters/mythic/7-dark.webp'),
+  {
+    base: require('../../assets/alters/default/7.webp'),
+    whole: require('../../assets/alters/default/7-whole.webp'),
+    view: [512, 522, 1.3],
+    eyes: require('../../assets/alters/default/7-eyes.webp'),
+    box: [364, 494, 296, 84],
+    pupils: [[435, 536], [589, 536]],
+    rim: require('../../assets/alters/default/7-rim.webp'),
+    glow: require('../../assets/alters/default/7-glow.webp'),
+    near: require('../../assets/alters/default/7-near.webp'),
+    dark: require('../../assets/alters/default/7-dark.webp'),
   },
-  8: {
-    base: require('../../assets/alters/mythic/8.webp'),
-    eyes: require('../../assets/alters/mythic/8-eyes.webp'),
-    box: [408, 392, 206, 57],
-    pupils: [[457, 417], [564, 417]],
-    glow: require('../../assets/alters/mythic/8-glow.webp'),
-    near: require('../../assets/alters/mythic/8-near.webp'),
-    dark: require('../../assets/alters/mythic/8-dark.webp'),
+  {
+    base: require('../../assets/alters/default/8.webp'),
+    whole: require('../../assets/alters/default/8-whole.webp'),
+    view: [512, 478, 1.16],
+    eyes: require('../../assets/alters/default/8-eyes.webp'),
+    box: [364, 494, 296, 84],
+    pupils: [[435, 536], [589, 536]],
+    rim: require('../../assets/alters/default/8-rim.webp'),
+    glow: require('../../assets/alters/default/8-glow.webp'),
+    near: require('../../assets/alters/default/8-near.webp'),
+    dark: require('../../assets/alters/default/8-dark.webp'),
   },
-  9: {
-    base: require('../../assets/alters/mythic/9.webp'),
-    eyes: require('../../assets/alters/mythic/9-eyes.webp'),
-    box: [437, 384, 151, 53],
-    pupils: [[472, 413], [551, 413]],
-    glow: require('../../assets/alters/mythic/9-glow.webp'),
-    near: require('../../assets/alters/mythic/9-near.webp'),
-    dark: require('../../assets/alters/mythic/9-dark.webp'),
+  {
+    base: require('../../assets/alters/default/9.webp'),
+    whole: require('../../assets/alters/default/9-whole.webp'),
+    view: [500, 500, 1.04],
+    eyes: require('../../assets/alters/default/9-eyes.webp'),
+    box: [366, 520, 294, 83],
+    pupils: [[437, 561], [589, 561]],
+    rim: require('../../assets/alters/default/9-rim.webp'),
+    glow: require('../../assets/alters/default/9-glow.webp'),
+    near: require('../../assets/alters/default/9-near.webp'),
+    dark: require('../../assets/alters/default/9-dark.webp'),
   },
-  10: {
-    base: require('../../assets/alters/mythic/10.webp'),
-    eyes: require('../../assets/alters/mythic/10-eyes.webp'),
-    box: [425, 314, 175, 78],
-    pupils: [[463, 352], [566, 353]],
-    glow: require('../../assets/alters/mythic/10-glow.webp'),
-    near: require('../../assets/alters/mythic/10-near.webp'),
-    dark: require('../../assets/alters/mythic/10-dark.webp'),
+  {
+    base: require('../../assets/alters/default/10.webp'),
+    whole: require('../../assets/alters/default/10-whole.webp'),
+    view: [512, 522, 1.3],
+    eyes: require('../../assets/alters/default/10-eyes.webp'),
+    box: [369, 500, 289, 74],
+    pupils: [[436, 537], [591, 537]],
+    rim: require('../../assets/alters/default/10-rim.webp'),
+    glow: require('../../assets/alters/default/10-glow.webp'),
+    near: require('../../assets/alters/default/10-near.webp'),
+    dark: require('../../assets/alters/default/10-dark.webp'),
   },
-};
+];
+const SETS = { default: SHADOWS, themed: THEMED };
 
-/** The picture of a level (`stage` 0 to 9) in a style, or null when that style is drawn by hand. */
-export function pictureOf(style, stage) {
-  if (style === 'mythic') return MYTHIC[stage + 1] ?? THEMED[stage];
-  return style === 'themed' ? THEMED[stage] : null;
-}
+/** The picture of a level (`stage` 0 to 9) in a style, or null when that style is drawn in shapes. */
+export const pictureOf = (style, stage) => SETS[style]?.[stage] ?? null;

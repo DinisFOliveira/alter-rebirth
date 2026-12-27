@@ -75,8 +75,8 @@ function fullState(app, today = '2026-12-23') {
   };
 }
 
-/** The app's own made-up person (src/features/demo.js), about 75% consistent, on the evening of `day`. Moves the clock there. */
-const demoPerson = (app, day = '2026-12-25', seed = undefined) =>
+/** The app's own made-up person (src/features/demo.js), about 75% consistent, on the evening of `day`: the same one on every run. Moves the clock there. */
+const demoPerson = (app, day = '2026-12-25', seed = 7) =>
   app.feature('demo').demoState(app.store.migrate, `demo ${day}`, setNow(day, '22:30'), seed);
 
 /** The state as it was on `day` at `time`: nothing later. Ticks without a time count as done in the evening (20:00). */

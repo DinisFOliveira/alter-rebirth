@@ -1,5 +1,5 @@
 import { stageIndexFor, stages, wornStage } from './alter';
-import { ALTER_STYLES } from './alterStyle';
+import { styleOf } from './alterStyle';
 import { nowHHMM, shiftTime, toMin } from './clock';
 import { addDays, dayKey, shiftDay } from './dates';
 import { MACRO } from './diarySheets';
@@ -226,8 +226,7 @@ export function liveTimer(state, rest) {
 
 /** The alter you wear, in the style you chose: its place (0 to 9), name and colours. */
 export function wornAlter(state, stage) {
-  const chosen = state.prefs?.alterStyle;
-  const style = ALTER_STYLES.some((s) => s.key === chosen) ? chosen : 'default';
+  const style = styleOf(state.prefs?.alterStyle);
   const worn = wornStage(state, stage);
   return { ...stages(style)[worn], style, stage: worn };
 }
@@ -258,11 +257,16 @@ export function alterLook(state, day, today, asleep = false) {
   const s = wornAlter(state, Math.min(stageIndexFor(prog.level), state.seenStage ?? 0));
   const { stage } = s;
   const mood = day === today ? alterMood(state, today, prog.todayPerfect, prog.missedYesterday).key : 'calm';
-  const eyes = stage === 0 ? 'calm' : asleep || mood === 'tired' ? 'tired' : mood === 'proud' || mood === 'fire' || stage === 9 ? 'bright' : 'calm';
+  const perfect = day === today && prog.todayPerfect;
+  const tired = mood === 'tired';
+  let eyes = 'calm';
+  if (stage > 0 && s.ink) eyes = asleep ? 'asleep' : perfect ? 'bright' : tired ? 'tired' : 'calm'; // a shadow's eye burns on a perfect day only
+  else if (stage > 0) eyes = asleep || tired ? 'tired' : mood === 'proud' || mood === 'fire' || stage === 9 ? 'bright' : 'calm';
   return {
-    figure: `${s.style === 'mythic' ? 'themed' : s.style}-${stage + 1}-${eyes}`,
+    figure: `${s.style}-${stage + 1}-${eyes}`,
     label: `Your alter: ${s.name}, level ${prog.level}`,
     // Ends in the grey of the other widgets, so they look like one set side by side.
-    glow: [mix(colors.bg, s.color, 0.1 + 0.02 * stage), mix(colors.bg, s.glow, 0.12 + 0.03 * stage), '#1C1C1E'],
+    // A shadow is black, so its colour has to be the light.
+    glow: s.ink ? [mix(colors.bg, s.ink, s.shines ? 0.55 : 0.85), mix(colors.bg, s.ink, s.shines ? 0.2 : 0.42), '#1C1C1E'] : [mix(colors.bg, s.color, 0.1 + 0.02 * stage), mix(colors.bg, s.glow, 0.12 + 0.03 * stage), '#1C1C1E'],
   };
 }

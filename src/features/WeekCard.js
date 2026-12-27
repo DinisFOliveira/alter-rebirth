@@ -3,6 +3,7 @@ import { Platform } from 'react-native';
 import Svg, { Circle, ClipPath, Defs, G, LinearGradient, Path, RadialGradient, Rect, Stop, Text as SvgText } from 'react-native-svg';
 import { AlterFigure } from './AlterAvatar';
 import { HallArt } from './DungeonHall';
+import { WallArt } from './ShadowWall';
 import { sceneFor } from './Scenery';
 import { stages } from './alter';
 import { lightColor, lightFill, noise } from './WeekPages';
@@ -19,7 +20,8 @@ const STARS = Array.from({ length: 22 }, (_, i) => ({ x: 10 + noise(i + 1) * 280
 export default function WeekCard({ story, width, svgRef }) {
   const page = story.pages[story.pages.length - 1];
   const s = stages()[page.stage];
-  const scene = sceneFor(page.streak);
+  const scene = sceneFor(page.streak, undefined, s);
+  const Inside = scene.place === 'hall' ? HallArt : WallArt;
   const text = (y, value, size, fill, weight = 'normal', font = PLAIN) => (
     <SvgText key={`${y}${value}`} x={CARD_W / 2} y={y} fontSize={size} fill={fill} fontFamily={font} fontWeight={weight} textAnchor="middle">
       {value}
@@ -47,9 +49,9 @@ export default function WeekCard({ story, width, svgRef }) {
       </Defs>
       <Rect width={CARD_W} height={PANEL + 40} rx={24} fill="url(#wcSky)" />
       {scene.stars ? STARS.map((st, i) => <Circle key={i} cx={st.x} cy={st.y} r={st.r} fill="#FFFFFF" fillOpacity={0.5} />) : null}
-      {scene.hall ? (
+      {scene.place !== 'sky' ? (
         <G clipPath="url(#wcTop)">
-          <HallArt scene={scene} width={CARD_W} height={PANEL} id="wcHall" />
+          <Inside scene={scene} width={CARD_W} height={PANEL} id="wcHall" />
         </G>
       ) : (
         <>
