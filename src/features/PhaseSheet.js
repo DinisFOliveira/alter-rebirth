@@ -37,12 +37,16 @@ function endText({ day, sure, kg }) {
 }
 
 function PhaseBody({ onClose }) {
-  const { state, startCut } = useStore();
+  const { state } = useStore();
   const today = dayKey(useNow());
   // As it was when it opened: starting the cut, or a habit you add here, changes nothing on it.
   const [change] = useState(() => newPhase(state, today));
   const [habits] = useState(() => (change ? phaseHabits(state, change.key, today) : []));
-  if (!change) return null;
+  return change ? <Change change={change} habits={habits} today={today} onClose={onClose} /> : null;
+}
+
+function Change({ change, habits, today, onClose }) {
+  const { state, startCut } = useStore();
   const { color } = PHASE_INFO[change.key];
   const start = change.way === 'start';
   const rows = [
