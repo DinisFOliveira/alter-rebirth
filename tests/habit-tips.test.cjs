@@ -56,6 +56,19 @@ test('what you add yourself is kept with the page, can be changed, deleted and b
   assert.deepEqual(tips.tipsOf({ tips: { Skincare: null } }, 'Skincare'), []);
 });
 
+test('a search finds pages by their name first, then by what a tip in them says, yours too', () => {
+  const state = { habits: [{ id: 'a', name: 'Feed the cat' }], tips: { 'feed the cat': [{ id: '1', name: 'Dry food', text: 'À noite, 40 g' }], Gym: [] } };
+  assert.deepEqual(tips.ownPages(state), ['Feed the cat']);
+  assert.deepEqual(tips.findTips(state, '  '), []);
+  assert.equal(tips.findTips(state, 'skin')[0].page, 'Skincare');
+  assert.ok(!('tip' in tips.findTips(state, 'skin')[0]));
+  assert.deepEqual(tips.findTips(state, 'a noite'), [{ page: 'Feed the cat', tip: 'Dry food' }]);
+  assert.ok(tips.findTips(state, 'pillowcase').some((x) => x.page === 'Skincare' && x.tip));
+  assert.deepEqual(tips.findTips(state, 'xylophone'), []);
+  // Deleted from your habits, what you wrote about it is still there.
+  assert.deepEqual(tips.ownPages({ ...state, habits: [] }), ['Feed the cat']);
+});
+
 test('one of yours can go under a part of the page, and come back out of it', () => {
   const store = app.storeWith({ habits: [] });
   store.do.saveTip('Skincare', { name: 'Vitamin C', text: 'Before the SPF', part: 'Morning' });
