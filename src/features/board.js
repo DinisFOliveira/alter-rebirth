@@ -347,4 +347,10 @@ export function readCode(text) {
   return /^[A-HJ-NP-Z2-9]{8}$/.test(all) ? all : null;
 }
 export const codeText = (code) => `${code.slice(0, 4)}-${code.slice(4)}`;
-export const invitation = (code) => `Train with me in Alter Rebirth. Open Train, tap Compete with friends and join with the code ${codeText(code)}`;
+/** Where friends get the app. The build puts it in (testflight.yml): this repository is public and the link has few places. */
+const JOIN_LINK = process.env.EXPO_PUBLIC_JOIN_LINK || '';
+/** What a friend needs to be in your group: the app, when there is a link to it, and the code. */
+export const invitation = (code, link = JOIN_LINK) =>
+  link
+    ? `Train with me in Alter Rebirth.\n\n1. Get the app: ${link}\n2. In Train, tap Compete with friends and join with the code ${codeText(code)}`
+    : `Train with me in Alter Rebirth. Open Train, tap Compete with friends and join with the code ${codeText(code)}`;
