@@ -360,6 +360,8 @@ test('the news', () => {
   assert.equal(board.newsBetween(group, withNew('y', { 'Bench press': [81, 5] }), today), null);
   assert.equal(board.newsBetween(group, withNew('me', { 'Dumbbell fly': [5, 10] }), today), null); // not first, or a light one: no news
   assert.equal(board.newsBetween({ ...group, members: [group.members[0]] }, group, today), null); // someone stronger joined
+  const strong = withNew('me', { 'Bench press': [82, 5] });
+  assert.equal(board.newsBetween(strong, { ...strong, members: strong.members.filter((p) => p.id !== 'x') }, today), null); // Bob left the group: nothing was taken from him
   const later = board.withMembers(group, withNew('me', { 'Bench press': [95, 5] }).members, 'sent', today, 9);
   assert.equal(later.news.good, true);
   assert.equal(board.boardLine(later, today), 'You took mid & lower chest from Bob');
@@ -391,6 +393,26 @@ test('the news', () => {
   board.heldTable(odd, board.bodyOf(odd));
   board.boardLine(odd, today);
   board.newsBetween(group, odd, today);
+});
+
+test('the body opens with muscles nobody trained yet', () => {
+  const drawn = createApp({ mocks: { react: { useState: (first) => [first, () => {}] } } });
+  const show = (members) => {
+    const some = { ...group, members };
+    const page = drawn.feature('BoardBody').default({ board: some, look: race.looks(some), today, table: () => null });
+    const labels = [];
+    const walk = (el) => {
+      if (!el?.props) return;
+      if (typeof el.props.accessibilityLabel === 'string') labels.push(el.props.accessibilityLabel);
+      [el.props.children].flat(Infinity).forEach(walk);
+    };
+    walk(page);
+    return labels.join('; ');
+  };
+  const only = (id, name, lifts) => member(id, name, lifts, 1, 5);
+  assert.match(show([only('me', 'Ann', { 'Bench press': [80, 5] }), only('x', 'Bob', { 'Bench press': [90, 5] })]), /chest: Bob.*Quads: nobody/i);
+  assert.match(show([only('me', 'Ann', { Squat: [80, 5] }), only('x', 'Bob', { Squat: [80, 5] })]), /Quads: Ann and Bob/);
+  assert.match(show([only('me', 'Ann', {}), only('x', 'Bob', {})]), /Quads: nobody/);
 });
 
 test('codes, invitations and the group shown before you join one', () => {

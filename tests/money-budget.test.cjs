@@ -144,6 +144,15 @@ test('a month that starts halfway only gets its share of the budget', () => {
   near(money.dayAllowance(spent, '2026-12-23'), (month.budget - 31) / 9);
 });
 
+test('a budget the fixed costs take whole is still a budget', () => {
+  const rent = { id: 'r', name: 'Rent', amount: 400, dayOfMonth: 1, since: '2026-12-27' };
+  const state = { money: { ...money.EMPTY_MONEY, budget: 300, subs: [rent] } };
+  assert.equal(money.monthBudget(state, '2026-12', '2026-12-27'), 0);
+  const today = money.daySummary(state, '2026-12-27');
+  assert.deepEqual([today.allowance, today.left, today.gone, today.over], [0, 0, true, 0], 'null would ask for a budget again');
+  assert.equal(money.monthSummary(state, '2026-12-27').left, 0);
+});
+
 test('rent on the 1st is not going fast', () => {
   const full = { budget: 810, income: 1000, subs: [{ id: 'r', name: 'Rent', amount: 500, dayOfMonth: 1, since: '2026-01-01' }] };
   spent = monthOf(

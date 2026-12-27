@@ -2,7 +2,7 @@ import React, { useState } from 'react';
 import { StyleSheet, Text, TextInput, View } from 'react-native';
 import * as Haptics from 'expo-haptics';
 import { Button, KEYBOARD_DONE } from './components';
-import { eur, goalStatus, parseEuros, wishStatus } from './money';
+import { eur, goalStatus, keptFor, parseEuros, wishStatus } from './money';
 import MoneyPop from './MoneyPop';
 import { Chip, moneyStyles as ui } from './moneyUi';
 import { celebrate } from './Party';
@@ -33,7 +33,7 @@ export default function KeptMoney({ quit, at, today }) {
     setForm(null);
   };
   const toGoal = (g) => {
-    const amount = Math.min(kept.free, Math.max(0, Math.round((g.target - g.saved) * 100) / 100));
+    const amount = keptFor(g, kept.free);
     moveKept(g.id, amount, quit.id);
     close();
     if (g.saved + amount >= g.target) celebrate({ key: `goal-${g.id}` });

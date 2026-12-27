@@ -41,7 +41,7 @@ export default function BoardBody({ board, look, today, table }) {
     setTapped(m);
     setOne(null);
   };
-  const whose = (m) => (body[m][0]?.rank === body[m][1]?.rank ? `${body[m][0].name} and ${body[m][1].name}` : body[m][0]?.name);
+  const whose = (m) => body[m].filter((r) => r.rank === 1).map((r) => r.name).join(' and ');
 
   return (
     <>

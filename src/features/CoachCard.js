@@ -8,7 +8,7 @@ import { balance } from './balance';
 import { nowHHMM, shiftTime } from './clock';
 import { coachLine, toneFor } from './coachLines';
 import { parseDay, shiftDay } from './dates';
-import { GUIDES, WHYS, isCoach, laterTimes, nextUp, nudgeTime, promiseNow, tidy, timeOn, withWhy } from './guide';
+import { GUIDES, isCoach, laterTimes, nextUp, nudgeTime, promiseNow, tidy, timeOn, whysFor, withWhy } from './guide';
 import { WHY_MAX } from './planImport';
 import { coreHabitIds, isPerfectDay } from './program';
 import { isNewcomer } from './newcomer';
@@ -107,7 +107,7 @@ export default function CoachCard({ now, level, onDo, onOpen, children }) {
     buttons = [...laterTimes(state, now, up.id).map((t) => ({ label: t, onPress: () => promise(timeOn(today, t)) })), fine('Back')];
   } else if (step?.name === 'why') {
     text = say('why');
-    buttons = WHYS.map(({ key, label }) => ({ label, onPress: () => answer(key) }));
+    buttons = whysFor(up).map(({ key, label }) => ({ label, onPress: () => answer(key) }));
   } else if (step?.name === 'forgot') {
     text = say('forgot', { time: state.prefs?.nudges?.[up.id] ?? '' });
     buttons = [{ label: 'OK', onPress: () => move(null) }];
@@ -231,7 +231,7 @@ const TIDY = {
   rest: (name, times) => [`${name} asks every day, but your program has ${times} ${times === 1 ? 'workout' : 'workouts'} a week. Days of rest are not misses.`, `Ask ${times}× a week`],
   heavy: (name) => [`You keep missing ${name}, and it costs you every day.`, 'Take it out of my core'],
   unused: (name) => [`${name}: not once in two weeks.`, 'Put it away'],
-  automatic: (name) => [`${name} is part of you now. Free its place for something harder?`, 'Out of my core'],
+  automatic: (name) => [`${name}: part of you by now. Free the place for something harder?`, 'Out of my core'],
 };
 
 /** One question a week, so the app stays as small as what you use (see tidy in guide.js). `onQuiet` opens the choice of what reminds you. */

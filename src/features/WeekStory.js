@@ -16,8 +16,8 @@ const native = Platform.OS !== 'web';
 const SOFT = Easing.bezier(0.22, 1, 0.36, 1);
 
 // How each kind of story looks.
-const WEEK = { Back: Backdrop, Page: WeekPage, Card: WeekCard, next: 'NEXT WEEK', share: (s, p) => ({ name: `week-${s.to}`, message: `My week, ${s.range}: ${[...p.lines, `${p.big} XP`].join(', ')}. Level ${p.level}, ${p.rank}.` }) };
-const YEAR = { Back: YearBackdrop, Page: YearPage, Card: YearCard, next: 'NEXT YEAR', share: (s, p) => ({ name: `year-${s.year}`, message: `My ${s.year}: ${p.lines.join(', ')}. Level ${p.level}, ${p.rank}.` }) };
+const WEEK = { Back: Backdrop, Page: WeekPage, Card: WeekCard, next: () => 'NEXT WEEK', share: (s, p) => ({ name: `week-${s.to}`, message: `My week, ${s.range}: ${[...p.lines, `${p.big} XP`].join(', ')}. Level ${p.level}, ${p.rank}.` }) };
+const YEAR = { Back: YearBackdrop, Page: YearPage, Card: YearCard, next: (s) => `IN ${s.year + 1}`, share: (s, p) => ({ name: `year-${s.year}`, message: `My ${s.year}: ${p.lines.join(', ')}. Level ${p.level}, ${p.rank}.` }) };
 const lookOf = (story) => (story.year ? YEAR : WEEK);
 
 /**
@@ -214,7 +214,7 @@ function End({ page, story, width, height, top, bottom, still, onClose }) {
           </View>
           <View style={{ flex: 1 }}>
             <Text style={styles.focusKicker} maxFontSizeMultiplier={1.2}>
-              {next}
+              {next(story)}
             </Text>
             <Text style={styles.focusTitle} numberOfLines={2} maxFontSizeMultiplier={1.2}>
               {focus.title}

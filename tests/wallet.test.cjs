@@ -62,6 +62,18 @@ test('adding or removing an account is not a gain or a loss', () => {
   );
 });
 
+test('the only account removed, and another one days later, is not a loss', () => {
+  const step = (money, accounts, day) => wallet.withWorth({ ...money, accounts }, day, { quiet: true, before: wallet.walletTotal(money), now: new Date(`${day}T09:00`).getTime() });
+  let money = step({ accounts: [] }, [{ id: 'a', kind: 'bank', value: 1000 }], '2026-12-10');
+  assert.deepEqual(step(money, [], '2026-12-10').worth, {}, 'added and removed on the same day');
+  money = step(money, [], '2026-12-15');
+  money = step(money, [{ id: 'b', kind: 'bank', value: 500 }], '2026-12-20');
+  const by = (day, key) => wallet.worthRange(money, day, key, new Date(`${day}T18:00`).getTime()).points.map((p) => p.by);
+  assert.equal(by('2026-12-20', '1D').at(-1), 0);
+  assert.ok(by('2026-12-24', '7D').every((n) => n === 0), 'seven days ago the wallet was empty');
+  assert.ok(by('2026-12-24', '30D').every((n) => n === 0), 'nor on the days in between');
+});
+
 test('the chart goes back as far as you ask, and says how much changed', () => {
   const worth = {};
   for (let i = 0; i < 400; i += 1) worth[new Date(Date.UTC(2025, 10, 1 + i)).toISOString().slice(0, 10)] = 1000 + i;
@@ -134,6 +146,8 @@ test('each account says how much it moved in the range of the chart, and what pa
   assert.equal(wallet.accountChange(b, today, '30D'), null, 'new today');
   assert.deepEqual(wallet.shares({ accounts: [a, b, practice] }).map((x) => [x.id, x.part]), [['a', 0.75], ['b', 0.25]]);
   assert.deepEqual(wallet.shares({ accounts: [a, practice] }), [], 'one account is not a split');
+  const owed = { id: 'd', kind: 'card', value: -200 };
+  assert.deepEqual(wallet.shares({ accounts: [a, b, owed] }).map((x) => x.part), [0.75, 0.25], 'with a debt no account is more than all of it');
   assert.equal(wallet.rangeOf({ prefs: { worthRange: '1Y' } }).key, '1Y');
   assert.equal(wallet.rangeOf({}).key, '30D');
 });

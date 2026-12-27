@@ -298,7 +298,8 @@ export function newsBetween(before, after, today) {
     if (now[m].length < 2 || !old[m].length) continue;
     const had = old[m][0];
     const has = now[m][0];
-    if (has.me && !holds(old[m], has.id) && now[m][1].rank > 1) found.push({ text: `You took ${what} from ${had.name}`, good: true });
+    // One who left the group had nothing taken from them.
+    if (has.me && !holds(old[m], has.id) && now[m][1].rank > 1 && after.members.some((x) => x.id === had.id)) found.push({ text: `You took ${what} from ${had.name}`, good: true });
     // Only when you were still training it: what you let go isn't taken. And joining the group isn't taking either.
     else if (!has.me && had.me && before.members.some((x) => x.id === has.id) && old[m][1]?.rank !== 1 && now[m].some((r) => r.me)) found.push({ text: `${has.name} took ${what} from you`, good: false });
   }

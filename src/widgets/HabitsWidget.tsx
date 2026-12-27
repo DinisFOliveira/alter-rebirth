@@ -30,8 +30,8 @@ import { createWidget, type WidgetEnvironment } from 'expo-widgets';
  */
 export type HabitDot = { key: string; name: string; tap: boolean; icon: string; emoji: string; short: string; done: boolean; core: boolean; progress: number };
 
-/** The last touch of a circle: how it left it, and when (ms). */
-type Tap = { key: string; done: boolean; at: number };
+/** The last touch of a circle on a day: how it left it, and when (ms). */
+type Tap = { key: string; day: string; done: boolean; at: number };
 
 type Group = { title: string; habits: HabitDot[] };
 
@@ -41,6 +41,8 @@ export type HabitsProps = {
   /** The day it is about, "2026-12-26", and what you touched since the app wrote it (features/widgetTicks.js reads it). */
   day: string;
   taps: Tap[];
+  /** The last day the app wrote: iOS goes on showing it until the app is opened again. */
+  last?: boolean;
   /** Said in the middle when there is no habit. */
   empty: string;
 };
@@ -60,7 +62,14 @@ function Habits(props: HabitsProps, env: WidgetEnvironment<HabitsOptions>) {
   'widget';
 
   const options = env.configuration;
-  let groups = props.groups;
+  // Not opened for days: each day after the last one starts with nothing ticked.
+  const now = new Date();
+  const two = (n: number) => String(n).padStart(2, '0');
+  const today = `${now.getFullYear()}-${two(now.getMonth() + 1)}-${two(now.getDate())}`;
+  const late = props.last === true && today > props.day;
+  const day = late ? today : props.day;
+  const everything = late ? props.groups.map((g) => ({ ...g, habits: g.habits.map((h) => (h.tap ? { ...h, done: false } : h)) })) : props.groups;
+  let groups = everything;
   if (options && options.habits === 'core') {
     const core = groups.map((g) => ({ ...g, habits: g.habits.filter((h) => h.core) })).filter((g) => g.habits.length);
     // Without any core habit yet, all of them beat an empty widget.
@@ -114,8 +123,9 @@ function Habits(props: HabitsProps, env: WidgetEnvironment<HabitsOptions>) {
   );
   // All of the day goes in, also the habits this widget leaves out.
   const touched = (h: HabitDot) => ({
-    groups: props.groups.map((g) => ({ ...g, habits: g.habits.map((x) => (x.key === h.key ? { ...x, done: !h.done } : x)) })),
-    taps: [...(props.taps || []).filter((t) => t.key !== h.key), { key: h.key, done: !h.done, at: Date.now() }],
+    day,
+    groups: everything.map((g) => ({ ...g, habits: g.habits.map((x) => (x.key === h.key ? { ...x, done: !h.done } : x)) })),
+    taps: [...(props.taps || []).filter((t) => t.key !== h.key || t.day !== day), { key: h.key, day, done: !h.done, at: now.getTime() }],
   });
   const circle = (h: HabitDot) =>
     h.tap ? (

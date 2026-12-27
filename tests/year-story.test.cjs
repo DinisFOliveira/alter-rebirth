@@ -54,6 +54,16 @@ test('when the story of the year is offered', () => {
   assert.notEqual(yearStats.yearToShow(demos[0], '2027-01-15'), 2026);
 });
 
+test('read in January, it still says which year it means', () => {
+  for (const s of demos) {
+    for (const person of [s, { ...s, completions: {} }]) {
+      const { say, focus } = yearStats.yearStory(person, 2026, '2027-01-08').pages.at(-1);
+      assert.ok(!/this year|next year|first of January/i.test(`${say} ${focus.why}`), say);
+      assert.match(say, /In 2027: /);
+    }
+  }
+});
+
 test('balance says what pulls the money corner in', () => {
   {
     const s = demos[1];

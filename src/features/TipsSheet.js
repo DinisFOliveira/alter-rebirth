@@ -14,7 +14,7 @@ import { useStore } from './store';
 import { accentStyles, colors, MIN_TAP, pixel } from './theme';
 import { tipChange } from './tipChange';
 import { forYou } from './tipsForYou';
-import { tipsIn } from './tipsPaste';
+import { LONGEST, tipsIn } from './tipsPaste';
 import { showToast } from './toast';
 
 /** What each part of a page looks like. */
@@ -239,6 +239,14 @@ function Editor({ at, tip, parts, onDone }) {
   const [part, setPart] = useState(parts.includes(tip.part) ? tip.part : null);
   // A whole list copied from somewhere is as many tips.
   const list = tip.id || name.trim() ? null : tipsIn(text, parts);
+  // The box on top is the one you are in when it opens: a list pasted there belongs in the other.
+  const write = (now) => {
+    const pasted = now.trim();
+    if (!tip.id && (pasted.includes('\n') || (pasted.length > LONGEST.name && now.length > name.length + 1))) {
+      setName('');
+      setText([pasted, text].filter(Boolean).join('\n'));
+    } else setName(now.replace(/\s*\n\s*/g, ' ').slice(0, LONGEST.name));
+  };
   const save = () => {
     for (const one of list || [{ name: name.trim(), text: text.trim() }]) saveTip(at, { ...tip, ...one, part: one.part ?? part });
     onDone();
@@ -252,13 +260,14 @@ function Editor({ at, tip, parts, onDone }) {
     <View style={[styles.list, styles.editor]}>
       <TextInput
         value={name}
-        onChangeText={setName}
+        onChangeText={write}
         placeholder="What it is"
         placeholderTextColor={colors.muted}
         accessibilityLabel="What it is"
-        style={[styles.input, { fontWeight: '700' }]}
-        maxLength={60}
+        style={[styles.input, styles.what]}
         autoFocus={!tip.id}
+        multiline // or the lines of what you paste become one
+        submitBehavior="blurAndSubmit"
         returnKeyType="next"
       />
       <TextInput
@@ -268,7 +277,7 @@ function Editor({ at, tip, parts, onDone }) {
         placeholderTextColor={colors.muted}
         accessibilityLabel="How to do it"
         style={[styles.input, styles.long]}
-        maxLength={tip.id || name.trim() ? 600 : 12000}
+        maxLength={LONGEST.text}
         multiline
       />
       {parts.length ? (
@@ -387,6 +396,7 @@ const styles = accentStyles(() => ({
   empty: { color: colors.muted, fontSize: 15, textAlign: 'center', marginVertical: 26 },
   editor: { paddingVertical: 14, gap: 10 },
   input: { color: colors.text, fontSize: 16, backgroundColor: colors.cardAlt, borderRadius: 12, paddingHorizontal: 14, minHeight: MIN_TAP + 2 },
+  what: { fontWeight: '700', paddingTop: 13, paddingBottom: 13 },
   long: { minHeight: 96, paddingTop: 12, paddingBottom: 12, textAlignVertical: 'top' },
   where: { marginHorizontal: -14 },
   chips: { gap: 8, paddingHorizontal: 14 },

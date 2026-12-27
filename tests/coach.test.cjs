@@ -1,7 +1,7 @@
 /** Protects the coach and support modes: how hard it pushes, the next habit, promises, your reasons, one question a week, and the first start. */
 const assert = require('node:assert/strict');
 const test = require('node:test');
-const { createApp, setNow } = require('./harness.cjs');
+const { createApp, setNow, readSource } = require('./harness.cjs');
 
 const app = createApp();
 const { dates, feature, store } = app;
@@ -114,6 +114,48 @@ test('a promise, kept or broken', () => {
   );
 });
 
+test('the notification of a promise goes away with it', () => {
+  const promise = { id: core[0], at: guide.timeOn(today, '19:00'), day: today };
+  // With the daily reminders off nothing else tells the phone to plan again.
+  const promised = { ...openToday, reminders: { ...openToday.reminders, on: false }, prefs: { ...openToday.prefs, promise } };
+  const key = (s) => remindersConfig.reminderKey(s, today);
+  const due = (s) => remindersConfig.promiseReminder(s, now.getTime());
+  assert.ok(due(promised));
+  const kept = { ...promised, completions: { ...promised.completions, [today]: [core[0]] } };
+  assert.equal(due(kept), null);
+  assert.notEqual(key(kept), key(promised), 'done early: it is planned again without it');
+  for (const why of ['holiday', 'ill']) assert.equal(due({ ...promised, vacations: [{ from: today, to: today, why }] }), null, why);
+  assert.equal(due({ ...promised, badDays: { [today]: { ids: [] } } }), null, 'a rough day');
+  const later = { ...promised, prefs: { ...promised.prefs, promise: null, later: [{ at: promise.at, day: today, ids: [core[0]] }] } };
+  assert.equal(remindersConfig.laterNudges(later, now.getTime()).length, 1);
+  assert.equal(remindersConfig.laterNudges({ ...later, badDays: { [today]: { ids: [] } } }, now.getTime()).length, 0);
+  // A habit with a time of its own, done today and then deleted, was still going to ring tomorrow.
+  const extra = { ...kept, habits: [...kept.habits, { id: 'x', name: 'Piano', emoji: '🎹', stat: 'mind' }], completions: { ...kept.completions, [today]: [core[0], 'x'] }, prefs: { ...kept.prefs, nudges: { x: '09:00' } } };
+  assert.notEqual(key(app.act(extra, 'deleteHabit', 'x')), key(extra), 'deleted');
+  assert.notEqual(key(app.act(extra, 'updateHabit', 'x', { name: 'Guitar' })), key(extra), 'renamed');
+});
+
+test('"I forgot" is only an answer where a daily reminder can follow', () => {
+  const { wayOf } = feature('habitReminders');
+  for (const name of ['Sleep', 'Read', 'Gym', 'Weigh in']) {
+    const habit = { id: 'n', name, emoji: '⭐' };
+    const reminds = wayOf({ ...openToday, habits: [habit], prefs: { nudges: { n: '09:00' } } }, habit) === '09:00';
+    assert.equal(guide.whysFor(habit).some((w) => w.key === 'forgot'), reminds, name);
+  }
+  assert.ok(!guide.whysFor({ id: 'n', name: 'Sleep' }).some((w) => w.key === 'forgot'));
+});
+
+test('an answer on the notification of a promise is about the promise', () => {
+  const { withAnswers } = feature('notifyAnswers');
+  const promise = { id: core[0], at: guide.timeOn(today, '18:00'), day: today };
+  const promised = { ...openToday, prefs: { ...openToday.prefs, promise } };
+  const habits = [promised.habits.find((h) => h.id === core[0]).name];
+  const said = (kind) => withAnswers(promised, [{ kind, at: now.getTime(), habits, day: today }]).prefs;
+  assert.equal(said('skip').promise, null, 'not today: it is not a broken word');
+  assert.deepEqual(said('later').promise, { ...promise, at: guide.timeOn(today, '19:30') });
+  assert.equal(said('later').later, promised.prefs.later);
+});
+
 test('nudges and reasons', () => {
   const nudged = { ...openToday, prefs: { ...openToday.prefs, nudges: { [core[0]]: '09:00', gone: '10:00' } } };
   assert.equal(remindersConfig.daysNudges(nudged, past(-1), today).length, 1);
@@ -162,6 +204,13 @@ test('every line is filled in, short, and not the one of yesterday', () => {
 
 test('a part of life can be one thing or many: "Habits" fits every line about it', () => {
   for (const line of coachLines.COACH.uneven.flat()) assert.doesNotMatch(line, /\{(good|bad)\} (is|has|does|goes|gets|carries|needs|wants)\b/i, line);
+});
+
+test('a habit can be one thing or many: "Vitamins" fits every line', () => {
+  for (const file of ['coachLines', 'alterLines', 'alterFacts', 'CoachCard']) {
+    const wrong = readSource(`src/features/${file}.js`).replace(/\/\*[^]*?\*\//g, '').match(/[^'`]*(\{habit\}|\$\{(habit\.)?name\}) (is|was|does|has|keeps|stays|stands|fits|goes|gets|looks|needs|still gets)\b[^'`]*|[^'`]*\b[Ss]o is \{habit\}[^'`]*/g);
+    assert.equal(wrong, null, file);
+  }
 });
 
 test('under the name of a habit, a reminder never says that name again', () => {
