@@ -10,7 +10,7 @@
  *     training: { daysPerWeek, program: library key | { name, days: [{ name, exercises: [{ name, sets, reps }] }] },
  *                 time: 'HH:MM', lifts: [{ exercise, kg, reps }] },   (version 1 had split instead of program)
  *     sleep: { wake, bed }, habits: [{ name, core, weekly }], quits: [name, or { name, since, perDay }],
- *     money: { gymMonthly, income, budget, fixed: [{ name, amount, day }] (or every, next), goals: [{ name, target, saved, by }] }, alterName, guide: 'support' | 'coach', why }
+ *     money: { income, budget, fixed: [{ name, amount, day }] (or every, next), goals: [{ name, target, saved, by }] }, alterName, guide: 'support' | 'coach', why }
  * Anything missing gets a sensible value, anything unsafe is brought back into range, and every
  * change is listed in `warnings` so you see it before applying the plan. A phase it can't read refuses the plan:
  * without it the ones after would start on other days. `tell` is what to ask the AI then.
@@ -151,7 +151,7 @@ ${EXAMPLE_NOTE}
   ],
   "quits": [{"name": "Smoking", "since": "2026-12-20", "perDay": 4.5}],
   "money": {
-    "gymMonthly": 30, "income": 900, "budget": 400,
+    "income": 900, "budget": 400,
     "fixed": [
       {"name": "Gym", "amount": 30, "day": 1},
       {"name": "Phone", "amount": 15, "day": 8}
@@ -615,6 +615,9 @@ function readMoney(raw) {
     if (!name || !a || fixed.some((x) => nameKey(x.name) === nameKey(name))) continue;
     fixed.push({ name, amount: a, ...readWhen(f) });
   }
+  // Plans made before the gym was one of the fixed costs have it on its own.
+  const gym = amount(m.gymMonthly ?? m.gym ?? m.gymFee, 500);
+  if (gym && !fixed.some((x) => /gym|gin[aá]sio/i.test(x.name))) fixed.push({ name: 'Gym', amount: gym, dayOfMonth: 1 });
   const goals = [];
   for (const g of list(m.goals ?? m.savings).slice(0, 10)) {
     const name = short(g.name || '', 30);
@@ -623,13 +626,12 @@ function readMoney(raw) {
     goals.push({ name, target, saved: amount(g.saved, 10000000) || 0, by: dateOf(g.by ?? g.date) });
   }
   const out = {
-    gymMonthly: amount(m.gymMonthly ?? m.gym ?? m.gymFee, 500),
     income: amount(m.income, 100000),
     budget: amount(m.budget ?? m.spend, 100000),
     fixed,
     goals,
   };
-  return out.gymMonthly || out.income || out.budget || fixed.length || goals.length ? out : null;
+  return out.income || out.budget || fixed.length || goals.length ? out : null;
 }
 
 function readName(raw) {

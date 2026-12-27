@@ -140,7 +140,7 @@ export function AlterFigure(props) {
   const style = alterStyle();
   const stage = clampStage(props.stage ?? 0);
   const pic = pictureOf(style, stage);
-  if (pic) return <PictureFigure {...props} pic={pic} stage={stage} lids={style !== 'mythic'} />;
+  if (pic) return <PictureFigure {...props} pic={pic} ink={stages(style)[stage].ink} shines={stages(style)[stage].shines} stage={stage} />;
   return style === 'minimal' ? <MinimalFigure {...props} stage={stage} /> : <DrawnFigure {...props} stage={stage} />;
 }
 
@@ -150,18 +150,19 @@ export function AlterFigure(props) {
  * Locked alters (`locked`) are a plain black silhouette: no colour, no glow, no face.
  * With `label` it can be touched: a hop, a flash of light and a light tap back, and `onTouch`.
  * `round` is the size of the circle it can fill, where it is a portrait: only the pictures do that.
- * `star` is how much of the light in its chest is lit, from 0 to 1 (whole without it): the drawn ones only.
+ * `star` is how much of today's plan is done, from 0 to 1: that much of the light in its chest is lit, in the drawn ones
+ * (whole without it), and with all of it done a shadow's eye catches fire.
  */
 export default function AlterAvatar({ stage = 0, size = 220, animated = true, mood = 'calm', locked = false, tag = '', label = '', onTouch, look, round = 0, star }) {
   const style = look ?? alterStyle();
   const i = clampStage(stage);
   const props = { stage: i, size, animated, mood, locked, tag, label, onTouch };
   const pic = pictureOf(style, i);
-  if (pic) return <AlterPicture {...props} lids={style !== 'mythic'} pic={pic} colors={stages(style)[i]} round={round} />;
+  if (pic) return <AlterPicture {...props} pic={pic} colors={stages(style)[i]} round={round} star={star} />;
   return style === 'minimal' ? <AlterMinimal {...props} star={star} /> : <AlterDrawn {...props} star={star} />;
 }
 
-/** The default ones, drawn in shapes: it also opens its wings a little. */
+/** The angels, drawn in shapes: it also opens its wings a little. */
 function AlterDrawn({ stage: i, size, animated, mood, locked, tag, label, onTouch, star }) {
   const lv = i + 1;
   const art = alterArt(i);

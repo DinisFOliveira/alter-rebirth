@@ -21,7 +21,7 @@ import { everyOf, movesCharges, nextCharge } from './costDays';
 import { followNights, sleepMinutes, stepBedtime } from './sleep';
 import { EMPTY_MONEY, autoSaved, guessCat, subCharges, withCare } from './money';
 import { newRules, withGentle } from './gentle';
-import { focusTimeOn, moneySaved, withBlock } from './life';
+import { focusTimeOn, moneySaved, socialStart, withBlock } from './life';
 import { blockHours, withLeft } from './focusRules';
 import { withMembers } from './board';
 import { dropGroup } from './boardApi';
@@ -133,10 +133,10 @@ function makeDefaultState() {
     badDays: {}, // { day: { ids } } minimum days, see wellbeing.js
     lastBackupAt: null,
     meals: [], // favourite meals: [{ id, name, kcal, protein }]
-    prefs: { coreOnly: false }, // Today shows only the core habits; gymMonthly (€), weekSeen, phaseSeen (see newPhase.js), alterStyle (see alterStyle.js)
+    prefs: { coreOnly: false }, // Today shows only the core habits; weekSeen, phaseSeen (see newPhase.js), alterStyle (see alterStyle.js)
     parts: {}, // { day: { habitId: ['am', 'pm'] } } for habits done in parts
     tickedAt: {}, // { day: { habitId: 'HH:MM' } } when today's habits were ticked, see tickTimes.js
-    social: { log: [] }, // social challenges: [{ day, key, ok }]
+    social: { log: [] }, // social challenges: [{ day, key, ok }]; swaps: [{ day, key }] (the one it became); from: see socialMissed
     haircut: null, // day of the last haircut
     focus: {}, // { day: focus blocks finished }
     focusTime: {}, // { day: minutes in them }
@@ -243,7 +243,7 @@ function migrate(saved) {
     archivedHabits = withShortNames(archivedHabits);
   }
 
-  return { ...state, habits, archivedHabits, program, presetsVersion: PRESETS_VERSION, social: over({ log: [] }, saved.social) };
+  return { ...state, habits, archivedHabits, program, presetsVersion: PRESETS_VERSION, social: { from: socialStart(dayKey()), ...over({ log: [] }, saved.social) } };
 }
 
 const stillOpen = (day, now = new Date()) => day === dayKey(now) || (now.getHours() < NIGHT_ENDS && day === dayKey(addDays(now, -1)));
@@ -258,6 +258,21 @@ function autoComplete(s, habitName, day) {
 }
 
 const named = (s, habitName) => s.habits.find((h) => habitKey(h) === nameKey(habitName));
+
+/** What stopping the timer before its end changes: the stars it drew stay in the week's sky. */
+export const timerStopped = (s, nowMs) => ({ timer: null, ...(s.timer?.mode === 'focus' ? withLeft(s, s.timer, nowMs) : {}) });
+
+/** What a timer that ran out changes. */
+export function timerFinished(s) {
+  if (!s.timer) return {};
+  if (s.timer.mode !== 'focus') return { timer: null };
+  const hours = blockHours(s, s.timer);
+  const next = { ...s, ...withBlock(s, s.timer) };
+  const day = dayKey(new Date(s.timer.endsAt));
+  const [was, is] = [s, next].map((x) => focusTicks(x.habits, focusTimeOn(x, day)));
+  const completions = Object.keys(is).filter((name) => is[name] && !was[name]).reduce((done, name) => tickNamed({ ...next, completions: done }, name, day), s.completions);
+  return { timer: null, focus: next.focus, focusTime: next.focusTime, completions, ...(hours ? { prefs: { ...s.prefs, focusParty: hours } } : {}) };
+}
 
 function tickNamed(s, habitName, day) {
   const habit = named(s, habitName);
@@ -432,7 +447,6 @@ function planExtras(s, p) {
   if (p.training?.time) times.train = shiftTime(p.training.time, -30);
   const schedule = p.sleep?.bed && p.sleep?.wake ? { bed: p.sleep.bed, wake: p.sleep.wake } : s.reminders?.schedule;
   if (p.sleep || p.training?.time) out.reminders = { ...s.reminders, times, schedule };
-  if (p.money?.gymMonthly) out.prefs = { ...s.prefs, gymMonthly: p.money.gymMonthly };
   if (p.guide) out.prefs = { ...(out.prefs || s.prefs), guide: p.guide };
   if (p.why) out.prefs = { ...(out.prefs || s.prefs), why: p.why };
   if (p.money) {
@@ -748,6 +762,10 @@ export function StoreProvider({ children }) {
     logSocial(day, key, ok) {
       update((s) => ({ social: { ...s.social, log: [...(s.social?.log || []), { day, key, ok }] } }));
     },
+    /** Another challenge for this week: `key` is the one it becomes. */
+    swapSocial(day, key) {
+      update((s) => ({ social: { ...s.social, swaps: [...(s.social?.swaps || []), { day, key }] } }));
+    },
     undoSocial(day) {
       update((s) => ({ social: { ...s.social, log: (s.social?.log || []).filter((e) => e.day !== day) } }));
     },
@@ -761,20 +779,11 @@ export function StoreProvider({ children }) {
     },
     /** Stopped before its end: the stars it drew stay in the week's sky. */
     stopTimer() {
-      update((s) => ({ timer: null, ...(s.timer?.mode === 'focus' ? withLeft(s, s.timer, Date.now()) : {}) }));
+      update((s) => timerStopped(s, Date.now()));
     },
     /** A finished timer: a focus block counts for the day it ended on. A round number of hours waits for its party (FocusCheer). */
     finishTimer() {
-      update((s) => {
-        if (!s.timer) return {};
-        if (s.timer.mode !== 'focus') return { timer: null };
-        const hours = blockHours(s, s.timer);
-        const next = { ...s, ...withBlock(s, s.timer) };
-        const day = dayKey(new Date(s.timer.endsAt));
-        const [was, is] = [s, next].map((x) => focusTicks(x.habits, focusTimeOn(x, day)));
-        const completions = Object.keys(is).filter((name) => is[name] && !was[name]).reduce((done, name) => tickNamed({ ...next, completions: done }, name, day), s.completions);
-        return { timer: null, focus: next.focus, focusTime: next.focusTime, completions, ...(hours ? { prefs: { ...s.prefs, focusParty: hours } } : {}) };
-      });
+      update(timerFinished);
     },
     /** Starts, pauses or carries on the countdown of a habit with a time. */
     toggleHabitTimer(habitId) {
@@ -1036,7 +1045,6 @@ export function StoreProvider({ children }) {
             trainingSetup: { programs: s.training.programs ?? null, programId: s.training.programId ?? null, baseline: s.training.baseline ?? null },
             reminderTimes: s.reminders?.times ?? {},
             schedule: s.reminders?.schedule ?? null,
-            gymMonthly: s.prefs?.gymMonthly ?? null,
             guide: s.prefs?.guide ?? null,
             why: s.prefs?.why ?? null,
             moneyPlan: { budget: s.money.budget, income: s.money.income, subs: s.money.subs, goals: s.money.goals },
@@ -1078,7 +1086,7 @@ export function StoreProvider({ children }) {
             ...(u.trainingSetup ? { programs: u.trainingSetup.programs ?? [], programId: u.trainingSetup.programId, baseline: u.trainingSetup.baseline ?? undefined } : {}),
           },
           ...(u.reminderTimes ? { reminders: { ...s.reminders, times: u.reminderTimes, ...('schedule' in u ? { schedule: u.schedule ?? undefined } : {}) } } : {}),
-          ...('gymMonthly' in u ? { prefs: { ...s.prefs, gymMonthly: u.gymMonthly, ...('guide' in u ? { guide: u.guide } : {}), ...('why' in u ? { why: u.why } : {}) } } : {}),
+          ...('guide' in u || 'why' in u ? { prefs: { ...s.prefs, ...('guide' in u ? { guide: u.guide } : {}), ...('why' in u ? { why: u.why } : {}) } } : {}),
           ...(u.moneyPlan ? { money: { ...s.money, ...u.moneyPlan } } : {}),
           ...(u.alterName ? { alterName: u.alterName } : {}),
           habits: u.habits,

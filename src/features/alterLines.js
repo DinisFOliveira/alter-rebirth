@@ -9,7 +9,6 @@
  * habitLines.js and alterFacts.js.
  */
 import { stageIndexFor, wornStage } from './alter';
-import { isThemed } from './alterStyle';
 import { moment } from './alterFacts';
 import { fmtDuration, minutesBetween, nowHHMM } from './clock';
 import { dayKey, daysBetween, parseDay, shiftDay } from './dates';
@@ -96,7 +95,7 @@ export const VOICES = [
   },
 ];
 
-/** For the pictures that are worlds of their own (Dungeons and Mythic), and only while you wear the one of your level. */
+/** For the pictures that are worlds of their own (Dungeons), and only while you wear the one of your level. */
 export const WORLD = [
   { bed: ['A thousand years I have slept. You can manage one night.', 'Put the light out. Some of us are buried here.'], todo: ['There is sand in my eyes. {habit} would help.'], done: ['I can see a bit of daylight from in here.'] },
   { bed: ['I am frozen. You are only awake. Go to bed.'], todo: ['The ice cracks a little each time. {habit}.', 'I am ice. I can wait. {habit} should not.'], done: ['The ice moved. Do not get excited.'] },
@@ -180,7 +179,7 @@ const voiceAt = (state, level) => Math.max(0, Math.min(state.prefs?.guide === 's
 /** The lines of the world you see, while the alter you wear is the one that speaks. */
 function worldOf(state, level) {
   const at = voiceAt(state, level);
-  const shown = isThemed(state.prefs?.alterStyle) && wornStage(state, stageIndexFor(level)) === at;
+  const shown = state.prefs?.alterStyle === 'themed' && wornStage(state, stageIndexFor(level)) === at;
   return shown ? WORLD[at] : null;
 }
 

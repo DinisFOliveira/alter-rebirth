@@ -4,6 +4,7 @@ import { Ionicons } from '@expo/vector-icons';
 import { Button, Card } from './components';
 import { fmtDuration, minutesBetween, shiftTime } from './clock';
 import { dayKey } from './dates';
+import HoldStep from './HoldStep';
 import { bedtimeOffer, bedtimePath, guessSleep, lateNight, nightStart, sleepMinutes, sleepVerdict, towardsBedtime } from './sleep';
 import { useNow } from './now';
 import { useStore } from './store';
@@ -18,15 +19,15 @@ export function TimeStepper({ label, value, onChange }) {
     <View style={styles.stepper}>
       <Text style={styles.stepLabel}>{label}</Text>
       <View style={styles.stepRow}>
-        <Pressable onPress={() => step(-15)} accessibilityRole="button" accessibilityLabel={`${label} 15 minutes earlier`} style={styles.stepBtn}>
+        <HoldStep onStep={() => step(-15)} accessibilityLabel={`${label} 15 minutes earlier`} style={styles.stepBtn}>
           <Text style={styles.stepBtnText}>−</Text>
-        </Pressable>
+        </HoldStep>
         <Text style={styles.stepValue} accessibilityLabel={`${label} ${value}`}>
           {value}
         </Text>
-        <Pressable onPress={() => step(15)} accessibilityRole="button" accessibilityLabel={`${label} 15 minutes later`} style={styles.stepBtn}>
+        <HoldStep onStep={() => step(15)} accessibilityLabel={`${label} 15 minutes later`} style={styles.stepBtn}>
           <Text style={styles.stepBtnText}>+</Text>
-        </Pressable>
+        </HoldStep>
       </View>
     </View>
   );

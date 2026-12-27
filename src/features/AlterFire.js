@@ -1,9 +1,10 @@
-import React, { useEffect, useRef, useState } from 'react';
+import React, { useEffect, useState } from 'react';
 import { Animated, Easing, Platform, StyleSheet, View } from 'react-native';
 import Svg, { Circle, Defs, Path, RadialGradient, Stop } from 'react-native-svg';
-import { go, useStill } from './alterLife';
+import { go, useFlare, useStill } from './alterLife';
+import AlterAura from './AlterAura';
 import { mix } from './alterArt';
-import { alterStyle, isThemed } from './alterStyle';
+import { alterStyle, isPictured } from './alterStyle';
 import { HEART, SHEET, embers, flameColor, flames } from './fire';
 
 const native = Platform.OS !== 'web';
@@ -28,11 +29,16 @@ const LIFTS = [
  * The pictures fill their square, so their fire starts farther out; `round`: from the edge of a circle that wide, in
  * points, with the parent's middle as its own. `long`: how tall next to what it could be, where there is a name over it.
  */
-export default function AlterFire({ size, power, full = false, colors: c, animated = true, tag = '', round = 0, long = round ? 0.55 : 1 }) {
+export default function AlterFire(props) {
+  // A shadow doesn't burn: see there.
+  return props.colors.ink ? <AlterAura {...props} /> : <Flames {...props} />;
+}
+
+function Flames({ size, power, full = false, colors: c, animated = true, tag = '', round = 0, long = round ? 0.55 : 1 }) {
   const still = useStill();
   const alive = animated && !still;
-  const [a] = useState(() => ({ flicker: new Animated.Value(0), rise: new Animated.Value(0), grow: new Animated.Value(alive ? 0 : 1) }));
-  const had = useRef(0);
+  const [a] = useState(() => ({ flicker: new Animated.Value(0), rise: new Animated.Value(0) }));
+  const grow = useFlare(power, alive);
 
   useEffect(() => {
     if (!alive || !(power > 0)) return undefined;
@@ -45,22 +51,8 @@ export default function AlterFire({ size, power, full = false, colors: c, animat
     };
   }, [alive, power > 0, a]); // eslint-disable-line react-hooks/exhaustive-deps
 
-  // From as high as it was to as high as it is: past it for a moment when it grew, and quietly when it fell.
-  useEffect(() => {
-    const was = had.current;
-    had.current = power;
-    if (!alive || !(power > 0)) {
-      a.grow.setValue(1);
-      return;
-    }
-    if (was === power) return;
-    a.grow.setValue(Math.min(1.25, was / power));
-    if (power > was) Animated.spring(a.grow, { toValue: 1, friction: 4, tension: 34, useNativeDriver: native }).start();
-    else Animated.timing(a.grow, { toValue: 1, duration: 500, useNativeDriver: native }).start();
-  }, [alive, power, a]);
-
   const k = size / 200;
-  const from = round ? round / 2 / k : isThemed(alterStyle()) ? 72 : undefined;
+  const from = round ? round / 2 / k : isPictured(alterStyle()) ? 72 : undefined;
   const fire = flames(power, { from, long });
   if (!fire) return null;
   const reach = (from ?? 44) - 44; // how much farther out than around a drawn one
@@ -101,7 +93,7 @@ export default function AlterFire({ size, power, full = false, colors: c, animat
   const move = (n) => ({ transform: [{ rotate: a.flicker.interpolate({ inputRange: AT, outputRange: FLICKER[n].turn }) }, { scaleY: a.flicker.interpolate({ inputRange: AT, outputRange: FLICKER[n].y }) }] });
   return (
     <View pointerEvents="none" style={[styles.wrap, box, { left: -SHEET.x * k, top: round ? size / 2 - HEART.y * k : -SHEET.y * k }]} accessibilityElementsHidden importantForAccessibility="no-hide-descendants">
-      <Animated.View style={[StyleSheet.absoluteFill, heart, { transform: [{ scaleY: a.grow }, { scaleX: go(a.grow, [0.8, 1]) }] }]}>
+      <Animated.View style={[StyleSheet.absoluteFill, heart, { transform: [{ scaleY: grow }, { scaleX: go(grow, [0.8, 1]) }] }]}>
         {/* What shines between the flames: without it there is a dark hole around a thin alter. */}
         {sheet(
           <>

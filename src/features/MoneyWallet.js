@@ -6,7 +6,7 @@ import AccountSheet from './AccountSheet';
 import Blurred from './Blurred';
 import { Button, Card, IconButton, KEYBOARD_DONE, ProgressBar, PromptModal, showActions } from './components';
 import { addDays, dayKey, parseDay } from './dates';
-import { WISH_WAIT, autoSaved, costPerWorkout, eur, goalStatus, parseEuros, wishStatus } from './money';
+import { WISH_WAIT, autoSaved, eur, goalStatus, parseEuros, wishStatus } from './money';
 import { hideMoney, showMoney, useMoneyShown } from './moneyLock';
 import MoneyPop from './MoneyPop';
 import { askDelete, Chip, dayName, moneyStyles as ui, TextLink } from './moneyUi';
@@ -414,12 +414,11 @@ function Wishes({ today, onKept }) {
   );
 }
 
-/** Money kept without effort: quit trackers, skipped wishes, and the gym's cost per workout. `pop`: what just came in, up out of the total. */
+/** Money kept without effort: quit trackers and skipped wishes. `pop`: what just came in, up out of the total. */
 function Kept({ nowMs, today, pop, onPopped }) {
   const { state } = useStore();
   const kept = autoSaved(state, nowMs);
-  const gym = costPerWorkout(state, today);
-  if (!kept.total && !gym) return null;
+  if (!kept.total) return null;
   const moved = Math.min(kept.total, state.money.movedKept || 0);
   // What it paid for, the latest ones by name.
   const all = state.money.treats || [];
@@ -463,11 +462,6 @@ function Kept({ nowMs, today, pop, onPopped }) {
         </View>
       ))}
       {moved > spent ? <Text style={ui.small}>{eur(moved - spent)} of it already went to your goals.</Text> : null}
-      {gym ? (
-        <Text style={ui.small}>
-          🏋️ Gym {eur(gym.fee)} a month{gym.each != null ? ` · ${eur(gym.each)} per workout so far (${gym.workouts})` : ' · no workouts yet this month'}
-        </Text>
-      ) : null}
     </Card>
   );
 }

@@ -390,7 +390,6 @@ function Body({ startDay, startAt, start, today, oldest, logged, onClose }) {
 
             {tab === 'quick' ? (
               <>
-                <Text style={styles.small}>Just the numbers, when you know them (a label, a restaurant menu).</Text>
                 <View style={styles.grid}>
                   <Num label="Calories" unit="kcal" value={quick.kcal} onChange={(v) => setQuick((x) => ({ ...x, kcal: v }))} bad={qa.kcal == null} auto={quickAuto} />
                   <Num label="Protein" unit="g" value={quick.protein} onChange={(v) => setQuick((x) => ({ ...x, protein: v }))} bad={qa.protein == null} />
@@ -413,7 +412,7 @@ function Body({ startDay, startAt, start, today, oldest, logged, onClose }) {
 
             {tab === 'create' ? (
               <>
-                <Text style={styles.small}>Saved to your foods, so next time it is one search (or one scan) away. Labels in Portugal always show values per 100 g or 100 ml.</Text>
+                <Text style={styles.small}>Values per 100 g or 100 ml, as on the label.</Text>
                 <Text style={styles.label}>Name</Text>
                 <TextInput
                   value={made.name}

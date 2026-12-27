@@ -5,7 +5,7 @@ import Svg, { Circle, Defs, LinearGradient, Path, RadialGradient, Rect, Stop } f
 import AlterAvatar from './AlterAvatar';
 import HabitIcon from './HabitIcon';
 import Scenery from './Scenery';
-import { STATS } from './alter';
+import { STATS, stages } from './alter';
 import { MOODS } from './review';
 import { accentStyles, colors, num, numBold, pixel, pixelBold } from './theme';
 
@@ -55,11 +55,11 @@ const HABIT_TINTS = { body: ['#451717', '#110B0E'], mind: ['#122E4F', '#0A0D14']
 export const noise = (n) => Math.abs(Math.sin(n * 12.9898) * 43758.5453) % 1;
 export const STARS = Array.from({ length: 34 }, (_, i) => ({ x: noise(i + 1), y: noise(i + 90) * 0.66, r: i % 6 === 0 ? 1.8 : 1.1, o: 0.2 + noise(i + 200) * 0.55 }));
 
-export function Backdrop({ page, width, height }) {
+export function Backdrop({ page, stage, width, height }) {
   if (page.key === 'lights') {
     return (
       <>
-        <Scenery streak={page.streak} width={width} height={height} tag="week" moonY={0.42} />
+        <Scenery streak={page.streak} width={width} height={height} wall={stages()[stage]} tag="week" moonY={0.42} />
         {/* The sky of a long streak is bright, with its sun next to the words. */}
         <View style={StyleSheet.absoluteFill}>
           <Svg width={width} height={height}>
@@ -400,7 +400,7 @@ function Moment({ page, story, width, height, still }) {
       <Arrive at={150} from="pop" ms={700} still={still}>
         <View style={[pageStyles.frame, { width: w }]}>
           <View style={{ width: photo, height: photo, overflow: 'hidden', borderRadius: 3, backgroundColor: '#0B0B12' }}>
-            <Scenery streak={page.streak} width={photo} height={photo} tag="photo" />
+            <Scenery streak={page.streak} width={photo} height={photo} wall={stages()[end.stage]} tag="photo" />
             <View style={pageStyles.inPhoto}>
               <AlterAvatar stage={end.stage} size={photo * 0.84} mood="proud" animated={false} tag="photo" />
             </View>

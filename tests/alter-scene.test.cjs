@@ -10,19 +10,22 @@ const { isAsleep } = feature('sleep');
 const { lookOf } = feature('alterLife');
 const { moodNow } = feature('insights');
 
-test('the hall gets fuller with the streak, and white always reads on it', () => {
+test('the hall and the wall get fuller with the streak, and white always reads on it', () => {
   const luminance = (h) => {
     const v = [1, 3, 5]
       .map((i) => parseInt(h.slice(i, i + 2), 16) / 255)
       .map((x) => (x <= 0.03928 ? x / 12.92 : ((x + 0.055) / 1.055) ** 2.4));
     return 0.2126 * v[0] + 0.7152 * v[1] + 0.0722 * v[2];
   };
-  for (const state of ['themed', 'mythic']) {
+  for (const [state, place] of [
+    ['themed', 'hall'],
+    ['default', 'wall'],
+  ]) {
     const from = [];
     let last = -1;
     for (let n = 0; n <= 60; n++) {
       const source = sceneFor(n, state);
-      assert.ok(source.hall);
+      assert.equal(source.place, place);
       if (source.from > last) {
         from.push(source.from);
         last = source.from;
@@ -32,7 +35,7 @@ test('the hall gets fuller with the streak, and white always reads on it', () =>
     }
     assert.deepEqual(from, [0, 1, 3, 7, 14, 30]);
   }
-  for (const state of ['default', 'minimal']) assert.ok(!sceneFor(9, state).hall && sceneFor(9, state).name === 'sunrise');
+  for (const state of ['angel', 'minimal']) assert.ok(sceneFor(9, state).place === 'sky' && sceneFor(9, state).name === 'sunrise');
 });
 
 test('an alter sleeps at your hours', () => {

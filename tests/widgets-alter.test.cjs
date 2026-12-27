@@ -14,9 +14,10 @@ const today = '2026-12-24';
 /** What the widget shows at a level and in a mood. */
 let level = 8;
 let mood = 'calm';
+let perfect = false;
 const W2 = createApp({
   mocks: {
-    './progression': { progression: () => ({ level, todayPerfect: false, missedYesterday: false }) },
+    './progression': { progression: () => ({ level, todayPerfect: perfect, missedYesterday: false }) },
     './insights': { alterMood: () => ({ key: mood }) },
   },
 }).feature('widgetData');
@@ -26,27 +27,48 @@ test('the style and the alter you wear', () => {
   assert.equal(lookOf({ alterStyle: 'nope' }).figure, 'default-8-calm');
   assert.equal(lookOf({ alterStyle: 'minimal' }).figure, 'minimal-8-calm');
   assert.equal(lookOf({ alterStyle: 'themed' }).figure, 'themed-8-calm');
-  assert.equal(lookOf({ alterStyle: 'mythic' }).figure, 'themed-8-calm', 'Mythic wears the Dungeons picture');
+  assert.equal(lookOf({ alterStyle: 'mythic' }).figure, 'angel-8-calm', 'Angel took the place of Mythic');
   assert.equal(lookOf({ alterStyle: 'themed', alterStage: 3 }).figure, 'themed-4-calm', 'the one equipped');
   assert.equal(lookOf({ alterStyle: 'themed', alterStage: 3 }).label, 'Your alter: Kindled, level 8');
   assert.equal(lookOf({ alterStage: 9 }).figure, 'default-8-calm');
   assert.equal(lookOf({ alterStyle: 'themed' }, { seenStage: 6, bestStage: 6 }).figure, 'themed-7-calm', 'a new alter stays a secret');
   assert.notDeepEqual(lookOf({ alterStyle: 'themed' }).glow, lookOf({ alterStyle: 'default' }).glow);
+  const all = { seenStage: 9, bestStage: 9 };
+  assert.notDeepEqual(lookOf({ alterStage: 5 }, all).glow, lookOf({ alterStage: 9 }, all).glow, 'each level has its own light');
 });
 
 test('a picture for every look, and none unused', () => {
   const seen = new Set();
-  for (const alterStyle of ['default', 'minimal', 'themed', 'mythic'])
+  for (const alterStyle of ['default', 'minimal', 'themed', 'angel'])
     for (let s = 0; s < 10; s++)
       for (const next of ['tired', 'calm', 'proud', 'fire']) {
         level = s + 1;
         mood = next;
-        const worn = lookOf({ alterStyle }, { seenStage: s, bestStage: s });
-        assert.ok(ALTER_IMAGES[worn.figure], worn.figure);
-        seen.add(worn.figure);
-        assert.ok(worn.glow.every((g) => /^#[0-9a-f]{6}$/i.test(g)));
+        perfect = next === 'fire';
+        for (const asleep of [false, true]) {
+          const worn = W2.alterLook({ prefs: { alterStyle }, seenStage: s, bestStage: s }, today, today, asleep);
+          assert.ok(ALTER_IMAGES[worn.figure], worn.figure);
+          seen.add(worn.figure);
+          assert.ok(worn.glow.every((g) => /^#[0-9a-f]{6}$/i.test(g)));
+        }
       }
+  perfect = false;
   assert.equal(seen.size, Object.keys(ALTER_IMAGES).length, 'every picture is used');
+});
+
+test('the eye of a shadow burns on a perfect day, and only then', () => {
+  const eyes = (next, done, asleep) => {
+    level = 8;
+    [mood, perfect] = [next, done];
+    const { figure } = W2.alterLook({ prefs: {}, seenStage: 7, bestStage: 7 }, today, today, asleep);
+    perfect = false;
+    return figure.split('-')[2];
+  };
+  assert.equal(eyes('fire', true), 'bright');
+  assert.equal(eyes('proud', true), 'bright', 'with a record too');
+  assert.equal(eyes('proud', false), 'calm', 'a record alone is not a perfect day');
+  assert.equal(eyes('tired', false), 'tired');
+  assert.equal(eyes('fire', true, true), 'asleep');
 });
 
 test('pictures small enough for iOS, with see-through edges', () => {
@@ -102,7 +124,7 @@ test('without hours, and the night the clocks go back', () => {
 
 test('every look has a sleeping picture', () => {
   {
-    for (const style of ['default', 'minimal', 'themed', 'mythic'])
+    for (const style of ['default', 'minimal', 'themed', 'angel'])
       for (let g = 0; g < 10; g++) {
         const wearing = { ...demo, prefs: { ...demo.prefs, alterStyle: style, alterStage: g }, seenStage: 9 };
         const look = widgetData.alterLook(wearing, '2026-12-25', '2026-12-25', true);

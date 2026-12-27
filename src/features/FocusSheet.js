@@ -2,6 +2,7 @@ import React, { useEffect, useRef, useState } from 'react';
 import { Pressable, StyleSheet, Text, useWindowDimensions, View } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
 import * as Haptics from 'expo-haptics';
+import HoldStep from './HoldStep';
 import { wornStage } from './alter';
 import { Button } from './components';
 import { dayKey } from './dates';
@@ -129,7 +130,7 @@ export function FocusBody({ onClose }) {
                 <Text style={[styles.time, { fontSize: Math.min(76, height * 0.108) }]} maxFontSizeMultiplier={1.2} accessibilityRole="timer" accessibilityLabel={`${clock(left)} left${focus ? `, ${Math.floor(share * 100)}% drawn` : ' of the break'}`}>
                   {clock(left)}
                 </Text>
-                <Text style={styles.hint}>{focus ? 'Phone face down, one task only. It keeps counting if you leave the app.' : 'Stand up, drink water, look out of a window.'}</Text>
+                <Text style={styles.hint}>{focus ? 'It keeps counting if you leave the app.' : 'Stand up, drink water, look out of a window.'}</Text>
                 <Button label={focus ? 'Stop here' : 'Skip the break'} outline color="#AEB6DD" onPress={stop} style={styles.btn} />
               </>
             ) : (
@@ -190,9 +191,9 @@ export function FocusBody({ onClose }) {
 
 function Step({ icon, label, off, onPress }) {
   return (
-    <Pressable onPress={onPress} disabled={off} accessibilityRole="button" accessibilityLabel={label} aria-disabled={off} style={[styles.stepBtn, off && { opacity: 0.3 }]}>
+    <HoldStep onStep={onPress} disabled={off} accessibilityLabel={label} aria-disabled={off} style={[styles.stepBtn, off && { opacity: 0.3 }]}>
       <Ionicons name={icon} size={26} color={colors.text} />
-    </Pressable>
+    </HoldStep>
   );
 }
 

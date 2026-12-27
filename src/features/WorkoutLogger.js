@@ -2,6 +2,7 @@ import React, { useEffect, useRef, useState } from 'react';
 import { Alert, Keyboard, Platform, Pressable, Text, TextInput, View } from 'react-native';
 import * as Haptics from 'expo-haptics';
 import { Ionicons } from '@expo/vector-icons';
+import HoldStep from './HoldStep';
 import { KEYBOARD_DONE, KeyboardDoneBar, showActions } from './components';
 import { JOINTS, muscleLabel } from './exercises';
 import { shortDate } from './plan';
@@ -56,15 +57,14 @@ function KgSteps({ onStep, of = '', style }) {
   return (
     <View style={[styles.kgSteps, style]}>
       {[-KG_STEP, KG_STEP].map((by) => (
-        <Pressable
+        <HoldStep
           key={by}
-          onPress={() => onStep(by)}
-          accessibilityRole="button"
+          onStep={() => onStep(by)}
           accessibilityLabel={`${KG_STEP} kilos ${by < 0 ? 'less' : 'more'}${of}`}
           style={({ pressed }) => [styles.kgStep, { opacity: pressed ? 0.5 : 1 }]}
         >
           <Text style={styles.kgStepText}>{`${by < 0 ? '−' : '+'}${KG_STEP} kg`}</Text>
-        </Pressable>
+        </HoldStep>
       ))}
     </View>
   );
@@ -276,15 +276,14 @@ function SetRow({ set, label, type, prev, hasLast, target, info, finished, name,
           />
           ) : null}
           <View style={[logKg ? styles.cReps : styles.cRepsWide, styles.repsGroup]}>
-            <Pressable
-              onPress={() => stepReps(-1)}
-              accessibilityRole="button"
+            <HoldStep
+              onStep={() => stepReps(-1)}
               accessibilityLabel={`One ${what === 'reps' ? 'rep' : 'second'} less, ${a11yName}`}
               hitSlop={REP_SLOP}
               style={({ pressed }) => [styles.repBtn, !logKg && styles.repBtnWide, { opacity: pressed ? 0.5 : 1 }]}
             >
               <Ionicons name="remove" size={16} color={colors.accentText} />
-            </Pressable>
+            </HoldStep>
             <TextInput
               value={repsShown}
               onChangeText={setRepsDraft}
@@ -298,15 +297,14 @@ function SetRow({ set, label, type, prev, hasLast, target, info, finished, name,
               style={[styles.repsInput, styles.input, done && styles.inputDone]}
               accessibilityLabel={`${a11yName}, ${what}${target.reps != null && !repsShown ? `, suggested ${target.reps}` : ''}`}
             />
-            <Pressable
-              onPress={() => stepReps(1)}
-              accessibilityRole="button"
+            <HoldStep
+              onStep={() => stepReps(1)}
               accessibilityLabel={`One ${what === 'reps' ? 'rep' : 'second'} more, ${a11yName}`}
               hitSlop={REP_SLOP}
               style={({ pressed }) => [styles.repBtn, !logKg && styles.repBtnWide, { opacity: pressed ? 0.5 : 1 }]}
             >
               <Ionicons name="add" size={16} color={colors.accentText} />
-            </Pressable>
+            </HoldStep>
           </View>
           {logKg ? (
           <Pressable

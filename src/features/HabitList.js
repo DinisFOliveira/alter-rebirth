@@ -60,6 +60,7 @@ export default function HabitList({ today, now, back = false, days, coreIds, day
   const [page, setPage] = useState(null); // the habit whose page is open
 
   const hold = state.prefs?.holdTick !== false;
+  const firstTime = Object.values(state.completions || {}).filter((ids) => ids.length).length < 2; // after that you know
   const running = runningTimer(state)?.id;
 
   const isMain = (h) => coreIds.has(h.id) || dayIds.has(h.id) || h.id === focusId;
@@ -290,7 +291,7 @@ export default function HabitList({ today, now, back = false, days, coreIds, day
       ) : null}
 
       <Text style={styles.foot}>
-        {back ? `What you tick here counts for ${dayTitle(today)}. ` : ''}{hidden ? `${hidden} more habit${hidden === 1 ? '' : 's'} hidden. ` : ''}{hold ? 'Hold a circle to tick it, a name to edit it.' : 'Tap a circle to tick it, hold a name to edit it.'}
+        {back ? `What you tick here counts for ${dayTitle(today)}. ` : ''}{hidden ? `${hidden} more habit${hidden === 1 ? '' : 's'} hidden. ` : ''}{firstTime ? (hold ? 'Hold a circle to tick it, a name to edit it.' : 'Tap a circle to tick it, hold a name to edit it.') : ''}
       </Text>
       <HoldMenu menu={menu} onClose={() => setMenu(null)} />
       <HabitPage

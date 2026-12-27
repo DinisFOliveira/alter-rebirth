@@ -41,7 +41,7 @@ const { default: Avatar, AlterFigure } = feature('AlterAvatar');
 const { alterArt } = feature('alterArt');
 const { STAGES, stages } = feature('alter');
 const { default: Scenery, sceneFor } = feature('Scenery');
-const { ALTER_STYLES, setAlterStyle, alterStyle, isThemed } = feature('alterStyle');
+const { ALTER_STYLES, setAlterStyle, alterStyle, isPictured } = feature('alterStyle');
 const { pictureOf } = feature('alterPictures');
 
 const MOODS = ['tired', 'calm', 'proud', 'fire', 'strong', 'rest', 'low', undefined];
@@ -63,6 +63,7 @@ const isClean = (markup, what) => {
 };
 
 test('every level in every mood and size', () => {
+  setAlterStyle('angel');
   STAGES.forEach((level, stage) => {
     for (const mood of MOODS) {
       for (const small of [false, true]) {
@@ -78,6 +79,7 @@ test('every level in every mood and size', () => {
 });
 
 test('levels and moods can be told apart, without too many shapes', () => {
+  setAlterStyle('angel');
   const seen = new Set();
   STAGES.forEach((_, stage) => {
     // asleep it has one look; awake, one for each mood
@@ -94,6 +96,7 @@ test('levels and moods can be told apart, without too many shapes', () => {
 });
 
 test('a locked one is a black shape of its own, whatever the mood', () => {
+  setAlterStyle('angel');
   const outlines = new Set();
   STAGES.forEach((_, stage) => {
     for (const props of [{ tag: 'l', mood: 'fire' }, { small: true }]) {
@@ -135,6 +138,7 @@ test('several on one screen, and levels out of range', () => {
 });
 
 test('the sky for each streak', () => {
+  setAlterStyle('angel');
   const skies = { 0: 'night', 1: 'first light', 3: 'dawn', 7: 'sunrise', 14: 'a clear morning', 30: 'a golden day', 400: 'a golden day' };
   for (const [streak, name] of Object.entries(skies)) {
     assert.equal(sceneFor(+streak).name, name);
@@ -150,10 +154,52 @@ test('the sky for each streak', () => {
   assert.equal(draw(h(Scenery, { streak: 3, width: 0, height: 0 })), '');
 });
 
+test('a shadow has light behind it, whatever the streak, and the last one is the light', () => {
+  setAlterStyle('default');
+  const all = stages('default');
+  assert.equal(new Set(all.map((s) => s.ink)).size, 10, 'a colour for each level');
+  assert.deepEqual(
+    all.map((s) => !!s.shines),
+    all.map((_, i) => i === 9),
+  );
+  for (const wall of all)
+    for (const streak of [0, 3, 30]) {
+      const drawn = draw(h(Scenery, { streak, wall, width: 350, height: 370, tag: 's' }));
+      isClean(drawn, `wall of ${wall.name}`);
+      assert.ok(sceneFor(streak, 'default', wall).light >= 0.3);
+    }
+  assert.notDeepEqual(sceneFor(3, 'default', all[2]).sky, sceneFor(3, 'default', all[7]).sky);
+});
+
+test('asleep, a shadow has fine lines for eyes', () => {
+  const { lashesOf, lidsOf } = feature('AlterSleep');
+  for (const style of ['default', 'themed'])
+    for (let stage = 1; stage < 10; stage++) {
+      const pic = pictureOf(style, stage);
+      for (const drawn of [avatar({ stage, look: style, mood: 'asleep', size: 240 }), avatar({ stage, look: style, mood: 'asleep', size: 180, round: true })]) {
+        assert.equal(drawn.includes(lidsOf(pic.pupils)), style === 'themed', `${style} ${stage}`);
+        assert.equal(drawn.includes(lashesOf(pic.pupils)), style === 'default', `${style} ${stage}`);
+      }
+    }
+});
+
+test('the eye of a shadow burns with all of the plan done, from level 6', () => {
+  const parts = (stage, props) => (avatar({ stage, look: 'default', size: 240, ...props }).match(/translateX/g) || []).length;
+  for (let stage = 1; stage < 10; stage++) {
+    const plain = parts(stage, { mood: 'calm', star: 0.9 });
+    assert.equal(parts(stage, { mood: 'proud', star: 0.99 }), plain, 'almost is not all');
+    const burns = parts(stage, { mood: 'proud', star: 1 }) > plain;
+    assert.equal(burns, stage >= 5, `level ${stage + 1}`);
+    assert.equal(parts(stage, { mood: 'asleep', star: 1 }) > plain, false);
+    assert.equal(parts(stage, { mood: 'fire' }) > plain, stage >= 5, 'where there is no day, a mood says it');
+  }
+});
+
 test('four styles, whatever was saved', () => {
+  assert.equal(setAlterStyle('mythic'), 'angel', 'who wore Mythic has what took its place');
   assert.deepEqual(
     ALTER_STYLES.map((style) => style.key),
-    ['default', 'minimal', 'themed', 'mythic'],
+    ['default', 'minimal', 'themed', 'angel'],
   );
   assert.equal(new Set(ALTER_STYLES.map((style) => style.name)).size, 4);
   for (const nonsense of [undefined, null, '', 'nope', '__proto__', 7]) assert.equal(setAlterStyle(nonsense), 'default');
@@ -183,7 +229,10 @@ for (const { key } of ALTER_STYLES)
             );
       }
       for (const size of [48, 260]) isClean(avatar({ stage, size, locked: true, animated: false }), `${key} locked`);
-      if (!isThemed(key)) continue;
+      if (!isPictured(key)) {
+        assert.equal(pictureOf(key, stage), null);
+        continue;
+      }
       const picture = pictureOf(key, stage);
       assert.ok(picture?.base && picture.dark && picture.near, `${key} picture ${stage}`);
       assert.notEqual(picture.base, picture.dark);
@@ -191,14 +240,16 @@ for (const { key } of ALTER_STYLES)
     for (const stage of [-3, 99]) isClean(figure({ stage }), `out of range ${key}`);
     // a style asked for by name wins over the one the app wears (the chooser)
     setAlterStyle('default');
-    const own = avatar({ stage: 7, size: 240 });
-    assert.equal(avatar({ stage: 7, size: 240, look: 'default' }), own);
-    if (key !== 'default') assert.notEqual(avatar({ stage: 7, size: 240, look: key }), own, key);
+    // (a tint has another number each time it is drawn on the web)
+    const drawn = (look) => avatar({ stage: 7, size: 240, look }).replace(/tint-\d+/g, 'tint');
+    const own = drawn();
+    assert.equal(drawn('default'), own);
+    if (key !== 'default') assert.notEqual(drawn(key), own, key);
   });
 
 test('every picture is used once, and together they stay small', () => {
   const used = all(readSource('src/features/alterPictures.js'), /require\('([^']+)'\)/g).map((name) => path.basename(path.dirname(name)) + '/' + path.basename(name));
-  const files = ['themed', 'mythic'].flatMap((style) => fs.readdirSync(inRoot(`assets/alters/${style}`)).map((name) => `${style}/${name}`));
+  const files = ['themed', 'default'].flatMap((style) => fs.readdirSync(inRoot(`assets/alters/${style}`)).map((name) => `${style}/${name}`));
   assert.deepEqual([...used].sort(), files.sort());
   const megabytes = files.reduce((sum, name) => sum + fs.statSync(inRoot(`assets/alters/${name}`)).size, 0) / 1048576;
   assert.ok(megabytes < 8, `${megabytes} MB`);

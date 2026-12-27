@@ -297,7 +297,6 @@ test('the money of a plan', () => {
   code.start = '2026-12-28';
   let read = planImport.checkPlan(code, { today });
   assert.deepEqual(read.plan.money, {
-    gymMonthly: 30,
     income: 900,
     budget: 400,
     fixed: [
@@ -319,7 +318,6 @@ test('the money of a plan', () => {
       ],
     }),
     {
-      gymMonthly: null,
       income: null,
       budget: 350,
       fixed: [{ name: 'Netflix', amount: 8.99, dayOfMonth: 31 }],
@@ -360,4 +358,11 @@ test('the example of the prompt, and the quits of a plan', () => {
       { name: 'Soda', since: '2026-11-20', perDay: 3.5 },
     ],
   );
+});
+
+test('a gym fee on its own, as older plans had it, is one of the fixed costs', () => {
+  const code = planImport.findPlanCode(planImport.planPrompt(today, 'pt-PT'));
+  const read = (money) => planImport.checkPlan({ ...code, name: 'Mine', start: '2026-12-28', money }, { today }).plan.money.fixed;
+  assert.deepEqual(read({ gymMonthly: 30 }), [{ name: 'Gym', amount: 30, dayOfMonth: 1 }]);
+  assert.equal(read({ gymMonthly: 30, fixed: [{ name: 'Gym', amount: 30, day: 1 }] }).length, 1, 'once');
 });

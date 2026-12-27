@@ -120,6 +120,23 @@ const migrate = (s) => {
   if (!s.habits) throw 1;
   return s;
 };
+test('the other made-up person does nearly everything and has every alter', () => {
+  for (const seed of [3, 8, 21, 40]) {
+    const now = setNow('2026-12-27', '18:00');
+    const today = dates.dayKey(now);
+    const person = demo.demoState(store.migrate, 'x great', now, seed * 7919, demo.GREAT);
+    assert.ok(!/NaN|undefined/.test(JSON.stringify(person)), 'NaN');
+    assert.equal(person.bestStage, 9);
+    assert.equal(person.seenStage, 9, 'no party for what is already there');
+    assert.deepEqual(habitStats.milestonesToCheer(person, today), []);
+    assert.equal(insights.challengeToCheer(person, today), null);
+    const days = Array.from({ length: 134 }, (_, i) => dates.shiftDay(today, -i - 1)).filter((d) => !person.vacations.some((v) => d >= v.from && d <= v.to));
+    const daily = person.habits.filter((h) => h.per !== 'week' && !['Gym', 'Read'].includes(h.name));
+    const share = daily.reduce((n, h) => n + days.filter((d) => person.completions[d]?.includes(h.id)).length / days.length, 0) / daily.length;
+    assert.ok(share > 0.94 && share < 1, 'share ' + share);
+  }
+});
+
 test('made-up data and your own never mix', async () => {
   setNow('2026-12-23');
   const mine = JSON.stringify({ habits: [1], mine: true });
@@ -143,6 +160,16 @@ test('made-up data and your own never mix', async () => {
   await saved.newDemo();
   loaded = await saved.loadSaved(migrate);
   assert.equal(loaded.state.made, 3);
+  // of someone who does nearly everything, and back: each time made up again
+  assert.equal(saved.isGreatDemo(loaded.state), false);
+  await saved.setGreatDemo(true);
+  loaded = await saved.loadSaved(migrate);
+  assert.equal(loaded.state.made, 4);
+  assert.equal(saved.isGreatDemo(loaded.state), true);
+  await saved.setGreatDemo(false);
+  loaded = await saved.loadSaved(migrate);
+  assert.equal(loaded.state.made, 5);
+  await saved.save(loaded.state);
   // switched off: your own, and a late save of made-up data still goes to its own place
   await saved.setDemo(false);
   await saved.save(loaded.state);
@@ -156,7 +183,7 @@ test('made-up data and your own never mix', async () => {
   assert.ok(await saved.copyDay());
   await saved.setDemo(true);
   loaded = await saved.loadSaved(migrate);
-  assert.equal(loaded.state.made, 3);
+  assert.equal(loaded.state.made, 5);
   assert.match(disk.get(KEY), /more/);
   // a build
   const build = savedIn(false);

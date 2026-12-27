@@ -102,7 +102,7 @@ export default function FoodPlate({ plate, onMeal, onPress }) {
             <Path d="M3 12l7 7L23 4" stroke={colors.accent2} strokeWidth={4.5} strokeLinecap="round" strokeLinejoin="round" fill="none" />
           </Svg>
         ) : (
-          <Text style={styles.big} numberOfLines={1} adjustsFontSizeToFit maxFontSizeMultiplier={1.1}>
+          <Text style={[styles.big, plate.big.length > 4 && styles.long]} numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.6} maxFontSizeMultiplier={1.1}>
             {plate.big}
           </Text>
         )}
@@ -170,7 +170,9 @@ export function PlateIcon({ plate, size = 40 }) {
 const styles = StyleSheet.create({
   box: { width: PLATE, height: PLATE, alignItems: 'center', justifyContent: 'center' },
   middle: { width: 68, height: 68, alignItems: 'center', justifyContent: 'center' },
-  big: { color: colors.text, fontSize: 25, lineHeight: 30, textAlign: 'center', ...numBold },
+  big: { width: '100%', color: colors.text, fontSize: 25, lineHeight: 30, textAlign: 'center', ...numBold },
+  // A thousand and its comma don't fit in the big size, and the iPhone cut them ("2,…") instead of making them smaller.
+  long: { fontSize: 20 },
   small: { color: colors.muted, fontSize: 11, lineHeight: 13, fontWeight: '600', textAlign: 'center' },
   done: { color: colors.text, fontSize: 13, lineHeight: 14, marginTop: 5, textAlign: 'center', ...pixelBold },
 });
