@@ -334,7 +334,7 @@ function WeeksView({ state }) {
       <View style={styles.head}>
         <View style={styles.headText}>
           <Text style={styles.title}>This week: {weeks[count - 1].n} perfect so far</Text>
-          <Text style={styles.muted}>{best ? `Your best: ${best} of 7 · Tap a week to look back` : ' '}</Text>
+          <Text style={styles.muted}>{best ? `Your best: ${best} of 7` : ' '}</Text>
         </View>
       </View>
       <ScrollView

@@ -118,9 +118,8 @@ export default function BarcodeScanner({ onCode, onCancel }) {
         onMountError={() => setCamError(true)}
       />
       <View style={styles.overlay} pointerEvents="box-none">
-        <Text style={styles.hint} accessibilityLiveRegion="polite">
-          Point the camera at the barcode
-        </Text>
+        {/* Takes the place above, so the frame stays in the middle. The frame says the rest. */}
+        <View accessible accessibilityLabel="Point the camera at the barcode" accessibilityLiveRegion="polite" style={styles.above} />
         <View style={styles.frame} accessible={false} />
         <View style={styles.camButtons}>
           <CamButton icon={torch ? 'flash' : 'flash-outline'} label={torch ? 'Torch off' : 'Torch'} onPress={() => setTorch((t) => !t)} />
@@ -163,7 +162,7 @@ const styles = StyleSheet.create({
   wide: { alignSelf: 'stretch' },
   camWrap: { flex: 1, backgroundColor: '#000000', overflow: 'hidden' },
   overlay: { flex: 1, alignItems: 'center', justifyContent: 'space-between', paddingVertical: 28 },
-  hint: { color: '#FFFFFF', fontSize: 16, fontWeight: '700', backgroundColor: 'rgba(0,0,0,0.55)', paddingHorizontal: 14, paddingVertical: 8, borderRadius: 12, overflow: 'hidden' },
+  above: { width: 1, height: 36 },
   frame: { width: 270, height: 150, borderRadius: 18, borderWidth: 3, borderColor: 'rgba(255,255,255,0.9)' },
   camButtons: { flexDirection: 'row', gap: 14 },
   camButton: { minWidth: 84, minHeight: MIN_TAP + 16, alignItems: 'center', justifyContent: 'center', gap: 4, borderRadius: 16, backgroundColor: 'rgba(0,0,0,0.6)', paddingHorizontal: 12 },

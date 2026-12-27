@@ -1,5 +1,5 @@
 import React, { useState } from 'react';
-import { Pressable, StyleSheet, Text, View } from 'react-native';
+import { Pressable, Text, View } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
 import { requireOptionalNativeModule } from 'expo';
 import { Button } from './components';
@@ -79,9 +79,9 @@ export default function HabitAuto({ habit }) {
 }
 
 const styles = accentStyles(() => ({
-  row: { flexDirection: 'row', alignItems: 'center', gap: 10, marginTop: 18 },
+  row: { flexDirection: 'row', alignItems: 'center', gap: 10, marginTop: 10, minHeight: MIN_TAP },
   text: { flex: 1, color: colors.text, fontSize: 15, lineHeight: 21 },
-  toggle: { flexDirection: 'row', alignItems: 'center', gap: 10, minHeight: MIN_TAP, marginTop: 14, borderTopWidth: StyleSheet.hairlineWidth, borderTopColor: colors.border },
+  toggle: { flexDirection: 'row', alignItems: 'center', gap: 10, minHeight: MIN_TAP },
   toggleText: { flex: 1, color: colors.accentText, fontSize: 15, fontWeight: '600' },
   small: { color: colors.muted, fontSize: 13, lineHeight: 19, marginTop: 6 },
   step: { flexDirection: 'row', gap: 12, marginTop: 14 },

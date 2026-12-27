@@ -1,11 +1,12 @@
 import React, { useState } from 'react';
 import { Pressable, ScrollView, StyleSheet, Text, TextInput, View } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
+import * as Haptics from 'expo-haptics';
 import HabitIcon from './HabitIcon';
 import { Button } from './components';
 import { dayKey } from './dates';
 import { presetFor } from './habitPresets';
-import { findTips, LEAVE, ownPages, TIPS, tipsIndex, tipsKey, tipsOf, tipsPage } from './habitTips';
+import { canDo, doneCount, doneId, findTips, isDone, LEAVE, noneDone, ownPages, TIPS, tipsIndex, tipsKey, tipsOf, tipsPage } from './habitTips';
 import { useNow } from './now';
 import { PageSheet, SheetScroll, SheetTitle } from './sheets';
 import { useStore } from './store';
@@ -18,7 +19,7 @@ import { showToast } from './toast';
 const LOOK = {
   Morning: { icon: 'sunny', color: colors.gold },
   Night: { icon: 'moon', color: '#B57CFF' },
-  'The basics': { icon: 'checkmark', color: colors.accent2 },
+  'The basics': { icon: 'star', color: colors.accent2 },
   'Going further': { icon: 'arrow-up', color: '#5CA8FF' },
   'For your skin': { icon: 'water', color: '#5CA8FF' },
   'What to own': { icon: 'shirt', color: '#5CA8FF' },
@@ -31,6 +32,8 @@ const LOOK = {
   [LEAVE]: { icon: 'close', color: colors.danger },
 };
 const YOURS = { icon: 'bookmark', color: colors.fire };
+/** On a tip that is only good to know. */
+const FACT = { icon: 'bulb-outline', color: colors.muted };
 const NUMBERS = { icon: 'stats-chart', color: '#B57CFF' };
 
 /** How to get the most out of a habit, and what you found out yourself. {} opens the list of every page, null keeps it closed. */
@@ -64,7 +67,7 @@ function Body({ name, onClose }) {
 }
 
 function Page({ name, onAll }) {
-  const { state, addHabits } = useStore();
+  const { state, addHabits, saveTip, tickTip } = useStore();
   const [edit, setEdit] = useState(null); // the one of yours being written: { id?, name, text, part? }
   const today = dayKey(useNow());
   const key = tipsKey(name);
@@ -73,18 +76,25 @@ function Page({ name, onAll }) {
   // Yours go under the part you chose, and the others in one of their own.
   const mine = tipsOf(state, key);
   const rest = mine.filter((t) => !parts.includes(t.part));
-  const row = (t) => [t.name, t.text, t];
   const preset = page && !state.habits.some((h) => tipsPage(h.name) === key) ? presetFor(key) : null;
   const numbers = forYou(state, key, today);
   // One you change is changed where it is; a new one is written next to the button that asked for it.
   const editor = edit ? <Editor key={edit.id ?? 'new'} at={key} tip={edit} parts={parts} onDone={() => setEdit(null)} /> : null;
   const editorIn = (title) => (edit?.id && (parts.includes(edit.part) ? edit.part : null) === title ? editor : null);
+  // A tip you can tick has `onTick`, and one of yours `own`.
+  const tick = (job) => () => {
+    Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light).catch(() => {});
+    job();
+  };
+  const row = (t) => ({ name: t.name, text: t.text, own: t, done: !!t.done, onTick: canDo(t.part) ? tick(() => saveTip(key, { ...t, done: !t.done })) : null });
+  const given = (part) => ([what, text, info]) => ({ name: what, text, done: isDone(state, key, part, what), onTick: canDo(part, info) ? tick(() => tickTip(key, doneId(part, what))) : null });
   return (
     <>
-      {numbers.length ? <Part title="For you" look={NUMBERS} tips={numbers} /> : null}
+      {page && noneDone(state) ? <Text style={styles.hint}>Tap what you already do.</Text> : null}
+      {numbers.length ? <Part title="For you" look={NUMBERS} tips={numbers.map(([what, text]) => ({ name: what, text }))} mark={NUMBERS} /> : null}
       {page
         ? page.parts.map(([title, tips]) => (
-            <Part key={title} title={title} look={LOOK[title]} tips={[...tips, ...mine.filter((t) => t.part === title).map(row)]} onPick={setEdit} hidden={edit?.id} editor={editorIn(title)} />
+            <Part key={title} title={title} look={LOOK[title]} mark={title === LEAVE ? LOOK[LEAVE] : FACT} tips={[...tips.map(given(title)), ...mine.filter((t) => t.part === title).map(row)]} onPick={setEdit} hidden={edit?.id} editor={editorIn(title)} />
           ))
         : null}
 
@@ -118,36 +128,77 @@ function Page({ name, onAll }) {
   );
 }
 
-function Part({ title, look, tips, onPick, hidden, editor = null }) {
-  const shown = tips.filter(([, , own]) => !hidden || own?.id !== hidden);
+/** `mark`: what goes in the place of the circle where there is nothing to tick. */
+function Part({ title, look, mark, tips, onPick, hidden, editor = null }) {
+  const shown = tips.filter(({ own }) => !hidden || own?.id !== hidden);
   if (!shown.length) return editor;
   return (
     <>
-      <Text style={styles.section} accessibilityRole="header">
-        {title.toUpperCase()}
-      </Text>
+      <View style={styles.title}>
+        <Ionicons name={look.icon} size={15} color={look.color} />
+        <Text style={styles.titleText} accessibilityRole="header">
+          {title.toUpperCase()}
+        </Text>
+      </View>
       <View style={styles.list}>
-        {shown.map(([name, text, own], i) => (
-          <Pressable
-            key={own?.id ?? name}
-            disabled={!own}
-            onPress={() => onPick(own)}
-            accessible
-            accessibilityRole={own ? 'button' : 'text'}
-            accessibilityLabel={`${name}. ${text}`}
-            accessibilityHint={own ? 'Opens it to change it' : undefined}
-            style={({ pressed }) => [styles.row, i > 0 && styles.line, pressed && { opacity: 0.6 }]}
-          >
-            <Mark look={own ? YOURS : look} />
-            <View style={{ flex: 1 }}>
-              <Text style={styles.name}>{name}</Text>
-              {text ? <Text style={styles.text}>{text}</Text> : null}
-            </View>
-          </Pressable>
+        {shown.map((tip, i) => (
+          <Tip key={tip.own?.id ?? tip.name} tip={tip} color={look.color} mark={mark} first={i === 0} onPick={onPick} />
         ))}
       </View>
       {editor}
     </>
+  );
+}
+
+/** Tapping one ticks it. On one of yours only the circle does, and the rest opens it. */
+function Tip({ tip: { name, text, own, done, onTick }, color, mark, first, onPick }) {
+  const words = (
+    <View style={{ flex: 1 }}>
+      <Text style={[styles.name, done && styles.did]}>{name}</Text>
+      {text ? <Text style={[styles.text, done && styles.did]}>{text}</Text> : null}
+    </View>
+  );
+  const circle = onTick ? <Circle done={done} color={color} /> : <Mark look={mark} />;
+  const line = [styles.row, !first && styles.line];
+  const spoken = `${name}. ${text}`;
+  if (own) {
+    return (
+      <View style={line}>
+        {onTick ? (
+          <Pressable onPress={onTick} hitSlop={12} accessibilityRole="checkbox" aria-checked={done} accessibilityLabel={`I do this: ${name}`} style={({ pressed }) => pressed && { opacity: 0.6 }}>
+            {circle}
+          </Pressable>
+        ) : (
+          circle
+        )}
+        <Pressable onPress={() => onPick(own)} accessibilityRole="button" accessibilityLabel={spoken} accessibilityHint="Opens it to change it" style={({ pressed }) => [styles.mine, pressed && { opacity: 0.6 }]}>
+          {words}
+          <Ionicons name={YOURS.icon} size={14} color={YOURS.color} style={{ marginTop: 4 }} />
+        </Pressable>
+      </View>
+    );
+  }
+  if (!onTick) {
+    return (
+      <View style={line} accessible accessibilityLabel={spoken}>
+        {circle}
+        {words}
+      </View>
+    );
+  }
+  return (
+    <Pressable onPress={onTick} accessibilityRole="checkbox" aria-checked={done} accessibilityLabel={spoken} style={({ pressed }) => [line, pressed && { opacity: 0.6 }]}>
+      {circle}
+      {words}
+    </Pressable>
+  );
+}
+
+function Circle({ done, color }) {
+  return (
+    <View style={[styles.circle, { borderColor: done ? color : `${color}80` }, done && { backgroundColor: color }]}>
+      {done ? <Ionicons name="checkmark" size={15} color={colors.bg} /> : null}
+    </View>
   );
 }
 
@@ -258,13 +309,14 @@ function Pages({ list, onPick }) {
     <View style={styles.list}>
       {list.map(({ page, tip }, i) => {
         const own = tipsOf(state, tipsKey(page)).length;
+        const done = doneCount(state, tipsKey(page));
         const icon = TIPS[page] ? { name: page, emoji: TIPS[page].emoji, stat: presetFor(page)?.[2] ?? 'discipline' } : (state.habits.find((h) => h.name === page) ?? { name: page, stat: 'discipline' });
         return (
           <Pressable
             key={page}
             onPress={() => onPick(page)}
             accessibilityRole="button"
-            accessibilityLabel={[page, tip, own && `${own} of yours`].filter(Boolean).join(', ')}
+            accessibilityLabel={[page, tip, done && `you do ${done}`, own && `${own} of yours`].filter(Boolean).join(', ')}
             style={({ pressed }) => [styles.row, styles.pick, i > 0 && styles.line, pressed && { opacity: 0.6 }]}
           >
             <HabitIcon habit={icon} size={32} />
@@ -273,6 +325,12 @@ function Pages({ list, onPick }) {
               {tip ? <Text style={styles.found}>{tip}</Text> : null}
             </View>
             {own ? <Ionicons name={YOURS.icon} size={14} color={YOURS.color} /> : null}
+            {done ? (
+              <View style={styles.count}>
+                <Ionicons name="checkmark-circle" size={16} color={colors.accent2} />
+                <Text style={styles.countText}>{done}</Text>
+              </View>
+            ) : null}
             <Ionicons name="chevron-forward" size={18} color={colors.muted} />
           </Pressable>
         );
@@ -283,6 +341,9 @@ function Pages({ list, onPick }) {
 
 const styles = accentStyles(() => ({
   body: { padding: 20, paddingTop: 14, paddingBottom: 60 },
+  hint: { color: colors.muted, fontSize: 15, marginBottom: 8 },
+  title: { flexDirection: 'row', alignItems: 'center', gap: 7, marginTop: 8, marginBottom: 8 },
+  titleText: { color: colors.muted, fontSize: 13, letterSpacing: 1.2, ...pixel },
   section: { color: colors.muted, fontSize: 13, letterSpacing: 1.2, marginTop: 8, marginBottom: 8, ...pixel },
   list: { backgroundColor: colors.card, borderRadius: 16, borderWidth: 1, borderColor: colors.border, borderTopColor: colors.borderHi, paddingHorizontal: 14, marginBottom: 14 },
   row: { flexDirection: 'row', gap: 12, paddingVertical: 13 },
@@ -292,6 +353,11 @@ const styles = accentStyles(() => ({
   searchInput: { flex: 1, color: colors.text, fontSize: 16, paddingVertical: 10 },
   found: { color: colors.muted, fontSize: 13, marginTop: 1 },
   mark: { width: 24, height: 24, borderRadius: 8, alignItems: 'center', justifyContent: 'center', marginTop: 1 },
+  circle: { width: 24, height: 24, borderRadius: 12, borderWidth: 2, alignItems: 'center', justifyContent: 'center', marginTop: 1 },
+  mine: { flex: 1, flexDirection: 'row', gap: 8 },
+  did: { color: colors.muted },
+  count: { flexDirection: 'row', alignItems: 'center', gap: 3 },
+  countText: { color: colors.muted, fontSize: 14, fontVariant: ['tabular-nums'] },
   name: { color: colors.text, fontSize: 16, fontWeight: '700' },
   text: { color: '#B9B9C8', fontSize: 15, lineHeight: 21, marginTop: 3 },
   empty: { color: colors.muted, fontSize: 15, textAlign: 'center', marginVertical: 26 },

@@ -442,7 +442,7 @@ export default function TrainScreen() {
                       </Text>
                     </View>
                   ) : null}
-                  {session.exercises.length === 0 ? <Text style={[styles.muted, { marginTop: 8 }]}>An empty workout: add the exercises you do, one by one.</Text> : null}
+                  {session.exercises.length === 0 ? <Text style={[styles.muted, { marginTop: 8 }]}>No exercises yet.</Text> : null}
                 </Card>
               )}
 
