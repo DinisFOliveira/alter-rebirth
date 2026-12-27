@@ -31,6 +31,9 @@ test('old names and your own habits find their page', () => {
   const at = { Skincare: 'Skincare', 'Take creatine': 'Creatine', 'Wash my face': 'Skincare', 'Morning run': 'Cardio', 'Brush my teeth': 'Brush teeth', 'No screens 30 min before bed': 'No phone in bed', 'Drink water': 'Water', 'Book a haircut': 'Haircut', 'Trim my eyebrows': 'Eyes & brows', 'Put on perfume': 'Scent & breath', 'Hold eye contact': 'Presence', 'Wake up at 7': 'Sleep schedule', 'Call my mum': 'Call family', 'Thank someone': 'Kind gesture', 'Write 300 words': 'Write', 'Feed the cat': null };
   for (const [name, page] of Object.entries(at)) assert.equal(tips.tipsPage(name), page, name);
   assert.equal(tips.tipsKey('Feed the cat'), 'feed the cat');
+  for (const name of ['Clean up at night', 'Tidy up by nine', 'Get up every hour']) assert.notEqual(tips.tipsPage(name), 'Sleep schedule', name);
+  for (const name of ['Write code', 'Write down expenses']) assert.notEqual(tips.tipsPage(name), 'Write', name);
+  assert.deepEqual(['Up by 7', 'Get up at 6', 'Write a page'].map(tips.tipsPage), ['Sleep schedule', 'Sleep schedule', 'Write']);
 });
 
 test('the list of all of them has each page once', () => {
