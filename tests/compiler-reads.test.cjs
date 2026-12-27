@@ -20,7 +20,7 @@ const FINE = new Set([
   'SpeechBubble: said',
   'ExercisePicker: creating',
   'HoldMenu: menu',
-  'SleepCard: saved',
+  'Morning: saved',
   'Bedtime: offer',
   'AlertHost: alert',
   'MoneySpending: state.money',

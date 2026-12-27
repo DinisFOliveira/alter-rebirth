@@ -7,6 +7,9 @@ const app = createApp();
 const { feature } = app;
 const { guessSleep } = feature('sleep');
 
+let now = null;
+const morning = createApp({ mocks: { './now': { useNow: () => now } } });
+
 test('last night, asked at different hours', () => {
   const timeAt = (t) => new Date(2026, 11, 23, ...t.split(':').map(Number));
   const guess = (t, x = {}, wake = '07:30') => {
@@ -28,4 +31,16 @@ test('last night, asked at different hours', () => {
     ).split(' ')[1],
     '08:00',
   );
+});
+
+test('"Later" is for that morning: the next one asks again, on an app that was never closed', () => {
+  // React keeps what a card remembers (hidden, half-changed times) for as long as its key is the same.
+  const card = (day, time) => {
+    now = new Date(`${day}T${time}`);
+    return morning.feature('SleepCard').default({}).props.key;
+  };
+  const monday = card('2026-12-28', '08:00');
+  assert.ok(monday);
+  assert.equal(card('2026-12-28', '11:00'), monday);
+  assert.notEqual(card('2026-12-29', '08:00'), monday);
 });

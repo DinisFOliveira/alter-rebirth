@@ -73,10 +73,12 @@ export function labelFor(options, key) {
 /** How much of today has passed, and the time left until midnight. */
 export function dayProgress(now = new Date()) {
   const start = new Date(now.getFullYear(), now.getMonth(), now.getDate());
-  const msLeft = start.getTime() + 24 * 60 * 60 * 1000 - now.getTime();
+  // The next midnight, not 24 hours on: when the clock changes a day has 23 or 25.
+  const end = addDays(start, 1);
+  const msLeft = end - now;
   const minsLeft = Math.max(0, Math.floor(msLeft / 60000));
   return {
-    pct: 1 - msLeft / (24 * 60 * 60 * 1000),
+    pct: 1 - msLeft / (end - start),
     hoursLeft: Math.floor(minsLeft / 60),
     minsLeft: minsLeft % 60,
   };
