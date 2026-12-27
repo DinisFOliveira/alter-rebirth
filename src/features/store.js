@@ -148,8 +148,9 @@ function makeDefaultState() {
     money: { ...EMPTY_MONEY }, // spends, budget, subscriptions, goals, wish list, wallet: see money.js and wallet.js
     nutrition: { ...EMPTY_NUTRITION }, // calorie goal, food diary, exercise: see nutrition.js
     water: {}, // { day: ml } logged in the app, see water.js
-    tips: {}, // { page: [{ id, name, text, part?, done? }] } what you found out about a habit, see habitTips.js
+    tips: {}, // { page: [{ id, name, text, part?, done?, since? }] } what you found out about a habit, see habitTips.js
     tipsDone: {}, // { page: ['part/name'] } the tips of that page you already follow
+    tipsSince: {}, // { page: { 'part/name': day } } from when, see tipChange.js; one of your own keeps it itself
     board: null, // the group of friends you compare workouts with, see board.js
   };
 }
@@ -960,19 +961,22 @@ export function StoreProvider({ children }) {
       update((s) => ({ meals: (s.meals || []).filter((m) => m.id !== mealId) }));
     },
     /** One of your own tips on a page (see habitTips.js): a new one goes last, one you have changes where it is. */
-    saveTip(page, tip) {
+    saveTip(page, tip, today = dayKey()) {
       update((s) => {
         const list = tipsOf(s, page);
-        const kept = { id: tip.id ?? uid(), name: tip.name, text: tip.text, ...(tip.part ? { part: tip.part } : {}), ...(tip.done ? { done: true } : {}) };
+        const kept = { id: tip.id ?? uid(), name: tip.name, text: tip.text, ...(tip.part ? { part: tip.part } : {}), ...(tip.done ? { done: true, since: tip.since ?? today } : {}) };
         return { tips: { ...s.tips, [page]: list.some((t) => t.id === kept.id) ? list.map((t) => (t.id === kept.id ? kept : t)) : [...list, kept] } };
       });
     },
     /** Whether you already do one of the page's tips; `id` comes from doneId. */
-    tickTip(page, id) {
+    tickTip(page, id, today = dayKey()) {
       update((s) => {
         const { [page]: had = [], ...rest } = s.tipsDone ?? {};
-        const now = had.includes(id) ? had.filter((x) => x !== id) : [...had, id];
-        return { tipsDone: now.length ? { ...rest, [page]: now } : rest };
+        const { [page]: { [id]: _, ...since } = {}, ...others } = s.tipsSince ?? {};
+        const on = !had.includes(id);
+        const now = on ? [...had, id] : had.filter((x) => x !== id);
+        if (on) since[id] = today;
+        return { tipsDone: now.length ? { ...rest, [page]: now } : rest, tipsSince: Object.keys(since).length ? { ...others, [page]: since } : others };
       });
     },
     deleteTip(page, id) {
