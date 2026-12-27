@@ -10,7 +10,7 @@ const path = require('node:path');
 const [, , apk, out] = process.argv;
 const APP = JSON.parse(fs.readFileSync('app.json', 'utf8')).expo.android.package;
 const SERVER = 'https://alter-rebirth-leaderboard.krackeyy.workers.dev';
-const only = /only (new|pages|keyboard|board|data|health)/.exec(process.env.MESSAGE || '')?.[1];
+const only = /only (new|pages|keyboard|board|data|health|remind)/.exec(process.env.MESSAGE || '')?.[1];
 fs.mkdirSync(out, { recursive: true });
 const report = [];
 const log = (...said) => {
@@ -397,6 +397,32 @@ async function ask(where, method, body, key) {
       const now = savedText();
       log('     letters before and after:', letters, now.length);
       if (Object.keys(JSON.parse(now).journal).length < before) throw new Error('days were lost');
+    });
+  }
+
+  if (!only || only === 'remind') {
+    await step('a reminder arrives', async () => {
+      await seed((state) => {
+        state.reminders = { ...state.reminders, on: true };
+      });
+      await start(12000);
+      const planned = () => shell(`dumpsys alarm | grep -c 'tag=.*${APP}' || true`).trim();
+      log('     alarms planned:', planned());
+      shell('input keyevent 3');
+      // Hours go by: whatever was planned for them comes now.
+      shell('settings put global auto_time 0');
+      const from = Number(shell('date +%s').trim());
+      shell(`date @${from + 9 * 3600}`);
+      await sleep(9000);
+      const list = shell('dumpsys notification --noredact');
+      const own = list.split('NotificationRecord(').filter((x) => x.includes(`pkg=${APP}`));
+      log('     came:', own.map((x) => /android\.title=\S+ \((.*)\)/.exec(x)?.[1]).join(' / ') || 'none');
+      shell('cmd statusbar expand-notifications');
+      await sleep(2500);
+      shot('reminders');
+      shell('cmd statusbar collapse');
+      shell(`date @${Number(shell('date +%s').trim()) - 9 * 3600}`);
+      if (!own.length) throw new Error('no reminder came');
     });
   }
 
