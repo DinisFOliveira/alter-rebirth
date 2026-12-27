@@ -18,7 +18,7 @@ import { nowHHMM } from './clock';
 import { foodEmoji } from './foodEmoji';
 import { useHealth } from './health';
 import { showToast } from './toast';
-import { QUICK_ADD, dayLog, entryTotals, goalNumbers, goalOn, mealForTime, projection, remaining, usualMeal } from './nutrition';
+import { QUICK_ADD, amountText, dayLog, entryTotals, goalNumbers, goalOn, mealForTime, projection, remaining, usualMeal } from './nutrition';
 import PlanCard, { TONE } from './PlanCard';
 import { planCheck } from './planCheck';
 import { MEAL_COLOR } from './plateArt';
@@ -703,10 +703,8 @@ function UndoRow({ name, onUndo }) {
 /** One food in the day's list: a picture, the name, amount · brand · time, its macros and calories. */
 function EntryRow({ e, picked, onPress, onLongPress, native, ...rest }) {
   const x = entryTotals(e);
-  const n = e.servings ?? 1;
   const quick = e.name === QUICK_ADD;
   const emoji = quick ? null : foodEmoji(e.name);
-  const amount = e.grams ? `${Math.round(e.grams * n)} g` : e.serving ? `${n === 1 ? '' : `${n} × `}${e.serving}` : null;
   return (
     <Pressable
       {...rest}
@@ -729,7 +727,7 @@ function EntryRow({ e, picked, onPress, onLongPress, native, ...rest }) {
           {e.name}
         </Text>
         <Text style={styles.entryMeta} numberOfLines={1}>
-          {[amount || (quick ? '1 entry' : null), e.brand || null, e.at].filter(Boolean).join(' · ')}
+          {[amountText(e) || (quick ? '1 entry' : null), e.brand || null, e.at].filter(Boolean).join(' · ')}
         </Text>
         <View style={styles.entryMacros}>
           {[

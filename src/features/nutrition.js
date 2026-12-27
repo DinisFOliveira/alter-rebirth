@@ -584,6 +584,13 @@ export function findFoodByCode(state, code) {
 /** "ml" for drinks and soups, else "g". */
 export const servingUnit = (food) => (/\bml\b/.test(food?.serving || '') ? 'ml' : 'g');
 
+/** How much of it was eaten: "500 ml", "70 g" or "1.5 × 1 medium". '' for only calories. */
+export function amountText(e) {
+  const n = e.servings ?? 1;
+  if (e.grams) return `${Math.round(e.grams * n)} ${servingUnit(e)}`;
+  return e.serving ? `${n === 1 ? '' : `${n} × `}${e.serving}` : '';
+}
+
 /** A food rewritten for an amount in grams (or ml), when its serving weight is known. */
 export function scaleFood(food, amount) {
   if (!(food?.grams > 0) || !(amount > 0)) return null;

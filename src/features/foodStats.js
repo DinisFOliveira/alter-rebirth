@@ -3,7 +3,7 @@
  * the one sentence worth reading about them. Going over is never a fault here, least of all while you gain.
  */
 import { shiftDay } from './dates';
-import { MEALS, QUICK_ADD, entryTime, entryTotals, foodTargets, goalOn, kcalGoal, mealForTime, remaining, servingUnit } from './nutrition';
+import { MEALS, QUICK_ADD, amountText, entryTime, entryTotals, foodTargets, goalOn, kcalGoal, mealForTime, remaining } from './nutrition';
 import { wholeDays } from './plan';
 
 /** This close to the goal is on it: nobody weighs an egg twice. */
@@ -144,11 +144,10 @@ export function eatenLately(state, today) {
     }
   }
   return [...foods.values()].map(({ e, times, week, meals }) => {
-    const n = e.servings ?? 1;
     const x = entryTotals(e);
     return {
       name: e.name,
-      amount: e.grams ? `${Math.round(e.grams * n)} ${servingUnit(e)}` : `${n === 1 ? '' : `${n} × `}${e.serving || ''}`.trim(),
+      amount: amountText(e),
       kcal: x.kcal,
       protein: x.protein,
       meal: Object.keys(meals).sort((a, b) => meals[b] - meals[a])[0],

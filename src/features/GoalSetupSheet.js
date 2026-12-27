@@ -24,9 +24,11 @@ export default function GoalSetupSheet({ visible, onClose }) {
 /** What the plan knows about you, or nothing while it's still the number everyone starts with. */
 const known = (state, key) => (state.plan[key] === DEFAULT_PLAN[key] ? null : state.plan[key]);
 
-const latestWeight = (state) => {
-  const days = Object.keys(state.body.weights).sort();
-  return days.length ? state.body.weights[days[days.length - 1]] : known(state, 'startWeight');
+/** What you weigh now: your last weigh-in, or what you said for the goal you have when there is none since. */
+const latestWeight = (state, saved) => {
+  const last = Object.keys(state.body.weights).sort().at(-1);
+  if (saved?.weightKg && !(last > (saved.set || ''))) return saved.weightKg;
+  return last ? state.body.weights[last] : known(state, 'startWeight');
 };
 
 function Wizard({ onClose }) {
@@ -42,7 +44,7 @@ function Wizard({ onClose }) {
     sex: saved?.sex || null,
     age: String(saved?.age ?? known(state, 'age') ?? ''),
     height: String(saved?.heightCm ?? known(state, 'heightCm') ?? ''),
-    weight: String(saved?.weightKg ?? latestWeight(state) ?? ''),
+    weight: String(latestWeight(state, saved) ?? ''),
     goalKg: saved?.goalKg != null ? String(saved.goalKg) : '',
     split: saved?.split || 'protein',
   }));
