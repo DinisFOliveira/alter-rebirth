@@ -45,6 +45,7 @@ import {
   lastTime,
   nextDay,
   nextSet,
+  openRow,
   prsOn,
   recentSessions,
   sessionDiffers,
@@ -175,7 +176,7 @@ export default function TrainScreen() {
   // Forgotten open, it lets the phone sleep again.
   const awake = !!session && !session.finished && now.getTime() - (session.lastAt || session.startedAt) < AWAKE_FOR;
   // The exercise you're on: the first with sets to do.
-  const isOpen = (ex) => ex.sets.some((s) => !isDone(s));
+  const isOpen = (ex) => openRow(ex) >= 0;
   const current = session ? session.exercises.findIndex(isOpen) : -1;
   // Where each exercise is on the page. One done folds away, and the next takes its place under your thumb.
   const places = useRef({});
