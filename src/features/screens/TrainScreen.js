@@ -478,7 +478,7 @@ export default function TrainScreen() {
                   cutting={cutting}
                   onSetCount={(n) => askPlanSets(ex.name, n)}
                   actions={store}
-                  rest={restAt === i ? rest : null}
+                  rest={restAt === i && next ? rest : null}
                   onRestChange={(target) => {
                     setRest((r) => (r ? { ...r, target } : r));
                     if (!rest?.warmup) store.setRest(ex.name, target);

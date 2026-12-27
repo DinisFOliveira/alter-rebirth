@@ -116,3 +116,15 @@ test('changing a program you do not follow leaves you on yours', () => {
   assert.equal(save('p1'), true);
   assert.equal(save('p2'), false, 'back to the list, where the change is');
 });
+
+test('no rest is counted after the last set of the workout', () => {
+  inWorkout();
+  const exercises = workout().exercises;
+  exercises.forEach((ex, i) => ex.sets.forEach((_, j) => app.open().updateSet(today, i, j, { kg: 60, reps: 8, done: i + 1 < exercises.length || j + 1 < ex.sets.length })));
+  const { ExerciseCard } = feature('WorkoutLogger');
+  const last = () => drawTrain().filter((x) => x.type === ExerciseCard).at(-1).props;
+  last().onSetDone(90, false);
+  assert.equal(last().rest.target, 90, 'one more set to go');
+  app.open().updateSet(today, exercises.length - 1, exercises.at(-1).sets.length - 1, { done: true });
+  assert.equal(last().rest, null);
+});
