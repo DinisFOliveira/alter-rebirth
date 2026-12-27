@@ -137,7 +137,7 @@ function makeDefaultState() {
     prefs: { coreOnly: false }, // Today shows only the core habits; weekSeen, phaseSeen (see newPhase.js), alterStyle (see alterStyle.js)
     parts: {}, // { day: { habitId: ['am', 'pm'] } } for habits done in parts
     tickedAt: {}, // { day: { habitId: 'HH:MM' } } when today's habits were ticked, see tickTimes.js
-    social: { log: [] }, // social challenges: [{ day, key, ok }]; swaps: [{ day, key }] (the one it became); from: see socialMissed
+    social: { log: [] }, // social challenges: [{ day, key, ok }]; swaps: [{ day, key }] (the one it became); from: see socialMissed; undone: the last day you took one back
     haircut: null, // day of the last haircut
     focus: {}, // { day: focus blocks finished }
     focusTime: {}, // { day: minutes in them }
@@ -773,7 +773,7 @@ export function StoreProvider({ children }) {
       update((s) => ({ social: { ...s.social, swaps: [...(s.social?.swaps || []), { day, key }] } }));
     },
     undoSocial(day) {
-      update((s) => ({ social: { ...s.social, log: (s.social?.log || []).filter((e) => e.day !== day) } }));
+      update((s) => ({ social: { ...s.social, log: (s.social?.log || []).filter((e) => e.day !== day), undone: dayKey() } }));
     },
     /** What you say wins over what you paid before it (see lastHaircut). */
     setHaircut(day) {

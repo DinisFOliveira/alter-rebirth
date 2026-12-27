@@ -99,7 +99,7 @@ export function HabitBody({ habit: opened, onClose, onEdit }) {
         <HowOften times={timesOf(habit)} onChange={(n) => setHabitTimes(habit.id, n)} core={!!state.program.coreIds?.includes(habit.id)} style={goal ? null : styles.block} />
       )}
       {habitParts(habit) && !goal ? <View style={{ height: 14 }} /> : null}
-      <HabitAuto habit={habit} />
+      <HabitAuto habit={habit} onClose={onClose} />
       {/* The morning asks for the night by itself. */}
       {mine && goal?.kind !== 'sleep' ? <ReminderRow habit={habit} /> : null}
       {mine ? <PauseRow habit={habit} /> : null}

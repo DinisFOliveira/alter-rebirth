@@ -122,11 +122,11 @@ export const COACH = {
     ['One last thing before you rest: {habit}.', 'You can still save today. {habit}.', 'I left the light on for {habit}.', '{habit}, then good night.']
   ),
   // One part of life goes well while another is out of hand. {good} and {bad} are its areas ({Good} and {Bad} where they
-  // start a sentence), {note} is the number.
+  // start a sentence), {note} is the number. "Habits" is one of them: no verb that only fits one thing.
   uneven: [
-    ['{Good}: strong. {Bad}: {note}.', 'Nice {good}. Now look at {bad}: {note}.', '{Bad} is hiding behind {good}: {note}.', '{Good} carries this week. {Bad} does not: {note}.'],
-    ['{Good} goes well. {Bad}, less: {note}.', 'Strong on one side. {Bad}: {note}.', 'You know how to do {good}. Use it on {bad}: {note}.', '{Bad} has the most to gain right now: {note}.'],
-    ['{Good} is under control. {Bad} could use you: {note}.', 'Nobody walks on one leg. {Bad}: {note}.', 'I love what you do with {good}. {Bad} next: {note}.', '{Bad} would like some of what {good} gets: {note}.'],
+    ['{Good}: strong. {Bad}: {note}.', 'Nice {good}. Now look at {bad}: {note}.', 'You hide {bad} behind {good}: {note}.', 'This week stands on {good}, not on {bad}: {note}.'],
+    ['Going well: {good}. Less so, {bad}: {note}.', 'Strong on one side. {Bad}: {note}.', 'You know how to do {good}. Use it on {bad}: {note}.', 'The most to gain right now is in {bad}: {note}.'],
+    ['{Good}: under control. {Bad} could use you: {note}.', 'Nobody walks on one leg. {Bad}: {note}.', 'I love what you do with {good}. {Bad} next: {note}.', 'Give {bad} some of what you give {good}: {note}.'],
   ],
 };
 

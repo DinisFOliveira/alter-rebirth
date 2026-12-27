@@ -6,7 +6,7 @@ import { gentleAsk } from './gentle';
 import { weekToReview } from './insights';
 import { TabContext } from './nav';
 import { REVIEW_XP, isReviewed, lateReview } from './review';
-import { focusMinutes, shortClean, socialThisWeek } from './life';
+import { focusMinutes, shortClean, socialShows, socialThisWeek } from './life';
 import { daySummary, leftText } from './money';
 import { fmt } from './planUi';
 import QuitPage from './QuitPage';
@@ -183,8 +183,6 @@ export function VacationBanner() {
   );
 }
 
-const IGNORED = 21; // days without one done: from then on the card is a line, until you open it
-
 /**
  * One social challenge a week, from easy to hard, from your first Monday on: the first days have enough to set up. Going for
  * it is the win, whatever happens. It can be swapped for another as hard, but never two weeks in a row.
@@ -194,10 +192,9 @@ export function SocialCard({ today }) {
   const [open, setOpen] = useState(false);
   const [asks, setAsks] = useState(null); // 'how' it went, or whether to 'swap' it
   const s = socialThisWeek(state, today);
-  const since = shiftDay(today, -IGNORED);
-  const ignored = (state.program?.judgeFrom ?? today) < since && !(state.social?.log || []).some((e) => e.day > since);
-  if (!s.done && (state.program?.startDay ?? today) >= weekStart(today)) return null;
-  if (ignored && !open) {
+  const shows = socialShows(state, today);
+  if (!shows) return null;
+  if (shows === 'line' && !open) {
     return <LinkList items={[{ key: 'social', icon: 'chatbubbles', color: colors.accentText, label: 'This week’s challenge', onPress: () => setOpen(true) }]} />;
   }
   const log = (ok) => {

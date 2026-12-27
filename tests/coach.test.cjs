@@ -160,6 +160,10 @@ test('every line is filled in, short, and not the one of yesterday', () => {
   }
 });
 
+test('a part of life can be one thing or many: "Habits" fits every line about it', () => {
+  for (const line of coachLines.COACH.uneven.flat()) assert.doesNotMatch(line, /\{(good|bad)\} (is|has|does|goes|gets|carries|needs|wants)\b/i, line);
+});
+
 test('under the name of a habit, a reminder never says that name again', () => {
   for (const lines of [...coachLines.COACH.own, coachLines.GENTLE.own]) for (const l of lines) assert.ok(!l.includes('{') && l.length <= 45, l);
 });

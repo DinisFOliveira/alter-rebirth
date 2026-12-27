@@ -686,12 +686,20 @@ async function ask(where, method, body, key) {
       const from = Number(shell('date +%s').trim());
       shell(`settings put global auto_time 0; am kill ${APP}`);
       const toMidnight = new Date(`${day}T23:59:50`).getTime() / 1000 - from;
+      let jumped = 0;
       shell(`date @${from + toMidnight}`);
-      for (let i = 0; i < 12 && !find('Creatine, not done'); i += 1) await sleep(5000);
+      for (let i = 0; i < 6 && !find('Creatine, not done'); i += 1) await sleep(5000);
+      // Android may take up to ten minutes with it (HabitsWidgetHome.kt), never the hour it once could.
+      if (!find('Creatine, not done')) {
+        log('     not at midnight itself, so ten minutes later');
+        shell(`date @${Number(shell('date +%s').trim()) + 11 * 60}`);
+        jumped = 11 * 60;
+        for (let i = 0; i < 8 && !find('Creatine, not done'); i += 1) await sleep(5000);
+      }
       shot('widget-5-new-day');
       log('     after midnight:', say());
       const fresh = !!find('Creatine, not done');
-      shell(`date @${Number(shell('date +%s').trim()) - toMidnight}`);
+      shell(`date @${Number(shell('date +%s').trim()) - toMidnight - jumped}`);
       await start(9000);
       await sleep(3000);
       const now = saved();

@@ -1,6 +1,5 @@
 import React, { useState } from 'react';
 import { Alert, Linking, Platform, Pressable, StyleSheet, Text, View } from 'react-native';
-import { Ionicons } from '@expo/vector-icons';
 import { nativeApplicationVersion, nativeBuildVersion } from 'expo-application';
 import { forgetCopies } from './backup';
 import BackupCard, { wantsBackup } from './BackupCard';
@@ -91,13 +90,8 @@ function SettingsBody({ onClose, start }) {
 
   return (
     <View style={styles.screen}>
-      <SheetScroll key={page} header={<SheetTitle onClose={onClose}>{PAGES[page] || 'Settings'}</SheetTitle>} headerStyle={{ backgroundColor: colors.bg }} contentStyle={styles.body} keyboardDismissMode="on-drag">
-        {page ? (
-          <Pressable onPress={() => setPage(null)} accessibilityRole="button" style={({ pressed }) => [styles.back, pressed && { opacity: 0.6 }]}>
-            <Ionicons name="chevron-back" size={20} color={colors.accentText} />
-            <Text style={styles.link}>All settings</Text>
-          </Pressable>
-        ) : (
+      <SheetScroll key={page} header={<SheetTitle onClose={onClose} onBack={page ? () => setPage(null) : undefined}>{PAGES[page] || 'Settings'}</SheetTitle>} headerStyle={{ backgroundColor: colors.bg }} contentStyle={styles.body} keyboardDismissMode="on-drag">
+        {page ? null : (
           <>
             <LinkList
               items={[
@@ -310,5 +304,4 @@ const styles = accentStyles(() => ({
   chipOn: { borderColor: colors.accent, backgroundColor: colors.accentSoft },
   chipText: { color: colors.muted, fontSize: 14, fontWeight: '600' },
   version: { color: colors.muted, fontSize: 13, textAlign: 'center', marginTop: 14 },
-  back: { flexDirection: 'row', alignItems: 'center', gap: 4, minHeight: MIN_TAP, alignSelf: 'flex-start', marginTop: -10, marginBottom: 6 },
 }));
