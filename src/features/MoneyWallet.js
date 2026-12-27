@@ -256,23 +256,25 @@ function Goals({ today, nowMs }) {
                 </View>
                 <Text style={ui.small}>
                   {eur(g.saved)} of {eur(g.target)}
-                  {s.done
-                    ? ' · done!'
-                    : s.late
-                      ? ` · the date passed, ${eur(s.left)} to go`
-                      : s.perWeek != null
-                        ? ` · ${eur(Math.ceil(s.perWeek))} a week until ${shortDate(g.by)}`
-                        : ` · ${eur(s.left)} to go`}
                 </Text>
+                {s.done ? null : (
+                  <Text style={[ui.small, { marginTop: 0 }]}>
+                    {s.late
+                      ? `The date passed, ${eur(s.left)} to go`
+                      : s.perWeek != null
+                        ? `${eur(Math.ceil(s.perWeek))} a week until ${shortDate(g.by)}`
+                        : `${eur(s.left)} to go`}
+                  </Text>
+                )}
               </View>
             </View>
             {!s.done ? (
-              <View style={[ui.chips, { marginTop: 4 }]}>
-                {kept >= 1 ? <Chip label={`Move the ${eur(kept)} you kept`} color={colors.accent2} onPress={() => add(g, kept, true)} /> : null}
+              <View style={[ui.chips, { marginTop: 4, gap: 6 }]}>
+                {kept >= 1 ? <Chip label={`+${eur(kept)} kept`} a11y={`Move the ${eur(kept)} you kept to ${g.name}`} color={colors.accent2} onPress={() => add(g, kept, true)} /> : null}
                 {[10, 50].map((v) => (
                   <Chip key={v} label={`+${eur(v)}`} a11y={`Add ${v} euros to ${g.name}`} onPress={() => add(g, v)} />
                 ))}
-                <Chip label="+ other" a11y={`Add another amount to ${g.name}`} onPress={() => setTopUp(g)} />
+                <Chip label="Other" a11y={`Add another amount to ${g.name}`} onPress={() => setTopUp(g)} />
               </View>
             ) : form || goals.some((x) => !goalStatus(x, today).done) ? null : (
               // A party and then nothing is how a good habit ends.
