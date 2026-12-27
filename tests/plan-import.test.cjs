@@ -432,3 +432,18 @@ test('undoing an import takes only what the plan brought', () => {
   assert.equal(after.archivedHabits.length, 0, 'what the plan brought is not left in the archive');
   assert.deepEqual([after.plan.name, after.money.budget, after.training.programs ?? []], [before.plan.name, before.money.budget, before.training.programs ?? []]);
 });
+
+test('a number with other words around it is not taken for something else', () => {
+  const plan = (x) => check([{ type: 'cut', days: 56, kcal: -400 }], x).plan;
+  const habit = (times) => plan({ habits: [{ name: 'Yoga flow', core: true, times }] }).habits.find((h) => h.name === 'Yoga flow');
+  for (const times of ['1/day', '2 per day', '2x a day', '6:30', '2x por dia']) assert.deepEqual([habit(times).times, habit(times).core], [undefined, true], times);
+  assert.deepEqual(['3x', '3 per week', '3 days a week'].map((t) => habit(t).times), [3, 3, 3]);
+  const lift = (weight) => plan({ training: { daysPerWeek: 3, lifts: [{ exercise: 'Bench press', weight, reps: 5 }] } }).training.lifts[0]?.kg;
+  assert.deepEqual(['80 kg (176 lb)', '176 lb (80 kg)', '176 lb', '62,5 kg', '80 kg x 5', '3x5 @ 80', 'bodyweight x 8'].map(lift), [80, 80, 80, 62.5, 80, undefined, undefined]);
+  const perDay = (v) => plan({ quits: [{ name: 'Smoking', perDay: v }] }).quits[0].perDay;
+  assert.deepEqual([4.5, '4,50 €', '1 pack (5 €)', '€5', '20 cigarettes'].map(perDay), [4.5, 4.5, 5, 5, null]);
+  assert.deepEqual(['1.5k €', '2k', '1,5 mil', '1.500 €'].map((income) => plan({ money: { income } }).money.income), [1500, 2000, 1500, 1500]);
+  assert.deepEqual(['6:30-7:30 pm', '18:00-19:00', '7 pm - 8 pm'].map(planImport.timeOf), [null, '18:00', '19:00']);
+  assert.ok(plan({ habits: [{ name: 'Bodyweight training' }] }).habits.some((h) => h.name === 'Gym'));
+  for (const name of ['Weight', 'Weigh in', 'Log weight', 'Morning weight']) assert.ok(!plan({ habits: [{ name }] }).habits.some((h) => h.name === 'Gym'), name);
+});
