@@ -608,9 +608,9 @@ export function StoreProvider({ children }) {
         const fresh = [];
         for (const h of list) {
           if (habitLike([...s.habits, ...fresh], h.name)) continue;
-          // Back from the archive, it is how you made it now.
+          // Back from the archive, one you wrote yourself (it says how often) is how you made it now. A suggestion brings yours back as it was.
           const back = reviveOrMake(archived, withGoal(h), sessionsPerWeek(s.training));
-          fresh.push({ ...withTimes(back, h.times ?? timesOf(back), dayKey()), emoji: h.emoji ?? back.emoji, stat: h.stat ?? back.stat });
+          fresh.push(h.times == null ? back : { ...withTimes(back, h.times, dayKey()), emoji: h.emoji ?? back.emoji, stat: h.stat ?? back.stat });
         }
         const back = new Set(fresh.map((h) => h.id));
         const habits = [...s.habits, ...fresh];
@@ -695,9 +695,9 @@ export function StoreProvider({ children }) {
         const program = coreIds.length !== (s.program.coreIds || []).length ? withCore(s.program, coreIds) : s.program;
         const habit = s.habits.find((h) => h.id === habitId);
         const archivedHabits = [...(s.archivedHabits || []).filter((h) => h.id !== habitId), ...(habit ? [habit] : [])];
-        // A rough day doesn't go on asking for it.
+        // A rough day doesn't go on asking for it. Done already, it still counts there.
         const rough = s.badDays?.[dayKey()];
-        const badDays = rough?.ids?.includes(habitId) ? { ...s.badDays, [dayKey()]: { ...rough, ids: rough.ids.filter((id) => id !== habitId) } } : s.badDays;
+        const badDays = rough?.ids?.includes(habitId) && !s.completions[dayKey()]?.includes(habitId) ? { ...s.badDays, [dayKey()]: { ...rough, ids: rough.ids.filter((id) => id !== habitId) } } : s.badDays;
         return { habits: s.habits.filter((h) => h.id !== habitId), archivedHabits, program, badDays, habitTimers: without(s.habitTimers, habitId), pauses: withoutPause(s, habitId, dayKey()) };
       });
     },
@@ -1548,6 +1548,14 @@ export function StoreProvider({ children }) {
       updateSession(day, (w) => {
         const back = w.finished ? { ...ex, sets: ex.sets.filter((x) => x.done !== false) } : ex;
         return back.sets.length || !w.finished ? { ...w, exercises: [...w.exercises.slice(0, exIndex), back, ...w.exercises.slice(exIndex)] } : w;
+      });
+    },
+    /** A swap taken back: `name` goes, also when it was moved since, and the one before it is there again, sets and all. */
+    swapBack(day, exIndex, name, ex) {
+      updateSession(day, (w) => {
+        const back = w.finished ? { ...ex, sets: ex.sets.filter((x) => x.done !== false) } : ex;
+        const at = w.exercises[exIndex]?.name === name ? exIndex : w.exercises.findIndex((e) => e.name === name);
+        return { ...w, exercises: at < 0 ? [...w.exercises.slice(0, exIndex), back, ...w.exercises.slice(exIndex)] : w.exercises.map((e, i) => (i === at ? back : e)) };
       });
     },
     /** The note comes back every time you do that exercise ('' takes it away for good), see withNote. */

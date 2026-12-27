@@ -235,11 +235,7 @@ export default function TrainScreen() {
   const swap = (index, old, name, muscle) => {
     store.replaceExercise(day, index, name, muscle);
     if (!old.sets.some(isDone)) return;
-    const undo = () => {
-      store.removeExercise(day, index);
-      store.putBackExercise(day, index, old);
-    };
-    showToast(`${old.name} swapped`, { label: 'Undo', onPress: undo });
+    showToast(`${old.name} swapped`, { label: 'Undo', onPress: () => store.swapBack(day, index, name, old) });
   };
 
   const finish = () => {
