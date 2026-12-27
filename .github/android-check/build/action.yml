@@ -34,13 +34,19 @@ runs:
         BUILD: ${{ contains(github.event.head_commit.message, 'only update') && 1 || github.run_number }}
       run: |
         node -e 'const fs = require("fs"); const app = JSON.parse(fs.readFileSync("app.json")); app.expo.android.versionCode = Number(process.env.BUILD); fs.writeFileSync("app.json", JSON.stringify(app, null, 2))'
-        npx expo prebuild --platform android --clean --no-install
+        npx expo prebuild --platform android --clean --no-install 2>&1 | tee /tmp/build.log
     - name: Build
       shell: bash
       run: |
         mkdir -p ~/.gradle
         printf 'org.gradle.jvmargs=-Xmx5g -XX:MaxMetaspaceSize=1g\norg.gradle.parallel=true\norg.gradle.caching=true\n' > ~/.gradle/gradle.properties
         cd android
-        ./gradlew --no-daemon :app:assembleRelease -x lintVitalAnalyzeRelease -x lintVitalReportRelease -x lintVitalRelease -PreactNativeArchitectures=${{ inputs.abi }}
+        # The logs of GitHub can only be read signed in: what went wrong goes with the pictures too.
+        ./gradlew --no-daemon :app:assembleRelease -x lintVitalAnalyzeRelease -x lintVitalReportRelease -x lintVitalRelease -PreactNativeArchitectures=${{ inputs.abi }} 2>&1 | tee -a /tmp/build.log
         cp app/build/outputs/apk/release/app-release.apk "../${{ inputs.out }}"
         ls -la "../${{ inputs.out }}"
+    - if: failure()
+      shell: bash
+      run: |
+        mkdir -p /tmp/native-check/out
+        { grep -nE "^e: |error:|FAILURE|What went wrong|Exception|Could not" /tmp/build.log | head -40; echo ----; tail -120 /tmp/build.log; } > /tmp/native-check/out/build.txt || true

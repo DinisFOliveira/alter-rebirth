@@ -2,7 +2,7 @@
 const assert = require('node:assert/strict');
 const test = require('node:test');
 const { bestTime, createApp } = require('./harness.cjs');
-const { random } = require('./people.cjs');
+const { people, random } = require('./people.cjs');
 const app = createApp();
 const { dates, feature } = app;
 const progression = feature('progression');
@@ -172,4 +172,15 @@ test('the replay of all the XP is worked out once for each state and day', () =>
     for (let i = 0; i < 2000; i++) progression.progression(person, last);
   });
   assert.ok(again < 400, `2000 more took ${again} ms`);
+});
+
+test('the XP of each day, read once, is what replaying up to that day says: the monthly cards go by it', () => {
+  const last = '2026-12-25';
+  for (const [name, person] of Object.entries(people(app, { today: last }))) {
+    const { xpOn } = progression.progression(person, last);
+    for (let i = 0; i < 70; i++) {
+      const day = shiftDay(last, -i);
+      if (day in xpOn) assert.equal(xpOn[day], progression.progression(person, day).xp, `${name}, ${day}`);
+    }
+  }
 });

@@ -1,20 +1,16 @@
 import { useEffect, useRef } from 'react';
 import { AppState } from 'react-native';
 import { requireOptionalNativeModule } from 'expo';
-import { Asset } from 'expo-asset';
-import { File } from 'expo-file-system';
 import { ALTER_IMAGES, VERSION } from './alterImages';
 import { addDays, dayKey, parseDay } from './dates';
 import { HABIT_ICONS, VERSION as ICONS_VERSION } from './habitIcons';
 import { onAppFront, useHealth } from './health';
 import { useMoneyShown } from './moneyLock';
 import { useNow } from './now';
-import { celebrate } from './Party';
-import { progression } from './progression';
 import { useStore } from './store';
-import { showToast } from './toast';
 import { withWater } from './water';
 import { alterLook, alterMoments, alterNight, habitGroups, streakProps, todayProps, walletProps } from './widgetData';
+import { cheer, sharedPicture } from './widgetShare';
 import { readTaps, withTaps } from './widgetTicks';
 
 // Only the installed iPhone app has widgets: Expo Go doesn't, and the web gets WidgetSync.js instead.
@@ -29,29 +25,6 @@ async function newTaps() {
     return taps;
   } catch {
     return [];
-  }
-}
-
-/** Ticks from the widget get the same cheer as the ones in the app, once you are back. */
-function cheer(was, next, today) {
-  const [a, b] = [progression(was, today), progression(next, today)];
-  const gain = (b.earned[today] ?? 0) - (a.earned[today] ?? 0);
-  if (b.todayPerfect && !a.todayPerfect) celebrate({ key: `perfect-${today}`, text: `${gain > 0 ? `+${gain} XP  ·  ` : ''}Perfect day` });
-  else if (gain > 0) showToast(`+${gain} XP  ·  from the widget`);
-}
-
-/** Puts a picture in the folder the widgets can read (once) and gives its address; '' if it can't. */
-async function sharedPicture(folder, name, picture) {
-  if (!folder || !picture) return '';
-  try {
-    const file = new File(folder, name);
-    if (!file.exists) {
-      const asset = await Asset.fromModule(picture).downloadAsync();
-      await new File(asset.localUri || asset.uri).copy(file);
-    }
-    return file.uri;
-  } catch {
-    return '';
   }
 }
 

@@ -234,9 +234,10 @@ export function SocialCard({ today }) {
       </View>
     );
   }
+  const other = s.other?.key; // read here: inside the tap the compiler reads it on every render, also with none left
   const swap = () => {
     setAsks(null);
-    swapSocial(today, s.other.key);
+    swapSocial(today, other);
   };
   const costs = !rulesOn(state, today).gentle && weekStart(today) >= (state.social?.from ?? '9');
   const note = [s.rested ? 'You swapped last week, so this one stays.' : '', costs ? `Done by Sunday, or −${SOCIAL_MISS} XP.` : ''].filter(Boolean).join(' ');
@@ -268,7 +269,7 @@ export function SocialCard({ today }) {
         ) : (
           <>
             <Button label="✓ Did it" onPress={() => setAsks('how')} style={half} />
-            {s.other ? <Button label="Swap" outline color={colors.accentText} onPress={() => setAsks('swap')} style={half} /> : null}
+            {other ? <Button label="Swap" outline color={colors.accentText} onPress={() => setAsks('swap')} style={half} /> : null}
           </>
         )}
       </View>

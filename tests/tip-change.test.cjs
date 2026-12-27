@@ -52,6 +52,10 @@ test('ticking keeps the day, and taking the tick off forgets it', () => {
   store.do.tickTip('Water', 'The basics/Tied to things', ago(3));
   assert.deepEqual([store.state.tipsSince, store.state.tipsDone], [{}, {}]);
 
+  // Undo of a tap by mistake: the day you started comes back.
+  store.do.tickTip('Water', 'The basics/Tied to things', ago(3));
+  assert.equal(store.state.tipsSince.Water['The basics/Tied to things'], ago(3));
+
   store.do.saveTip('Water', { name: 'Big bottle', text: '', done: true }, ago(9));
   const [mine] = store.state.tips.Water;
   assert.equal(mine.since, ago(9));

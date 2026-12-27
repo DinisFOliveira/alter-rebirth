@@ -12,7 +12,7 @@ const APP = JSON.parse(fs.readFileSync('app.json', 'utf8')).expo.android.package
 const SERVER = 'https://alter-rebirth-leaderboard.krackeyy.workers.dev';
 /** "seed 7" in the message: other taps at random. */
 const luck = Number(/seed (\d+)/.exec(process.env.MESSAGE || '')?.[1] || 31);
-const only = /only (new|pages|keyboard|board|data|health|remind|update|random|films|share)/.exec(process.env.MESSAGE || '')?.[1];
+const only = /only (new|pages|keyboard|board|data|health|remind|update|random|films|share|widget|speed)/.exec(process.env.MESSAGE || '')?.[1];
 fs.mkdirSync(out, { recursive: true });
 const report = [];
 const log = (...said) => {
@@ -77,9 +77,18 @@ const back = async () => {
   await sleep(1000);
 };
 
+/** The app's own page for when something breaks. One that never stands still can't be read, and isn't it. */
+const broken = () => {
+  try {
+    return !!find(/^Your data is still on this phone/);
+  } catch {
+    return false;
+  }
+};
 async function step(name, run) {
   try {
     await run();
+    if (broken()) throw new Error('it ended on the crash screen');
     log('ok  ', name);
   } catch (e) {
     log('FAIL', name, '-', String(e.message).split('\n')[0].slice(0, 200));
@@ -98,7 +107,14 @@ const start = async (wait = 7000, cover = false) => {
   shell(`am start -W -n ${APP}/.MainActivity`);
   await sleep(wait);
   // A slow emulator says so about its own home screen, over the app. About this app it is a failure like any other.
-  const stuck = find(/isn't responding$/);
+  let stuck;
+  try {
+    stuck = find(/isn't responding$/);
+  } catch {
+    // The cover still moves, so it can't be read: up with the finger, as a person does.
+    shell('input swipe 540 1900 540 600 250');
+    await sleep(2500);
+  }
   if (stuck && !/Alter/.test(stuck.text)) await tap('Close app', 1500);
   // The app opens on the alter: a tap takes it away. Under it is Today or the alter's own page.
   if (!cover && find(/^Swipe up$/i)) await tap(/, level \d+$/, 1800);
@@ -388,6 +404,10 @@ async function ask(where, method, body, key) {
       if (![card.text, card.label].includes('Swap')) press(await reach(/^Swap$/));
       await sleep(1200);
       shot('trade');
+      await tap('Swap it', 1500);
+      shot('traded');
+      if (find('Swap it') || find('Swap')) throw new Error('it can still be swapped');
+      await reach(/Did it$/);
     });
   }
 
@@ -620,6 +640,106 @@ async function ask(where, method, body, key) {
       shell('cmd statusbar collapse');
       shell(`date @${Number(shell('date +%s').trim()) - 9 * 3600}`);
       if (!own.length) throw new Error('no reminder came');
+    });
+  }
+
+  if (!only || only === 'widget') {
+    await step('habits are ticked on the Home Screen, with the app closed', async () => {
+      await seed();
+      await start(9000);
+      await tap(/^Today, tab/, 2000);
+      for (let i = 0; i < 9 && !find('Settings'); i += 1) {
+        shell('input swipe 540 700 540 1900 300');
+        await sleep(600);
+      }
+      await tap('Settings', 2500);
+      await reach(/^Habits on your Home Screen/);
+      shot('widget-1-settings');
+      await tap(/^Habits on your Home Screen/, 4000);
+      shot('widget-2-asks');
+      await tap(/^Add( to home screen| automatically)?$/i, 4000);
+      if (find(/^Habits on your Home Screen/)) throw new Error('it still offers the widget');
+      shell('input keyevent 3');
+      await sleep(3000);
+      shot('widget-3-home');
+      const circles = () => seen().filter((n) => /, (not )?done$/.test(n.label));
+      const say = () => circles().map((n) => n.label).join(' | ') || 'none';
+      log('     circles:', say());
+      shell(`am kill ${APP}`);
+      await sleep(2000);
+      if (running()) shell(`kill -9 $(pidof ${APP})`); // Android itself keeps an app it needs for the widget
+      await sleep(1000);
+      log('     the app is', running() ? 'still open' : 'closed');
+      const press = async (from, to) => {
+        const began = Date.now();
+        await tap(from, 200);
+        for (let i = 0; i < 12 && !find(to); i += 1) await sleep(700);
+        if (!find(to)) throw new Error(`the touch did nothing: ${say()}`);
+        log('    ', to, 'after', ((Date.now() - began) / 1000).toFixed(1), 's');
+      };
+      await press('Creatine, not done', 'Creatine, done');
+      shot('widget-4-ticked');
+      await press('Creatine, done', 'Creatine, not done');
+      await press('Creatine, not done', 'Creatine, done');
+      // Midnight goes by with the app closed.
+      const day = shell('date +%Y-%m-%d').trim();
+      const from = Number(shell('date +%s').trim());
+      shell(`settings put global auto_time 0; am kill ${APP}`);
+      const toMidnight = new Date(`${day}T23:59:50`).getTime() / 1000 - from;
+      shell(`date @${from + toMidnight}`);
+      for (let i = 0; i < 12 && !find('Creatine, not done'); i += 1) await sleep(5000);
+      shot('widget-5-new-day');
+      log('     after midnight:', say());
+      const fresh = !!find('Creatine, not done');
+      shell(`date @${Number(shell('date +%s').trim()) - toMidnight}`);
+      await start(9000);
+      await sleep(3000);
+      const now = saved();
+      const creatine = now.habits.find((h) => h.name === 'Creatine').id;
+      if (!now.completions[day]?.includes(creatine)) throw new Error('the app does not know of the tick');
+      log('     the app has it, at', now.tickedAt[day][creatine]);
+      shot('widget-6-app');
+      if (!fresh) throw new Error('yesterday was still on it after midnight');
+      shell('input keyevent 3');
+      await sleep(2500);
+      shot('widget-7-home');
+      const middle = circles()[0];
+      if (!middle) throw new Error('it went away');
+    });
+  }
+
+  if (!only || only === 'speed') {
+    await step('how long it takes to open, and the memory it asks for', async () => {
+      const motion = (on) => shell(['window_animation_scale', 'transition_animation_scale', 'animator_duration_scale'].map((scale) => `settings put global ${scale} ${on ? 1 : 0}`).join('; '));
+      const memory = () => Math.round(Number(/TOTAL PSS:\s+(\d+)/.exec(shell(`dumpsys meminfo ${APP}`))?.[1] || 0) / 1024);
+      await seed();
+      const opens = [];
+      for (let i = 0; i < 3; i += 1) {
+        await stop();
+        opens.push(Number(/TotalTime: (\d+)/.exec(shell(`am start -W -n ${APP}/.MainActivity`))?.[1] || 0));
+        await sleep(6000);
+      }
+      log('     first picture after, ms:', opens.join(', '));
+      await start(3000);
+      const tabs = {};
+      for (const tab of ['Today', 'Train', 'Alter', 'Money', 'Progress']) tabs[tab] = find(new RegExp(`^${tab}, tab`));
+      motion(true);
+      try {
+        const said = [];
+        for (let round = 0; round < 3; round += 1)
+          for (const [tab, { x, y }] of Object.entries(tabs)) {
+            shell(`input tap ${Math.round(x)} ${Math.round(y)}`);
+            await sleep(1500);
+            shell('input swipe 540 1700 540 700 300; input swipe 540 1700 540 700 300; input swipe 540 700 540 1700 200; input swipe 540 700 540 1700 200');
+            await sleep(1200);
+            said.push(`${tab} ${memory()}`);
+          }
+        log('     memory, MB:', said.join(', '));
+        const last = Number(said[said.length - 1].split(' ')[1]);
+        if (last > 900) throw new Error(`too much memory: ${last} MB`);
+      } finally {
+        motion(false);
+      }
     });
   }
 

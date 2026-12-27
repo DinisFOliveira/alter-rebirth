@@ -24,6 +24,9 @@ export function readTaps(timeline, since = 0) {
     });
 }
 
+/** What Android's widget keeps (HabitsWidget.android.tsx), a list of touches with their day, as the timeline above. */
+export const tapsTimeline = (shown) => (shown?.taps || []).map((tap) => ({ props: { day: tap.day, taps: [tap] } }));
+
 /** What changes in the state with them in it. Nothing when it knew them all. */
 export function withTaps(state, taps) {
   const completions = { ...state.completions };

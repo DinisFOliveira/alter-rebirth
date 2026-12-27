@@ -7,7 +7,7 @@ import { addDays, dayKey, daysBetween, parseDay } from './dates';
 import { focusTimeOn } from './life';
 import { perObject } from './memo';
 import { hasCore, isPerfectDay } from './program';
-import { progression } from './progression';
+import { levelInfo, progression } from './progression';
 import { isReviewed } from './review';
 import { prsOn } from './training';
 import { isVacation } from './wellbeing';
@@ -26,7 +26,7 @@ const monthKey = (day) => day.slice(0, 7);
 const lastDay = (month) => dayKey(new Date(Number(month.slice(0, 4)), Number(month.slice(5, 7)), 0));
 export const monthName = (month, year = false) => parseDay(`${month}-01`).toLocaleDateString('en-GB', year ? { month: 'long', year: 'numeric' } : { month: 'long' });
 
-function makeCard(state, month, start) {
+function makeCard(state, month, start, today) {
   const end = lastDay(month);
   const from = start > `${month}-01` ? start : `${month}-01`;
   const n = { perfect: 0, counted: 0, workouts: 0, records: 0, focus: 0, reviews: 0, food: 0, ticks: 0 };
@@ -46,7 +46,7 @@ function makeCard(state, month, start) {
     if (state.nutrition?.diary?.[d]?.length) n.food += 1;
   }
   if (!n.ticks && !n.workouts && !n.reviews && !n.food && !n.focus) return null;
-  const then = progression(state, end);
+  const then = levelInfo(progression(state, today).xpOn[end]);
   const share = n.counted ? n.perfect / n.counted : 0;
   return { month, ...n, level: then.level, rank: then.rank, stage: stageIndexFor(then.level), tier: TIERS.find((t) => share >= t.from) };
 }
@@ -61,7 +61,7 @@ export function monthCards(state, today) {
   const start = state.program?.startDay || today;
   const cards = [];
   for (let d = parseDay(`${monthKey(start)}-01`); monthKey(dayKey(d)) < now; d = new Date(d.getFullYear(), d.getMonth() + 1, 1)) {
-    const card = makeCard(state, monthKey(dayKey(d)), start);
+    const card = makeCard(state, monthKey(dayKey(d)), start, today);
     if (card) cards.push({ ...card, no: cards.length + 1 });
   }
   memo.set(now, cards);
