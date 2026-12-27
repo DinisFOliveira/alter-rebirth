@@ -231,7 +231,7 @@ const TIDY = {
   rest: (name, times) => [`${name} asks every day, but your program has ${times} ${times === 1 ? 'workout' : 'workouts'} a week. Days of rest are not misses.`, `Ask ${times}× a week`],
   heavy: (name) => [`You keep missing ${name}, and it costs you every day.`, 'Take it out of my core'],
   unused: (name) => [`${name}: not once in two weeks.`, 'Put it away'],
-  automatic: (name) => [`${name} is part of you now. Free its place for something harder?`, 'Out of my core'],
+  automatic: (name) => [`${name}: part of you by now. Free the place for something harder?`, 'Out of my core'],
 };
 
 /** One question a week, so the app stays as small as what you use (see tidy in guide.js). `onQuiet` opens the choice of what reminds you. */

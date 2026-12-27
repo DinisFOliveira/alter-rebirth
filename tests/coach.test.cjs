@@ -1,7 +1,7 @@
 /** Protects the coach and support modes: how hard it pushes, the next habit, promises, your reasons, one question a week, and the first start. */
 const assert = require('node:assert/strict');
 const test = require('node:test');
-const { createApp, setNow } = require('./harness.cjs');
+const { createApp, setNow, readSource } = require('./harness.cjs');
 
 const app = createApp();
 const { dates, feature, store } = app;
@@ -194,6 +194,13 @@ test('every line is filled in, short, and not the one of yesterday', () => {
 
 test('a part of life can be one thing or many: "Habits" fits every line about it', () => {
   for (const line of coachLines.COACH.uneven.flat()) assert.doesNotMatch(line, /\{(good|bad)\} (is|has|does|goes|gets|carries|needs|wants)\b/i, line);
+});
+
+test('a habit can be one thing or many: "Vitamins" fits every line', () => {
+  for (const file of ['coachLines', 'alterLines', 'alterFacts', 'CoachCard']) {
+    const wrong = readSource(`src/features/${file}.js`).replace(/\/\*[^]*?\*\//g, '').match(/[^'`]*(\{habit\}|\$\{(habit\.)?name\}) (is|was|does|has|keeps|stays|stands|fits|goes|gets|looks|needs|still gets)\b[^'`]*|[^'`]*\b[Ss]o is \{habit\}[^'`]*/g);
+    assert.equal(wrong, null, file);
+  }
 });
 
 test('under the name of a habit, a reminder never says that name again', () => {
