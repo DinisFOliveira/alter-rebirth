@@ -95,6 +95,9 @@ let failed = 0;
 const start = async (wait = 7000, cover = false) => {
   shell(`am start -W -n ${APP}/.MainActivity`);
   await sleep(wait);
+  // A slow emulator says so about its own home screen, over the app. About this app it is a failure like any other.
+  const stuck = find(/isn't responding$/);
+  if (stuck && !/Alter/.test(stuck.text)) await tap('Close app', 1500);
   // The app opens on the alter: a tap takes it away. Under it is Today or the alter's own page.
   if (!cover && find(/^Swipe up$/i)) await tap(/, level \d+$/, 1800);
 };
@@ -290,7 +293,7 @@ async function ask(where, method, body, key) {
         await sleep(700);
       }
       await tap('Settings', 1800);
-      await touch(/^Your data/, 1800);
+      await touch('Your data', 1800);
       await tap('Save a backup', 6000);
       shot('backup-share');
       const file = made('*.json');
