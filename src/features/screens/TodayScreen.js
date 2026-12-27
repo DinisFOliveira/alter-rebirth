@@ -281,7 +281,7 @@ export default function TodayScreen() {
   const hoursLeft = 24 - hour;
 
   // One question about sleep at a time. In the first week your bedtime is asked in the evening, and nothing on the first day.
-  const sleepCard = starting || (fresh && prog.firstDay) ? null : asksBedtime(state) && (!fresh || hour >= 17) ? <BedtimeCard /> : <SleepCard onMinimumDay={!badToday && !prog.todayPerfect ? askMinimum : undefined} />;
+  const sleepCard = starting || (fresh && prog.firstDay) ? null : asksBedtime(state) && (!fresh || hour >= 17) ? <BedtimeCard /> : <SleepCard onMinimumDay={dayIds.size && !badToday && !prog.todayPerfect ? askMinimum : undefined} />;
 
   const dateLabel = now.toLocaleDateString('en-GB', { weekday: 'long', day: 'numeric', month: 'long' });
 
@@ -487,7 +487,7 @@ export default function TodayScreen() {
           today={today}
           now={now}
           onFocus={() => setFocusOpen(true)}
-          onMinimum={run.coreCount > 0 && !badToday && !prog.todayPerfect && !prog.todayVacation && !(fresh && prog.firstDay) ? askMinimum : undefined}
+          onMinimum={dayIds.size && !badToday && !prog.todayPerfect && !prog.todayVacation && !(fresh && prog.firstDay) ? askMinimum : undefined}
           onSupport={rough || badToday ? () => setSupport(true) : undefined}
         />
       )}
