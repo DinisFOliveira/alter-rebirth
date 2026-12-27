@@ -134,6 +134,8 @@ test('each account says how much it moved in the range of the chart, and what pa
   assert.equal(wallet.accountChange(b, today, '30D'), null, 'new today');
   assert.deepEqual(wallet.shares({ accounts: [a, b, practice] }).map((x) => [x.id, x.part]), [['a', 0.75], ['b', 0.25]]);
   assert.deepEqual(wallet.shares({ accounts: [a, practice] }), [], 'one account is not a split');
+  const owed = { id: 'd', kind: 'card', value: -200 };
+  assert.deepEqual(wallet.shares({ accounts: [a, b, owed] }).map((x) => x.part), [0.75, 0.25], 'with a debt no account is more than all of it');
   assert.equal(wallet.rangeOf({ prefs: { worthRange: '1Y' } }).key, '1Y');
   assert.equal(wallet.rangeOf({}).key, '30D');
 });

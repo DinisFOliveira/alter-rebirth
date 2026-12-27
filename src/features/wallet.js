@@ -181,11 +181,11 @@ export function accountChange(a, today, key, now = Date.now()) {
   return last ? { by: last.by, part: last.part } : null;
 }
 
-/** What part of the total each account is, in your order: [{ id, kind, part }]. Empty with nothing to split. */
+/** What part of all you have each account is, in your order: [{ id, kind, part }]. What you owe takes no part. Empty with nothing to split. */
 export function shares(money) {
-  const total = walletTotal(money);
   const all = (money.accounts || []).filter((a) => counts(a) && a.value > 0);
-  return total > 0 && all.length > 1 ? all.map((a) => ({ id: a.id, kind: a.kind, part: a.value / total })) : [];
+  const has = all.reduce((n, a) => n + a.value, 0);
+  return all.length > 1 ? all.map((a) => ({ id: a.id, kind: a.kind, part: a.value / has })) : [];
 }
 
 /** Days since an account was updated by hand, or null if it updates itself. */
