@@ -1,10 +1,11 @@
 import React from 'react';
-import { StyleSheet, Switch, Text, View } from 'react-native';
+import { StyleSheet, Text, View } from 'react-native';
 import { reloadAppAsync } from 'expo';
 import { Button, Card, Segments } from './components';
 import { isGreatDemo, newDemo, setDemo, setGreatDemo } from './saved';
 import { useStore } from './store';
 import { colors } from './theme';
+import Toggle from './Toggle';
 
 const PEOPLE = [
   ['usual', '75%'],
@@ -24,7 +25,7 @@ export default function DemoCard() {
           <Text style={styles.label}>Made-up data</Text>
           <Text style={styles.small}>{on ? 'New every day. Yours is kept apart: switch this off to see it.' : 'You are seeing your own data.'}</Text>
         </View>
-        <Switch value={on} onValueChange={(v) => then(setDemo(v))} trackColor={{ true: colors.accent }} accessibilityLabel="Made-up data" />
+        <Toggle value={on} onValueChange={(v) => then(setDemo(v))} accessibilityLabel="Made-up data" />
       </View>
       {on ? (
         <>

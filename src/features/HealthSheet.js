@@ -1,5 +1,5 @@
 import React, { useState } from 'react';
-import { ActivityIndicator, Linking, Platform, Pressable, StyleSheet, Switch, Text, View } from 'react-native';
+import { ActivityIndicator, Linking, Platform, Pressable, StyleSheet, Text, View } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
 import { Card, PageSheet } from './components';
 import { dayKey } from './dates';
@@ -11,6 +11,7 @@ import { ANDROID, HEALTH } from './phone';
 import { SheetScroll, SheetTitle } from './sheets';
 import { useStore } from './store';
 import { accentStyles, colors, MIN_TAP, num, pixel } from './theme';
+import Toggle from './Toggle';
 
 // In Expo Go and in the browser there is no Health: with the made-up data the page still shows, with made-up readings.
 const sample = __DEV__ ? require('./healthSample').healthSample : null;
@@ -126,7 +127,7 @@ function HealthPage({ demo, onClose }) {
         <View style={styles.row}>
           <Ionicons name="heart" size={22} color={colors.danger} />
           <Text style={[styles.label, { flex: 1 }]}>Sync with Health</Text>
-          <Switch value={on} disabled={busy} onValueChange={toggle} trackColor={{ true: colors.accent }} accessibilityLabel="Sync with Health" />
+          <Toggle value={on} disabled={busy} onValueChange={toggle} accessibilityLabel="Sync with Health" />
         </View>
         {on ? (
           <Pressable onPress={syncNow} disabled={busy} accessibilityRole="button" accessibilityLabel={`Sync now. ${lastSync ? `Last time ${whenCame(lastSync, now)}` : ''}`} style={({ pressed }) => [styles.row, styles.line, pressed && { opacity: 0.6 }]}>

@@ -1,5 +1,5 @@
 import React, { useState } from 'react';
-import { Pressable, Switch, Text, View } from 'react-native';
+import { Pressable, Text, View } from 'react-native';
 import { Card } from './components';
 import { askToNotify } from './askToNotify';
 import { HEALTH } from './phone';
@@ -13,6 +13,7 @@ import HoldStep from './HoldStep';
 import { TimeStepper } from './SleepCard';
 import { useStore } from './store';
 import { accentStyles, colors, MIN_TAP, num } from './theme';
+import Toggle from './Toggle';
 
 function Stepper({ label, onPress, a11y }) {
   return (
@@ -57,11 +58,10 @@ export default function RemindersCard() {
           <Text style={styles.title}>Reminders</Text>
           {supported ? null : <Text style={styles.muted}>Only on the phone</Text>}
         </View>
-        <Switch
+        <Toggle
           value={!!settings.on}
           onValueChange={toggleAll}
           disabled={!supported}
-          trackColor={{ true: colors.accent }}
           accessibilityLabel="Daily reminders"
         />
       </View>
@@ -72,12 +72,11 @@ export default function RemindersCard() {
           <Text style={styles.name}>Night mode</Text>
           <Text style={styles.muted}>A calm screen from your bedtime until an hour before you get up</Text>
         </View>
-        <Switch
+        <Toggle
           value={nightOn}
           onValueChange={(v) =>
             apply(v ? withSchedule(settings, settings.schedule || scheduleGuess(state), settings.scheduleFrom === 'health') : { ...settings, nightOff: true })
           }
-          trackColor={{ true: colors.accent }}
           accessibilityLabel="Night mode"
         />
       </View>
@@ -90,10 +89,9 @@ export default function RemindersCard() {
       ) : null}
       {NIGHT_SCREEN && nightOn && health ? (
         <View style={[styles.item, { marginBottom: 6 }]}>
-          <Switch
+          <Toggle
             value={settings.scheduleFrom === 'health'}
             onValueChange={(v) => apply(withSchedule(settings, (v && usualSleep(state)) || settings.schedule, v))}
-            trackColor={{ true: colors.accent }}
             accessibilityLabel={`Follow my nights in ${HEALTH}`}
           />
           <View style={{ flex: 1 }}>
@@ -115,10 +113,9 @@ export default function RemindersCard() {
             const time = r.time ? timeOf(settings, r.key) : null;
             return (
               <View key={r.key} style={styles.item}>
-                <Switch
+                <Toggle
                   value={enabled}
                   onValueChange={(v) => setOne(r.key, v)}
-                  trackColor={{ true: colors.accent }}
                   accessibilityLabel={`${r.label} reminder`}
                 />
                 <Text style={[styles.label, !enabled && { color: colors.muted }]}>{r.label}</Text>

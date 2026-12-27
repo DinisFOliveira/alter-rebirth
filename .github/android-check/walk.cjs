@@ -155,7 +155,11 @@ async function ask(where, method, body, key) {
   // Early in the afternoon: at night the app opens on its sleep screen.
   const hour = new Date().getUTCHours() - 14;
   process.env.TZ = `Etc/GMT${hour < 0 ? hour : `+${hour}`}`;
-  shell(`cmd alarm set-timezone ${process.env.TZ} || setprop persist.sys.timezone ${process.env.TZ}`);
+  // The phone looks for its time zone by itself when it starts, and sometimes puts its own back.
+  for (let tries = 0; tries < 6 && shell('date +%H').trim() !== '14'; tries += 1) {
+    shell(`settings put global auto_time_zone 0; cmd alarm set-timezone ${process.env.TZ} || setprop persist.sys.timezone ${process.env.TZ}`);
+    await sleep(2500);
+  }
   adb('install', '-r', '-g', apk);
   adb('logcat', '-c');
   log('time in the phone:', shell('date').trim());

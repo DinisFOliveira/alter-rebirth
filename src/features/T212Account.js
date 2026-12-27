@@ -1,5 +1,5 @@
 import React, { useState } from 'react';
-import { StyleSheet, Switch, Text, View } from 'react-native';
+import { StyleSheet, Text, View } from 'react-native';
 import Frame, { accountStyles as styles, updatedText } from './AccountFrame';
 import { Card } from './components';
 import { dayKey } from './dates';
@@ -12,6 +12,7 @@ import { connectT212, forgetT212 } from './t212';
 import { colors, MIN_TAP, num } from './theme';
 import { amountIn } from './wallet';
 import { AccountChart } from './WorthChart';
+import Toggle from './Toggle';
 
 const HELP = 'https://helpcentre.trading212.com/hc/en-us/articles/14584770928157-Trading-212-API-key';
 const STEPS = [
@@ -36,7 +37,7 @@ export function ConnectT212({ onClose, onBack }) {
     >
       <View style={own.demo}>
         <Text style={[styles.label, { flex: 1 }]}>Practice account</Text>
-        <Switch value={demo} onValueChange={setDemo} trackColor={{ true: colors.accent }} accessibilityLabel="Practice account" />
+        <Toggle value={demo} onValueChange={setDemo} accessibilityLabel="Practice account" />
       </View>
     </ConnectKey>
   );
