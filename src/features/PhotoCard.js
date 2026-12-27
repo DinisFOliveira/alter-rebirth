@@ -32,6 +32,7 @@ export default function PhotoCard({ width }) {
   const demo = state.demo ? today : null;
   const photos = usePhotos(demo);
   const [shown, setShown] = useState(false);
+  const [here, setHere] = useState(true); // false while the phone shows its open apps, or something over this one
   const [asked, setAsked] = useState(null); // the pose you picked
   const [older, setOlder] = useState({}); // { pose: name } the one you picked to compare with
   const [taking, setTaking] = useState(null); // the pose the camera is open for
@@ -39,6 +40,7 @@ export default function PhotoCard({ width }) {
 
   useEffect(() => {
     const away = AppState.addEventListener('change', (now) => {
+      setHere(now === 'active');
       if (now === 'background') setShown(false);
     });
     return () => away.remove();
@@ -68,7 +70,7 @@ export default function PhotoCard({ width }) {
   const comparison = pair ? (
     <>
       {poses.length > 1 ? <Segments options={poses.map((p) => [p.key, p.label])} value={pose} onChange={setAsked} /> : null}
-      {shown ? (
+      {shown && here ? (
         <>
           <Wipe key={`${pair.before?.name} ${pair.after.name}`} pair={pair} width={width} />
           <Dates pair={pair} weights={state.body.weights} />
@@ -164,17 +166,11 @@ function Dates({ pair: { before, after }, weights }) {
   );
 }
 
-/** Every photo of the pose, to pick the older one. */
+/** Every photo of the pose, to pick the older one. On the newest ones when it opens, and when there is a new one. */
 function Strip({ pair: { before, after, others }, onPick, onHold }) {
   const list = useRef(null);
-  const placed = useRef(false);
-  // Opens on the newest ones.
-  const place = () => {
-    if (!placed.current) list.current?.scrollToEnd({ animated: false });
-    placed.current = true;
-  };
   return (
-    <ScrollView ref={list} onContentSizeChange={place} horizontal showsHorizontalScrollIndicator={false} style={styles.strip} contentContainerStyle={styles.thumbs}>
+    <ScrollView ref={list} onContentSizeChange={() => list.current?.scrollToEnd({ animated: false })} horizontal showsHorizontalScrollIndicator={false} style={styles.strip} contentContainerStyle={styles.thumbs}>
       {[...others, after].map((p) => {
         const on = p === before || p === after;
         return (
