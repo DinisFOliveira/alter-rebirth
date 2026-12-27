@@ -24,6 +24,7 @@ import ScreenTimeCard from './ScreenTimeCard';
 import { useStore } from './store';
 import { SheetScroll, SheetTitle } from './sheets';
 import TimeOff from './TimeOff';
+import TipsSheet from './TipsSheet';
 import { accentStyles, colors, MIN_TAP, pixel } from './theme';
 import { SOUND_CHOICES, playSound, soundOf } from './tickSound';
 import { timeOffNow } from './wellbeing';
@@ -72,6 +73,7 @@ function SettingsBody({ onClose, start }) {
   const [page, setPage] = useState(start); // a key of PAGES, or null for the list of them
   const [why, setWhy] = useState(null); // draft while typing
   const [planOpen, setPlanOpen] = useState(false);
+  const [tips, setTips] = useState(null); // {} while the list of tips is open
   const custom = isCustomPlan(state.plan);
   const meals = state.meals || [];
   const now = useNow();
@@ -100,6 +102,7 @@ function SettingsBody({ onClose, start }) {
                 { key: 'plan', icon: 'compass', label: 'Your plan', value: custom ? state.plan.name : followsPlan(state) ? 'Year plan' : 'Make one', onPress: () => setPlanOpen(true) },
                 { key: 'alter', icon: 'sparkles', color: '#B57CFF', label: 'Your alter', value: GUIDES.find((g) => g.key === guideOf(state))?.name, onPress: () => setPage('alter') },
                 { key: 'levels', icon: 'trophy', color: colors.gold, label: 'Levels and challenges', onPress: () => setPage('levels') },
+                { key: 'tips', icon: 'bulb', color: '#5CA8FF', label: 'Tips', onPress: () => setTips({}) },
               ]}
             />
             <LinkList
@@ -129,6 +132,7 @@ function SettingsBody({ onClose, start }) {
           </>
         )}
         <PlanSetupSheet visible={planOpen} onClose={() => setPlanOpen(false)} />
+        <TipsSheet habit={tips} onClose={() => setTips(null)} />
 
         {page === 'alter' ? (
           <Card>

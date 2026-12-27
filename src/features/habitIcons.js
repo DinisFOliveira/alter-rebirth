@@ -8,7 +8,7 @@
 import { namedIcons, nextIcons } from './habitIconMatch';
 import { HABIT_PARTS, presetFor } from './habitPresets';
 
-export const VERSION = 1;
+export const VERSION = 2;
 
 export const HABIT_ICONS = {
   alarm: require('../../assets/habits/alarm.png'),

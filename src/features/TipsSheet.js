@@ -33,7 +33,7 @@ const LOOK = {
 const YOURS = { icon: 'bookmark', color: colors.fire };
 const NUMBERS = { icon: 'stats-chart', color: '#B57CFF' };
 
-/** How to get the most out of a habit, and what you found out yourself. `habit` null keeps it closed. */
+/** How to get the most out of a habit, and what you found out yourself. {} opens the list of every page, null keeps it closed. */
 export default function TipsSheet({ habit, onClose }) {
   return (
     <PageSheet visible={!!habit} onClose={onClose}>
@@ -44,8 +44,8 @@ export default function TipsSheet({ habit, onClose }) {
 
 function Body({ name, onClose }) {
   // Where you are: the habit you held, the list of all of them, or one picked there.
-  const [at, setAt] = useState({ name });
-  const back = at.list ? () => setAt({ name }) : at.from ? () => setAt({ list: true }) : undefined;
+  const [at, setAt] = useState(name ? { name } : { list: true });
+  const back = at.list ? name && (() => setAt({ name })) : at.from ? () => setAt({ list: true }) : undefined;
   return (
     <SheetScroll
       key={at.list ? 'list' : at.name}
