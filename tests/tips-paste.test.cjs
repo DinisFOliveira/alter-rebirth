@@ -129,3 +129,12 @@ test('what a list says not to do never looks like something to do', () => {
 test('a wall of text and a note of your own stay one tip', () => {
   for (const text of ['Basically I slept 8 hours every night, then I started using a cleanser and a moisturizer, and after 3 months my skin cleared: it was mostly the milk. Then I lifted and my jaw came out.', 'Got 8h of sleep.\nFelt great - no coffee needed.', 'Drink more. Water 2.5 l a day', 'Use 2 fingers - face and neck\nthen wait']) assert.equal(tipsIn(text, SKIN), null, text);
 });
+
+test('nothing pasted is lost inside another tip, and a line with a dot in it is not a list', () => {
+  assert.deepEqual(short('1. Sleep\n2. Water\n\n- Creatine\n- Zinc'), ['Sleep', 'Water', 'Creatine', 'Zinc']);
+  assert.deepEqual(short('1. Sleep\n\n- 8 hours\n\n2. Water\n\n- 2 l'), ['Sleep: 8 hours', 'Water: 2 l']);
+  assert.equal(short('Eggs • Milk • Bread'), null);
+  assert.deepEqual(short('r/Skincare • 3h ago\n- Cleanser\n- SPF'), ['Cleanser', 'SPF']);
+  assert.deepEqual(short('My day: • Sleep • Water'), ['Sleep', 'Water']);
+  assert.deepEqual(short('- Use approx. 2 fingers of sunscreen\n- Water'), ['Use approx. 2 fingers of sunscreen', 'Water']);
+});
