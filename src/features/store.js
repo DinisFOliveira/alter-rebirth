@@ -695,9 +695,9 @@ export function StoreProvider({ children }) {
         const program = coreIds.length !== (s.program.coreIds || []).length ? withCore(s.program, coreIds) : s.program;
         const habit = s.habits.find((h) => h.id === habitId);
         const archivedHabits = [...(s.archivedHabits || []).filter((h) => h.id !== habitId), ...(habit ? [habit] : [])];
-        // A rough day doesn't go on asking for it.
+        // A rough day doesn't go on asking for it. Done already, it still counts there.
         const rough = s.badDays?.[dayKey()];
-        const badDays = rough?.ids?.includes(habitId) ? { ...s.badDays, [dayKey()]: { ...rough, ids: rough.ids.filter((id) => id !== habitId) } } : s.badDays;
+        const badDays = rough?.ids?.includes(habitId) && !s.completions[dayKey()]?.includes(habitId) ? { ...s.badDays, [dayKey()]: { ...rough, ids: rough.ids.filter((id) => id !== habitId) } } : s.badDays;
         return { habits: s.habits.filter((h) => h.id !== habitId), archivedHabits, program, badDays, habitTimers: without(s.habitTimers, habitId), pauses: withoutPause(s, habitId, dayKey()) };
       });
     },

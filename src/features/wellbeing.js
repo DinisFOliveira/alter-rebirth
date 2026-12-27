@@ -23,12 +23,13 @@ export const SUPPORT_LINES = [
 /**
  * The habits that make a minimum day (falls back to the first core habit). A rough day keeps the ones it had when you
  * said so. The older ones didn't, so a habit you had never done by then doesn't count: you added it later. One that is
- * off isn't in the list to be done, and one counted by the week can't decide a day.
+ * off isn't in the list to be done, and one counted by the week can't decide a day. What you did counts, off or deleted since.
  */
 export function minimumIds(state, day = dayKey()) {
   const past = day < dayKey();
-  const on = (id) => !isPaused(state, id, day);
-  const kept = (state.badDays?.[day]?.ids || []).filter((id) => on(id) && (past || state.habits.some((h) => h.id === id)));
+  const did = (id) => !!state.completions[day]?.includes(id);
+  const on = (id) => did(id) || !isPaused(state, id, day);
+  const kept = (state.badDays?.[day]?.ids || []).filter((id) => on(id) && (past || did(id) || state.habits.some((h) => h.id === id)));
   if (kept.length) return kept;
   const had = (id) => !past || Object.keys(state.completions).some((d) => d <= day && state.completions[d].includes(id));
   const ids = state.habits.filter((h) => MINIMUM_HABITS.some((n) => nameKey(n) === nameKey(h.name)) && had(h.id) && on(h.id) && (past || !isWeekly(h))).map((h) => h.id);
