@@ -101,7 +101,15 @@ const lastDayOf = (month) => {
 };
 
 /** What a month's subscriptions charge, all of it: those are known even before you started logging. */
-const monthSubs = (state, month) => sum(subCharges(state, `${month}-01`, lastDayOf(month)));
+const subsByMonth = perObject(() => new Map());
+/** What the fixed costs take in a month. Kept with them: the days in a row within budget ask for it at every day. */
+function monthSubs(state, month) {
+  const { subs } = state.money || {};
+  if (!subs) return 0;
+  const known = subsByMonth(subs);
+  if (!known.has(month)) known.set(month, sum(subCharges(state, `${month}-01`, lastDayOf(month))));
+  return known.get(month);
+}
 
 /** What the ones you have now charge in a whole month, those added halfway through it too. */
 const fullMonthSubs = (state, month) => activeSubs(state).reduce((n, s) => n + s.amount * chargeDays(s, `${month}-01`, lastDayOf(month)).length, 0);
