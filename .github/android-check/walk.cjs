@@ -10,7 +10,7 @@ const path = require('node:path');
 const [, , apk, out] = process.argv;
 const APP = JSON.parse(fs.readFileSync('app.json', 'utf8')).expo.android.package;
 const SERVER = 'https://alter-rebirth-leaderboard.krackeyy.workers.dev';
-const only = /only (new|pages|keyboard|board|data|health|remind|update)/.exec(process.env.MESSAGE || '')?.[1];
+const only = /only (new|pages|keyboard|board|data|health|remind|update|random)/.exec(process.env.MESSAGE || '')?.[1];
 fs.mkdirSync(out, { recursive: true });
 const report = [];
 const log = (...said) => {
@@ -436,6 +436,32 @@ async function ask(where, method, body, key) {
       shell('cmd statusbar collapse');
       shell(`date @${Number(shell('date +%s').trim()) - 9 * 3600}`);
       if (!own.length) throw new Error('no reminder came');
+    });
+  }
+
+  if (!only || only === 'random') {
+    await step('two thousand taps at random', async () => {
+      // Without a network: nothing of this may reach the real leaderboard.
+      shell('svc wifi disable; svc data disable');
+      try {
+        await seed();
+        adb('logcat', '-b', 'crash', '-c');
+        for (let round = 1; round <= 5; round += 1) {
+          await start(6000);
+          shell(`monkey -p ${APP} --pct-touch 72 --pct-motion 24 --pct-nav 0 --pct-majornav 0 --pct-syskeys 0 --pct-appswitch 0 --pct-anyevent 0 --pct-trackball 0 --pct-flip 0 --pct-pinchzoom 4 --throttle 110 -s ${round * 31} 400 || true`);
+          await sleep(1500);
+          shot(`random-${round}`);
+          const crash = adb('logcat', '-b', 'crash', '-d', '-v', 'raw').trim();
+          if (crash.includes(APP)) {
+            fs.writeFileSync(path.join(out, 'random-crash.txt'), crash.slice(0, 20000));
+            throw new Error(`it crashed in round ${round}: ${crash.split('\n').find((line) => /Exception|Error/.test(line)) || ''}`);
+          }
+          if (find(/^Your data is still on this phone/)) throw new Error(`round ${round} ended on the crash screen`);
+        }
+        log('     habits after it:', saved().habits.length);
+      } finally {
+        shell('svc wifi enable; svc data enable');
+      }
     });
   }
 
