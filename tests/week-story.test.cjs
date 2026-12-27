@@ -90,6 +90,25 @@ test('the story of one day', () => {
   assert.ok(!page(story, 'sleep') && !page(story, 'train') && !page(story, 'habit'));
 });
 
+test('weigh-ins and nights from before the app, brought in from Health, are not a week with it', () => {
+  // Started on a Friday, with a month of both in Health.
+  const days = [ago(2), ago(1), today];
+  const month = (value) => Object.fromEntries(Array.from({ length: 30 }, (_, i) => [ago(i), value]));
+  const started = {
+    ...oneDay,
+    completions: Object.fromEntries(days.map((d) => [d, ['a']])),
+    program: { ...oneDay.program, startDay: days[0], judgeFrom: days[0], coreHistory: [{ from: days[0], ids: ['a'] }] },
+    body: { ...oneDay.body, weights: month(80) },
+    sleep: month({ bed: '23:30', wake: '07:30', from: 'health' }),
+  };
+  const story = weekStats.weekStory(started, today);
+  reads(story);
+  assert.equal(page(story, 'lights').of, 'of 3');
+  assert.equal(page(story, 'lights').text, 'Each one is a light that stays on.');
+  assert.deepEqual(insights.weekToReview({ ...started, prefs: {} }, today, timeAt(2026, 12, 20, 19)).up, {});
+  assert.equal(weekStats.storyEnd(started, days[0], timeAt(2026, 12, 18, 12)), days[0], 'not the week before it');
+});
+
 test('which week it tells, for many made-up people', () => {
   assert.equal(weekStats.storyEnd(person, today, timeAt(2026, 12, 20, 17)), ago(7));
   assert.equal(weekStats.storyEnd(person, today, timeAt(2026, 12, 20, 18)), today);
