@@ -21,7 +21,7 @@ import { placesOf, pointsFor, pointsIn, worth } from './strongest';
 import { exerciseInfo, fromLibrary, makeSession, weekStart } from './training';
 import { STEPS, walletTotal } from './wallet';
 
-export const DEMO_VERSION = 33;
+export const DEMO_VERSION = 34;
 
 const DAYS = 135;
 const GOOD = 0.75; // of the days; on the others some things still get done, which makes it about 75% in all
@@ -492,6 +492,10 @@ function makeUp(seed, now, share) {
     nutrition: { goal, diary, exercise, foods: [], recent: [], done: Object.fromEntries(days.filter((d) => d.day !== today && d.good && diary[d.day]).map((d) => [d.day, true])), notes: {} },
     training,
     board: demoBoard(training, today, 'Alex'),
+    tips: {
+      Skincare: [{ id: 'demo-tip-1', name: 'Humidifier', text: 'On in winter while I sleep. My face stopped peeling in January.' }],
+      Gym: [{ id: 'demo-tip-2', name: 'Bench', text: 'Feet back and shoulder blades together before I unrack it.' }],
+    },
     sleep,
     water,
     journal,

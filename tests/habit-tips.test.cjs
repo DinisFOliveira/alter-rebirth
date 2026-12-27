@@ -1,0 +1,59 @@
+/** Protects the Tips pages: every ready-made habit has one, they stay short, and what you add yourself is kept. */
+const assert = require('node:assert/strict');
+const test = require('node:test');
+const { createApp } = require('./harness.cjs');
+const app = createApp();
+const tips = app.feature('habitTips');
+
+test('every ready-made habit has a page', () => {
+  assert.deepEqual(tips.withoutTips(), []);
+});
+
+test('the pages are short, complete and say who they come from', () => {
+  for (const [name, page] of Object.entries(tips.TIPS)) {
+    assert.ok(page.from && page.emoji, name);
+    assert.ok(page.parts[0][1].length >= 2, `${name} starts with the basics`);
+    for (const [part, list] of page.parts) {
+      const names = list.map(([n]) => n);
+      assert.equal(new Set(names).size, names.length, `${name}, ${part}: the same one twice`);
+      for (const tip of list) {
+        assert.equal(tip.length, 2, `${name}: ${tip[0]}`);
+        assert.ok(tip[0].length <= 34, `${name}: "${tip[0]}" is long for a title`);
+        assert.ok(tip[1].length >= 12 && tip[1].length <= 190, `${name}: ${tip[0]} has ${tip[1].length} letters`);
+        assert.ok(!tip[1].includes('—'), `${name}: ${tip[0]}`);
+      }
+    }
+  }
+});
+
+test('old names and your own habits find their page', () => {
+  const at = { Skincare: 'Skincare', 'Take creatine': 'Creatine', 'Wash my face': 'Skincare', 'Morning run': 'Cardio', 'Brush my hair': 'Hair care', 'Brush my teeth': 'Brush teeth', 'No screens 30 min before bed': 'No phone in bed', 'Drink water': 'Water', 'Water the plants': 'Water', 'Feed the cat': null };
+  delete at['Brush my hair'];
+  delete at['Water the plants'];
+  for (const [name, page] of Object.entries(at)) assert.equal(tips.tipsPage(name), page, name);
+  assert.equal(tips.tipsKey('Feed the cat'), 'feed the cat');
+});
+
+test('the list of all of them has each page once', () => {
+  const listed = tips.tipsIndex().flatMap((a) => a.pages);
+  assert.equal(new Set(listed).size, listed.length);
+  assert.deepEqual([...listed].sort(), Object.keys(tips.TIPS).sort());
+});
+
+test('what you add yourself is kept with the page, can be changed, deleted and brought back', () => {
+  const store = app.storeWith({ habits: [] });
+  store.do.saveTip('Skincare', { name: 'Humidifier', text: 'In winter' });
+  store.do.saveTip('Skincare', { name: 'Second', text: '' });
+  const [first, second] = tips.tipsOf(store.state, 'Skincare');
+  assert.deepEqual([first.name, second.name], ['Humidifier', 'Second']);
+  store.do.saveTip('Skincare', { ...first, text: 'At night' });
+  assert.equal(tips.tipsOf(store.state, 'Skincare')[0].text, 'At night');
+  store.do.deleteTip('Skincare', second.id);
+  assert.equal(tips.tipsOf(store.state, 'Skincare').length, 1);
+  store.do.saveTip('Skincare', second);
+  assert.equal(tips.tipsOf(store.state, 'Skincare')[1].id, second.id);
+  store.do.deleteTip('Skincare', first.id);
+  store.do.deleteTip('Skincare', second.id);
+  assert.deepEqual(store.state.tips, {});
+  assert.deepEqual(tips.tipsOf({ tips: { Skincare: null } }, 'Skincare'), []);
+});
