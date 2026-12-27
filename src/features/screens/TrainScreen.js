@@ -4,7 +4,8 @@ import * as Haptics from 'expo-haptics';
 import { useKeepAwake } from 'expo-keep-awake';
 import { Ionicons } from '@expo/vector-icons';
 import { Button, Card, IconButton, KeyboardDoneBar, PageSheet, ProgressBar, PromptModal, Segments, Title, showActions } from '../components';
-import { phaseFor, shortDate } from '../plan';
+import { isCutting } from '../nutrition';
+import { shortDate } from '../plan';
 import { fmt, fmtSet } from '../planUi';
 import { useNow } from '../now';
 import { celebrate } from '../Party';
@@ -55,12 +56,12 @@ import {
 const AWAKE_FOR = 15 * 60 * 1000;
 const SETTLE = 4000;
 
-const HOW_TO_PROGRESS = [
+const howToProgress = (cutting) => [
   'Stop each set with 1–3 reps left (RIR). Not to failure every set, never sloppy.',
   'The grey numbers are your target: from last time, a little heavier once you hit the top of the rep range.',
   'Hit the top of the rep range on every set? Add weight next time. Otherwise, beat last time by one rep.',
   'Rest 2–3 min on big lifts, 1–2 min on small ones. The timer starts when you tick a set.',
-  'Getting weaker for 3 sessions in a row? Check food and sleep first.',
+  cutting ? 'In a cut, keep the weights. Sets or reps may drop.' : 'Getting weaker for 3 sessions in a row? Check food and sleep first.',
 ].join('\n\n');
 
 /** The screen stays on while this is up: between sets the phone lies on a bench, and unlocking it with sweaty hands is a pain. */
@@ -79,8 +80,7 @@ export default function TrainScreen() {
   const now = useNow();
   const today = dayKey(now);
   const training = state.training;
-  const goal = state.nutrition?.goal;
-  const cutting = goal?.mode === 'custom' ? goal.aim === 'lose' : !!goal && phaseFor(state.plan, today).key === 'cut';
+  const cutting = isCutting(state, today);
   const program = activeProgram(training);
   // A workout that goes past midnight stays open, on the day it started.
   const day = workoutDay(training, now.getTime());
@@ -527,7 +527,7 @@ export default function TrainScreen() {
             ) : null}
           </Card>
 
-          <Pressable onPress={() => Alert.alert('How to progress', HOW_TO_PROGRESS)} accessibilityRole="button" style={[styles.linkBtn, { alignSelf: 'center' }]}>
+          <Pressable onPress={() => Alert.alert('How to progress', howToProgress(cutting))} accessibilityRole="button" style={[styles.linkBtn, { alignSelf: 'center' }]}>
             <Text style={styles.link}>How to progress</Text>
           </Pressable>
 

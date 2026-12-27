@@ -5,8 +5,10 @@ import { Ionicons } from '@expo/vector-icons';
 import { Button, Card } from './components';
 import { daysBetween } from './dates';
 import { weeklyLabel } from './nutrition';
+import { phaseOffer } from './newPhase';
+import PhaseSheet from './PhaseSheet';
 import PlanSheet from './PlanSheet';
-import { PHASE_INFO, cutRecommendation, isCustomPlan, nextInbody, nextPhaseChange, phasePreview, shortDate } from './plan';
+import { PHASE_INFO, isCustomPlan, nextInbody, nextPhaseChange, phasePreview, shortDate } from './plan';
 import { comingUp, phaseBar, planCheck } from './planCheck';
 import { fmt, fmtKg } from './planUi';
 import { useNow } from './now';
@@ -21,15 +23,17 @@ const SOON = 7; // days before a new phase that it is worth reading what changes
  * The calories themselves are on the plate.
  */
 export default function PlanCard({ onWeigh, onChange }) {
-  const { state, setNutritionGoal } = useStore();
+  const { state, setNutritionGoal, setPref } = useStore();
   const [open, setOpen] = useState(false);
+  const [changing, setChanging] = useState(false);
   const today = dayKey(useNow());
   const check = planCheck(state, today);
   if (!check) return null;
   const { own, targets: t } = check;
   const custom = isCustomPlan(state.plan);
   const kicker = own ? weeklyLabel(own.weekly).toUpperCase() : planKicker(t, custom, today);
-  const notes = own ? [] : planNotes(state, t, custom, today);
+  const notes = own ? [] : planNotes(state, t, today);
+  const offer = phaseOffer(state, today);
 
   return (
     <Card>
@@ -73,6 +77,7 @@ export default function PlanCard({ onWeigh, onChange }) {
       ) : null}
       {check.weigh ? <Button label="Weigh in" outline color={colors.accentText} onPress={onWeigh} style={{ marginTop: 12 }} /> : null}
 
+      {offer ? <Offer change={offer} onPress={() => setChanging(true)} /> : null}
       {notes.map(({ text, color = colors.text }) => (
         <Pressable key={text} onPress={() => setOpen(true)} accessibilityRole="button" accessibilityHint="Opens the plan">
           <Text style={[styles.note, { color }]}>{text}</Text>
@@ -85,6 +90,13 @@ export default function PlanCard({ onWeigh, onChange }) {
       )}
 
       <PlanSheet visible={open} onClose={() => setOpen(false)} />
+      <PhaseSheet
+        visible={changing}
+        onClose={() => {
+          setChanging(false);
+          if (offer?.way === 'began') setPref('phaseSeen', offer.id);
+        }}
+      />
     </Card>
   );
 }
@@ -152,6 +164,24 @@ function planKicker(t, custom, today) {
 const CHANGE_ICON = { cut: '✂️', maintain: '🌞', build: '🏗️' };
 const CHANGE_TEXT = { cut: ' Keep lifting heavy.', maintain: '', build: ' Eat for muscle.' };
 
+const BEGAN = { cut: 'The cut started', maintain: 'Maintenance started', build: 'The build started' };
+
+/** The way into the screen of a new phase: when it is time to start it, or once after it began by itself. */
+function Offer({ change, onPress }) {
+  const { color } = PHASE_INFO[change.key];
+  const title = change.way === 'start' ? 'Time to start the cut' : change.after ? 'Your plan is complete' : BEGAN[change.key];
+  return (
+    <Pressable onPress={onPress} accessibilityRole="button" accessibilityLabel={`${title}. See what changes`} style={({ pressed }) => [styles.offer, { backgroundColor: `${color}1F` }, pressed && { opacity: 0.7 }]}>
+      <Text style={styles.offerIcon}>{change.after ? '🏁' : CHANGE_ICON[change.key]}</Text>
+      <View style={{ flex: 1 }}>
+        <Text style={[styles.offerTitle, { color }]}>{title}</Text>
+        <Text style={styles.offerSub}>See what changes</Text>
+      </View>
+      <Ionicons name="chevron-forward" size={18} color={color} />
+    </Pressable>
+  );
+}
+
 /** What the next phase does to the calories. From one cut to a softer one they go up. */
 function nextCalories(state, change, now, today) {
   const { kcal } = phasePreview(state, change.index ?? change.key, today);
@@ -160,19 +190,17 @@ function nextCalories(state, change, now, today) {
 }
 
 /** What the plan asks of you these days: [{ text, color? }]. Most days nothing. */
-function planNotes(state, t, custom, today) {
+function planNotes(state, t, today) {
   const notes = [];
   const change = nextPhaseChange(state, today);
   const days = change ? daysBetween(today, change.day) : 0;
-  if (change && days > 0 && days <= SOON) {
+  if (change && !change.due && days > 0 && days <= SOON) {
     const when = `in ${days} ${days === 1 ? 'day' : 'days'}`;
     notes.push({
       color: PHASE_INFO[change.key].color,
       text: change.end ? `🏁 Your plan ends ${when}. After it, calories stay at maintenance.` : `${CHANGE_ICON[change.key]} ${PHASE_INFO[change.key].name} ${change.sure ? 'starts' : 'is planned'} ${when}. ${nextCalories(state, change, t.kcal, today)}${CHANGE_TEXT[change.key]}`,
     });
   }
-  const rec = !custom && t.phase.key === 'build' ? cutRecommendation(state, today) : null;
-  if (rec && today >= rec.best) notes.push({ color: PHASE_INFO.cut.color, text: '✂️ It is time to start the cut. Open the plan to start it.' });
   const moved = t.changes.find((c) => c.day === today);
   if (moved && !t.lightest) notes.push({ text: `📅 New calories from today: ${moved.step > 0 ? '+' : ''}${moved.step} a day, because of the scale.` });
   const inbody = nextInbody(state, today);
@@ -202,6 +230,10 @@ const styles = accentStyles(() => ({
   phase: { height: 10, borderRadius: 5, overflow: 'hidden' },
   phaseName: { fontSize: 12, fontWeight: '700', marginTop: 6 },
   advice: { color: colors.text, fontSize: 15, lineHeight: 21, fontWeight: '600', marginTop: 14 },
+  offer: { flexDirection: 'row', alignItems: 'center', gap: 12, minHeight: MIN_TAP + 12, paddingHorizontal: 12, paddingVertical: 8, borderRadius: 14, marginTop: 14 },
+  offerIcon: { fontSize: 20 },
+  offerTitle: { fontSize: 16, fontWeight: '700' },
+  offerSub: { color: colors.muted, fontSize: 13, marginTop: 1 },
   note: { fontSize: 14, lineHeight: 20, marginTop: 12 },
   change: { minHeight: MIN_TAP, justifyContent: 'center', marginTop: 6, marginBottom: -10 },
   changeText: { color: colors.muted, fontSize: 13, textDecorationLine: 'underline' },
