@@ -142,7 +142,7 @@ export function reminderBody(r, state, day, today = dayKey()) {
     const done = state.completions[today] || [];
     const ids = state.badDays?.[today] ? minimumIds(state, today) : coreFor(state, today);
     const missing = state.habits.filter((h) => ids.includes(h.id) && !done.includes(h.id) && !droppedOn(state, day).includes(h.id)).map((h) => h.name);
-    if (missing.length) return `Still to do: ${missing.join(', ')}. ${isFirstDay(state, today) ? 'No strikes on your first day, but every tick is XP.' : rulesOn(state, today).gentle || progression(state, today).todayNear || (rulesOn(state, today).shared && missing.length === 1 && ids.length > 2) ? 'It makes a perfect day.' : "Miss it and it's a strike."}`;
+    if (missing.length) return `Still to do: ${missing.join(', ')}. ${isFirstDay(state, today) ? 'No strikes on your first day, but every tick is XP.' : state.badDays?.[today] ? 'That is enough for today.' : rulesOn(state, today).gentle || progression(state, today).todayNear || (rulesOn(state, today).shared && missing.length === 1 && ids.length > 2) ? 'That makes a perfect day.' : "Leave it like this and it's a strike."}`;
   }
   return r.body;
 }
