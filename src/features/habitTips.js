@@ -43,13 +43,13 @@ export const TIPS = {
   // ---- Body
   Gym: page('🏋️', 'Reviews of strength training, American College of Sports Medicine', [
     ['A little more each time', 'One more rep, or the next plate. The app shows what you did last time: beat it somewhere.'],
-    ['Close to failure', 'Stop when you could do one to three more. Further away, the set hardly counts.'],
+    ['Close to failure', 'Stop when you could do one to three more. Going all the way on every set isn’t needed to grow.'],
     ['Sets', '10 to 20 hard ones for each muscle in a week, over at least two days.'],
     ['Rest', 'Two to three minutes on the big lifts. Short rests make you tired, not bigger.'],
     ['All the way', 'The whole movement, slower on the way down.'],
   ], [
     ['What shows the most', 'Side and rear shoulders, upper back and upper chest. They make the waist look smaller too.'],
-    ['An easy week', 'Every six to eight, or when everything feels heavier than it should: half the sets.'],
+    ['An easy week', 'When everything feels heavier than it should: half the sets. Not by the calendar: in a trial, a planned week off gave no more muscle and a bit less strength.'],
     ['Outside of it', 'Sleep and protein. Without them you only train the tiredness.', KNOW],
   ], [
     ['A new plan every two weeks', 'You only see what works after eight to twelve.'],
@@ -61,14 +61,14 @@ export const TIPS = {
     ['One hard day', 'Four times four minutes fast, with three easy ones in between.'],
     ['Not before weights', 'After them, or on another day, so your legs are there for the lifts.'],
   ], [
-    ['Build up slowly', 'About a tenth more a week. Shins and knees get used to it slower than your lungs.'],
+    ['Build up slowly', 'No run more than a tenth longer than your longest of the last month. Among 5,200 runners, bigger jumps went with more injuries.'],
     ['Kind to the joints', 'Bike, rower, swimming or walking uphill count the same.', KNOW],
   ], [
     ['On an empty stomach', 'Over the weeks it doesn’t burn more fat. Do it when it suits you.'],
     ['Sweating more', 'That is water, and it comes back with the first glass.'],
   ]),
   Steps: page('🚶', 'The Lancet Public Health, 2025', [
-    ['7,000 already counts', 'Most of the health benefit is there by then. More still helps, mostly with staying lean.'],
+    ['7,000 already counts', 'Most of the health benefit is there by then. Going on to 10,000 adds a little, mostly against low mood and dementia.'],
     ['After meals', 'Ten minutes after lunch and dinner are 2,000 steps, and your blood sugar rises less.'],
     ['Calls', 'Stand up when the phone rings and don’t sit until it ends.'],
   ], [
@@ -108,7 +108,7 @@ export const TIPS = {
   ]),
   Vitamins: page('💊', 'NHS', [
     ['Vitamin D', '10 micrograms a day in autumn and winter, when the sun isn’t enough.'],
-    ['With a meal', 'One with some fat, or little of it gets in.'],
+    ['With a meal', 'One with some fat: A, D, E and K get in better that way.'],
     ['Food first', 'A multivitamin doesn’t replace fruit and vegetables. It covers small gaps.'],
   ], [
     ['Test, then take', 'Iron, zinc and high doses only after a blood test says you need them.'],
@@ -129,10 +129,10 @@ export const TIPS = {
   ]),
   'Cold shower': page('🥶', 'Sports science reviews, a Dutch trial', [
     ['Start at the end', 'Your normal shower, then 30 seconds cold. A little longer each week, up to two minutes.'],
-    ['Breathe out', 'Long and slow. The gasp passes in about 20 seconds, and that is the whole challenge.'],
+    ['Breathe out', 'Long and slow, legs and arms first. The gasping eases within a minute or two, sooner once you are used to it.'],
     ['Not right after weights', 'Cold baths just after lifting take a bit off muscle growth. Leave some hours, or do it in the morning.'],
   ], [
-    ['What it does', 'It wakes you up. In a Dutch trial, 30 seconds a day meant 29% fewer days off sick from work.', KNOW],
+    ['What it does', 'It wakes you up. In a Dutch trial people missed 29% less work through illness, but weren’t ill on fewer days.', KNOW],
   ], [
     ['For fat or testosterone', 'It doesn’t do that.'],
     ['With a heart condition', 'Ask a doctor first. The shock raises heart rate and blood pressure.'],
@@ -177,6 +177,7 @@ export const TIPS = {
     ['Cheap ones', 'Eggs, tinned tuna, chicken legs, skyr, cottage cheese, lentils, tofu.'],
     ['Behind at dinner', 'Skyr or casein before bed closes the gap, and the muscle uses it overnight.'],
     ['It fills you up', 'It is what helps the most with hunger on fewer calories.', KNOW],
+    ['Kidney disease', 'Ask your doctor before you eat this much: many people with it need less.', KNOW],
   ], [
     ['The half hour after training', 'What counts is the day’s total. Eat when it suits you.'],
     ['Shakes as magic', 'They are just food that is easy to carry.'],
@@ -231,7 +232,7 @@ export const TIPS = {
   ]),
   'No sugary drinks': page('🧃', 'World Health Organization, dentists', [
     ['Why it is worth it', 'They don’t fill you up, so those calories come on top of everything else.', KNOW],
-    ['Zero versions', 'A good way out. They aren’t water, but they beat sugar.'],
+    ['Zero versions', 'A step away from sugar, not a way to lose weight: the WHO advises against them for that. Water is where you want to end up.'],
     ['Something cold with bubbles', 'Sparkling water with lemon or mint is often what you wanted.'],
   ], [
     ['Teeth', 'Sour drinks soften the enamel. With a meal and not in sips all day, and wait to brush.', KNOW],
@@ -240,7 +241,7 @@ export const TIPS = {
   'Meal prep': page('🥡', 'Food safety agencies', [
     ['Keep it simple', 'One protein, one carb, two vegetables. Sauces make it feel different.'],
     ['Cook while it cooks', 'Oven, pot and pan at once: about an hour for three days.'],
-    ['Cool it fast', 'In the fridge within two hours. Three days there, the rest in the freezer.'],
+    ['Cool it fast', 'In the fridge within two hours, rice within one. Rice keeps a day there, the rest two or three. Freeze what is left, and reheat until it steams.'],
   ], [
     ['Shop the same day', 'With a list, after eating.'],
     ['Portions with a number', 'Weigh the pot once and split it. Logging takes a second all week.'],
@@ -254,7 +255,7 @@ export const TIPS = {
   // ---- Mind
   Read: page('📖', 'What readers do', [
     ['Same place, same time', 'In bed or on the sofa, with the book already there.'],
-    ['Phone in another room', 'Face down next to you still takes some of your attention.'],
+    ['Phone in another room', 'If you have to get up for it, you read one more page instead.'],
     ['Ten pages', 'That is around 15 books a year.'],
   ], [
     ['Drop the bad ones', 'You are allowed to stop at page 50. It is how people stop reading.'],
@@ -321,6 +322,18 @@ export const TIPS = {
     ['No headphones', 'Once in a while. It is when ideas turn up.'],
   ]),
 
+  Write: page('✏️', 'What writers do', [
+    ['Small and every day', '300 words is one page. A year of them is a book.'],
+    ['Write first, fix later', 'Two different jobs. Correcting each sentence is how you stay on the first.'],
+    ['Stop in the middle', 'When you know what comes next. Tomorrow you start by finishing it.'],
+  ], [
+    ['Nothing to say', 'Five minutes without lifting the pen, whatever comes. The first good line is often in there.'],
+    ['Read it out loud', 'Where you stumble is what to rewrite.'],
+    ['Let it rest', 'A day between writing and correcting. You see it like someone else’s.'],
+  ], [
+    ['Waiting to feel like it', 'It mostly comes after you begin.'],
+  ]),
+
   // ---- Focus
   '#1 priority': page('⭐', 'What works in practice', [
     ['Pick it the night before', 'In the morning everything seems urgent.'],
@@ -330,9 +343,17 @@ export const TIPS = {
     ['The one you avoid', 'That is usually it.', KNOW],
     ['Say what done looks like', 'Or it will never be.'],
   ]),
+  'Quick tasks': page('⏱️', 'What works in practice', [
+    ['All in one go', 'Ten minutes with a timer, once a day. One at a time, all day long, they eat the day.'],
+    ['Two minutes or less', 'Do it then and there. Writing it down takes as long.'],
+    ['Bigger than it looked', 'Out of this list, and onto the calendar with an hour.'],
+  ], [
+    ['After the real work', 'They feel productive, so they are what you hide in. Late in the day is a good place for them.'],
+    ['One list', 'Wherever they turn up, they go to the same place.'],
+  ]),
   'Deep work': page('🎧', 'Research on attention', [
     ['One task, written down', 'Before the timer starts.'],
-    ['Phone in another room', 'Even switched off, seeing it costs attention.'],
+    ['Phone in another room', 'Then checking it costs a walk. It is the checking that breaks your focus, more than having it in sight.'],
     ['60 to 90 minutes', 'Then a real break, away from a screen.'],
   ], [
     ['Something pops up?', 'Write it on paper and go back. It will wait.'],
@@ -383,6 +404,7 @@ export const TIPS = {
     ['Awake for 20 minutes', 'Get up, read something dull, and go back when you are sleepy.', KNOW],
     ['Alcohol', 'It knocks you out and then breaks up the second half of the night.', KNOW],
     ['Puffy eyes', 'Before any cream: a longer night, less salt at dinner, less alcohol.', KNOW],
+    ['Bad nights for three months', 'Ask a doctor about CBT-I, a short course that retrains your sleep, also online. Guidelines put it before any pill.', KNOW],
     ['Tired after eight hours', 'And you snore, or have done for weeks? See a doctor. It could be apnoea.', KNOW],
   ], [
     ['Pills every night', 'Melatonin is for jet lag and shifted hours. It isn’t a sleeping pill.'],
@@ -419,11 +441,11 @@ export const TIPS = {
   ]),
   'Morning sunlight': page('☀️', 'Research on light and the body clock', [
     ['Within the first hour', 'It sets your clock, and that night sleep comes easier.'],
-    ['How long', 'Five to ten minutes with sun, twenty when it is cloudy.'],
+    ['How long', 'Ten minutes is a start, half an hour is better. In a study, each half hour of sun before ten went with sleeping about 20 minutes earlier.'],
     ['Outside', 'A window takes away most of it.'],
   ], [
     ['Join it to something', 'Coffee outside, or walking to work.'],
-    ['Dark winters', 'A 10,000 lux lamp at breakfast, for 20 to 30 minutes.'],
+    ['Dark winters', 'A 10,000 lux lamp at breakfast, for 20 to 30 minutes. With bipolar disorder or an eye problem, ask a doctor first.'],
   ], [
     ['Looking at the sun', 'Never. Being outside is enough.'],
   ]),
@@ -432,7 +454,7 @@ export const TIPS = {
     ['You don’t notice', 'You fall asleep the same and sleep worse. That is why it is hard to believe.', KNOW],
     ['What hides it', 'Energy drinks, cola, black tea and pre-workout, often with 200 to 300 mg.', KNOW],
   ], [
-    ['In a day', 'Up to 400 mg, around four coffees, and no more than 200 at once.'],
+    ['In a day', 'Up to 400 mg, around four coffees, and no more than 200 at once. While pregnant, 200 in the whole day.'],
     ['Cutting down', 'One less every few days. All at once gives you a headache.', KNOW],
     ['Slump at three', 'Water and ten minutes outside first.'],
   ]),
@@ -463,6 +485,16 @@ export const TIPS = {
     ['Phones away', 'On the table they already make the conversation shallower.'],
     ['When you think of someone', 'Tell them right then. It takes ten seconds.'],
   ]),
+  'Kind gesture': page('🤝', 'Psychological Science, 2018', [
+    ['Small and today', 'Hold the door, carry the bag, bring the coffee you know they like.'],
+    ['Say thank you properly', 'What they did, and what it changed for you. Two sentences are enough.'],
+    ['Say the good thing', 'You thought it anyway. Out loud it takes five seconds.'],
+  ], [
+    ['It lands better than you think', 'In a study, people who wrote a thank-you letter expected it to feel awkward. Those who got it were happier than the writers guessed.', KNOW],
+    ['Someone who won’t expect it', 'An old teacher, a colleague, who cleans the office.'],
+  ], [
+    ['Keeping score', 'If you wait for it to come back, it was a trade.'],
+  ]),
   'Family time': page('👨‍👩‍👦', 'What works in practice', [
     ['One meal', 'Everyone at the table, no screens.'],
     ['Ask to be taught', 'A recipe, a repair, a card game.'],
@@ -490,15 +522,12 @@ const SAME_AS = {
   'Sunday reset': 'Weekly review',
   'Hardest task first': '#1 priority',
   '3 priorities': '#1 priority',
-  'Quick tasks': '#1 priority',
-  'Free writing': 'Journal',
-  Write: 'Journal',
+  'Free writing': 'Write',
   'Daily win': '3 good things',
   'Talk to someone': 'See friends',
-  'Kind gesture': 'See friends',
   'Reply to friends': 'See friends',
   'Be present': 'See friends',
-  'Thank someone': 'See friends',
+  'Thank someone': 'Kind gesture',
   'Call a friend': 'See friends',
   'Invite someone': 'See friends',
 };
@@ -537,6 +566,7 @@ const BY_WORD = [
   [/\b(soda|soft drinks?|sugary|coke)\b/, 'No sugary drinks'],
   [/\b(fast food|junk|takeaway|sweets)\b/, 'No fast food'],
   [/\b(sunlight|sunshine)\b/, 'Morning sunlight'],
+  [/\b(wake up|get up|up (early|by|at))\b/, 'Sleep schedule'],
   [/\b(sleep|in bed by|bedtime|nap)\b/, 'Sleep'],
   [/\b(phone|screens?|instagram|tiktok|social media|scroll)/, 'Low screen time'],
   [/\b(meditat|mindful|pray)/, 'Meditate'],
@@ -545,6 +575,8 @@ const BY_WORD = [
   [/\b(gratitude|grateful)/, '3 good things'],
   [/\b(read|book)\b/, 'Read'],
   [/\b(english|spanish|french|german|japanese|italian|mandarin|korean|duolingo|anki)\b/, 'Language'],
+  [/\b(write|writing)\b/, 'Write'],
+  [/\b(call|visit) (my )?(mum|mom|mother|dad|father|parents|grand\w+|brother|sister)\b/, 'Call family'],
   [/\b(study|exam|revise|homework)/, 'Study'],
   [/\b(guitar|piano|drums|violin|singing)\b/, 'Instrument'],
 ];
