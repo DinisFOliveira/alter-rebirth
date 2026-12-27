@@ -13,7 +13,7 @@ import java.time.ZoneId
 
 /**
  * What expo-widgets doesn't do for the habits widget on Android: tell the drawing how big it is, begin the new day at
- * midnight, and give the app what was touched. Its provider (written by plugins/with-android.js) calls the first two.
+ * midnight, and give the app what was touched. Its provider (written by plugins/android-widget.js) calls the first two.
  */
 object HabitsWidgetHome {
   private const val NAME = "HabitsWidget"
@@ -41,12 +41,12 @@ object HabitsWidgetHome {
 
   /** The shortest wait Android keeps to for an alarm that needs no permission. With plain set() it can be an hour. */
   private const val LATEST = 10 * 60 * 1000L
+  const val NEW_DAY = "expo.modules.habitswidget.NEW_DAY"
 
   /** Asks to be drawn again when the day changes. It doesn't wake the phone: it happens as soon as somebody does. */
   fun drawAtMidnight(context: Context) {
-    val ids = placed(context)
-    if (ids.isEmpty()) return
-    val again = Intent(AppWidgetManager.ACTION_APPWIDGET_UPDATE).setComponent(provider(context)).putExtra(AppWidgetManager.EXTRA_APPWIDGET_IDS, ids)
+    if (placed(context).isEmpty()) return
+    val again = Intent(NEW_DAY).setComponent(provider(context))
     val midnight = LocalDate.now().plusDays(1).atStartOfDay(ZoneId.systemDefault()).toInstant().toEpochMilli()
     context.getSystemService(AlarmManager::class.java)?.setWindow(
       AlarmManager.RTC,
@@ -55,4 +55,12 @@ object HabitsWidgetHome {
       PendingIntent.getBroadcast(context, 0, again, PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE)
     )
   }
+
+  /**
+   * What expo-widgets gets when a circle is touched (WidgetInteractionAction.kt), with a circle that doesn't exist: nothing
+   * changes and it is drawn again. ACTION_APPWIDGET_UPDATE is not enough: Android ignores it for almost a minute after a touch.
+   */
+  fun touchNothing(): Intent = Intent("expo.modules.widgets.ACTION_WIDGET_INTERACTION")
+    .putExtra("expo.modules.widgets.extra.SOURCE", NAME)
+    .putExtra("expo.modules.widgets.extra.TARGET", "new-day")
 }
