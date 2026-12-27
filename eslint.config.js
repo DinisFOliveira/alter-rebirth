@@ -8,6 +8,11 @@ module.exports = defineConfig([
     ignores: ['dist/*'],
   },
   {
+    // A value read before the line that makes it: the screen breaks the moment it opens, and nothing else notices.
+    files: ['**/*.{js,jsx,cjs}'],
+    rules: { 'no-use-before-define': ['error', { functions: false, classes: false, variables: false }] },
+  },
+  {
     // The tests run in node, not in the app.
     files: ['tests/**/*.cjs'],
     languageOptions: {

@@ -63,6 +63,7 @@ function Body({ name, onClose }) {
 
 function Page({ name, onAll }) {
   const { state, addHabits } = useStore();
+  const [edit, setEdit] = useState(null); // the one of yours being written: { id?, name, text, part? }
   const today = dayKey(useNow());
   const key = tipsKey(name);
   const page = TIPS[tipsPage(name)];
@@ -76,7 +77,6 @@ function Page({ name, onAll }) {
   // One you change is changed where it is; a new one is written next to the button that asked for it.
   const editor = edit ? <Editor key={edit.id ?? 'new'} at={key} tip={edit} parts={parts} onDone={() => setEdit(null)} /> : null;
   const editorIn = (title) => (edit?.id && (parts.includes(edit.part) ? edit.part : null) === title ? editor : null);
-  const [edit, setEdit] = useState(null); // the one of yours being written: { id?, name, text }
   return (
     <>
       {numbers.length ? <Part title="For you" look={NUMBERS} tips={numbers} /> : null}
