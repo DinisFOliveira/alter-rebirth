@@ -379,9 +379,11 @@ async function ask(where, method, body, key) {
       log('     minutes, before and after holding:', before, minutes());
       if (!(minutes() > before + 5)) throw new Error('holding + adds nothing more than a tap');
       await back();
-      press(await reach(/^This week’s challenge$/));
+      // A line that opens it, or the card itself when it already counts.
+      const card = await reach(/^(This week’s challenge|Swap)$/);
+      press(card);
       await sleep(1200);
-      press(await reach(/^Swap$/));
+      if (![card.text, card.label].includes('Swap')) press(await reach(/^Swap$/));
       await sleep(1200);
       shot('trade');
     });
@@ -515,7 +517,10 @@ async function ask(where, method, body, key) {
       shot('health-row');
       shell(`input tap ${Math.round(row.x)} ${Math.round(row.y)}`);
       await sleep(1500);
-      const toggle = seen().find((n) => /Switch/.test(n.kind) && n.bottom > n.top);
+      // By its name: Today, behind the page, has a switch too.
+      const toggle = seen().find((n) => /Switch/.test(n.kind) && n.label === 'Sync with Health' && n.bottom > n.top);
+      if (!toggle) throw new Error('no switch on the Health page');
+      if (find(/Apple Watch/)) throw new Error('it talks about the Apple Watch');
       shell(`input tap ${Math.round(toggle.x)} ${Math.round(toggle.y)}`);
       await sleep(4000);
       // Health Connect introduces itself the first time any app asks.
@@ -626,6 +631,8 @@ async function ask(where, method, body, key) {
         for (let round = 1; round <= 10; round += 1) {
           // Closed and opened again on another tab each time, or it stays in the first page it can't leave.
           await stop();
+          // A finger from the top edge may have opened the phone's own switches.
+          shell('cmd statusbar collapse; am broadcast -a android.intent.action.CLOSE_SYSTEM_DIALOGS; cmd connectivity airplane-mode disable; svc wifi disable; svc data disable');
           await start(6000);
           await tap(new RegExp(`^${['Today', 'Train', 'Alter', 'Money', 'Progress'][round % 5]}, tab`), 1200);
           shell(`monkey -p ${APP} --pct-touch 74 --pct-motion 16 --pct-nav 0 --pct-majornav 6 --pct-syskeys 0 --pct-appswitch 0 --pct-anyevent 0 --pct-trackball 0 --pct-flip 0 --pct-pinchzoom 4 --throttle 110 -s ${round * 31} 220 || true`);
@@ -640,7 +647,7 @@ async function ask(where, method, body, key) {
         }
         log('     habits after it:', saved().habits.length);
       } finally {
-        shell('svc wifi enable; svc data enable');
+        shell('cmd statusbar collapse; cmd connectivity airplane-mode disable; svc wifi enable; svc data enable');
       }
     });
   }
