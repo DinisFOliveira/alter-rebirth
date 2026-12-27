@@ -122,3 +122,18 @@ test('each account keeps what it had, and money put in one from outside is not m
   money = wallet.withWorth(change(2, 60), days[3]);
   assert.equal(money.accounts[1].past[days[3]], 60);
 });
+
+test('each account says how much it moved in the range of the chart, and what part of the total it is', () => {
+  const today = '2026-12-26';
+  const a = { id: 'a', kind: 'bank', value: 300, past: { '2026-11-16': 200, '2026-12-16': 240, [today]: 300 }, told: {} };
+  const b = { id: 'b', kind: 'cash', value: 100, past: { [today]: 100 } };
+  const practice = { id: 'c', kind: 't212', value: 5000, demo: true };
+  assert.deepEqual(wallet.accountChange(a, today, '30D'), { by: 100, part: 0.5 });
+  assert.equal(wallet.accountChange(a, today, '7D').by, 60);
+  assert.equal(wallet.accountChange(a, today, '1D').by, 60);
+  assert.equal(wallet.accountChange(b, today, '30D'), null, 'new today');
+  assert.deepEqual(wallet.shares({ accounts: [a, b, practice] }).map((x) => [x.id, x.part]), [['a', 0.75], ['b', 0.25]]);
+  assert.deepEqual(wallet.shares({ accounts: [a, practice] }), [], 'one account is not a split');
+  assert.equal(wallet.rangeOf({ prefs: { worthRange: '1Y' } }).key, '1Y');
+  assert.equal(wallet.rangeOf({}).key, '30D');
+});
