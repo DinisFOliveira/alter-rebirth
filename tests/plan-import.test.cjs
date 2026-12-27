@@ -327,6 +327,32 @@ test('the money of a plan', () => {
   assert.ok(!/\b(password|key)s? .*(give|tell) me/i.test(prompt));
 });
 
+test('numbers with their unit, and times and decimals as they are written in Portugal', () => {
+  const { plan } = check([{ type: 'maintain', days: 56 }], {
+    training: { daysPerWeek: '4 dias', time: '18h', lifts: [{ exercise: 'Bench press', kg: '62,5 kg', reps: '8 reps' }, { exercise: 'Squat', weight: '176 lb', reps: 5 }] },
+    sleep: { wake: '07:30:00', bed: '23h' },
+    habits: [{ name: 'Read', core: 'sim' }, { name: 'Cardio', times: '2x' }],
+    quits: [{ name: 'Smoking', since: '20/12/2026', perDay: '4,50 €' }],
+    money: {
+      income: '1.250 €',
+      budget: '400€',
+      fixed: [{ name: 'Gym', amount: '29,90 €', day: 'dia 8' }, { name: 'Insurance', amount: '1.200,00 €', every: 'year', next: '15/03/2027' }],
+      goals: [{ name: 'Car', target: '1 500 €', saved: '100,50' }],
+    },
+  });
+  assert.deepEqual([plan.training.daysPerWeek, plan.training.time, plan.sleep], [4, '18:00', { wake: '07:30', bed: '23:00' }]);
+  assert.deepEqual(plan.training.lifts, [{ name: 'Bench press', kg: 62.5, reps: 8 }, { name: 'Squat', kg: 80, reps: 5 }]);
+  assert.deepEqual(plan.habits.map((h) => [h.name, h.core, h.times]), [['Read', true, undefined], ['Cardio', false, 2]]);
+  assert.equal(plan.quits[0].perDay, 4.5);
+  const { income, budget, fixed, goals } = plan.money;
+  assert.deepEqual([income, budget], [1250, 400]);
+  assert.deepEqual(fixed, [{ name: 'Gym', amount: 29.9, dayOfMonth: 8 }, { name: 'Insurance', amount: 1200, dayOfMonth: 15, month: 3 }]);
+  assert.deepEqual([goals[0].target, goals[0].saved], [1500, 100.5]);
+  // How long isn't when, and a range starts at its start.
+  const other = check([{ type: 'maintain', days: 56 }], { training: { time: '18:00-19:30' }, sleep: { wake: '7h', sleep: '8h' } }).plan;
+  assert.deepEqual([other.training.time, other.sleep], ['18:00', { wake: '07:00', bed: null }]);
+});
+
 test('the example of the prompt, and the quits of a plan', () => {
   const today = '2026-12-23';
   const prompt = planImport.planPrompt(today, 'pt-PT');

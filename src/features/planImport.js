@@ -22,7 +22,7 @@ import { PLAN_HABITS, nameKey, presetFor } from './habitPresets';
 import { fromMin } from './clock';
 import { EXERCISES, MUSCLES, exKey, guessMuscle, libraryName, muscleOf } from './exercises';
 import { minKcal } from './plan';
-import { dateOf, heightIn, isTwoWay, numIn, readPhase } from './planRead';
+import { bigNumIn, dateOf, heightIn, isTwoWay, numIn, readPhase } from './planRead';
 import { PROGRAMS, libraryProgram, programForSplit } from './programs';
 import { sameKey } from './sameHabit';
 
@@ -389,11 +389,6 @@ export const looksLikePlan = (raw) => {
 
 // ---------- Checking the plan ----------
 
-const num = (v) => {
-  if (typeof v === 'number' && Number.isFinite(v)) return v;
-  if (typeof v === 'string' && /^\s*[+-]?\d+([.,]\d+)?\s*$/.test(v)) return Number(v.replace(',', '.'));
-  return null;
-};
 const clamp = (v, lo, hi) => Math.min(hi, Math.max(lo, v));
 const round = (v, step = 1) => Number((Math.round(v / step) * step).toFixed(6));
 const r2 = (v) => Math.round(v * 100) / 100;
@@ -460,7 +455,7 @@ const STAT_HINTS = [
 function timesAsked(name, h, workouts) {
   if (isGym({ name })) return workouts >= 1 ? workouts : 7;
   if (!h || typeof h !== 'object') return 7;
-  const said = num(h.times ?? h.timesPerWeek ?? /^\s*([1-6])\s*(?:x|×|times)/i.exec(String(h.per ?? h.frequency ?? ''))?.[1]);
+  const said = numIn(h.times ?? h.timesPerWeek ?? /^\s*([1-6])\s*(?:x|×|times)/i.exec(String(h.per ?? h.frequency ?? ''))?.[1]);
   return said >= 1 && said < 7 ? Math.round(said) : 7;
 }
 
@@ -483,9 +478,10 @@ function rateFor(type, kcal) {
   return type === 'cut' ? [r2(Math.min(lo, -0.15)), r2(Math.min(hi, -0.05))] : [r2(Math.max(lo, 0.05)), r2(Math.max(hi, 0.15))];
 }
 
-/** A time of day as 'HH:MM' from "7:30", "07h30", "7.30", "7:30 pm" or "19:00", or null. */
+/** A time of day as 'HH:MM' from "7:30", "07h30", "7h", "7.30", "07:30:00", "7:30 pm" or "19:00", or null. A range gives its start. */
 export function timeOf(v) {
-  const m = /^(\d{1,2})(?:[:h.](\d{2}))?\s*(am|pm|a\.m\.|p\.m\.)?$/i.exec(String(v ?? '').trim());
+  const said = String(v ?? '').trim().replace(/^(\d{1,2})\s*h(?!\d)/i, '$1:00');
+  const m = /^(\d{1,2})(?:[:h.](\d{2}))?(?::\d{2})?\s*(am|pm|a\.m\.|p\.m\.)?(?:\s*(?:-|to\b|até\b).*)?$/i.exec(said);
   if (!m || (!m[2] && !m[3])) return null;
   let h = Number(m[1]);
   const min = Number(m[2] || 0);
@@ -500,7 +496,7 @@ export function timeOf(v) {
 function repsOf(v) {
   let lo;
   let hi;
-  if (Array.isArray(v)) [lo, hi] = [num(v[0]), num(v[1] ?? v[0])];
+  if (Array.isArray(v)) [lo, hi] = [numIn(v[0]), numIn(v[1] ?? v[0])];
   else if (typeof v === 'number') [lo, hi] = [v, v];
   else {
     const t = String(v ?? '').toLowerCase();
@@ -543,7 +539,7 @@ function readProgram(raw, warn) {
     for (const e of d.exercises.slice(0, 14)) {
       const named = exerciseName(typeof e === 'string' ? e : e?.name ?? e?.exercise);
       if (!named || exercises.some((x) => x.name === named.name)) continue;
-      const sets = Math.round(clamp(num(e?.sets) ?? 3, 1, 8));
+      const sets = Math.round(clamp(numIn(e?.sets) ?? 3, 1, 8));
       const reps = repsOf(e?.reps) || (EXERCISES[named.name]?.reps ? [...EXERCISES[named.name].reps] : [8, 12]);
       const ex = { name: named.name, sets, reps };
       if (!named.lib) {
@@ -567,9 +563,10 @@ function readLifts(raw, warn) {
   for (const l of (Array.isArray(raw) ? raw : []).slice(0, 20)) {
     if (!l || typeof l !== 'object') continue;
     const named = exerciseName(l.exercise ?? l.name);
-    let kg = num(l.kg ?? l.weight ?? l.weightKg);
-    if (kg == null && num(l.lb ?? l.lbs) != null) kg = num(l.lb ?? l.lbs) / 2.2046;
-    const reps = num(l.reps);
+    const said = l.kg ?? l.weight ?? l.weightKg;
+    const pounds = numIn(l.lb ?? l.lbs ?? (/lb|pound/i.test(String(said)) ? said : null));
+    const kg = pounds == null ? numIn(said) : pounds / 2.2046;
+    const reps = numIn(l.reps);
     if (!named || kg == null || lifts.some((x) => x.name === named.name)) continue;
     if (kg > 400) {
       warn(`${named.name}: ${kg} kg looks wrong, left out.`);
@@ -583,7 +580,8 @@ function readLifts(raw, warn) {
 function readSleep(raw) {
   const sl = raw && typeof raw === 'object' ? raw : {};
   const wake = timeOf(sl.wake ?? sl.wakeUp ?? sl.wakeTime);
-  const bed = timeOf(sl.bed ?? sl.bedtime ?? sl.bedTime ?? sl.sleep);
+  // "sleep": "8h" is how long, not when.
+  const bed = timeOf(sl.bed ?? sl.bedtime ?? sl.bedTime ?? (/h$/i.test(sl.sleep) ? null : sl.sleep));
   return wake || bed ? { wake, bed } : null;
 }
 
@@ -598,13 +596,13 @@ function readWhen(f) {
     const day = next || shiftDay(today, -1);
     return { dayOfMonth: Number(day.slice(8)), month: Number(day.slice(5, 7)) };
   }
-  return { dayOfMonth: next ? Number(next.slice(8)) : Math.round(clamp(num(f.day ?? f.dayOfMonth) ?? 1, 1, 31)) };
+  return { dayOfMonth: next ? Number(next.slice(8)) : Math.round(clamp(numIn(f.day ?? f.dayOfMonth) ?? 1, 1, 31)) };
 }
 
 function readMoney(raw) {
   const m = raw && typeof raw === 'object' ? raw : {};
   const amount = (v, max) => {
-    const n = num(v);
+    const n = bigNumIn(v);
     return n != null && n > 0 ? Math.round(clamp(n, 0, max) * 100) / 100 : null;
   };
   const list = (v) => (Array.isArray(v) ? v : []).filter((x) => x && typeof x === 'object');
@@ -702,7 +700,7 @@ export function checkPlan(code, { today = dayKey(), current = {} } = {}) {
 
   // Training
   const t = code.training && typeof code.training === 'object' ? code.training : {};
-  let daysPerWeek = num(t.daysPerWeek ?? (typeof t.days === 'number' || typeof t.days === 'string' ? t.days : null) ?? t.sessionsPerWeek);
+  let daysPerWeek = numIn(t.daysPerWeek ?? (typeof t.days === 'number' || typeof t.days === 'string' ? t.days : null) ?? t.sessionsPerWeek);
   if (daysPerWeek != null) daysPerWeek = Math.round(clamp(daysPerWeek, 0, 7));
   const split = splitOf(t.split);
   const read = readProgram(t.program ?? t.programKey ?? (Array.isArray(t.days) ? { name: t.name, days: t.days } : null), warn);
@@ -714,7 +712,7 @@ export function checkPlan(code, { today = dayKey(), current = {} } = {}) {
   const trainTime = timeOf(t.time ?? t.trainTime);
 
   const saidKcal = b.maintenance ?? b.maintenanceKcal ?? b.tdee;
-  let maintenance = numIn(typeof saidKcal === 'string' ? saidKcal.replace(/(\d)[.,\s](?=\d{3}(?!\d))/g, '$1') : saidKcal);
+  let maintenance = bigNumIn(saidKcal);
   let maintenanceEstimated = false;
   if (maintenance == null || maintenance < 1200 || maintenance > 5000) {
     const basal = 10 * W + 6.25 * H - 5 * A + (sex === 'female' ? -161 : 5);
@@ -864,7 +862,7 @@ export function checkPlan(code, { today = dayKey(), current = {} } = {}) {
     const preset = presetFor(name);
     const times = timesAsked(name, h, daysPerWeek);
     const weekly = times < 7 || (preset ? preset[3]?.per === 'week' : !!(h && typeof h === 'object' && (h.weekly === true || /week/i.test(String(h.per ?? h.frequency ?? '')))));
-    const coreAsked = !!(h && typeof h === 'object' && (h.core === true || h.core === 'true' || h.core === 'yes'));
+    const coreAsked = !!(h && typeof h === 'object' && (h.core === true || /^(true|yes|sim)$/i.test(h.core)));
     if (coreAsked && weekly) warn(`"${name}" is weekly, so it can't decide a day: not a core habit.`);
     habits.push({
       name: preset ? preset[0] : name,
@@ -894,7 +892,7 @@ export function checkPlan(code, { today = dayKey(), current = {} } = {}) {
     const name = short(typeof q === 'string' ? q : q && typeof q === 'object' ? q.name || '' : '', 40);
     if (!name || quits.some((x) => nameKey(x.name) === nameKey(name))) continue;
     const since = dateOf(q.since);
-    const perDay = num(q.perDay);
+    const perDay = numIn(q.perDay);
     quits.push({ name, since: since && since <= today && since > '1950' ? since : null, perDay: perDay > 0 && perDay <= 1000 ? Math.round(perDay * 100) / 100 : null });
   }
 
