@@ -495,14 +495,8 @@ export default function CaloriesView() {
         <View style={styles.empty}>
           <Ionicons name="restaurant-outline" size={40} color={colors.muted} />
           <Text style={styles.emptyTitle}>{r.legacy ? 'Only the totals' : 'Nothing logged'}</Text>
-          <Text style={styles.emptyText}>
-            {r.legacy
-              ? 'This day has no list of foods. Add one and the totals stay as a “Quick add”.'
-              : canCopy
-                ? 'Add what you ate, or copy from a day you’ve already logged.'
-                : 'Add what you ate.'}
-          </Text>
-          <Button label="＋  Add food" onPress={() => setAdding(nowAt)} style={styles.emptyBtn} />
+          {r.legacy ? <Text style={styles.emptyText}>This day has no list of foods. Add one and the totals stay as a “Quick add”.</Text> : null}
+          <Button label="＋  Add food" onPress={() => setAdding(nowAt)} style={[styles.emptyBtn, !r.legacy && { marginTop: 16 }]} />
           {canCopy ? (
             <Button
               label={copyLabel}

@@ -363,9 +363,7 @@ export default function ReviewScreen({ day, header, onSaved }) {
         disabled={!canSave}
         onPress={onSave}
       />
-      <Text style={styles.saveHint}>
-        {canSave ? (done ? `+${REVIEW_XP} XP earned` : 'Saving builds your Spirit') : 'Rate your mood to save'}
-      </Text>
+      {canSave && !done ? null : <Text style={styles.saveHint}>{canSave ? `+${REVIEW_XP} XP earned` : 'Rate your mood to save'}</Text>}
 
       {past.length ? <Text style={styles.section}>Past reviews</Text> : null}
       {past.map(([k, e]) => {
