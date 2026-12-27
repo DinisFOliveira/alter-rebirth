@@ -48,7 +48,10 @@ test('new rules only count from today on: the past keeps its XP', () => {
     const byRulesNow = progression.progression(migrated, yesterday);
     assert.equal(byOldRules.xp, byRulesNow.xp, 'yesterday is what it was');
     assert.deepEqual(store.migrate(JSON.parse(JSON.stringify(migrated))).program.xpRules, migrated.program.xpRules, 'kept');
-    assert.equal(store.makeDefaultState().program.xpRules[0].key, progression.NEW_RULES);
+    assert.deepEqual(
+      store.makeDefaultState().program.xpRules.map((e) => e.key),
+      ['gentle', progression.NEW_RULES],
+    );
   }
 });
 
