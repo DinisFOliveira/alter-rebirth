@@ -92,6 +92,35 @@ test('it needs nothing from outside, and draws the same built for Hermes or not'
   }
 });
 
+test('used for days without opening the app, each day starts with nothing ticked and keeps its own ticks', () => {
+  const { readTaps, withTaps } = feature('widgetTicks');
+  const { shiftDay } = feature('dates');
+  const last = '2026-12-29'; // the last of the four days the app wrote on the 26th
+  setNow('2026-12-26', '14:00');
+  const person = demoPerson(app, '2026-12-26', 3);
+  const large = { widgetFamily: 'systemLarge', configuration: { habits: 'all', names: false } };
+  let props = { day: last, last: true, taps: [], empty: 'x', groups: widgetData.habitGroups(person, last, null).map((g) => ({ ...g, habits: g.habits.map((h) => ({ ...h, icon: h.icon || '' })) })) };
+  const { key, name } = props.groups.flatMap((g) => g.habits).find((h) => h.tap && !h.done && !h.key.includes(':'));
+  const says = () => {
+    const found = [];
+    eachView(draw(layout, props, large), (v) => {
+      if (v.props.target === key) found.push(v.props.modifiers.find((m) => m.$type === 'accessibilityLabel').label);
+    });
+    return found;
+  };
+  const days = [last, shiftDay(last, 1), shiftDay(last, 2)];
+  for (const day of days) {
+    setNow(day, '09:00');
+    assert.deepEqual(says(), [`${name}, not done`], day);
+    props = { ...props, ...press(layout, props, { ...large, target: key }) };
+    assert.deepEqual(says(), [`${name}, done`], day);
+  }
+  const taps = readTaps([{ props }]);
+  assert.deepEqual(taps.map((t) => [t.id, t.done, t.day, t.time]), days.map((day) => [key, true, day, '09:00']));
+  const next = withTaps(person, taps);
+  for (const day of days) assert.ok(next.completions[day].includes(key), day);
+});
+
 test('touching the widget: ticks, taking them back, habits in parts', () => {
   const widgetTicks = feature('widgetTicks');
   const today = '2026-12-26';
@@ -179,8 +208,8 @@ test('touching the widget: ticks, taking them back, habits in parts', () => {
   for (const k of buttonsOf(before, coreOnly)) onlyCore = tap(onlyCore, k, '15:00', coreOnly);
   assert.equal(onlyCore.props.groups.flatMap((g) => g.habits).length, habits.length);
   // after midnight, on the entry of yesterday iOS may still show
-  const yesterday = { props: { ...entry.props, day: '2026-12-25' } };
-  assert.equal(widgetTicks.readTaps([yesterday])[0].time, '23:59');
+  const yesterday = tap(entryOf(person, '2026-12-25'), openHabit.key, '00:01');
+  assert.deepEqual(widgetTicks.readTaps([yesterday]).map((t) => [t.day, t.time]), [['2026-12-25', '23:59']]);
   // a habit in parts
   const skincare = { id: 'sk1', name: 'Skincare', emoji: '🧴', stat: 'discipline', parts: 'skincare' };
   const withSkincare = { ...person, habits: [...person.habits, skincare] };
