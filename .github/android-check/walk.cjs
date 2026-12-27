@@ -648,7 +648,10 @@ async function ask(where, method, body, key) {
             fs.writeFileSync(path.join(out, 'random-crash.txt'), crash.slice(0, 20000));
             throw new Error(`it crashed in round ${round}: ${crash.split('\n').find((line) => /Exception|Error/.test(line)) || ''}`);
           }
-          if (find(/^Your data is still on this phone/)) throw new Error(`round ${round} ended on the crash screen`);
+          // A page that never stands still (the lighthouse) can't be read: the picture above tells then.
+          let stuck = null;
+          try { stuck = find(/^Your data is still on this phone/); } catch { log(`     round ${round}: a page in motion, only its picture`); }
+          if (stuck) throw new Error(`round ${round} ended on the crash screen`);
         }
         log('     habits after it:', saved().habits.length);
       } finally {
