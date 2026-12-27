@@ -240,7 +240,7 @@ async function ask(where, method, body, key) {
       shot('food');
       await tap(/^(\+|＋|Add|Log).*(food|Breakfast|Lunch|Snack|Dinner)?/i, 1800);
       shot('food-add');
-      const field = seen().find((n) => /EditText/.test(n.kind));
+      const field = find(/^Search foods/); // not the first field: the page behind has one too
       if (field) {
         shell(`input tap ${Math.round(field.x)} ${Math.round(field.y)}`);
         await sleep(900);
