@@ -6,6 +6,7 @@ import { addDays, dayKey, daysBetween, parseDay, shiftDay } from './dates';
 import { dayLine, dayTitle } from './dayLine';
 import { followsPlan } from './nutrition';
 import { useNow } from './now';
+import { isNewcomer } from './newcomer';
 import { cycleFor, isCustomPlan, shortDate } from './plan';
 import { coreIdsOn, hasCore, isFirstDay, isPerfectDay } from './program';
 import { useStore } from './store';
@@ -196,7 +197,7 @@ function CalendarView({ state }) {
           </Text>
           {/* A day speaks in the place of the month's count, so nothing moves. */}
           <Text style={[styles.muted, day && { color: colors.text }]} numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.8}>
-            {day ? dayLine(state, day, dayStatus(state, day, today)) : `${counts.perfect} perfect${counts.partial ? ` · ${counts.partial} partly` : ''} · ${counts.missed} missed${counts.rest ? ` · ${counts.rest} rough` : ''}`}
+            {day ? dayLine(state, day, dayStatus(state, day, today)) : !COUNTED.some((k) => counts[k]) ? ' ' : `${counts.perfect} perfect${counts.partial ? ` · ${counts.partial} partly` : ''} · ${counts.missed} missed${counts.rest ? ` · ${counts.rest} rough` : ''}`}
           </Text>
         </View>
         {arrow(1, 'chevron-forward', 'Next month', month >= last)}
@@ -267,20 +268,20 @@ function PlanView({ state, onYear }) {
   const left = days.filter((d) => d.status === 'future').length;
   const name = !followsPlan(state) ? `${shortDate(cycle.start)} to ${shortDate(shiftDay(cycle.next, -1))}` : isCustomPlan(state.plan) ? cycle.key : `Year plan ${cycle.key}`;
   const toGo = `${left} ${left === 1 ? 'day' : 'days'} to go`;
+  // The dates of a plan they never chose would say nothing to someone new.
+  const line = isNewcomer(state, today) && !followsPlan(state) ? 'One square a day' : `${name} · ${toGo}`;
   return (
     <View style={styles.fill}>
       <View style={styles.head}>
         <View style={styles.headText}>
           <Text style={styles.title}>
-            {perfect} of {counted} days perfect
+            {counted ? `${perfect} of ${counted} days perfect` : 'Nothing to count yet'}
           </Text>
-          <Text style={styles.muted}>
-            {name} · {toGo}
-          </Text>
+          <Text style={styles.muted}>{line}</Text>
         </View>
         <IconButton icon="expand" label="Year in pixels" size={20} color={colors.accentText} onPress={onYear} />
       </View>
-      <View style={styles.strips} accessible accessibilityLabel={`${name}: ${perfect} of ${counted} days perfect so far, ${toGo}`}>
+      <View style={styles.strips} accessible accessibilityLabel={`${perfect} of ${counted} days perfect so far. ${line}`}>
         {grid.map((strip, s) => (
           <View key={s} style={styles.strip}>
             {strip.map((week, c) => (
@@ -333,7 +334,7 @@ function WeeksView({ state }) {
       <View style={styles.head}>
         <View style={styles.headText}>
           <Text style={styles.title}>This week: {weeks[count - 1].n} perfect so far</Text>
-          <Text style={styles.muted}>Your best: {best} of 7 · Tap a week to look back</Text>
+          <Text style={styles.muted}>{best ? `Your best: ${best} of 7 · Tap a week to look back` : ' '}</Text>
         </View>
       </View>
       <ScrollView

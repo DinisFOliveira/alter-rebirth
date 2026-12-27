@@ -49,7 +49,7 @@ function Card({ last, onSave, onClose }) {
               onSubmitEditing={save}
               autoFocus
               keyboardType="decimal-pad"
-              placeholder={last != null ? fmtKg(last) : '72.4'}
+              placeholder={last != null ? fmtKg(last) : '–'}
               placeholderTextColor={colors.muted}
               maxLength={5}
               accessibilityLabel={`Weight in kilos${last != null ? `, last time ${fmtKg(last)}` : ''}`}

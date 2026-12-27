@@ -339,7 +339,9 @@ export default function Home() {
   // With something your coach asks for, the place to do it is under the cover, not your alter.
   const says = state && cover ? coachSays(state, now, 1) : null;
   const asking = !!says && 'habit' in says && !!says.habit;
-  if (asking && tab !== 'today') {
+  // Nor in an empty app: that is where it starts.
+  const empty = !!state && cover && !state.habits.length;
+  if ((asking || empty) && tab !== 'today') {
     setTab('today');
     if (!visited.includes('today')) setVisited([...visited, 'today']);
   }
@@ -402,11 +404,13 @@ export default function Home() {
   const usedSince = state.program?.judgeFrom ?? today;
   // The first day, with nothing done yet, has nothing to review. Nor has an app with no habits.
   const didToday = !!state.completions[today]?.length || !!state.body.food[today] || countSets(state.training.sessions[today]) > 0;
+  // Yesterday isn't brought up before you have done a first one: nobody told you there was a review.
+  const everReviewed = Object.values(state.journal).some(isReviewed);
   const reviewDue = !state.habits.length
     ? null
     : now.getHours() >= REVIEW_FROM_HOUR
       ? isReviewed(state.journal[today]) || (isFirstDay(state, today) && !didToday) ? null : today
-      : yesterday >= usedSince && !isReviewed(state.journal[yesterday]) ? yesterday : null;
+      : yesterday >= usedSince && !isReviewed(state.journal[yesterday]) && everReviewed ? yesterday : null;
   const openApp = () => {
     setCover(false);
     if (reviewDue) setReviewToast(reviewDue);
@@ -476,6 +480,7 @@ export default function Home() {
       {reviewToast ? (
         <ReviewToast
           yesterday={reviewToast !== today}
+          first={!everReviewed}
           onReview={() => {
             setReviewDay(reviewToast === today ? null : reviewToast);
             setReviewOpen(true);

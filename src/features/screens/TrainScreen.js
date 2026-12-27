@@ -7,6 +7,7 @@ import { Button, Card, IconButton, KeyboardDoneBar, PageSheet, ProgressBar, Prom
 import { isCutting } from '../nutrition';
 import { shortDate } from '../plan';
 import { fmt, fmtSet } from '../planUi';
+import { hasTrained, ownProgram, trains } from '../newcomer';
 import { useNow } from '../now';
 import { celebrate } from '../Party';
 import { sessionXp } from '../progression';
@@ -82,6 +83,7 @@ export default function TrainScreen() {
   const training = state.training;
   const cutting = isCutting(state, today);
   const program = activeProgram(training);
+  const trained = hasTrained(state);
   // A workout that goes past midnight stays open, on the day it started.
   const day = workoutDay(training, now.getTime());
   const session = training.sessions[day];
@@ -285,7 +287,7 @@ export default function TrainScreen() {
       automaticallyAdjustKeyboardInsets
     >
       {awake ? <StayAwake /> : null}
-      <Title sub={view === 'calories' ? undefined : `This week: ${week.sessions}/${sessionsPerWeek(training)} workouts`}>{view === 'calories' ? 'Food' : 'Train'}</Title>
+      <Title sub={view === 'calories' || !trains(state) ? undefined : `This week: ${week.sessions}/${sessionsPerWeek(training)} workouts`}>{view === 'calories' ? 'Food' : 'Train'}</Title>
       <Segments
         options={[
           ['workout', '🏋️ Workout'],
@@ -304,7 +306,7 @@ export default function TrainScreen() {
             <Card>
               <View style={styles.rowBetween}>
                 <View style={{ flex: 1 }}>
-                  <Text style={styles.label}>YOUR PROGRAM</Text>
+                  <Text style={styles.label}>{ownProgram(state) ? 'YOUR PROGRAM' : 'A PROGRAM TO START WITH'}</Text>
                   <Text style={styles.programName}>{program.name}</Text>
                 </View>
                 <Pressable
@@ -487,45 +489,48 @@ export default function TrainScreen() {
             </>
           )}
 
-          <MuscleMap training={training} week={week} today={today} next={done ? nextDay(training, program, dayKey(addDays(now, 1))) : suggested} />
+          {/* An empty body and an empty list say nothing: they come with your first set. */}
+          {trained ? <MuscleMap training={training} week={week} today={today} next={done ? nextDay(training, program, dayKey(addDays(now, 1))) : suggested} /> : null}
           {session && !session.finished ? null : <StrengthCard training={training} weights={weights} today={today} onOpen={(name) => setHistoryFor({ name })} />}
           {session && !session.finished ? null : <BoardRow training={training} today={today} />}
 
-          <Card>
-            <Text style={styles.cardTitle}>History</Text>
-            {recent.length === 0 ? <Text style={[styles.muted, { marginTop: 6 }]}>Your finished workouts show up here.</Text> : null}
-            {recent.slice(0, shownDays).map((d) => {
-              const sum = sessionSummary(training, d);
-              return (
-                <Pressable
-                  key={d}
-                  onPress={() => setOpenDay(d)}
-                  accessibilityRole="button"
-                  accessibilityLabel={`${sum.name} on ${shortDate(d)}: ${sum.sets} sets${sum.volume ? `, ${sum.volume} kilograms total` : ''}${sum.minutes ? `, ${sum.minutes} minute${sum.minutes === 1 ? '' : 's'}` : ''}${sum.prs.length ? `, ${sum.prs.length} records` : ''}`}
-                  accessibilityHint="Opens the workout"
-                  style={({ pressed }) => [styles.historyRow, pressed && { opacity: 0.6 }]}
-                >
-                  <View style={{ flex: 1 }}>
-                    <Text style={styles.historyName}>
-                      {sum.name} · {shortDate(d)}
-                    </Text>
-                    <Text style={styles.muted}>
-                      {sum.sets} set{sum.sets === 1 ? '' : 's'}
-                      {sum.volume ? ` · ${fmt(sum.volume)} kg moved` : ''}
-                      {sum.minutes ? ` · ${sum.minutes} min` : ''}
-                      {sum.prs.length ? ` · 🏆 ${sum.prs.length}` : ''}
-                    </Text>
-                  </View>
-                  <Ionicons name="chevron-forward" size={18} color={colors.muted} />
+          {trained ? (
+            <Card>
+              <Text style={styles.cardTitle}>History</Text>
+              {recent.length === 0 ? <Text style={[styles.muted, { marginTop: 6 }]}>Your finished workouts show up here.</Text> : null}
+              {recent.slice(0, shownDays).map((d) => {
+                const sum = sessionSummary(training, d);
+                return (
+                  <Pressable
+                    key={d}
+                    onPress={() => setOpenDay(d)}
+                    accessibilityRole="button"
+                    accessibilityLabel={`${sum.name} on ${shortDate(d)}: ${sum.sets} sets${sum.volume ? `, ${sum.volume} kilograms total` : ''}${sum.minutes ? `, ${sum.minutes} minute${sum.minutes === 1 ? '' : 's'}` : ''}${sum.prs.length ? `, ${sum.prs.length} records` : ''}`}
+                    accessibilityHint="Opens the workout"
+                    style={({ pressed }) => [styles.historyRow, pressed && { opacity: 0.6 }]}
+                  >
+                    <View style={{ flex: 1 }}>
+                      <Text style={styles.historyName}>
+                        {sum.name} · {shortDate(d)}
+                      </Text>
+                      <Text style={styles.muted}>
+                        {sum.sets} set{sum.sets === 1 ? '' : 's'}
+                        {sum.volume ? ` · ${fmt(sum.volume)} kg moved` : ''}
+                        {sum.minutes ? ` · ${sum.minutes} min` : ''}
+                        {sum.prs.length ? ` · 🏆 ${sum.prs.length}` : ''}
+                      </Text>
+                    </View>
+                    <Ionicons name="chevron-forward" size={18} color={colors.muted} />
+                  </Pressable>
+                );
+              })}
+              {recent.length > shownDays ? (
+                <Pressable onPress={() => setShownDays(shownDays + 10)} accessibilityRole="button" style={[styles.linkBtn, { alignSelf: 'center' }]}>
+                  <Text style={styles.link}>Show more</Text>
                 </Pressable>
-              );
-            })}
-            {recent.length > shownDays ? (
-              <Pressable onPress={() => setShownDays(shownDays + 10)} accessibilityRole="button" style={[styles.linkBtn, { alignSelf: 'center' }]}>
-                <Text style={styles.link}>Show more</Text>
-              </Pressable>
-            ) : null}
-          </Card>
+              ) : null}
+            </Card>
+          ) : null}
 
           <Pressable onPress={() => Alert.alert('How to progress', howToProgress(cutting))} accessibilityRole="button" style={[styles.linkBtn, { alignSelf: 'center' }]}>
             <Text style={styles.link}>How to progress</Text>

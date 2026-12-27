@@ -354,7 +354,7 @@ export function suggestion(name, last, info = exerciseInfo(name), { off = 0, cut
   if (!last) {
     if (info.secs) return { text: `Hold ${low}–${high} s with good form.`, kg: null, reps: low };
     if (info.equip === 'bodyweight' && info.step === 0) return { text: `Do ${low}–${high} reps with 1–3 left in the tank.`, kg: 0, reps: low };
-    return { text: `Find a weight you can lift ${low}–${high} times with 1–3 reps left.`, kg: null, reps: low };
+    return { text: `Find a weight you can lift ${low}–${high} times with 1–3 reps left (RIR).`, kg: null, reps: low };
   }
   // Last time only ticked (no weight logged) on a weighted lift: go by the reps alone.
   if (!info.secs && info.equip !== 'bodyweight' && last.sets.every((s) => s.kg == null)) {

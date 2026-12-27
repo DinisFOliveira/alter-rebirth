@@ -4,6 +4,12 @@ import { STATS, STAT_KEYS, computeStats } from './alter';
 import { useStore } from './store';
 import { colors, numBold, pixel } from './theme';
 
+/** Is there anything to show yet? */
+export const hasAttributes = (state) => {
+  const stats = computeStats(state);
+  return STAT_KEYS.some((k) => stats[k] > 0);
+};
+
 /** Your alter's attributes: Body, Mind, Spirit and Discipline. */
 export default function AttributeRow() {
   const { state } = useStore();
