@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { AppState } from 'react-native';
 
 /**
@@ -16,9 +16,15 @@ export function useLive(at, fresh, load) {
       setLast({ busy: false, error: e.message, code: e.code, at });
     }
   };
+  // `load` as it is when it asks, not as it was at the last answer: what you did since then goes along.
+  const latest = useRef(refresh);
+  useEffect(() => {
+    latest.current = refresh;
+  });
   useEffect(() => {
     if (!at) return undefined;
-    const check = () => AppState.currentState === 'active' && Date.now() - at > fresh && refresh();
+    // An answer from the future came while the clock was wrong: it isn't fresh either.
+    const check = () => AppState.currentState === 'active' && Math.abs(Date.now() - at) > fresh && latest.current();
     check();
     const sub = AppState.addEventListener('change', check);
     return () => sub.remove();

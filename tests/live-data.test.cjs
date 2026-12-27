@@ -18,9 +18,10 @@ test('it asks when the app is on screen and the data is old', () => {
       },
     };
     const effects = [];
-    new Function('useState', 'useEffect', 'AppState', source + ';return useLive')(
+    new Function('useState', 'useEffect', 'useRef', 'AppState', source + ';return useLive')(
       (v) => [v, () => {}],
       (f) => effects.push(f),
+      (v) => ({ current: v }),
       AppState,
     )(at, 1000, async () => {
       asked++;
@@ -45,6 +46,8 @@ test('it asks when the app is on screen and the data is old', () => {
   assert.equal(live.asked(), 1, 'back');
   live = liveData('active', Date.now());
   assert.equal(live.asked(), 0, 'fresh');
+  live = liveData('active', Date.now() + 864e5);
+  assert.equal(live.asked(), 1, 'answered while the clock was a day ahead');
   live = liveData('active', null);
   assert.equal(live.asked(), 0);
 });
