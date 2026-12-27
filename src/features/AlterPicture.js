@@ -155,7 +155,8 @@ export default function AlterPicture({ pic, colors: c, stage, size, round, anima
               transform: [{ scaleY: go(shut, [look === 'tired' ? 0.6 : 1, 0.12]) }],
             }}
           >
-            <Image source={pic.eyes} style={{ width: ew * k, height: eh * k, opacity: look === 'tired' ? 0.55 : 1 }} resizeMode="stretch" fadeDuration={0} />
+            {/* Tired, a shadow's eyes are left with only its colour: white at half strength would be grey. */}
+            <Image source={pic.eyes} style={{ width: ew * k, height: eh * k, opacity: look !== 'tired' ? 1 : c.ink ? 0.8 : 0.55, ...(look === 'tired' && c.ink ? { tintColor: c.ink } : null) }} resizeMode="stretch" fadeDuration={0} />
           </Animated.View>
         ) : null}
         {burns ? <EyeFire at={pic.pupils[0].map((v) => v * k)} size={S} colors={c} animated={animated} /> : null}

@@ -73,11 +73,18 @@ export default function AlterCover({ shown, onOpen }) {
 
   // Each time the cover is shown: back in place, then the alter fades in and the hint bobs.
   useEffect(() => {
-    if (!shown) return undefined;
+    if (!shown) return;
     leaving.current = false;
     lift.setValue(0);
     enter.setValue(0);
     Animated.timing(enter, { toValue: 1, duration: 900, easing: SOFT, ...JS }).start();
+  }, [shown, enter, lift]);
+  useEffect(() => {
+    if (!shown || still) {
+      bob.setValue(1);
+      return undefined;
+    }
+    bob.setValue(0);
     const loop = Animated.loop(
       Animated.sequence([
         Animated.timing(bob, { toValue: 1, duration: 1300, easing: Easing.inOut(Easing.sin), ...JS }),
@@ -86,7 +93,7 @@ export default function AlterCover({ shown, onOpen }) {
     );
     loop.start();
     return () => loop.stop();
-  }, [shown, enter, lift, bob]);
+  }, [shown, still, bob]);
 
   const [open] = useState(() => () => {
     if (leaving.current) return;
