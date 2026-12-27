@@ -401,14 +401,13 @@ async function ask(where, method, body, key) {
       });
       await start(9000);
       await tap(/^Train, tab/, 1800);
-      const row = await reach(/^(Friends|Train with friends|Leaderboard)/);
+      const row = await reach(/^(Friends|Compete with friends)\. /);
       shell(`input tap ${Math.round(row.x)} ${Math.round(row.y)}`);
       await sleep(1800);
       shot('board-1');
       fs.writeFileSync(path.join(out, 'board-1.txt'), seen().filter((n) => n.text || n.label).map((n) => `${n.kind} | ${n.text} | ${n.label}`).join('\n'));
-      const fields = () => seen().filter((n) => /EditText/.test(n.kind));
-      if (fields().length < 2) await tap(/code/i, 1200);
-      const [name, code] = fields();
+      const [name, code] = [find('Your name in the group'), find('Code of the group')];
+      if (!name || !code) throw new Error('no place to write the name and the code');
       shell(`input tap ${Math.round(name.x)} ${Math.round(name.y)}`);
       await sleep(600);
       shell("input text 'Android'");
