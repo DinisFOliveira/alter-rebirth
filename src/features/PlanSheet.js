@@ -3,6 +3,7 @@ import { Alert, Keyboard, Pressable, StyleSheet, Text, View } from 'react-native
 import { Button, Card, IconButton, KeyboardDoneBar, PageSheet } from './components';
 import { DayGrid } from './diarySheets';
 import { useNow } from './now';
+import PhaseSheet from './PhaseSheet';
 import PlanFields from './PlanFields';
 import { daysBetween, parseDay } from './dates';
 import { LIGHTEST_TEXT, NumberField, fmt, fmtKg, fmtRate, heldText } from './planUi';
@@ -87,7 +88,7 @@ export default function PlanSheet({ visible, onClose }) {
 }
 
 function PlanBody({ onClose }) {
-  const { state, addInbody, deleteInbody, startCut, undoCut } = useStore();
+  const { state, addInbody, deleteInbody, undoCut } = useStore();
   const now = useNow();
   const today = dayKey(now);
   const t = dayTargets(state, today);
@@ -100,22 +101,13 @@ function PlanBody({ onClose }) {
   const shownScans = [...(allScans ? scans : scans.slice(-SCANS_SHOWN))].reverse();
   const [ibDay, setIbDay] = useState(today); // the day of the scan being typed in
   const [picking, setPicking] = useState(false);
+  const [cutting, setCutting] = useState(false); // what the cut changes, before it starts
   const ib = nextInbody(state, today);
   const [fatPct, setFatPct] = useState(null);
   const [ibWeight, setIbWeight] = useState(state.body.weights[today] ?? null);
   const startedCut = state.plan.cutStarts?.[phase.cycle.key];
   // The phase you are in goes by its own calories, with the Mondays in them; the others by what they would be from here.
   const asks = (which, on) => (on ? t : phasePreview(state, which, today));
-
-  const confirmStartCut = () =>
-    Alert.alert(
-      'Start the cut today?',
-      `Calories drop to maintenance − 360 and protein goes up to ${PHASE_INFO.cut.proteinPerKg} g/kg. Maintenance stays frozen for 14 days.`,
-      [
-        { text: 'Cancel', style: 'cancel' },
-        { text: 'Start the cut', onPress: () => startCut(today) },
-      ]
-    );
 
   const confirmDelete = (day) =>
     Alert.alert('Delete this InBody result?', shortDate(day), [
@@ -271,15 +263,15 @@ function PlanBody({ onClose }) {
             <>
               {rec.enough ? (
                 <>
-                  <Row label="Start the cut" value={`${shortDate(rec.from)} – ${shortDate(rec.to)}`} color={PHASE_INFO.cut.color} />
-                  <Row label="Best guess" value={shortDate(rec.best)} />
+                  <Row label="Start the cut" value={rec.due ? 'now' : `${shortDate(rec.from)} – ${shortDate(rec.to)}`} color={PHASE_INFO.cut.color} />
+                  {rec.due ? null : <Row label="Best guess" value={shortDate(rec.best)} />}
                   <Text style={styles.small}>
                     {`You're gaining about ${fmtRate(rec.f)} of fat. The cut loses about 0.29 kg of fat a week, so starting then clears it by 31 May.`}
                   </Text>
                 </>
               ) : (
                 <>
-                  <Row label="Start the cut" value={`${shortDate(rec.best)} (calendar)`} color={PHASE_INFO.cut.color} />
+                  <Row label="Start the cut" value={`${rec.due ? 'now' : shortDate(rec.best)} (calendar)`} color={PHASE_INFO.cut.color} />
                   <Text style={styles.small}>
                     Not enough InBody data yet: {rec.count}/4 results over {Math.floor(rec.spanDays / 7)}/6 weeks. Until then the
                     plan uses the calendar date.
@@ -293,8 +285,8 @@ function PlanBody({ onClose }) {
                 <Button
                   label="Start the cut today"
                   color={PHASE_INFO.cut.color}
-                  outline={today < rec.best}
-                  onPress={confirmStartCut}
+                  outline={!rec.due}
+                  onPress={() => setCutting(true)}
                   style={{ marginTop: 12 }}
                 />
               ) : null}
@@ -324,6 +316,7 @@ function PlanBody({ onClose }) {
         </Card>
       </SheetScroll>
       <KeyboardDoneBar />
+      <PhaseSheet visible={cutting} onClose={() => setCutting(false)} />
     </View>
   );
 }
