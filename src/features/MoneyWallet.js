@@ -243,7 +243,10 @@ function Goals({ today, nowMs }) {
                 onPress={() =>
                   showActions(g.name, [
                     { label: 'Edit', onPress: () => setForm({ id: g.id, name: g.name, target: String(g.target), by: g.by, months: g.by ? 'keep' : null }) },
-                    { label: 'Delete', destructive: true, onPress: () => askDelete('Delete this goal?', `"${g.name}" and its progress are removed.`, 'Delete', () => deleteGoal(g.id)) },
+                    { label: 'Delete', destructive: true, onPress: () => askDelete('Delete this goal?', `"${g.name}" and its progress are removed.`, 'Delete', () => {
+                      deleteGoal(g.id);
+                      setForm((f) => (f?.id === g.id ? null : f));
+                    }) },
                   ])
                 }
               />
