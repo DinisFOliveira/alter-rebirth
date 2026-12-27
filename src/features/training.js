@@ -360,7 +360,7 @@ export function suggestion(name, last, info = exerciseInfo(name), { off = 0, cut
   if (!info.secs && info.equip !== 'bodyweight' && last.sets.every((s) => s.kg == null)) {
     const best = Math.max(...last.sets.map((s) => s.reps || 0));
     if (last.sets.every((s) => s.reps >= high)) return { text: `You hit ${high} reps on every set: time for more weight.`, kg: null, reps: low, up: true };
-    return { text: `Beat ${best} reps: one more rep on at least one set.`, kg: null, reps: best };
+    return { text: cutting ? `Match ${best} reps. Holding your strength while you cut is the win.` : `Beat ${best} reps: one more rep on at least one set.`, kg: null, reps: best };
   }
   const topKg = Math.max(...last.sets.map((s) => s.kg || 0));
   const top = last.sets.filter((s) => (s.kg || 0) === topKg);
