@@ -1,6 +1,7 @@
 import React, { useCallback, useContext, useEffect, useRef, useState } from 'react';
 import { Alert, LayoutAnimation, Platform, Pressable, ScrollView, Text, View } from 'react-native';
 import * as Haptics from 'expo-haptics';
+import KeyboardRoom from '../KeyboardRoom';
 import SuggestedHabits from '../SuggestedHabits';
 import { playSound } from '../tickSound';
 import { useHabitTick } from '../useHabitTick';
@@ -543,6 +544,7 @@ export default function TodayScreen() {
       <GoalSheet habit={aiming} goal={aiming && goalOf(state, aiming)} onSave={(habit, value) => setHabitGoal(habit.id, value, waterToday)} onClose={() => setAiming(null)} />
       {sheet}
       {past.sheet}
+      <KeyboardRoom />
     </ScrollView>
     </View>
   );

@@ -2,7 +2,7 @@
  * Where your data is kept on this phone: one key has everything, and another how it was the first time you
  * opened the app each day. So a save that went wrong, or an update that can't read it, costs a day at most.
  */
-import AsyncStorage from '@react-native-async-storage/async-storage';
+import AsyncStorage from './phoneStorage';
 import { dayKey } from './dates';
 
 const KEY = 'alter-rebirth-state-v2';

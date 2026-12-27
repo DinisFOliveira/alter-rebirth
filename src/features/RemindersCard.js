@@ -54,7 +54,7 @@ export default function RemindersCard() {
       <View style={styles.row}>
         <View style={{ flex: 1 }}>
           <Text style={styles.title}>Reminders</Text>
-          {supported ? null : <Text style={styles.muted}>Only on the iPhone</Text>}
+          {supported ? null : <Text style={styles.muted}>Only on the phone</Text>}
         </View>
         <Switch
           value={!!settings.on}

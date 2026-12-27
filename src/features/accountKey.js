@@ -1,3 +1,4 @@
+import { PHONE } from './phone';
 /**
  * What the accounts that are read with a key share (t212.js and kraken.js): the key itself, which you make and which
  * stays in the iPhone's Keychain, never in the app's state and so never in a backup, and how to ask with it.
@@ -59,7 +60,7 @@ export async function connect(store, key, load) {
   try {
     await store.save(key);
   } catch {
-    throw new AccountError('net', 'The key works, but the iPhone couldn’t keep it. Try again.');
+    throw new AccountError('net', `The key works, but the ${PHONE} couldn’t keep it. Try again.`);
   }
   return account;
 }
@@ -70,7 +71,7 @@ export function refresher(store, load, from) {
   return () => {
     running ??= (async () => {
       const key = await store.read();
-      if (!key) throw new AccountError('none', `The key isn’t on this iPhone. Connect ${from} again.`);
+      if (!key) throw new AccountError('none', `The key isn’t on this ${PHONE}. Connect ${from} again.`);
       const account = await load(key);
       // Disconnected while it was on its way, or connected with another key: this account doesn't come back.
       if (JSON.stringify(await store.read()) !== JSON.stringify(key)) throw new AccountError('none', `${from} is disconnected.`);

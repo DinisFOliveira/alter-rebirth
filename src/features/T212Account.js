@@ -6,6 +6,7 @@ import { dayKey } from './dates';
 import { ConnectKey, KeyButtons } from './KeyAccount';
 import { moneyStyles as ui } from './moneyUi';
 import { useNow } from './now';
+import { PHONE, VAULT } from './phone';
 import { useStore } from './store';
 import { connectT212, forgetT212 } from './t212';
 import { colors, MIN_TAP, num } from './theme';
@@ -27,7 +28,7 @@ export function ConnectT212({ onClose, onBack }) {
       steps={STEPS}
       guide={HELP}
       second="Secret"
-      safe="The key stays in this iPhone's Keychain. It is never in a backup and goes nowhere but Trading 212. The app only reads: it has no way to buy or sell."
+      safe={`The key stays in this ${PHONE}'s ${VAULT}. It is never in a backup and goes nowhere but Trading 212. The app only reads: it has no way to buy or sell.`}
       onConnect={async (key) => syncKeyed('t212', await connectT212({ ...key, demo }))}
       onClose={onClose}
       onBack={onBack}

@@ -9,6 +9,7 @@ import { connectKraken, forgetKraken } from './kraken';
 import { eur } from './money';
 import { moneyStyles as ui } from './moneyUi';
 import { useNow } from './now';
+import { PHONE, VAULT } from './phone';
 import { useStore } from './store';
 
 const HELP = 'https://support.kraken.com/articles/how-to-create-an-api-key-on-kraken-pro';
@@ -26,7 +27,7 @@ export function ConnectKraken({ onClose, onBack }) {
       steps={STEPS}
       guide={HELP}
       second="Private key"
-      safe="Both parts stay in this iPhone's Keychain and are never in a backup. The app only reads: it has no way to buy, sell or withdraw."
+      safe={`Both parts stay in this ${PHONE}'s ${VAULT} and are never in a backup. The app only reads: it has no way to buy, sell or withdraw.`}
       onConnect={async (key) => syncKeyed('kraken', await connectKraken(key))}
       onClose={onClose}
       onBack={onBack}
@@ -55,7 +56,7 @@ export default function KrakenAccount({ account: a, live, onRefresh, onClose }) 
         ))}
         {positions.length ? null : <Text style={ui.line}>Nothing there yet.</Text>}
         <Text style={[ui.small, { marginTop: 10 }]}>
-          {updatedText(a.at, today)}. {unpriced.length ? `Without a price, so not in the total: ${unpriced.map((p) => p.symbol).join(', ')}.` : 'It goes up and down every day: what counts is the long run.'}
+          {updatedText(a.at, today)}.{unpriced.length ? ` Without a price, so not in the total: ${unpriced.map((p) => p.symbol).join(', ')}.` : ''}
         </Text>
       </Card>
       <KeyButtons account={a} live={live} onRefresh={onRefresh} onAgain={() => setAgain(true)} forget={forgetKraken} onClose={onClose} />

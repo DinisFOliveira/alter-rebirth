@@ -16,6 +16,7 @@ import { hideMoney, showMoney } from './moneyLock';
 import { useNow } from './now';
 import { followsPlan } from './nutrition';
 import LevelsCard from './LevelsCard';
+import { ANDROID, NEWEST_APK, UNLOCK } from './phone';
 import PlanSetupSheet from './PlanSetupSheet';
 import { isCustomPlan } from './plan';
 import RemindersCard from './RemindersCard';
@@ -53,9 +54,10 @@ function ask(title, text, okLabel, onOk) {
   ]);
 }
 
-/** TestFlight sends the screenshot with a comment, and which iPhone and build it came from. */
+/** TestFlight sends the screenshot with a comment, and which iPhone and build it came from. On Android there is nothing like it. */
 function tellWhatIsWrong() {
   const title = 'Something wrong?';
+  if (ANDROID) return Alert.alert(title, 'Take a screenshot of it and send it to whoever gave you the app.');
   const how = 'Take a screenshot of it and tap the small picture in the corner. Then Done, and Share Beta Feedback.';
   if (Platform.OS === 'web') return window.alert(`${title}\n\n${how}`);
   return Alert.alert(title, how, [
@@ -112,6 +114,7 @@ function SettingsBody({ onClose, start }) {
               items={[
                 { key: 'data', icon: 'cloud-upload', label: 'Your data', sub: 'Backup, restore, erase', value: wantsBackup(state) ? 'No recent backup' : undefined, onPress: () => setPage('data') },
                 { key: 'wrong', icon: 'chatbubble-ellipses', color: colors.muted, label: 'Something wrong?', onPress: tellWhatIsWrong },
+                ANDROID && { key: 'newest', icon: 'download', color: colors.muted, label: 'Get the newest version', sub: 'Your data stays', onPress: () => Linking.openURL(NEWEST_APK).catch(() => {}) },
               ]}
             />
             {DemoCard ? <Text style={styles.section}>DEMO DATA</Text> : null}
@@ -186,7 +189,7 @@ function SettingsBody({ onClose, start }) {
             <View style={styles.switchRow}>
               <View style={{ flex: 1 }}>
                 <Text style={styles.label}>👁️ Blur my money</Text>
-                <Text style={styles.small}>In the Wallet and on its widget. A tap and Face ID show it.</Text>
+                <Text style={styles.small}>{ANDROID ? 'In the Wallet.' : 'In the Wallet and on its widget.'} A tap and {UNLOCK} show it.</Text>
               </View>
               <Switch value={!!state.prefs?.hideMoney} onValueChange={blurMoney} trackColor={{ true: colors.accent }} accessibilityLabel="Blur my money" />
             </View>
