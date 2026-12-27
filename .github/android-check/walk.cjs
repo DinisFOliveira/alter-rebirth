@@ -527,6 +527,7 @@ async function ask(where, method, body, key) {
       const { sleep: nights, nutrition } = saved();
       log('     the night:', JSON.stringify(nights[today]), 'exercise:', JSON.stringify(nutrition.exercise[today]));
       if (last.steps?.text !== '9,321') throw new Error(`steps: ${last.steps?.text}`);
+      if (nutrition.exercise[today]?.[0]?.kcal !== 377) throw new Error('the run did not bring its calories');
       if (nights[today]?.bed !== '23:40' || nights[today]?.wake !== '07:25') throw new Error('the night did not come in');
       await back();
       await back();
