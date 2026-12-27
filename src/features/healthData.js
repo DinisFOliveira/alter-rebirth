@@ -10,6 +10,7 @@ import { minutesOf } from './habitTimers';
 import { dayDiary } from './nutrition';
 import { shortDate } from './plan';
 import { isCounted } from './habitWeek';
+import { HEALTH } from './phone';
 import { isWeekly } from './store';
 import { sessionName } from './training';
 import { habitWater, isWaterHabit, litres, NO_COUNTS, waterElsewhere, waterGoal } from './water';
@@ -242,13 +243,13 @@ const HANDS_FREE = ['cardio', 'daylight']; // the watch notes these; the rest ha
 
 /** What you just did by hand and Health could do from now on, as an offer to connect it, or null. */
 export function handmade(before, after, day) {
-  if (after.sleep?.[day] && !before.sleep?.[day]) return 'Apple Health can log your nights for you';
+  if (after.sleep?.[day] && !before.sleep?.[day]) return `${HEALTH} can log your nights for you`;
   const typed = (s) => s.nutrition?.exercise?.[day]?.length || 0;
-  if (typed(after) > typed(before)) return 'Apple Health can bring your watch’s workouts here';
+  if (typed(after) > typed(before)) return `${HEALTH} can bring your watch’s workouts here`;
   const had = before.completions[day] || [];
   const ticked = (after.completions[day] || []).filter((id) => !had.includes(id));
   const habit = after.habits.find((h) => ticked.includes(h.id) && (!isWeekly(h) || isCounted(h)) && (kindOf(h) === 'steps' || HANDS_FREE.includes(minuteGoal(h)?.count)));
-  return habit ? `Apple Health can tick "${habit.name}" for you` : null;
+  return habit ? `${HEALTH} can tick "${habit.name}" for you` : null;
 }
 
 /** A day's food totals to save, or null for a day with nothing logged. */

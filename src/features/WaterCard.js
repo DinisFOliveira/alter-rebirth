@@ -6,6 +6,7 @@ import Svg, { Path } from 'react-native-svg';
 import { Button, Card, IconButton, PageSheet, showActions } from './components';
 import { connectHealth, healthAvailable, useHealth } from './health';
 import { useNow } from './now';
+import { HAS_SHORTCUTS } from './phone';
 import { SheetScroll, SheetTitle } from './sheets';
 import { dayKey, useStore } from './store';
 import { accentStyles, colors, MIN_TAP, numBold, pixelBold, radius } from './theme';
@@ -43,7 +44,7 @@ export default function WaterCard() {
   const other = () => showActions('How much water?', OTHERS.map((ml) => ({ label: litres(ml), onPress: () => drink(ml) })));
 
   // It has done its job once the first water arrives from Health.
-  const offers = healthAvailable() && !last.water && !state.prefs?.waterHelpOff;
+  const offers = HAS_SHORTCUTS && healthAvailable() && !last.water && !state.prefs?.waterHelpOff;
   return (
     <Card style={styles.card}>
       <Level part={had / goal} />

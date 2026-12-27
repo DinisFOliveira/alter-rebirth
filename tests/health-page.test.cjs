@@ -18,7 +18,7 @@ test('the page and the code list the same things', () => {
   const page = readSource('src/features/HealthSheet.js');
   const health = readSource('src/features/health.js');
   const listed = (n) =>
-    [...page.match(new RegExp('const ' + n + ' = \\[([\\s\\S]*?)\\n\\];'))[1].matchAll(/\['(\w+)'/g)].map((m) => m[1]).sort();
+    [...page.match(new RegExp('const ' + n + ' = .*\\[\\n([\\s\\S]*?)\\n\\]'))[1].matchAll(/\['(\w+)'/g)].map((m) => m[1]).sort();
   assert.deepEqual(listed('WRITES'), [...health.match(/sent: \{ (food.*?) \}, \/\//)[1].matchAll(/(\w+): \{/g)].map((m) => m[1]).sort());
   assert.deepEqual(listed('READS'), [...readSource('src/features/healthData.js').matchAll(/put\('(\w+)'/g)].map((m) => m[1]).sort());
   for (const hour of [0, 6, 12, 23]) {
@@ -31,4 +31,19 @@ test('the page and the code list the same things', () => {
     assert.ok(listed('READS').includes(Object.keys(sample.last)[0]));
     for (const k of Object.keys(sample.sent)) assert.ok(listed('WRITES').includes(k));
   }
+});
+
+test('Android has the same functions as the iPhone, and knows the exercises by the same numbers', () => {
+  const swift = readSource('modules/alter-health/ios/AlterHealthModule.swift');
+  const kotlin = readSource('modules/alter-health/android/src/main/java/expo/modules/alterhealth/AlterHealthModule.kt');
+  const functions = (code) => [...code.matchAll(/Function\("(\w+)"\)/g)].map((m) => m[1]).sort();
+  assert.ok(functions(swift).length > 15);
+  assert.deepEqual(functions(kotlin), functions(swift));
+  const { ACTIVITY } = feature('healthExercise');
+  const numbers = [...kotlin.matchAll(/EXERCISE_TYPE_\w+ to (\d+)/g)].map((m) => Number(m[1]));
+  assert.ok(numbers.length > 40);
+  for (const n of numbers) assert.ok(ACTIVITY[n], String(n));
+  // What counts as strength, cardio and stretching is the same on both.
+  const cases = { STRENGTH: 'strengthTraining', CARDIO: 'cardioTraining', STRETCH: 'stretchTraining' };
+  for (const name of Object.keys(cases)) for (const n of kotlin.match(new RegExp(`val ${name} = setOf\\((.*)\\)`))[1].split(',')) assert.ok(ACTIVITY[Number(n)], `${name} ${n}`);
 });

@@ -2,6 +2,7 @@ import React, { useState } from 'react';
 import { Pressable, Switch, Text, View } from 'react-native';
 import { Card } from './components';
 import { askToNotify } from './askToNotify';
+import { HEALTH } from './phone';
 import { REMINDERS, shiftTime, supported, timeOf } from './reminders';
 import { habitOfReminder } from './habitReminders';
 import QuietSheet from './QuietSheet';
@@ -93,10 +94,10 @@ export default function RemindersCard() {
             value={settings.scheduleFrom === 'health'}
             onValueChange={(v) => apply(withSchedule(settings, (v && usualSleep(state)) || settings.schedule, v))}
             trackColor={{ true: colors.accent }}
-            accessibilityLabel="Follow my nights in Apple Health"
+            accessibilityLabel={`Follow my nights in ${HEALTH}`}
           />
           <View style={{ flex: 1 }}>
-            <Text style={styles.label}>Follow Apple Health</Text>
+            <Text style={styles.label}>Follow {HEALTH}</Text>
             <Text style={styles.muted}>
               {settings.scheduleFrom === 'health' && !usualSleep(state)
                 ? 'Needs 4 nights in the last two weeks. Until then it uses these times.'

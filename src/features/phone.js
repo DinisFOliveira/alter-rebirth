@@ -7,6 +7,8 @@ export const PHONE = ANDROID ? 'phone' : 'iPhone';
 export const VAULT = ANDROID ? 'Keystore' : 'Keychain';
 /** How it knows it is you. */
 export const UNLOCK = ANDROID ? 'your fingerprint' : 'Face ID';
+/** Where the phone and the watch keep what they measured. */
+export const HEALTH = ANDROID ? 'Health Connect' : 'Apple Health';
 /** Apple Pay payments that log themselves go through Shortcuts. */
 export const HAS_SHORTCUTS = !ANDROID;
 /** The newest app for Android, made by .github/workflows/android.yml. There is no store or TestFlight to bring it. */

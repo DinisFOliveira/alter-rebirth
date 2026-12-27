@@ -6,6 +6,7 @@ import AddFoodSheet from './AddFoodSheet';
 import { Button, Card, KEYBOARD_DONE, ProgressBar, PromptModal } from './components';
 import { CopySheet, DayPickerSheet, EntrySheet, MACRO, WhenSheet } from './diarySheets';
 import HoldMenu, { NativeHold } from './HoldMenu';
+import { ANDROID, HEALTH } from './phone';
 import SwipeRow, { swipeA11y, useDeferredDelete } from './SwipeRow';
 import { addDays, parseDay } from './dates';
 import FoodPlate, { PlateIcon } from './FoodPlate';
@@ -536,7 +537,7 @@ export default function CaloriesView() {
               e.auto
                 ? undefined
                 : e.from === 'health'
-                  ? () => ask('Leave this one out?', `${e.name}, ${e.kcal} kcal. It stays in Apple Health.`, 'Leave out', () => deleteBurn(day, e.id))
+                  ? () => ask('Leave this one out?', `${e.name}, ${e.kcal} kcal. It stays in ${HEALTH}.`, 'Leave out', () => deleteBurn(day, e.id))
                   : () => ask('Delete this exercise?', `${e.name}, ${e.kcal} kcal`, 'Delete', () => deleteBurn(day, e.id))
             }
             disabled={e.auto}
@@ -579,7 +580,9 @@ export default function CaloriesView() {
             </View>
             {health.on && health.lastSync && !health.last.workout ? (
               <Text style={styles.entryMeta}>
-                Did your watch record it? None came from Apple Health yet. In the Health app, tap your picture › Apps › Alter Rebirth and turn on Workouts and Active Energy.
+                {ANDROID
+                  ? 'Did your watch record it? None came from Health Connect yet. Its app has to share workouts there.'
+                  : 'Did your watch record it? None came from Apple Health yet. In the Health app, tap your picture › Apps › Alter Rebirth and turn on Workouts and Active Energy.'}
               </Text>
             ) : null}
             <Pressable onPress={() => setBurn(null)} accessibilityRole="button" style={styles.addRow}>
