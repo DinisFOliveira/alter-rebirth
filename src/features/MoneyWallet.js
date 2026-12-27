@@ -6,7 +6,7 @@ import AccountSheet from './AccountSheet';
 import Blurred from './Blurred';
 import { Button, Card, IconButton, KEYBOARD_DONE, ProgressBar, PromptModal, showActions } from './components';
 import { addDays, dayKey, parseDay } from './dates';
-import { WISH_WAIT, autoSaved, eur, goalStatus, parseEuros, wishStatus } from './money';
+import { WISH_WAIT, autoSaved, eur, goalStatus, keptFor, parseEuros, wishStatus } from './money';
 import { hideMoney, showMoney, useMoneyShown } from './moneyLock';
 import MoneyPop from './MoneyPop';
 import { askDelete, Chip, dayName, moneyStyles as ui, TextLink } from './moneyUi';
@@ -228,6 +228,7 @@ function Goals({ today, nowMs }) {
       {!goals.length && !form ? <Text style={ui.small}>A trip, a driving licence, an emergency fund: give it a number.</Text> : null}
       {goals.map((g) => {
         const s = goalStatus(g, today);
+        const mine = keptFor(g, kept);
         return (
           <View key={g.id} style={styles.goal}>
             <View style={ui.rowBetween}>
@@ -270,7 +271,7 @@ function Goals({ today, nowMs }) {
             </View>
             {!s.done ? (
               <View style={[ui.chips, { marginTop: 4, gap: 6 }]}>
-                {kept >= 1 ? <Chip label={`+${eur(kept)} kept`} a11y={`Move the ${eur(kept)} you kept to ${g.name}`} color={colors.accent2} onPress={() => add(g, kept, true)} /> : null}
+                {kept >= 1 ? <Chip label={`+${eur(mine)} kept`} a11y={`Move ${eur(mine)} of what you kept to ${g.name}`} color={colors.accent2} onPress={() => add(g, mine, true)} /> : null}
                 {[10, 50].map((v) => (
                   <Chip key={v} label={`+${eur(v)}`} a11y={`Add ${v} euros to ${g.name}`} onPress={() => add(g, v)} />
                 ))}
