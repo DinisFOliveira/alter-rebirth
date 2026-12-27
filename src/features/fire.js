@@ -11,6 +11,8 @@ const CORE = 2; // a core habit burns as much as two of the others
 const PERFECT = 0.8; // every core habit done: the rest are what is left to burn
 const NIGHT = 0.3; // asleep, it is a hearth
 
+const DEEP = 0.53; // how light a flame is
+
 /** How much of today is done, from 0 (embers) to 1 (everything). Habits of the week count on the day they are done. */
 export function dayFire(state, today) {
   const core = new Set(coreFor(state, today));
@@ -27,11 +29,25 @@ export function dayFire(state, today) {
   return core.size && isPerfectDay(state, today) ? Math.max(PERFECT, part) : Math.min(part, core.size ? PERFECT - 0.05 : 1);
 }
 
-/** What the alter burns with: { power 0 to 1, gold }. `gold`: a perfect day. */
+/**
+ * An alter's colour as a flame. The one it has is a light tone, made to be read on a dark screen; around a red alter it burns
+ * pink. This is the same hue, deeper. Greys and near whites have no deeper tone and stay as they are.
+ */
+export function flameColor(hex) {
+  const [r, g, b] = [1, 3, 5].map((i) => parseInt(hex.slice(i, i + 2), 16) / 255);
+  const [max, min] = [Math.max(r, g, b), Math.min(r, g, b)];
+  const light = (max + min) / 2;
+  const full = max === min ? 0 : (max - min) / (1 - Math.abs(2 * light - 1));
+  if (light <= DEEP || light > 0.85 || full < 0.35) return hex;
+  const range = 1 - Math.abs(2 * DEEP - 1);
+  return `#${[r, g, b].map((v) => Math.round(255 * (DEEP + ((v - light) / (max - min)) * full * range)).toString(16).padStart(2, '0')).join('')}`.toUpperCase();
+}
+
+/** What the alter burns with: { power 0 to 1, full }. `full`: a perfect day. */
 export function fireOf(state, today, asleep = false) {
   const power = dayFire(state, today);
-  const gold = coreFor(state, today).length > 0 && isPerfectDay(state, today);
-  return { power: Math.round((asleep ? power * NIGHT : power) * 100) / 100, gold: gold && !asleep };
+  const full = coreFor(state, today).length > 0 && isPerfectDay(state, today);
+  return { power: Math.round((asleep ? power * NIGHT : power) * 100) / 100, full: full && !asleep };
 }
 
 /** How much of the star in its chest is lit: today's core habits, from 0 to 1. */
