@@ -107,6 +107,13 @@ export const COACH = {
     ['This week needs a turn. Start with {habit}.', 'A week turns on one day. {habit}.', 'Back to basics: {habit}.', 'Put me down after this. {habit}.', 'Stand up first. Then {habit}.', 'No big plan. {habit}.', 'Do not fix the whole week. Only this: {habit}.', 'There is a gap in your day somewhere. {habit} goes in it.'],
     ['Let us not lose this week. {habit}?', 'One small step back on track: {habit}.', 'I would rather nag you than lose you. {habit}.', 'Still on your side. {habit}?', 'Come on. {habit}, and I go quiet.', 'It does not have to be a good day for {habit}.', 'Hey. {habit}. That is the whole message.', 'You and me, five minutes from now: {habit}.']
   ),
+  // Under the name of a habit you asked to be reminded of: on good weeks and bad ones, so it never says how the week goes.
+  own: mix(
+    ['Small and now beats big and later.', 'You will not regret this one.', 'Good moment for it.', 'The first minute is the hard one.', 'Now, and it is off your mind.', 'No thinking needed.', 'Tomorrow you will be glad you did.', 'If today had one job, this is it.'],
+    ['I will keep asking.', 'Same question as always.', 'Prove me wrong.', 'You can ignore me. It stays open anyway.', 'I have all day. You do not.', 'Surprise me.'],
+    ['No big plan. Only this.', 'Put me down after this.', 'One thing at a time. This one.', 'This is how it adds up.', 'Stand up first. The rest follows.', 'Another brick in the wall.'],
+    ['Come on. This, and I go quiet.', 'You and me, now.', 'It does not have to be a good day for this.', 'Still on your side.', 'One small step. I count them all.', 'I like this one.']
+  ),
   // The last one of the day.
   last: mix(
     ['Still open today: {habit}.', 'There is still time for {habit}.', 'Before the phone goes down: {habit}.', 'The day closes soon. {habit} still gets in.', 'Last call for today: {habit}.', 'One last look: {habit}.', 'Not over yet: {habit}.', 'Today still has room for {habit}.'],
@@ -134,6 +141,7 @@ export const GENTLE = {
   food: ['Did you eat today? One line in the log is enough.', 'I hope you ate something good today. One line is enough.', 'Food log: one thing is plenty today.', 'Something warm tonight? One line in the log and you are done.', 'If cooking is too much, bread and eggs count. One line in the log.'],
   review: ['How are you tonight? Two taps are enough.', 'You do not have to write anything. Just tap how it was.', 'I would like to know how you are. Two taps.', 'However today was, it is nearly over. How are you?', 'Whatever kind of day it was, you can put it down here.', 'Was anything a little better today? Small counts.'],
   last: ['If you can: {habit}. If not, sleep. That helps more.', 'Only if today lets you: {habit}.', '{habit}, if there is anything left in you. If not, rest.', 'No need to finish the list. {habit}, if you feel like it.', 'The day may end with things still open. {habit}, or bed.'],
+  own: ['Only if today lets you.', 'If you can. If not, rest.', 'A little counts too.', 'It can wait for a better day.'],
   // Instead of the one above while a rough day can still be called.
   offer: ['Too much today? Call it a rough day on Today, and nothing is lost.', 'Today can be a rough day. One tap on Today, and nothing is lost.'],
 };
