@@ -75,9 +75,10 @@ const subscribe = (l) => {
 /** The connection: { on, lastSync, error, counts, last, unread, denied }. */
 export const useHealth = () => useSyncExternalStore(subscribe, () => info, () => info);
 
-let native; // undefined until first asked for
+let native = null;
 function health() {
-  if (native === undefined) {
+  // On older Android phones it is an app of its own, which you may install meanwhile.
+  if (!native) {
     const found = requireOptionalNativeModule('AlterHealth');
     native = found?.isAvailable() ? found : null;
   }

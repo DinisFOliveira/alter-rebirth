@@ -2,7 +2,7 @@ import React from 'react';
 import { Circle, Defs, LinearGradient, Path, RadialGradient, Rect, Stop } from 'react-native-svg';
 
 /**
- * Where the pictured alters live (Dungeons and Mythic): a stone hall instead of the mountains. It follows the same
+ * Where the Dungeons alters live: a stone hall instead of the mountains. It follows the same
  * perfect days in a row: every scene lights one thing more. `sky` is the wall, from the top to the floor.
  */
 export const HALLS = [

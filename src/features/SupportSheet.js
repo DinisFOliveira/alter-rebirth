@@ -1,5 +1,5 @@
 import React from 'react';
-import { KeyboardAvoidingView, Linking, Modal, Platform, Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
+import { KeyboardAvoidingView, Linking, Modal, Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { Ionicons } from '@expo/vector-icons';
 import { Button } from './components';
@@ -12,7 +12,7 @@ export default function SupportSheet({ visible, onClose }) {
   const insets = useSafeAreaInsets();
   return (
     <Modal visible={visible} transparent animationType="slide" onRequestClose={onClose}>
-      <KeyboardAvoidingView behavior={Platform.OS === 'ios' ? 'padding' : undefined} style={styles.backdrop}>
+      <KeyboardAvoidingView behavior="padding" style={styles.backdrop}>
         <Pressable style={{ flex: 1, minHeight: insets.top + 20 }} onPress={onClose} accessibilityRole="button" accessibilityLabel="Close" />
         <View style={styles.sheet} accessibilityViewIsModal>
           {/* It scrolls when it has to: with big text no line can be cut off. */}

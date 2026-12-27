@@ -30,6 +30,18 @@
       }
     },
     "android": {
+      "package": "com.kkiy.alterrebirth",
+      "versionCode": 1,
+      "permissions": [
+        "android.permission.USE_EXACT_ALARM"
+      ],
+      "blockedPermissions": [
+        "android.permission.RECORD_AUDIO",
+        "android.permission.READ_EXTERNAL_STORAGE",
+        "android.permission.WRITE_EXTERNAL_STORAGE",
+        "android.permission.SYSTEM_ALERT_WINDOW"
+      ],
+      "allowBackup": true,
       "adaptiveIcon": {
         "backgroundColor": "#7A1FE0",
         "foregroundImage": "./assets/images/android-icon-foreground.png",
@@ -43,6 +55,7 @@
       "favicon": "./assets/images/favicon.png"
     },
     "plugins": [
+      "./plugins/with-android.js",
       "expo-router",
       [
         "expo-splash-screen",

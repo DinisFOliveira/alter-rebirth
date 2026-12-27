@@ -245,16 +245,26 @@ final class WatchTests: XCTestCase {
     XCTAssertTrue(app.buttons["Set done"].waitForExistence(timeout: 3))
   }
 
-  func testHardMoment() throws {
+  /// A focus started and stopped on the wrist.
+  func testFocus() throws {
     let app = try open("day")
-    press(app, "Hard moment")
-    sleep(5)
-    shoot("19-breathe")
-    XCTAssertTrue(app.staticTexts["You stayed with it"].waitForExistence(timeout: 80))
+    press(app, "Focus")
+    let start = app.buttons["Start"].firstMatch
+    XCTAssertTrue(start.waitForExistence(timeout: 10), app.debugDescription)
+    press(app, "More")
     sleep(1)
-    shoot("20-breathed")
-    press(app, "Back to my day")
+    shoot("19-focus")
+    press(app, "Start")
+    XCTAssertTrue(app.buttons["Stop"].waitForExistence(timeout: 5), app.debugDescription)
+    sleep(2)
+    shoot("20-focusing")
+    app.navigationBars.buttons.firstMatch.tap()
     XCTAssertTrue(app.buttons["Weigh in"].waitForExistence(timeout: 5))
+    sleep(1)
+    shoot("20b-focus-tile")
+    press(app, "Focus")
+    press(app, "Stop")
+    XCTAssertTrue(start.waitForExistence(timeout: 5), "It stops")
   }
 
   // How far a quarter of a turn goes, and that it goes to the counter that is on. Off until somebody has seen it compile:

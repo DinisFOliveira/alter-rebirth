@@ -81,7 +81,6 @@ export default function StrengthCard({ training, weights, today, onOpen }) {
   return (
     <Card>
       <Text style={styles.title}>Strength</Text>
-      {lifts.length ? <Text style={styles.small}>{lifts.some((l) => l.unit === 'kg') ? 'The most you could lift once, worked out from your sets' : 'Your best set of each'}</Text> : null}
       <View style={{ marginTop: 6 }}>
         {lifts.map((l) => (
           <Lift key={l.name} lift={l} today={today} onPress={() => onOpen(l.name)} />

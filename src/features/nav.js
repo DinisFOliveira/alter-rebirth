@@ -29,6 +29,9 @@ export const SeenContext = createContext(true);
 /** tab -> its main ScrollView */
 const pages = new Map();
 
+/** A tab's main ScrollView. */
+export const pageView = (key) => pages.get(key);
+
 /** Down (or up) a tab's page to `y`, counted from the start of what's in it. */
 export const scrollPageTo = (key, y) => pages.get(key)?.scrollTo?.({ y: Math.max(0, y), animated: true });
 

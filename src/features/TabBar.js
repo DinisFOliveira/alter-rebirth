@@ -26,7 +26,7 @@ const ICON = '#F4F4F8';
 const SMALL = 0.83; // the bar's size while a page is scrolled down, like Instagram's
 
 /** How far from the screen's bottom the bar's top edge is, for things that float just above it. */
-export const tabBarTop = (insetBottom) => Math.max(insetBottom - 14, 12) + HEIGHT;
+export const tabBarTop = (insetBottom) => (Platform.OS === 'android' ? insetBottom + 8 : Math.max(insetBottom - 14, 12)) + HEIGHT;
 
 const tick = () => Haptics.selectionAsync().catch(() => {});
 const spring = (value, toValue, speed = 22, bounciness = 5) => Animated.spring(value, { toValue, speed, bounciness, useNativeDriver: false });

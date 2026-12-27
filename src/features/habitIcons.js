@@ -8,7 +8,7 @@
 import { namedIcons, nextIcons } from './habitIconMatch';
 import { HABIT_PARTS, presetFor } from './habitPresets';
 
-export const VERSION = 1;
+export const VERSION = 2;
 
 export const HABIT_ICONS = {
   alarm: require('../../assets/habits/alarm.png'),
@@ -256,10 +256,16 @@ const EMOJIS = {
   '🛁': 'bath',
   '💇': 'comb',
   '💈': 'scissors',
+  '✂': 'scissors',
+  '👁': 'eye',
+  '🗿': 'smile',
+  '💨': 'wind',
+  '🧭': 'top',
   '🪒': 'beard',
   '💅': 'hand',
   '🌞': 'sunscreen',
   '📸': 'camera',
+  '🤳': 'phone',
   '📷': 'camera',
   // Home
   '🛏': 'bed-zzz',

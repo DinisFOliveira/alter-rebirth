@@ -6,6 +6,7 @@ import AlterAvatar from '../AlterAvatar';
 import AlterFire from '../AlterFire';
 import { SpeechBubble, useAlterTalk } from '../AlterTalk';
 import Scenery, { sceneFor } from '../Scenery';
+import { Feet } from '../ShadowWall';
 import AttributeRow, { hasAttributes } from '../AttributeRow';
 import BalanceCard from '../BalanceCard';
 import LevelCard from '../LevelCard';
@@ -13,7 +14,7 @@ import MonthCards from '../MonthCards';
 import { monthCards } from '../cardRules';
 import NextHabit from '../NextHabit';
 import { stageIndexFor, stages, wornStage } from '../alter';
-import { ALTER_STYLES, alterStyle, isThemed } from '../alterStyle';
+import { ALTER_STYLES, alterStyle, isPictured } from '../alterStyle';
 import { Button, PromptModal } from '../components';
 import { fireOf, starOf } from '../fire';
 import { TabContext, useBarScroll } from '../nav';
@@ -85,7 +86,7 @@ export default function AlterScreen() {
         <View style={styles.hero} onLayout={(e) => setHero({ w: e.nativeEvent.layout.width, h: e.nativeEvent.layout.height })}>
           {/* The sky follows your perfect days in a row. */}
           <View style={StyleSheet.absoluteFill} pointerEvents="none" accessibilityElementsHidden importantForAccessibility="no-hide-descendants">
-            <Scenery streak={prog.streak} width={hero.w} height={hero.h} tag="alter" asleep={mood.key === 'asleep'} moonY={mood.key === 'asleep' ? 0.14 : 0.3} />
+            <Scenery streak={prog.streak} width={hero.w} height={hero.h} wall={stage} tag="alter" asleep={mood.key === 'asleep'} moonY={mood.key === 'asleep' ? 0.14 : 0.3} />
           </View>
           <Pressable
             onPress={() => setRenaming(true)}
@@ -103,8 +104,9 @@ export default function AlterScreen() {
           <View style={styles.avatarBox}>
             <View style={{ width: AVATAR, height: AVATAR }}>
               {/* What you did today burns around it. */}
-              <AlterFire size={AVATAR} {...fire} colors={stage} long={isThemed(alterStyle()) ? 0.5 : 0.6} tag="alter" />
+              <AlterFire size={AVATAR} {...fire} colors={stage} long={isPictured(alterStyle()) ? 0.5 : 0.6} tag="alter" />
               <AlterAvatar stage={stageIndex} size={AVATAR} mood={mood.key} star={starOf(state, today)} label={`${state.alterName}, a level ${lv.level} alter`} onTouch={talk} />
+              <Feet colors={stage} size={AVATAR} width={hero.w} tag="alter" />
             </View>
             <SpeechBubble said={said} bottom={AVATAR - 34} />
           </View>

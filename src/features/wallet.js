@@ -5,7 +5,9 @@
  * state.money.accounts = [{ id, name, kind, value, at }]     value in €; at: when it was last updated (ms)
  *   Kraken also has its positions, see krakenData.js
  *   Trading 212 also has { currency, demo, cash, cost, result, positions: [{ name, ticker, qty, value, result }] }
+ *   and past = { day: value }, what it had at the end of each day it changed, and told, as below, for itself
  * state.money.worth = { day: total }                          the total at the end of each day it changed
+ * state.money.ticks = [[ms, total]]                          each time it changed in the last two days, for the chart of today
  * state.money.told = { day: change }                          how much of that was adding or removing an account
  * state.money.stepSeen                                        the highest milestone already celebrated
  */
@@ -50,17 +52,41 @@ export function stepFor(total) {
   return { from, next, progress: next ? Math.max(0, (total - from) / (next - from)) : 1 };
 }
 
+const TICKS_KEPT = 2 * 24 * 60 * 60 * 1000;
+const SAME_TICK = 4 * 60 * 1000;
+
+function withTick(ticks = [], now, total) {
+  const kept = ticks.filter(([at]) => at > now - TICKS_KEPT && at <= now);
+  const last = kept[kept.length - 1];
+  if (last?.[1] === total) return kept;
+  // Several accounts that update one after the other are one change.
+  return [...(last && now - last[0] < SAME_TICK ? kept.slice(0, -1) : kept), [now, total]];
+}
+
+/** The account with what it has today written down, when that is news. `quiet`, as in withWorth: no money made or lost. */
+function withPast(a, today, quiet) {
+  const past = a.past || {};
+  const last = Object.keys(past).sort().pop();
+  if (last && past[last] === a.value) return a;
+  const next = { ...a, past: { ...past, [today]: a.value } };
+  return quiet && last ? { ...next, told: { ...a.told, [today]: r2((a.told?.[today] || 0) + a.value - past[last]) } } : next;
+}
+
+/** One account as the chart's rules take the whole wallet (worthRange). */
+export const pastOf = (a) => ({ worth: a.past || {}, told: a.told || {} });
+
 /**
- * The money state after its accounts changed: today's total is kept for the chart. A change you made to the
+ * The money state after its accounts changed: today's total is kept for the chart, and so is what each account has. A change you made to the
  * accounts themselves (quiet: a new one, one removed; before: the total until then) moves the milestones
  * without celebrating them, and isn't money you made or lost.
  */
-export function withWorth(money, today, { quiet = false, before = 0 } = {}) {
+export function withWorth(money, today, { quiet = false, before = 0, now = Date.now() } = {}) {
   const total = walletTotal(money);
   const worth = { ...(money.worth || {}) };
   if (money.accounts?.length) worth[today] = total;
   else delete worth[today];
-  const next = { ...money, worth, stepSeen: quiet ? stepFor(total).from : money.stepSeen || 0 };
+  const accounts = (money.accounts || []).map((a) => withPast(a, today, quiet));
+  const next = { ...money, accounts, worth, ticks: withTick(money.ticks, now, total), stepSeen: quiet ? stepFor(total).from : money.stepSeen || 0 };
   if (!quiet) return next;
   const told = money.told || {};
   return { ...next, told: { ...told, [today]: r2((told[today] || 0) + total - before) } };
@@ -97,6 +123,52 @@ export function worthChange(money, today, days = 30) {
   const since = s[0].day;
   const told = Object.entries(money.told || {}).reduce((n, [day, change]) => (day > since && day <= today ? n + change : n), 0);
   return { by: r2(s[s.length - 1].total - s[0].total - told), since };
+}
+
+/** How far back the chart can go. `name`: how it is said next to a number. */
+export const RANGES = [
+  { key: '1D', days: 1, name: 'today' },
+  { key: '7D', days: 7, name: 'past 7 days' },
+  { key: '30D', days: 30, name: 'past 30 days' },
+  { key: '1Y', days: 365, name: 'past year' },
+  { key: '5Y', days: 1826, name: 'past 5 years' },
+];
+const POINTS = 180; // more than these would only be drawn over each other
+
+/**
+ * The chart of a range, oldest first: { points: [{ at, day, total, by, part }], name, whole }. `by` is how much it changed since the
+ * first one, without the accounts added or removed in between, and `part` how much of the money that is. `whole`: it goes
+ * back as far as was asked. Null while there is nothing to compare with.
+ */
+export function worthRange(money, today, key, now = Date.now()) {
+  const range = RANGES.find((r) => r.key === key) || RANGES[2];
+  let points;
+  if (range.days === 1) {
+    const midnight = parseDay(today).getTime();
+    const before = Object.keys(money?.worth || {}).filter((d) => d < today).sort().pop();
+    if (!before) return null;
+    const ticks = (money.ticks || []).filter(([at]) => at >= midnight && at < now);
+    const last = money.worth[today] ?? money.worth[before];
+    points = [[midnight, money.worth[before]], ...ticks, [Math.max(now, midnight + 1), last]].map(([at, total]) => ({ at, day: today, total }));
+  } else {
+    const all = worthSeries(money, today, range.days + 1);
+    const every = Math.ceil(all.length / POINTS);
+    points = all.filter((_, i) => i === 0 || (all.length - 1 - i) % every === 0).map(({ day, total }) => ({ at: parseDay(day).getTime(), day, total }));
+  }
+  if (points.length < 2) return null;
+  const first = points[0];
+  const told = Object.entries(money.told || {}).filter(([day]) => (range.days === 1 ? day === today : day > first.day && day <= today));
+  return {
+    name: range.name,
+    whole: range.days === 1 || daysBetween(first.day, today) >= range.days,
+    points: points.map((p, i) => {
+      // On the day itself nobody wrote down at what time an account came in: only now is sure.
+      const added = i && (range.days > 1 || i === points.length - 1) ? told.reduce((n, [day, change]) => (day <= p.day ? n + change : n), 0) : 0;
+      const by = r2(p.total - first.total - added);
+      const base = first.total + Math.max(0, added);
+      return { ...p, by, part: base > 0 ? by / base : 0 };
+    }),
+  };
 }
 
 /** Days since an account was updated by hand, or null if it updates itself. */

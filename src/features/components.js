@@ -269,7 +269,7 @@ function PromptSheet({ title, placeholder, emojis, choices, choiceLabel, submitL
   };
 
   return (
-      <KeyboardAvoidingView behavior={Platform.OS === 'ios' ? 'padding' : undefined} style={styles.backdrop}>
+      <KeyboardAvoidingView behavior="padding" style={styles.backdrop}>
         <Pressable
           style={{ flex: 1, minHeight: 64 }}
           onPress={close}

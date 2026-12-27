@@ -1,6 +1,7 @@
 import React from 'react';
 import { LayoutAnimation, Pressable, Text, View } from 'react-native';
 import * as Haptics from 'expo-haptics';
+import HoldStep from './HoldStep';
 import { shiftDay } from './dates';
 import { shortDate } from './plan';
 import { coreFor } from './program';
@@ -25,18 +26,9 @@ function DayStepper({ label, day, today, min, max, onChange }) {
     const next = shiftDay(day || today, n);
     const off = next < min || next > max;
     return (
-      <Pressable
-        onPress={() => {
-          Haptics.selectionAsync().catch(() => {});
-          onChange(next);
-        }}
-        disabled={off}
-        accessibilityRole="button"
-        accessibilityLabel={`${label} one day ${word}`}
-        style={styles.step}
-      >
+      <HoldStep onStep={() => onChange(next)} disabled={off} accessibilityLabel={`${label} one day ${word}`} style={styles.step}>
         <Text style={[styles.stepText, off && { color: colors.border }]}>{sign}</Text>
-      </Pressable>
+      </HoldStep>
     );
   };
   return (

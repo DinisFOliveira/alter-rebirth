@@ -1,5 +1,5 @@
 // What makes an alter look alive, whatever it is drawn with: breathing, blinking, sparks, and a hop when touched.
-import { useContext, useEffect, useState, useSyncExternalStore } from 'react';
+import { useContext, useEffect, useRef, useState, useSyncExternalStore } from 'react';
 import { AccessibilityInfo, Animated, Easing, Platform } from 'react-native';
 import * as Haptics from 'expo-haptics';
 import { SeenContext } from './nav';
@@ -28,6 +28,28 @@ const subscribe = (l) => {
 export function useStill() {
   const seen = useContext(SeenContext);
   return useSyncExternalStore(subscribe, () => still, () => false) || !seen;
+}
+
+/**
+ * How big what burns around an alter is, next to what `power` asks for: when it grows it goes past it for a moment, so the
+ * habit you ticked is seen in it, and it falls quietly.
+ */
+export function useFlare(power, alive) {
+  const [grow] = useState(() => new Animated.Value(alive ? 0 : 1));
+  const had = useRef(0);
+  useEffect(() => {
+    const was = had.current;
+    had.current = power;
+    if (!alive || !(power > 0)) {
+      grow.setValue(1);
+      return;
+    }
+    if (was === power) return;
+    grow.setValue(Math.min(1.25, was / power));
+    if (power > was) Animated.spring(grow, { toValue: 1, friction: 4, tension: 34, useNativeDriver: native }).start();
+    else Animated.timing(grow, { toValue: 1, duration: 500, useNativeDriver: native }).start();
+  }, [alive, power, grow]);
+  return grow;
 }
 
 const BLINK_MS = 11000;

@@ -9,13 +9,13 @@
  * habitLines.js and alterFacts.js.
  */
 import { stageIndexFor, wornStage } from './alter';
-import { isThemed } from './alterStyle';
 import { moment } from './alterFacts';
 import { fmtDuration, minutesBetween, nowHHMM } from './clock';
 import { dayKey, daysBetween, parseDay, shiftDay } from './dates';
 import { habitLines, isAllDay } from './habitLines';
 import { kindOf } from './habitGoals';
 import { isWeekly, whenOf } from './habitPresets';
+import { spokenTips } from './habitTips';
 import { weekOf } from './habitWeek';
 import { habitsOn } from './pauses';
 import { coreFor, coreHabitIds, isPerfectDay } from './program';
@@ -96,7 +96,7 @@ export const VOICES = [
   },
 ];
 
-/** For the pictures that are worlds of their own (Dungeons and Mythic), and only while you wear the one of your level. */
+/** For the pictures that are worlds of their own (Dungeons), and only while you wear the one of your level. */
 export const WORLD = [
   { bed: ['A thousand years I have slept. You can manage one night.', 'Put the light out. Some of us are buried here.'], todo: ['There is sand in my eyes. {habit} would help.'], done: ['I can see a bit of daylight from in here.'] },
   { bed: ['I am frozen. You are only awake. Go to bed.'], todo: ['The ice cracks a little each time. {habit}.', 'I am ice. I can wait. {habit} should not.'], done: ['The ice moved. Do not get excited.'] },
@@ -180,7 +180,7 @@ const voiceAt = (state, level) => Math.max(0, Math.min(state.prefs?.guide === 's
 /** The lines of the world you see, while the alter you wear is the one that speaks. */
 function worldOf(state, level) {
   const at = voiceAt(state, level);
-  const shown = isThemed(state.prefs?.alterStyle) && wornStage(state, stageIndexFor(level)) === at;
+  const shown = state.prefs?.alterStyle === 'themed' && wornStage(state, stageIndexFor(level)) === at;
   return shown ? WORLD[at] : null;
 }
 
@@ -195,7 +195,7 @@ export const isHeavy = (state, day) => !!state.badDays?.[day] || lowMoodDays(sta
 
 const byHour = (now) => [PLAIN.early, PLAIN.day, PLAIN.late][partOf(now)];
 
-/** What can be said about a habit that is still open: { lines (of its level), world, own (of that habit), plain, hour }. */
+/** What can be said about a habit that is still open: { lines (of its level), world, own (of that habit), tips (how to do it, see habitTips.js), plain, hour }. */
 function about(state, now, level, habit) {
   const day = dayKey(now);
   const voice = VOICES[voiceAt(state, level)];
@@ -209,6 +209,7 @@ function about(state, now, level, habit) {
     lines: last ? voice.last : voice.todo,
     world: last ? [] : (worldOf(state, level)?.todo ?? []),
     own: habitLines(state, habit, now),
+    tips: spokenTips(state, habit.name),
     plain: PLAIN.any,
     hour: prog.missedYesterday && fresh ? AGAIN : now.getHours() < 5 || isAllDay(habit, partOf(now) === 2) ? [] : byHour(now), // still up after midnight is not "morning"
   };
@@ -260,7 +261,7 @@ function timeLeft(state, now) {
 }
 
 const FRESH = 14; // days before a line may come back while there are others
-const KINDS = [['lines', 5], ['world', 1], ['own', 3], ['plain', 2], ['hour', 1]];
+const KINDS = [['lines', 5], ['world', 1], ['own', 3], ['tips', 3], ['plain', 2], ['hour', 1]];
 
 /**
  * One of those lines: { turn, line, text, key }. `last` is what this gave before and `random` goes from 0 to 1.

@@ -2,26 +2,23 @@ import React, { useState } from 'react';
 import { Pressable, Switch, Text, View } from 'react-native';
 import { Card } from './components';
 import { askToNotify } from './askToNotify';
+import { HEALTH } from './phone';
 import { REMINDERS, shiftTime, supported, timeOf } from './reminders';
 import { habitOfReminder } from './habitReminders';
 import QuietSheet from './QuietSheet';
 import { EXTRA_REMINDERS, PUSHY, isSupport } from './remindersConfig';
 import { useHealth } from './health';
 import { NIGHT_SCREEN, scheduleGuess, usualSleep, withSchedule } from './sleep';
+import HoldStep from './HoldStep';
 import { TimeStepper } from './SleepCard';
 import { useStore } from './store';
 import { accentStyles, colors, MIN_TAP, num } from './theme';
 
 function Stepper({ label, onPress, a11y }) {
   return (
-    <Pressable
-      onPress={onPress}
-      accessibilityRole="button"
-      accessibilityLabel={a11y}
-      style={({ pressed }) => [styles.step, { opacity: pressed ? 0.6 : 1 }]}
-    >
+    <HoldStep onStep={onPress} accessibilityLabel={a11y} style={({ pressed }) => [styles.step, { opacity: pressed ? 0.6 : 1 }]}>
       <Text style={styles.stepText}>{label}</Text>
-    </Pressable>
+    </HoldStep>
   );
 }
 
@@ -58,7 +55,7 @@ export default function RemindersCard() {
       <View style={styles.row}>
         <View style={{ flex: 1 }}>
           <Text style={styles.title}>Reminders</Text>
-          {supported ? null : <Text style={styles.muted}>Only on the iPhone</Text>}
+          {supported ? null : <Text style={styles.muted}>Only on the phone</Text>}
         </View>
         <Switch
           value={!!settings.on}
@@ -97,10 +94,10 @@ export default function RemindersCard() {
             value={settings.scheduleFrom === 'health'}
             onValueChange={(v) => apply(withSchedule(settings, (v && usualSleep(state)) || settings.schedule, v))}
             trackColor={{ true: colors.accent }}
-            accessibilityLabel="Follow my nights in Apple Health"
+            accessibilityLabel={`Follow my nights in ${HEALTH}`}
           />
           <View style={{ flex: 1 }}>
-            <Text style={styles.label}>Follow Apple Health</Text>
+            <Text style={styles.label}>Follow {HEALTH}</Text>
             <Text style={styles.muted}>
               {settings.scheduleFrom === 'health' && !usualSleep(state)
                 ? 'Needs 4 nights in the last two weeks. Until then it uses these times.'

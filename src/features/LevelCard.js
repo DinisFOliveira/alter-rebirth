@@ -6,7 +6,7 @@ import { Card, ProgressBar } from './components';
 import { shortDate } from './plan';
 import { colors, MIN_TAP, pixelBold } from './theme';
 
-const EVENT_ICON = { near: '🟡', miss: '❌', relapse: '💀', heal: '💚', streak: '🔥', rest: '🌧️', workout: '🏋️', comeback: '💪', redeem: '🔁' };
+const EVENT_ICON = { social: '🗣️', near: '🟡', miss: '❌', relapse: '💀', heal: '💚', streak: '🔥', rest: '🌧️', workout: '🏋️', comeback: '💪', redeem: '🔁' };
 const EVENTS = 3;
 
 /**

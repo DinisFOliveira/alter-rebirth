@@ -30,7 +30,7 @@ enum Page: Hashable {
   case category(Int)
   case again
   case food
-  case hardMoment
+  case focus
   case weigh(String)
   case alter
 }
@@ -54,7 +54,7 @@ struct MainView: View {
           case .category(let cents): CategoryView(cents: cents)
           case .again: AgainView()
           case .food: FoodView()
-          case .hardMoment: HardMomentView(path: $path)
+          case .focus: FocusView()
           case .weigh(let key): WeighView(key: key, path: $path)
           case .alter: AlterView()
           }
@@ -78,7 +78,7 @@ struct MainView: View {
       if now == .background { away = Date() }
       guard now == .active, let since = away else { return }
       away = nil
-      if Date().timeIntervalSince(since) > Self.forgotten { path = phone.workout == nil ? [] : [.workout] }
+      if Date().timeIntervalSince(since) > Self.forgotten { path = phone.workout != nil ? [.workout] : phone.focus != nil ? [.focus] : [] }
     }
     // From the money on the watch face: straight to a new amount, over whatever was open.
     .onOpenURL { url in

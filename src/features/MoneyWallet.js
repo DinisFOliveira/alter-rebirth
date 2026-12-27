@@ -6,7 +6,7 @@ import AccountSheet from './AccountSheet';
 import Blurred from './Blurred';
 import { Button, Card, IconButton, KEYBOARD_DONE, ProgressBar, PromptModal, showActions } from './components';
 import { addDays, dayKey, parseDay } from './dates';
-import { WISH_WAIT, autoSaved, costPerWorkout, eur, goalStatus, parseEuros, wishStatus } from './money';
+import { WISH_WAIT, autoSaved, eur, goalStatus, parseEuros, wishStatus } from './money';
 import { hideMoney, showMoney, useMoneyShown } from './moneyLock';
 import MoneyPop from './MoneyPop';
 import { askDelete, Chip, dayName, moneyStyles as ui, TextLink } from './moneyUi';
@@ -16,7 +16,7 @@ import { useStore } from './store';
 import { colors, MIN_TAP, num, numBold } from './theme';
 import SavingsJar from './SavingsJar';
 import { showToast } from './toast';
-import { amountIn, counts, kindInfo, staleDays, stepFor, stepReached, walletTotal, worthChange } from './wallet';
+import { amountIn, counts, kindInfo, staleDays, stepFor, stepReached, walletTotal } from './wallet';
 import WorthChart from './WorthChart';
 
 /** Money › Wallet: what you have, what you are saving for, and what you kept without trying. `live`: see walletLive.js. */
@@ -86,7 +86,6 @@ function Total({ money, today, hide, onHide, onAdd }) {
     );
   }
   const total = walletTotal(money);
-  const change = worthChange(money, today);
   const step = stepFor(total);
   const left = money.accounts.filter((a) => !counts(a));
   return (
@@ -101,16 +100,8 @@ function Total({ money, today, hide, onHide, onAdd }) {
           <Text style={ui.small}>Tap to show</Text>
         </Pressable>
       ) : (
-        <Text style={styles.total} numberOfLines={1} adjustsFontSizeToFit accessibilityLabel={`${eur(total)} in total`}>
-          {eur(total)}
-        </Text>
+        <WorthChart money={money} today={today} />
       )}
-      {!hide && change && change.by !== 0 ? (
-        <Text style={[ui.line, { color: change.by > 0 ? colors.accent2 : colors.text, marginTop: 2 }]}>
-          {change.by > 0 ? '↑' : '↓'} {eur(Math.abs(change.by))} since {shortDate(change.since)}
-        </Text>
-      ) : null}
-      {hide ? null : <WorthChart money={money} today={today} />}
       {!hide && step.next ? (
         <View style={{ marginTop: 14 }}>
           <ProgressBar value={step.progress} color={colors.gold} height={8} />
@@ -414,12 +405,11 @@ function Wishes({ today, onKept }) {
   );
 }
 
-/** Money kept without effort: quit trackers, skipped wishes, and the gym's cost per workout. `pop`: what just came in, up out of the total. */
+/** Money kept without effort: quit trackers and skipped wishes. `pop`: what just came in, up out of the total. */
 function Kept({ nowMs, today, pop, onPopped }) {
   const { state } = useStore();
   const kept = autoSaved(state, nowMs);
-  const gym = costPerWorkout(state, today);
-  if (!kept.total && !gym) return null;
+  if (!kept.total) return null;
   const moved = Math.min(kept.total, state.money.movedKept || 0);
   // What it paid for, the latest ones by name.
   const all = state.money.treats || [];
@@ -463,17 +453,11 @@ function Kept({ nowMs, today, pop, onPopped }) {
         </View>
       ))}
       {moved > spent ? <Text style={ui.small}>{eur(moved - spent)} of it already went to your goals.</Text> : null}
-      {gym ? (
-        <Text style={ui.small}>
-          🏋️ Gym {eur(gym.fee)} a month{gym.each != null ? ` · ${eur(gym.each)} per workout so far (${gym.workouts})` : ' · no workouts yet this month'}
-        </Text>
-      ) : null}
     </Card>
   );
 }
 
 const styles = StyleSheet.create({
-  total: { color: colors.text, fontSize: 44, marginTop: 2, ...numBold },
   hidden: { alignSelf: 'flex-start', minHeight: MIN_TAP, marginTop: 6 },
   // The total sits at the edge of the screen: what comes up out of it leans in.
   pop: { ...StyleSheet.absoluteFill, left: -80 },

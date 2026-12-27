@@ -232,9 +232,11 @@ test('every key Snapshot.swift reads is there, of the right kind', () => {
 test('every action the watch sends is known here', () => {
   const phoneLink = readSource('targets/watch/PhoneLink.swift');
   assert.deepEqual([...new Set([...phoneLink.matchAll(/"type": "(\w+)"/g)].map((m) => m[1]))].sort(), [
+    'focus',
     'habit',
     'set',
     'spend',
+    'unfocus',
     'unspend',
     'unweigh',
     'water',
@@ -350,20 +352,12 @@ test('the weight, its Undo, and numbers that can’t be one', () => {
   );
 });
 
-test('the last habit of the day, and the plan for a craving', () => {
+test('the last habit of the day', () => {
   const core = feature('program').coreFor(weighing, WEIGH_DAY);
   const oneLeft = { ...weighing, completions: { ...weighing.completions, [WEIGH_DAY]: core.slice(1) } };
   shot = watchData.watchSnapshot(oneLeft, WEIGH_DAY);
   assert.ok(!shot.alter.done.some((l) => l.includes('{habit}')), shot.alter.done[0]);
   for (const voice of feature('alterLines').VOICES) assert.ok(!voice.done.some((l) => /\{/.test(l)));
-  // the plan: the only one there is, or the one it is the hour of
-  const quits = weighing.quits.map((x) => ({ ...x, plan: undefined }));
-  assert.equal(watchData.watchSnapshot({ ...weighing, quits: quits }, WEIGH_DAY).instead, undefined);
-  assert.equal(
-    watchData.watchSnapshot({ ...weighing, quits: [{ ...quits[0], plan: { pull: 'bored', instead: 'Walk' } }, quits[1]] }, WEIGH_DAY)
-      .instead,
-    'Walk',
-  );
   assert.ok(!JSON.stringify(watchData.watchSnapshot(weighing, WEIGH_DAY)).includes('null'));
 });
 
@@ -596,4 +590,36 @@ test('calories are the same numbers as on the widget', () => {
   for (const key of ['figure', 'caption', 'part', 'color', 'macros', 'label', 'amount'])
     assert.ok(new RegExp('let ' + key + ':').test(foodStruct), key);
   assert.ok(/let food: Food\?/.test(snapshotSwift));
+});
+
+test('a focus from the wrist, however late it gets here', () => {
+  const at = (time) => new Date(`2026-12-23T${time}:00`).getTime();
+  const act = (s, ...list) => ({ ...s, ...watchData.withWatchActions(s, list.map((x) => JSON.stringify({ day: TODAY, ...x })), TODAY) });
+  const start = { id: 'f1', type: 'focus', minutes: 45, at: at('17:50') };
+  const idle = { ...person, timer: null, focus: {}, focusTime: {}, watchSeen: [] };
+  const shown = (s) => watchData.watchSnapshot({ ...weighing, timer: s.timer, prefs: s.prefs ?? {} }, WEIGH_DAY).focus;
+  setNow(TODAY, '18:00');
+  assert.deepEqual(shown(idle), { minutes: 25, from: 0, ends: 0 });
+  const on = act(idle, start);
+  assert.deepEqual({ ...on.timer }, { mode: 'focus', startedAt: at('17:50'), endsAt: at('18:35'), by: 'watch' });
+  assert.deepEqual(shown(on), { minutes: 25, from: at('17:50'), ends: at('18:35') });
+  assert.equal(act(on, start).timer.endsAt, on.timer.endsAt, 'the same one twice');
+  assert.equal(act(on, { ...start, id: 'f2', minutes: 90 }).timer.endsAt, on.timer.endsAt, 'the one running goes on');
+  // stopped, there or here
+  assert.equal(act(on, { id: 'x', type: 'unfocus', from: at('17:50'), of: 'f1', at: at('18:00') }).timer, null);
+  assert.ok(act(on, { id: 'x', type: 'unfocus', from: at('12:00'), of: 'f0', at: at('18:00') }).timer, 'another one');
+  const early = act(idle, { id: 'x', type: 'unfocus', from: at('17:50'), of: 'f1', at: at('18:00') }, start);
+  assert.equal(early.timer, null, 'the end came before the start');
+  // hours later: it is a block done, once
+  setNow(TODAY, '21:00');
+  const late = act(idle, start);
+  assert.equal(late.timer, null);
+  assert.equal(late.focus[TODAY], 1);
+  assert.equal(act(late, start).focus[TODAY], 1);
+  // one that ran out on the iPhone and nobody saw still counts when the next starts
+  const next = act(on, { id: 'f3', type: 'focus', minutes: 25, at: at('20:59') });
+  assert.equal(next.focus[TODAY], 1);
+  assert.equal(next.timer.endsAt, at('21:24'));
+  for (const odd of [{ minutes: 3 }, { minutes: 500 }, { minutes: 'x' }, { at: 'x' }, { at: 5 }, { id: '' }]) assert.equal(act(idle, { ...start, ...odd }).timer, null, JSON.stringify(odd));
+  setNow('2026-12-23', '18:00');
 });

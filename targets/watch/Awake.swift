@@ -1,6 +1,6 @@
 import WatchKit
 
-/// Keeps the app going with the arm down, for what lasts a minute or two: a breath to follow, a rest to count.
+/// Keeps the app going with the arm down, for what lasts a minute or two: a rest to count.
 /// It needs "self-care" in WKBackgroundModes (Info.plist).
 final class Awake: NSObject, WKExtendedRuntimeSessionDelegate {
   private var session: WKExtendedRuntimeSession?

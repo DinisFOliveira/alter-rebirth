@@ -4,6 +4,7 @@ import * as Haptics from 'expo-haptics';
 import Frame, { accountStyles as styles, Safe, Steps } from './AccountFrame';
 import { Button, Card } from './components';
 import { askDelete, moneyStyles as ui } from './moneyUi';
+import { PHONE } from './phone';
 import { useStore } from './store';
 import { colors } from './theme';
 
@@ -71,7 +72,7 @@ export function KeyButtons({ account: a, live, onRefresh, onAgain, forget, onClo
         outline
         color={colors.danger}
         onPress={() =>
-          askDelete(`Disconnect ${a.name}?`, `The key is deleted from this iPhone and the account leaves your wallet. Nothing changes in ${a.name}.`, 'Disconnect', () => {
+          askDelete(`Disconnect ${a.name}?`, `The key is deleted from this ${PHONE} and the account leaves your wallet. Nothing changes in ${a.name}.`, 'Disconnect', () => {
             forget();
             deleteAccount(a.id);
             onClose();

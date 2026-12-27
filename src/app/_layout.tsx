@@ -5,13 +5,13 @@ import { useEffect } from 'react';
 import { GestureHandlerRootView } from 'react-native-gesture-handler';
 import { SafeAreaProvider } from 'react-native-safe-area-context';
 
+import { AlertHost } from '../features/alertBox';
 import BoardSync from '../features/BoardSync';
 import CrashScreen from '../features/CrashScreen';
 import HealthSync from '../features/HealthSync';
 import { NowProvider } from '../features/now';
 import { StoreProvider } from '../features/store';
 import { colors } from '../features/theme';
-import { WebAlertHost } from '../features/webAlert';
 import ShortcutsSync from '../features/ShortcutsSync';
 import WatchSync from '../features/WatchSync';
 import LiveTimer from '../features/LiveTimer';
@@ -60,7 +60,7 @@ export default function RootLayout() {
               }}
             />
           </Stack>
-          <WebAlertHost />
+          <AlertHost />
           <WidgetSync />
           <WatchSync />
           <ShortcutsSync />

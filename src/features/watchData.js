@@ -7,11 +7,11 @@ import { dayKey, parseDay, shiftDay } from './dates';
 import { EXERCISES } from './exercises';
 import { PLAN_HABITS, nameKey } from './habitPresets';
 import { isCounted, weekOf } from './habitWeek';
+import { FOCUS_RANGE, focusMinutes } from './life';
 import { CATEGORIES, catInfo, daySummary } from './money';
 import { phaseFor } from './plan';
 import { progression } from './progression';
-import { roughNow } from './quitRules';
-import { habitParts, isWeekly, weeklyDoneDay } from './store';
+import { habitParts, isWeekly, timerFinished, timerStopped, weeklyDoneDay } from './store';
 import { exerciseInfo, isDone, lastTime, sessionName, suggestion, warmupSets, weeksOff } from './training';
 import { addWater, showsWater, waterOn, waterTarget } from './water';
 import { isVacation } from './wellbeing';
@@ -47,7 +47,7 @@ export function watchSnapshot(state, day, { gym = day, rest = null, counts, dran
     ...food(state, day),
     ...(workout ? { workout } : {}),
     ...lastWeight(state, day),
-    ...planNow(state),
+    focus: focusNow(state),
   };
 }
 
@@ -68,11 +68,10 @@ function lastWeight(state, day) {
   return habit && last ? { weigh: { key: habit.id, kg: state.body.weights[last], ...(last === day ? { today: true } : {}) } } : {};
 }
 
-/** What you said you'd do when a quit pulls: the one it is the hour of, or the only one with a plan. */
-function planNow(state) {
-  const planned = (state.quits || []).filter((q) => q.plan?.instead);
-  const quit = roughNow(state, new Date()) ?? (planned.length === 1 ? planned[0] : null);
-  return quit ? { instead: quit.plan.instead } : {};
+/** The focus timer: how long yours is, and the one running (zeros without one). */
+function focusNow(state) {
+  const on = state.timer?.mode === 'focus' && state.timer.endsAt > Date.now();
+  return { minutes: focusMinutes(state), from: on ? state.timer.startedAt : 0, ends: on ? state.timer.endsAt : 0 };
 }
 
 /** What the alter says while something is missing ({habit} is its name) and when nothing is. By day: the watch has no bedtime lines. */
@@ -233,6 +232,8 @@ function after(state, a, today) {
   if (a.type === 'unspend') return withoutSpend(state, a);
   if (a.type === 'set') return withSet(state, a);
   if (a.type === 'water') return withWater(state, a);
+  if (a.type === 'focus') return withFocus(state, a);
+  if (a.type === 'unfocus') return withoutFocus(state, a);
   if (a.type === 'weigh') return withWeight(state, a);
   if (a.type === 'unweigh') return withoutWeight(state, a);
   if (a.type === 'habit' && typeof a.key === 'string') return withHabit(state, a);
@@ -246,6 +247,28 @@ function withWater(state, a) {
   const seen = state.watchSeen || [];
   if (!a.id || seen.includes(a.id) || !(Math.abs(a.ml) <= 2000)) return state;
   return { ...addWater(state, a.day, a.ml, 0, true), watchSeen: [...seen, a.id].slice(-SEEN) };
+}
+
+/** A focus started on the wrist. It can get here late, even after its end: then it is a block done. */
+function withFocus(state, a) {
+  const seen = state.watchSeen || [];
+  const now = Date.now();
+  const startedAt = Math.min(now, Math.round(a.at));
+  const minutes = Math.round(a.minutes);
+  if (!a.id || seen.includes(a.id) || !(startedAt > now - 7 * 24 * 60 * 60 * 1000) || !(minutes >= FOCUS_RANGE.min && minutes <= FOCUS_RANGE.max)) return state;
+  // One that ran out with nobody there to see it counts first.
+  const s = { ...state, ...(state.timer && state.timer.endsAt <= now ? timerFinished(state) : {}), watchSeen: [...seen, a.id].slice(-SEEN) };
+  if (s.timer?.mode === 'focus') return s; // the one that is running goes on
+  const next = { ...s, timer: { mode: 'focus', startedAt, endsAt: startedAt + minutes * 60 * 1000, by: 'watch' } };
+  return next.timer.endsAt <= now ? { ...next, ...timerFinished(next) } : next;
+}
+
+/** Stopped on the wrist, wherever it was started. */
+function withoutFocus(state, a) {
+  const seen = state.watchSeen || [];
+  if (state.timer?.mode === 'focus' && Math.abs(state.timer.startedAt - a.from) < 1500) return { ...state, ...timerStopped(state, Math.min(Date.now(), Math.round(a.at) || Date.now())) };
+  // It can get here before the start, which then has to stay out.
+  return !a.of || seen.includes(a.of) ? state : { ...state, watchSeen: [...seen, a.of].slice(-SEEN) };
 }
 
 const sameKg = (a, b) => a != null && Math.abs(a - b) < 0.05;
@@ -338,6 +361,8 @@ function withHabit(state, a) {
 
 /** What a list of actions from the watch (JSON, oldest first) changes in the state. */
 export function withWatchActions(state, actions, today = dayKey()) {
-  const { completions, parts, money, training, water, body, watchSeen } = actions.reduce((s, json) => after(s, parse(json), today), state);
-  return { completions, parts, money, training, ...(watchSeen === state.watchSeen ? {} : { water, watchSeen }), ...(body === state.body ? {} : { body }) };
+  const next = actions.reduce((s, json) => after(s, parse(json), today), state);
+  const { completions, parts, money, training, water, body, watchSeen } = next;
+  const timed = Object.fromEntries(['timer', 'focus', 'focusTime', 'focusLeft', 'prefs'].filter((k) => next[k] !== state[k]).map((k) => [k, next[k]]));
+  return { completions, parts, money, training, ...(watchSeen === state.watchSeen ? {} : { water, watchSeen }), ...(body === state.body ? {} : { body }), ...timed };
 }

@@ -1,5 +1,4 @@
 import { Platform, StyleSheet } from 'react-native';
-import { isThemed } from './alterStyle';
 
 /**
  * The app's highlight colour, one per level, so growing shows everywhere: `fill` is behind white text (over 4.5:1),
@@ -18,6 +17,14 @@ const ACCENTS = [
   { fill: '#B5530C', text: '#FF9F43', soft: 'rgba(255, 159, 67, 0.12)' },
   { fill: '#8A6400', text: '#FFC845', soft: 'rgba(255, 200, 69, 0.12)' },
 ];
+// The shadows warm up on the way to gold.
+const SHADOWS = [
+  ...ACCENTS.slice(0, 5),
+  { fill: '#9C2FC0', text: '#DC94FF', soft: 'rgba(190, 60, 230, 0.15)' },
+  { fill: '#BE1F82', text: '#FF8AD6', soft: 'rgba(224, 24, 154, 0.14)' },
+  { fill: '#CC362B', text: '#FF7466', soft: 'rgba(255, 106, 92, 0.13)' },
+  ...ACCENTS.slice(8),
+];
 // The themed alters bring a colour from the first level.
 const THEMED = [
   { fill: '#8A6428', text: '#DDBB85', soft: 'rgba(221, 187, 133, 0.12)' },
@@ -32,7 +39,7 @@ const THEMED = [
   { fill: '#6F6496', text: '#EDE8FF', soft: 'rgba(237, 232, 255, 0.11)' },
 ];
 /** The ten highlight colours that go with a style of alters. */
-export const accentsOf = (style) => (isThemed(style) ? THEMED : ACCENTS);
+export const accentsOf = (style) => ({ default: SHADOWS, themed: THEMED })[style] ?? ACCENTS;
 let accent = BLUE;
 
 /** Sets the highlight colour of a stage (0 to 9). app/index.tsx calls it, and mounts the screens again when it changes. */

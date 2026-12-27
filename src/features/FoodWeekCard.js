@@ -4,6 +4,7 @@ import Svg, { Circle, Line, Rect, Text as SvgText } from 'react-native-svg';
 import { Ionicons } from '@expo/vector-icons';
 import { Card } from './components';
 import { parseDay } from './dates';
+import DayPick from './DayPick';
 import { MACRO } from './diarySheets';
 import { foodWeek, weekTip } from './foodStats';
 import { eatsEnough } from './planCheck';
@@ -28,7 +29,6 @@ const weekday = (day, style) => parseDay(day).toLocaleDateString('en-GB', { week
 /** Your last seven days of food: each a bar of its meals against that day's goal, with a light when protein got there. */
 export default function FoodWeekCard({ today, onOpen }) {
   const { state } = useStore();
-  const [width, setWidth] = useState(0);
   const [sel, setSel] = useState(null); // the tapped day
   const week = foodWeek(state, today);
   const title = (
@@ -52,12 +52,8 @@ export default function FoodWeekCard({ today, onOpen }) {
   // The plan card has the scale: the two never ask for opposite things.
   const tip = weekTip(state, today, week, eatsEnough(state, today));
   const off = week.diff == null ? null : Math.round(week.diff / 10) * 10;
-  const pick = (e) => {
-    // The phone gives locationX; the browser's click only has offsetX.
-    const px = e.nativeEvent.locationX ?? e.nativeEvent.offsetX;
-    const day = week.days[Math.min(6, Math.max(0, Math.floor((px / width) * 7)))];
-    setSel(!day?.kcal || day.day === sel ? null : day.day);
-  };
+  // Without one picked, the last you logged.
+  const shown = picked ?? week.days.findLast((d) => d.kcal);
   return (
     <Card>
       {title}
@@ -77,19 +73,17 @@ export default function FoodWeekCard({ today, onOpen }) {
         ) : null}
       </View>
       <Text style={[styles.picked, !picked && styles.hint]} numberOfLines={1} adjustsFontSizeToFit accessibilityLiveRegion="polite">
-        {picked
-          ? `${weekday(picked.day, 'short')} ${parseDay(picked.day).getDate()}: ${fmt(picked.kcal)}${picked.goal ? ` of ${fmt(picked.goal)}` : ''} kcal, ${Math.round(picked.protein)} g protein${picked.part ? ' (in part)' : ''}`
-          : 'Tap a day to see it'}
+        {`${shown.day === today ? 'Today' : `${weekday(shown.day, 'short')} ${parseDay(shown.day).getDate()}`}: ${fmt(shown.kcal)}${shown.goal ? ` of ${fmt(shown.goal)}` : ''} kcal, ${Math.round(shown.protein)} g protein${shown.part ? ' (in part)' : ''}`}
       </Text>
-      <Pressable
-        style={{ height: H }}
-        onLayout={(e) => setWidth(e.nativeEvent.layout.width)}
-        onPress={pick}
-        accessibilityRole="image"
-        accessibilityLabel={week.days.map((d) => `${weekday(d.day, 'long')} ${d.kcal ? `${fmt(d.kcal)} kcal${d.hit ? ', protein reached' : ''}` : 'nothing logged'}`).join('. ')}
+      <DayPick
+        height={H}
+        sel={picked?.day ?? null}
+        onSel={setSel}
+        near={(x, width) => week.days[Math.min(6, Math.max(0, Math.floor((x / width) * 7)))]?.day}
+        label={week.days.map((d) => `${weekday(d.day, 'long')} ${d.kcal ? `${fmt(d.kcal)} kcal${d.hit ? ', protein reached' : ''}` : 'nothing logged'}`).join('. ')}
       >
-        {width > 0 ? <WeekBars week={week} width={width} sel={picked?.day} /> : null}
-      </Pressable>
+        {(width) => <WeekBars week={week} width={width} sel={picked?.day} />}
+      </DayPick>
       <View style={styles.legend}>
         {KEYS.filter(([k]) => week.days.some((d) => d.meals.some((m) => m.key === k))).map(([k, label]) => (
           <View key={k} style={styles.key}>

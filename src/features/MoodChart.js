@@ -1,8 +1,9 @@
 import React, { useState } from 'react';
-import { Pressable, StyleSheet, Text, View } from 'react-native';
+import { StyleSheet, Text, View } from 'react-native';
 import Svg, { Circle, Defs, Line, LinearGradient, Path, Stop } from 'react-native-svg';
 import { Card } from './components';
 import { dayKey, parseDay } from './dates';
+import DayPick from './DayPick';
 import { MIN_MOODS, MOOD_DAYS, moodLink, moodLook } from './moodStats';
 import { useNow } from './now';
 import { ENERGY, ENERGY_LABELS, MOOD_COLORS, MOOD_LABELS, MOODS } from './review';
@@ -32,11 +33,57 @@ function curve(points) {
     .join('');
 }
 
+const stepOf = (width) => Math.max(0, width - LEFT - RIGHT) / (MOOD_DAYS - 1);
+
+/** The drawing: a dot for each review and a line through them, a face for each height. */
+function Moods({ days, width, picked }) {
+  const step = stepOf(width);
+  const x = (i) => LEFT + i * step;
+  // The line starts and ends with the first and the last review.
+  const first = days.findIndex((d) => d.mood);
+  const last = days.findLastIndex((d) => d.mood);
+  const pieces = [];
+  days.forEach((d, i) => {
+    if (i < first || i > last || d.line == null) return;
+    // A week with no reviews is a gap, not a guess.
+    if (i === first || days[i - 1].line == null) pieces.push([]);
+    pieces[pieces.length - 1].push([x(i), yOf(d.line)]);
+  });
+  return (
+    <>
+      <Svg width={width} height={H}>
+        <Defs>
+          {/* The colour of the line is how high it is. */}
+          <LinearGradient id="moodLine" gradientUnits="userSpaceOnUse" x1="0" y1={yOf(5)} x2="0" y2={yOf(1)}>
+            {[...DOTS].reverse().map((c, i) => (
+              <Stop key={c} offset={i / 4} stopColor={c} />
+            ))}
+          </LinearGradient>
+        </Defs>
+        {[1, 2, 3, 4, 5].map((m) => (
+          <Line key={m} x1={LEFT} x2={width - RIGHT} y1={yOf(m)} y2={yOf(m)} stroke={colors.border} strokeWidth={1} />
+        ))}
+        {pieces.map((p) => (
+          <Path key={p[0][0]} d={curve(p)} stroke="url(#moodLine)" strokeWidth={4} strokeOpacity={picked ? 0.25 : 0.5} strokeLinecap="round" fill="none" />
+        ))}
+        {picked ? <Line x1={x(days.indexOf(picked))} x2={x(days.indexOf(picked))} y1={4} y2={H - 4} stroke={colors.muted} strokeWidth={1} strokeDasharray="3,3" /> : null}
+        {days.map((d, i) =>
+          d.mood ? <Circle key={d.day} cx={x(i)} cy={yOf(d.mood)} r={d === picked ? 6.5 : 4} fill={DOTS[d.mood - 1]} stroke={d === picked ? '#FFFFFF' : colors.card} strokeWidth={d === picked ? 2 : 1.5} /> : null
+        )}
+      </Svg>
+      {MOODS.map((m, i) => (
+        <Text key={m} style={[styles.axis, { top: yOf(i + 1) - 10 }]} maxFontSizeMultiplier={1}>
+          {m}
+        </Text>
+      ))}
+    </>
+  );
+}
+
 /** How the last month felt, from your reviews, and the one thing your good days have in common. */
 export default function MoodChart() {
   const { state } = useStore();
   const today = dayKey(useNow());
-  const [width, setWidth] = useState(0);
   const [sel, setSel] = useState(null); // the tapped day
   const look = moodLook(state, today);
 
@@ -51,27 +98,11 @@ export default function MoodChart() {
 
   const link = moodLink(state, today);
   const { days, avg, up } = look;
-  const step = Math.max(0, width - LEFT - RIGHT) / (MOOD_DAYS - 1);
-  const x = (i) => LEFT + i * step;
   const picked = days.find((d) => d.day === sel && d.mood);
-  // The line starts and ends with the first and the last review.
-  const first = days.findIndex((d) => d.mood);
-  const last = days.findLastIndex((d) => d.mood);
-  const pieces = [];
-  days.forEach((d, i) => {
-    if (i < first || i > last || d.line == null) return;
-    // A week with no reviews is a gap, not a guess.
-    if (i === first || days[i - 1].line == null) pieces.push([]);
-    pieces[pieces.length - 1].push([x(i), yOf(d.line)]);
-  });
-
-  const pick = (e) => {
-    // The phone gives locationX; the browser's click only has offsetX.
-    const px = e.nativeEvent.locationX ?? e.nativeEvent.offsetX;
-    if (!(step > 0) || !Number.isFinite(px)) return;
-    const at = (px - LEFT) / step;
-    const near = days.map((d, i) => ({ d, far: Math.abs(i - at) })).filter((n) => n.d.mood).sort((a, b) => a.far - b.far)[0];
-    setSel(near.d.day === sel ? null : near.d.day);
+  const shown = picked ?? days.findLast((d) => d.mood);
+  const near = (px, width) => {
+    const at = (px - LEFT) / stepOf(width);
+    return days.map((d, i) => ({ d, far: Math.abs(i - at) })).filter((n) => n.d.mood).sort((a, b) => a.far - b.far)[0].d.day;
   };
 
   return (
@@ -89,45 +120,11 @@ export default function MoodChart() {
         {up >= 0.2 ? <Text style={styles.up}>↑ {up.toFixed(1)} on last month</Text> : null}
       </View>
       <Text style={[styles.picked, !picked && styles.hint]} accessibilityLiveRegion="polite">
-        {picked ? `${dayText(picked.day, today)}  ${MOODS[picked.mood - 1]} ${MOOD_LABELS[picked.mood - 1]}${picked.energy ? `  ${ENERGY[picked.energy - 1]} ${ENERGY_LABELS[picked.energy - 1]}` : ''}` : 'Tap a day to see it'}
+        {`${dayText(shown.day, today)}  ${MOODS[shown.mood - 1]} ${MOOD_LABELS[shown.mood - 1]}${shown.energy ? `  ${ENERGY[shown.energy - 1]} ${ENERGY_LABELS[shown.energy - 1]}` : ''}`}
       </Text>
-      <Pressable
-        style={{ height: H }}
-        onLayout={(e) => setWidth(e.nativeEvent.layout.width)}
-        onPress={pick}
-        accessibilityRole="image"
-        accessibilityLabel={`Your mood in the last ${MOOD_DAYS} days: ${avg.toFixed(1)} out of 5 on average, from ${look.count} reviews`}
-      >
-        <View pointerEvents="none">
-          {width > 0 ? (
-            <Svg width={width} height={H}>
-              <Defs>
-                {/* The colour of the line is how high it is. */}
-                <LinearGradient id="moodLine" gradientUnits="userSpaceOnUse" x1="0" y1={yOf(5)} x2="0" y2={yOf(1)}>
-                  {[...DOTS].reverse().map((c, i) => (
-                    <Stop key={c} offset={i / 4} stopColor={c} />
-                  ))}
-                </LinearGradient>
-              </Defs>
-              {[1, 2, 3, 4, 5].map((m) => (
-                <Line key={m} x1={LEFT} x2={width - RIGHT} y1={yOf(m)} y2={yOf(m)} stroke={colors.border} strokeWidth={1} />
-              ))}
-              {pieces.map((p) => (
-                <Path key={p[0][0]} d={curve(p)} stroke="url(#moodLine)" strokeWidth={4} strokeOpacity={picked ? 0.25 : 0.5} strokeLinecap="round" fill="none" />
-              ))}
-              {picked ? <Line x1={x(days.indexOf(picked))} x2={x(days.indexOf(picked))} y1={4} y2={H - 4} stroke={colors.muted} strokeWidth={1} strokeDasharray="3,3" /> : null}
-              {days.map((d, i) =>
-                d.mood ? <Circle key={d.day} cx={x(i)} cy={yOf(d.mood)} r={d === picked ? 6.5 : 4} fill={DOTS[d.mood - 1]} stroke={d === picked ? '#FFFFFF' : colors.card} strokeWidth={d === picked ? 2 : 1.5} /> : null
-              )}
-            </Svg>
-          ) : null}
-          {MOODS.map((m, i) => (
-            <Text key={m} style={[styles.axis, { top: yOf(i + 1) - 10 }]} maxFontSizeMultiplier={1}>
-              {m}
-            </Text>
-          ))}
-        </View>
-      </Pressable>
+      <DayPick height={H} sel={picked?.day ?? null} onSel={setSel} near={near} label={`Your mood in the last ${MOOD_DAYS} days: ${avg.toFixed(1)} out of 5 on average, from ${look.count} reviews`}>
+        {(width) => <Moods days={days} width={width} picked={picked} />}
+      </DayPick>
       <View style={styles.dates}>
         <Text style={styles.muted}>{dayText(days[0].day, today).split(' ').slice(1).join(' ')}</Text>
         <Text style={styles.muted}>Today</Text>

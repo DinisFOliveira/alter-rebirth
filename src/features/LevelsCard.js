@@ -2,7 +2,7 @@ import React, { useState } from 'react';
 import { Pressable, Text, View } from 'react-native';
 import { Card } from './components';
 import { STREAK_BLOCK, STREAK_XP, programStatus } from './program';
-import { CORE_XP, EXTRA_MAX, FOCUS_MAX, FOCUS_STEP, FULL_WORKOUT, RULES, progression, ruleSetOn } from './progression';
+import { CORE_XP, EXTRA_MAX, FOCUS_MAX, FOCUS_STEP, FULL_WORKOUT, RULES, progression, ruleSetOn, SOCIAL_MISS } from './progression';
 import { gentleNext, strikesFrom } from './gentle';
 import { BAD_DAY_EVERY } from './wellbeing';
 import { useNow } from './now';
@@ -29,6 +29,7 @@ function rulesText(rules, name) {
             ? `${RULES.strikesToRelapse} strikes = relapse: ${name} loses up to ${rules.relapseMax} XP, and can drop a level.`
             : `${RULES.strikesToRelapse} strikes = relapse: ${name} falls back to the start of the previous level, and can lose its evolution.`,
           `${RULES.healAfter} perfect days in a row heal one strike.`,
+          `A week that ends without its challenge costs ${SOCIAL_MISS} XP.`,
           ...(rules.shared ? [`Call it a rough day on Today, once every ${BAD_DAY_EVERY} days, and nothing can be lost: no XP, no strike.`] : []),
         ]),
   ];
@@ -98,7 +99,7 @@ export default function LevelsCard() {
             `Perfect days in a row multiply that day's XP: +${Math.round(RULES.streakBonus * 100)}% per day, up to ×${RULES.maxMultiplier}.`,
             `Every ${STREAK_BLOCK} perfect days in a row give +${STREAK_XP} XP. A missed day starts the count again; a rough day with its few habits done or a vacation pauses it.`,
             ...rulesText(ruleSetOn(state, starts ?? today), state.alterName),
-            'Each level up is a new alter, up to level 10. Each level needs more XP than the last. Today is only judged once it ends.',
+            'Today is only judged once it ends.',
           ].map((t) => (
             <Text key={t} style={styles.rule}>
               • {t}
