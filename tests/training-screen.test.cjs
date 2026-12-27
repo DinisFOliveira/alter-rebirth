@@ -99,3 +99,20 @@ test('a swap after sets were ticked can be taken back', () => {
   assert.deepEqual(workout().exercises[0], before[0]);
   assert.equal(workout().exercises.length, before.length);
 });
+
+test('changing a program you do not follow leaves you on yours', () => {
+  const save = (id) => {
+    inWorkout();
+    let closed = false;
+    const sheet = draw(feature('ProgramSheet').default, { visible: true, start: { view: 'edit', id }, onClose: () => (closed = true) });
+    const programs = sheet.find((x) => typeof x.type === 'function');
+    slots = [];
+    const editor = draw(programs.type, programs.props).find((x) => x.props.onSave);
+    editor.props.onSave({ ...editor.props.view.draft, name: 'New name' });
+    assert.equal(planOf(id).name, 'New name');
+    assert.equal(app.state().training.programId, 'p1');
+    return closed;
+  };
+  assert.equal(save('p1'), true);
+  assert.equal(save('p2'), false, 'back to the list, where the change is');
+});
