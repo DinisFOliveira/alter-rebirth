@@ -55,7 +55,7 @@ export function HabitBody({ habit: opened, onClose, onEdit }) {
     <SheetScroll header={<SheetTitle onClose={onClose}>{habit.name}</SheetTitle>} contentStyle={styles.body}>
       <Hero habit={habit} stats={s} width={width} />
 
-      {s.total ? <StrengthChart key={habit.id} series={s.series} id={habit.id} color={color} width={width} today={today} /> : null}
+      {s.total ? <StrengthChart key={habit.id} series={s.series} id={habit.id.replace(/\W/g, '')} color={color} width={width} today={today} /> : null}
 
       <View
         style={styles.block}
