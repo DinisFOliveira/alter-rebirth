@@ -1,6 +1,6 @@
-/** Playing without losing anything, offered when the hard rules keep knocking you down (pure logic). The rules are in progression.js. */
+/** Playing without losing anything: in your first week, and offered when the hard rules keep knocking you down (pure logic). The rules are in progression.js. */
 import { shiftDay } from './dates';
-import { NEW_RULES, ruleSetOn } from './progression';
+import { NEW_RULES, RULE_SETS, ruleSetOn } from './progression';
 
 /** This many relapses in this many days: at that point the rules take more than you can win back. */
 export const FALLS = 3;
@@ -23,6 +23,19 @@ export function withGentle(xpRules, on, from) {
   const before = (xpRules || []).filter((e) => e.from < from);
   const key = on ? 'gentle' : NEW_RULES;
   return before.at(-1)?.key === key ? before : [...before, { from, key, soft: true }];
+}
+
+/** The rules someone new starts with: a week to learn the app with nothing to lose, then strikes. */
+const LEARNING = 7;
+export const newRules = (day) => [
+  { from: day, key: 'gentle', soft: true },
+  { from: shiftDay(day, LEARNING), key: NEW_RULES, soft: true },
+];
+
+/** In that first week: the day strikes start. Null once they have, or if you chose otherwise. */
+export function strikesFrom(state, today) {
+  if (!ruleSetOn(state, today).gentle) return null;
+  return (state.program?.xpRules || []).find((e) => e.from > today && !RULE_SETS[e.key]?.gentle)?.from ?? null;
 }
 
 /** Is it on, or will it be from tomorrow? For the switch in Settings. */

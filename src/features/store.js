@@ -20,7 +20,7 @@ import { shiftTime } from './clock';
 import { everyOf, movesCharges, nextCharge } from './costDays';
 import { followNights, sleepMinutes, stepBedtime } from './sleep';
 import { EMPTY_MONEY, autoSaved, guessCat, subCharges, withCare } from './money';
-import { withGentle } from './gentle';
+import { newRules, withGentle } from './gentle';
 import { focusTimeOn, moneySaved, withBlock } from './life';
 import { blockHours, withLeft } from './focusRules';
 import { withMembers } from './board';
@@ -87,7 +87,7 @@ const makeProgram = (startDay, coreIds) => ({
   planCore: true,
   coreIds,
   coreHistory: [{ from: startDay, ids: coreIds }],
-  xpRules: [{ from: startDay, key: NEW_RULES, soft: true }],
+  xpRules: newRules(startDay),
 });
 
 /** New core habits from today on; today's earlier change (if any) is replaced. */

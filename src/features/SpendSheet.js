@@ -23,7 +23,7 @@ const RUNS = [7, 14, 30, 60, 100, 200, 365];
 export function cheerControl(before, after, today) {
   const { run } = controlRun(after, today);
   if (run > controlRun(before, today).run && RUNS.includes(run)) {
-    celebrate({ key: `control-${run}-${today}`, emoji: '💸', title: `${run} days in control`, sub: 'Your money does what you say.' });
+    celebrate({ key: `control-${run}-${today}`, emoji: '💸', title: `${run} days in control`, sub: 'Within budget every day' });
   }
 }
 

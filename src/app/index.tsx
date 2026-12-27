@@ -359,7 +359,7 @@ export default function Home() {
   const won = inView && !cheer ? challengeToCheer(state, today) : null;
   useEffect(() => {
     if (!won) return;
-    celebrate({ key: `challenge-${won.key}`, emoji: won.emoji, title: won.title, sub: 'Challenge complete. Not many people get here.' });
+    celebrate({ key: `challenge-${won.key}`, emoji: won.emoji, title: won.title, sub: 'Challenge complete' });
     setPref('challengesCheered', [...(state?.prefs?.challengesCheered || []), won.key]);
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [won?.key]);
