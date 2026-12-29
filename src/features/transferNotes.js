@@ -143,7 +143,8 @@ export function readActivity(text, today) {
     const amounts = [...line.matchAll(SIGNED)].map((m) => ({ way: m[1] === '+' ? 'in' : 'out', amount: amountOf(m[2]) }));
     signed.push(...amounts);
     if (!card) continue;
-    card.own.push(...amounts);
+    // Below its last line comes the next one, and that can be a purchase.
+    if (!card.settled) card.own.push(...amounts);
     if (SETTLED.test(words)) card.settled = true;
     else if (!on && !head && !amounts.length && !card.settled) card.lines.push(line);
   }

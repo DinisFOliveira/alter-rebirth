@@ -196,7 +196,7 @@ function SetUpSent({ onClose, onBack }) {
           { icon: 'text', tint: '#FF9500', text: 'Extract text from *Screenshot*' },
           { icon: 'flash', tint: '#7B4DFF', text: 'Read *Title* *Text from Image*' },
         ]}
-        note="On the Atividade page it reads everything on the screen: what is missing goes in, and what is already here isn’t counted twice."
+        note="Forgot one? Tap on the Atividade page: it reads everything on the screen, adds what is missing and counts nothing twice."
         openLabel="New shortcut"
         onOpen={newShortcut}
       />
