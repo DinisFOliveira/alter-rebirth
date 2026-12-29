@@ -144,6 +144,9 @@ test('the activity page: every one on its day, whatever order the picture was re
   assert.equal(notes.readActivity(ACTIVITY.join('\n'), '2026-12-29')[0].desc, 'cinema');
   assert.deepEqual(got([...ACTIVITY.filter((l) => !l.includes('€')), ...sums.slice(1)]).map((c) => c[0]), ['in', 'in'], 'one amount missing: none of those is guessed');
   assert.deepEqual(got(['Enviou dinheiro para', '- 3 €', 'Rita', 'Enviado']), [], 'no day on the screen');
+  const shop = ['Compra em', 'Loja', '- 12,30 €', 'Pago'];
+  assert.deepEqual(got([...ACTIVITY.slice(0, 10), ...shop, ...ACTIVITY.slice(10)]), want, 'something else among them changes none');
+  assert.deepEqual(got(['Hoje', 'Enviou dinheiro para', 'Rita', 'Enviado', 'Compra em', 'Loja', 'Pago', '- 3 €', '- 12,30 €']), [], 'which amount is whose? Not guessed');
   assert.deepEqual(got(['Hoje', 'Enviou dinheiro para', '- 3 €', 'Rita', 'Cancelado']), []);
   assert.equal(got(['31 dezembro', 'Recebeu dinheiro de', '+ 3 €', 'Rita', 'Recebido'], '2027-01-02')[0][3], '2026-12-31');
   assert.equal(notes.readActivity(SENT, '2026-12-29'), null);
