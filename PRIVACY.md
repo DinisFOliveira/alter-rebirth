@@ -16,7 +16,7 @@ Your habits, workouts, food, weight, sleep, mood, notes, money and everything el
 
 **The camera** only reads barcodes on food. No pictures are kept or sent.
 
-**Payments and transfers that log themselves** only do so if you set it up in Apple's Shortcuts app. Shortcuts then hands the app the amount, the place and the name of the card of an Apple Pay payment, or the title and words of a notification from MB WAY. The app reads them on the iPhone, keeps the amount, the name and the day in your money page, and forgets the rest. A notification with an amount it can't place waits for you to say what it was. Phone numbers are cut to their last three digits.
+**Payments and transfers that log themselves** only do so if you set it up in Apple's Shortcuts app. Shortcuts then hands the app the amount, the place and the name of the card of an Apple Pay payment, the title and words of a notification from MB WAY, or the words on the screen when you tap the back of the iPhone twice. The app reads them on the iPhone, keeps the amount, the name and the day in your money page, and forgets the rest. No picture of the screen gets to the app. A notification with an amount it can't place waits for you to say what it was. Phone numbers are cut to their last three digits.
 
 **Reminders** are made on the iPhone itself, not sent from a server.
 
