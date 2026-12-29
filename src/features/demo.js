@@ -512,7 +512,7 @@ function makeUp(seed, now, share) {
   log.sort((a, b) => (a.day < b.day ? -1 : a.day > b.day ? 1 : 0));
   for (const e of log) delete noSpend[e.day];
   const got = heard.filter((e) => e.back);
-  const ways = [{ app: 'mbway', acc: 'demo-card', heard: heard.reduce((n, e) => Math.max(n, e.at), 0) }];
+  const ways = [{ app: 'mbway', acc: 'demo-card', heard: got.reduce((n, e) => Math.max(n, e.at), 0), tapped: heard.reduce((n, e) => (e.cat ? Math.max(n, e.at) : n), 0) }];
 
   const training = { sessions, programs: [program], programId: program.id, rests: { 'Romanian deadlift': 150 } };
 

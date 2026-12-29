@@ -13,12 +13,12 @@ import { useNow } from './now';
 import { accountOf, payable } from './payFrom';
 import { HAS_SHORTCUTS } from './phone';
 import { ShortcutSteps } from './PaySheet';
-import { NEW_SHORTCUTS } from './shortcutsApp';
+import { NEW_SHORTCUTS, newShortcut } from './shortcutsApp';
 import { useStore } from './store';
 import { colors, numBold } from './theme';
 import { movedIn, wayOf } from './transferNotes';
 
-/** The only one whose notifications the app can read, so far. */
+/** The only one whose words the app can read, so far. */
 const READS = 'mbway';
 
 const STEPS = [
@@ -31,20 +31,29 @@ const STEPS = [
   'Tap *ⓘ*, open *Privacy* and turn on *Allow Running When Locked*.',
   'Tap *▶\uFE0E* once. If it asks, choose *Always Allow*. Come back here: the app says when it arrived.',
 ];
+const SCREEN_STEPS = [
+  'Tap *New shortcut* below. If it asks what it should do, tap *Edit* at the top.',
+  'In the search at the bottom type *screenshot*, and tap *Take Screenshot*.',
+  'Type *extract text*, and tap *Extract Text from Image*.',
+  'Type *transfer*, and tap *Read a transfer*. Tap *Message*, then *Select Variable*, then *Text from Image*.',
+  'Tap the name at the top and call it *MB WAY*. Then close it.',
+  'Now, in the iPhone’s *Settings*: *Accessibility*, *Touch*, *Back Tap*, *Double Tap*. Pick *MB WAY*, near the end of the list.',
+  'In MB WAY, open *Atividade* and tap the back of the iPhone twice. If it asks, choose *Always Allow*. Come back here: the app says what it read.',
+];
 
 /** An app that moves money but has none of its own, like MB WAY: the account it is linked to, and what it sent and received. */
 export default function WayAccount({ app, onClose, onBack, onAccount }) {
   const { state, setWay } = useStore();
   const openTab = useContext(TabContext);
   const today = dayKey(useNow());
-  const [setUp, setSetUp] = useState(false);
+  const [setUp, setSetUp] = useState(null); // which guide is open: 'got' or 'sent'
   const info = appInfo(app);
   const way = wayOf(state.money, app);
   const linked = accountOf(state.money, way?.acc);
   const list = payable(state.money);
   const { sent, got, list: moves } = movedIn(state.money, app, today.slice(0, 7));
 
-  if (setUp) return <SetUp onClose={onClose} onBack={() => setSetUp(false)} />;
+  if (setUp) return <SetUp which={setUp} onClose={onClose} onBack={() => setSetUp(null)} />;
   const remove = () =>
     askDelete(`Remove ${info.name}?`, 'What it sent and received stays in your spends.', 'Remove', () => {
       setWay(app, null);
@@ -79,22 +88,28 @@ export default function WayAccount({ app, onClose, onBack, onAccount }) {
         </View>
       </Card>
 
-      {app !== READS || !HAS_SHORTCUTS ? null : NEW_SHORTCUTS ? (
+      {app === READS && HAS_SHORTCUTS ? (
         <LinkList
           items={[
-            {
-              key: 'auto',
+            NEW_SHORTCUTS && {
+              key: 'got',
               icon: 'flash',
               color: colors.gold,
-              label: `Log ${info.name} by itself`,
+              label: 'What you receive, by itself',
               sub: way?.heard ? `Works. The last one came ${heardText(way.heard, today)}` : 'Set up once, in Shortcuts',
-              onPress: () => setSetUp(true),
+              onPress: () => setSetUp('got'),
             },
-          ]}
+            {
+              key: 'sent',
+              icon: 'phone-portrait',
+              color: colors.accentText,
+              label: 'What you send, with two taps',
+              sub: way?.tapped ? `Works. Last used ${heardText(way.tapped, today)}` : 'On the back of the iPhone. Set up once',
+              onPress: () => setSetUp('sent'),
+            },
+          ].filter(Boolean)}
         />
-      ) : (
-        <Text style={[ui.small, styles.note]}>With iOS 27 or later, {info.name} can log itself.</Text>
-      )}
+      ) : null}
 
       {moves.length ? (
         <Card>
@@ -150,9 +165,10 @@ function Sent({ e, today, onPress }) {
   );
 }
 
-function SetUp({ onClose, onBack }) {
+function SetUp({ which, onClose, onBack }) {
+  if (which === 'sent') return <SetUpSent onClose={onClose} onBack={onBack} />;
   return (
-    <Frame title="Log MB WAY by itself" onClose={onClose} onBack={onBack}>
+    <Frame title="What you receive" onClose={onClose} onBack={onBack}>
       <ShortcutSteps
         lead="A friend pays you back and it is already here, without opening the app. You set it up once, in about 2 minutes."
         steps={STEPS}
@@ -161,9 +177,30 @@ function SetUp({ onClose, onBack }) {
           { icon: 'notifications', tint: '#FF3B30', text: 'When I receive a notification from *MB WAY*' },
           { icon: 'flash', tint: '#7B4DFF', text: 'Read *Title* *Body*' },
         ]}
-        note="MB WAY has to be allowed to send you notifications. When the app isn’t sure what one says, it asks you."
+        note="MB WAY has to be allowed to send you notifications. They don’t say who sent it: two taps on its Atividade page fill in the names."
       />
       <Safe>The words of a notification are read on your iPhone and then forgotten. Only the amount, the name and the day stay, in your money page.</Safe>
+    </Frame>
+  );
+}
+
+function SetUpSent({ onClose, onBack }) {
+  return (
+    <Frame title="What you send" onClose={onClose} onBack={onBack}>
+      <ShortcutSteps
+        lead="MB WAY tells no app when you send money. So, with its green paper plane on the screen, tap the back of your iPhone twice and it is logged."
+        steps={SCREEN_STEPS}
+        label="Three blocks: take a screenshot, extract text from it, and read the text"
+        blocks={[
+          { icon: 'scan', tint: '#34C759', text: 'Take *Screenshot*' },
+          { icon: 'text', tint: '#FF9500', text: 'Extract text from *Screenshot*' },
+          { icon: 'flash', tint: '#7B4DFF', text: 'Read *Title* *Text from Image*' },
+        ]}
+        note="On the Atividade page it reads everything on the screen: what is missing goes in, and what is already here isn’t counted twice."
+        openLabel="New shortcut"
+        onOpen={newShortcut}
+      />
+      <Safe>The picture is read on your iPhone and not kept. Only the amount, the name and the day stay, in your money page.</Safe>
     </Frame>
   );
 }
@@ -173,5 +210,4 @@ const styles = StyleSheet.create({
   sum: { fontSize: 26, ...numBold },
   actions: { flexDirection: 'row', gap: 10, marginTop: 14 },
   name: { color: colors.text, fontSize: 15, fontWeight: '600' },
-  note: { textAlign: 'center', marginTop: 0, marginBottom: 14 },
 });

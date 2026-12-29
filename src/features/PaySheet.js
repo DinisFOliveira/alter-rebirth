@@ -80,8 +80,8 @@ function PayBody({ onClose }) {
   );
 }
 
-/** How to set up an automation: what it is good for, step by step, and how it looks when it is done. Words between stars are on the screen. */
-export function ShortcutSteps({ lead, steps, label, blocks, note }) {
+/** How to set up a shortcut: what it is good for, step by step, and how it looks when it is done. Words between stars are on the screen. */
+export function ShortcutSteps({ lead, steps, label, blocks, note, openLabel = OPEN_LABEL, onOpen = openShortcuts }) {
   return (
     <>
       <Text style={styles.lead}>{lead}</Text>
@@ -106,7 +106,7 @@ export function ShortcutSteps({ lead, steps, label, blocks, note }) {
           </React.Fragment>
         ))}
       </View>
-      {Platform.OS === 'web' ? null : <Button label={OPEN_LABEL} onPress={openShortcuts} style={{ marginTop: 18 }} />}
+      {Platform.OS === 'web' ? null : <Button label={openLabel} onPress={onOpen} style={{ marginTop: 18 }} />}
       <Text style={styles.note}>{note}</Text>
     </>
   );

@@ -48,7 +48,7 @@ export default function ShortcutsSync() {
       // Spends and transfers both end up in the money page, one after the other.
       const withMoney = (s) => {
         const paid = { ...s, ...withSpends(s, spends) };
-        return { money: { ...paid, ...withTransfers(paid, heard.ready, heard.heard) }.money };
+        return { money: { ...paid, ...withTransfers(paid, heard) }.money };
       };
       applyShortcuts((s) => ({ ...withScreen(s, report), ...withMoney(s), ...withTicks(s, ticks), ...withAnswers(s, answers) }));
       if (ids.length || heard.ids.length || tickIds.length || answerIds.length) {
@@ -60,11 +60,11 @@ export default function ShortcutsSync() {
           native.forgetAnswers(answerIds);
         }, SAVED_MS);
       }
-      if (heard.ready.length) showToast(transfersSaid(heard.ready));
+      const moved = transfersSaid(heard);
+      if (moved && (heard.ready.length || !spends.length)) showToast(moved);
       else if (spends.length) showToast(said(latest.current, spends));
       else if (ticks.length) showToast(ticks.length === 1 ? `✓ ${ticks[0].habit.name} at ${ticks[0].time}` : `✓ ${ticks.length} habits ticked for you`);
       if (tried && !spends.length) showToast('✓ The shortcut works. There was no payment in it this time.');
-      if (heard.tried && !heard.ready.length) showToast('✓ The shortcut works. There was no transfer in it this time.');
       const at = native.takeWorkoutStart();
       const workout = at ? startedOnWatch(latest.current.training, at) : null;
       if (workout) {
@@ -76,7 +76,7 @@ export default function ShortcutsSync() {
       if (heard.odd.length) {
         const [note] = heard.odd;
         native.forgetNotes([note.id]);
-        const log = (way) => applyShortcuts((s) => withTransfers(s, [{ ...note, way, who: '' }], note.at));
+        const log = (way) => applyShortcuts((s) => withTransfers(s, { ready: [{ ...note, way, who: '' }] }));
         setTimeout(
           () =>
             showActions(note.text, [

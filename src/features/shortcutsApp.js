@@ -6,4 +6,5 @@ export const NEW_SHORTCUTS = Platform.OS !== 'ios' || !(parseInt(String(Platform
 
 /** Straight to an empty shortcut where that is the first step. */
 export const OPEN_LABEL = NEW_SHORTCUTS ? 'New shortcut' : 'Open Shortcuts';
+export const newShortcut = () => Linking.openURL('shortcuts://create-shortcut').catch(() => {});
 export const openShortcuts = () => Linking.openURL(NEW_SHORTCUTS ? 'shortcuts://create-shortcut' : 'shortcuts://').catch(() => {});
