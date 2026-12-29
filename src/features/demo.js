@@ -21,7 +21,7 @@ import { placesOf, pointsFor, pointsIn, worth } from './strongest';
 import { exerciseInfo, fromLibrary, makeSession, weekStart } from './training';
 import { STEPS, walletTotal } from './wallet';
 
-export const DEMO_VERSION = 39;
+export const DEMO_VERSION = 41;
 
 const DAYS = 135;
 const GOOD = 0.75; // of the days; on the others some things still get done, which makes it about 75% in all
@@ -437,7 +437,7 @@ function makeUp(seed, now, share) {
   const at = msAt(today, 0) - 9 * 60 * 60000;
   const accounts = [
     { id: 'demo-bank', name: 'Bank', kind: 'bank', value: r2(between(1500, 2100)), at },
-    { id: 'demo-card', name: 'Digital card', kind: 'card', value: r2(between(60, 240)), at },
+    { id: 'demo-card', name: 'Revolut', kind: 'card', app: 'revolut', value: r2(between(60, 240)), at },
     { id: 'demo-savings', name: 'Savings', kind: 'savings', value: whole(48, 60) * 50, at },
     { id: 'demo-fund', name: 'World index fund', kind: 'broker', value: r2(between(1300, 1800)), at },
     {
@@ -491,6 +491,20 @@ function makeUp(seed, now, share) {
     { id: 'demo-fund-goal', name: 'Emergency fund', target: 3000, saved: whole(40, 52) * 50, by: null },
   ];
 
+  // ----- MB WAY: linked to the card. Friends pay their share back, and get theirs -----
+  const heard = [];
+  for (const { day } of days) {
+    if (day === today || !chance(0.16)) continue;
+    const [who, cat] = pick([['Ana', 'out'], ['Rui', 'out'], ['Marta', 'food'], ['Tiago', 'transport']]);
+    heard.push({ id: id('mbway'), day, at: msAt(day, whole(660, 1380)), amount: r2(whole(8, 44) / 2), note: who, src: 'mbway', acc: 'demo-card', ...(chance(0.6) ? { back: true } : { cat }) });
+  }
+  for (const e of log) e.acc = ['food', 'out', 'transport'].includes(e.cat) ? 'demo-card' : 'demo-bank';
+  log.push(...heard.filter((e) => e.cat));
+  log.sort((a, b) => (a.day < b.day ? -1 : a.day > b.day ? 1 : 0));
+  for (const e of log) delete noSpend[e.day];
+  const got = heard.filter((e) => e.back);
+  const ways = [{ app: 'mbway', acc: 'demo-card', heard: heard.reduce((n, e) => Math.max(n, e.at), 0) }];
+
   const training = { sessions, programs: [program], programId: program.id, rests: { 'Romanian deadlift': 150 } };
 
   return {
@@ -536,7 +550,7 @@ function makeUp(seed, now, share) {
       { id: 'demo-q2', name: 'Late scrolling', startedAt: now.getTime() - 9.6 * DAY_MS, bestMs: 18 * DAY_MS, cleanMs: 26 * DAY_MS, resets: 2, plan: { pull: 'bed', instead: 'Phone in another room' } },
     ],
     money: {
-      log, noSpend, budget: 520, income: 1150, goals, accounts, worth, ticks, movedKept: 0, stepSeen: Math.max(...STEPS.filter((s) => s <= total)),
+      log, got, ways, noSpend, budget: 520, income: 1150, goals, accounts, worth, ticks, movedKept: 0, stepSeen: Math.max(...STEPS.filter((s) => s <= total)),
       subs: [
         { id: 'demo-s1', name: 'Gym', amount: 29.9, dayOfMonth: 1, since: first },
         { id: 'demo-s2', name: 'Music', amount: 7.99, dayOfMonth: 12, since: first },

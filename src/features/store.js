@@ -33,6 +33,7 @@ import { forgetT212 } from './t212';
 import { addWater } from './water';
 import { withWatch } from './watchWorkout';
 import { counts, kindInfo, walletTotal, withWorth } from './wallet';
+import { forgetAccount, withCard, withChanged, withEntries, withoutEntry } from './payFrom';
 import { EMPTY_NUTRITION, QUICK_ADD, bodyKg, entryTime, entryTotals, foodTargets, kcalGoal, mealForTime } from './nutrition';
 import { focusTicks, hadBreakfast, macrosHit, reviewTicks } from './selfTicks';
 import { withHealthExercise, withoutExercise } from './healthExercise';
@@ -1177,22 +1178,42 @@ export function StoreProvider({ children }) {
       update((s) => ({ money: { ...s.money, [key]: value } }));
     },
     /** A spend, with an optional note (where) and src ('pay' when Apple Pay logged it). Returns its id. A no-spend day stays said: it shows again if this is undone. */
-    addSpend(day, amount, cat, { note, src } = {}) {
+    addSpend(day, amount, cat, { note, src, acc } = {}) {
       const id = uid();
-      const entry = { id, day, amount, cat, ...(note ? { note } : {}), ...(src ? { src } : {}) };
-      update((s) => ({ money: { ...s.money, log: [...s.money.log, entry] } }));
+      const entry = { id, day, amount, cat, ...(note ? { note } : {}), ...(src ? { src } : {}), ...(acc ? { acc } : {}) };
+      update((s) => ({ money: withEntries(s.money, 'log', [entry]) }));
       return id;
     },
     updateSpend(id, patch) {
-      update((s) => ({
-        money: {
-          ...s.money,
-          log: s.money.log.map((e) => (e.id === id ? { ...e, ...patch } : e)),
-        },
-      }));
+      update((s) => ({ money: withChanged(s.money, 'log', id, patch) }));
     },
     deleteSpend(id) {
-      update((s) => ({ money: { ...s.money, log: s.money.log.filter((e) => e.id !== id) } }));
+      update((s) => ({ money: withoutEntry(s.money, 'log', id) }));
+    },
+    /** Money that came to you: from a friend, for something sold. See transferNotes.js. Returns its id. */
+    addGot(entry) {
+      const id = uid();
+      update((s) => ({ money: withEntries(s.money, 'got', [{ ...entry, id }]) }));
+      return id;
+    },
+    updateGot(id, patch) {
+      update((s) => ({ money: withChanged(s.money, 'got', id, patch) }));
+    },
+    deleteGot(id) {
+      update((s) => ({ money: withoutEntry(s.money, 'got', id) }));
+    },
+    /** The account of a card, by the name Apple Pay gives it ('' for payments that name none). */
+    setCard(card, acc) {
+      update((s) => ({ money: withCard(s.money, card, acc) }));
+    },
+    /** An app that moves money (MB WAY), and the account it moves it from and to. null takes it out; what it moved stays. */
+    setWay(app, patch) {
+      update((s) => {
+        const { ways } = s.money;
+        if (!patch) return { money: { ...s.money, ways: ways.filter((w) => w.app !== app) } };
+        const had = ways.some((w) => w.app === app);
+        return { money: { ...s.money, ways: had ? ways.map((w) => (w.app === app ? { ...w, ...patch } : w)) : [...ways, { app, acc: null, ...patch }] } };
+      });
     },
     /** "I spent nothing that day" (or not any more). */
     setNoSpend(day, on) {
@@ -1322,7 +1343,7 @@ export function StoreProvider({ children }) {
       update((s) => {
         const wishes = s.money.wishes.map((w) => (w.id === id ? { ...w, done: null, doneDay: null } : w));
         return {
-          money: capMoved({ ...s, money: { ...s.money, wishes, log: s.money.log.filter((e) => e.wish !== id) } }),
+          money: capMoved({ ...s, money: { ...s.money.log.filter((e) => e.wish === id).reduce((m, e) => withoutEntry(m, 'log', e.id), s.money), wishes } }),
         };
       });
     },
@@ -1333,9 +1354,11 @@ export function StoreProvider({ children }) {
     },
 
     // --- The wallet (see wallet.js). Every change keeps today's total for the chart.
-    addAccount({ name, kind, value }, today = dayKey()) {
-      const account = { id: uid(), name, kind, value: cents(value), at: Date.now() };
+    /** Returns its id. */
+    addAccount({ name, kind, value, app }, today = dayKey()) {
+      const account = { id: uid(), name, kind, ...(app ? { app } : {}), value: cents(value), at: Date.now() };
       update((s) => ({ money: withWorth({ ...s.money, accounts: [...s.money.accounts, account] }, today, { quiet: true, before: walletTotal(s.money) }) }));
+      return account.id;
     },
     /** A new value (or name) for an account you keep by hand. */
     updateAccount(id, { name, value }, today = dayKey()) {
@@ -1352,7 +1375,7 @@ export function StoreProvider({ children }) {
       }));
     },
     deleteAccount(id, today = dayKey()) {
-      update((s) => ({ money: withWorth({ ...s.money, accounts: s.money.accounts.filter((a) => a.id !== id) }, today, { quiet: true, before: walletTotal(s.money) }) }));
+      update((s) => ({ money: withWorth({ ...forgetAccount(s.money, id), accounts: s.money.accounts.filter((a) => a.id !== id) }, today, { quiet: true, before: walletTotal(s.money) }) }));
     },
     /** What an account read with a key says now (`kind`: 't212' or 'kraken'); the first time, it is added. */
     syncKeyed(kind, data, today = dayKey()) {

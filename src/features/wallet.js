@@ -2,7 +2,8 @@
  * Your wallet (pure logic): what you have, in accounts you keep up to date by hand or that update themselves:
  * Trading 212 (see t212.js), Kraken (see krakenData.js) and Tangem (see cryptoData.js).
  *
- * state.money.accounts = [{ id, name, kind, value, at }]     value in €; at: when it was last updated (ms)
+ * state.money.accounts = [{ id, name, kind, app, value, at }] value in €; at: when you last typed it, or it last updated itself (ms). Spends that
+ *   leave it change the value and not `at` (see payFrom.js); app: which one it is, see accountApps.js
  *   Kraken also has its positions, see krakenData.js
  *   Trading 212 also has { currency, demo, cash, cost, result, positions: [{ name, ticker, qty, value, result }] }
  *   and past = { day: value }, what it had at the end of each day it changed, and told, as below, for itself
@@ -12,6 +13,7 @@
  * state.money.stepSeen                                        the highest milestone already celebrated
  */
 import { addDays, dayKey, daysBetween, parseDay } from './dates';
+import { appInfo } from './accountApps';
 import { eur } from './money';
 
 /** `icon` is an Ionicon, for the app; `sf` an SF Symbol, for the widget. A colour each: the widget's bar tells them apart by it. */
@@ -20,13 +22,15 @@ export const ACCOUNT_KINDS = [
   { key: 'kraken', icon: 'cube', sf: 'cube.fill', color: '#9B7BFF', label: 'Kraken', sub: 'Your crypto there, updated by itself', auto: true },
   { key: 'tangem', icon: 'logo-bitcoin', sf: 'bitcoinsign', color: '#F7931A', label: 'Tangem', sub: 'Your crypto wallet, updated by itself', auto: true },
   { key: 'bank', icon: 'business', sf: 'building.columns.fill', color: '#2BD9A6', label: 'Bank account' },
-  { key: 'card', icon: 'card', sf: 'creditcard.fill', color: '#EA8CFF', label: 'Digital card', sub: 'Revolut, Moey, Wise…' },
+  { key: 'card', icon: 'card', sf: 'creditcard.fill', color: '#EA8CFF', label: 'Digital card', sub: 'Any other app, or a meal card' },
   { key: 'broker', icon: 'stats-chart', sf: 'chart.bar.fill', color: '#3FD0E8', label: 'Other investments', sub: 'DEGIRO, XTB, funds…' },
   { key: 'savings', icon: 'lock-closed', sf: 'lock.fill', color: '#FFC845', label: 'Savings' },
   { key: 'crypto', icon: 'logo-bitcoin', sf: 'bitcoinsign', color: '#FF7A59', label: 'Other crypto', sub: 'In another exchange, kept by hand' },
   { key: 'cash', icon: 'cash', sf: 'banknote.fill', color: '#A5E36B', label: 'Cash' },
 ];
 export const kindInfo = (key) => ACCOUNT_KINDS.find((k) => k.key === key) || ACCOUNT_KINDS[1];
+/** The same for an account of yours, in the colour of its app: two banks aren't one. */
+export const accountInfo = (a) => ({ ...kindInfo(a.kind), ...(appInfo(a.app) ? { color: appInfo(a.app).color } : {}) });
 
 const r2 = (n) => Math.round(n * 100) / 100;
 
@@ -186,7 +190,7 @@ export function accountChange(a, today, key, now = Date.now()) {
 export function shares(money) {
   const all = (money.accounts || []).filter((a) => counts(a) && a.value > 0);
   const has = all.reduce((n, a) => n + a.value, 0);
-  return all.length > 1 ? all.map((a) => ({ id: a.id, kind: a.kind, part: a.value / has })) : [];
+  return all.length > 1 ? all.map((a) => ({ id: a.id, kind: a.kind, color: accountInfo(a).color, part: a.value / has })) : [];
 }
 
 /** Days since an account was updated by hand, or null if it updates itself. */

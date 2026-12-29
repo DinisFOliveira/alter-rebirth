@@ -37,6 +37,8 @@ import ReviewToast from '../features/ReviewToast';
 import { NIGHT_SCREEN, inNight } from '../features/sleep';
 import { onSpendLink } from '../features/spendLink';
 import { useSheetOpen } from '../features/sheets';
+import GotSheet from '../features/GotSheet';
+import { accountForCard } from '../features/payFrom';
 import SpendSheet from '../features/SpendSheet';
 import AlterScreen from '../features/screens/AlterScreen';
 import MoneyScreen from '../features/screens/MoneyScreen';
@@ -220,7 +222,12 @@ export default function Home() {
   const [reviewDay, setReviewDay] = useState<string | null>(null);
   // So is logging a spend: openTab('spend'), with what it starts from (see SpendSheet).
   const [spend, setSpend] = useState<object | null>(null);
-  const openTab = (k: TabKey | 'review' | 'spend', what?: object) => {
+  const [got, setGot] = useState<object | null>(null); // and money you received: openTab('got')
+  const openTab = (k: TabKey | 'review' | 'spend' | 'got', what?: object) => {
+    if (k === 'got') {
+      setGot(what ?? {});
+      return;
+    }
     if (k === 'spend') {
       setSpend(what ?? {});
       return;
@@ -305,7 +312,7 @@ export default function Home() {
       }
       const day = dayKey();
       const cat = guessCat(state, place);
-      const entry = { day, amount, cat, note: place || undefined, src: 'pay' };
+      const entry = { day, amount, cat, note: place || undefined, src: 'pay', acc: accountForCard(state.money, '') ?? undefined };
       const id = addSpend(day, amount, cat, entry);
       const after = { ...state, money: { ...state.money, log: [...state.money.log, { ...entry, id }] } };
       showToast(`${catInfo(cat).emoji} ${eur(amount)}${place ? ` at ${place}` : ''}${leftToday(after, day)}`, { label: 'Change', onPress: () => setSpend({ entry: { ...entry, id } }) });
@@ -497,6 +504,7 @@ export default function Home() {
       ) : null}
       <ReviewSheet key={`review${worn}`} visible={reviewOpen} day={reviewDay} onClose={() => setReviewOpen(false)} />
       <SpendSheet key={`spend${worn}`} open={spend} onClose={() => setSpend(null)} />
+      <GotSheet key={`got${worn}`} open={got} onClose={() => setGot(null)} />
       <HabitCheer on={inView && !evolved} />
       <FocusCheer on={inView && !evolved} />
       <PartyHost />
