@@ -13,6 +13,7 @@ import { timeOf } from './reminderTimes';
 export const SLEEP_GOAL_MIN = 7 * 60;
 export const LATE_FROM = '01:00';
 export const LATE_TO = '05:00';
+const MORNING = '10:00';
 
 /** The night mode sleep screen. Each person can still switch it off in Reminders. */
 export const NIGHT_SCREEN = true;
@@ -22,13 +23,25 @@ export const nightStart = (state) => state.reminders?.schedule?.bed ?? shiftTime
 
 /**
  * The night screen follows the sleep times you gave (reminders.schedule: { bed, wake }), so without them it
- * never shows. It ends an hour before you get up: waking a little early isn't staying up late.
+ * never shows. It ends an hour before you get up: waking a little early isn't staying up late. And at ten in the morning
+ * at the latest: after some late nights your usual hour to get up can be past noon, and it told you to sleep at lunch.
+ * Whoever goes to bed in the morning still has it for four hours.
  */
 export function inNight(state, hhmm) {
   const t = state.reminders?.schedule;
   if (!t) return false;
   const long = minutesBetween(t.bed, t.wake);
-  return inRange(hhmm, t.bed, long > 3 * 60 ? shiftTime(t.wake, -60) : t.wake);
+  const night = long > 3 * 60 ? long - 60 : long;
+  const longest = Math.max(minutesBetween(t.bed, MORNING), 4 * 60);
+  return inRange(hhmm, t.bed, shiftTime(t.bed, Math.min(night, longest)));
+}
+
+/** You slept tonight and are up already: a night of five hours or more is in, and it ended after tonight's bedtime. */
+export function isUp(state, day, hhmm) {
+  const night = state.sleep?.[day];
+  const bed = state.reminders?.schedule?.bed;
+  if (!night || !bed || night.wake > hhmm || sleepMinutes(night) < 5 * 60) return false;
+  return minutesBetween(night.wake, hhmm) <= minutesBetween(bed, hhmm);
 }
 
 /** Whether your alter is in bed: the night you gave, or seven hours from your usual bedtime until you give one. */

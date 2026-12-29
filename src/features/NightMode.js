@@ -7,7 +7,7 @@ import { stageIndexFor, wornStage } from './alter';
 import { Button } from './components';
 import { addDays, dayKey } from './dates';
 import { inRange, nowHHMM } from './clock';
-import { LATE_FROM, LATE_TO, NIGHT_SCREEN, inNight } from './sleep';
+import { LATE_FROM, LATE_TO, NIGHT_SCREEN, inNight, isUp } from './sleep';
 import SupportSheet from './SupportSheet';
 import { useNow } from './now';
 import { progression } from './progression';
@@ -43,7 +43,7 @@ export default function NightMode() {
   }, [late, now, hhmm, noteLateNight]);
 
   const off = !!state.reminders?.nightOff;
-  const show = NIGHT_SCREEN && !off && inNight(state, hhmm) && now.getTime() >= snoozedUntil;
+  const show = NIGHT_SCREEN && !off && inNight(state, hhmm) && !isUp(state, dayKey(now), hhmm) && now.getTime() >= snoozedUntil;
   if (!show) return <SupportSheet visible={support} onClose={() => setSupport(false)} />;
 
   const goingToSleep = () => {
