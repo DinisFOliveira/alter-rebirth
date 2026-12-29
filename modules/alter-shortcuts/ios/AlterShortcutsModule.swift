@@ -28,6 +28,15 @@ public class AlterShortcutsModule: Module {
       ShortcutsBridge.shared.forget(ids)
     }
 
+    // What MB WAY's notifications said (features/transferNotes.js).
+    Function("waitingNotes") { () -> [String] in
+      ShortcutsBridge.shared.waitingNotes()
+    }
+
+    Function("forgetNotes") { (ids: [String]) in
+      ShortcutsBridge.shared.forgetNotes(ids)
+    }
+
     // The habits the action "Habit done" lets you pick, and the ones it ticked while JavaScript wasn't there.
     Function("setHabits") { (names: [String]) in
       ShortcutsBridge.shared.setHabits(names)
