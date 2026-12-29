@@ -21,7 +21,7 @@ export const wayOf = (money, app) => (money?.ways || []).find((w) => w.app === a
 
 const AMOUNT = /(?:€|\beur\b) ?(\d[\d.,]*(?: \d{3})*(?:[.,]\d{1,2})?)|(\d[\d.,]*(?: \d{3})*(?:[.,]\d{1,2})?) ?(?:€|\beur(?:os?)?\b)/gi;
 /** A number that isn't what moved. */
-const NOT_IT = /(saldo|limite|balance|limit|taxa|custo|comiss\S*|fee)\D{0,14}$/i;
+const NOT_IT = /(saldo|limite|balance|limit|taxa|custo|comiss\S*|fee)[^\d\n]{0,14}\n?$/i;
 const amountOf = (digits) => parseAmount(digits.replace(/[.,]+$/, ''));
 
 function amountIn(text) {
@@ -39,6 +39,8 @@ const plain = (s) => s.toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g
 const NOTHING = /rever e enviar|valor a enviar|pediu|pedido|solicit|request|codigo|\bcode\b|\bpin\b|recus|cancel|expir|falh|sem sucesso|nao foi possivel|insuficiente|declin|fail|pendente|pending|aguarda|por aceitar|a aceitar|confirme|para autorizar|autorize|relembr|promo|campanha|oferta|ganhe/;
 // Checked in this order, on the words without accents.
 const RULES = [
+  // Under this one there is an advert, and it can say anything.
+  ['out', /^enviou \d[\d.,]* ?€ (?:a|ao) /m],
   // Someone said yes to money you asked for: it is here.
   ['in', /aceit\w+ o (?:seu|teu) pedido|pedido de dinheiro aceite|accepted your request/],
   ['nothing', NOTHING],
@@ -55,7 +57,8 @@ const WHO = {
   in: [/(?:^|[.\n:!] ?)(?:o |a )?([^\n.:!€]{2,40}?) (?:enviou|sent|aceitou|accepted|devolveu)/i, /\b(?:de|do|da|from)\s+(?!€|\d+[.,\d]*\s?(?:€|eur))([^\n,.!€]{2,40})/i],
   out: [
     /^enviou\s[^\n]*€\s(?:a|ao|à)\s([^\n.!]{2,40})/im,
-    /\b(?:para|to|em|no|na|at)\s+(?:o |a )?(?!€|sua|tua|your)([^\n,.!€]{2,40})/i,
+    /^para\n([^\n]{2,40})/im,
+    /\b(?:para|to|em|no|na|at)\s+(?:o |a )?(?!€|sua|tua|your|conta\b)([^\n,.!€]{2,40})/i,
     /\b(?:ao|à)\s+([^\n,.!€]{2,40})/i,
   ],
 };
@@ -72,7 +75,7 @@ function nameOf(raw) {
 const whoIn = (text, way) => WHO[way].reduce((found, re) => found || nameOf(re.exec(text)?.[1]), '');
 
 /** What was written with it, which MB WAY shows between quotes. */
-const QUOTED = /^["“”„'‘]([^"“”\n]{2,60}?)["“”'’]?$/m;
+const QUOTED = /(?:^['‘]|["“”„])([^"“”\n]{2,60}?)["“”'’]?$/m;
 
 const textOf = ({ title, message }) => [title, message].map((s) => String(s ?? '').replace(/[\u00a0\u202f]/g, ' ').replace(/\r/g, '').trim()).filter(Boolean).join('\n');
 
@@ -106,12 +109,16 @@ function dayOf(words, today) {
   return m[3] ? on(m[3]) : on(year) > today ? on(year - 1) : on(year);
 }
 
-/** When a transfer opened from the activity page was made ("Enviado hoje às 13:54"): { day, at }. null when it doesn't say. */
+/**
+ * When a transfer opened from the activity page was made ("Enviado hoje às 13:54"): { day, at }. null when it doesn't say. Its hour is on
+ * the right, so it can come after everything else. The first one on a screen is the iPhone's own clock.
+ */
 function momentIn(words, today) {
-  const m = /(?:enviado|recebido) (?:a |em )?(hoje|ontem|\d{1,2}(?: de)? [a-z]+(?:(?: de)? \d{4})?)(?:,? as (\d{1,2}):(\d{2}))?/.exec(words.replace(/\n/g, ' '));
+  const m = /(?:enviado|recebido) (?:a |em )?(hoje|ontem|\d{1,2}(?: de)? [a-z]+(?:(?: de)? \d{4})?)(?=,? as\b|\n|$)/.exec(words);
   const day = m && dayOf(m[1], today);
   if (!day) return null;
-  return { day, at: m[2] ? parseDay(day).getTime() + (Number(m[2]) * 60 + Number(m[3])) * 60000 : undefined };
+  const time = [...words.matchAll(/\b(\d{1,2}):(\d{2})\b/g)].slice(1).pop();
+  return { day, at: time ? parseDay(day).getTime() + (Number(time[1]) * 60 + Number(time[2])) * 60000 : undefined };
 }
 
 const CARD = /^(enviou|recebeu) dinheiro (?:para|de)\b/;

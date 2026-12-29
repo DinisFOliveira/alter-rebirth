@@ -119,6 +119,22 @@ test('a screen says what you sent, which has no notification', () => {
   assert.deepEqual([of([REVIEW, at(12)]).lost, of([REVIEW, at(12)]).odd.length], [true, 0], 'never a question about a screen');
 });
 
+// The order Apple's own text reader gave for made-up pictures of the same screens (macOS 26, December 2026).
+test('screens in the order the iPhone reads them', () => {
+  const sent = '13:56\nLTE 52\nEnviou 20€ a Rita\nRita já recebeu o dinheiro na conta.\nGanhe 5€ com esta oferta.\nDescobre no MB\nWAY UP!\nFECHAR';
+  assert.deepEqual(read(sent, ''), ['out', 20, 'Rita'], 'whatever the advert says');
+  const opened = '13:56\nLTE 52\nEnviou\nEnviado de\nPara a conta de\nCusto\nEnviado hoje às\n20 €\nPARA\nRita\n+351 910 000 000 "jantar\'\nEnviado\nPT50 0000\nRITA COSTA\n0,10 €\n11:54';
+  assert.deepEqual(read(opened, ''), ['out', 20, 'Rita']);
+  assert.equal(notes.readNote({ message: opened }).desc, 'jantar');
+  assert.equal(notes.readNotes([json('1', at(18), opened, '')]).ready[0].at, at(11, 54));
+  const page = ['13:56', 'ATIVIDADE', 'LTE 52', 'CARTÕES MB NET', 'Filtrar', 'Hoje', 'Enviou dinheiro para', 'Rita', '"cinema\'', '- 20 €', 'Enviado', '25 dezembro', 'Recebeu dinheiro de', 'Avó', 'Recebido', '23 dezembro', 'Enviou dinheiro para', 'Rui Dias', '+ 150 €', '- 6,50 €', 'Enviado', 'INiCIO', 'ATIVIDADE', 'UP!', 'MAIS'];
+  assert.deepEqual(notes.readActivity(page.join('\n'), '2026-12-29'), [
+    { way: 'out', amount: 20, who: 'Rita', desc: 'cinema', day: '2026-12-29' },
+    { way: 'in', amount: 150, who: 'Avó', desc: '', day: '2026-12-25' },
+    { way: 'out', amount: 6.5, who: 'Rui Dias', desc: '', day: '2026-12-23' },
+  ]);
+});
+
 test('the activity page: every one on its day, whatever order the picture was read in', () => {
   const want = [['out', 20, 'Rita', '2026-12-29'], ['in', 150, 'Avó', '2026-12-25'], ['out', 6.5, 'Rui Dias', '2026-12-23'], ['in', 10, '…123', '2026-12-23']];
   const got = (lines, today = '2026-12-29') => notes.readActivity(lines.join('\n'), today)?.map((c) => [c.way, c.amount, c.who, c.day]);
