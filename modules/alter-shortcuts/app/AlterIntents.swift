@@ -88,11 +88,11 @@ struct LogSpendIntent: AppIntent {
   }
 }
 
-/// For an automation that runs when MB WAY sends a notification (iOS 27).
+/// For an automation that runs when MB WAY sends a notification (iOS 27), and for a shortcut that reads its screen.
 struct ReadTransferIntent: AppIntent {
   static let title: LocalizedStringResource = "Read a transfer"
   static let description = IntentDescription(
-    "Finds the money you sent or received in the words of a notification, without opening the app.",
+    "Finds the money you sent or received in the words of a notification or of a screen, without opening the app.",
     categoryName: "Money")
 
   @Parameter(title: "Title")
