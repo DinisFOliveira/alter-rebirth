@@ -1,0 +1,10 @@
+time in the phone: Sun Dec 27 14:11:37 -02 2026
+ok   opens empty
+     circles: Weigh in, done | Creatine, not done | Sleep, done | Skincare, morning, done | Log food, done | Protein, not done | Water, not done | Steps, not done | Read, not done | Skincare, night, not done | Gym, done | Cardio, done | Meal prep, not done | Call family, not done
+     the app is still open
+     Creatine, done after 7.2 s
+     Creatine, not done after 7.0 s
+     Creatine, done after 6.7 s
+     after midnight: Weigh in, not done | Creatine, not done | Sleep, not done | Skincare, morning, not done | Log food, not done | Protein, not done | Water, not done | Steps, not done | Read, not done | Skincare, night, not done | Gym, not done | Cardio, not done | Meal prep, not done | Call family, not done
+     the app has it, at 14:13
+ok   habits are ticked on the Home Screen, with the app closed

@@ -1,0 +1,113 @@
+android.widget.TextView | Train | 
+android.widget.TextView | This week: 3/4 workouts | 
+android.view.View |  | 🏋️ Workout
+android.widget.TextView | 🏋️ Workout | 
+android.view.View |  | 🍽️ Food
+android.widget.TextView | 🍽️ Food | 
+android.widget.TextView | 🏋️ Lower A | 
+android.widget.TextView | 0 min · 0/21 sets | 
+android.widget.Button |  | Workout options
+android.widget.TextView |  | 
+android.widget.Button |  | Squat, Quads · 5–8 reps · rest 3:00
+android.widget.TextView | Squat | 
+android.widget.TextView | Quads · 5–8 reps · rest 3:00 | 
+android.widget.Button |  | More options for Squat
+android.widget.TextView |  | 
+android.widget.TextView | 🎯 Beat 85 kg × 6: one more rep on at least one set. | 
+android.widget.TextView | Last time 18 Dec | 
+android.widget.Button |  | Add warm-up sets: 35 kilos for 10, 50 kilos for 5, 67.5 kilos for 3
+android.widget.TextView | 🔥 Warm up: 35 × 10 · 50 × 5 · 67.5 × 3 | 
+android.widget.TextView | Add | 
+android.widget.TextView | SET | 
+android.widget.TextView | LAST | 
+android.widget.TextView | KG | 
+android.widget.TextView | REPS | 
+android.widget.TextView | RIR | 
+android.widget.Button |  | Set 1
+android.widget.TextView | 1 | 
+android.widget.Button |  | Previous: 85 × 6
+android.widget.TextView | 85
+× 6 | 
+android.widget.EditText | 85 | Set 1, kilograms, suggested 85
+android.widget.Button |  | One rep less, Set 1
+android.widget.TextView |  | 
+android.widget.EditText | 6 | Set 1, reps, suggested 6
+android.widget.Button |  | One rep more, Set 1
+android.widget.TextView |  | 
+android.widget.Button |  | Reps left in the tank: not set
+android.widget.TextView | – | 
+android.widget.CheckBox |  | Set 1 done
+android.widget.TextView |  | 
+android.widget.Button |  | Set 2
+android.widget.TextView | 2 | 
+android.widget.Button |  | Previous: 85 × 6
+android.widget.TextView | 85
+× 6 | 
+android.widget.EditText | 85 | Set 2, kilograms, suggested 85
+android.widget.Button |  | One rep less, Set 2
+android.widget.TextView |  | 
+android.widget.EditText | 6 | Set 2, reps, suggested 6
+android.widget.Button |  | One rep more, Set 2
+android.widget.TextView |  | 
+android.widget.Button |  | Reps left in the tank: not set
+android.widget.TextView | – | 
+android.widget.CheckBox |  | Set 2 done
+android.widget.TextView |  | 
+android.widget.Button |  | Set 3
+android.widget.TextView | 3 | 
+android.widget.Button |  | Previous: 85 × 5
+android.widget.TextView | 85
+× 5 | 
+android.widget.EditText | 85 | Set 3, kilograms, suggested 85
+android.widget.Button |  | One rep less, Set 3
+android.widget.TextView |  | 
+android.widget.EditText | 5 | Set 3, reps, suggested 5
+android.widget.Button |  | One rep more, Set 3
+android.widget.TextView |  | 
+android.widget.Button |  | Reps left in the tank: not set
+android.widget.TextView | – | 
+android.widget.CheckBox |  | Set 3 done
+android.widget.TextView |  | 
+android.widget.Button |  | Set 4
+android.widget.TextView | 4 | 
+android.widget.Button |  | Previous: 85 × 5
+android.widget.TextView | 85
+× 5 | 
+android.widget.EditText | 85 | Set 4, kilograms, suggested 85
+android.widget.Button |  | One rep less, Set 4
+android.widget.TextView |  | 
+android.widget.EditText | 5 | Set 4, reps, suggested 5
+android.widget.Button |  | One rep more, Set 4
+android.widget.TextView |  | 
+android.widget.Button |  | Reps left in the tank: not set
+android.widget.TextView | – | 
+android.widget.CheckBox |  | Set 4 done
+android.widget.TextView |  | 
+android.widget.Button |  | Add a set to Squat
+android.widget.TextView |  | 
+android.widget.TextView | Add set | 
+android.widget.Button |  | Romanian deadlift, Hamstrings · 6–10 reps · rest 2:30
+android.widget.TextView | Romanian deadlift | 
+android.widget.TextView | Hamstrings · 6–10 reps · rest 2:30 | 
+android.widget.Button |  | More options for Romanian deadlift
+android.widget.TextView |  | 
+android.widget.TextView | 🎯 Beat 80 kg × 6: one more rep on at least one set. | 
+android.widget.TextView | Last time 18 Dec | 
+android.widget.Button |  | Add warm-up sets: 32.5 kilos for 10, 47.5 kilos for 5, 65 kilos for 3
+android.widget.TextView | 🔥 Warm up: 32.5 × 10 · 47.5 × 5 · 65 × 3 | 
+android.widget.TextView | Add | 
+android.widget.TextView | SET | 
+android.widget.TextView | LAST | 
+android.widget.TextView | KG | 
+android.widget.TextView | REPS | 
+android.widget.TextView | RIR | 
+android.view.View |  | Today, tab 1 of 5
+android.widget.TextView |  | 
+android.view.View |  | Train, tab 2 of 5
+android.widget.TextView |  | 
+android.view.View |  | Alter, tab 3 of 5
+android.widget.TextView |  | 
+android.view.View |  | Money, tab 4 of 5
+android.widget.TextView |  | 
+android.view.View |  | Progress, tab 5 of 5
+android.widget.TextView |  | 

@@ -1,0 +1,134 @@
+android.widget.TextView | Train | 
+android.widget.TextView | This week: 0/4 workouts | 
+android.view.View |  | 🏋️ Workout
+android.widget.TextView | 🏋️ Workout | 
+android.view.View |  | 🍽️ Food
+android.widget.TextView | 🍽️ Food | 
+android.widget.TextView | 🏋️ Upper B | 
+android.widget.TextView | 0 min · 0/24 sets | 
+android.widget.Button |  | Workout options
+android.widget.TextView |  | 
+android.widget.Button |  | Incline dumbbell press, Upper chest · 8–12 reps · rest 2:30
+android.widget.TextView | Incline dumbbell press | 
+android.widget.TextView | Upper chest · 8–12 reps · rest 2:30 | 
+android.widget.Button |  | More options for Incline dumbbell press
+android.widget.TextView |  | 
+android.widget.TextView | 🎯 Beat 22 kg × 10: one more rep on at least one set. | 
+android.widget.TextView | Last time 21 Dec | 
+android.widget.TextView | SET | 
+android.widget.TextView | LAST | 
+android.widget.TextView | KG | 
+android.widget.TextView | REPS | 
+android.widget.TextView | RIR | 
+android.widget.Button |  | Set 1
+android.widget.TextView | 1 | 
+android.widget.Button |  | Previous: 22 × 10
+android.widget.TextView | 22
+× 10 | 
+android.widget.EditText | 22 | Set 1, kilograms, suggested 22
+android.widget.Button |  | One rep less, Set 1
+android.widget.TextView |  | 
+android.widget.EditText | 10 | Set 1, reps, suggested 10
+android.widget.Button |  | One rep more, Set 1
+android.widget.TextView |  | 
+android.widget.Button |  | Reps left in the tank: not set
+android.widget.TextView | – | 
+android.widget.CheckBox |  | Set 1 done
+android.widget.TextView |  | 
+android.widget.Button |  | Set 2
+android.widget.TextView | 2 | 
+android.widget.Button |  | Previous: 22 × 10
+android.widget.TextView | 22
+× 10 | 
+android.widget.EditText | 22 | Set 2, kilograms, suggested 22
+android.widget.Button |  | One rep less, Set 2
+android.widget.TextView |  | 
+android.widget.EditText | 10 | Set 2, reps, suggested 10
+android.widget.Button |  | One rep more, Set 2
+android.widget.TextView |  | 
+android.widget.Button |  | Reps left in the tank: not set
+android.widget.TextView | – | 
+android.widget.CheckBox |  | Set 2 done
+android.widget.TextView |  | 
+android.widget.Button |  | Set 3
+android.widget.TextView | 3 | 
+android.widget.Button |  | Previous: 22 × 10
+android.widget.TextView | 22
+× 10 | 
+android.widget.EditText | 22 | Set 3, kilograms, suggested 22
+android.widget.Button |  | One rep less, Set 3
+android.widget.TextView |  | 
+android.widget.EditText | 10 | Set 3, reps, suggested 10
+android.widget.Button |  | One rep more, Set 3
+android.widget.TextView |  | 
+android.widget.Button |  | Reps left in the tank: not set
+android.widget.TextView | – | 
+android.widget.CheckBox |  | Set 3 done
+android.widget.TextView |  | 
+android.widget.Button |  | Add a set to Incline dumbbell press
+android.widget.TextView |  | 
+android.widget.TextView | Add set | 
+android.widget.Button |  | Pull-up, Lats · 5–10 reps · rest 2:30
+android.widget.TextView | Pull-up | 
+android.widget.TextView | Lats · 5–10 reps · rest 2:30 | 
+android.widget.Button |  | More options for Pull-up
+android.widget.TextView |  | 
+android.widget.TextView | 🎯 Get every set to 10 reps, then make it harder. | 
+android.widget.TextView | Last time 21 Dec | 
+android.widget.TextView | SET | 
+android.widget.TextView | LAST | 
+android.widget.TextView | +KG | 
+android.widget.TextView | REPS | 
+android.widget.TextView | RIR | 
+android.widget.Button |  | Set 1
+android.widget.TextView | 1 | 
+android.widget.Button |  | Previous: 10
+android.widget.TextView | 10 | 
+android.widget.EditText | 0 | Set 1, kilograms, suggested 0
+android.widget.Button |  | One rep less, Set 1
+android.widget.TextView |  | 
+android.widget.EditText | 10 | Set 1, reps, suggested 10
+android.widget.Button |  | One rep more, Set 1
+android.widget.TextView |  | 
+android.widget.Button |  | Reps left in the tank: not set
+android.widget.TextView | – | 
+android.widget.CheckBox |  | Set 1 done
+android.widget.TextView |  | 
+android.widget.Button |  | Set 2
+android.widget.TextView | 2 | 
+android.widget.Button |  | Previous: 10
+android.widget.TextView | 10 | 
+android.widget.EditText | 0 | Set 2, kilograms, suggested 0
+android.widget.Button |  | One rep less, Set 2
+android.widget.TextView |  | 
+android.widget.EditText | 10 | Set 2, reps, suggested 10
+android.widget.Button |  | One rep more, Set 2
+android.widget.TextView |  | 
+android.widget.Button |  | Reps left in the tank: not set
+android.widget.TextView | – | 
+android.widget.CheckBox |  | Set 2 done
+android.widget.TextView |  | 
+android.widget.Button |  | Set 3
+android.widget.TextView | 3 | 
+android.widget.Button |  | Previous: 8
+android.widget.TextView | 8 | 
+android.widget.EditText | 0 | Set 3, kilograms, suggested 0
+android.widget.Button |  | One rep less, Set 3
+android.widget.TextView |  | 
+android.widget.EditText | 8 | Set 3, reps, suggested 8
+android.widget.Button |  | One rep more, Set 3
+android.widget.TextView |  | 
+android.widget.Button |  | Reps left in the tank: not set
+android.widget.TextView | – | 
+android.widget.CheckBox |  | Set 3 done
+android.widget.TextView |  | 
+android.view.View |  | Today, tab 1 of 5
+android.widget.TextView |  | 
+android.view.View |  | Train, tab 2 of 5
+android.widget.TextView |  | 
+android.view.View |  | Alter, tab 3 of 5
+android.widget.TextView |  | 
+android.view.View |  | Money, tab 4 of 5
+android.widget.TextView |  | 
+android.view.View |  | Progress, tab 5 of 5
+android.widget.TextView |  | 

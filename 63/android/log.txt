@@ -1,0 +1,31 @@
+--------- beginning of main
+12-27 14:56:30.782 W/ReactNativeJS( 8955): Error measuring text field.
+12-27 14:56:31.479 W/ReactNativeJS( 8955): Error measuring text field.
+12-27 14:56:38.651 I/ReactNativeJS( 9240): Running "main"
+12-27 14:57:38.417 W/ReactNativeJS( 9240): Error measuring text field.
+12-27 14:57:38.417 W/ReactNativeJS( 9240): Error measuring text field.
+12-27 14:58:25.649 I/ReactNativeJS( 9920): sample: written
+12-27 14:58:33.860 I/ReactNativeJS(10006): Running "main"
+12-27 14:59:44.823 I/ReactNativeJS(10520): Running "main"
+12-27 15:00:21.802 I/ReactNativeJS(10804): Running "main"
+12-27 15:00:43.486 I/ReactNativeJS(11009): Running "main"
+12-27 15:01:29.917 I/ReactNativeJS(11357): Running "main"
+12-27 15:02:59.720 I/ReactNativeJS(11892): Running "main"
+12-27 15:04:56.229 I/ReactNativeJS(12286): Running "main"
+12-27 15:05:27.895 I/ReactNativeJS(12905): Running "main"
+12-27 15:05:36.067 I/ReactNativeJS(12983): Running "main"
+12-27 15:05:44.013 I/ReactNativeJS(13067): Running "main"
+12-27 15:07:33.215 I/ReactNativeJS(13858): Running "main"
+12-27 15:08:09.401 I/ReactNativeJS(14137): Running "main"
+12-27 15:09:28.270 I/ReactNativeJS(14455): Running "main"
+12-27 15:09:58.438 W/ReactNativeJS(14455): Error measuring text field.
+12-27 15:09:58.439 W/ReactNativeJS(14455): Error measuring text field.
+12-27 15:09:58.439 W/ReactNativeJS(14455): Error measuring text field.
+12-27 15:10:04.694 I/ReactNativeJS(14724): Running "main"
+12-27 15:10:42.525 I/ReactNativeJS(14998): Running "main"
+12-27 15:11:19.685 I/ReactNativeJS(15262): Running "main"
+12-27 15:11:53.294 I/ReactNativeJS(15520): Running "main"
+12-27 15:13:13.270 I/ReactNativeJS(15842): Running "main"
+12-27 15:13:50.024 I/ReactNativeJS(16116): Running "main"
+12-27 15:14:28.610 I/ReactNativeJS(16382): Running "main"
+12-27 15:15:08.004 I/ReactNativeJS(16757): Running "main"

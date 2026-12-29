@@ -1,0 +1,49 @@
+time in the phone: Tue Dec 29 14:49:51 +02 2026
+ok   opens empty
+ok   empty, page by page
+ok   full, page by page
+ok   hold a habit, and its tips
+ok   settings
+ok   log a food, with the keyboard
+ok   a month card, sent as a picture
+     the backup: alter-rebirth-2026-12-29.json 331798 letters, 14 habits
+ok   a backup, as a file
+     days on the bar: 135 92 50
+ok   the garden day by day, and its bar
+ok   the year and the week, as films
+ok   the wallet, and a finger along its line
+     minutes, before and after holding: 25 60
+ok   hold a plus, and trade the challenge
+ok   the keyboard in a small window
+ok   the keyboard in a sheet
+ok   a workout, with its numbers
+     in the group, on the server: Robot, Android
+ok   the leaderboard, with a real group
+     left in the group: Robot
+ok   leaving the group
+     came in: {"weight":"72.4 kg","fat":"18.2%","sleep":"7h 45m","steps":"9,321","water":"500 ml","workout":"40 min · 377 kcal"}  
+     the night: {"bed":"23:40","wake":"07:25","from":"health"} exercise: [{"id":"h1798534800000","name":"Running","kcal":377,"minutes":40,"at":"11:00","from":"health"}]
+ok   steps, sleep and workouts from Health Connect
+     circles on the screen: Creatine, core habit, 8 day streak, Body / Skincare, morning, 2 day streak, Discipline
+ok   what you log is still there after closing
+     letters before and after: 4281251 4284204
+ok   years of data
+     alarms planned: 0 after 64 seconds
+     came:  / Nova / 🌊 Rough water ahead / Nova / Nova / 🥩 Protein / Nova
+ok   a reminder arrives
+     circles: Weigh in, done | Creatine, not done | Sleep, done | Skincare, morning, done | Log food, done | Protein, not done | Water, not done | Steps, not done | Read, not done | Skincare, night, not done | Gym, not done | Cardio, not done | Meal prep, not done | Call family, not done
+     the app is closed
+     Creatine, done after 7.2 s
+     Creatine, not done after 6.6 s
+     Creatine, done after 6.6 s
+     not at midnight itself, so ten minutes later
+     after midnight: Weigh in, not done | Creatine, not done | Sleep, not done | Skincare, morning, not done | Log food, not done | Protein, not done | Water, not done | Steps, not done | Read, not done | Skincare, night, not done | Gym, not done | Cardio, not done | Meal prep, not done | Call family, not done
+     the app has it, at 15:08
+ok   habits are ticked on the Home Screen, with the app closed
+     first picture after, ms: 1385, 1103, 1306
+     memory, MB: Today 322, Train 326, Alter 335, Money 402, Progress 391, Today 393, Train 381, Alter 384, Money 385, Progress 388, Today 390, Train 389, Alter 390, Money 389, Progress 389
+ok   how long it takes to open, and the memory it asks for
+     round 1: a page in motion, only its picture
+     habits after it: 14
+ok   two thousand taps at random
+ok   with motion, the alter is alive

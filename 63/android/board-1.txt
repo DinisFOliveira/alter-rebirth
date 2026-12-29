@@ -1,0 +1,73 @@
+android.widget.Button |  | All the numbers, 
+android.widget.TextView | All the numbers | 
+android.widget.TextView |  | 
+android.widget.TextView | Strength | 
+android.widget.Button |  | Bench press: 86 kg, up 21 since 17 Aug. Next, 100 kg
+android.widget.TextView | Bench press | 
+android.widget.TextView | +21 kg since 17 Aug | 
+android.widget.TextView | 86 kg | 
+android.widget.TextView | → 100 | 
+android.widget.Button |  | Squat: 105 kg, up 27 since 18 Aug. Next, 1.5 times your own weight, 110 kg
+android.widget.TextView | Squat | 
+android.widget.TextView | +27 kg since 18 Aug | 
+android.widget.TextView | 105 kg | 
+android.widget.TextView | → 1.5× body | 
+android.widget.Button |  | Romanian deadlift: 101 kg, up 25 since 18 Aug. Next, 120 kg
+android.widget.TextView | Romanian deadlift | 
+android.widget.TextView | +25 kg since 18 Aug | 
+android.widget.TextView | 101 kg | 
+android.widget.TextView | → 120 | 
+android.widget.Button |  | Barbell row: 78 kg, up 18 since 17 Aug. Next, 80 kg
+android.widget.TextView | Barbell row | 
+android.widget.TextView | +18 kg since 17 Aug | 
+android.widget.TextView | 78 kg | 
+android.widget.TextView | → 80 | 
+android.widget.Button |  | Overhead press: 47 kg, up 9 since 17 Aug. Next, 60 kg
+android.widget.TextView | Overhead press | 
+android.widget.TextView | +9 kg since 17 Aug | 
+android.widget.TextView | 47 kg | 
+android.widget.TextView | → 60 | 
+android.widget.TextView | 🛰️ | 
+android.widget.TextView | 567 tonnes lifted so far | 
+android.widget.TextView | More than the International Space Station. Next at 575: a full A380 at take-off. | 
+android.widget.Button |  | Compete with friends. Who trains more, who is stronger
+android.widget.TextView |  | 
+android.widget.TextView | Compete with friends | 
+android.widget.TextView | Who trains more, who is stronger | 
+android.widget.TextView |  | 
+android.widget.TextView | History | 
+android.widget.Button |  | Lower A on 25 Dec: 21 sets, 16543 kilograms total, 60 minutes, 4 records
+android.widget.TextView | Lower A · 25 Dec | 
+android.widget.TextView | 21 sets · 16,543 kg moved · 60 min · 🏆 4 | 
+android.widget.TextView |  | 
+android.widget.Button |  | Upper A on 24 Dec: 23 sets, 8086 kilograms total, 59 minutes, 4 records
+android.widget.TextView | Upper A · 24 Dec | 
+android.widget.TextView | 23 sets · 8,086 kg moved · 59 min · 🏆 4 | 
+android.widget.TextView |  | 
+android.widget.Button |  | Lower B on 22 Dec: 22 sets, 15093 kilograms total, 62 minutes, 5 records
+android.widget.TextView | Lower B · 22 Dec | 
+android.widget.TextView | 22 sets · 15,093 kg moved · 62 min · 🏆 5 | 
+android.widget.TextView |  | 
+android.widget.Button |  | Show more
+android.widget.TextView | Show more | 
+android.view.View |  | Today, tab 1 of 5
+android.widget.TextView |  | 
+android.view.View |  | Train, tab 2 of 5
+android.widget.TextView |  | 
+android.view.View |  | Alter, tab 3 of 5
+android.widget.TextView |  | 
+android.view.View |  | Money, tab 4 of 5
+android.widget.TextView |  | 
+android.view.View |  | Progress, tab 5 of 5
+android.widget.TextView |  | 
+android.view.View | Friends | 
+android.widget.TextView | Your name in the group | 
+android.widget.EditText | What your friends call you | Your name in the group
+android.widget.TextView | A friend sent you a code? | 
+android.widget.EditText | ABCD-EFGH | Code of the group
+android.widget.Button |  | Join
+android.widget.TextView | Join | 
+android.widget.Button |  | Start a new group
+android.widget.TextView | Start a new group | 
+android.widget.TextView |  | 
+android.widget.TextView | Only people with the code see it: your name here, your best sets, your records and how much you train. Your weight, food, habits and money are never shared. It gives no XP. | 

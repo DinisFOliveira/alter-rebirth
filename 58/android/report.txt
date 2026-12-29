@@ -1,0 +1,11 @@
+time in the phone: Sun Dec 27 14:45:11 -01 2026
+ok   opens empty
+     circles: Weigh in, done | Creatine, not done | Sleep, done | Skincare, morning, done | Log food, done | Protein, not done | Water, not done | Steps, not done | Read, not done | Skincare, night, not done | Gym, done | Cardio, done | Meal prep, not done | Call family, not done
+     the app is closed
+     Creatine, done after 7.0 s
+     Creatine, not done after 6.5 s
+     Creatine, done after 6.6 s
+     not at midnight itself, so ten minutes later
+     after midnight: Weigh in, done | Creatine, done | Sleep, done | Skincare, morning, done | Log food, done | Protein, not done | Water, not done | Steps, not done | Read, not done | Skincare, night, not done | Gym, done | Cardio, done | Meal prep, not done | Call family, not done
+     the app has it, at 14:47
+FAIL habits are ticked on the Home Screen, with the app closed - yesterday was still on it after midnight
