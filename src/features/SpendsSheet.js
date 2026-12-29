@@ -3,9 +3,11 @@ import { Pressable, StyleSheet, Text, View } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
 import { Button, PageSheet } from './components';
 import { dayKey } from './dates';
+import GotRow from './GotRow';
 import { catInfo, dayAllowance, daySummary, eur, monthName, shiftMonth, spendDays } from './money';
 import { dayName, moneyStyles, TextLink } from './moneyUi';
 import { TabContext } from './nav';
+import { accountOf } from './payFrom';
 import { useNow } from './now';
 import { SheetScroll, SheetTitle } from './sheets';
 import { useStore } from './store';
@@ -29,7 +31,11 @@ function SpendsBody({ day, cat, onClose }) {
   const today = dayKey(useNow());
   const [month, setMonth] = useState((day || today).slice(0, 7));
   const all = spendDays(state, today, { month, cat });
-  const days = day ? all.filter((d) => d.day === day) : all;
+  // What you received is there too, on days with nothing spent as well, but never inside a category.
+  const got = cat ? [] : (state.money.got || []).filter((e) => (day ? e.day === day : e.day.startsWith(month) && e.day <= today));
+  const quiet = [...new Set(got.map((e) => e.day))].filter((d) => !all.some((x) => x.day === d)).map((d) => ({ day: d, total: 0, items: [] }));
+  const days = [...all.filter((d) => !day || d.day === day), ...quiet].sort((a, b) => (a.day < b.day ? 1 : -1));
+  const back = got.reduce((n, e) => (e.back ? n + e.amount : n), 0);
   const total = days.reduce((n, d) => n + d.total, 0);
   // Today has what its card says, also after days you forgot to log.
   const allowance = !day ? null : day === today ? daySummary(state, day).allowance : dayAllowance(state, day);
@@ -55,6 +61,7 @@ function SpendsBody({ day, cat, onClose }) {
         </View>
       )}
       <Text style={styles.total}>{eur(total)}</Text>
+      {back ? <Text style={styles.sub}>{total ? `${eur(back)} of it was paid back` : `${eur(back)} was paid back to you`}</Text> : null}
       {allowance != null ? (
         <Text style={styles.sub}>
           {allowance > 0
@@ -77,6 +84,11 @@ function SpendsBody({ day, cat, onClose }) {
           {d.items.map((e) => (
             <SpendRow key={e.id || `${e.name}${e.day}`} e={e} within={cat} onPress={() => openTab?.('spend', { entry: e })} />
           ))}
+          {got
+            .filter((e) => e.day === d.day)
+            .map((e) => (
+              <GotRow key={e.id} e={e} onPress={() => openTab?.('got', { entry: e })} />
+            ))}
         </View>
       ))}
       {!days.length ? <Text style={[styles.sub, { marginTop: 18 }]}>{claimed ? '★ A no-spend day' : 'Nothing logged here.'}</Text> : null}
@@ -97,10 +109,11 @@ function SpendsBody({ day, cat, onClose }) {
 
 /** One spend. A subscription's charge is worked out, so there is nothing to change on it here. `within`: the category the page is about. */
 function SpendRow({ e, within, onPress }) {
+  const { state } = useStore();
   const c = catInfo(e.cat);
   const fixed = e.cat === 'subs';
   const name = e.name || e.note || c.label;
-  const sub = [name !== c.label && !within ? c.label : null, e.src === 'pay' ? 'Apple Pay' : e.src === 'watch' ? 'Apple Watch' : null].filter(Boolean).join(' · ');
+  const sub = [name !== c.label && !within ? c.label : null, { pay: 'Apple Pay', watch: 'Apple Watch', mbway: 'MB WAY' }[e.src], accountOf(state.money, e.acc)?.name].filter(Boolean).join(' · ');
   return (
     <Pressable
       onPress={onPress}

@@ -2,6 +2,7 @@ import React, { useEffect, useState } from 'react';
 import { ActivityIndicator, Pressable, StyleSheet, Text, TextInput, View } from 'react-native';
 import * as Haptics from 'expo-haptics';
 import { Ionicons } from '@expo/vector-icons';
+import { appInfo } from './accountApps';
 import AccountSheet from './AccountSheet';
 import Blurred from './Blurred';
 import { Button, Card, IconButton, KEYBOARD_DONE, ProgressBar, PromptModal, showActions } from './components';
@@ -11,19 +12,21 @@ import { hideMoney, showMoney, useMoneyShown } from './moneyLock';
 import MoneyPop from './MoneyPop';
 import { askDelete, Chip, dayName, moneyStyles as ui, TextLink } from './moneyUi';
 import { celebrate } from './Party';
+import { accountOf } from './payFrom';
 import { shortDate } from './plan';
 import { useStore } from './store';
 import { colors, MIN_TAP, num, numBold } from './theme';
 import SavingsJar from './SavingsJar';
 import { showToast } from './toast';
-import { accountChange, amountIn, counts, kindInfo, rangeOf, shares, staleDays, stepFor, stepReached, walletTotal } from './wallet';
+import { movedIn } from './transferNotes';
+import { accountChange, accountInfo, amountIn, counts, rangeOf, shares, staleDays, stepFor, stepReached, walletTotal } from './wallet';
 import WorthChart, { percent } from './WorthChart';
 
 /** Money › Wallet: what you have, what you are saving for, and what you kept without trying. `live`: see walletLive.js. */
 export default function MoneyWallet({ now, today, live }) {
   const { state, setPref, markStep } = useStore();
-  const { accounts } = state.money;
-  const [open, setOpen] = useState(null); // {} to add an account, { id } for one of yours
+  const { accounts, ways } = state.money;
+  const [open, setOpen] = useState(null); // {} to add an account, { id } for one of yours, { way } for MB WAY and the like
   const [pop, setPop] = useState(null); // { n, amount } while what a wish let go kept you comes up
   const blurs = !!state.prefs?.hideMoney;
   const shown = useMoneyShown();
@@ -39,8 +42,8 @@ export default function MoneyWallet({ now, today, live }) {
     showToast('Blurred here and on the widget');
   };
   // An account says how much is in it, so it asks too.
-  const openAccount = async (id) => {
-    if (!hide || (await showMoney())) setOpen({ id });
+  const openAccount = async (which) => {
+    if (!hide || (await showMoney())) setOpen(which);
   };
 
   const range = rangeOf(state);
@@ -57,7 +60,7 @@ export default function MoneyWallet({ now, today, live }) {
   return (
     <>
       <Total money={state.money} today={today} hide={hide} onHide={onHide} onAdd={() => setOpen({})} />
-      {accounts.length ? (
+      {accounts.length || ways.length ? (
         <Card>
           <View style={ui.rowBetween}>
             <Text style={ui.cardTitle}>
@@ -68,7 +71,7 @@ export default function MoneyWallet({ now, today, live }) {
           {split.length ? (
             <View style={styles.split} importantForAccessibility="no-hide-descendants" accessibilityElementsHidden>
               {split.map((x) => (
-                <View key={x.id} style={{ flexGrow: x.part, flexBasis: 0, minWidth: 4, backgroundColor: kindInfo(x.kind).color }} />
+                <View key={x.id} style={{ flexGrow: x.part, flexBasis: 0, minWidth: 4, backgroundColor: x.color }} />
               ))}
             </View>
           ) : null}
@@ -81,8 +84,11 @@ export default function MoneyWallet({ now, today, live }) {
               hide={hide}
               part={split.find((x) => x.id === a.id)?.part}
               change={accountChange(a, today, range.key, now.getTime())}
-              onPress={() => openAccount(a.id)}
+              onPress={() => openAccount({ id: a.id })}
             />
+          ))}
+          {ways.filter((w) => appInfo(w.app)).map((w) => (
+            <WayRow key={w.app} way={w} info={appInfo(w.app)} money={state.money} month={today.slice(0, 7)} hide={hide} onPress={() => openAccount({ way: w.app })} />
           ))}
         </Card>
       ) : null}
@@ -101,7 +107,7 @@ function Total({ money, today, hide, onHide, onAdd }) {
       <Card>
         <Text style={ui.kicker}>YOUR WALLET</Text>
         <Text style={[ui.line, { fontSize: 16, lineHeight: 23 }]}>See everything you have in one number, and watch it grow.</Text>
-        <Text style={ui.small}>Trading 212, Kraken and Tangem update by themselves. A bank account, Revolut or cash you update when you like.</Text>
+        <Text style={ui.small}>Trading 212, Kraken and Tangem update by themselves. In a bank account, Revolut or cash, the spends that leave it come off.</Text>
         <Button label="＋ Add an account" onPress={onAdd} style={{ marginTop: 14 }} />
       </Card>
     );
@@ -140,7 +146,7 @@ const FRESH = 3; // days an amount typed by hand goes without saying how old it 
 
 /** `part`: how much of the total it is. `change`: how much it moved in the range of the chart above. */
 function AccountRow({ account: a, today, live, hide, part, change, onPress }) {
-  const kind = kindInfo(a.kind);
+  const kind = accountInfo(a);
   const amount = amountIn(a, a.value);
   const stale = staleDays(a, today);
   const share = part && !(stale > FRESH) ? `${part < 0.01 ? '<1' : Math.round(part * 100)}%` : null;
@@ -176,6 +182,37 @@ function AccountRow({ account: a, today, live, hide, part, change, onPress }) {
           </Text>
         ) : null}
       </View>
+      <Ionicons name="chevron-forward" size={16} color={colors.muted} />
+    </Pressable>
+  );
+}
+
+/** An app that moves money, like MB WAY: it has none, so it shows what went and came this month. */
+function WayRow({ way, info, money, month, hide, onPress }) {
+  const linked = accountOf(money, way.acc);
+  const { sent, got } = movedIn(money, way.app, month);
+  return (
+    <Pressable
+      onPress={onPress}
+      accessibilityRole="button"
+      accessibilityLabel={`${info.name}, ${linked ? `linked to ${linked.name}` : 'not linked yet'}${hide ? '' : `, ${eur(sent)} sent and ${eur(got)} received this month`}`}
+      style={({ pressed }) => [ui.listRow, { minHeight: 56 }, pressed && { opacity: 0.6 }]}
+    >
+      <View style={[styles.icon, { backgroundColor: `${info.color}1F` }]}>
+        <Ionicons name="swap-horizontal" size={18} color={info.color} />
+      </View>
+      <View style={{ flex: 1 }}>
+        <Text style={styles.name}>{info.name}</Text>
+        <Text style={[styles.sub, !linked && { color: colors.fire }]}>{linked ? `Linked to ${linked.name}` : 'Pick its account'}</Text>
+      </View>
+      {hide ? (
+        <Blurred right />
+      ) : sent || got ? (
+        <View style={{ alignItems: 'flex-end' }}>
+          <Text style={[styles.result, { color: colors.accent2 }]}>+{eur(got)}</Text>
+          <Text style={[styles.result, { color: colors.muted }]}>−{eur(sent)}</Text>
+        </View>
+      ) : null}
       <Ionicons name="chevron-forward" size={16} color={colors.muted} />
     </Pressable>
   );

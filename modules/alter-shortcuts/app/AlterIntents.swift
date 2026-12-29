@@ -74,12 +74,39 @@ struct LogSpendIntent: AppIntent {
   @Parameter(title: "Place")
   var place: String?
 
+  // Its name says which account of yours paid. Automations from before this one leave it empty.
+  @Parameter(title: "Card")
+  var card: String?
+
   static var parameterSummary: some ParameterSummary {
-    Summary("Log \(\.$amount) at \(\.$place)")
+    Summary("Log \(\.$amount) at \(\.$place) with \(\.$card)")
   }
 
   func perform() async throws -> some IntentResult {
-    ShortcutsBridge.shared.spent(amount ?? "", at: place ?? "")
+    ShortcutsBridge.shared.spent(amount ?? "", at: place ?? "", with: card ?? "")
+    return .result()
+  }
+}
+
+/// For an automation that runs when MB WAY sends a notification (iOS 27).
+struct ReadTransferIntent: AppIntent {
+  static let title: LocalizedStringResource = "Read a transfer"
+  static let description = IntentDescription(
+    "Finds the money you sent or received in the words of a notification, without opening the app.",
+    categoryName: "Money")
+
+  @Parameter(title: "Title")
+  var heading: String?
+
+  @Parameter(title: "Message")
+  var message: String?
+
+  static var parameterSummary: some ParameterSummary {
+    Summary("Read \(\.$heading) \(\.$message)")
+  }
+
+  func perform() async throws -> some IntentResult {
+    ShortcutsBridge.shared.heard(heading ?? "", message ?? "")
     return .result()
   }
 }

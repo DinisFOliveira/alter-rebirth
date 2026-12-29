@@ -6,6 +6,8 @@ import HoldMenu, { NativeHold } from './HoldMenu';
 import { catInfo, eur, loggedOn } from './money';
 import { leftToday, moneyStyles, TextLink } from './moneyUi';
 import { TabContext } from './nav';
+import GotRow from './GotRow';
+import { accountOf } from './payFrom';
 import { cheerControl } from './SpendSheet';
 import { useStore } from './store';
 import SwipeRow, { swipeA11y, useDeferredDelete } from './SwipeRow';
@@ -14,7 +16,7 @@ import { showToast } from './toast';
 
 /** Up to this many boxes; with more, the last three and a way to all of them. */
 const ROOM = 4;
-const FROM = { pay: 'Apple Pay', watch: 'Apple Watch' };
+const FROM = { pay: 'Apple Pay', watch: 'Apple Watch', mbway: 'MB WAY' };
 
 /**
  * What you spent today, a box each, like the foods in the diary: tap it to change it, ＋ to log it again, hold it or
@@ -26,12 +28,13 @@ export default function TodaySpends({ today, onAll }) {
   const [menu, setMenu] = useState(null); // the menu you opened by holding a box
   const deletes = useDeferredDelete((_, id) => deleteSpend(id));
   const all = loggedOn(state, today);
-  if (!all.length) return null;
+  const got = (state.money.got || []).filter((e) => e.day === today).reverse();
+  if (!all.length && !got.length) return null;
   const shown = all.length > ROOM ? all.slice(0, ROOM - 1) : all;
 
   const again = (e) => {
     Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Medium).catch(() => {});
-    const id = addSpend(today, e.amount, e.cat, { note: e.note });
+    const id = addSpend(today, e.amount, e.cat, { note: e.note, acc: e.acc });
     const after = { ...state, money: { ...state.money, log: [...state.money.log, { id, day: today, amount: e.amount, cat: e.cat }] } };
     showToast(`${catInfo(e.cat).emoji} ${eur(e.amount)}${leftToday(after, today)}`, { label: 'Undo', onPress: () => deleteSpend(id) });
     cheerControl(state, after, today);
@@ -59,7 +62,7 @@ export default function TodaySpends({ today, onAll }) {
           { label: 'Delete', icon: 'trash-outline', sf: 'trash', destructive: true, onPress: () => deletes.schedule(today, e.id) },
         ];
         const swipe = [{ label: 'Delete', icon: 'trash', destructive: true, onPress: () => deletes.schedule(today, e.id) }];
-        const sub = [name !== c.label ? c.label : null, FROM[e.src]].filter(Boolean).join(' · ');
+        const sub = [name !== c.label ? c.label : null, FROM[e.src], accountOf(state.money, e.acc)?.name].filter(Boolean).join(' · ');
         return (
           <View key={e.id} style={styles.box}>
             <SwipeRow actions={swipe} bg={colors.cardAlt}>
@@ -113,6 +116,9 @@ export default function TodaySpends({ today, onAll }) {
         );
       })}
       {all.length > shown.length ? <TextLink label={`All ${all.length} of today`} onPress={onAll} /> : null}
+      {got.slice(0, ROOM - 1).map((e) => (
+        <GotRow key={e.id} box e={e} onPress={() => openTab?.('got', { entry: e })} />
+      ))}
       <HoldMenu menu={menu} onClose={() => setMenu(null)} />
     </View>
   );

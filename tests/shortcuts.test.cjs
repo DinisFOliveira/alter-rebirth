@@ -271,6 +271,7 @@ test('the guides name what the app really gives Shortcuts', () => {
   const titles = [...swift2.matchAll(/static let title: LocalizedStringResource = "([^"]+)"/g)].map((m) => m[1]);
   for (const [file, name] of [
     ['PaySheet', 'Log a spend'],
+    ['WayAccount', 'Read a transfer'],
     ['HabitAuto', 'Habit done'],
     ['WatchTrain', 'Workout started'],
     ['ScreenTimeCard', 'App closed'],
@@ -320,4 +321,20 @@ test('payments sent by a Shortcuts automation', () => {
   assert.deepEqual(after.money.noSpend, {});
   assert.deepEqual(after.money.log[1], { id: '1', day: '2026-12-23', amount: 4.5, cat: 'fun', note: 'Café', src: 'pay' });
   assert.deepEqual(withSpends(after, ready), {}, 'twice changes nothing');
+});
+
+test('the card of a payment says which account it leaves', () => {
+  const { readSpends, withSpends } = feature('shortcutSpends');
+  const at = (h) => new Date(2026, 11, 23, h).getTime();
+  setNow('2026-12-23', '20:00');
+  const accounts = [
+    { id: 'b', name: 'My bank', kind: 'bank', value: 500, at: at(9) },
+    { id: 'r', name: 'Revolut', kind: 'card', app: 'revolut', value: 100, at: at(9) },
+  ];
+  const paid = (id, amount, card, h) => JSON.stringify({ id, at: at(h), amount, place: 'Café', card });
+  const { ready } = readSpends([paid('1', '€4.50', 'Revolut Visa', 12), paid('2', '€10', 'Debit', 13), paid('3', '€20', undefined, 14), paid('4', '€7', 'Revolut Visa', 8)]);
+  const before = { money: { ...feature('money').EMPTY_MONEY, accounts, cards: { debit: 'b' } } };
+  const { money } = withSpends(before, ready);
+  assert.deepEqual(money.log.map((e) => [e.id, e.acc, e.card]), [['1', 'r', 'Revolut Visa'], ['2', 'b', 'Debit'], ['3', undefined, undefined], ['4', 'r', 'Revolut Visa']]);
+  assert.deepEqual(money.accounts.map((a) => a.value), [490, 95.5], 'the one from before you typed the balance is in it already');
 });

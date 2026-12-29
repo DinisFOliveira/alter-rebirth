@@ -349,13 +349,14 @@ function MonthCard({ m, budget, onEdit, onCat }) {
       </Text>
       {m.budget != null ? (
         <View style={{ marginTop: 10 }}>
-          <ProgressBar value={m.spent / (m.budget || 1)} color={over ? colors.danger : fast ? colors.fire : colors.accent2} />
+          <ProgressBar value={(m.spent - m.back) / (m.budget || 1)} color={over ? colors.danger : fast ? colors.fire : colors.accent2} />
           <Text style={[ui.line, over && { color: colors.danger }]}>
             {over ? `${eur(-m.left)} over the budget` : `${eur(m.left)} left for ${m.daysLeft} day${m.daysLeft === 1 ? '' : 's'}`}
             {fast ? ' · going faster than the month' : ''}
           </Text>
         </View>
       ) : null}
+      {m.back ? <Text style={ui.small}>🤝 {eur(m.back)} of it was paid back to you{m.budget != null ? ', already counted' : ''}.</Text> : null}
       {m.comingSubs ? <Text style={ui.small}>🔁 {eur(m.comingSubs)} of fixed costs still to come, already counted.</Text> : null}
       {m.budgetFrom ? <Text style={ui.small}>Your {eur(budget)} a month, counted from {shortDate(m.budgetFrom)}, when you started.</Text> : null}
       {m.keep ? <Text style={ui.small}>{keepText(m.keep, m.income)}</Text> : null}

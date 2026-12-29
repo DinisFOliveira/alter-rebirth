@@ -2,7 +2,8 @@
  * Money (pure logic). No XP here: it's about seeing where the money goes.
  *
  * state.money = {
- *   log: [{ id, day, amount, cat, note, src, est }],  what you spent; note: where; src: 'pay' came from Apple Pay, 'watch' from the Apple Watch;
+ *   log: [{ id, day, amount, cat, note, src, est, at }],  what you spent; note: where; src: 'pay' came from Apple Pay, 'watch' from the
+ *                                                Apple Watch, 'mbway' from MB WAY; at: the moment, for those; acc, took: see payFrom.js;
  *                                                est: its share of a total for days you forgot
  *   noSpend: { day: true },                      days you said you spent nothing
  *   budget: number | null, income: number | null  per month, in €
@@ -12,6 +13,8 @@
  *   movedKept: number                             money kept that already went to a goal or paid for something
  *   treats: [{ id, day, name, amount }]           what the money a quit kept paid for (none of it in the log)
  *   accounts, worth, stepSeen                     your wallet: see wallet.js
+ *   got, ways                                     what you received, and the apps that move money: see transferNotes.js
+ *   cards                                         the account behind each card: see payFrom.js
  *   care: true                                    old haircuts and pharmacies already left Other, see withCare
  * }
  * Subscriptions aren't logged: their charges are worked out and added to every total.
@@ -21,7 +24,7 @@ import { chargeDays, everyOf, nextCharge, yearlyCost } from './costDays';
 import { moneySaved } from './life';
 import { perObject } from './memo';
 
-export const EMPTY_MONEY = { log: [], noSpend: {}, budget: null, income: null, subs: [], goals: [], wishes: [], movedKept: 0, accounts: [], worth: {}, stepSeen: 0, care: true };
+export const EMPTY_MONEY = { log: [], noSpend: {}, budget: null, income: null, subs: [], goals: [], wishes: [], movedKept: 0, accounts: [], worth: {}, stepSeen: 0, got: [], ways: [], cards: {}, care: true };
 
 /** Eight: two full rows of four in SpendSheet. */
 export const CATEGORIES = [
@@ -85,6 +88,15 @@ export function spendsBetween(state, from, to) {
 }
 
 const sum = (list) => list.reduce((n, e) => n + e.amount, 0);
+
+/** What paid you back for something, by month: a dinner you paid for four was only a quarter yours. */
+const backByMonth = perObject((got) => {
+  const out = {};
+  for (const e of got) if (e.back) (out[e.day.slice(0, 7)] ??= []).push(e);
+  return out;
+});
+/** What you got back in a month, up to a day of it. It counts from the day it came. */
+const backBy = (state, day) => (state.money?.got?.length ? sum((backByMonth(state.money.got)[day.slice(0, 7)] || []).filter((e) => e.day <= day)) : 0);
 
 /** Totals per category, biggest first. */
 export function byCategory(list) {
@@ -168,19 +180,21 @@ export function monthSummary(state, today) {
   const spent = sum(spends);
   const upcoming = subCharges(state, addDayKey(today, 1), last);
   const comingSubs = sum(upcoming);
+  const back = backBy(state, today);
   const budget = monthBudget(state, month, today);
   const subsSoFar = sum(spends.filter((e) => e.cat === 'subs'));
   const daysLeft = daysBetween(today, last) + 1; // today counts
   // What's left to spend freely: the budget minus spent and the subscriptions still to come.
-  const left = budget != null ? budget - spent - comingSubs : null;
+  const left = budget != null ? budget - spent + back - comingSubs : null;
   const income = state.money?.income || null;
   const from = monthStart(state, month, today);
-  const freeSpent = spent - subsSoFar;
+  const freeSpent = Math.max(0, spent - subsSoFar - back);
   const freeBudget = budget - subsSoFar - comingSubs;
   return {
     month,
     name: monthName(today),
     spent,
+    back,
     subsSoFar,
     comingSubs,
     budget,
@@ -223,7 +237,7 @@ export function dayAllowance(state, day) {
   const from = monthStart(state, month, day);
   const last = lastDayOf(month);
   const before = sum(monthLog(state, day).filter((e) => e.day < day));
-  return (budget - monthSubs(state, month) - before) / (daysBetween(day > from ? day : from, last) + 1);
+  return (budget - monthSubs(state, month) - before + backBy(state, day)) / (daysBetween(day > from ? day : from, last) + 1);
 }
 
 const spentOn = (state, day) => sum(monthLog(state, day).filter((e) => e.day === day));
@@ -261,9 +275,12 @@ export function silentDays(state, day) {
  */
 export function daySummary(state, day) {
   const silent = silentDays(state, day);
-  const allowance = dayAllowance(state, silent[0] || day);
   const spent = spentOn(state, day);
   const after = daysBetween(day, lastDayOf(day.slice(0, 7))); // days left once today is over
+  // Quiet days count as spent, but what you were paid back during them is still there.
+  const since = silent[0] || day;
+  const share = dayAllowance(state, since);
+  const allowance = share == null ? null : share + (backBy(state, day) - backBy(state, since)) / (after + 1);
   const cents = (n) => Math.round(n * 100) / 100; // or "€0 over"
   const gone = allowance != null && cents(allowance) <= 0;
   const left = allowance == null ? null : cents(allowance - spent);
@@ -299,7 +316,7 @@ export function dayKind(state, day) {
   const from = monthStart(state, month);
   const last = lastDayOf(month);
   const free = monthBudget(state, month) - monthSubs(state, month);
-  const soFar = sum(monthLog(state, day).filter((e) => e.day <= day));
+  const soFar = sum(monthLog(state, day).filter((e) => e.day <= day)) - backBy(state, day);
   return soFar <= (free * (daysBetween(from, day) + 1)) / (daysBetween(from, last) + 1) ? 'under' : 'over';
 }
 
@@ -425,7 +442,7 @@ export function checkupPrompt(state, today) {
     m.income ? `Comes in each month: ${eur(m.income)}` : null,
     state.money?.budget ? `Monthly budget: ${eur(state.money.budget)}` : null,
     recent ? `I only started logging on ${started}, so what I spent before that isn't here.` : null,
-    `This month so far (day ${Number(today.slice(8))}): ${eur(m.spent)} (${m.cats.map((c) => `${catInfo(c.cat).label} ${eur(c.total)}`).join(', ') || 'nothing logged'})`,
+    `This month so far (day ${Number(today.slice(8))}): ${eur(m.spent)} (${m.cats.map((c) => `${catInfo(c.cat).label} ${eur(c.total)}`).join(', ') || 'nothing logged'})${m.back ? `, and friends paid me back ${eur(m.back)}` : ''}`,
     forgotten ? `I logged nothing on ${forgotten} of those days and may have forgotten some spends.` : null,
     lines.some(Boolean) ? 'Before that:' : null,
     ...lines,
@@ -453,11 +470,11 @@ export function lastMonthReview(state, today) {
   if (!started || started > lastDayOf(first)) return null;
   const spends = spendsBetween(state, `${first}-01`, lastDayOf(first));
   if (!spends.length) return null;
-  const spent = sum(spends);
+  const spent = Math.max(0, sum(spends) - backBy(state, lastDayOf(first)));
   const prevMonth = addDayKey(`${first}-01`, -1).slice(0, 7);
   // A month logged only in part can't be compared with a whole one.
   const whole = (month) => started <= `${month}-01`;
-  const before = whole(first) && whole(prevMonth) ? sum(spendsBetween(state, `${prevMonth}-01`, lastDayOf(prevMonth))) : 0;
+  const before = whole(first) && whole(prevMonth) ? Math.max(0, sum(spendsBetween(state, `${prevMonth}-01`, lastDayOf(prevMonth))) - backBy(state, lastDayOf(prevMonth))) : 0;
   const budget = monthBudget(state, first);
   const forgotten = forgottenIn(state, first);
   const income = state.money?.income || null;
