@@ -9,6 +9,7 @@ import { PLAN_HABITS, nameKey } from './habitPresets';
 import { isCounted, weekOf } from './habitWeek';
 import { FOCUS_RANGE, focusMinutes } from './life';
 import { CATEGORIES, catInfo, daySummary } from './money';
+import { usualAccount, withEntries, withoutEntry } from './payFrom';
 import { phaseFor } from './plan';
 import { progression } from './progression';
 import { habitParts, isWeekly, timerFinished, timerStopped, weeklyDoneDay } from './store';
@@ -301,13 +302,14 @@ function withSpend(state, a) {
   const note = typeof a.note === 'string' ? a.note.trim().slice(0, 40) : '';
   const cat = CATEGORIES.some((c) => c.key === a.cat) ? a.cat : 'other';
   const { [day]: _, ...noSpend } = state.money.noSpend;
-  return { ...state, money: { ...state.money, log: [...state.money.log, { id: a.id, day, amount: cents / 100, cat, ...(note ? { note } : {}), src: 'watch' }], noSpend } };
+  const acc = usualAccount(state.money, note);
+  const entry = { id: a.id, day, amount: cents / 100, cat, ...(note ? { note } : {}), src: 'watch', ...(acc ? { acc } : {}) };
+  return { ...state, money: { ...withEntries(state.money, 'log', [entry]), noSpend } };
 }
 
 /** Undo on the watch. It can get here before the spend itself, which then has to stay out. */
 function withoutSpend(state, a) {
-  const log = state.money.log.filter((e) => !(e.id === a.of && e.src === 'watch'));
-  if (log.length < state.money.log.length) return { ...state, money: { ...state.money, log } };
+  if (state.money.log.some((e) => e.id === a.of && e.src === 'watch')) return { ...state, money: withoutEntry(state.money, 'log', a.of) };
   const seen = state.watchSeen || [];
   return !a.of || seen.includes(a.of) || state.money.log.some((e) => e.id === a.of) ? state : { ...state, watchSeen: [...seen, a.of].slice(-SEEN) };
 }

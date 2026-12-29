@@ -3,6 +3,10 @@ import { Platform, Text, View } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
 import { Button, Card, PageSheet } from './components';
 import { SheetScroll, SheetTitle } from './sheets';
+import FromChip from './FromChip';
+import { moneyStyles } from './moneyUi';
+import { accountForCard, payable } from './payFrom';
+import { useStore } from './store';
 import { NEW_SHORTCUTS, OPEN_LABEL, openShortcuts } from './shortcutsApp';
 import { accentStyles, colors, pixelBold } from './theme';
 
@@ -15,6 +19,7 @@ const STEPS = NEW_SHORTCUTS
       'In the search at the bottom type *spend*, and tap *Log a spend*.',
       'Tap *Amount*, then *Select Variable*, then the blue *Transaction*. Now tap that *Transaction* and pick *Amount*.',
       'Do the same with *Place*, but pick *Merchant*.',
+      'And with *Card*, but pick *Card or Pass*: that is how the app knows the account.',
       'Tap *ⓘ*, open *Privacy* and turn on *Allow Running When Locked*.',
       TRY,
     ]
@@ -24,6 +29,7 @@ const STEPS = NEW_SHORTCUTS
       'Search for *Log a spend* and tap it.',
       'Tap *Amount*, choose *Shortcut Input*, tap it again and pick *Amount*.',
       'Do the same with *Place*, but pick *Merchant*.',
+      'And with *Card*, but pick *Card or Pass*: that is how the app knows the account.',
       TRY,
     ];
 
@@ -48,11 +54,39 @@ export default function PaySheet({ visible, onClose }) {
 }
 
 function PayBody({ onClose }) {
+  const { state, setCard } = useStore();
   return (
     <SheetScroll header={<SheetTitle onClose={onClose}>Log Apple Pay by itself</SheetTitle>} headerStyle={{ backgroundColor: colors.bg }} contentStyle={styles.body}>
-      <Text style={styles.lead}>Tap to pay in a shop and the spend is already here, without opening the app. You set it up once, in about 2 minutes.</Text>
+      <ShortcutSteps
+        lead="Tap to pay in a shop and the spend is already here, without opening the app. You set it up once, in about 2 minutes."
+        steps={STEPS}
+        label="Two blocks: when any card is tapped, and log amount at merchant with card"
+        blocks={[
+          { icon: 'wallet', tint: '#0A84FF', text: 'When *Any Card* is tapped' },
+          { icon: 'flash', tint: '#7B4DFF', text: 'Log *Amount* at *Merchant* with *Card or Pass*' },
+        ]}
+        note="The app picks the category from the place and remembers the ones you change. Online payments don’t come in, and Apple misses one now and then: the evening review asks when a day has nothing logged."
+      />
+      {payable(state.money).length ? (
+        <Card style={{ marginTop: 18 }}>
+          <Text style={styles.cardTitle}>Which account pays</Text>
+          <Text style={moneyStyles.small}>The app goes by the name of the card, and asks nothing. Change one payment and that card is remembered. This one is for payments that don’t say the card:</Text>
+          <View style={moneyStyles.chips}>
+            <FromChip acc={accountForCard(state.money, '')} onPick={(acc) => setCard('', acc)} />
+          </View>
+        </Card>
+      ) : null}
+    </SheetScroll>
+  );
+}
+
+/** How to set up a shortcut: what it is good for, step by step, and how it looks when it is done. Words between stars are on the screen. */
+export function ShortcutSteps({ lead, steps, label, blocks, note, openLabel = OPEN_LABEL, onOpen = openShortcuts }) {
+  return (
+    <>
+      <Text style={styles.lead}>{lead}</Text>
       <Card style={{ marginTop: 16 }}>
-        {STEPS.map((text, i) => (
+        {steps.map((text, i) => (
           <View key={i} style={[styles.step, i > 0 && { marginTop: 14 }]}>
             <View style={styles.num}>
               <Text style={styles.numText}>{i + 1}</Text>
@@ -62,21 +96,19 @@ function PayBody({ onClose }) {
         ))}
       </Card>
       <Text style={styles.label}>In the end it looks like this</Text>
-      <View accessible accessibilityLabel="Two blocks: when any card is tapped, and log amount at merchant">
-        <Block icon="wallet" tint="#0A84FF">
-          When <Var>Any Card</Var> is tapped
-        </Block>
-        <View style={styles.link} />
-        <Block icon="flash" tint="#7B4DFF">
-          Log <Var>Amount</Var> at <Var>Merchant</Var>
-        </Block>
+      <View accessible accessibilityLabel={label}>
+        {blocks.map((b, i) => (
+          <React.Fragment key={b.icon}>
+            {i ? <View style={styles.link} /> : null}
+            <Block icon={b.icon} tint={b.tint}>
+              {b.text.split('*').map((part, k) => (k % 2 ? <Var key={k}>{part.replace(/ /g, '\u00a0')}</Var> : part))}
+            </Block>
+          </React.Fragment>
+        ))}
       </View>
-      {Platform.OS === 'web' ? null : <Button label={OPEN_LABEL} onPress={openShortcuts} style={{ marginTop: 18 }} />}
-      <Text style={styles.note}>
-        The app picks the category from the place and remembers the ones you change. Online payments don’t come in, and Apple misses one now and
-        then: the evening review asks when a day has nothing logged.
-      </Text>
-    </SheetScroll>
+      {Platform.OS === 'web' ? null : <Button label={openLabel} onPress={onOpen} style={{ marginTop: 18 }} />}
+      <Text style={styles.note}>{note}</Text>
+    </>
   );
 }
 
@@ -90,10 +122,11 @@ const Block = ({ icon, tint, children }) => (
   </View>
 );
 
-const Var = ({ children }) => <Text style={styles.chip}>{` ${children} `}</Text>;
+const Var = ({ children }) => <Text style={styles.chip}>{`\u00a0${children}\u00a0`}</Text>;
 
 const styles = accentStyles(() => ({
   body: { padding: 20, paddingBottom: 40 },
+  cardTitle: { color: colors.text, fontSize: 15, fontWeight: '700' },
   lead: { color: colors.text, fontSize: 16, lineHeight: 23 },
   step: { flexDirection: 'row', gap: 12 },
   num: { width: 28, height: 28, borderRadius: 14, backgroundColor: colors.accentSoft, alignItems: 'center', justifyContent: 'center' },

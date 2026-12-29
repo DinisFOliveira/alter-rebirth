@@ -20,7 +20,7 @@ import { progression } from './progression';
 import { habitParts, isWeekly } from './store';
 import { isAsleep, nightStart } from './sleep';
 import { colors } from './theme';
-import { amountIn, counts, inEuros, kindInfo, staleDays, walletTotal, worthChange } from './wallet';
+import { accountInfo, amountIn, counts, inEuros, staleDays, walletTotal, worthChange } from './wallet';
 import { minimumIds } from './wellbeing';
 import { canTap } from './widgetTicks';
 
@@ -137,7 +137,7 @@ export function walletProps(state, day, shown = false) {
     change: change && Math.abs(change.by) >= 0.01 ? `${change.by > 0 ? '↑' : '↓'} ${eur(Math.abs(change.by))} since ${shortDate(change.since)}` : '',
     up: !!change && change.by > 0,
     rows: list.map((a) => {
-      const kind = kindInfo(a.kind);
+      const kind = accountInfo(a);
       const on = dayOf(a);
       return {
         key: a.id,

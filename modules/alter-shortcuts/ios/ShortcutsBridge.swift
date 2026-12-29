@@ -14,6 +14,7 @@ public final class ShortcutsBridge: @unchecked Sendable {
   private let watchKey = "alter-shortcuts.limit"
   private let ordersKey = "alter-shortcuts.orders"
   private let spendsKey = "alter-shortcuts.spends"
+  private let notesKey = "alter-shortcuts.notes"
   private let habitsKey = "alter-shortcuts.habits"
   private let ticksKey = "alter-shortcuts.ticks"
   private let answersKey = "alter-shortcuts.answers"
@@ -107,10 +108,10 @@ public final class ShortcutsBridge: @unchecked Sendable {
 
   // MARK: - Payments
 
-  public func spent(_ amount: String, at place: String) {
+  public func spent(_ amount: String, at place: String, with card: String = "") {
     let id = UUID().uuidString
     let at = (Date().timeIntervalSince1970 * 1000).rounded()
-    let spend: [String: Any] = ["id": id, "at": at, "amount": amount, "place": place]
+    let spend: [String: Any] = ["id": id, "at": at, "amount": amount, "place": place, "card": card]
     guard let data = try? JSONSerialization.data(withJSONObject: spend), let json = String(data: data, encoding: .utf8) else { return }
     queue.sync { spends.append([id, json]) }
     DispatchQueue.main.async { self.onNews?() }
@@ -129,6 +130,34 @@ public final class ShortcutsBridge: @unchecked Sendable {
   private var spends: [[String]] {
     get { store.array(forKey: spendsKey) as? [[String]] ?? [] }
     set { store.set(newValue, forKey: spendsKey) }
+  }
+
+  // MARK: - Transfers
+
+  /// The words of a notification. One without a number in it has no money in it, so it isn't kept.
+  public func heard(_ title: String, _ message: String) {
+    let blank = (title + message).allSatisfy(\.isWhitespace) // the automation was run by hand
+    guard blank || (title + message).contains(where: \.isNumber) else { return }
+    let id = UUID().uuidString
+    let at = (Date().timeIntervalSince1970 * 1000).rounded()
+    let note: [String: Any] = ["id": id, "at": at, "title": title, "message": message]
+    guard let data = try? JSONSerialization.data(withJSONObject: note), let json = String(data: data, encoding: .utf8) else { return }
+    queue.sync { notes.append([id, json]) }
+    DispatchQueue.main.async { self.onNews?() }
+  }
+
+  /// Oldest first, as JSON. They stay until the app has read them.
+  func waitingNotes() -> [String] {
+    queue.sync { notes.map { $0[1] } }
+  }
+
+  func forgetNotes(_ ids: [String]) {
+    queue.sync { notes.removeAll { ids.contains($0[0]) } }
+  }
+
+  private var notes: [[String]] {
+    get { store.array(forKey: notesKey) as? [[String]] ?? [] }
+    set { store.set(newValue, forKey: notesKey) }
   }
 
   // MARK: - Habits

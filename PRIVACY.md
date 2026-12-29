@@ -1,6 +1,6 @@
 # Privacy
 
-Last updated: 24 December 2026
+Last updated: 29 December 2026
 
 Alter Rebirth has no account, no ads, no tracking and no analytics. What you log stays on your iPhone. The app has nowhere to send it to, except the few things listed below, and each of those only happens when you use that part of the app.
 
@@ -15,6 +15,8 @@ Your habits, workouts, food, weight, sleep, mood, notes, money and everything el
 - What it reads is used inside the app only. The app sends it to nobody and never uses it for advertising. The weigh-ins, body fat, nights and workouts it brings in become part of your data, so they are also in your iPhone's backup and in any backup file you make.
 
 **The camera** only reads barcodes on food. No pictures are kept or sent.
+
+**Payments and transfers that log themselves** only do so if you set it up in Apple's Shortcuts app. Shortcuts then hands the app the amount, the place and the name of the card of an Apple Pay payment, the title and words of a notification from MB WAY, or the words on the screen when you tap the back of the iPhone twice. The app reads them on the iPhone, keeps the amount, the name and the day in your money page, and forgets the rest. No picture of the screen gets to the app. A notification with an amount it can't place waits for you to say what it was. Phone numbers are cut to their last three digits.
 
 **Reminders** are made on the iPhone itself, not sent from a server.
 
@@ -54,6 +56,16 @@ When you leave the group, your name and scores are deleted from the server. If t
 - **Deleting the app** deletes its data too. iOS can keep Keychain items after that, so disconnect Trading 212 and Kraken first, and leave your group.
 - What was already saved in Apple Health stays there. You can delete it in the Health app.
 - Backups you made (iPhone backups and backup files) are yours to delete.
+
+## On Android
+
+The Android version does the same, with these differences:
+
+- It uses **Health Connect** instead of Apple Health, also only if you connect it.
+- The keys of Trading 212 and Kraken are kept with the phone's Keystore.
+- If backup is on in your phone's settings, Google keeps a copy of the app's data with the backup of your phone.
+- There is no store to bring updates, so the app asks GitHub now and then which version is the newest. Nothing about you is in that question.
+- Payments and transfers don't log themselves.
 
 ## Beta versions
 

@@ -4,10 +4,12 @@ import * as Haptics from 'expo-haptics';
 import { Ionicons } from '@expo/vector-icons';
 import { Button, PageSheet } from './components';
 import { addDays, dayKey, parseDay } from './dates';
+import FromChip from './FromChip';
 import { CATEGORIES, catInfo, controlRun, eur, usualNames } from './money';
 import { askDelete, Chip, dayName, leftToday, moneyStyles } from './moneyUi';
 import { useNow } from './now';
 import { celebrate } from './Party';
+import { usualAccount } from './payFrom';
 import { SheetScroll, SheetTitle } from './sheets';
 import { useStore } from './store';
 import { colors, MIN_TAP, numBold } from './theme';
@@ -29,7 +31,7 @@ export function cheerControl(before, after, today) {
 
 /**
  * Log a spend: the amount on the keypad, then its category (or a name you used before), and it's done. `open` is what it opens with:
- * { amount?, note?, day? } for a new one or { entry } to change one; null keeps it closed.
+ * { amount?, note?, day?, acc?, src? } for a new one or { entry } to change one; null keeps it closed.
  */
 export default function SpendSheet({ open, onClose }) {
   const low = useWindowDimensions().height < LOW;
@@ -40,14 +42,17 @@ export default function SpendSheet({ open, onClose }) {
   );
 }
 
-function SpendBody({ entry, amount, note: givenNote, day: givenDay, onClose }) {
-  const { state, addSpend, updateSpend, deleteSpend } = useStore();
+function SpendBody({ entry, amount, note: givenNote, day: givenDay, acc: givenAcc, src, onClose }) {
+  const { state, addSpend, updateSpend, deleteSpend, setCard } = useStore();
   const today = dayKey(useNow());
   const low = useWindowDimensions().height < LOW;
   const [text, setText] = useState(() => (entry?.amount ?? amount ? String(entry?.amount ?? amount) : ''));
   const [cat, setCat] = useState(entry?.cat ?? null);
   const [note, setNote] = useState(entry?.note ?? givenNote ?? '');
   const [day, setDay] = useState(entry?.day ?? givenDay ?? today);
+  // The account it leaves. Until you pick one, a new spend goes with the one of the last, or of the last with that name.
+  const [picked, setPicked] = useState(entry ? (entry.acc ?? null) : givenAcc);
+  const acc = picked !== undefined ? picked : usualAccount(state.money, note);
   const value = Math.round(Number(text) * 100) / 100;
   const ok = value > 0;
   const yesterday = dayKey(addDays(parseDay(today), -1));
@@ -73,7 +78,8 @@ function SpendBody({ entry, amount, note: givenNote, day: givenDay, onClose }) {
       return;
     }
     Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Medium).catch(() => {});
-    const extra = name ? { note: name } : {};
+    const from = picked !== undefined ? picked : usualAccount(state.money, name);
+    const extra = { ...(name ? { note: name } : {}), ...(from ? { acc: from } : {}), ...(src ? { src } : {}) };
     const id = addSpend(day, value, key, extra);
     const after = { ...state, money: { ...state.money, log: [...state.money.log, { id, day, amount: value, cat: key }] } };
     showToast(`${catInfo(key).emoji} ${eur(value)}${day === today ? leftToday(after, today) : ` on ${dayName(day, today).toLowerCase()}`}`, {
@@ -85,7 +91,9 @@ function SpendBody({ entry, amount, note: givenNote, day: givenDay, onClose }) {
   };
   // entry?. although it is only for an edit: the React Compiler reads these on every render.
   const save = () => {
-    updateSpend(entry?.id, { amount: value, cat, day, note: note.trim() || undefined });
+    updateSpend(entry?.id, { amount: value, cat, day, note: note.trim() || undefined, acc: acc || undefined });
+    // The next payment with that card already knows.
+    if (entry?.src === 'pay' && acc !== (entry?.acc ?? null)) setCard(entry?.card || '', acc);
     onClose();
   };
   const remove = () =>
@@ -119,6 +127,7 @@ function SpendBody({ entry, amount, note: givenNote, day: givenDay, onClose }) {
           accessibilityLabel="Name, optional"
           style={styles.note}
         />
+        <FromChip acc={acc} onPick={setPicked} />
       </View>
 
       <Text style={styles.hint}>{entry ? 'Category' : ok ? 'Tap what it was for' : 'Type the amount first'}</Text>
