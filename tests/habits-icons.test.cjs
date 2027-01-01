@@ -18,8 +18,10 @@ test('every ready-made habit and every emoji you can pick has an icon', () => {
       if (!i || !HABIT_ICONS[i]) none.push(name + ' ' + emoji);
     }
   assert.deepEqual(none, []);
-  const emojis = readSource('src/features/screens/TodayScreen.js').match(/HABIT_EMOJIS = \[([^\]]*)\]/)[1];
-  for (const m of emojis.matchAll(/'([^']+)'/g)) assert.ok(iconFor({ name: 'mine', emoji: m[1] }), m[1]);
+  const shown = icons.HABIT_EMOJIS.map((emoji) => iconFor({ name: 'mine', emoji }));
+  assert.ok(shown.every((i) => HABIT_ICONS[i]), icons.HABIT_EMOJIS.filter((e, at) => !HABIT_ICONS[shown[at]]).join(' '));
+  assert.equal(new Set(shown).size, shown.length, 'each one looks different on the widget');
+  assert.equal(shown.length % 4, 0, 'full columns');
   assert.equal(iconFor({ name: 'Creatine', emoji: presets.presetFor('Creatine')[1] }), 'creatine');
   assert.equal(iconFor({ name: 'Creatine', emoji: '📚' }), 'books', 'your own emoji wins');
   assert.equal(iconFor({ name: 'x', emoji: '🦄' }), '');
@@ -86,6 +88,12 @@ test('no two habits of a list look the same', () => {
   const more = [...all.slice(0, 20), { id: nextId(), name: 'Bench', emoji: '🏋️', stat: 'body' }];
   for (const h of all.slice(0, 20)) assert.equal(icons.iconsOf(more)[h.id], first[h.id], h.name);
   assert.equal(icons.iconIn(ownHabits, { name: 'Shower', emoji: '🚿' }), 'shower', 'a suggestion');
+});
+
+test('the emoji follows the name while you type it', () => {
+  const { emojiFor } = icons;
+  for (const [name, emoji] of [['Driving licence', '🚗'], ['Carta de condução', '🚗'], ['Learn piano', '🎹'], ['Violino', '🎻'], ['Bateria', '🥁'], ['Practice guitar', '🎸'], ['Motorbike lessons', '🏍️'], ['Bike', '🚴'], ['Xadrez', '♟️'], ['Dance class', '💃'], ['Save for the trip', '💰'], ['Something', undefined]])
+    assert.equal(emojiFor(name), emoji, name);
 });
 
 test('suggestions, names in Portuguese and ticks', () => {

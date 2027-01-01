@@ -38,6 +38,7 @@ export const HABIT_ICONS = {
   bulb: require('../../assets/habits/bulb.png'),
   calendar: require('../../assets/habits/calendar.png'),
   call: require('../../assets/habits/call.png'),
+  calculator: require('../../assets/habits/calculator.png'),
   camera: require('../../assets/habits/camera.png'),
   candle: require('../../assets/habits/candle.png'),
   candy: require('../../assets/habits/candy.png'),
@@ -47,6 +48,7 @@ export const HABIT_ICONS = {
   chart: require('../../assets/habits/chart.png'),
   chat: require('../../assets/habits/chat.png'),
   check: require('../../assets/habits/check.png'),
+  chess: require('../../assets/habits/chess.png'),
   chicken: require('../../assets/habits/chicken.png'),
   clipboard: require('../../assets/habits/clipboard.png'),
   clock: require('../../assets/habits/clock.png'),
@@ -57,7 +59,9 @@ export const HABIT_ICONS = {
   cookie: require('../../assets/habits/cookie.png'),
   cream: require('../../assets/habits/cream.png'),
   creatine: require('../../assets/habits/creatine.png'),
+  dance: require('../../assets/habits/dance.png'),
   drop: require('../../assets/habits/drop.png'),
+  drum: require('../../assets/habits/drum.png'),
   dumbbell: require('../../assets/habits/dumbbell.png'),
   egg: require('../../assets/habits/egg.png'),
   eye: require('../../assets/habits/eye.png'),
@@ -107,6 +111,7 @@ export const HABIT_ICONS = {
   mic: require('../../assets/habits/mic.png'),
   milk: require('../../assets/habits/milk.png'),
   moon: require('../../assets/habits/moon.png'),
+  motorbike: require('../../assets/habits/motorbike.png'),
   movie: require('../../assets/habits/movie.png'),
   music: require('../../assets/habits/music.png'),
   neck: require('../../assets/habits/neck.png'),
@@ -118,8 +123,10 @@ export const HABIT_ICONS = {
   people: require('../../assets/habits/people.png'),
   phone: require('../../assets/habits/phone.png'),
   'phone-off': require('../../assets/habits/phone-off.png'),
+  piano: require('../../assets/habits/piano.png'),
   piggy: require('../../assets/habits/piggy.png'),
   pill: require('../../assets/habits/pill.png'),
+  plane: require('../../assets/habits/plane.png'),
   plant: require('../../assets/habits/plant.png'),
   plug: require('../../assets/habits/plug.png'),
   pray: require('../../assets/habits/pray.png'),
@@ -138,6 +145,7 @@ export const HABIT_ICONS = {
   shirt: require('../../assets/habits/shirt.png'),
   shoe: require('../../assets/habits/shoe.png'),
   shower: require('../../assets/habits/shower.png'),
+  skate: require('../../assets/habits/skate.png'),
   sleep: require('../../assets/habits/sleep.png'),
   smile: require('../../assets/habits/smile.png'),
   smoke: require('../../assets/habits/smoke.png'),
@@ -155,6 +163,7 @@ export const HABIT_ICONS = {
   sunrise: require('../../assets/habits/sunrise.png'),
   sunscreen: require('../../assets/habits/sunscreen.png'),
   sunset: require('../../assets/habits/sunset.png'),
+  surf: require('../../assets/habits/surf.png'),
   swim: require('../../assets/habits/swim.png'),
   target: require('../../assets/habits/target.png'),
   tea: require('../../assets/habits/tea.png'),
@@ -169,12 +178,15 @@ export const HABIT_ICONS = {
   treadmill: require('../../assets/habits/treadmill.png'),
   tree: require('../../assets/habits/tree.png'),
   trophy: require('../../assets/habits/trophy.png'),
+  trumpet: require('../../assets/habits/trumpet.png'),
   tv: require('../../assets/habits/tv.png'),
+  violin: require('../../assets/habits/violin.png'),
   walk: require('../../assets/habits/walk.png'),
   wallet: require('../../assets/habits/wallet.png'),
   washer: require('../../assets/habits/washer.png'),
   wind: require('../../assets/habits/wind.png'),
   wine: require('../../assets/habits/wine.png'),
+  wrench: require('../../assets/habits/wrench.png'),
   yoga: require('../../assets/habits/yoga.png'),
 };
 
@@ -209,6 +221,9 @@ const EMOJIS = {
   '🎾': 'tennis',
   '🥊': 'boxing',
   '🥾': 'hike',
+  '🏄': 'surf',
+  '🛹': 'skate',
+  '💃': 'dance',
   '🔥': 'flame',
   '⚡': 'bolt',
   '🧍': 'stand',
@@ -281,6 +296,9 @@ const EMOJIS = {
   '🐶': 'paw',
   '🐾': 'paw',
   '🚗': 'car',
+  '🏍': 'motorbike',
+  '✈': 'plane',
+  '🔧': 'wrench',
   '💰': 'piggy',
   '💳': 'wallet',
   // Sleep and calm
@@ -307,6 +325,10 @@ const EMOJIS = {
   '🗣': 'speech',
   '🎨': 'palette',
   '🎸': 'guitar',
+  '🎹': 'piano',
+  '🎻': 'violin',
+  '🎺': 'trumpet',
+  '🥁': 'drum',
   '🎧': 'headphones',
   '🎵': 'music',
   '🎤': 'mic',
@@ -317,6 +339,8 @@ const EMOJIS = {
   '🌍': 'globe',
   '💡': 'bulb',
   '🧩': 'puzzle',
+  '♟': 'chess',
+  '🧮': 'calculator',
   '💼': 'briefcase',
   '📈': 'chart',
   '🧠': 'brain',
@@ -364,7 +388,30 @@ const EMOJIS = {
   '👍': 'thumb',
 };
 
+/** The ones you can pick for a habit of your own, in columns of four (EmojiGrid in components.js): what most habits need comes first. */
+export const HABIT_EMOJIS = [
+  ...['💪', '🏋️', '🏃', '🤸'],
+  ...['💧', '🥗', '💊', '😴'],
+  ...['📚', '✍️', '🧘', '🙏'],
+  ...['📋', '🎯', '📵', '🧹'],
+  ...['🚿', '🧴', '🪥', '☀️'],
+  ...['🗣️', '⭐', '🚗', '🏍️'],
+  ...['🎸', '🎹', '🎻', '🥁'],
+  ...['🎺', '🎤', '🎧', '💃'],
+  ...['🎨', '📷', '🎮', '♟️'],
+  ...['⚽', '🏀', '🎾', '🥊'],
+  ...['🚴', '🏊', '🏄', '🛹'],
+  ...['🚶', '🥾', '✈️', '🌍'],
+  ...['🎓', '💻', '🧮', '💼'],
+  ...['💰', '🛒', '🍳', '☕'],
+  ...['🏠', '🔧', '🌱', '🐶'],
+  ...['❤️', '👥', '📞', '🎁'],
+];
+
 const plain = (emoji) => (emoji || '').replace(/\uFE0F/g, '');
+
+/** The one that suits what you are typing: "Driving licence" gets the car. Undefined when the name says nothing. */
+export const emojiFor = (name) => namedIcons(name).map((icon) => HABIT_EMOJIS.find((e) => EMOJIS[plain(e)] === icon)).find(Boolean);
 
 /** The icon a habit (or one half of it) would choose, or '' when it has none. Emojis come with or without U+FE0F. */
 export function iconFor(habit, part) {

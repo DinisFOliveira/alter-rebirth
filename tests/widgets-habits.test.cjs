@@ -71,6 +71,17 @@ test('every habit shows, in order, however many there are', () => {
     shows(s);
 });
 
+test('a habit of your own shows the picture of the emoji you picked, never the emoji in greys', () => {
+  const { HABIT_EMOJIS, HABIT_ICONS } = feature('habitIcons');
+  setNow('2026-12-26', '14:00');
+  const state = demoPerson(app, '2026-12-26', 3);
+  const mine = HABIT_EMOJIS.map((emoji, i) => ({ id: `zz${100 + i}`, name: `Mine ${i}`, emoji, stat: 'mind' }));
+  const shown = widgetData.habitGroups({ ...state, habits: mine }, '2026-12-26', {}).flatMap((g) => g.habits);
+  assert.equal(shown.length, mine.length);
+  for (const h of shown) assert.ok(HABIT_ICONS[h.icon], h.emoji);
+  assert.deepEqual(['🚗', '🎻', '🥁'].map((e) => shown.find((h) => h.emoji === e).icon), ['car', 'violin', 'drum']);
+});
+
 test('a tick moves nothing', () => {
   {
     const orderWith = (d) => circlesOf(treeOf(layout, groupsOf([10, 6, 8, 3], d))).join();
