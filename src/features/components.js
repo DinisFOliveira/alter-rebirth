@@ -1,5 +1,5 @@
 import { Ionicons } from '@expo/vector-icons';
-import React, { useState } from 'react';
+import React, { useEffect, useRef, useState } from 'react';
 import {
   ActionSheetIOS,
   Alert,
@@ -14,6 +14,7 @@ import {
   Text,
   TextInput,
   View,
+  useWindowDimensions,
 } from 'react-native';
 import GoalRow from './GoalRow';
 import HowOften from './HowOften';
@@ -249,6 +250,59 @@ export function PromptModal({
   );
 }
 
+const EMOJI_ROWS = 4;
+const SHEET_PAD = 22;
+/** From one column to the next, so the last one in sight is always cut in half: that's what says there are more. */
+const emojiStep = (width) => (width - SHEET_PAD) / (Math.floor((width - SHEET_PAD) / (MIN_TAP + 5) - 0.5) + 0.5);
+
+/** Four rows of emojis that slide sideways, like the keyboard's. One that isn't among them has a column of its own, the first. */
+function EmojiGrid({ emojis, value, onChange }) {
+  const scroller = useRef(null);
+  const step = emojiStep(useWindowDimensions().width);
+  const columns = emojis.includes(value) ? [] : [[value]];
+  for (let i = 0; i < emojis.length; i += EMOJI_ROWS) columns.push(emojis.slice(i, i + EMOJI_ROWS));
+  const at = columns.findIndex((c) => c.includes(value));
+  // What the name asked for, or the one it had, may be further along. A column before it stays in sight.
+  const x = Math.max(0, at - 1) * step;
+  const tapped = useRef(false);
+  useEffect(() => {
+    if (!tapped.current) scroller.current?.scrollTo({ x, animated: true });
+    tapped.current = false;
+  }, [x]);
+  return (
+    <ScrollView
+      ref={scroller}
+      horizontal
+      showsHorizontalScrollIndicator={false}
+      keyboardShouldPersistTaps="handled"
+      style={styles.emojiGrid}
+      contentContainerStyle={{ paddingHorizontal: SHEET_PAD }}
+    >
+      <View style={{ flexDirection: 'row', gap: step - MIN_TAP }} accessibilityRole="radiogroup" accessibilityLabel="Icon">
+        {columns.map((column) => (
+          <View key={column[0]} style={{ gap: 8 }}>
+            {column.map((e) => (
+              <Pressable
+                key={e}
+                onPress={() => {
+                  tapped.current = e !== value;
+                  onChange(e);
+                }}
+                accessibilityRole="radio"
+                accessibilityLabel={`Icon ${e}`}
+                aria-selected={value === e}
+                style={[styles.emoji, value === e && styles.emojiOn]}
+              >
+                <Text style={{ fontSize: 22 }}>{e}</Text>
+              </Pressable>
+            ))}
+          </View>
+        ))}
+      </View>
+    </ScrollView>
+  );
+}
+
 function PromptSheet({ title, placeholder, emojis, choices, choiceLabel, submitLabel, initial, often, about, keyboardType, onSubmit, onClose }) {
   const [text, setText] = useState(initial?.text ?? '');
   const [ownEmoji, setEmoji] = useState(initial?.emoji ?? null);
@@ -281,7 +335,7 @@ function PromptSheet({ title, placeholder, emojis, choices, choiceLabel, submitL
             {title}
           </Text>
           {/* Scrolls over the keyboard, so the buttons under it are always in sight. */}
-          <ScrollView style={{ flexShrink: 1 }} keyboardShouldPersistTaps="handled" keyboardDismissMode="on-drag" showsVerticalScrollIndicator={false} bounces={false}>
+          <ScrollView style={{ flexShrink: 1, marginHorizontal: -SHEET_PAD }} contentContainerStyle={{ paddingHorizontal: SHEET_PAD }} keyboardShouldPersistTaps="handled" keyboardDismissMode="on-drag" showsVerticalScrollIndicator={false} bounces={false}>
             <TextInput
               value={text}
               onChangeText={setText}
@@ -296,20 +350,7 @@ function PromptSheet({ title, placeholder, emojis, choices, choiceLabel, submitL
               onSubmitEditing={emojis || choices ? undefined : submit}
             />
             {emojis ? (
-              <View style={styles.emojiRow} accessibilityRole="radiogroup" accessibilityLabel="Icon">
-                {(emojis.includes(emoji) ? emojis : [emoji, ...emojis]).map((e) => (
-                  <Pressable
-                    key={e}
-                    onPress={() => setEmoji(e)}
-                    accessibilityRole="radio"
-                    accessibilityLabel={`Icon ${e}`}
-                    aria-selected={emoji === e}
-                    style={[styles.emoji, emoji === e && styles.emojiOn]}
-                  >
-                    <Text style={{ fontSize: 22 }}>{e}</Text>
-                  </Pressable>
-                ))}
-              </View>
+              <EmojiGrid emojis={emojis} value={emoji} onChange={setEmoji} />
             ) : null}
             {choices ? (
               <>
@@ -394,7 +435,7 @@ const styles = accentStyles(() => ({
     backgroundColor: colors.card,
     borderTopLeftRadius: 26,
     borderTopRightRadius: 26,
-    padding: 22,
+    padding: SHEET_PAD,
     paddingBottom: 40,
     flexShrink: 1,
   },
@@ -408,6 +449,7 @@ const styles = accentStyles(() => ({
     marginBottom: 14,
   },
   emojiRow: { flexDirection: 'row', flexWrap: 'wrap', gap: 8, marginBottom: 12 },
+  emojiGrid: { flexGrow: 0, marginHorizontal: -SHEET_PAD, marginBottom: 14 },
   emoji: {
     minWidth: MIN_TAP,
     minHeight: MIN_TAP,
