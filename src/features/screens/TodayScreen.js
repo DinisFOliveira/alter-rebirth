@@ -40,6 +40,7 @@ import CoachCard, { GuideQuestion, TidyCard } from '../CoachCard';
 import { alterCalled, guideOf } from '../guide';
 import QuietSheet from '../QuietSheet';
 import SettingsSheet from '../SettingsSheet';
+import { HABIT_EMOJIS, emojiFor } from '../habitIcons';
 import { useHealth } from '../health';
 import { habitLike, readyMade } from '../sameHabit';
 import SleepCard from '../SleepCard';
@@ -52,10 +53,6 @@ import TwinCard from '../TwinCard';
 import { waterOn } from '../water';
 import { BAD_DAY_EVERY, LOW_MOOD_DAYS, awayGap, badDayAvailable, lowMoodDays, minimumIds, minimumNames, timeOffNow } from '../wellbeing';
 
-const HABIT_EMOJIS = [
-  '💪', '🏋️', '🏃', '🤸', '💧', '🥗', '💊', '😴', '📚', '🗣️', '🧘', '☀️',
-  '✍️', '📋', '🎯', '📵', '🧹', '🚿', '🧴', '🪥', '🙏', '⭐',
-];
 const STAT_CHOICES = STAT_KEYS.map((k) => ({
   key: k,
   label: `${STATS[k].icon} ${STATS[k].label}`,
@@ -513,7 +510,7 @@ export default function TodayScreen() {
         often={{ times: 7 }}
         about={(name) => {
           const ready = readyMade(name);
-          return { goal: goalOf(state, withGoal({ name })), emoji: ready?.[1], choice: ready?.[2] };
+          return { goal: goalOf(state, withGoal({ name })), emoji: ready?.[1] ?? emojiFor(name), choice: ready?.[2] };
         }}
         onSubmit={(name, emoji, stat, times, value) => {
           const same = habitLike(state.habits, name);
