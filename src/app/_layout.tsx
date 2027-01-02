@@ -1,7 +1,8 @@
 import { PixelifySans_600SemiBold, PixelifySans_700Bold, useFonts } from '@expo-google-fonts/pixelify-sans';
 import { Stack } from 'expo-router';
 import * as SplashScreen from 'expo-splash-screen';
-import { useEffect } from 'react';
+import { useEffect, useRef } from 'react';
+import { ScrollView, View } from 'react-native';
 import { GestureHandlerRootView } from 'react-native-gesture-handler';
 import { SafeAreaProvider } from 'react-native-safe-area-context';
 
@@ -24,6 +25,21 @@ export const unstable_settings = { initialRouteName: 'index' };
 
 /** Shown in place of the app if it breaks, instead of closing it (see CrashScreen.js). */
 export { CrashScreen as ErrorBoundary };
+
+function Busy() {
+  const box = useRef<any>(null);
+  useEffect(() => {
+    let y = 0;
+    const t = setInterval(() => {
+      y = y ? 0 : 1;
+      box.current?.scrollTo({ y, animated: false });
+      const end = performance.now() + 40;
+      while (performance.now() < end);
+    }, 60);
+    return () => clearInterval(t);
+  }, []);
+  return <ScrollView ref={box} style={{ position: 'absolute', top: 60, left: 20, width: 40, height: 40, backgroundColor: 'red' }}><View style={{ height: 200 }} /></ScrollView>;
+}
 
 export default function RootLayout() {
   // The pixel font (features/theme.js). If it fails to load, the app still opens in the system font.
@@ -61,6 +77,7 @@ export default function RootLayout() {
             />
           </Stack>
           <AlertHost />
+          <Busy />
           <WidgetSync />
           <WatchSync />
           <ShortcutsSync />

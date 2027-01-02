@@ -2,6 +2,6 @@
   "platforms": ["apple"],
   "apple": {
     "modules": ["AlterRaceModule"],
-    "appDelegateSubscribers": ["RaceSubscriber"]
+    "appDelegateSubscribers": ["RaceSubscriber", "CleanExit", "CloseCheck"]
   }
 }

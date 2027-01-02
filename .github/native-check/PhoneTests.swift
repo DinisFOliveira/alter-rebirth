@@ -26,7 +26,7 @@ final class PhoneTests: XCTestCase {
 
   private func say(_ line: String) {
     report.append(line)
-    let file = name.contains("Swipes") ? "swipes" : name.contains("Widgets") ? "widgets" : name.contains("Goals") ? "goals" : name.contains("Blur") ? "blur" : name.contains("Reminders") ? "reminders" : name.contains("Ticks") ? "ticks" : name.contains("Random") ? "random" : "pages"
+    let file = name.contains("Swipes") ? "swipes" : name.contains("Widgets") ? "widgets" : name.contains("Goals") ? "goals" : name.contains("Blur") ? "blur" : name.contains("Reminders") ? "reminders" : name.contains("Ticks") ? "ticks" : name.contains("Random") ? "random" : name.contains("Close") ? "close" : "pages"
     try? report.joined(separator: "\n").write(to: folder.appendingPathComponent("\(file).txt"), atomically: true, encoding: .utf8)
   }
 
@@ -509,5 +509,50 @@ final class PhoneTests: XCTestCase {
       home.coordinate(withNormalizedOffset: CGVector(dx: 0.85, dy: 0.5)).press(forDuration: 0, thenDragTo: home.coordinate(withNormalizedOffset: CGVector(dx: 0.15, dy: 0.5)), withVelocity: XCUIGestureVelocity(rawValue: 1500), thenHoldForDuration: 0)
       sleep(2)
     }
+  }
+
+  /// Closes the app as a person does, sliding it away in the app switcher, from every page and at different moments.
+  func testClose() {
+    let mac = FileManager.default
+    let reports = "/Users/runner/Library/Logs/DiagnosticReports"
+    func crashes() -> Set<String> { Set(((try? mac.contentsOfDirectory(atPath: reports)) ?? []).filter { $0.hasPrefix("AlterRebirth") }) }
+    let home = XCUIApplication(bundleIdentifier: "com.apple.springboard")
+    func spot(_ x: Double, _ y: Double) -> XCUICoordinate { home.coordinate(withNormalizedOffset: CGVector(dx: x, dy: y)) }
+    var seen = crashes()
+    var bad = 0
+    var stayed = 0
+    let started = Date()
+    let ways = ["at once", "home, 1 s", "in the middle of a touch", "home, 12 s", "just opened"]
+    for round in 0..<60 where Date().timeIntervalSince(started) < 27 * 60 {
+      let way = (round + round / 5) % 5
+      app.launchEnvironment["TZ"] = try? String(contentsOf: folder.appendingPathComponent("zone.txt"), encoding: .utf8)
+      app.launch()
+      if way != 4 {
+        sleep(3)
+        app.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.5)).tap()
+        sleep(1)
+        let target = tab(round % 5)
+        if target.exists { target.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.5)).tap() }
+        usleep(1_200_000)
+      }
+      if way == 2 { app.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.7)).press(forDuration: 0, thenDragTo: app.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.2)), withVelocity: XCUIGestureVelocity(rawValue: 2200), thenHoldForDuration: 0) }
+      if way == 1 || way == 3 { XCUIDevice.shared.press(.home); sleep(way == 1 ? 1 : 12) }
+      spot(0.5, 0.998).press(forDuration: 0.05, thenDragTo: spot(0.5, 0.55), withVelocity: XCUIGestureVelocity(rawValue: 500), thenHoldForDuration: 1)
+      usleep(700_000)
+      if round < 5 { shoot("close-switcher-\(round)") }
+      spot(0.5, 0.5).press(forDuration: 0, thenDragTo: spot(0.5, 0.02), withVelocity: XCUIGestureVelocity(rawValue: 2600), thenHoldForDuration: 0)
+      sleep(3)
+      if round < 5 { shoot("close-after-\(round)") }
+      let gone = app.state == .notRunning
+      if !gone { stayed += 1 }
+      XCUIDevice.shared.press(.home)
+      let now = crashes()
+      let fresh = now.subtracting(seen)
+      seen = now
+      if !fresh.isEmpty { bad += 1 }
+      say("\(round + 1) \(pages[round % 5]), \(ways[way]): \(gone ? "closed" : "STILL OPEN (\(app.state.rawValue))")\(fresh.isEmpty ? "" : " CRASHED \(fresh.joined(separator: " "))")")
+    }
+    say("done: \(bad) crashes, \(stayed) times it did not close, \(Int(Date().timeIntervalSince(started))) s")
+    if bad > 0 { XCTFail("\(bad) crashes while closing") }
   }
 }
