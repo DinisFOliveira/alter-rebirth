@@ -1,0 +1,152 @@
+Test Case '-[PhoneTests.PhoneTests testRandom]' passed (2124.318 seconds).
+----
+    t =  2092.77s         Find the Target Application 'com.kkiy.alterrebirth'
+    t =  2093.15s         Find the Target Application 'com.kkiy.alterrebirth'
+    t =  2093.47s         Find the Target Application 'com.kkiy.alterrebirth'
+    t =  2093.82s         Find the Target Application 'com.kkiy.alterrebirth'
+    t =  2094.62s     Wait for com.kkiy.alterrebirth to idle
+    t =  2094.64s Press Target Application 'com.kkiy.alterrebirth'[0.68, 0.10] for 0.0 seconds, then drag to Target Application 'com.kkiy.alterrebirth'[0.68, 0.85] with velocity of 2500.00 pixels per second, and then hold for 0.0 seconds 
+    t =  2094.64s     Wait for com.kkiy.alterrebirth to idle
+    t =  2094.66s     Find the Target Application 'com.kkiy.alterrebirth'
+    t =  2095.07s     Check for interrupting elements affecting "Alter Rebirth" Application
+    t =  2095.45s     Synthesize event
+    t =  2095.47s         Find the Target Application 'com.kkiy.alterrebirth'
+    t =  2095.77s         Find the Target Application 'com.kkiy.alterrebirth'
+    t =  2096.07s         Find the Target Application 'com.kkiy.alterrebirth'
+    t =  2096.31s         Find the Target Application 'com.kkiy.alterrebirth'
+    t =  2096.57s         Find the Target Application 'com.kkiy.alterrebirth'
+    t =  2097.28s     Wait for com.kkiy.alterrebirth to idle
+    t =  2097.86s Tap Target Application 'com.kkiy.alterrebirth'[0.11, 0.14]
+    t =  2097.86s     Wait for com.kkiy.alterrebirth to idle
+    t =  2097.87s     Find the Target Application 'com.kkiy.alterrebirth'
+    t =  2098.28s     Check for interrupting elements affecting "Alter Rebirth" Application
+    t =  2098.59s     Synthesize event
+    t =  2098.60s         Find the Target Application 'com.kkiy.alterrebirth'
+    t =  2098.89s         Find the Target Application 'com.kkiy.alterrebirth'
+    t =  2099.15s         Find the Target Application 'com.kkiy.alterrebirth'
+    t =  2099.69s     Wait for com.kkiy.alterrebirth to idle
+    t =  2099.70s Pinch with scale 1.01, velocity 1 in Target Application 'com.kkiy.alterrebirth'
+    t =  2099.70s     Wait for com.kkiy.alterrebirth to idle
+    t =  2099.71s     Find the Target Application 'com.kkiy.alterrebirth'
+    t =  2100.02s     Check for interrupting elements affecting "Alter Rebirth" Application
+    t =  2100.32s     Synthesize event
+    t =  2100.33s         Pinching with rect {{50, 50}, {302, 774}}
+    t =  2101.77s     Wait for com.kkiy.alterrebirth to idle
+    t =  2101.79s Tap Target Application 'com.kkiy.alterrebirth'[0.12, 0.37]
+    t =  2101.79s     Wait for com.kkiy.alterrebirth to idle
+    t =  2102.08s     Find the Target Application 'com.kkiy.alterrebirth'
+    t =  2102.55s     Check for interrupting elements affecting "Alter Rebirth" Application
+    t =  2102.96s     Synthesize event
+    t =  2102.96s         Find the Target Application 'com.kkiy.alterrebirth'
+    t =  2103.32s         Find the Target Application 'com.kkiy.alterrebirth'
+    t =  2103.54s         Find the Target Application 'com.kkiy.alterrebirth'
+    t =  2104.08s     Wait for com.kkiy.alterrebirth to idle
+    t =  2104.08s Tap Target Application 'com.kkiy.alterrebirth'[0.05, 0.69]
+    t =  2104.08s     Wait for com.kkiy.alterrebirth to idle
+    t =  2104.09s     Find the Target Application 'com.kkiy.alterrebirth'
+    t =  2104.33s     Check for interrupting elements affecting "Alter Rebirth" Application
+    t =  2104.56s     Synthesize event
+    t =  2104.59s         Find the Target Application 'com.kkiy.alterrebirth'
+    t =  2104.85s         Find the Target Application 'com.kkiy.alterrebirth'
+    t =  2105.06s         Find the Target Application 'com.kkiy.alterrebirth'
+    t =  2105.72s     Wait for com.kkiy.alterrebirth to idle
+    t =  2105.73s Tap Target Application 'com.kkiy.alterrebirth'[0.58, 0.27]
+    t =  2105.73s     Wait for com.kkiy.alterrebirth to idle
+    t =  2105.75s     Find the Target Application 'com.kkiy.alterrebirth'
+    t =  2106.13s     Check for interrupting elements affecting "Alter Rebirth" Application
+    t =  2106.48s     Synthesize event
+    t =  2106.49s         Find the Target Application 'com.kkiy.alterrebirth'
+    t =  2106.87s         Find the Target Application 'com.kkiy.alterrebirth'
+    t =  2107.25s         Find the Target Application 'com.kkiy.alterrebirth'
+    t =  2107.89s     Wait for com.kkiy.alterrebirth to idle
+    t =  2107.89s Tap Target Application 'com.kkiy.alterrebirth'[0.84, 0.40]
+    t =  2107.89s     Wait for com.kkiy.alterrebirth to idle
+    t =  2107.91s     Find the Target Application 'com.kkiy.alterrebirth'
+    t =  2108.23s     Check for interrupting elements affecting "Alter Rebirth" Application
+    t =  2108.53s     Synthesize event
+    t =  2108.53s         Find the Target Application 'com.kkiy.alterrebirth'
+    t =  2108.79s         Find the Target Application 'com.kkiy.alterrebirth'
+    t =  2109.01s         Find the Target Application 'com.kkiy.alterrebirth'
+    t =  2109.49s     Wait for com.kkiy.alterrebirth to idle
+    t =  2109.49s Tap Target Application 'com.kkiy.alterrebirth'[0.06, 0.55]
+    t =  2109.49s     Wait for com.kkiy.alterrebirth to idle
+    t =  2109.50s     Find the Target Application 'com.kkiy.alterrebirth'
+    t =  2109.76s     Check for interrupting elements affecting "Alter Rebirth" Application
+    t =  2110.01s     Synthesize event
+    t =  2110.01s         Find the Target Application 'com.kkiy.alterrebirth'
+    t =  2110.23s         Find the Target Application 'com.kkiy.alterrebirth'
+    t =  2110.48s         Find the Target Application 'com.kkiy.alterrebirth'
+    t =  2111.00s     Wait for com.kkiy.alterrebirth to idle
+    t =  2111.01s Tap Target Application 'com.kkiy.alterrebirth'[0.62, 0.63]
+    t =  2111.01s     Wait for com.kkiy.alterrebirth to idle
+    t =  2111.06s     Find the Target Application 'com.kkiy.alterrebirth'
+    t =  2111.33s     Check for interrupting elements affecting "Alter Rebirth" Application
+    t =  2111.58s     Synthesize event
+    t =  2111.58s         Find the Target Application 'com.kkiy.alterrebirth'
+    t =  2111.82s         Find the Target Application 'com.kkiy.alterrebirth'
+    t =  2112.06s         Find the Target Application 'com.kkiy.alterrebirth'
+    t =  2112.57s     Wait for com.kkiy.alterrebirth to idle
+    t =  2112.58s Tap Target Application 'com.kkiy.alterrebirth'[0.07, 0.58]
+    t =  2112.58s     Wait for com.kkiy.alterrebirth to idle
+    t =  2112.58s     Find the Target Application 'com.kkiy.alterrebirth'
+    t =  2112.81s     Check for interrupting elements affecting "Alter Rebirth" Application
+    t =  2113.09s     Synthesize event
+    t =  2113.09s         Find the Target Application 'com.kkiy.alterrebirth'
+    t =  2113.30s         Find the Target Application 'com.kkiy.alterrebirth'
+    t =  2113.55s         Find the Target Application 'com.kkiy.alterrebirth'
+    t =  2114.13s     Wait for com.kkiy.alterrebirth to idle
+    t =  2114.14s Tap Target Application 'com.kkiy.alterrebirth'[0.63, 0.74]
+    t =  2114.14s     Wait for com.kkiy.alterrebirth to idle
+    t =  2114.15s     Find the Target Application 'com.kkiy.alterrebirth'
+    t =  2114.42s     Check for interrupting elements affecting "Alter Rebirth" Application
+    t =  2114.64s     Synthesize event
+    t =  2114.64s         Find the Target Application 'com.kkiy.alterrebirth'
+    t =  2114.83s         Find the Target Application 'com.kkiy.alterrebirth'
+    t =  2115.02s         Find the Target Application 'com.kkiy.alterrebirth'
+    t =  2115.49s     Wait for com.kkiy.alterrebirth to idle
+    t =  2115.49s Tap Target Application 'com.kkiy.alterrebirth'[0.27, 0.15]
+    t =  2115.49s     Wait for com.kkiy.alterrebirth to idle
+    t =  2115.50s     Find the Target Application 'com.kkiy.alterrebirth'
+    t =  2115.71s     Check for interrupting elements affecting "Alter Rebirth" Application
+    t =  2115.94s     Synthesize event
+    t =  2115.94s         Find the Target Application 'com.kkiy.alterrebirth'
+    t =  2116.16s         Find the Target Application 'com.kkiy.alterrebirth'
+    t =  2116.38s         Find the Target Application 'com.kkiy.alterrebirth'
+    t =  2116.86s     Wait for com.kkiy.alterrebirth to idle
+    t =  2116.86s Tap Target Application 'com.kkiy.alterrebirth'[0.47, 0.56]
+    t =  2116.86s     Wait for com.kkiy.alterrebirth to idle
+    t =  2116.87s     Find the Target Application 'com.kkiy.alterrebirth'
+    t =  2117.11s     Check for interrupting elements affecting "Alter Rebirth" Application
+    t =  2117.34s     Synthesize event
+    t =  2117.34s         Find the Target Application 'com.kkiy.alterrebirth'
+    t =  2117.55s         Find the Target Application 'com.kkiy.alterrebirth'
+    t =  2117.74s         Find the Target Application 'com.kkiy.alterrebirth'
+    t =  2118.23s     Wait for com.kkiy.alterrebirth to idle
+    t =  2118.24s Tap Target Application 'com.kkiy.alterrebirth'[0.25, 0.47]
+    t =  2118.24s     Wait for com.kkiy.alterrebirth to idle
+    t =  2118.24s     Find the Target Application 'com.kkiy.alterrebirth'
+    t =  2118.50s     Check for interrupting elements affecting "Alter Rebirth" Application
+    t =  2118.71s     Synthesize event
+    t =  2118.72s         Find the Target Application 'com.kkiy.alterrebirth'
+    t =  2118.92s         Find the Target Application 'com.kkiy.alterrebirth'
+    t =  2119.12s         Find the Target Application 'com.kkiy.alterrebirth'
+    t =  2119.60s     Wait for com.kkiy.alterrebirth to idle
+    t =  2119.86s Checking existence of `StaticText (First Match)`
+    t =  2121.01s Tear Down
+Test Case '-[PhoneTests.PhoneTests testRandom]' passed (2124.318 seconds).
+Test Suite 'PhoneTests' passed at 2027-01-01 18:09:33.545.
+	 Executed 1 test, with 0 failures (0 unexpected) in 2124.318 (2124.321) seconds
+Test Suite 'PhoneTests.xctest' passed at 2027-01-01 18:09:33.546.
+	 Executed 1 test, with 0 failures (0 unexpected) in 2124.318 (2124.322) seconds
+Test Suite 'Selected tests' passed at 2027-01-01 18:09:33.546.
+	 Executed 1 test, with 0 failures (0 unexpected) in 2124.318 (2124.324) seconds
+2027-01-01 18:09:36.968 xcodebuild[30099:83847] [MT] IDETestOperationsObserverDebug: 2165.803 elapsed -- Testing started completed.
+2027-01-01 18:09:36.968 xcodebuild[30099:83847] [MT] IDETestOperationsObserverDebug: 0.000 sec, +0.000 sec -- start
+2027-01-01 18:09:36.968 xcodebuild[30099:83847] [MT] IDETestOperationsObserverDebug: 2165.803 sec, +2165.803 sec -- end
+
+Test session results, code coverage, and logs:
+	/Users/runner/work/_temp/derived/Logs/Test/Test-PhoneTests-2027.01.01_17-33-12-+0000.xcresult
+
+** TEST EXECUTE SUCCEEDED **
+
+Testing started

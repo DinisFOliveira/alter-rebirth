@@ -1,0 +1,18 @@
+no pid: ERR spawnSync xcrun ETIMEDOUT
+15: reports 0  old {"times":5,"told":4,"stayed":0,"said":5}  slow {"times":5,"told":5,"stayed":0,"said":5}  new {"times":4,"told":0,"stayed":0,"said":4}
+30: reports 0  old {"times":10,"told":9,"stayed":0,"said":10}  slow {"times":10,"told":10,"stayed":0,"said":10}  new {"times":9,"told":0,"stayed":0,"said":9}
+45: reports 0  old {"times":15,"told":14,"stayed":0,"said":15}  slow {"times":15,"told":15,"stayed":0,"said":15}  new {"times":14,"told":0,"stayed":0,"said":14}
+no pid: ERR spawnSync xcrun ETIMEDOUT
+60: reports 0  old {"times":19,"told":18,"stayed":0,"said":19}  slow {"times":20,"told":20,"stayed":0,"said":20}  new {"times":19,"told":0,"stayed":0,"said":19}
+75: reports 0  old {"times":24,"told":23,"stayed":0,"said":24}  slow {"times":25,"told":25,"stayed":0,"said":25}  new {"times":24,"told":0,"stayed":0,"said":24}
+90: reports 0  old {"times":29,"told":28,"stayed":0,"said":29}  slow {"times":30,"told":30,"stayed":0,"said":30}  new {"times":29,"told":0,"stayed":0,"said":29}
+105: reports 0  old {"times":34,"told":33,"stayed":0,"said":34}  slow {"times":35,"told":35,"stayed":0,"said":35}  new {"times":34,"told":0,"stayed":0,"said":34}
+120: reports 0  old {"times":39,"told":38,"stayed":0,"said":39}  slow {"times":40,"told":40,"stayed":0,"said":40}  new {"times":39,"told":0,"stayed":0,"said":39}
+135: reports 0  old {"times":44,"told":43,"stayed":0,"said":44}  slow {"times":45,"told":45,"stayed":0,"said":45}  new {"times":44,"told":0,"stayed":0,"said":44}
+150: reports 0  old {"times":49,"told":48,"stayed":0,"said":49}  slow {"times":50,"told":50,"stayed":0,"said":50}  new {"times":49,"told":0,"stayed":0,"said":49}
+165: reports 0  old {"times":54,"told":53,"stayed":0,"said":54}  slow {"times":55,"told":55,"stayed":0,"said":55}  new {"times":54,"told":0,"stayed":0,"said":54}
+done
+old: closed 57 times, asked to 57, reached the notification 56, did not close 0, CRASHED 0
+slow: closed 58 times, asked to 58, reached the notification 58, did not close 0, CRASHED 0
+new: closed 57 times, asked to 57, reached the notification 0, did not close 0, CRASHED 0
+other: CRASHED 0

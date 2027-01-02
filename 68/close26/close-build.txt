@@ -1,0 +1,5 @@
+objc[59623]: Class UIAccessibilityLoaderWebShared is implemented in both /Library/Developer/CoreSimulator/Volumes/iOS_23F77/Library/Developer/CoreSimulator/Profiles/Runtimes/iOS 26.5.simruntime/Contents/Resources/RuntimeRoot/System/Library/AccessibilityBundles/WebCore.axbundle/WebCore (0x108988310) and /Library/Developer/CoreSimulator/Volumes/iOS_23F77/Library/Developer/CoreSimulator/Profiles/Runtimes/iOS 26.5.simruntime/Contents/Resources/RuntimeRoot/System/Library/AccessibilityBundles/WebKit.axbundle/WebKit (0x108a4c398). This may cause spurious casting failures and mysterious crashes. One of the duplicates must be removed or renamed.
+    t =  1599.57s Checking for crash reports corresponding to unexpected termination of com.kkiy.alterrebirth
+	 Executed 1 test, with 0 failures (0 unexpected) in 1600.582 (1600.585) seconds
+	 Executed 1 test, with 0 failures (0 unexpected) in 1600.582 (1600.591) seconds
+	 Executed 1 test, with 0 failures (0 unexpected) in 1600.582 (1600.592) seconds

@@ -1,0 +1,11 @@
+round 1: 130 touches so far, 0 times out of the app, 219 s
+round 2: 260 touches so far, 0 times out of the app, 392 s
+round 3: 390 touches so far, 0 times out of the app, 606 s
+round 4: 520 touches so far, 0 times out of the app, 818 s
+round 5: 650 touches so far, 0 times out of the app, 1096 s
+round 6: 780 touches so far, 0 times out of the app, 1245 s
+round 7: 910 touches so far, 0 times out of the app, 1422 s
+round 8: 1040 touches so far, 0 times out of the app, 1651 s
+round 9: 1170 touches so far, 0 times out of the app, 1810 s
+round 10: 1300 touches so far, 1 times out of the app, 2119 s
+done

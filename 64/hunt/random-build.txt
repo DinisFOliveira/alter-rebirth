@@ -1,0 +1,60 @@
+    t =  1431.59s Tap Target Application 'com.kkiy.alterrebirth'[0.19, 0.58]
+    t =  1431.59s     Wait for com.kkiy.alterrebirth to idle
+    t =  1431.60s     Find the Target Application 'com.kkiy.alterrebirth'
+    t =  1431.86s     Check for interrupting elements affecting "Alter Rebirth" Application
+    t =  1432.11s     Synthesize event
+    t =  1432.12s         Find the Target Application 'com.kkiy.alterrebirth'
+    t =  1432.32s         Find the Target Application 'com.kkiy.alterrebirth'
+    t =  1432.57s         Find the Target Application 'com.kkiy.alterrebirth'
+    t =  1433.08s     Wait for com.kkiy.alterrebirth to idle
+    t =  1433.23s Tap Target Application 'com.kkiy.alterrebirth'[0.25, 0.90]
+    t =  1433.23s     Wait for com.kkiy.alterrebirth to idle
+    t =  1433.75s     Find the Target Application 'com.kkiy.alterrebirth'
+    t =  1434.00s     Check for interrupting elements affecting "Alter Rebirth" Application
+    t =  1434.25s     Synthesize event
+    t =  1434.25s         Find the Target Application 'com.kkiy.alterrebirth'
+    t =  1434.50s         Find the Target Application 'com.kkiy.alterrebirth'
+    t =  1434.76s         Find the Target Application 'com.kkiy.alterrebirth'
+    t =  1435.31s     Wait for com.kkiy.alterrebirth to idle
+    t =  1435.32s Press Target Application 'com.kkiy.alterrebirth'[0.11, 0.30] for 0.0 seconds, then drag to Target Application 'com.kkiy.alterrebirth'[0.11, 0.80] with velocity of 1500.00 pixels per second, and then hold for 0.0 seconds 
+    t =  1435.32s     Wait for com.kkiy.alterrebirth to idle
+    t =  1435.33s     Find the Target Application 'com.kkiy.alterrebirth'
+    t =  1435.67s     Check for interrupting elements affecting "Alter Rebirth" Application
+    t =  1435.94s     Synthesize event
+    t =  1435.95s         Find the Target Application 'com.kkiy.alterrebirth'
+    t =  1436.22s         Find the Target Application 'com.kkiy.alterrebirth'
+    t =  1436.46s         Find the Target Application 'com.kkiy.alterrebirth'
+    t =  1436.74s         Find the Target Application 'com.kkiy.alterrebirth'
+    t =  1437.19s         Find the Target Application 'com.kkiy.alterrebirth'
+    t =  1438.04s     Wait for com.kkiy.alterrebirth to idle
+    t =  1438.50s Tap Target Application 'com.kkiy.alterrebirth'[0.56, 0.63]
+    t =  1438.50s     Wait for com.kkiy.alterrebirth to idle
+    t =  1438.51s     Find the Target Application 'com.kkiy.alterrebirth'
+    t =  1438.83s     Check for interrupting elements affecting "Alter Rebirth" Application
+    t =  1439.14s     Synthesize event
+    t =  1439.16s         Find the Target Application 'com.kkiy.alterrebirth'
+    t =  1439.48s         Find the Target Application 'com.kkiy.alterrebirth'
+    t =  1439.83s         Find the Target Application 'com.kkiy.alterrebirth'
+    t =  1440.46s     Wait for com.kkiy.alterrebirth to idle
+/Users/runner/work/alter-rebirth/alter-rebirth/.github/native-check/PhoneTests.swift:199: error: -[PhoneTests.PhoneTests testRandom] : scale must be greater or less than 1 (NSInvalidArgumentException)
+    t =  1441.73s Tear Down
+Test Case '-[PhoneTests.PhoneTests testRandom]' failed (1445.703 seconds).
+Test Suite 'PhoneTests' failed at 2027-01-01 20:30:21.509.
+	 Executed 1 test, with 1 failure (1 unexpected) in 1445.703 (1445.859) seconds
+Test Suite 'PhoneTests.xctest' failed at 2027-01-01 20:30:21.521.
+	 Executed 1 test, with 1 failure (1 unexpected) in 1445.703 (1445.872) seconds
+Test Suite 'Selected tests' failed at 2027-01-01 20:30:21.522.
+	 Executed 1 test, with 1 failure (1 unexpected) in 1445.703 (1445.876) seconds
+2027-01-01 20:31:23.089 xcodebuild[45453:117507] [MT] IDETestOperationsObserverDebug: 1585.141 elapsed -- Testing started completed.
+2027-01-01 20:31:23.089 xcodebuild[45453:117507] [MT] IDETestOperationsObserverDebug: 0.000 sec, +0.000 sec -- start
+2027-01-01 20:31:23.089 xcodebuild[45453:117507] [MT] IDETestOperationsObserverDebug: 1585.142 sec, +1585.142 sec -- end
+
+Test session results, code coverage, and logs:
+	/Users/runner/Library/Developer/Xcode/DerivedData/AlterRebirth-fdvlofcjntimvwdptwqbydsihurv/Logs/Test/Test-PhoneTests-2027.01.01_20-04-50-+0000.xcresult
+
+Failing tests:
+	PhoneTests.testRandom()
+
+** TEST EXECUTE FAILED **
+
+Testing started

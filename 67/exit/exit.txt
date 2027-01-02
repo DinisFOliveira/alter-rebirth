@@ -1,0 +1,18 @@
+no pid: ERR spawnSync xcrun ETIMEDOUT
+no pid: ERR spawnSync xcrun ETIMEDOUT
+15: reports 3  boom {"times":2,"told":0,"stayed":0,"said":2}  old {"times":3,"told":3,"stayed":0,"said":3,"ended":3}  slow {"times":4,"told":3,"stayed":0,"said":4,"ended":3}  new {"times":4,"told":0,"stayed":0,"said":4}
+30: reports 3  boom {"times":2,"told":0,"stayed":0,"said":2}  old {"times":8,"told":8,"stayed":0,"said":8,"ended":8}  slow {"times":9,"told":8,"stayed":0,"said":9,"ended":8}  new {"times":9,"told":0,"stayed":0,"said":9}
+45: reports 3  boom {"times":2,"told":0,"stayed":0,"said":2}  old {"times":13,"told":13,"stayed":0,"said":13,"ended":13}  slow {"times":14,"told":13,"stayed":0,"said":14,"ended":13}  new {"times":14,"told":0,"stayed":0,"said":14}
+60: reports 3  boom {"times":2,"told":0,"stayed":0,"said":2}  old {"times":18,"told":18,"stayed":0,"said":18,"ended":18}  slow {"times":19,"told":18,"stayed":0,"said":19,"ended":18}  new {"times":19,"told":0,"stayed":0,"said":19}
+75: reports 3  boom {"times":2,"told":0,"stayed":0,"said":2}  old {"times":23,"told":23,"stayed":0,"said":23,"ended":23}  slow {"times":24,"told":23,"stayed":0,"said":24,"ended":23}  new {"times":24,"told":0,"stayed":0,"said":24}
+90: reports 3  boom {"times":2,"told":0,"stayed":0,"said":2}  old {"times":28,"told":28,"stayed":0,"said":28,"ended":28}  slow {"times":29,"told":28,"stayed":0,"said":29,"ended":28}  new {"times":29,"told":0,"stayed":0,"said":29}
+105: reports 3  boom {"times":2,"told":0,"stayed":0,"said":2}  old {"times":33,"told":33,"stayed":0,"said":33,"ended":33}  slow {"times":34,"told":33,"stayed":0,"said":34,"ended":33}  new {"times":34,"told":0,"stayed":0,"said":34}
+120: reports 3  boom {"times":2,"told":0,"stayed":0,"said":2}  old {"times":38,"told":38,"stayed":0,"said":38,"ended":38}  slow {"times":39,"told":38,"stayed":0,"said":39,"ended":38}  new {"times":39,"told":0,"stayed":0,"said":39}
+done
+boom: closed 2 times, asked to 2, reached the notification 0, got to its end 0, did not close 0, CRASHED 2
+   2x EXC_BAD_ACCESS SIGSEGV | com.apple.main-thread | closure #2 in CloseCheck.application(_:didFinishLaunchingWithOptions:) < <deduplicated_symbol> < _dispatch_client_callout < _dispatch_continuation_pop < _dispatch_source_invoke < _dispatch_main_queue_drain < _dispatch_main_queue_callback_4CF
+old: closed 42 times, asked to 42, reached the notification 42, got to its end 42, did not close 0, CRASHED 0
+slow: closed 42 times, asked to 42, reached the notification 41, got to its end 41, did not close 0, CRASHED 1
+   1x EXC_BAD_ACCESS SIGSEGV | com.apple.main-thread | closure #2 in CloseCheck.application(_:didFinishLaunchingWithOptions:) < <deduplicated_symbol> < _dispatch_client_callout < _dispatch_continuation_pop < _dispatch_source_invoke < _dispatch_main_queue_drain < _dispatch_main_queue_callback_4CF
+new: closed 42 times, asked to 42, reached the notification 0, got to its end 0, did not close 0, CRASHED 0
+other: CRASHED 0

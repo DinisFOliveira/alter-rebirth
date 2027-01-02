@@ -1,0 +1,12 @@
+15: reports 1  boom {"times":2,"told":0,"stayed":0,"said":2}  old {"times":3,"told":3,"stayed":0,"said":3,"ended":3}  slow {"times":5,"told":5,"stayed":0,"said":5,"ended":5}  new {"times":5,"told":0,"stayed":0,"said":5}
+30: reports 1  boom {"times":2,"told":0,"stayed":0,"said":2}  old {"times":6,"told":6,"stayed":0,"said":6,"ended":6}  slow {"times":11,"told":11,"stayed":0,"said":11,"ended":11}  new {"times":11,"told":0,"stayed":0,"said":11}
+45: reports 1  boom {"times":2,"told":0,"stayed":0,"said":2}  old {"times":9,"told":9,"stayed":0,"said":9,"ended":9}  slow {"times":17,"told":17,"stayed":0,"said":17,"ended":17}  new {"times":17,"told":0,"stayed":0,"said":17}
+60: reports 1  boom {"times":2,"told":0,"stayed":0,"said":2}  old {"times":12,"told":12,"stayed":0,"said":12,"ended":12}  slow {"times":23,"told":23,"stayed":0,"said":23,"ended":23}  new {"times":23,"told":0,"stayed":0,"said":23}
+75: reports 1  boom {"times":2,"told":0,"stayed":0,"said":2}  old {"times":15,"told":15,"stayed":0,"said":15,"ended":15}  slow {"times":29,"told":29,"stayed":0,"said":29,"ended":29}  new {"times":29,"told":0,"stayed":0,"said":29}
+done
+boom: closed 2 times, asked to 2, reached the notification 0, got to its end 0, did not close 0, CRASHED 1
+   1x EXC_BAD_ACCESS SIGSEGV | com.apple.main-thread | closure #2 in CloseCheck.application(_:didFinishLaunchingWithOptions:) < ? < _dispatch_client_callout < _dispatch_continuation_pop < _dispatch_source_invoke < _dispatch_main_queue_drain < _dispatch_main_queue_callback_4CF
+old: closed 16 times, asked to 16, reached the notification 16, got to its end 16, did not close 0, CRASHED 0
+slow: closed 32 times, asked to 32, reached the notification 32, got to its end 32, did not close 0, CRASHED 0
+new: closed 32 times, asked to 32, reached the notification 0, got to its end 0, did not close 0, CRASHED 0
+other: CRASHED 0

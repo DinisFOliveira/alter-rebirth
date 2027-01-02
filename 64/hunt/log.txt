@@ -1,0 +1,200 @@
+2027-01-01 20:22:31.699 E  AlterRebirth[72589:2d7f1] [com.apple.UIKit:UIKBRenderingLog] <compose failure [shared UUID]>
+2027-01-01 20:22:31.711 E  AlterRebirth[72589:2d7f1] [com.apple.UIKit:UIKBRenderingLog] <compose failure [shared UUID]>
+2027-01-01 20:22:31.750 E  AlterRebirth[72589:2d7f1] [com.apple.UIKit:UIKBRenderingLog] <compose failure [shared UUID]>
+2027-01-01 20:22:31.750 E  AlterRebirth[72589:2d7f1] [com.apple.UIKit:UIKBRenderingLog] <compose failure [shared UUID]>
+2027-01-01 20:22:31.750 E  AlterRebirth[72589:2d7f1] [com.apple.UIKit:UIKBRenderingLog] <compose failure [shared UUID]>
+2027-01-01 20:22:31.750 E  AlterRebirth[72589:2d7f1] [com.apple.UIKit:UIKBRenderingLog] <compose failure [shared UUID]>
+2027-01-01 20:22:31.880 E  AlterRebirth[72589:2dac9] [com.apple.corehaptics:hapi] <compose failure [shared UUID]>
+2027-01-01 20:22:32.123 E  AlterRebirth[72589:2dac9] [com.apple.UIKit:UIKBFeedbackGenerator] <compose failure [shared UUID]>
+2027-01-01 20:22:32.187 E  AlterRebirth[72589:2dac9] [com.apple.corehaptics:hapi] <compose failure [shared UUID]>
+2027-01-01 20:22:32.252 E  AlterRebirth[72589:2dac9] [com.apple.UIKit:UIKBFeedbackGenerator] <compose failure [shared UUID]>
+2027-01-01 20:22:32.264 E  AlterRebirth[72589:2dac9] [com.apple.corehaptics:hapi] <compose failure [shared UUID]>
+2027-01-01 20:22:32.273 E  AlterRebirth[72589:2dac9] [com.apple.UIKit:UIKBFeedbackGenerator] <compose failure [shared UUID]>
+2027-01-01 20:22:32.286 E  AlterRebirth[72589:2dac9] [com.apple.corehaptics:hapi] <compose failure [shared UUID]>
+2027-01-01 20:22:32.292 E  AlterRebirth[72589:2dac9] [com.apple.UIKit:UIKBFeedbackGenerator] <compose failure [shared UUID]>
+2027-01-01 20:22:32.491 E  AlterRebirth[72589:2dac9] [com.apple.corehaptics:hapi] <compose failure [shared UUID]>
+2027-01-01 20:22:32.492 E  AlterRebirth[72589:2dac9] [com.apple.UIKit:UIKBFeedbackGenerator] <compose failure [shared UUID]>
+2027-01-01 20:22:32.497 E  AlterRebirth[72589:2dac9] [com.apple.corehaptics:hapi] <compose failure [shared UUID]>
+2027-01-01 20:22:32.501 E  AlterRebirth[72589:2dac9] [com.apple.UIKit:UIKBFeedbackGenerator] <compose failure [shared UUID]>
+2027-01-01 20:22:32.504 E  AlterRebirth[72589:2dac9] [com.apple.corehaptics:hapi] <compose failure [shared UUID]>
+2027-01-01 20:22:32.511 E  AlterRebirth[72589:2dac9] [com.apple.UIKit:UIKBFeedbackGenerator] <compose failure [shared UUID]>
+2027-01-01 20:22:32.512 E  AlterRebirth[72589:2dac9] [com.apple.corehaptics:hapi] <compose failure [shared UUID]>
+2027-01-01 20:22:32.518 E  AlterRebirth[72589:2dac9] [com.apple.UIKit:UIKBFeedbackGenerator] <compose failure [shared UUID]>
+2027-01-01 20:22:32.519 E  AlterRebirth[72589:2dac9] [com.apple.corehaptics:hapi] <compose failure [shared UUID]>
+2027-01-01 20:22:32.697 E  AlterRebirth[72589:2dac9] [com.apple.UIKit:UIKBFeedbackGenerator] <compose failure [shared UUID]>
+2027-01-01 20:22:32.763 E  AlterRebirth[72589:33add] [com.apple.dt.xctest:Default] Automation type mismatch; legacy system derived element type 9 from class UIAccessibilityElementKBKey:UIAccessibilityElement, traits 8589934649, but AXAutomationType returned 20 which maps to 20
+2027-01-01 20:22:32.763 E  AlterRebirth[72589:33add] [com.apple.dt.xctest:Default] Automation type mismatch; legacy system derived element type 9 from class UIAccessibilityElementKBKey:UIAccessibilityElement, traits 8589934641, but AXAutomationType returned 20 which maps to 20
+2027-01-01 20:22:33.292 E  AlterRebirth[72589:33add] [com.apple.dt.xctest:Default] Automation type mismatch; legacy system derived element type 9 from class UIAccessibilityElementKBKey:UIAccessibilityElement, traits 8589934649, but AXAutomationType returned 20 which maps to 20
+2027-01-01 20:22:33.292 E  AlterRebirth[72589:33add] [com.apple.dt.xctest:Default] Automation type mismatch; legacy system derived element type 9 from class UIAccessibilityElementKBKey:UIAccessibilityElement, traits 8589934641, but AXAutomationType returned 20 which maps to 20
+2027-01-01 20:22:33.747 E  AlterRebirth[72589:33ad8] [com.apple.dt.xctest:Default] Automation type mismatch; legacy system derived element type 9 from class UIAccessibilityElementKBKey:UIAccessibilityElement, traits 8589934649, but AXAutomationType returned 20 which maps to 20
+2027-01-01 20:22:33.748 E  AlterRebirth[72589:33ad8] [com.apple.dt.xctest:Default] Automation type mismatch; legacy system derived element type 9 from class UIAccessibilityElementKBKey:UIAccessibilityElement, traits 8589934641, but AXAutomationType returned 20 which maps to 20
+2027-01-01 20:22:34.134 E  AlterRebirth[72589:33add] [com.apple.dt.xctest:Default] Automation type mismatch; legacy system derived element type 9 from class UIAccessibilityElementKBKey:UIAccessibilityElement, traits 8589934649, but AXAutomationType returned 20 which maps to 20
+2027-01-01 20:22:34.136 E  AlterRebirth[72589:33add] [com.apple.dt.xctest:Default] Automation type mismatch; legacy system derived element type 9 from class UIAccessibilityElementKBKey:UIAccessibilityElement, traits 8589934641, but AXAutomationType returned 20 which maps to 20
+2027-01-01 20:22:34.748 E  AlterRebirth[72589:33add] [com.apple.dt.xctest:Default] Automation type mismatch; legacy system derived element type 9 from class UIAccessibilityElementKBKey:UIAccessibilityElement, traits 8589934649, but AXAutomationType returned 20 which maps to 20
+2027-01-01 20:22:34.751 E  AlterRebirth[72589:33add] [com.apple.dt.xctest:Default] Automation type mismatch; legacy system derived element type 9 from class UIAccessibilityElementKBKey:UIAccessibilityElement, traits 8589934641, but AXAutomationType returned 20 which maps to 20
+2027-01-01 20:22:35.028 E  AlterRebirth[72589:2d7f1] [com.apple.coreanimation:API] <compose failure [shared UUID]>
+2027-01-01 20:22:35.029 E  AlterRebirth[72589:2d7f1] [com.apple.coreanimation:API] <compose failure [shared UUID]>
+2027-01-01 20:22:53.883 E  AlterRebirth[83806:34439] [com.apple.wcd:WC] <compose failure [shared UUID]>
+2027-01-01 20:22:54.088 E  AlterRebirth[83806:34439] [com.apple.wcd:WC] <compose failure [shared UUID]>
+2027-01-01 20:22:55.386 E  AlterRebirth[83806:3414b] [com.apple.coreanimation:API] <compose failure [shared UUID]>
+2027-01-01 20:22:55.455 E  AlterRebirth[83806:3414b] [com.apple.BoardServices:XPCErrors] <compose failure [shared UUID]>
+2027-01-01 20:22:55.749 E  AlterRebirth[83806:3414b] [com.apple.UIKit:UIFocus] <compose failure [shared UUID]>
+2027-01-01 20:22:55.771 E  AlterRebirth[83806:3414b] [com.apple.UIKit:UIFocus] <compose failure [shared UUID]>
+2027-01-01 20:22:55.872 E  AlterRebirth[83806:34439] [com.apple.coreui:framework] <compose failure [shared UUID]>
+2027-01-01 20:22:55.878 F  AlterRebirth[83806:34439] [com.apple.coreui:framework] <compose failure [shared UUID]>
+2027-01-01 20:22:55.994 E  AlterRebirth[83806:3443a] [com.apple.CFBundle:plugin] <compose failure [shared UUID]>
+2027-01-01 20:22:56.006 E  AlterRebirth[83806:3414b] [com.apple.UIKit:UIFocus] <compose failure [shared UUID]>
+2027-01-01 20:22:56.007 E  AlterRebirth[83806:3414b] [com.apple.UIKit:UIFocus] <compose failure [shared UUID]>
+2027-01-01 20:22:57.144 E  AlterRebirth[83806:3443c] [com.apple.audioanalytics:carc] <compose failure [shared UUID]>
+2027-01-01 20:22:57.472 E  AlterRebirth[83806:3414b] [com.apple.UIKit:UIFocus] <compose failure [shared UUID]>
+2027-01-01 20:22:57.552 E  AlterRebirth[83806:34553] [com.apple.coreaudio:EnhanceDialogueProcessor] <compose failure [shared UUID]>
+2027-01-01 20:22:57.552 E  AlterRebirth[83806:34553] [com.apple.coreaudio:EnhanceDialogueProcessor] <compose failure [shared UUID]>
+2027-01-01 20:22:57.552 E  AlterRebirth[83806:34553] [com.apple.coreaudio:EnhanceDialogueProcessor] <compose failure [shared UUID]>
+2027-01-01 20:22:57.553 E  AlterRebirth[83806:34553] [com.apple.coreaudio:EnhanceDialogueProcessor] <compose failure [shared UUID]>
+2027-01-01 20:22:57.561 E  AlterRebirth[83806:34553] [com.apple.coreaudio:AQ] <compose failure [shared UUID]>
+2027-01-01 20:22:57.693 E  AlterRebirth[83806:34553] [com.apple.coreaudio:AQ] <compose failure [shared UUID]>
+2027-01-01 20:22:57.693 E  AlterRebirth[83806:34553] [com.apple.coreaudio:AQ] <compose failure [shared UUID]>
+2027-01-01 20:22:57.694 E  AlterRebirth[83806:34553] [com.apple.coreaudio:AQ] <compose failure [shared UUID]>
+2027-01-01 20:22:57.703 E  AlterRebirth[83806:34553] [com.apple.coremedia:player] <compose failure [shared UUID]>
+2027-01-01 20:22:57.707 E  AlterRebirth[83806:34553] [com.apple.coremedia:player] <compose failure [shared UUID]>
+2027-01-01 20:22:58.925 F  AlterRebirth[83806:3443f] [com.apple.Foundation:general] <compose failure [shared UUID]>
+2027-01-01 20:23:01.996 E  AlterRebirth[83806:3414b] [com.apple.Accessibility:AXRuntimeCommon] <compose failure [shared UUID]>
+2027-01-01 20:23:03.232 E  AlterRebirth[83806:3414b] [com.apple.UIKit:UIFocus] <compose failure [shared UUID]>
+2027-01-01 20:23:03.268 E  AlterRebirth[83806:3414b] [com.apple.UIKit:UIFocus] <compose failure [shared UUID]>
+2027-01-01 20:23:03.829 E  AlterRebirth[83806:3414b] [com.apple.UIKit:UIFocus] <compose failure [shared UUID]>
+2027-01-01 20:23:10.848 E  AlterRebirth[83806:3414b] [com.apple.UIKit:UIFocus] <compose failure [shared UUID]>
+2027-01-01 20:23:24.868 E  AlterRebirth[83806:34b9e] [com.apple.coreaudio:AMCP] <compose failure [shared UUID]>
+2027-01-01 20:24:04.716 E  AlterRebirth[83806:34ba1] [com.apple.coreaudio:AMCP] <compose failure [shared UUID]>
+2027-01-01 20:24:06.874 E  AlterRebirth[83806:3414b] [com.apple.coregraphics:Unknown process name] <compose failure [shared UUID]>
+2027-01-01 20:24:06.874 E  AlterRebirth[83806:3414b] [com.apple.coregraphics:Unknown process name] <compose failure [shared UUID]>
+2027-01-01 20:24:06.874 E  AlterRebirth[83806:3414b] [com.apple.coregraphics:Unknown process name] <compose failure [shared UUID]>
+2027-01-01 20:24:06.874 E  AlterRebirth[83806:3414b] [com.apple.coregraphics:Unknown process name] <compose failure [shared UUID]>
+2027-01-01 20:24:06.874 E  AlterRebirth[83806:3414b] [com.apple.coregraphics:Unknown process name] <compose failure [shared UUID]>
+2027-01-01 20:24:06.874 E  AlterRebirth[83806:3414b] [com.apple.coregraphics:Unknown process name] <compose failure [shared UUID]>
+2027-01-01 20:24:06.875 E  AlterRebirth[83806:3414b] [com.apple.coregraphics:Unknown process name] <compose failure [shared UUID]>
+2027-01-01 20:24:06.875 E  AlterRebirth[83806:3414b] [com.apple.coregraphics:Unknown process name] <compose failure [shared UUID]>
+2027-01-01 20:24:06.875 E  AlterRebirth[83806:3414b] [com.apple.coregraphics:Unknown process name] <compose failure [shared UUID]>
+2027-01-01 20:24:49.781 E  AlterRebirth[83806:3414b] [com.apple.coregraphics:Unknown process name] <compose failure [shared UUID]>
+2027-01-01 20:24:49.781 E  AlterRebirth[83806:3414b] [com.apple.coregraphics:Unknown process name] <compose failure [shared UUID]>
+2027-01-01 20:24:49.781 E  AlterRebirth[83806:3414b] [com.apple.coregraphics:Unknown process name] <compose failure [shared UUID]>
+2027-01-01 20:24:49.781 E  AlterRebirth[83806:3414b] [com.apple.coregraphics:Unknown process name] <compose failure [shared UUID]>
+2027-01-01 20:24:49.781 E  AlterRebirth[83806:3414b] [com.apple.coregraphics:Unknown process name] <compose failure [shared UUID]>
+2027-01-01 20:24:49.783 E  AlterRebirth[83806:3414b] [com.apple.coregraphics:Unknown process name] <compose failure [shared UUID]>
+2027-01-01 20:24:49.783 E  AlterRebirth[83806:3414b] [com.apple.coregraphics:Unknown process name] <compose failure [shared UUID]>
+2027-01-01 20:24:49.783 E  AlterRebirth[83806:3414b] [com.apple.coregraphics:Unknown process name] <compose failure [shared UUID]>
+2027-01-01 20:24:49.783 E  AlterRebirth[83806:3414b] [com.apple.coregraphics:Unknown process name] <compose failure [shared UUID]>
+2027-01-01 20:25:07.067 E  AlterRebirth[83806:3443a] [com.apple.coreaudio:AMCP] <compose failure [shared UUID]>
+2027-01-01 20:25:07.201 E  AlterRebirth[83806:3443a] [com.apple.coreaudio:AMCP] <compose failure [shared UUID]>
+2027-01-01 20:25:14.017 E  AlterRebirth[83806:3414b] [com.apple.coregraphics:Unknown process name] <compose failure [shared UUID]>
+2027-01-01 20:25:14.017 E  AlterRebirth[83806:3414b] [com.apple.coregraphics:Unknown process name] <compose failure [shared UUID]>
+2027-01-01 20:25:14.017 E  AlterRebirth[83806:3414b] [com.apple.coregraphics:Unknown process name] <compose failure [shared UUID]>
+2027-01-01 20:25:14.017 E  AlterRebirth[83806:3414b] [com.apple.coregraphics:Unknown process name] <compose failure [shared UUID]>
+2027-01-01 20:25:14.017 E  AlterRebirth[83806:3414b] [com.apple.coregraphics:Unknown process name] <compose failure [shared UUID]>
+2027-01-01 20:25:14.018 E  AlterRebirth[83806:3414b] [com.apple.coregraphics:Unknown process name] <compose failure [shared UUID]>
+2027-01-01 20:25:14.018 E  AlterRebirth[83806:3414b] [com.apple.coregraphics:Unknown process name] <compose failure [shared UUID]>
+2027-01-01 20:25:14.018 E  AlterRebirth[83806:3414b] [com.apple.coregraphics:Unknown process name] <compose failure [shared UUID]>
+2027-01-01 20:25:14.018 E  AlterRebirth[83806:3414b] [com.apple.coregraphics:Unknown process name] <compose failure [shared UUID]>
+2027-01-01 20:25:21.612 E  AlterRebirth[83806:3414b] [com.apple.ShareSheet:ShareSheet] <compose failure [shared UUID]>
+2027-01-01 20:25:21.638 E  AlterRebirth[83806:3414b] [com.apple.ShareSheet:ShareSheet] <compose failure [shared UUID]>
+2027-01-01 20:25:21.673 E  AlterRebirth[83806:36d2d] [com.apple.ShareSheet:ShareSheet] <compose failure [shared UUID]>
+2027-01-01 20:25:22.772 E  AlterRebirth[83806:3414b] [com.apple.coreanimation:API] <compose failure [shared UUID]>
+2027-01-01 20:25:27.371 E  AlterRebirth[83806:3414b] [com.apple.coreanimation:API] <compose failure [shared UUID]>
+2027-01-01 20:25:27.371 E  AlterRebirth[83806:3414b] [com.apple.coreanimation:API] <compose failure [shared UUID]>
+2027-01-01 20:25:27.372 E  AlterRebirth[83806:3414b] [com.apple.coreanimation:API] <compose failure [shared UUID]>
+2027-01-01 20:25:27.372 E  AlterRebirth[83806:3414b] [com.apple.coreanimation:API] <compose failure [shared UUID]>
+2027-01-01 20:25:31.338 E  AlterRebirth[83806:3414b] [com.apple.coreanimation:API] <compose failure [shared UUID]>
+2027-01-01 20:25:33.200 E  AlterRebirth[83806:3414b] [com.apple.Accessibility:AXAppAccessibility] <compose failure [shared UUID]>
+2027-01-01 20:25:33.205 E  AlterRebirth[83806:3414b] [com.apple.Accessibility:AXAppAccessibility] <compose failure [shared UUID]>
+2027-01-01 20:25:33.911 E  AlterRebirth[83806:3414b] [com.apple.coreanimation:API] <compose failure [shared UUID]>
+2027-01-01 20:25:33.911 E  AlterRebirth[83806:3414b] [com.apple.coreanimation:API] <compose failure [shared UUID]>
+2027-01-01 20:25:40.787 E  AlterRebirth[83806:3414b] [com.apple.Accessibility:AXAppAccessibility] <compose failure [shared UUID]>
+2027-01-01 20:25:40.789 E  AlterRebirth[83806:3414b] [com.apple.Accessibility:AXAppAccessibility] <compose failure [shared UUID]>
+2027-01-01 20:25:40.837 F  AlterRebirth[83806:3414b] [com.apple.UIKit.AnimationKit:DebugAssertion] <compose failure [shared UUID]>
+2027-01-01 20:25:40.837 F  AlterRebirth[83806:3414b] [com.apple.UIKit.AnimationKit:DebugAssertion] <compose failure [shared UUID]>
+2027-01-01 20:25:40.840 F  AlterRebirth[83806:3414b] [com.apple.UIKit.AnimationKit:DebugAssertion] <compose failure [shared UUID]>
+2027-01-01 20:25:40.840 F  AlterRebirth[83806:3414b] [com.apple.UIKit.AnimationKit:DebugAssertion] <compose failure [shared UUID]>
+2027-01-01 20:25:40.846 E  AlterRebirth[83806:3414b] [com.apple.coreanimation:API] <compose failure [shared UUID]>
+2027-01-01 20:25:40.846 E  AlterRebirth[83806:3414b] [com.apple.coreanimation:API] <compose failure [shared UUID]>
+2027-01-01 20:25:43.442 E  AlterRebirth[83806:3414b] [com.apple.coreanimation:API] <compose failure [shared UUID]>
+2027-01-01 20:25:43.442 E  AlterRebirth[83806:3414b] [com.apple.coreanimation:API] <compose failure [shared UUID]>
+2027-01-01 20:25:44.506 E  AlterRebirth[83806:3414b] [com.apple.coreanimation:API] <compose failure [shared UUID]>
+2027-01-01 20:25:44.507 E  AlterRebirth[83806:3414b] [com.apple.coreanimation:API] <compose failure [shared UUID]>
+2027-01-01 20:25:44.536 E  AlterRebirth[83806:36d2d] [com.apple.dt.xctest:Default] Automation type mismatch; legacy system derived element type 7 from class _UIAlertControllerPhoneTVMacView:_UIAlertControllerPhoneTVMacView, traits 72057602627862528, but AXAutomationType returned 3 which maps to 5
+2027-01-01 20:25:45.403 E  AlterRebirth[83806:3414b] [com.apple.coreanimation:API] <compose failure [shared UUID]>
+2027-01-01 20:25:45.434 E  AlterRebirth[83806:3414b] [com.apple.coreanimation:API] <compose failure [shared UUID]>
+2027-01-01 20:25:45.435 E  AlterRebirth[83806:3414b] [com.apple.coreanimation:API] <compose failure [shared UUID]>
+2027-01-01 20:25:50.960 E  AlterRebirth[83806:3414b] [com.apple.coreanimation:API] <compose failure [shared UUID]>
+2027-01-01 20:25:51.612 E  AlterRebirth[83806:3414b] [com.apple.coreanimation:API] <compose failure [shared UUID]>
+2027-01-01 20:25:51.652 E  AlterRebirth[83806:3414b] [com.apple.coreanimation:API] <compose failure [shared UUID]>
+2027-01-01 20:25:51.719 E  AlterRebirth[83806:3414b] [com.apple.coreanimation:API] <compose failure [shared UUID]>
+2027-01-01 20:25:51.719 E  AlterRebirth[83806:3414b] [com.apple.coreanimation:API] <compose failure [shared UUID]>
+2027-01-01 20:25:51.719 E  AlterRebirth[83806:3414b] [com.apple.coreanimation:API] <compose failure [shared UUID]>
+2027-01-01 20:25:51.720 E  AlterRebirth[83806:3414b] [com.apple.coreanimation:API] <compose failure [shared UUID]>
+2027-01-01 20:25:51.723 E  AlterRebirth[83806:3414b] [com.apple.coreanimation:API] <compose failure [shared UUID]>
+2027-01-01 20:25:51.723 E  AlterRebirth[83806:3414b] [com.apple.coreanimation:API] <compose failure [shared UUID]>
+2027-01-01 20:25:51.723 E  AlterRebirth[83806:3414b] [com.apple.coreanimation:API] <compose failure [shared UUID]>
+2027-01-01 20:25:51.723 E  AlterRebirth[83806:3414b] [com.apple.coreanimation:API] <compose failure [shared UUID]>
+2027-01-01 20:25:51.886 E  AlterRebirth[83806:3414b] [com.apple.coreanimation:API] <compose failure [shared UUID]>
+2027-01-01 20:25:51.919 E  AlterRebirth[83806:3414b] [com.apple.coreanimation:API] <compose failure [shared UUID]>
+2027-01-01 20:25:51.919 E  AlterRebirth[83806:3414b] [com.apple.coreanimation:API] <compose failure [shared UUID]>
+2027-01-01 20:25:51.919 E  AlterRebirth[83806:3414b] [com.apple.coreanimation:API] <compose failure [shared UUID]>
+2027-01-01 20:25:51.919 E  AlterRebirth[83806:3414b] [com.apple.coreanimation:API] <compose failure [shared UUID]>
+2027-01-01 20:25:52.270 E  AlterRebirth[83806:38049] [com.apple.dt.xctest:Default] Automation type mismatch; legacy system derived element type 9 from class UILabel:UILabel, traits 8589934593, but AXAutomationType returned 48 which maps to 48
+2027-01-01 20:25:55.551 E  AlterRebirth[83806:3804e] [com.apple.dt.xctest:Default] Automation type mismatch; legacy system derived element type 9 from class UILabel:UILabel, traits 8589934593, but AXAutomationType returned 48 which maps to 48
+2027-01-01 20:25:56.515 E  AlterRebirth[83806:38019] [com.apple.dt.xctest:Default] Automation type mismatch; legacy system derived element type 9 from class UILabel:UILabel, traits 8589934593, but AXAutomationType returned 48 which maps to 48
+2027-01-01 20:25:59.468 E  AlterRebirth[83806:34b9e] [com.apple.dt.xctest:Default] Automation type mismatch; legacy system derived element type 9 from class UILabel:UILabel, traits 8589934593, but AXAutomationType returned 48 which maps to 48
+2027-01-01 20:25:59.924 E  AlterRebirth[83806:34b9e] [com.apple.dt.xctest:Default] Automation type mismatch; legacy system derived element type 9 from class UILabel:UILabel, traits 8589934593, but AXAutomationType returned 48 which maps to 48
+2027-01-01 20:26:00.265 E  AlterRebirth[83806:34b9e] [com.apple.dt.xctest:Default] Automation type mismatch; legacy system derived element type 9 from class UILabel:UILabel, traits 8589934593, but AXAutomationType returned 48 which maps to 48
+2027-01-01 20:26:00.600 E  AlterRebirth[83806:38019] [com.apple.dt.xctest:Default] Automation type mismatch; legacy system derived element type 9 from class UILabel:UILabel, traits 8589934593, but AXAutomationType returned 48 which maps to 48
+2027-01-01 20:26:01.213 E  AlterRebirth[83806:34b9e] [com.apple.dt.xctest:Default] Automation type mismatch; legacy system derived element type 9 from class UILabel:UILabel, traits 8589934593, but AXAutomationType returned 48 which maps to 48
+2027-01-01 20:26:01.788 E  AlterRebirth[83806:36d2d] [com.apple.dt.xctest:Default] Automation type mismatch; legacy system derived element type 9 from class UILabel:UILabel, traits 8589934593, but AXAutomationType returned 48 which maps to 48
+2027-01-01 20:26:07.192 E  AlterRebirth[83806:38019] [com.apple.dt.xctest:Default] Automation type mismatch; legacy system derived element type 9 from class UILabel:UILabel, traits 8589934593, but AXAutomationType returned 48 which maps to 48
+2027-01-01 20:26:07.526 E  AlterRebirth[83806:38019] [com.apple.dt.xctest:Default] Automation type mismatch; legacy system derived element type 9 from class UILabel:UILabel, traits 8589934593, but AXAutomationType returned 48 which maps to 48
+2027-01-01 20:26:07.770 E  AlterRebirth[83806:38019] [com.apple.dt.xctest:Default] Automation type mismatch; legacy system derived element type 9 from class UILabel:UILabel, traits 8589934593, but AXAutomationType returned 48 which maps to 48
+2027-01-01 20:26:08.026 E  AlterRebirth[83806:36d2d] [com.apple.dt.xctest:Default] Automation type mismatch; legacy system derived element type 9 from class UILabel:UILabel, traits 8589934593, but AXAutomationType returned 48 which maps to 48
+2027-01-01 20:26:08.238 E  AlterRebirth[83806:38019] [com.apple.dt.xctest:Default] Automation type mismatch; legacy system derived element type 9 from class UILabel:UILabel, traits 8589934593, but AXAutomationType returned 48 which maps to 48
+2027-01-01 20:26:08.466 E  AlterRebirth[83806:36d2d] [com.apple.dt.xctest:Default] Automation type mismatch; legacy system derived element type 9 from class UILabel:UILabel, traits 8589934593, but AXAutomationType returned 48 which maps to 48
+2027-01-01 20:26:11.115 E  AlterRebirth[83806:36d2d] [com.apple.dt.xctest:Default] Automation type mismatch; legacy system derived element type 9 from class UILabel:UILabel, traits 8589934593, but AXAutomationType returned 48 which maps to 48
+2027-01-01 20:26:11.902 E  AlterRebirth[83806:38019] [com.apple.dt.xctest:Default] Automation type mismatch; legacy system derived element type 9 from class UILabel:UILabel, traits 8589934593, but AXAutomationType returned 48 which maps to 48
+2027-01-01 20:26:12.670 E  AlterRebirth[83806:36d2d] [com.apple.dt.xctest:Default] Automation type mismatch; legacy system derived element type 9 from class UILabel:UILabel, traits 8589934593, but AXAutomationType returned 48 which maps to 48
+2027-01-01 20:26:12.998 E  AlterRebirth[83806:38019] [com.apple.dt.xctest:Default] Automation type mismatch; legacy system derived element type 9 from class UILabel:UILabel, traits 8589934593, but AXAutomationType returned 48 which maps to 48
+2027-01-01 20:26:13.276 E  AlterRebirth[83806:36d2d] [com.apple.dt.xctest:Default] Automation type mismatch; legacy system derived element type 9 from class UILabel:UILabel, traits 8589934593, but AXAutomationType returned 48 which maps to 48
+2027-01-01 20:26:13.990 E  AlterRebirth[83806:38019] [com.apple.dt.xctest:Default] Automation type mismatch; legacy system derived element type 9 from class UILabel:UILabel, traits 8589934593, but AXAutomationType returned 48 which maps to 48
+2027-01-01 20:26:26.207 E  AlterRebirth[83806:3414b] [com.apple.dt.xctest:Default] Unexpectedly received animationDidStop without a matching animationDidStart. Monitoring for idle animations may no longer function correctly.
+2027-01-01 20:26:26.241 E  AlterRebirth[83806:3414b] [com.apple.Accessibility:AXAppAccessibility] <compose failure [shared UUID]>
+2027-01-01 20:26:26.242 E  AlterRebirth[83806:3414b] [com.apple.Accessibility:AXAppAccessibility] <compose failure [shared UUID]>
+2027-01-01 20:26:33.382 E  AlterRebirth[83806:3804e] (C54AD6FA-9FF2-3EDB-9C8A-53A82682D342) <compose failure [shared UUID]>
+2027-01-01 20:26:33.623 E  AlterRebirth[83806:3414b] [com.apple.renderbox:error] <compose failure [shared UUID]>
+2027-01-01 20:26:33.948 E  AlterRebirth[83806:3804e] (C54AD6FA-9FF2-3EDB-9C8A-53A82682D342) <compose failure [shared UUID]>
+2027-01-01 20:26:33.970 E  AlterRebirth[83806:3804e] [com.apple.renderbox:error] <compose failure [shared UUID]>
+2027-01-01 20:26:34.401 E  AlterRebirth[83806:3414b] [com.apple.coreanimation:API] <compose failure [shared UUID]>
+2027-01-01 20:27:24.784 E  AlterRebirth[83806:394d8] [com.apple.coreaudio:AMCP] <compose failure [shared UUID]>
+2027-01-01 20:27:35.011 E  AlterRebirth[94853:3aeac] [com.apple.wcd:WC] <compose failure [shared UUID]>
+2027-01-01 20:27:35.485 E  AlterRebirth[94853:3aeac] [com.apple.wcd:WC] <compose failure [shared UUID]>
+2027-01-01 20:27:36.396 E  AlterRebirth[94853:3ab66] [com.apple.coreanimation:API] <compose failure [shared UUID]>
+2027-01-01 20:27:36.471 E  AlterRebirth[94853:3ab66] [com.apple.BoardServices:XPCErrors] <compose failure [shared UUID]>
+2027-01-01 20:27:36.736 E  AlterRebirth[94853:3ab66] [com.apple.UIKit:UIFocus] <compose failure [shared UUID]>
+2027-01-01 20:27:36.754 E  AlterRebirth[94853:3ab66] [com.apple.UIKit:UIFocus] <compose failure [shared UUID]>
+2027-01-01 20:27:36.790 E  AlterRebirth[94853:3aea8] [com.apple.coreui:framework] <compose failure [shared UUID]>
+2027-01-01 20:27:36.791 F  AlterRebirth[94853:3aea8] [com.apple.coreui:framework] <compose failure [shared UUID]>
+2027-01-01 20:27:36.989 E  AlterRebirth[94853:3ab66] [com.apple.UIKit:UIFocus] <compose failure [shared UUID]>
+2027-01-01 20:27:36.994 E  AlterRebirth[94853:3ab66] [com.apple.UIKit:UIFocus] <compose failure [shared UUID]>
+2027-01-01 20:27:36.995 E  AlterRebirth[94853:3aea4] [com.apple.CFBundle:plugin] <compose failure [shared UUID]>
+2027-01-01 20:27:37.962 E  AlterRebirth[94853:3aea7] [com.apple.audioanalytics:carc] <compose failure [shared UUID]>
+2027-01-01 20:27:38.207 E  AlterRebirth[94853:3af31] [com.apple.coreaudio:EnhanceDialogueProcessor] <compose failure [shared UUID]>
+2027-01-01 20:27:38.208 E  AlterRebirth[94853:3af31] [com.apple.coreaudio:EnhanceDialogueProcessor] <compose failure [shared UUID]>
+2027-01-01 20:27:38.208 E  AlterRebirth[94853:3af31] [com.apple.coreaudio:EnhanceDialogueProcessor] <compose failure [shared UUID]>
+2027-01-01 20:27:38.208 E  AlterRebirth[94853:3af31] [com.apple.coreaudio:EnhanceDialogueProcessor] <compose failure [shared UUID]>
+2027-01-01 20:27:38.220 E  AlterRebirth[94853:3af31] [com.apple.coreaudio:AQ] <compose failure [shared UUID]>
+2027-01-01 20:27:38.306 E  AlterRebirth[94853:3ab66] [com.apple.UIKit:UIFocus] <compose failure [shared UUID]>
+2027-01-01 20:27:38.477 E  AlterRebirth[94853:3af31] [com.apple.coreaudio:AQ] <compose failure [shared UUID]>
+2027-01-01 20:27:38.477 E  AlterRebirth[94853:3af31] [com.apple.coreaudio:AQ] <compose failure [shared UUID]>
+2027-01-01 20:27:38.477 E  AlterRebirth[94853:3af31] [com.apple.coreaudio:AQ] <compose failure [shared UUID]>
+2027-01-01 20:27:38.480 E  AlterRebirth[94853:3af31] [com.apple.coremedia:player] <compose failure [shared UUID]>
+2027-01-01 20:27:38.485 E  AlterRebirth[94853:3af31] [com.apple.coremedia:player] <compose failure [shared UUID]>
+2027-01-01 20:27:39.844 F  AlterRebirth[94853:3ae94] [com.apple.Foundation:general] <compose failure [shared UUID]>
+2027-01-01 20:27:43.334 E  AlterRebirth[94853:3ab66] [com.apple.Accessibility:AXRuntimeCommon] <compose failure [shared UUID]>
+2027-01-01 20:27:44.848 E  AlterRebirth[94853:3ab66] [com.apple.UIKit:UIFocus] <compose failure [shared UUID]>
+2027-01-01 20:27:44.895 E  AlterRebirth[94853:3ab66] [com.apple.UIKit:UIFocus] <compose failure [shared UUID]>
+2027-01-01 20:27:45.294 E  AlterRebirth[94853:3ab66] [com.apple.UIKit:UIFocus] <compose failure [shared UUID]>
+2027-01-01 20:28:08.042 E  AlterRebirth[94853:3ab66] [com.apple.UIKit:UIFocus] <compose failure [shared UUID]>

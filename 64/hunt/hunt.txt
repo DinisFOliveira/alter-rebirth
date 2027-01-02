@@ -1,0 +1,51 @@
+19:48:56 ok opens
+19:49:13 ok transfer: received
+19:49:29 ok transfer: sent
+19:49:44 ok transfer: opened
+19:50:20 ok transfer: activity
+19:50:37 ok transfer: odd
+19:50:53 ok transfer: nothing in it
+19:51:09 ok transfer: empty
+19:51:27 ok transfer: many
+19:51:53 ok payments
+19:52:03 ok away 1
+19:52:17 ok back 1
+19:52:27 ok away 2
+19:52:36 ok back 2
+19:52:47 ok away 3
+19:52:56 ok back 3
+19:53:05 ok away 4
+19:53:14 ok back 4
+19:54:50 ok away 5
+19:55:25 ok back 5
+19:55:36 ok away 6
+19:55:49 ok back 6
+19:55:58 ok away 7
+19:56:07 ok back 7
+19:56:17 ok away 8
+19:56:27 ok back 8
+19:56:39 ok away 9
+19:56:46 ok back 9
+19:58:07 ok away 10
+19:58:16 ok back 10
+19:58:25 ok away 11
+19:58:33 ok back 11
+19:58:42 ok away 12
+19:59:12 ok back 12
+20:00:17 ok away 13
+20:00:29 ok back 13
+20:00:39 ok away 14
+20:00:47 ok back 14
+20:02:06 ok away 15
+20:02:15 ok back 15
+20:02:32 ok from nothing 1
+20:02:57 ok from nothing 2
+20:03:07 ok from nothing 3
+20:03:15 ok from nothing 4
+20:03:23 ok from nothing 5
+20:03:32 ok from nothing 6
+20:03:40 ok from nothing 7
+20:03:48 ok from nothing 8
+20:03:56 ok from nothing 9
+20:04:04 ok from nothing 10
+20:04:06 done, closed 0 times

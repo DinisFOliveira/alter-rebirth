@@ -1,0 +1,61 @@
+1 Today, at once: closed
+2 Train, home, 1 s: closed
+3 Alter, in the middle of a touch: closed
+4 Money, home, 12 s: closed
+5 Progress, just opened: STILL OPEN (3)
+6 Today, home, 1 s: closed
+7 Train, in the middle of a touch: closed
+8 Alter, home, 12 s: STILL OPEN (1)
+9 Money, just opened: STILL OPEN (3)
+10 Progress, at once: closed
+11 Today, in the middle of a touch: closed
+12 Train, home, 12 s: STILL OPEN (1)
+13 Alter, just opened: closed
+14 Money, at once: closed
+15 Progress, home, 1 s: STILL OPEN (1)
+16 Today, home, 12 s: STILL OPEN (1)
+17 Train, just opened: STILL OPEN (3)
+18 Alter, at once: closed
+19 Money, home, 1 s: STILL OPEN (1)
+20 Progress, in the middle of a touch: STILL OPEN (1)
+21 Today, just opened: closed
+22 Train, at once: closed
+23 Alter, home, 1 s: STILL OPEN (1)
+24 Money, in the middle of a touch: closed
+25 Progress, home, 12 s: STILL OPEN (1)
+26 Today, at once: closed
+27 Train, home, 1 s: closed
+28 Alter, in the middle of a touch: closed
+29 Money, home, 12 s: STILL OPEN (1)
+30 Progress, just opened: closed
+31 Today, home, 1 s: STILL OPEN (1)
+32 Train, in the middle of a touch: closed
+33 Alter, home, 12 s: STILL OPEN (1)
+34 Money, just opened: STILL OPEN (1)
+35 Progress, at once: STILL OPEN (1)
+36 Today, in the middle of a touch: closed
+37 Train, home, 12 s: closed
+38 Alter, just opened: STILL OPEN (3)
+39 Money, at once: STILL OPEN (1)
+40 Progress, home, 1 s: closed
+41 Today, home, 12 s: STILL OPEN (1)
+42 Train, just opened: STILL OPEN (3)
+43 Alter, at once: closed
+44 Money, home, 1 s: STILL OPEN (1)
+45 Progress, in the middle of a touch: closed
+46 Today, just opened: STILL OPEN (3)
+47 Train, at once: closed
+48 Alter, home, 1 s: closed
+49 Money, in the middle of a touch: closed
+50 Progress, home, 12 s: closed
+51 Today, at once: STILL OPEN (1)
+52 Train, home, 1 s: closed
+53 Alter, in the middle of a touch: STILL OPEN (1)
+54 Money, home, 12 s: STILL OPEN (1)
+55 Progress, just opened: STILL OPEN (3)
+56 Today, home, 1 s: closed
+57 Train, in the middle of a touch: closed
+58 Alter, home, 12 s: closed
+59 Money, just opened: STILL OPEN (3)
+60 Progress, at once: STILL OPEN (1)
+done: 0 crashes, 28 times it did not close, 1591 s
